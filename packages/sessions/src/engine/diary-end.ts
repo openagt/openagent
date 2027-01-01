@@ -2,8 +2,8 @@ import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { logDiaryFile } from '@openagt/agent-driver'
 import { parseDiary, type AnyDiaryLine } from '../record.js'
-import { runFiles } from '../record-store.js'
-import { folderOf } from '../reads/run-reads.js'
+import { sessionFiles } from '../record-store.js'
+import { folderOf } from '../reads/session-reads.js'
 import { liveDir } from './live-card.js'
 
 // The end of a run's diary, for what its last leg came to: whether a usage limit stopped it
@@ -31,7 +31,7 @@ async function fileTail(path: string, bytes: number): Promise<string | undefined
 /** The end of the diary of the run `id` of the project at `root`: in the run's checkout while it has one (a dirty one stays), else its record's. `undefined` when it cannot be read. */
 export async function diaryEnd(root: string, id: string): Promise<AnyDiaryLine[] | undefined> {
   const folder = await folderOf(root, id).catch(() => undefined)
-  const diary = folder ? join(liveDir(folder.path), logDiaryFile(id)) : (await runFiles(root, id).catch(() => undefined))?.diary
+  const diary = folder ? join(liveDir(folder.path), logDiaryFile(id)) : (await sessionFiles(root, id).catch(() => undefined))?.diary
   const text = diary === undefined ? undefined : await fileTail(diary, DIARY_TAIL_BYTES)
   return text === undefined ? undefined : parseDiary(text)
 }

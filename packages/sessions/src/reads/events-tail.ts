@@ -24,7 +24,7 @@ const POLL_MS = 1000
  * waiting on it forever would freeze its feed.
  *
  * Kept transport-agnostic (a plain `onEvent` callback, not a stream) so the file
- * side can be driven on its own; `run-reads.ts` wires it to the host's stream of a run.
+ * side can be driven on its own; `session-reads.ts` wires it to the host's stream of a run.
  */
 export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => void, onReplayed?: () => void): () => void {
   const tailer = new JsonlTailer<T>(path, onEvent)

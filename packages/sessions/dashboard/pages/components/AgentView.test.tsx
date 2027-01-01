@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import { ModulesContext, mountedOf, type MountedView } from '@openagt/ui/module/testing'
 import { questionCard } from '../../test-utils.js'
@@ -86,11 +86,11 @@ vi.mock('./AgentComposer.js', () => ({
 
 const { AgentView } = await import('./AgentView.js')
 
-const LIVE_EVENTS = [{ kind: 'log', message: 'the channel delivered this line' }] as RunEvent[]
-const ARCHIVED = [{ kind: 'log', message: 'the archive delivered this line' }] as RunEvent[]
+const LIVE_EVENTS = [{ kind: 'log', message: 'the channel delivered this line' }] as SessionEvent[]
+const ARCHIVED = [{ kind: 'log', message: 'the archive delivered this line' }] as SessionEvent[]
 
 const view = (over: Partial<Parameters<typeof AgentView>[0]> = {}) => (
-  <AgentView projectId="p1" agentId="run-1" events={LIVE_EVENTS} live={false} files={[]} {...over} />
+  <AgentView projectId="p1" agentId="session-1" events={LIVE_EVENTS} live={false} files={[]} {...over} />
 )
 
 /** A module's row of the session's work (`chat.part` at `work`), saying what the view told it. */
@@ -114,7 +114,7 @@ describe('AgentView event source (#1026/#1383)', () => {
   test('a finished run swaps to its archived log once it has events', async () => {
     readLog.mockResolvedValue(ARCHIVED)
     render(view())
-    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'session-1' }))
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
     expect(screen.queryByText(/the channel delivered this line/)).toBeNull()
   })
@@ -132,7 +132,7 @@ describe('AgentView event source (#1026/#1383)', () => {
   test('a finished run with nothing anywhere still says its log is empty', async () => {
     readLog.mockResolvedValue([])
     render(view({ events: [] }))
-    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'session-1' }))
     await waitFor(() => expect(screen.getByText("This session's log is empty.")).toBeTruthy())
   })
 
@@ -145,7 +145,7 @@ describe('AgentView event source (#1026/#1383)', () => {
       ...ARCHIVED,
       { kind: 'session', driver: 'claude-code', workspace: '/w' },
       { kind: 'log', message: 'the resumed leg streamed this line' },
-    ] as RunEvent[]
+    ] as SessionEvent[]
     render(view({ events: resumed }))
     await waitFor(() => expect(screen.getByText(/the resumed leg streamed this line/)).toBeTruthy())
   })
@@ -159,7 +159,7 @@ describe('AgentView event source (#1026/#1383)', () => {
       { kind: 'log', message: 'a different run wrote this line' },
       { kind: 'session', driver: 'claude-code', workspace: '/w' },
       { kind: 'log', message: 'and its newest segment never ended' },
-    ] as RunEvent[]
+    ] as SessionEvent[]
     render(view({ events: foreign }))
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
     expect(screen.queryByText(/a different run wrote this line/)).toBeNull()
@@ -169,8 +169,8 @@ describe('AgentView event source (#1026/#1383)', () => {
     // A line written as the run is recorded only ever lands in the archive — the worktree journal
     // dies with the teardown — so once the feed outgrows the copy on screen the archive is re-read,
     // and the re-read is how the PR line reaches the screen without a manual refresh.
-    const ahead = [...ARCHIVED, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'end', ok: true }] as RunEvent[]
-    const full = [...ahead, { kind: 'pull-request', number: 7, url: 'https://x/pr/7' }] as RunEvent[]
+    const ahead = [...ARCHIVED, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'end', ok: true }] as SessionEvent[]
+    const full = [...ahead, { kind: 'pull-request', number: 7, url: 'https://x/pr/7' }] as SessionEvent[]
     readLog.mockResolvedValueOnce(ARCHIVED).mockResolvedValue(full)
     render(view({ events: ahead }))
     await waitFor(() => expect(readLog.mock.calls.length).toBeGreaterThanOrEqual(2))
@@ -180,8 +180,8 @@ describe('AgentView event source (#1026/#1383)', () => {
 
 describe('AgentView: a continued run reads as going', () => {
   test('once the feed showed the new turn, the run stays going while the archive catches up and the poll has not said so yet, and ends with the turn', async () => {
-    const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'first turn' }, { kind: 'end', ok: true }] as RunEvent[]
-    const going = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'second turn' }] as RunEvent[]
+    const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'first turn' }, { kind: 'end', ok: true }] as SessionEvent[]
+    const going = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'second turn' }] as SessionEvent[]
     // The archive as it was, then caught up with the channel: the same lines, no more.
     readLog.mockResolvedValueOnce(ended).mockResolvedValue(going)
     const { rerender } = render(view({ events: ended }))
@@ -196,14 +196,14 @@ describe('AgentView: a continued run reads as going', () => {
     expect(screen.getByTestId('composer-live').textContent).toBe('true')
 
     // The turn ends in the log: the run is over, whatever the poll says.
-    const over = [...going, { kind: 'end', ok: true }] as RunEvent[]
+    const over = [...going, { kind: 'end', ok: true }] as SessionEvent[]
     readLog.mockResolvedValue(over)
     rerender(view({ events: over }))
     await waitFor(() => expect(screen.getByTestId('composer-live').textContent).toBe('false'))
   })
 
   test('an ended run whose archive holds an open turn the feed never showed starting is not read as going', async () => {
-    const open = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'cut short' }] as RunEvent[]
+    const open = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'cut short' }] as SessionEvent[]
     readLog.mockResolvedValue(open)
     render(view({ events: open }))
     await waitFor(() => expect(screen.getByText(/cut short/)).toBeTruthy())
@@ -225,7 +225,7 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     render(withWork(view({ live: true, projectName: 'shop' })))
     expect([row().working, row().ended, row().project]).toEqual(['true', 'false', 'shop'])
     cleanup()
-    render(withWork(view({ events: [...LIVE_EVENTS, { kind: 'end', ok: true }] as RunEvent[], card: { status: 'done', saving: true, pr: { number: 4, url: 'https://x/pull/4' }, prState: 'open', prTitle: 'Add a page' } })))
+    render(withWork(view({ events: [...LIVE_EVENTS, { kind: 'end', ok: true }] as SessionEvent[], card: { status: 'done', saving: true, pr: { number: 4, url: 'https://x/pull/4' }, prState: 'open', prTitle: 'Add a page' } })))
     expect([row().working, row().ended, row().saving, row().pr]).toEqual(['false', 'true', 'true', '4 open Add a page'])
     cleanup()
     // A run not known yet to be going or ended is neither.
@@ -234,14 +234,14 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
   })
 
   test("a message sent to an ended agent tells them it works at once, before the agents poll says so; its end tells them it ended", () => {
-    const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'driver', event: { type: 'start', prompt: 'Add a page' } }, { kind: 'end', ok: true }] as RunEvent[]
+    const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'driver', event: { type: 'start', prompt: 'Add a page' } }, { kind: 'end', ok: true }] as SessionEvent[]
     const { rerender } = render(withWork(view({ events: ended })))
     expect(row().ended).toBe('true')
     // The feed shows the new turn; the poll still says ended.
-    const again = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'driver', event: { type: 'start', prompt: 'Add a footer' } }] as RunEvent[]
+    const again = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'driver', event: { type: 'start', prompt: 'Add a footer' } }] as SessionEvent[]
     rerender(withWork(view({ events: again, live: false })))
     expect([row().working, row().ended]).toEqual(['true', 'false'])
-    rerender(withWork(view({ events: [...again, { kind: 'end', ok: true }] as RunEvent[], live: false })))
+    rerender(withWork(view({ events: [...again, { kind: 'end', ok: true }] as SessionEvent[], live: false })))
     expect([row().working, row().ended]).toEqual(['false', 'true'])
   })
 
@@ -249,11 +249,11 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     folder.mockResolvedValue('/w')
     render(view())
     await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))
-    expect(folder).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
+    expect(folder).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
     cleanup()
     folder.mockResolvedValue(null)
-    render(view({ agentId: 'run-2' }))
-    await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { agentId: 'run-2' }))
+    render(view({ agentId: 'session-2' }))
+    await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { agentId: 'session-2' }))
     expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('false')
   })
 })
@@ -292,7 +292,7 @@ describe('the bar shows its facts together (run switch)', () => {
 
   test("work still to push is said in the bar as in every list, not done; a new turn is working (#3161)", () => {
     readLog.mockReturnValue(new Promise(() => {}))
-    const item = { kind: 'waiting' as const, scope: 'run' as const, projectId: 'p1', projectName: 'app', module: 'git-branches', run: 'run-1', words: 'Needs push', title: 't', mark: 'branch' as const }
+    const item = { kind: 'waiting' as const, scope: 'session' as const, projectId: 'p1', projectName: 'app', module: 'git-branches', session: 'session-1', words: 'Needs push', title: 't', mark: 'branch' as const }
     const waiting = { items: [], state: 'fresh' as const, all: { items: [item], whole: ['p1'] } }
     const { rerender } = render(<WaitingContext.Provider value={waiting}>{view({ card: { status: 'done' } })}</WaitingContext.Provider>)
     expect(screen.getByTestId('bar-status').textContent).toBe('unlanded')
@@ -319,7 +319,7 @@ describe('the feed fills in one step (first visit)', () => {
     // was a step of someone else's events before this run's own.
     let answerLog: (v: unknown) => void = () => {}
     readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
-    render(view({ events: [{ kind: 'log', message: 'a different run wrote this line' }] as RunEvent[] }))
+    render(view({ events: [{ kind: 'log', message: 'a different run wrote this line' }] as SessionEvent[] }))
     expect(screen.queryByText(/a different run wrote this line/)).toBeNull()
     expect(screen.queryByText('Loading session…')).toBeNull()
     answerLog(ARCHIVED)
@@ -347,8 +347,8 @@ describe('the feed fills in one step (first visit)', () => {
   })
 
   test("an agent not known to run yet has its saved log read beside the list of runs, and shown once that says it ended, read once", async () => {
-    let answer!: (log: RunEvent[]) => void
-    readLog.mockReturnValue(new Promise<RunEvent[]>(resolve => (answer = resolve)))
+    let answer!: (log: SessionEvent[]) => void
+    readLog.mockReturnValue(new Promise<SessionEvent[]>(resolve => (answer = resolve)))
     const { rerender } = render(view({ live: null, events: [] }))
     expect(readLog).toHaveBeenCalledTimes(1)
     rerender(view({ live: false, events: [] }))
@@ -382,7 +382,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
     { kind: 'driver', event: { type: 'text', text: 'Done.' } },
     { kind: 'driver', event: { type: 'result', text: 'Done.' } },
     { kind: 'end', ok: true },
-  ] as RunEvent[]
+  ] as SessionEvent[]
   const withPanels = (ui: ReactNode, panes: MountedView<'chat.pane'>[]) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.pane': panes } })}>{ui}</ModulesContext.Provider>
   const panel = (over: object) => ({ place: 'chat.pane' as const, id: 'changes', label: 'Changes', icon: () => null, View: () => null, package: '@openagt/ui-pane-changes', projects: ['p1'], ...over })
   const openEdit = async () => {
@@ -393,7 +393,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
   test("with a pane that lists changes, it is there and asks this session's page for that file", async () => {
     const { useRevealedChange, forgetReveals } = await import('../lib/reveal.js')
     forgetReveals()
-    const Asked = () => <span data-testid="asked">{useRevealedChange('p1/run-1')?.path ?? ''}</span>
+    const Asked = () => <span data-testid="asked">{useRevealedChange('p1/session-1')?.path ?? ''}</span>
     readLog.mockResolvedValue(events)
     render(withPanels(<>{view({ events, card: { status: 'done', workspace: WS } })}<Asked /></>, [panel({ changes: true as const })]))
     await openEdit()
@@ -418,7 +418,7 @@ describe('the strip on a session its usage limit stopped', () => {
     limitStop.mockResolvedValue({ window: 'five_hour', resetsAt: Date.now() + 3_600_000, agent: 'Claude' })
     render(view({ live: false, events: [] }))
     expect(await screen.findByText(/Stopped at Claude's five-hour usage limit/)).toBeTruthy()
-    expect(limitStop).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
+    expect(limitStop).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
     cleanup()
     limitStop.mockClear()
     render(view({ live: true }))
@@ -449,7 +449,7 @@ describe('a question the agent stopped on', () => {
     { kind: 'driver', event: { type: 'text', text: 'Two would do.' } },
     { kind: 'choice', id: 'question', title: 'Which database?', options: [{ id: 'pg', label: 'Postgres' }, { id: 'lite', label: 'SQLite' }], recommended: 'pg' },
     { kind: 'end', ok: false, waiting: true },
-  ] as RunEvent[]
+  ] as SessionEvent[]
   const withAsk = (ui: ReactNode) => <ModulesContext.Provider value={questionCard().modules}>{ui}</ModulesContext.Provider>
 
   test('it is a card in the chat, the only place it is asked', async () => {
@@ -486,14 +486,14 @@ describe('a question the agent stopped on', () => {
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
     await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('running'))
     // Its next turn starts while the list of runs still says it waits: it works.
-    const goneOn = [...asked, { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which database?', 'SQLite') } }] as RunEvent[]
+    const goneOn = [...asked, { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which database?', 'SQLite') } }] as SessionEvent[]
     rerender(withAsk(view({ events: goneOn, card: { status: 'waiting' } })))
     await new Promise(r => setTimeout(r, 50))
     expect(screen.getByTestId('bar-status').textContent).toBe('running')
   })
 
   test('once the agent has gone on, the card is gone', async () => {
-    const on = [...asked, { kind: 'driver', event: { type: 'start', prompt: 'MySQL' } }] as RunEvent[]
+    const on = [...asked, { kind: 'driver', event: { type: 'start', prompt: 'MySQL' } }] as SessionEvent[]
     readLog.mockResolvedValue(on)
     render(withAsk(view({ events: on, live: true })))
     await waitFor(() => expect(screen.getAllByLabelText('Your message')).toHaveLength(2))
@@ -503,8 +503,8 @@ describe('a question the agent stopped on', () => {
 
 // What was a line above the message box is said by the chat.
 describe('a message sent while the agent works', () => {
-  const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as RunEvent
-  const text = { kind: 'driver', event: { type: 'text', text: 'Hi.' } } as RunEvent
+  const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as SessionEvent
+  const text = { kind: 'driver', event: { type: 'text', text: 'Hi.' } } as SessionEvent
   const queuedBoxes = () => screen.queryAllByLabelText('Your message, waiting')
 
   test('it shows in the chat as waiting, each one sent, until the agent\'s next prompt arrives: then it is a read message', () => {
@@ -523,7 +523,7 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     const id = `m${queuedIds}`
     expect(queuedBoxes()).toHaveLength(1)
-    rerender(view({ live: true, events: [start('go'), text, { kind: 'driver', event: { type: 'steered', text: 'and then this', id } } as RunEvent] }))
+    rerender(view({ live: true, events: [start('go'), text, { kind: 'driver', event: { type: 'steered', text: 'and then this', id } } as SessionEvent] }))
     expect(queuedBoxes()).toHaveLength(0)
     expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go', 'and then this'])
   })
@@ -533,10 +533,10 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     const id = `m${queuedIds}`
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
     edited.length = 0
     fireEvent.click(screen.getByRole('button', { name: 'Cancel and edit message' }))
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', id })
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', id })
     expect(edited).toEqual(['and then this'])
     expect(queuedBoxes()).toHaveLength(0)
   })
@@ -571,24 +571,24 @@ describe('a message sent while the agent works', () => {
     expect(bar.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Send now: the run hands it to the agent at its next step, and it waits in the chat as the others do.
     fireEvent.click(within(within(bar).getAllByRole('listitem')[0]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: first })
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: first })
     await waitFor(() => expect(queuedBoxes().map(box => box.textContent)).toEqual(['after the turn']))
     expect(within(screen.getByRole('region', { name: 'Queued messages' })).getByText('1 message queued')).toBeTruthy()
     // Edit takes it back into the box; remove takes it back, and that is all.
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: second })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: second })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     fireEvent.click(screen.getByText('queue-later'))
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Remove' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: `m${queuedIds}` })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: `m${queuedIds}` })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
 
   test('one the run could not be told to give back is still queued: it shows again, and why is said', async () => {
     withdrawMessage.mockResolvedValueOnce({ ok: false, error: 'could not reach the run' })
-    const events = [start('go'), text, { kind: 'driver', event: { type: 'queued', id: 'g9', text: 'from the phone' } } as RunEvent]
+    const events = [start('go'), text, { kind: 'driver', event: { type: 'queued', id: 'g9', text: 'from the phone' } } as SessionEvent]
     render(view({ live: true, events }))
     const rows = () => within(screen.getByRole('region', { name: 'Queued messages' })).getAllByRole('listitem').map(row => row.textContent)
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
@@ -606,7 +606,7 @@ describe('a message sent while the agent works', () => {
     sendNow.mockClear()
     withdrawMessage.mockClear()
     edited.length = 0
-    const queued = (id: string, text: string) => ({ kind: 'driver', event: { type: 'queued', id, text } }) as RunEvent
+    const queued = (id: string, text: string) => ({ kind: 'driver', event: { type: 'queued', id, text } }) as SessionEvent
     const events = [start('go'), text, queued('g1', '@brillout on #3841, src/a.ts line 3: Why?'), queued('p1', 'from the phone'), queued('g1', "@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?")]
     const { rerender } = render(view({ live: true, events }))
     const bar = () => screen.getByRole('region', { name: 'Queued messages' })
@@ -615,16 +615,16 @@ describe('a message sent while the agent works', () => {
     expect(queuedBoxes()).toHaveLength(0)
     expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go'])
     fireEvent.click(within(within(bar()).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: 'p1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: 'p1' })
     await waitFor(() => expect(within(bar()).getAllByRole('listitem')).toHaveLength(1))
     fireEvent.click(within(bar()).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: 'g1' })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: 'g1' })
     expect(edited).toEqual(["@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?"])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     // Removed on another device: the log says it is no longer queued.
     rerender(view({ live: true, events: [...events, queued('p2', 'one more')] }))
     expect(within(bar()).getAllByRole('listitem').map(row => row.textContent)).toEqual(['one more'])
-    rerender(view({ live: true, events: [...events, queued('p2', 'one more'), { kind: 'driver', event: { type: 'unqueued', id: 'p2' } } as RunEvent] }))
+    rerender(view({ live: true, events: [...events, queued('p2', 'one more'), { kind: 'driver', event: { type: 'unqueued', id: 'p2' } } as SessionEvent] }))
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
 
@@ -632,7 +632,7 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-later'))
     expect(screen.getByRole('region', { name: 'Queued messages' })).toBeTruthy()
-    rerender(view({ live: true, events: [start('go'), text, { kind: 'driver', event: { type: 'result', text: 'Hi.' } } as RunEvent, start('after the turn')] }))
+    rerender(view({ live: true, events: [start('go'), text, { kind: 'driver', event: { type: 'result', text: 'Hi.' } } as SessionEvent, start('after the turn')] }))
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go', 'after the turn'])
   })
@@ -659,7 +659,7 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
     expect((await screen.findByRole('alert')).textContent).toBe('session A could not be reached')
-    page.rerender(view({ agentId: 'run-2', live: true, events: [start('go'), text] }))
+    page.rerender(view({ agentId: 'session-2', live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-one'))
     expect(screen.queryByRole('alert')).toBeNull()
     let answer: (outcome: unknown) => void = () => {}
@@ -669,7 +669,7 @@ describe('a message sent while the agent works', () => {
     expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
     await act(async () => answer({ ok: false, error: 'session B refused it late' }))
     expect(screen.getByRole('alert').textContent).toBe('session A could not be reached')
-    page.rerender(view({ agentId: 'run-2', live: true, events: [start('go'), text] }))
+    page.rerender(view({ agentId: 'session-2', live: true, events: [start('go'), text] }))
     expect(screen.getByRole('alert').textContent).toBe('session B refused it late')
   })
 
@@ -684,10 +684,10 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: before }))
     expect(queuedBoxes().map(n => n.textContent)).toEqual(['and then this', 'and then this'])
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel and edit message' })[0]!)
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: first })
-    const read = [...before, { kind: 'driver', event: { type: 'steered', text: 'and then this', id: second } } as RunEvent]
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: first })
+    const read = [...before, { kind: 'driver', event: { type: 'steered', text: 'and then this', id: second } } as SessionEvent]
     rerender(view({ live: true, events: read }))
     expect(queuedBoxes()).toHaveLength(0)
     cleanup()
@@ -702,7 +702,7 @@ describe('a message sent while the agent works', () => {
     // The browser tells every other tab of a write, never the one that wrote.
     const sendIn = (tab: typeof one) => {
       fireEvent.click(within(tab.container).getByText('queue-one'))
-      act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'oa.waiting:run-1' })))
+      act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'oa.waiting:session-1' })))
     }
     sendIn(one)
     sendIn(two)
@@ -722,7 +722,7 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-one'))
     expect(queuedBoxes()).toHaveLength(1)
-    rerender(view({ agentId: 'run-2', live: true, events: [start('other'), text] }))
+    rerender(view({ agentId: 'session-2', live: true, events: [start('other'), text] }))
     expect(queuedBoxes()).toHaveLength(0)
   })
 
@@ -732,7 +732,7 @@ describe('a message sent while the agent works', () => {
       givenBack.length = 0
       const { rerender } = render(view({ live: true, events: [start('go'), text] }))
       fireEvent.click(screen.getByText('queue-one'))
-      rerender(view({ live: false, card: { status: 'stopped' }, events: [start('go'), text, { kind: 'end', ok: false, stopped: true }] as RunEvent[] }))
+      rerender(view({ live: false, card: { status: 'stopped' }, events: [start('go'), text, { kind: 'end', ok: false, stopped: true }] as SessionEvent[] }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(0))
       expect(queuedBoxes()).toHaveLength(0)
@@ -747,7 +747,7 @@ describe('a message sent while the agent works', () => {
     try {
       givenBack.length = 0
       const before = [start('go'), text]
-      const stopped = [...before, { kind: 'end', ok: false, stopped: true }] as RunEvent[]
+      const stopped = [...before, { kind: 'end', ok: false, stopped: true }] as SessionEvent[]
       /** Send one in `agentId` as it stops, and wait `ms` once it has stopped. */
       const sendAsItStops = async (agentId: string, ms: number) => {
         const { rerender } = render(view({ agentId, live: true, events: before }))
@@ -757,7 +757,7 @@ describe('a message sent while the agent works', () => {
         act(() => void vi.advanceTimersByTime(ms))
         return rerender
       }
-      const rerender = await sendAsItStops('run-1', 4_000)
+      const rerender = await sendAsItStops('session-1', 4_000)
       expect(queuedBoxes()).toHaveLength(1)
       // It came once the run had ended: the run goes on with it.
       rerender(view({ live: true, events: [...stopped, start('and then this')] }))
@@ -765,7 +765,7 @@ describe('a message sent while the agent works', () => {
       act(() => void vi.advanceTimersByTime(10_000))
       expect(givenBack).toEqual([])
       cleanup()
-      await sendAsItStops('run-2', 5_000)
+      await sendAsItStops('session-2', 5_000)
       expect(givenBack).toEqual(['and then this'])
     } finally {
       vi.useRealTimers()
@@ -783,7 +783,7 @@ describe('a message sent while the agent works', () => {
       const { rerender } = render(view({ live: true, events: [start('go'), text] }))
       fireEvent.click(screen.getByText('queue-one'))
       setShown(false)
-      rerender(view({ live: false, card: { status: 'stopped' }, events: [start('go'), text, { kind: 'end', ok: false, stopped: true }] as RunEvent[] }))
+      rerender(view({ live: false, card: { status: 'stopped' }, events: [start('go'), text, { kind: 'end', ok: false, stopped: true }] as SessionEvent[] }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(10_000))
       expect(queuedBoxes()).toHaveLength(1)
@@ -801,13 +801,13 @@ describe('a message sent while the agent works', () => {
   test('a run whose feed shows its end is ended at once, its Stop gone with the end line, before the list of runs says so', () => {
     const { rerender } = render(view({ live: true, events: [start('go'), text] }))
     expect(screen.getByTestId('composer-live').textContent).toBe('true')
-    rerender(view({ live: true, events: [start('go'), text, { kind: 'end', ok: false, stopped: true, at: new Date().toISOString() }] as RunEvent[] }))
+    rerender(view({ live: true, events: [start('go'), text, { kind: 'end', ok: false, stopped: true, at: new Date().toISOString() }] as SessionEvent[] }))
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
     expect(screen.getByTestId('bar-live').textContent).toBe('false')
   })
 
   test('a run continued by a message is live from the list of runs on, its Stop in the box and the menu, before its new leg writes a line', () => {
-    const before = [start('go'), text, { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[]
+    const before = [start('go'), text, { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as SessionEvent[]
     const { rerender } = render(view({ live: false, events: before }))
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
     rerender(view({ live: true, events: before }))
@@ -816,21 +816,21 @@ describe('a message sent while the agent works', () => {
   })
 
   test('a run that ended on a question tells the box so: a message is the answer', async () => {
-    const asking = [start('go'), { kind: 'end', ok: true, waiting: true }] as RunEvent[]
+    const asking = [start('go'), { kind: 'end', ok: true, waiting: true }] as SessionEvent[]
     readLog.mockResolvedValue(asking)
     render(view({ live: false, events: asking }))
     await waitFor(() => expect(screen.getByTestId('composer-asked').textContent).toBe('true'))
   })
 
   test('a continued run opened afresh is live while its feed replays the leg before, and ends with its own end', () => {
-    const before = [start('go'), text, { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[]
+    const before = [start('go'), text, { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as SessionEvent[]
     const { rerender } = render(view({ live: true, events: [], replayed: false }))
     rerender(view({ live: true, events: before.slice(0, 2), replayed: false }))
     rerender(view({ live: true, events: before, replayed: false }))
     expect(screen.getByTestId('composer-live').textContent).toBe('true')
     rerender(view({ live: true, events: before }))
     expect(screen.getByTestId('composer-live').textContent).toBe('true')
-    rerender(view({ live: true, events: [...before, { kind: 'end', ok: false, stopped: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[] }))
+    rerender(view({ live: true, events: [...before, { kind: 'end', ok: false, stopped: true, at: '2026-01-01T10:00:00.000Z' }] as SessionEvent[] }))
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
   })
 
@@ -844,7 +844,7 @@ describe('a message sent while the agent works', () => {
     afterEach(() => vi.restoreAllMocks())
 
     test('a continued run is live from the list of runs on, before its new leg writes a line', () => {
-      const before = [start('go'), text, { kind: 'end', ok: true, at: new Date(Date.now() - 1000).toISOString() }] as RunEvent[]
+      const before = [start('go'), text, { kind: 'end', ok: true, at: new Date(Date.now() - 1000).toISOString() }] as SessionEvent[]
       const now = Date.now()
       vi.spyOn(Date, 'now').mockReturnValue(now + skew)
       const { rerender } = render(view({ live: false, events: before }))
@@ -853,12 +853,12 @@ describe('a message sent while the agent works', () => {
     })
 
     test('a continued run\'s own end ends it at once, its Stop gone with the end line', () => {
-      const before = [start('go'), text, { kind: 'end', ok: true, at: new Date(Date.now() - 1000).toISOString() }] as RunEvent[]
+      const before = [start('go'), text, { kind: 'end', ok: true, at: new Date(Date.now() - 1000).toISOString() }] as SessionEvent[]
       const now = Date.now()
       vi.spyOn(Date, 'now').mockReturnValue(now + skew)
       const { rerender } = render(view({ live: false, events: before }))
       rerender(view({ live: true, events: before }))
-      rerender(view({ live: true, events: [...before, start('more'), { kind: 'end', ok: false, stopped: true, at: openagentNow() }] as RunEvent[] }))
+      rerender(view({ live: true, events: [...before, start('more'), { kind: 'end', ok: false, stopped: true, at: openagentNow() }] as SessionEvent[] }))
       expect(screen.getByTestId('composer-live').textContent).toBe('false')
       expect(screen.getByTestId('bar-live').textContent).toBe('false')
     })
@@ -898,7 +898,7 @@ describe('a message sent while the agent works', () => {
       const { rerender } = render(view({ live: true, events: [start('go'), text] }))
       fireEvent.click(screen.getByText('queue-one'))
       // The run took it as its next turn, the words as the run read them, and answered it; then it ended, done.
-      const answered = [start('go'), text, { kind: 'end', ok: true }, start('and then this, with what was picked'), { kind: 'driver', event: { type: 'text', text: 'Done that too.' } }, { kind: 'end', ok: true }] as RunEvent[]
+      const answered = [start('go'), text, { kind: 'end', ok: true }, start('and then this, with what was picked'), { kind: 'driver', event: { type: 'text', text: 'Done that too.' } }, { kind: 'end', ok: true }] as SessionEvent[]
       rerender(view({ live: false, events: answered }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(10_000))
@@ -917,7 +917,7 @@ describe('a message sent while the agent works', () => {
       fireEvent.click(screen.getByText('queue-one'))
       fireEvent.click(screen.getByText('queue-later'))
       // The turn ended as it was sent; the run's end, its record and its publishing, holds it a minute and more.
-      const ended = [start('go'), text, { kind: 'end', ok: true }] as RunEvent[]
+      const ended = [start('go'), text, { kind: 'end', ok: true }] as SessionEvent[]
       rerender(view({ live: false, events: ended }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(90_000))
@@ -945,7 +945,7 @@ describe('a message sent while the agent works', () => {
       const { rerender } = render(view({ live: true, events: [start('go'), text] }))
       fireEvent.click(screen.getByText('queue-one'))
       fireEvent.click(screen.getByText('queue-one'))
-      const twice = [start('go'), text, { kind: 'end', ok: true }, { kind: 'end', ok: false }] as RunEvent[]
+      const twice = [start('go'), text, { kind: 'end', ok: true }, { kind: 'end', ok: false }] as SessionEvent[]
       rerender(view({ live: false, events: twice }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(4_000))
@@ -994,7 +994,7 @@ describe('the page\'s two bars', () => {
 })
 
 describe('a run the launcher just started, before its record is there', () => {
-  const options: RunOptions = { skills: { project: 'none' } }
+  const options: SessionOptions = { skills: { project: 'none' } }
   const picks = { publish: 'pr', effort: 'high', options }
   const row = (id: string, name: string) => screen.getByTestId(id).dataset[name]
 
@@ -1039,7 +1039,7 @@ describe('the row under the message box', () => {
     const card = { status: 'done' as const, driver: 'claude-code', model: 'opus', contextTokens: 50_000 }
     const { rerender } = render(view({ live: true, events: [], card: { ...card, status: 'running' } }))
     await waitFor(() => expect(screen.getByRole('img', { name: '50.0k of 200k used · 75% of the context left' })).toBeTruthy())
-    rerender(view({ live: false, events: [{ kind: 'end', ok: true }] as RunEvent[], card }))
+    rerender(view({ live: false, events: [{ kind: 'end', ok: true }] as SessionEvent[], card }))
     await waitFor(() => expect(screen.queryByRole('img', { name: /of the context left/ })).toBeNull())
   })
 })
@@ -1050,7 +1050,7 @@ describe('a run just started', () => {
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
     expect(screen.getByText('Say hi')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toContain('Starting session')
-    const started = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'thought', text: 'hm' } }] as RunEvent[]
+    const started = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'thought', text: 'hm' } }] as SessionEvent[]
     rerender(view({ live: true, events: started, startedWith: 'Say hi' }))
     expect(screen.getAllByText('Say hi')).toHaveLength(1)
     // The same row now says what the agent thinks.
@@ -1063,7 +1063,7 @@ describe('a run just started', () => {
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
     const prompt = rows()[0]!
     expect(prompt.textContent).toContain('Say hi')
-    const session = { kind: 'session', driver: 'claude-code', workspace: '/repo', fake: false } as RunEvent
+    const session = { kind: 'session', driver: 'claude-code', workspace: '/repo', fake: false } as SessionEvent
     rerender(view({ live: true, events: [session], startedWith: 'Say hi' }))
     expect(rows()[0]).toBe(prompt)
     rerender(view({ live: true, events: [session, { kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }], startedWith: 'Say hi' }))
@@ -1072,7 +1072,7 @@ describe('a run just started', () => {
   })
 
   test('a run stopped before its first turn keeps its prompt, has no moving row, and says it stopped', async () => {
-    const stopped = [{ kind: 'end', ok: false, stopped: true }] as RunEvent[]
+    const stopped = [{ kind: 'end', ok: false, stopped: true }] as SessionEvent[]
     // Its archive is its one line: the stop.
     readLog.mockResolvedValue(stopped)
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
@@ -1091,7 +1091,7 @@ describe('a run just started', () => {
 
   test('a run long at work, switched to while its replay is out, never shows its prompt alone with the start line: its chat comes when its log does', () => {
     const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 756_000).toISOString() }
-    const { rerender } = render(view({ agentId: 'run-2', live: true, events: [], replayed: false, card }))
+    const { rerender } = render(view({ agentId: 'session-2', live: true, events: [], replayed: false, card }))
     expect(screen.queryByText(/^Starting/)).toBeNull()
     expect(screen.queryByText('Move the cart')).toBeNull()
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
@@ -1099,8 +1099,8 @@ describe('a run just started', () => {
       { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
       { kind: 'coding-agent-session' },
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
-    ] as RunEvent[]
-    rerender(view({ agentId: 'run-2', live: true, events: log, card }))
+    ] as SessionEvent[]
+    rerender(view({ agentId: 'session-2', live: true, events: log, card }))
     expect(screen.getByText('Move the cart')).toBeTruthy()
     expect(screen.getByText('The cart is moved.')).toBeTruthy()
     expect(screen.queryByText(/^Starting/)).toBeNull()
@@ -1108,21 +1108,21 @@ describe('a run just started', () => {
 
   test('a working run whose replay is slow says it is loading, once the page stops waiting, and never draws a turn of it before its log is in', async () => {
     const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 1_286_000).toISOString() }
-    const { rerender } = render(view({ agentId: 'run-3', live: true, events: [], replayed: false, card }))
+    const { rerender } = render(view({ agentId: 'session-3', live: true, events: [], replayed: false, card }))
     expect(await screen.findByText('Loading session…', undefined, { timeout: 3000 })).toBeTruthy()
     expect(screen.queryByText('Move the cart')).toBeNull()
     const log = [
       { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
       { kind: 'driver', event: { type: 'start', prompt: 'Now the checkout' } },
-    ] as RunEvent[]
-    rerender(view({ agentId: 'run-3', live: true, events: log, card }))
+    ] as SessionEvent[]
+    rerender(view({ agentId: 'session-3', live: true, events: log, card }))
     expect(screen.queryByText('Loading session…')).toBeNull()
     expect(screen.getByText('Now the checkout')).toBeTruthy()
   })
 
   test('once the agent began the chat has no line for its set-up, as T3 Code has none: its branch is in the Activity panel alone', () => {
-    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
+    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as SessionEvent[]
     const { rerender } = render(view({ live: true, events }))
     expect(screen.queryByText('Initialized session')).toBeNull()
     expect(screen.queryByText(/^Starting/)).toBeNull()
@@ -1140,7 +1140,7 @@ describe('a run just started', () => {
       { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } },
       { kind: 'driver', event: { type: 'output', id: 'b1', text: 'README.md' } },
       { kind: 'driver', event: { type: 'text', text: 'Hi.' } },
-    ] as RunEvent[]
+    ] as SessionEvent[]
     const card = { status: 'running' as const, workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' }
     const { rerender } = render(view({ live: true, events, card }))
     const scroller = document.querySelector('[data-slot="message-scroller"]')
@@ -1148,28 +1148,28 @@ describe('a run just started', () => {
     fireEvent.click(step())
     expect(step().getAttribute('aria-expanded')).toBe('true')
     // The same agent, with more to show: its step stays open, in the same scroller.
-    rerender(view({ live: true, events: [...events, { kind: 'driver', event: { type: 'text', text: 'More.' } }] as RunEvent[], card }))
+    rerender(view({ live: true, events: [...events, { kind: 'driver', event: { type: 'text', text: 'More.' } }] as SessionEvent[], card }))
     expect(step().getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[data-slot="message-scroller"]')).toBe(scroller)
     // Another agent: its step is folded, and its chat is a scroller of its own, at its own place.
-    rerender(view({ agentId: 'run-2', live: true, events, card: { ...card, workspace: '/repo/.branches/agent-2', branch: 'agent-2' } }))
+    rerender(view({ agentId: 'session-2', live: true, events, card: { ...card, workspace: '/repo/.branches/agent-2', branch: 'agent-2' } }))
     expect(step().getAttribute('aria-expanded')).toBe('false')
     expect(document.querySelector('[data-slot="message-scroller"]')).not.toBe(scroller)
   })
 
   test('the moving row stays under the answer being written, saying "Thinking", and goes once the run has ended', () => {
-    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }] as RunEvent[]
+    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }] as SessionEvent[]
     const { rerender } = render(view({ live: true, events, writing: 'Hi th' }))
     // Still at it, naming no step: T3 Code keeps its row under the streaming reply.
     expect(screen.getByRole('status').textContent).toContain('Thinking')
-    rerender(view({ live: false, events: [...events, { kind: 'end', ok: true }] as RunEvent[] }))
+    rerender(view({ live: false, events: [...events, { kind: 'end', ok: true }] as SessionEvent[] }))
     expect(screen.queryByRole('status')).toBeNull()
   })
 })
 
 describe('AgentView: a message sent to continue an ended run', () => {
-  const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as RunEvent
-  const ended = [start('Add a page'), { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[]
+  const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as SessionEvent
+  const ended = [start('Add a page'), { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as SessionEvent[]
 
   test('makes the box a working run\'s at once: a ⌘Enter straight after queues, before its feed or the list of runs says it works', async () => {
     readLog.mockResolvedValue(ended)
@@ -1206,7 +1206,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
     const over = { status: 'done', endedAt: new Date(Date.now() + 1000).toISOString() } as never
     rerender(view({ events: ended, card: over }))
     await new Promise(resolve => setTimeout(resolve, 50))
-    rerender(view({ events: [...ended, start('add a logout button'), { kind: 'end', ok: true }] as RunEvent[], card: over }))
+    rerender(view({ events: [...ended, start('add a logout button'), { kind: 'end', ok: true }] as SessionEvent[], card: over }))
     await waitFor(() => expect(screen.getAllByText('add a logout button')).toHaveLength(1))
     expect(givenBack).toEqual([])
   })
@@ -1219,7 +1219,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
     first.unmount()
     vi.useFakeTimers()
     try {
-      const after = [...ended, start('add a logout button, please'), { kind: 'end', ok: true }] as RunEvent[]
+      const after = [...ended, start('add a logout button, please'), { kind: 'end', ok: true }] as SessionEvent[]
       render(view({ live: false, events: after, card: { status: 'done', endedAt: new Date(Date.now() + 1000).toISOString() } as never }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(10_000))
@@ -1259,7 +1259,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
 
     test('goes back to the box when the run ends again without beginning on it, five seconds on', async () => {
       const legBefore = { status: 'done', endedAt: openagentAt(-60_000) } as never
-      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as RunEvent[]
+      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as SessionEvent[]
       readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       const first = render(view({ events: endedThen, card: legBefore }))
@@ -1278,7 +1278,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
 
     test('stays on screen while the record still says the leg before ended, the run not yet continued', async () => {
       const legBefore = { status: 'done', endedAt: openagentAt(-60_000) } as never
-      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as RunEvent[]
+      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as SessionEvent[]
       readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       vi.useFakeTimers()

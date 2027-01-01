@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/sessions'
+import type { SessionEvent } from '@openagt/sessions'
 import { expect, test } from 'vitest'
 import { GitHubMark } from '@openagt/ui/module'
 import type { UiPromptCard } from '@openagt/sessions/parts'
@@ -10,7 +10,7 @@ const PR = 'https://github.com/openagt/openagent/pull/2589'
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 const RESUMED = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 /** reply's output `text` as cards. */
 const cards = (text: string) => replyCards({ automation: 'reply', text })?.cards
@@ -19,7 +19,7 @@ const by = (login: string, did: string, label: string, url: string, body: string
 const CUT = /\n\(cut: the check printed .*\)$/
 
 /** What the scheduler's message `e` brought, as the dashboard has the module read it. */
-function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
+function news(e: SessionEvent): { items: UiPromptCard[] } | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
   const opening = OPENING.exec(sent)

@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
-import type { OnStarted, StartedRun } from '../lib/started-from.js'
+import type { OnStarted, LastStarted } from '../lib/started-from.js'
 
 // The place `ui.sessions`: what the module with the pages of sessions (`@openagt/sessions`) gives the
 // dashboard to draw, and what the dashboard's shell gives each of them.
@@ -11,9 +11,9 @@ export interface UiSessions {
   Pages: ComponentType<UiSessionPagesProps>
   /** The Overview's box that starts a session. */
   OverviewStart: ComponentType<UiOverviewStartProps>
-  /** Start a session in a project, or in none (`SESSIONS_ID`), for a module that asks the dashboard to (`ModuleHost.startRun`): its id, or why there is none. With `ownBranch`, on a branch of its own, whatever the project's settings say. */
+  /** Start a session in a project, or in none (`SESSIONS_ID`), for a module that asks the dashboard to (`ModuleHost.startSession`): its id, or why there is none. With `ownBranch`, on a branch of its own, whatever the project's settings say. */
   start(projectId: string, start: { prompt: string; title?: string; ownBranch?: boolean }): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
-  /** Stop a session, as its page's own Stop does, for a module that asks the dashboard to (`ModuleHost.stopRun`): done, or why not. */
+  /** Stop a session, as its page's own Stop does, for a module that asks the dashboard to (`ModuleHost.stopSession`): done, or why not. */
   stop(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open a pane beside a session's chat, by its name (`<package>/<id>`), for a module that asks the dashboard to (`ModuleHost.openPane`): its tab opened and shown, the side panel open. */
   openPane(projectId: string, agentId: string, pane: string): void
@@ -29,7 +29,7 @@ export interface UiSessionPagesProps {
   projectName: string | null
   projects: ProjectSummary[]
   /** The run this browser tab started last. */
-  started: StartedRun
+  started: LastStarted
   /** Bumped each time a new session is asked for: what was picked on the page for the last one goes. */
   asked: number
   onStarted: OnStarted

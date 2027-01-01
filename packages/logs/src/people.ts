@@ -1,4 +1,4 @@
-import { startOfId, readCard, runIdsOf, type RecordsReader } from '@openagt/sessions/record'
+import { startOfId, readCard, sessionIdsOf, type RecordsReader } from '@openagt/sessions/record'
 
 // Who works in a project: whoever started runs there, as its records tell it (each run is kept
 // under the person who started it, so the people are the records' own folders), and whoever
@@ -14,7 +14,7 @@ export interface PersonActivity {
   /** The name their commits carry, when git knows one. */
   name?: string
   /** Runs they started in the days asked for. */
-  runs: number
+  sessions: number
   /** Of those, how many are going now. */
   running: number
   /** Of those, how many wait on an answer to go on. */
@@ -53,7 +53,7 @@ const PERSONS_OWN_ADDRESS = /^[^[\]]+@users\.noreply\.github\.com$/i
 
 /** The busiest first: the most runs and commits together, then the most lately active. */
 function busiestFirst(a: PersonActivity, b: PersonActivity): number {
-  return b.runs + b.commits - (a.runs + a.commits) || b.lastAt.localeCompare(a.lastAt)
+  return b.sessions + b.commits - (a.sessions + a.commits) || b.lastAt.localeCompare(a.lastAt)
 }
 
 /** A sum of US dollars, to the cent. */
@@ -72,19 +72,19 @@ export async function peopleOf(reader: RecordsReader, dir: string, since: number
   const entry = (email: string, at: number): PersonActivity => {
     const key = email.toLowerCase()
     let person = byEmail.get(key)
-    if (!person) byEmail.set(key, (person = { person: email, runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(at).toISOString(), ...(isMe(email) ? { you: true as const } : {}) }))
+    if (!person) byEmail.set(key, (person = { person: email, sessions: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(at).toISOString(), ...(isMe(email) ? { you: true as const } : {}) }))
     if (new Date(at).toISOString() > person.lastAt) person.lastAt = new Date(at).toISOString()
     return person
   }
   for (const folder of await reader.list(dir)) {
-    const ids = await runIdsOf(reader, dir, folder)
+    const ids = await sessionIdsOf(reader, dir, folder)
     if (ids.length === 0) continue
     const person = entry(folder, startOfId(ids[0]!))
     for (const id of ids) {
       if (!(startOfId(id) >= since)) break
       const card = await readCard(reader, dir, { person: folder, id })
       if (!card) continue
-      person.runs++
+      person.sessions++
       if (card.status === 'running') person.running++
       if (card.status === 'waiting') person.waiting++
       person.cost += card.cost ?? 0

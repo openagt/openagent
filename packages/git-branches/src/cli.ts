@@ -9,7 +9,7 @@ import { sessionNameOf } from './branch-names.js'
 import { branchPushed, worktreeClean, worktreeSize } from './worktree.js'
 import { nameBranch, type NameBranchRefusal } from './name.js'
 import { createCheckout, attachCheckout } from './checkout.js'
-import { markRunBranch } from './run-branch.js'
+import { markSessionBranch } from './session-branch.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { pushBranchByName, pushCheckout, type PushOutcome } from './push.js'
 import { latestRefusalLine } from './latest.js'
@@ -70,13 +70,13 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
 
 /**
  * A checkout an agent made for itself, in a session OpenAgent started (`AGENT_ID`), is that session's:
- * its branch is marked so (`run-branch.ts`), and the pull request opened from it is read back as the
+ * its branch is marked so (`session-branch.ts`), and the pull request opened from it is read back as the
  * session's, as the one from its own checkout is (#2577). The runner's own checkout is the run's
  * anyway, and is made with no command.
  */
-async function markedForRun<T extends { branch: string }>(repo: string, made: T, git: GitRunner): Promise<T> {
+async function markedForSession<T extends { branch: string }>(repo: string, made: T, git: GitRunner): Promise<T> {
   const id = process.env[AGENT_ID_ENV]?.trim()
-  if (id) await markRunBranch(repo, made.branch, id, git)
+  if (id) await markSessionBranch(repo, made.branch, id, git)
   return made
 }
 
@@ -101,14 +101,14 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 1)
     const agentId = agentIdArg(positionals[0]!)
     const repo = await project(cwd, git)
-    return { ok: true, ...(await markedForRun(repo, await createCheckout(repo, { agentId, ...(values.base ? { base: values.base } : {}) }, git), git)) }
+    return { ok: true, ...(await markedForSession(repo, await createCheckout(repo, { agentId, ...(values.base ? { base: values.base } : {}) }, git), git)) }
   },
 
   async attach(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 2)
     const [agentId, branch] = [agentIdArg(positionals[0]!), positionals[1]!]
     const repo = await project(cwd, git)
-    return { ok: true, ...(await markedForRun(repo, await attachCheckout(repo, { agentId, branch, ...(values.base ? { base: values.base } : {}) }, git), git)) }
+    return { ok: true, ...(await markedForSession(repo, await attachCheckout(repo, { agentId, branch, ...(values.base ? { base: values.base } : {}) }, git), git)) }
   },
 
   async name(args, cwd, git) {

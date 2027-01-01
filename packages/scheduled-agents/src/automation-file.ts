@@ -1,7 +1,7 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import { RUN_SKILLS_DIR, SKILL_FILE } from './names.js'
+import { SESSION_SKILLS_DIR, SKILL_FILE } from './names.js'
 
 /**
  * The file of a person's own automation, written and read back. Shared with the project it is a
@@ -171,7 +171,7 @@ export const HALF_SAVED = `${SKILL_FILE}.new`
  * file holds more: neither is an automation, whatever its file says.
  */
 export async function standsAlone(repo: string, name: string): Promise<boolean> {
-  const folder = join(repo, RUN_SKILLS_DIR, name)
+  const folder = join(repo, SESSION_SKILLS_DIR, name)
   try {
     const [dir, entries] = await Promise.all([lstat(folder), readdir(folder)])
     // The leftover of a save is a file: a link or a folder of that name is somebody's, and writing through it would reach something kept elsewhere.

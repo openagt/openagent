@@ -67,7 +67,7 @@ export default defineUiModule({
         run: async (host, { item }) => {
           const projectId = populatedProject(item)
           if (projectId === undefined) return { ok: false, error: 'No project to update the tickets of.' }
-          const started = await host.startRun(projectId, UPDATE_TICKETS_PROMPT)
+          const started = await host.startSession(projectId, UPDATE_TICKETS_PROMPT)
           return started.ok ? { ok: true } : started
         },
       },

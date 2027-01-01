@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
 import { byGivenName } from '../given-name.js'
 import { parseDiary, type AnyDiaryLine, type CardStatus } from '../record.js'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { liveDir } from './live-card.js'
 import { cardOf, checkoutOf, processOf } from './host.js'
 
@@ -18,7 +18,7 @@ import { cardOf, checkoutOf, processOf } from './host.js'
  */
 
 /** A place runs are kept: a project's folder, or the sessions home for those with no project (`projectId` absent). */
-export interface RunPlace {
+export interface SessionPlace {
   dir: string
   projectId?: string
 }
@@ -47,8 +47,8 @@ export interface LeftProcess {
 }
 
 /** A session with something left running. */
-export interface LeftRun {
-  runId: string
+export interface LeftSession {
+  sessionId: string
   /** Where its runs are kept: its project, or `noProject` for a session with no project. */
   projectId?: string
   noProject?: true
@@ -168,20 +168,20 @@ export function waitingIn(diary: readonly AnyDiaryLine[]): BackgroundTask[] {
 }
 
 /** What a run is, as its card in one of the places says it: where it is kept, its process, how it stands. */
-interface RunFound {
-  place?: RunPlace
+interface SessionFound {
+  place?: SessionPlace
   pid?: number
   title?: string
   status?: CardStatus
   endedAt?: string
 }
 
-async function findRunIn(places: readonly RunPlace[], id: string, here: string): Promise<RunFound> {
+async function findSessionIn(places: readonly SessionPlace[], id: string, here: string): Promise<SessionFound> {
   for (const place of places) {
     const card = await cardOf(place.dir, id).catch(() => undefined)
     if (!card) continue
     const { pid, host } = processOf(card)
-    const named = byGivenName(card, await findRun(place.dir, id).catch(() => undefined))
+    const named = byGivenName(card, await findSession(place.dir, id).catch(() => undefined))
     const title = named.title ?? (named.intent || undefined)
     return {
       place,
@@ -208,7 +208,7 @@ export interface LeftRunningDeps {
  * dashboard's. What was shown of it stands until a read says it is gone.
  */
 export interface LeftRead {
-  runs: LeftRun[]
+  sessions: LeftSession[]
   /** The sessions, by id, with processes running that this read could not place or read. */
   unread: string[]
 }
@@ -226,28 +226,28 @@ async function diaryOf(checkout: string, id: string): Promise<AnyDiaryLine[] | u
  * is not known here, and stopping it would stop that run. It is said `unread`, as one whose card
  * cannot be read right now is.
  */
-export async function leftRunning(places: readonly RunPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRead> {
+export async function leftRunning(places: readonly SessionPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRead> {
   const seen = await (deps.scan ?? scanProcesses)()
-  const ids = [...new Set(seen.flatMap(one => (one.runId !== undefined && (only === undefined || one.runId === only) ? [one.runId] : [])))]
+  const ids = [...new Set(seen.flatMap(one => (one.sessionId !== undefined && (only === undefined || one.sessionId === only) ? [one.sessionId] : [])))]
   const here = deps.host ?? hostname()
   const unread: string[] = []
-  const runs = await Promise.all(
-    ids.map(async (runId): Promise<LeftRun | undefined> => {
-      const found = await findRunIn(places, runId, here)
+  const sessions = await Promise.all(
+    ids.map(async (sessionId): Promise<LeftSession | undefined> => {
+      const found = await findSessionIn(places, sessionId, here)
       if (found.place === undefined) {
-        unread.push(runId)
+        unread.push(sessionId)
         return undefined
       }
-      const processes = leftTrees(leftOf(seen, { id: runId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
-      const diary = found.status === 'running' ? await diaryOf(await checkoutOf(found.place.dir, runId), runId) : []
+      const processes = leftTrees(leftOf(seen, { id: sessionId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
+      const diary = found.status === 'running' ? await diaryOf(await checkoutOf(found.place.dir, sessionId), sessionId) : []
       if (diary === undefined) {
-        unread.push(runId)
+        unread.push(sessionId)
         return undefined
       }
       const waiting = waitingIn(diary)
       if (processes.length === 0 && waiting.length === 0) return undefined
       return {
-        runId,
+        sessionId,
         ...(found.place.projectId !== undefined ? { projectId: found.place.projectId } : { noProject: true as const }),
         ...(found.title !== undefined ? { title: found.title } : {}),
         status: found.status!,
@@ -257,28 +257,28 @@ export async function leftRunning(places: readonly RunPlace[], only?: string, de
       }
     }),
   )
-  return { runs: runs.filter(run => run !== undefined).sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0)), unread: unread.sort() }
+  return { sessions: sessions.filter(session => session !== undefined).sort((a, b) => (a.sessionId < b.sessionId ? 1 : a.sessionId > b.sessionId ? -1 : 0)), unread: unread.sort() }
 }
 
 export interface StopLeftDeps extends LeftRunningDeps, StopDeps {}
 
 /**
- * Stop what the session `runId` left running: every such process, or the one `target` names, by its
+ * Stop what the session `sessionId` left running: every such process, or the one `target` names, by its
  * pid and start time. What is stopped is looked up again now, by the run's mark: a pid named that
  * no longer is one of the session's left processes (it ended, or another process took the pid, or
  * it is the run's own at work) is never signalled, nor anything of a run the places do not know. How many processes were told to stop.
  */
-export async function stopLeft(places: readonly RunPlace[], runId: string, target?: { pid: number; startTicks: number }, deps: StopLeftDeps = {}): Promise<number> {
+export async function stopLeft(places: readonly SessionPlace[], sessionId: string, target?: { pid: number; startTicks: number }, deps: StopLeftDeps = {}): Promise<number> {
   const scan = deps.scan ?? scanProcesses
   const seen = await scan()
-  const found = await findRunIn(places, runId, deps.host ?? hostname())
+  const found = await findSessionIn(places, sessionId, deps.host ?? hostname())
   // A run none of the places knows may be another dashboard's at work: nothing of it is stopped.
   if (found.place === undefined) return 0
-  const runLeft = leftOf(seen, { id: runId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' })
-  const named = target === undefined ? undefined : runLeft.find(one => one.pid === target.pid && one.startTicks === target.startTicks)
+  const sessionLeft = leftOf(seen, { id: sessionId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' })
+  const named = target === undefined ? undefined : sessionLeft.find(one => one.pid === target.pid && one.startTicks === target.startTicks)
   if (target !== undefined && named === undefined) return 0
   // A process named is stopped with what runs under it, and with its group when it leads one.
-  const left = named === undefined ? runLeft : [named, ...underOf(named, runLeft), ...runLeft.filter(one => one !== named && named.pgid === named.pid && one.pgid === named.pid)].filter((one, at, all) => all.indexOf(one) === at)
+  const left = named === undefined ? sessionLeft : [named, ...underOf(named, sessionLeft), ...sessionLeft.filter(one => one !== named && named.pgid === named.pid && one.pgid === named.pid)].filter((one, at, all) => all.indexOf(one) === at)
   if (left.length === 0) return 0
   await stopProcesses(left, scan, seen, deps)
   return left.length

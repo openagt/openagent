@@ -25,8 +25,8 @@ import { HandoffSummary } from './HandoffSummary.js'
  * the agent works, or, once it has ended and its branch is read, what the branch holds. A run that
  * changed nothing has no row, nor one whose work landed with no request, or whose branch merged.
  */
-export function ProjectRow(run: UiChatPartProps) {
-  const { projectId, agentId, working, ended, saving, projectName, pr, earlierPrs = [] } = run
+export function ProjectRow(session: UiChatPartProps) {
+  const { projectId, agentId, working, ended, saving, projectName, pr, earlierPrs = [] } = session
   const host = useModuleHost()
   // The run's checkout, read while it works and again the moment a turn starts or ends.
   const checkout = useWorktree(host, projectId, agentId, working)
@@ -80,7 +80,7 @@ export function ProjectRow(run: UiChatPartProps) {
         ) : ended && known ? (
           <HandoffSummary handoff={handoff} />
         ) : (
-          <WorkingSummary run={run} pushed={pushed} />
+          <WorkingSummary session={session} pushed={pushed} />
         )
       }
       pr={pr}
@@ -95,12 +95,12 @@ export function ProjectRow(run: UiChatPartProps) {
  * and the modules' summaries. A just-stopped run keeps showing them until its branch is read, so
  * the summary swaps once, to what the branch holds, instead of blanking for the beat the read takes (#1030).
  */
-function WorkingSummary({ run, pushed }: { run: UiChatPartProps; pushed: Handoff | null }) {
+function WorkingSummary({ session, pushed }: { session: UiChatPartProps; pushed: Handoff | null }) {
   return (
     <>
       {pushed && <HandoffSummary handoff={pushed} />}
-      <Committing projectId={run.projectId} agentId={run.agentId} working={run.working} />
-      <ChatParts at="summary" run={run} />
+      <Committing projectId={session.projectId} agentId={session.agentId} working={session.working} />
+      <ChatParts at="summary" session={session} />
     </>
   )
 }

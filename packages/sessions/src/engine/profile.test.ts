@@ -12,10 +12,10 @@ import { createPlugins, defineModule, settingsIn } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
+import { anyPick, installedSkillsWords, profileNamed, sessionProfile, sessionPicksNamed } from './profile.js'
 import { accountsOn, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
-import { testLogins } from './run-test-support.js'
+import { testLogins } from './session-test-support.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 /** A git host's module with no account: it answers for the repositories on github.com, and for a session with no project. */
@@ -63,13 +63,13 @@ test('the profile named is read through the store; one this computer does not ha
   await settings.set(PROFILES, [reviewer])
   const said: string[] = []
   const log = (line: string): void => void said.push(line)
-  assert.deepEqual(await runProfile('reviewer', settings, log), reviewer)
-  assert.deepEqual(await runProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
+  assert.deepEqual(await sessionProfile('reviewer', settings, log), reviewer)
+  assert.deepEqual(await sessionProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
   assert.deepEqual(said, [])
-  assert.deepEqual(await runProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
+  assert.deepEqual(await sessionProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
   assert.match(said[0]!, /no agent profile gone on this computer: the run is on Default/)
   const unreadable = { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }
-  assert.deepEqual(await runProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
+  assert.deepEqual(await sessionProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
 })
 
 test('a profile\'s Claude and Codex accounts apply where this computer has them: the ones here, in the profile\'s order; none here, or none named, is every account of the computer\'s', async () => {

@@ -5,7 +5,7 @@ import { worksInFolder } from '../folder/branches-options.js'
 import { leaveFolder, openInFolder } from '../folder/in-folder.js'
 import { dropScratch, openScratch } from '../folder/scratch.js'
 import { SESSION_FOLDER_STAYS, sessionFolder } from '../folder/session-folders.js'
-import type { ReleasedFolder, RunContext } from '../plugin.js'
+import type { ReleasedFolder, SessionContext } from '../plugin.js'
 import { folderPart, folderPartFor } from './folder-part.js'
 
 // Where a session works, and what becomes of it: a checkout of its own, which a module makes and takes back
@@ -20,7 +20,7 @@ export const IN_FOLDER_LINE =
  * files go there, where the person sees them, rather than loose in /tmp. A checkout is on the
  * context as soon as it is made: a session that fails after that still has it reclaimed.
  */
-export async function makePlace(ctx: RunContext, git: GitRunner = nodeGitRunner(ctx.env)): Promise<void> {
+export async function makePlace(ctx: SessionContext, git: GitRunner = nodeGitRunner(ctx.env)): Promise<void> {
   const { id, project } = ctx
   const { base, branch, repos = [] } = ctx.options['git-branches'] ?? {}
   const inFolder = worksInFolder(ctx.options)
@@ -50,13 +50,13 @@ export async function makePlace(ctx: RunContext, git: GitRunner = nodeGitRunner(
  * leaves it as it is, whatever it holds. Its scratch folder goes with its checkout, and here
  * while it holds nothing: its next leg makes it again.
  */
-export async function reclaimCheckout(ctx: RunContext, git?: GitRunner): Promise<void> {
+export async function reclaimCheckout(ctx: SessionContext, git?: GitRunner): Promise<void> {
   const facts = (ctx.facts['git-branches'] ??= {})
   facts.reclaimed = await release(ctx, git)
   await dropScratch(sessionsHome(), ctx.id, 'empty')
 }
 
-async function release({ id, project, workspace, options, outcome, facts, plugins }: RunContext, git?: GitRunner): Promise<ReleasedFolder> {
+async function release({ id, project, workspace, options, outcome, facts, plugins }: SessionContext, git?: GitRunner): Promise<ReleasedFolder> {
   const inFolder = worksInFolder(options)
   if (project && inFolder) await leaveFolder(project.dir, id, git).catch(() => {})
   if (workspace === undefined) return { reclaimed: false, reason: 'no checkout' }

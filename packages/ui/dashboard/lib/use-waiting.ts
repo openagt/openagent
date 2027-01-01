@@ -32,14 +32,14 @@ export function useWaiting(): WaitingRead {
 export const needState = (need: Pick<Waiting, 'mark'>): 'waiting' | 'unlanded' => (need.mark === undefined || need.mark === 'question' ? 'waiting' : 'unlanded')
 
 /** `read` less what waits on the runs `gone` names, by their ids: sessions deleted here, which a later read no longer lists. */
-export function withoutRuns(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
-  if (gone.size === 0 || !read.items.some(item => item.run !== undefined && gone.has(item.run))) return read
-  return { ...read, items: read.items.filter(item => item.run === undefined || !gone.has(item.run)) }
+export function withoutSessions(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
+  if (gone.size === 0 || !read.items.some(item => item.session !== undefined && gone.has(item.session))) return read
+  return { ...read, items: read.items.filter(item => item.session === undefined || !gone.has(item.session)) }
 }
 
 /** What waits on run `run` in `read`, by the items' keys ({@link waitingKey}). */
-export function waitingOn(read: ProjectionRead<Waiting>, run: string): string[] {
-  return read.items.flatMap(item => (item.run === run ? [waitingKey(item)] : []))
+export function waitingOn(read: ProjectionRead<Waiting>, session: string): string[] {
+  return read.items.flatMap(item => (item.session === session ? [waitingKey(item)] : []))
 }
 
 /**

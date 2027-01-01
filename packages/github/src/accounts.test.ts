@@ -6,10 +6,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { GhRunner } from './gh.js'
-import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, verifiedToken } from './accounts.js'
+import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, sessionEnv, sessionsAccount, settleAdded, startLogin, stopLogin, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
 import { tokenOf } from './working-account.js'
-import { gitDirsOf } from './in-run.js'
+import { gitDirsOf } from './session-steps.js'
 import { sessionFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
 import { runCli, type CliDeps } from './cli.js'
@@ -131,18 +131,18 @@ test(
 )
 
 test(
-  'runsAccount: the first is picked and kept, also as another comes before it; one OpenAgent forgot falls back',
+  'sessionsAccount: the first is picked and kept, also as another comes before it; one OpenAgent forgot falls back',
   withDir(dir => {
     const path = join(dir, 'picks.json')
     const accounts = [
       { login: 'octo', ok: true },
       { login: 'octo-agent', ok: true },
     ]
-    assert.equal(runsAccount(accounts, path), 'octo')
-    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { runs: { 'github.com': 'octo' } })
-    assert.equal(runsAccount([...accounts].reverse(), path), 'octo')
-    assert.equal(runsAccount([accounts[1]!], path), 'octo-agent')
-    assert.equal(runsAccount([], join(dir, 'none.json')), undefined)
+    assert.equal(sessionsAccount(accounts, path), 'octo')
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { forSessions: { 'github.com': 'octo' } })
+    assert.equal(sessionsAccount([...accounts].reverse(), path), 'octo')
+    assert.equal(sessionsAccount([accounts[1]!], path), 'octo-agent')
+    assert.equal(sessionsAccount([], join(dir, 'none.json')), undefined)
   }),
 )
 
@@ -175,8 +175,8 @@ test('a token is taken as its account\'s once GitHub said so, for a day: another
   assert.equal(verifiedToken(dir, 'tok-a', 'octo', now + VERIFIED_MS), false)
 }))
 
-test('runEnv: the account\u2019s folder for gh; git asks the token of the helper set here alone, ssh addresses go over https, settings already given are kept', () => {
-  const env = runEnv('tok', '/cfg/openagent-github/octo', { login: 'octo', id: 42, name: 'Octo Cat' }, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.x', GIT_CONFIG_VALUE_0: 'y' })
+test('sessionEnv: the account\u2019s folder for gh; git asks the token of the helper set here alone, ssh addresses go over https, settings already given are kept', () => {
+  const env = sessionEnv('tok', '/cfg/openagent-github/octo', { login: 'octo', id: 42, name: 'Octo Cat' }, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.x', GIT_CONFIG_VALUE_0: 'y' })
   assert.equal(env['GH_TOKEN'], 'tok')
   assert.equal(env['GH_CONFIG_DIR'], '/cfg/openagent-github/octo')
   assert.equal(env['GIT_CONFIG_COUNT'], '5')
@@ -186,16 +186,16 @@ test('runEnv: the account\u2019s folder for gh; git asks the token of the helper
   // The real git: whatever helper the person's own config has, this one answers.
   const said = execFileSync('git', ['credential', 'fill'], {
     input: 'protocol=https\nhost=github.com\n\n',
-    env: { ...process.env, ...runEnv('tok-123', '/d', undefined), GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+    env: { ...process.env, ...sessionEnv('tok-123', '/d', undefined), GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
     encoding: 'utf8',
   })
   assert.match(said, /^password=tok-123$/m)
-  const url = execFileSync('git', ['ls-remote', '--get-url', 'git@github.com:o/r.git'], { env: { ...process.env, ...runEnv('t', '/d', undefined) }, encoding: 'utf8' })
+  const url = execFileSync('git', ['ls-remote', '--get-url', 'git@github.com:o/r.git'], { env: { ...process.env, ...sessionEnv('t', '/d', undefined) }, encoding: 'utf8' })
   assert.equal(url.trim(), 'https://github.com/o/r.git')
 })
 
 test(
-  'runEnv: the account\u2019s name is on the commits of the run\u2019s project and its worktrees, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
+  'sessionEnv: the account\u2019s name is on the commits of the run\u2019s project and its worktrees, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
   withDir(async dir => {
     // The environment as a run's agent has it, less any author or git settings a run this test runs in was given.
     const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_(AUTHOR|COMMITTER|CONFIG)_/.test(name) && name !== 'GIT_CONFIG_COUNT'))
@@ -215,7 +215,7 @@ test(
     const committer = (cwd: string) => git(cwd, 'var', 'GIT_COMMITTER_IDENT').replace(/ \d+ [+-]\d{4}$/, '')
     const account = join(dir, 'openagent-github', 'octo')
     const facts = { login: 'octo', id: 42, name: 'Octo "the" Cat' }
-    working = runEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: 'none' }))
+    working = sessionEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: 'none' }))
     const octo = 'Octo "the" Cat <42+octo@users.noreply.github.com>'
     assert.deepEqual([author(project), author(join(project, '.branches', 'agent-x')), committer(join(project, '.branches', 'agent-x'))], [octo, octo, octo])
     assert.deepEqual([author(tests), committer(tests)], ['Tester <tester@example.com>', 'Tester <tester@example.com>'])
@@ -223,16 +223,16 @@ test(
     // A session with no project: the copies of its repos in its folder, which is made after its account is picked.
     const session = await gitDirsOf({ session: '2026-11-21T19-02-26-646Z' })
     const folder = sessionFolder(sessionsHome(), '2026-11-21T19-02-26-646Z')
-    working = runEnv('tok', account, { login: 'octo', id: 42 }, gitEnv, session)
+    working = sessionEnv('tok', account, { login: 'octo', id: 42 }, gitEnv, session)
     execFileSync('git', ['clone', '-q', project, join(folder, 'shop')], { env: gitEnv })
     assert.deepEqual([author(join(folder, 'shop')), author(tests)], ['octo <42+octo@users.noreply.github.com>', 'Tester <tester@example.com>'], 'no name: the login')
     // A run in a project with copies of repos: its commits there are the account's too.
-    working = runEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: '2026-11-21T19-02-26-646Z' }))
+    working = sessionEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: '2026-11-21T19-02-26-646Z' }))
     assert.deepEqual([author(join(folder, 'shop')), author(project), author(tests)], [octo, octo, 'Tester <tester@example.com>'])
     rmSync(folder, { recursive: true, force: true })
     // No facts kept, or nowhere given: git signs as it would.
-    assert.equal(runEnv('tok', account, undefined, gitEnv, session)['GIT_CONFIG_COUNT'], '4')
-    assert.equal(runEnv('tok', account, facts, gitEnv)['GIT_CONFIG_COUNT'], '4')
+    assert.equal(sessionEnv('tok', account, undefined, gitEnv, session)['GIT_CONFIG_COUNT'], '4')
+    assert.equal(sessionEnv('tok', account, facts, gitEnv)['GIT_CONFIG_COUNT'], '4')
   }),
 )
 
@@ -255,9 +255,9 @@ test(
     })
     const said = await run(['accounts'], { gh, env, hasBrew: async () => true, installing: () => undefined, underWay: () => undefined })
     assert.deepEqual(said.out['accounts'], [
-      { login: 'octo', ok: true, runs: true, avatar: 'https://github.com/octo.png?size=64', addWorkflowScope: `GH_CONFIG_DIR=${join(root, 'octo')} gh auth refresh -h github.com -s workflow --insecure-storage` },
-      { login: 'octo-agent', ok: true, runs: false, avatar: 'https://github.com/octo-agent.png?size=64' },
-      { login: 'octo-app', ok: true, runs: false, avatar: 'https://github.com/octo-app.png?size=64' },
+      { login: 'octo', ok: true, forSessions: true, avatar: 'https://github.com/octo.png?size=64', addWorkflowScope: `GH_CONFIG_DIR=${join(root, 'octo')} gh auth refresh -h github.com -s workflow --insecure-storage` },
+      { login: 'octo-agent', ok: true, forSessions: false, avatar: 'https://github.com/octo-agent.png?size=64' },
+      { login: 'octo-app', ok: true, forSessions: false, avatar: 'https://github.com/octo-app.png?size=64' },
     ])
     assert.equal(hasWorkflowScope("  - Token scopes: 'repo', 'workflow'"), true)
     assert.equal(hasWorkflowScope("  - Token scopes: 'repo', 'workflows:read'"), false)
@@ -279,8 +279,8 @@ test(
     assert.equal(said.out['install'], undefined, 'nothing to install while gh is here')
     assert.match(String(said.out['logo']), /^<svg/)
     assert.deepEqual(said.out['accounts'], [
-      { login: 'octo', ok: true, runs: true, avatar: 'https://github.com/octo.png?size=64' },
-      { login: 'octo-agent', ok: true, runs: false, avatar: 'https://github.com/octo-agent.png?size=64' },
+      { login: 'octo', ok: true, forSessions: true, avatar: 'https://github.com/octo.png?size=64' },
+      { login: 'octo-agent', ok: true, forSessions: false, avatar: 'https://github.com/octo-agent.png?size=64' },
     ])
     const other = await run(['accounts', '--host', 'gitlab.com'], { gh: ghWith(), env })
     assert.equal(other.code, 1)
@@ -422,7 +422,7 @@ test(
     assert.equal((await run(['env'], { gh: ghWith(), env })).out['login'], 'octo-agent')
     assert.deepEqual((await run(['forget', 'octo-agent'], { gh: ghWith(), env })).out, { ok: true, login: 'octo-agent' })
     assert.ok(!existsSync(join(root, 'octo-agent')))
-    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'openagent-github.json'), 'utf8')), { runs: {} })
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'openagent-github.json'), 'utf8')), { forSessions: {} })
     assert.deepEqual((await run(['forget', 'stranger'], { gh: ghWith(), env })).out, { ok: true, login: 'stranger' })
     assert.equal((await run(['forget', '../x'], { gh: ghWith(), env })).code, 2)
   }),

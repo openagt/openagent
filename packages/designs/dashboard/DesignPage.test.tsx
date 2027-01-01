@@ -16,16 +16,16 @@ afterEach(() => {
 
 describe('a design open', () => {
   test('its bar: the way back, its title and where it stands, the session that made it, its boards; Pick… writes the pick', async () => {
-    let design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    let design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const host = designsHost(
       (name, input) => {
         if (name === 'pick') {
-          design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1', status: 'picked', picked: String(input['board']) })
+          design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1', status: 'picked', picked: String(input['board']) })
           return { ok: true, design: design.design }
         }
         return name === 'design' ? design : null
       },
-      [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
+      [{ id: 'session-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
     )
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     expect(await screen.findByRole('heading', { name: 'Cart page options' })).toBeTruthy()
@@ -78,9 +78,9 @@ describe('a design open', () => {
   })
 
   test('a board its session is writing: the bar says so, and stops saying it within a few seconds of the session ending', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' }, { written: { 'today.html': 's1' } })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' }, { written: { 'today.html': 's1' } })
     let status: 'running' | 'done' = 'running'
-    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), agents))
     const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
     expect(await within(bar).findByText(/1 of 2 boards · writing/)).toBeTruthy()
@@ -244,7 +244,7 @@ describe("a design's pages", () => {
   })
 
   test('a board an answer names, on another page, is a link that opens its page', async () => {
-    const asked = { id: 'c1', kind: 'ask', board: 'today.html', at: [10, 10], marks: [], by: { name: 'Ana Lee' }, made: '2026-12-12T10:00:00.000Z', text: 'Move it', sessions: ['run-1'], replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'I moved it to A · Side.', agent: true }] }
+    const asked = { id: 'c1', kind: 'ask', board: 'today.html', at: [10, 10], marks: [], by: { name: 'Ana Lee' }, made: '2026-12-12T10:00:00.000Z', text: 'Move it', sessions: ['session-1'], replies: [{ by: { name: 'Agent', session: 'session-1' }, at: '2026-12-12T10:02:00.000Z', text: 'I moved it to A · Side.', agent: true }] }
     const made: Design = { title: 'Cart page options', status: 'open', pages: [HOME, FLOW], boards: [TODAY, SIDE] }
     renderWithHost(<DesignPage projectId="p" folder={FOLDER} comment="c1" />, designsHost(name => (name === 'design' ? listed(FOLDER, made) : name === 'comments' ? [asked] : null)))
     const thread = await screen.findByRole('region', { name: /^Thread: Move it/ })
@@ -388,8 +388,8 @@ describe("a design's comments", () => {
     by: { name: 'Ana Lee', email: 'ana@example.com' },
     made: '2026-12-12T10:00:00.000Z',
     text: 'Make the button green',
-    sessions: ['run-1'],
-    replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: A2 has it green.', agent: true, changed: ['a.html'] }],
+    sessions: ['session-1'],
+    replies: [{ by: { name: 'Agent', session: 'session-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: A2 has it green.', agent: true, changed: ['a.html'] }],
   }
   const OWED: Comment = { ...ASKED, id: 'c2', text: 'And the total bolder', replies: [] }
   const NOTE: Comment = { ...ASKED, id: 'c3', kind: 'note', text: 'Ask legal about the words', sessions: [], replies: [] }
@@ -410,16 +410,16 @@ describe("a design's comments", () => {
   }
 
   test('Comments says how many answers are owed; its list has a row for each, who wrote it, when and where, its words and replies; a row opens its thread beside its pin, the agent’s answer by its session’s name, and a reply goes to the agent', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const host = designsHost(
       (name, input) => {
         if (name === 'design') return design
         if (name === 'comments') return [ASKED, { ...OWED, at: [600, 400] }, { ...NOTE, at: [900, 600] }]
-        if (name === 'reply') return { ok: true, comment: { ...OWED, replies: [{ by: { name: 'Ana Lee' }, at: '2026-12-12T11:00:00.000Z', text: String(input['text']) }] }, sent: 'run-1' }
+        if (name === 'reply') return { ok: true, comment: { ...OWED, replies: [{ by: { name: 'Ana Lee' }, at: '2026-12-12T11:00:00.000Z', text: String(input['text']) }] }, sent: 'session-1' }
         if (name === 'people') return (input['emails'] as string[]).map(email => ({ email, login: 'ana', avatar: 'https://avatars.example/ana.png' }))
         return null
       },
-      [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
+      [{ id: 'session-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
     )
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     expect(await screen.findByRole('button', { name: 'Comments: 1 waiting for the agent' })).toBeTruthy()
@@ -461,7 +461,7 @@ describe("a design's comments", () => {
   })
 
   test('an ask of the whole design is no pin on the canvas: the list of comments and the history of asks hold it, and either opens its thread beside itself', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const WHOLE: Comment = { ...ASKED, id: 'c7', board: 'today.html', at: [1264, 16], whole: true, text: 'Warmer colours everywhere', marks: [], replies: [] }
     const { element: _element, ...whole } = WHOLE
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : name === 'comments' ? [ASKED, whole] : null)))
@@ -487,7 +487,7 @@ describe("a design's comments", () => {
   test('on a canvas too narrow for the list and a thread side by side, the list makes way for the thread', async () => {
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(560)
     try {
-      const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+      const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
       renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : name === 'comments' ? [ASKED] : null)))
       expect(await openThread(/Make the button green/)).toBeTruthy()
       expect(screen.queryByRole('region', { name: 'All comments' })).toBeNull()
@@ -497,10 +497,10 @@ describe("a design's comments", () => {
   })
 
   test('while the agent works on an ask: "Thinking…" over the toolbar, with Stop, which stops its session; in the thread that waits, a row of the agent’s, "Working…"; not working, the answer is owed', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
-    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['run-1'] }] : null)
-    const stopRun = vi.fn(async () => ({ ok: true as const }))
-    const host = designsHost(answer, [{ id: 'run-1', status: 'running', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }], { stopRun })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['session-1'] }] : null)
+    const stopSession = vi.fn(async () => ({ ok: true as const }))
+    const host = designsHost(answer, [{ id: 'session-1', status: 'running', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }], { stopSession })
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     const pill = await screen.findByRole('status', { name: '“Cart page design” is working on a request' })
     expect(pill.textContent).toBe('Thinking…')
@@ -509,34 +509,34 @@ describe("a design's comments", () => {
     expect(row.textContent).toBe('Cart page designnowWorking…')
     expect(within(thread).queryByText(/Not answered/)).toBeNull()
     fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
-    await waitFor(() => expect(stopRun).toHaveBeenCalledWith('p', 'run-1'))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p', 'session-1'))
     // One that cannot be stopped says why.
-    stopRun.mockResolvedValueOnce({ ok: false, error: 'It runs on another computer.' } as never)
+    stopSession.mockResolvedValueOnce({ ok: false, error: 'It runs on another computer.' } as never)
     fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
     expect(await screen.findByText('It runs on another computer.')).toBeTruthy()
     cleanup()
 
     // Its session ended, nobody is at work: the answer is owed, and nothing to stop.
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'session-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
     const waiting = await openThread(/And the total bolder/)
     expect(within(waiting).getByText(/Not answered/)).toBeTruthy()
     expect(screen.queryByText('Thinking…')).toBeNull()
   })
 
   test('"Thinking…" shows from the moment an ask is sent to a session that had ended, its session waking; Stop pressed then stops the session once it is at work; then the pill follows the session', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made: new Date().toISOString() }] : null)
     let status: 'done' | 'running' = 'done'
-    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
-    const stopRun = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents, { stopRun }))
+    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const stopSession = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents, { stopSession }))
     const pill = await screen.findByRole('status', { name: '“Cart page design” is working on a request' })
     expect(pill.textContent).toBe('Thinking…')
     // Nothing to stop yet: Stop waits for the session, and says nothing of it.
     fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
-    await waitFor(() => expect(stopRun).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledTimes(1))
     status = 'running'
-    await waitFor(() => expect(stopRun).toHaveBeenCalledTimes(2), { timeout: 5_000 })
+    await waitFor(() => expect(stopSession).toHaveBeenCalledTimes(2), { timeout: 5_000 })
     expect(screen.queryByText('Nothing to stop.')).toBeNull()
     // Stopped, its session ended: nobody is at work on the ask, however fresh it is.
     status = 'done'
@@ -544,21 +544,21 @@ describe("a design's comments", () => {
   }, 15_000)
 
   test('an ask whose session is not seen at work in time is on its way no more: no "Thinking…", its answer owed', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const made = new Date(Date.now() - WAKING_MS + 1_500).toISOString()
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : null)
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'session-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
     expect(await screen.findByText('Thinking…')).toBeTruthy()
     await waitFor(() => expect(screen.queryByText('Thinking…')).toBeNull(), { timeout: 3_000 })
     expect(within(await openThread(/And the total bolder/)).getByText(/Not answered/)).toBeTruthy()
   })
 
   test('the list of asks says a fresh ask is on its way, "Sending…", until its session is at work, "Working…"; only one not taken up in time is "Not answered", with Ask again', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     let made = new Date().toISOString()
-    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : name === 'reply' ? { ok: true, comment: OWED, sent: 'run-1' } : null)
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : name === 'reply' ? { ok: true, comment: OWED, sent: 'session-1' } : null)
     let status: 'done' | 'running' = 'done'
-    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     const asks = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Earlier requests' }))
       return screen.getByRole('region', { name: 'Earlier requests' })
@@ -588,27 +588,27 @@ describe("a design's comments", () => {
   }, 15_000)
 
   test('a session just started for an ask, not listed at first, is asked for again within a couple of seconds: "Thinking…" shows soon', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
-    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['run-1'] }] : null)
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['session-1'] }] : null)
     // Not listed for its first second.
     const since = Date.now()
-    const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'run-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'session-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
     expect(await screen.findByRole('status', { name: '“Cart page design” is working on a request' }, { timeout: 3_500 })).toBeTruthy()
   })
 
   test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'gone' })
-    const startRun = vi.fn(async () => ({ ok: true as const, agentId: 'run-9' }))
+    const startSession = vi.fn(async () => ({ ok: true as const, agentId: 'session-9' }))
     const host = designsHost(
       name => {
         if (name === 'design') return design
         if (name === 'comment') return { ok: true, comment: { ...OWED, id: 'c9', sessions: undefined }, start: { prompt: 'Ana commented on the design…', title: 'Design: Cart page options' } }
-        if (name === 'started') return { ok: true, comment: { ...OWED, id: 'c9', sessions: ['run-9'] } }
+        if (name === 'started') return { ok: true, comment: { ...OWED, id: 'c9', sessions: ['session-9'] } }
         return null
       },
       [],
-      { startRun },
+      { startSession },
     )
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     fireEvent.click(await screen.findByRole('button', { name: 'A · Side' }))
@@ -616,12 +616,12 @@ describe("a design's comments", () => {
     const card = await screen.findByRole('dialog', { name: 'Comment' })
     fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Bigger' } })
     fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
-    await waitFor(() => expect(startRun).toHaveBeenCalledWith('p', 'Ana commented on the design…', { land: false, title: 'Design: Cart page options' }))
-    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'started', { folder: '2026-12-11_cart', id: 'c9', session: 'run-9' }))
+    await waitFor(() => expect(startSession).toHaveBeenCalledWith('p', 'Ana commented on the design…', { land: false, title: 'Design: Cart page options' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'started', { folder: '2026-12-11_cart', id: 'c9', session: 'session-9' }))
   })
 
   test('the list holds the open threads, the resolved, your own or all, and the canvas pins the ones listed; the menu hides the pins, or resolves them all', async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const RESOLVED = { ...ASKED, id: 'c4', at: [900, 600] as [number, number], text: 'Settled last week', resolved: { by: { name: 'Ben' }, at: '2026-12-12T12:00:00.000Z' } }
     let all: Comment[] = [{ ...ASKED, mine: true } as Comment, { ...OWED, at: [600, 400] }, RESOLVED]
     const host = designsHost((name, input) => {
@@ -670,7 +670,7 @@ describe("a design's comments", () => {
   })
 
   test("under the agent's answer: Undo takes the answer out and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const kept = { ...ASKED, kept: 'comments/c1/0' }
     // A thread with two asks answered: only its last answer can be tried again.
     const twice: Comment = {
@@ -696,7 +696,7 @@ describe("a design's comments", () => {
       }
       if (name === 'rethink') {
         all = all.map(each => (each.id === input['id'] ? { ...each, replies: [...each.replies, { by: { name: 'Sam Roe' }, at: '2026-12-12T12:01:00.000Z', text: 'Try this a different way.', rethink: true as const }] } : each))
-        return { ok: true, comment: all[0], sent: 'run-1' }
+        return { ok: true, comment: all[0], sent: 'session-1' }
       }
       return null
     })
@@ -732,7 +732,7 @@ describe("a design's comments", () => {
   }, 15_000)
 
   test("an answer that comes while the page is open is said at the canvas's foot, with its Undo, or Read when nothing changed; the clock in the bar lists every ask, the newest first; a link to a comment opens its thread", async () => {
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const old = { ...ASKED, kept: 'comments/c1/0' }
     let all: Comment[] = [old, { ...OWED, kept: 'comments/c2/0' }, { ...NOTE, id: 'c3', kind: 'ask', text: 'Which title?', replies: [] }]
     const host = designsHost((name, input) => {
@@ -784,7 +784,7 @@ describe("a design's comments", () => {
 
   test('a thread is resolved by its tick; its "…" edits it for who wrote it and deletes it for who may', async () => {
     Element.prototype.getAnimations ??= () => []
-    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     let all: Array<Comment & { mine?: true; removable?: true }> = [{ ...OWED, mine: true, removable: true }, { ...NOTE, removable: true }, ASKED]
     const host = designsHost((name, input) => {
       if (name === 'design') return design

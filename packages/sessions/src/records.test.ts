@@ -9,18 +9,18 @@ test('the cards of a folder are read many at a time and never all at once, and c
   let open = 0
   let most = 0
   const reader: RecordsReader = {
-    list: async dir => (dir === 'runs' ? ['ada@example.com'] : ids.flatMap(run => [`${run}.json`, `${run}.jsonl`])),
+    list: async dir => (dir === 'sessions' ? ['ada@example.com'] : ids.flatMap(session => [`${session}.json`, `${session}.jsonl`])),
     read: async path => {
       most = Math.max(most, ++open)
-      const run = path.split('/').at(-1)!.replace('.json', '')
+      const session = path.split('/').at(-1)!.replace('.json', '')
       // The newer the run, the later its card is there.
-      await new Promise(resolve => setTimeout(resolve, ids.indexOf(run) % 7))
+      await new Promise(resolve => setTimeout(resolve, ids.indexOf(session) % 7))
       open--
-      return run === ids[3] ? '{not json' : JSON.stringify({ id: run, startedAt: '2026-07-04T00:00:00.000Z', status: 'done' })
+      return session === ids[3] ? '{not json' : JSON.stringify({ id: session, startedAt: '2026-07-04T00:00:00.000Z', status: 'done' })
     },
   }
-  const cards = await readCards(reader, 'runs')
-  assert.deepEqual(cards.map(card => card.id), ids.filter(run => run !== ids[3]).reverse(), 'one that does not parse is left out')
+  const cards = await readCards(reader, 'sessions')
+  assert.deepEqual(cards.map(card => card.id), ids.filter(session => session !== ids[3]).reverse(), 'one that does not parse is left out')
   assert.deepEqual([...new Set(cards.map(card => card.person))], ['ada@example.com'])
   assert.equal(most, 64)
 })

@@ -8,7 +8,7 @@ import { leaveFolder, openInFolder } from '@openagt/sessions/folder'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
 
 // What the dashboard shows and does of a run that works in the project's own folder (#2963), on real
@@ -52,13 +52,13 @@ test("discarding a run's changes and removing its checkout leave the project's f
   try {
     await openInFolder(p.dir, ID, git)
     const before = await stateOf(p.dir)
-    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ options: IN_FOLDER })] }) })
+    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ options: IN_FOLDER })] }) })
     assert.equal((await discard(host, { agentId: ID })).ok, false)
     assert.deepEqual(await checkout(host, { agentId: ID }), { kept: false }, 'no checkout to remove')
     await removeCheckout(host, { agentId: ID })
     assert.deepEqual(await stateOf(p.dir), before)
     // A record that does not say where the run worked: git in its own folder would act on the project's.
-    const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [runSummary()] }) })
+    const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary()] }) })
     assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' })
     assert.deepEqual(await stateOf(p.dir), before)
   } finally {
@@ -70,7 +70,7 @@ test("what a run in the project's folder leaves to do is what it changed there a
   const p = await busyProject()
   try {
     const said: unknown[] = []
-    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ checkout: p.dir, options: IN_FOLDER })], steer: async (_run, line) => void said.push(line) }) })
+    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ checkout: p.dir, options: IN_FOLDER })], steer: async (_run, line) => void said.push(line) }) })
     const pending = async () => (await handoff(host, { agentId: ID }))?.pendingFiles
 
     // A leg that changed nothing: the person's changes are theirs.

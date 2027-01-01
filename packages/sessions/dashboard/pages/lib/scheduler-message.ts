@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { OptionPlaces } from '@openagt/ui/module'
 import type { UiPrompt, UiPromptCards } from '@openagt/sessions/parts'
 import { ListTodo } from 'lucide-react'
@@ -31,7 +31,7 @@ function printedIn(sent: string): string {
  * a new session's by what its check found, a session it went on with by its prompt, a working one by the message it was
  * handed.
  */
-export function schedulerNews(e: RunEvent, readers: readonly PromptCards[]): UiPromptCards | undefined {
+export function schedulerNews(e: SessionEvent, readers: readonly PromptCards[]): UiPromptCards | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const row = schedulerRow(e)
   if (row === undefined) return undefined
@@ -71,7 +71,7 @@ function listed(printed: string, cut: boolean): UiPromptCards | undefined {
  * working one's, the message it was handed. None for a session started by its command alone. The page shows it as it
  * is when no module reads it.
  */
-export function schedulerPrinted(e: RunEvent): string | undefined {
+export function schedulerPrinted(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const event = e.event
   const sent = event.type === 'steered' ? event.text : (event.found ?? event.prompt)
@@ -84,7 +84,7 @@ export function schedulerPrinted(e: RunEvent): string | undefined {
  * The row of the automation whose message `e` is, its command without its slash and its word (`triage quick`): the
  * one that started or went on with it, or handed it the message. None for a message of no row.
  */
-function schedulerRow(e: RunEvent): string | undefined {
+function schedulerRow(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const by = e.event.by
   return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
@@ -95,7 +95,7 @@ function schedulerRow(e: RunEvent): string | undefined {
  * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
  * None for an automation kept on this computer, whose prompt is its own text.
  */
-export function schedulerAutomation(e: RunEvent): string | undefined {
+export function schedulerAutomation(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   if (e.event.type === 'start') return /^\/(\S+)/.exec(e.event.prompt)?.[1]
   const by = e.event.by

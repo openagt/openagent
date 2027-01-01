@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { STOPPED_ACT, isPrompt, type By } from '../../../src/browser.js'
 
 // Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop
@@ -6,12 +6,12 @@ import { STOPPED_ACT, isPrompt, type By } from '../../../src/browser.js'
 // the bubble is that end's.
 
 /** Who sent a message: its `start` or `steered` says, on a computer shared by a team. */
-export function sentBy(e: RunEvent): By | undefined {
+export function sentBy(e: SessionEvent): By | undefined {
   return e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.by : undefined
 }
 
 /** Whether a row is a Stop's `act`: the bubble where the agent stopped says it, not a row of its own. */
-export function isStopAct(e: RunEvent): boolean {
+export function isStopAct(e: SessionEvent): boolean {
   return e.kind === 'act' && e.act === STOPPED_ACT
 }
 
@@ -25,8 +25,8 @@ export interface Stop {
  * The Stop of each stopped end of the log, the one written in its turn, each by the event its row
  * is; and the message the scheduler started the session with, when the log has its start (`whole`).
  */
-export function whoActed(events: readonly RunEvent[], whole = true): { stops: Map<RunEvent, Stop>; scheduled: RunEvent | undefined } {
-  const stops = new Map<RunEvent, Stop>()
+export function whoActed(events: readonly SessionEvent[], whole = true): { stops: Map<SessionEvent, Stop>; scheduled: SessionEvent | undefined } {
+  const stops = new Map<SessionEvent, Stop>()
   const first = whole ? events.find(isPrompt) : undefined
   const scheduled = first !== undefined && fromScheduler(first) ? first : undefined
   let stop: Stop | undefined
@@ -41,7 +41,7 @@ export function whoActed(events: readonly RunEvent[], whole = true): { stops: Ma
 }
 
 /** Whether a message is OpenAgent's scheduler's. */
-export function fromScheduler(e: RunEvent): boolean {
+export function fromScheduler(e: SessionEvent): boolean {
   const by = sentBy(e)
   return by !== undefined && 'openagent' in by && by.openagent === 'scheduler'
 }

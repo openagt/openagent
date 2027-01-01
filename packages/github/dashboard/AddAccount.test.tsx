@@ -17,7 +17,7 @@ const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({
   tool: 'gh',
   installed: true,
   install: 'brew install gh',
-  accounts: [{ login: 'octo', runs: true, ok: true, avatar: '' }],
+  accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '' }],
   projects: [],
   ...over,
 })
@@ -63,7 +63,7 @@ describe('the dialog that adds a GitHub account', () => {
     expect(within(dialog).getByText('Sign in there with the account your agents should use. Your own GitHub login on this computer stays as it is.')).toBeTruthy()
     expect(onClose).not.toHaveBeenCalled()
     // The person signed in at GitHub: gh now lists one account more.
-    accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: '' }, { login: 'octo-agent', runs: false, ok: true, avatar: '' }] })
+    accounts = read({ accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '' }, { login: 'octo-agent', forSessions: false, ok: true, avatar: '' }] })
     expect(await within(dialog).findByText('@octo-agent is added.', undefined, { timeout: 4000 })).toBeTruthy()
     await waitFor(() => expect(onClose).toHaveBeenCalledWith('octo-agent'), { timeout: 3000 })
     // Nothing to give up: the login ended by itself.
@@ -79,7 +79,7 @@ describe('the dialog that adds a GitHub account', () => {
   })
 
   test('a login GitHub no longer took, added again, is the account it added', async () => {
-    accounts = read({ accounts: [{ login: 'octo', runs: true, ok: false, avatar: '' }] })
+    accounts = read({ accounts: [{ login: 'octo', forSessions: true, ok: false, avatar: '' }] })
     const onClose = vi.fn()
     draw(<AddAccountDialog open onClose={onClose} />)
     await waitFor(() => expect(login).toHaveBeenCalled())
@@ -143,7 +143,7 @@ describe('the press for no account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a GitHub account' }))
     await screen.findByRole('dialog', { name: 'Add a GitHub account' })
     await waitFor(() => expect(login).toHaveBeenCalled())
-    accounts = read({ accounts: [{ login: 'octo-agent', runs: true, ok: true, avatar: '' }] })
+    accounts = read({ accounts: [{ login: 'octo-agent', forSessions: true, ok: true, avatar: '' }] })
     await waitFor(() => expect(onChanged).toHaveBeenCalled(), { timeout: 5000 })
     rerender(<AccountFix accounts={read()} onChanged={onChanged} />)
     expect(screen.queryByRole('button', { name: 'Add a GitHub account' })).toBeNull()

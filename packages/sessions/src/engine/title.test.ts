@@ -5,7 +5,7 @@ import { FakeDriver, type FakeCodingAgentSession, readyPrompt, type Driver, type
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, namesNoWork, itemsToName, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
+import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, namesNoWork, itemsToName, nameFor, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
 
 // A run's short name: what the small model is asked, what is taken from its answer, and that the
 // asking is a session of its own that never touches the run's record.
@@ -148,7 +148,7 @@ test('from the items a bare command works on, the model is told the command come
 
 test('the agent is asked in a session of its own, on its small model', async () => {
   const driver = naming('README.md condensing')
-  assert.equal(await nameRun(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')
+  assert.equal(await nameFor(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(driver.starts.length, 1)
   assert.equal(driver.sessions[0]?.sent[0]?.model, 'haiku', "the agent's own small model")
   assert.equal(driver.starts[0]?.system, TITLE_SYSTEM)
@@ -161,9 +161,9 @@ test('the agent is asked in a session of its own, on its small model', async () 
 })
 
 test('an agent with no small model named for it, and one that fails, name nothing', async () => {
-  assert.equal(await nameRun(new FakeDriver({ respond: () => 'Anything' }), { prompt: 'do it' }), undefined)
+  assert.equal(await nameFor(new FakeDriver({ respond: () => 'Anything' }), { prompt: 'do it' }), undefined)
   const broken: Driver = { id: 'claude-code', namingModel: 'haiku', start: () => Promise.reject(new Error('not logged in')) }
-  assert.equal(await nameRun(broken, { prompt: 'do it' }), undefined)
+  assert.equal(await nameFor(broken, { prompt: 'do it' }), undefined)
 })
 
 test('the process that named the run is ended once it answered, never left to exit on its own', async () => {
@@ -190,7 +190,7 @@ test('the process that named the run is ended once it answered, never left to ex
       dispose: () => Promise.resolve(),
     }),
   }
-  assert.equal(await nameRun(lingering, { prompt: 'make readme.md shorter' }), 'README.md condensing')
+  assert.equal(await nameFor(lingering, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(ended, true)
 })
 

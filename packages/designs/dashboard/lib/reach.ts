@@ -98,7 +98,7 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
   // A page left has nothing on its way.
   useEffect(() => () => void (now.current = { ...now.current, waking: false }), [])
   const stop = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Could not stop the agent: its session has not started yet.' } : host.stopRun(projectId, now.current.session))
+    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Could not stop the agent: its session has not started yet.' } : host.stopSession(projectId, now.current.session))
     const { asked, waking } = now.current
     let done = await stopNow()
     if (!done.ok && waking) {

@@ -8,7 +8,7 @@ import { MODELS_FRESH_MS, agentModels, firstAccountOf, keptModels, modelsAccount
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
 import { testLogins } from './accounts/test-logins.js'
 import type { TeamCaller } from '@openagt/team'
-import type { DriverModel, RunAgent } from '@openagt/agent-driver'
+import type { DriverModel, CodingAgent } from '@openagt/agent-driver'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */
 function asking(...answers: Array<DriverModel[] | Error>) {
@@ -24,7 +24,7 @@ function asking(...answers: Array<DriverModel[] | Error>) {
 }
 
 /** A coding agent whose driver lists `models`; none: one that cannot list them. */
-function agent(models?: () => Promise<DriverModel[]>): RunAgent {
+function agent(models?: () => Promise<DriverModel[]>): CodingAgent {
   return { id: 'codex', label: 'Codex', ready: async () => ({ problems: [], warnings: [] }), driver: () => (models ? { listModels: models } : {}) as never }
 }
 
@@ -185,7 +185,7 @@ test("an agent's models are asked of its driver, on a rotation that starts on th
     addAccount('Dani', 'codex-dani', accountsPath('codex'))
     const asked: (string | undefined)[] = []
     let shipped = 0
-    const codex: RunAgent = {
+    const codex: CodingAgent = {
       ...agent(),
       accounts: testLogins('codex'),
       driver: ({ env, accounts }) => ({ listModels: async () => (asked.push(accounts?.first(env)?.name), [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]) }) as never,

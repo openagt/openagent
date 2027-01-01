@@ -98,23 +98,23 @@ test('two runs at once, each in its own checkout (#736)', async () => {
     const project = await world.addProject()
     // Both runs hold before their first turn, so both are provably working at the same time. A
     // person's Start has no cap: the click is the brake.
-    const runA = await world.startAgent(project, 'hold: first feature')
-    const runB = await world.startAgent(project, 'hold: second feature')
-    assert.notEqual(runA, runB)
-    await world.waitAgent(project, runA, 'running')
-    await world.waitAgent(project, runB, 'running')
+    const sessionA = await world.startAgent(project, 'hold: first feature')
+    const sessionB = await world.startAgent(project, 'hold: second feature')
+    assert.notEqual(sessionA, sessionB)
+    await world.waitAgent(project, sessionA, 'running')
+    await world.waitAgent(project, sessionB, 'running')
 
     // Both rows are live in the sidebar, and each names its own checkout under the project's
     // worktrees dir — the user's checkout is neither.
     const agents = await world.agents(project)
-    assert.equal(agents.filter(r => [runA, runB].includes(r.id) && r.status === 'running').length, 2)
-    const [wtA, wtB] = [await world.folder(project, runA), await world.folder(project, runB)]
+    assert.equal(agents.filter(r => [sessionA, sessionB].includes(r.id) && r.status === 'running').length, 2)
+    const [wtA, wtB] = [await world.folder(project, sessionA), await world.folder(project, sessionB)]
     assert.ok(wtA && wtB, 'each run reports a checkout of its own')
     assert.notEqual(wtA, wtB)
     assert.notEqual(wtA, project.cwd)
 
     // Each goes on and finishes on its own.
-    for (const agentId of [runA, runB]) {
+    for (const agentId of [sessionA, sessionB]) {
       await release(project, agentId)
       assert.equal((await world.waitAgent(project, agentId, 'done')).status, 'done')
     }
@@ -129,7 +129,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
   try {
     const project = await world.addProject()
     /** What a pane's function answers about the run, as the page calls it. */
-    const pane = async (pkg: '@openagt/ui-pane-changes' | '@openagt/ui-pane-files', name: 'run' | 'tree', agentId: string): Promise<Record<string, unknown>> => {
+    const pane = async (pkg: '@openagt/ui-pane-changes' | '@openagt/ui-pane-files', name: 'session' | 'tree', agentId: string): Promise<Record<string, unknown>> => {
       const said = await rpc.callModule(project.id, pkg, name, { agentId })
       assert.ok(said.ok, `${pkg} ${name}: ${said.ok ? '' : said.error}`)
       return said.output as Record<string, unknown>
@@ -141,7 +141,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
 
     // Working: a file it wrote and has not committed is read where it is, in its checkout.
     await writeFile(join(checkout, 'draft.txt'), 'a draft\n')
-    const working = await pane('@openagt/ui-pane-changes', 'run', agentId)
+    const working = await pane('@openagt/ui-pane-changes', 'session', agentId)
     assert.equal(working['source'], 'checkout')
     assert.deepEqual(Object.keys(working['changes'] as object), ['draft.txt'])
     assert.equal(working['to'], `agent-${agentId}`, 'between the branch it started from and its own')
@@ -154,14 +154,14 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     await release(project, agentId)
     await world.waitAgent(project, agentId, 'done')
     await world.waitRecorded(project, agentId)
-    const kept = await pane('@openagt/ui-pane-changes', 'run', agentId)
+    const kept = await pane('@openagt/ui-pane-changes', 'session', agentId)
     assert.equal(kept['source'], 'checkout')
     assert.deepEqual(Object.keys(kept['changes'] as object), ['work.txt'])
     // The checkout removed (Remove worktree): its work is read on its branch.
     const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
-    const ended = await pane('@openagt/ui-pane-changes', 'run', agentId)
+    const ended = await pane('@openagt/ui-pane-changes', 'session', agentId)
     assert.equal(ended['source'], 'branch')
     assert.deepEqual(Object.keys(ended['changes'] as object), ['work.txt'])
     const files = await pane('@openagt/ui-pane-files', 'tree', agentId)
@@ -236,7 +236,7 @@ test("two sessions in the project's folder: beside the person's uncommitted chan
     assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
     const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
     assert.deepEqual([left.inFolder, left.pendingFiles], [true, ['README.md']], "the session's change, not the person's")
-    assert.equal((await world.run(project, edits))?.branch, undefined, 'its record names no branch')
+    assert.equal((await world.session(project, edits))?.branch, undefined, 'its record names no branch')
 
     await release(project, held)
     await world.waitAgent(project, held, 'done')

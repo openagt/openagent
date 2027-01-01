@@ -272,7 +272,7 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(each => each.session)
   for (const session of [...new Set([...sent, ...(design.session !== undefined ? [design.session] : [])])]) {
-    if ((await projectSessions(host).runs({ ids: [session] }).catch(() => [])).length === 0) continue
+    if ((await projectSessions(host).sessions({ ids: [session] }).catch(() => [])).length === 0) continue
     try {
       await projectSessions(host).say(session, { kind: 'message', text, ...(images.length > 0 ? { images } : {}) })
       return { sent: session }

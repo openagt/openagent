@@ -10,11 +10,11 @@ import { worktreePath } from '../folder/own-folder.js'
 import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, takeInbox, isPidAlive } from '@openagt/agent-driver'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { inboxPath } from './live-card.js'
-import { lockHolder, runLinePath, runsAlive, waitingPath } from './run-lock.js'
-import { pauseRuns, resumePaused } from './restart.js'
-import { spawnRun } from './runner.js'
+import { lockHolder, sessionLinePath, sessionsAlive, waitingPath } from './session-lock.js'
+import { pauseSessions, resumePaused } from './restart.js'
+import { spawnSession } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
 
 // An OpenAgent restart (#2452), with real processes: each run is this package's own `agent-runner`,
@@ -175,16 +175,16 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
   const { repo, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-00-00-000Z'
-    await spawnRun(repo, { id, prompt: '[slow] work on the parser', driver: 'stand-in', mark: true })
+    await spawnSession(repo, { id, prompt: '[slow] work on the parser', driver: 'stand-in', mark: true })
     await until('the agent to work', async () => (await prompts()).length === 1)
     const checkout = worktreePath(repo, id)
     // Said while the agent works: the stand-in reads no message mid-turn, so it waits in the inbox.
     await appendInbox(inboxPath(checkout), { kind: 'message', text: 'Also update the docs.' })
 
-    const told = await pauseRuns([repo], PAUSE)
+    const told = await pauseSessions([repo], PAUSE)
     assert.equal(told.length, 1, "the run's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
-    const paused = await findRun(repo, id)
+    const paused = await findSession(repo, id)
     assert.equal(paused?.status, 'paused')
     assert.ok(existsSync(checkout), 'the checkout stays, for the run to go on in')
     const waiting = await readFile(waitingPath(repo, id), 'utf8')
@@ -196,7 +196,7 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     assert.deepEqual((JSON.parse(waiting.split('\n')[0]!) as { by: unknown }).by, { openagent: 'restart' }, 'said by OpenAgent')
 
     assert.deepEqual(await resumePaused([repo]), [id])
-    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    await until('the run to end', async () => (await findSession(repo, id))?.status === 'done')
     assert.deepEqual(await prompts(), ['[slow] work on the parser', restartedPrompt([]), 'Also update the docs.'], 'each said once, in order')
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
     assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
@@ -209,7 +209,7 @@ test('a turn that fails loses no message sent while it ran: they go next, in the
   const { repo, dir, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-05-00-000Z'
-    await spawnRun(repo, { id, prompt: '[fail] work on the parser', driver: 'stand-in', mark: true })
+    await spawnSession(repo, { id, prompt: '[fail] work on the parser', driver: 'stand-in', mark: true })
     await until('the agent to work', async () => (await prompts()).length === 1)
     const inbox = inboxPath(worktreePath(repo, id))
     await appendInbox(inbox, { kind: 'message', text: 'Also update the docs.', id: 'm1' })
@@ -217,7 +217,7 @@ test('a turn that fails loses no message sent while it ran: they go next, in the
     // Taken by the turn: held for its end.
     await until('the turn to take them', async () => !existsSync(inbox))
     await writeFile(join(dir, 'fail'), '')
-    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    await until('the run to end', async () => (await findSession(repo, id))?.status === 'done')
     assert.deepEqual(await prompts(), ['[fail] work on the parser', 'Also update the docs.', 'Then the changelog.'])
     assert.equal(await readFile(join(dir, 'resumed.jsonl'), 'utf8'), 'false\ntrue\ntrue\n')
   } finally {
@@ -230,10 +230,10 @@ test('a prompt longer than a command line may be, a log pasted into it, reaches 
   try {
     const id = '2026-12-03T20-30-00-000Z'
     const prompt = `Why does this fail?\n${'a line of the log, with a ’ in it\n'.repeat(12_000)}`.trim()
-    await spawnRun(repo, { id, prompt, driver: 'stand-in', mark: true })
-    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    await spawnSession(repo, { id, prompt, driver: 'stand-in', mark: true })
+    await until('the run to end', async () => (await findSession(repo, id))?.status === 'done')
     assert.deepEqual((await prompts()).map(said => said === prompt), [true])
-    assert.ok(!existsSync(runLinePath(repo, id)))
+    assert.ok(!existsSync(sessionLinePath(repo, id)))
   } finally {
     await done()
   }
@@ -243,24 +243,24 @@ test('a run whose agent only waits on a command in the background, below the das
   const { repo, dir, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-10-00-000Z'
-    await spawnRun(repo, { id, prompt: '[background] start the test run', driver: 'stand-in', mark: true })
+    await spawnSession(repo, { id, prompt: '[background] start the test run', driver: 'stand-in', mark: true })
     await until('the command in the background', async () => existsSync(join(dir, 'background.pid')))
     const background = Number(await readFile(join(dir, 'background.pid'), 'utf8'))
     assert.ok(isPidAlive(background))
     assert.ok(getPriority(background) >= constants.priority.PRIORITY_BELOW_NORMAL, 'what the agent runs is below the dashboard for the processor (#3189)')
 
     const started = Date.now()
-    const told = await pauseRuns([repo], PAUSE)
+    const told = await pauseSessions([repo], PAUSE)
     assert.equal(told.length, 1, "the run's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
     assert.ok(Date.now() - started < 5_000, `paused in ${Date.now() - started} ms, not after the agent's process was ended by force`)
-    assert.equal((await findRun(repo, id))?.status, 'paused')
+    assert.equal((await findSession(repo, id))?.status, 'paused')
     await until('the command in the background to end', async () => !isPidAlive(background), 10_000)
     const waiting = await readFile(waitingPath(repo, id), 'utf8')
     assert.deepEqual(waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text), [restartedPrompt(['sleep 300'])], 'the restart, and the command it cut off')
 
     assert.deepEqual(await resumePaused([repo]), [id])
-    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    await until('the run to end', async () => (await findSession(repo, id))?.status === 'done')
     assert.deepEqual(await prompts(), ['[background] start the test run', restartedPrompt(['sleep 300'])])
   } finally {
     await done()
@@ -272,16 +272,16 @@ test('a run at work that nothing paused, as at an update, lives on with the comm
   let background: number | undefined
   try {
     const id = '2026-12-28T21-20-00-000Z'
-    await spawnRun(repo, { id, prompt: '[background] start the test run', driver: 'stand-in', mark: true })
+    await spawnSession(repo, { id, prompt: '[background] start the test run', driver: 'stand-in', mark: true })
     await until('the command in the background', async () => existsSync(join(dir, 'background.pid')))
     background = Number(await readFile(join(dir, 'background.pid'), 'utf8'))
-    const [alive] = await runsAlive(repo)
+    const [alive] = await sessionsAlive(repo)
     assert.equal(alive, id)
     const pid = (await lockHolder(repo, id, isPidAlive))!
 
     assert.deepEqual(await resumePaused([repo]), [])
     assert.ok(isPidAlive(pid) && isPidAlive(background))
-    assert.equal((await findRun(repo, id))?.status, 'running')
+    assert.equal((await findSession(repo, id))?.status, 'running')
 
     process.kill(pid, 'SIGINT')
     await until('the run to end', async () => !isPidAlive(pid))
@@ -296,7 +296,7 @@ test('a run of no process at work is left alone: nothing is told, nothing waited
   const { repo, done } = await setUp()
   try {
     const killed: number[] = []
-    assert.deepEqual(await pauseRuns([repo, fileURLToPath(new URL('.', import.meta.url))], { kill: pid => void killed.push(pid) }), [])
+    assert.deepEqual(await pauseSessions([repo, fileURLToPath(new URL('.', import.meta.url))], { kill: pid => void killed.push(pid) }), [])
     assert.deepEqual(killed, [])
   } finally {
     await done()

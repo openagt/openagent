@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/sessions'
+import type { SessionEvent } from '@openagt/sessions'
 import { expect, test } from 'vitest'
 import { ListTodo } from 'lucide-react'
 import { GitHubMark } from '@openagt/ui/module'
@@ -9,12 +9,12 @@ import { ticketsCards } from './prompt-cards.js'
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 const CUT = /\n\(cut: the check printed .*\)$/
 
 /** What the scheduler's message `e` brought, as the dashboard has the module read it. */
-function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
+function news(e: SessionEvent): { items: UiPromptCard[] } | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
   const opening = OPENING.exec(sent)

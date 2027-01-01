@@ -8,7 +8,7 @@ import { NO_ACCOUNT } from './working-account.js'
 import { prStates, type GitHostRequest } from './pulls.js'
 import type { PullRequestCheck } from '@openagt/sessions'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { memoryStore } from '@openagt/local-data/testing'
 import { COMPUTER } from '@openagt/local-data'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
@@ -22,17 +22,17 @@ const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 
 test("the project's open requests that wait on the person to merge them: a run's goes to the run, by the request its record names or its branch (the newest run on it); one of no run that OpenAgent's account opened opens on GitHub, a draft of it is not asking", () => {
   const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, createdAt: '2026-08-21T10:00:00Z', ...over })
-  const run = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt, prompt: '', ...over })
-  const runs = [
-    run('r1', '2026-08-20T09:00:00Z', { title: 'Fix the login', pr: { number: 1, url: 'https://github.com/o/r/pull/1' } }),
-    run('r0', '2026-08-19T09:00:00Z', { prompt: 'Make a dark mode', branch: 'agent/dark-mode' }),
-    run('r2', '2026-08-20T10:00:00Z', { branch: 'agent/dark-mode' }),
+  const session = (id: string, startedAt: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt, prompt: '', ...over })
+  const sessions = [
+    session('r1', '2026-08-20T09:00:00Z', { title: 'Fix the login', pr: { number: 1, url: 'https://github.com/o/r/pull/1' } }),
+    session('r0', '2026-08-19T09:00:00Z', { prompt: 'Make a dark mode', branch: 'agent/dark-mode' }),
+    session('r2', '2026-08-20T10:00:00Z', { branch: 'agent/dark-mode' }),
   ]
-  const items = requestsWaiting([pr(1, { author: 'someone' }), pr(2, { isDraft: true, headRefName: 'agent/dark-mode' }), pr(3, { author: 'Me-Agent' }), pr(4, { isDraft: true, headRefName: 'mine', author: 'me-agent' }), pr(5, { author: 'me' })], runs, ['me-agent'])
+  const items = requestsWaiting([pr(1, { author: 'someone' }), pr(2, { isDraft: true, headRefName: 'agent/dark-mode' }), pr(3, { author: 'Me-Agent' }), pr(4, { isDraft: true, headRefName: 'mine', author: 'me-agent' }), pr(5, { author: 'me' })], sessions, ['me-agent'])
   assert.deepEqual(
-    items.map(item => [item.id, item.scope, item.run, item.title]),
+    items.map(item => [item.id, item.scope, item.session, item.title]),
     [
-      ['https://github.com/o/r/pull/1', 'run', 'r1', 'Fix the login'],
+      ['https://github.com/o/r/pull/1', 'session', 'r1', 'Fix the login'],
       ['https://github.com/o/r/pull/2', 'run', 'r2', 'agent/dark-mode'],
       ['https://github.com/o/r/pull/3', 'project', undefined, 'Request 3'],
     ],
@@ -42,8 +42,8 @@ test("the project's open requests that wait on the person to merge them: a run's
 
 test('a request set to merge by itself once its checks pass waits on no one: neither its run nor the project lists it (#2614)', () => {
   const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, author: 'me-agent', ...over })
-  const runs: RunSummary[] = [{ id: 'r1', status: 'done', startedAt: '2026-12-09T02:20:00Z', prompt: '', title: 'Each /triage row says only its own part', pr: { number: 2611, url: 'https://github.com/o/r/pull/2611' } }]
-  const items = requestsWaiting([pr(2611, { armed: true }), pr(2612, { armed: true }), pr(2613)], runs, ['me-agent'])
+  const sessions: SessionSummary[] = [{ id: 'r1', status: 'done', startedAt: '2026-12-09T02:20:00Z', prompt: '', title: 'Each /triage row says only its own part', pr: { number: 2611, url: 'https://github.com/o/r/pull/2611' } }]
+  const items = requestsWaiting([pr(2611, { armed: true }), pr(2612, { armed: true }), pr(2613)], sessions, ['me-agent'])
   assert.deepEqual(
     items.map(item => item.detail),
     ['#2613'],
@@ -52,7 +52,7 @@ test('a request set to merge by itself once its checks pass waits on no one: nei
 
 test('a request set to merge by itself waits on the person again with a red check or a conflict, said so; while its checks go or pass it waits on no one (#2800)', () => {
   const pr = (number: number) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, author: 'me-agent', armed: true as const })
-  const runs: RunSummary[] = [{ id: 'r1', status: 'done', startedAt: '2026-12-14T11:49:56Z', prompt: '', title: 'Browser notifications carry the mark in color', pr: { number: 2800, url: 'https://github.com/o/r/pull/2800' } }]
+  const sessions: SessionSummary[] = [{ id: 'r1', status: 'done', startedAt: '2026-12-14T11:49:56Z', prompt: '', title: 'Browser notifications carry the mark in color', pr: { number: 2800, url: 'https://github.com/o/r/pull/2800' } }]
   const check = (name: string, state: PullRequestCheck['state']): PullRequestCheck => ({ name, state })
   const standing: Record<string, { checks: PullRequestCheck[]; conflictsWith?: string }> = {
     // #2800: "agent packages tests" red, and "build", which needs it.
@@ -61,11 +61,11 @@ test('a request set to merge by itself waits on the person again with a red chec
     'https://github.com/o/r/pull/2802': { checks: [check('build', 'passed')], conflictsWith: 'main' },
     'https://github.com/o/r/pull/2803': { checks: [check('build', 'passed'), check('lint', 'skipped')] },
   }
-  const items = requestsWaiting([2800, 2801, 2802, 2803, 2804].map(pr), runs, ['me-agent'], new Map(), url => standing[url])
+  const items = requestsWaiting([2800, 2801, 2802, 2803, 2804].map(pr), sessions, ['me-agent'], new Map(), url => standing[url])
   assert.deepEqual(
-    items.map(item => [item.words, item.detail, item.scope, item.run]),
+    items.map(item => [item.words, item.detail, item.scope, item.session]),
     [
-      ['Checks failed', '#2800', 'run', 'r1'],
+      ['Checks failed', '#2800', 'session', 'r1'],
       ['Has conflicts', '#2802', 'project', undefined],
     ],
   )
@@ -75,30 +75,30 @@ test("a session sent one task after another waits on the person with each reques
   const pr = (number: number, branch: string, createdAt: string, author = 'me-agent') => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author })
   // #2507 is a contributor's, opened while the session worked, which it checked out to review it and left: not its own, nor the person's.
   const open = [pr(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'), pr(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'), pr(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'), pr(2400, 'agent-old-work', '2026-12-01T10:00:00Z'), pr(2507, 'codex/literal-hash-fragment-links', '2026-12-05T21:45:00Z', 'a-contributor')]
-  const named = (items: readonly { detail?: string; scope?: string; run?: string; title?: string }[]) => items.map(item => [item.detail, item.scope, item.run, item.title])
-  const queued: RunSummary = { id: 'r1', status: 'working', startedAt: '2026-12-05T21:38:42.875Z', prompt: '', title: 'Merged PRs stuck in queue', branch: 'agent-home-button-opens-home', workspace: '/projects/r/.branches/r1', options: { github: { account: 'Me-Agent' } } }
+  const named = (items: readonly { detail?: string; scope?: string; session?: string; title?: string }[]) => items.map(item => [item.detail, item.scope, item.session, item.title])
+  const queued: SessionSummary = { id: 'r1', status: 'working', startedAt: '2026-12-05T21:38:42.875Z', prompt: '', title: 'Merged PRs stuck in queue', branch: 'agent-home-button-opens-home', workspace: '/projects/r/.branches/r1', options: { github: { account: 'Me-Agent' } } }
   const left = new Map([['r1', ['agent-merged-pr-leaves-queue', 'codex/literal-hash-fragment-links', 'agent-session-copies-like-project', 'agent-old-work']]])
   const expected = [
-    ['#2508', 'run', 'r1', 'Merged PRs stuck in queue'],
-    ['#2509', 'run', 'r1', 'Merged PRs stuck in queue'],
-    ['#2510', 'run', 'r1', 'Merged PRs stuck in queue'],
+    ['#2508', 'session', 'r1', 'Merged PRs stuck in queue'],
+    ['#2509', 'session', 'r1', 'Merged PRs stuck in queue'],
+    ['#2510', 'session', 'r1', 'Merged PRs stuck in queue'],
     ['#2400', 'project', undefined, 'Request 2400'],
   ]
   assert.deepEqual(named(requestsWaiting(open, [queued], ['me-agent'], left)), expected, 'a request opened before the run started is not its own')
-  const ended: RunSummary = { ...queued, status: 'done', endedAt: '2026-12-05T22:21:22Z', pr: { number: 2510, url: open[2]!.url }, earlierPrs: [{ number: 2508, url: open[0]!.url }, { number: 2509, url: open[1]!.url }] }
+  const ended: SessionSummary = { ...queued, status: 'done', endedAt: '2026-12-05T22:21:22Z', pr: { number: 2510, url: open[2]!.url }, earlierPrs: [{ number: 2508, url: open[0]!.url }, { number: 2509, url: open[1]!.url }] }
   assert.deepEqual(named(requestsWaiting(open, [ended], ['me-agent'])), expected)
 
   // The module reads the branches only for a working run, and only while a request opened since it started is of no run.
   const asked: string[] = []
-  const attention = (runs: RunSummary[]) =>
+  const attention = (sessions: SessionSummary[]) =>
     inDashboard({
       onGithub: async () => true,
       openRequests: async () => open,
       requestStates: async () => undefined,
-      runRequests: async () => [],
+      sessionRequests: async () => [],
       agentLogins: async () => ['me-agent'],
       branchesWorked: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
-    }).attention!({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) }))
+    }).attention!({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => sessions }) }))
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
   assert.deepEqual(named(await attention([ended])), expected)
@@ -127,7 +127,7 @@ test("a pull request with no session that the person opened by hand, with their 
     mkdirSync(join(dir, 'openagent-github', 'suleimansh-agent'), { recursive: true })
     writeFileSync(join(dir, 'openagent-github', 'suleimansh-agent', 'hosts.yml'), '')
     const pr = (number: number, author: string) => ({ number, title: `Request ${number}`, url: `https://github.com/openagt/openagent/pull/${number}`, isDraft: false, createdAt: '2026-12-06T03:00:00Z', author })
-    const attention = inDashboard({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).attention!
+    const attention = inDashboard({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, sessionRequests: async () => [] }).attention!
     // The person's own login is known here: the one their profile was copied from.
     const app = { plugins: pluginsWithSessions(), settings: { get: async () => ({ login: 'suleimansh' }) } }
     assert.deepEqual((await attention({ project: SHOP } as never, app as never)).map(item => item.detail), ['#2521'])
@@ -139,14 +139,14 @@ test("a pull request with no session that the person opened by hand, with their 
 })
 
 test("an open request of a session's copy of another repository waits on the person as that session's: its row opens the session", () => {
-  const run: RunSummary = { id: 'r1', status: 'done', startedAt: '2026-11-26T15:59:49Z', endedAt: '2026-11-26T16:05:00Z', prompt: '', title: 'Add PR-flow test lines', copyPrs: [{ repo: 'oa-newuser', number: 11, url: 'https://github.com/me/oa-newuser/pull/11' }, { repo: 'docs', number: 4, url: 'https://github.com/me/docs/pull/4' }, { repo: 'site', number: 2, url: 'https://github.com/me/site/pull/2' }] }
+  const session: SessionSummary = { id: 'r1', status: 'done', startedAt: '2026-11-26T15:59:49Z', endedAt: '2026-11-26T16:05:00Z', prompt: '', title: 'Add PR-flow test lines', copyPrs: [{ repo: 'oa-newuser', number: 11, url: 'https://github.com/me/oa-newuser/pull/11' }, { repo: 'docs', number: 4, url: 'https://github.com/me/docs/pull/4' }, { repo: 'site', number: 2, url: 'https://github.com/me/site/pull/2' }] }
   const read = [
     { url: 'https://github.com/me/oa-newuser/pull/11', state: 'open', title: 'Add a line' },
     { url: 'https://github.com/me/docs/pull/4', state: 'merged' },
   ]
   // Open, it waits; merged, it does not; never read here, nothing is said of it.
-  assert.deepEqual(copyRequestsWaiting([run], read), [
-    { kind: 'waiting', scope: 'run', run: 'r1', id: 'https://github.com/me/oa-newuser/pull/11', words: 'Needs merge', title: 'Add PR-flow test lines', detail: 'oa-newuser #11', mark: 'pull-request', since: '2026-11-26T16:05:00Z', fix: { label: 'Open PR #11', href: 'https://github.com/me/oa-newuser/pull/11' } },
+  assert.deepEqual(copyRequestsWaiting([session], read), [
+    { kind: 'waiting', scope: 'session', session: 'r1', id: 'https://github.com/me/oa-newuser/pull/11', words: 'Needs merge', title: 'Add PR-flow test lines', detail: 'oa-newuser #11', mark: 'pull-request', since: '2026-11-26T16:05:00Z', fix: { label: 'Open PR #11', href: 'https://github.com/me/oa-newuser/pull/11' } },
   ])
 })
 
@@ -157,7 +157,7 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
       onGithub: async () => true,
       openRequests: async () => (accounts.length > 0 ? [] : Promise.reject(new Error(NO_ACCOUNT))),
       requestStates: async () => undefined,
-      runRequests: async () => [],
+      sessionRequests: async () => [],
       agentLogins: async () => [],
       accounts: async () => ({ installed: true, accounts }) as never,
     }).attention!
@@ -166,8 +166,8 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
   assert.deepEqual(rest, [])
   assert.deepEqual(item, {
     kind: 'setup',
-    scope: 'run',
-    id: 'run-account',
+    scope: 'session',
+    id: 'session-account',
     words: 'Connect GitHub',
     detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
     fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
@@ -187,11 +187,11 @@ test("a session with no project waits on the request it opened from its copy of 
   const url = 'https://github.com/me/test-project/pull/53'
   // How the request stands, as the project's own listing read it.
   await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
-  const run: RunSummary = { id: 's1', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
+  const session: SessionSummary = { id: 's1', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
   const attention = inDashboard({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).attention!
-  const items = await attention({ waiting: async () => [] } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => [run] }) }))
+  const items = await attention({ waiting: async () => [] } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => [session] }) }))
   assert.deepEqual(
-    items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
+    items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'session' && item.session, item.id]),
     [['run', 's1', url]],
   )
 })

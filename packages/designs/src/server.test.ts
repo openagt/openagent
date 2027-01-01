@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import type { InboxLine } from '@openagt/agent-driver'
 import { changeComment } from './comments.js'
@@ -88,7 +88,7 @@ test('an ask goes to the session that made the design, waking it, a picture with
     await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><html><head></head><body><button id="pay">Pay</button></body></html>')
     const said: Array<[string, InboxLine]> = []
     let live = new Set(['maker'])
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).filter(id => live.has(id)).map(id => runSummary({ id })), steer: async ({ id }, line) => void said.push([id, line]) }) })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).filter(id => live.has(id)).map(id => sessionSummary({ id })), steer: async ({ id }, line) => void said.push([id, line]) }) })
     const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 8, y: 8, w: 40, h: 20 } }
 
     const asked = await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', state: 'dark', element, marks: [{ kind: 'box', colour: '#e5484d', from: [4, 4], to: [60, 40] }], at: [48, 8], text: 'Make it green' })
@@ -288,7 +288,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
     await writeFile(at('a.html'), page('Pay', 'first'))
     const said: string[] = []
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async () => [runSummary()], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async () => [sessionSummary()], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
     // The agent's work for an ask, as `designs put` and `designs answer` leave it: the boards kept as the answer leaves them.
     const answers = async (id: string, html: string, more: string | undefined, text: string) => {
       await writeFile(at('a.html'), html)
@@ -420,7 +420,7 @@ test("an edit made in a board by hand is written into the board's file, and the 
 
     // The agent wrote the board otherwise: the next ask tells it which boards are no longer as it wrote them.
     const said: InboxLine[] = []
-    const asking = rpcHost({ root, settings: memorySettings(), plugins: pluginsWithSessions({ list: async () => [runSummary()], steer: async (_run, line) => void said.push(line) }) })
+    const asking = rpcHost({ root, settings: memorySettings(), plugins: pluginsWithSessions({ list: async () => [sessionSummary()], steer: async (_run, line) => void said.push(line) }) })
     const asked = await comment(asking, { folder: at.folder, kind: 'ask', board: 'b.html', marks: [], at: [0, 0], text: 'Make B like A' })
     assert.ok(asked.ok && asked.sent === 'maker')
     const text = said[0]?.kind === 'message' ? said[0].text : ''

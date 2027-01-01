@@ -4,7 +4,7 @@ import { parse as parseYaml } from 'yaml'
 import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { automationOf, isPlainFile, standsAlone } from './automation-file.js'
 import { agentsByComputer } from './room.js'
-import { AGENTS, AGENT_SKILLS_DIR, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
+import { AGENTS, AGENT_SKILLS_DIR, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, type Interval } from './pace.js'
 import type { PackagePlugins } from '@openagt/plugins'
 import { pluginSkills } from './plugin-skills.js'
@@ -296,7 +296,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  */
 export async function readSchedule(repo: string, plugins: PackagePlugins, readSkills: typeof pluginSkills = pluginSkills): Promise<Schedule> {
   const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string; label?: string }>()
-  for (const dir of [RUN_SKILLS_DIR, ...HARNESS_SKILL_DIRS.filter(d => d !== RUN_SKILLS_DIR)]) {
+  for (const dir of [SESSION_SKILLS_DIR, ...HARNESS_SKILL_DIRS.filter(d => d !== SESSION_SKILLS_DIR)]) {
     const entries = await readdir(join(repo, dir)).catch(() => [])
     for (const skill of entries) {
       if (!SKILL.test(skill)) continue
@@ -312,7 +312,7 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
   for (const skill of given.skills) {
     if (files.has(skill.name) || !SKILL.test(skill.name)) continue
     const md = await readFile(join(skill.dir, SKILL_FILE), 'utf8').catch(() => undefined)
-    if (md !== undefined) files.set(skill.name, { md, dir: RUN_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, label: skill.label })
+    if (md !== undefined) files.set(skill.name, { md, dir: SESSION_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, label: skill.label })
   }
   const commandDirs = [...new Set(given.skills.flatMap(skill => skill.commands ?? []))]
   const schedule: Schedule = { commands: [], unreadable: [], ...(commandDirs.length > 0 ? { commandDirs } : {}) }

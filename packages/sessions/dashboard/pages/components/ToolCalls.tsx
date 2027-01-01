@@ -3,7 +3,7 @@ import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/agent-driver/browser'
 import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
 import { Linked, cn, ColouredLines, CopyButton, ImageViewer, Markdown, PathCut, Pieces, useHighlightedIn, usePreferences, useViewsAt, type Piece } from '@openagt/ui/module'
-import type { UiRunProps } from '@openagt/sessions/parts'
+import type { UiSessionProps } from '@openagt/sessions/parts'
 import { formatClock, formatElapsed, languageOf, ModuleSlot, useNow } from '@openagt/ui/module/sessions'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
@@ -32,13 +32,13 @@ export const OpenChange = createContext<((path: string) => void) | undefined>(un
  * The run whose chat the steps are in, given by the page of its run: what a module's card under a
  * row of steps is about (`chat.call`). Without it, no card is drawn.
  */
-export const CallRun = createContext<UiRunProps | undefined>(undefined)
+export const CallSession = createContext<UiSessionProps | undefined>(undefined)
 
 /**
- * How the run's coding agent says its calls (`RunAgent.calls`), given by the page of its run: what
+ * How the run's coding agent says its calls (`CodingAgent.calls`), given by the page of its run: what
  * the chat words every call with. Without it, a call is said by its label.
  */
-export const RunCalls = createContext<AgentCalls | undefined>(undefined)
+export const SessionCalls = createContext<AgentCalls | undefined>(undefined)
 
 // How long ago `since` was, counted up every second: "9s", then "1m 5s".
 export function Seconds({ since }: { since: string }) {
@@ -91,7 +91,7 @@ const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 function CallLine({ opened = false, ...call }: Call & { /** It was open as a line of its own, before another step joined it. */ opened?: boolean }) {
   const [open, setOpen] = useState(opened)
   const openFile = useContext(OpenFile)
-  const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile, useContext(Checkout))
+  const { words, label, opens, kind } = callWords(call, useContext(SessionCalls), openFile, useContext(Checkout))
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
   // Each row 24px tall, as T3 Code's rows in an opened group are, a thought's as well.
   if (!opens) return <div className="flex min-h-6 min-w-0 items-center gap-1.5">{icon}{words}</div>
@@ -221,7 +221,7 @@ function CallDetail(sent: Call) {
 function CallGiven(sent: Call) {
   const { output, reading, failed } = usePrinted(sent)
   const { whole } = sent
-  const call = callOf(useContext(RunCalls), sent)
+  const call = callOf(useContext(SessionCalls), sent)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -468,7 +468,7 @@ export function thoughtLine(text: string): string {
 // `label` says something else in its place: the session being set up.
 export function LiveRow({ step, label }: { step?: ToolStep | undefined; label?: string | undefined }) {
   const [open, setOpen] = useState(false)
-  const calls = useContext(RunCalls)
+  const calls = useContext(SessionCalls)
   const thoughts = usePreferences().showThinking !== false
   if (step?.type === 'thought' && thoughts) {
     return (
@@ -556,7 +556,7 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
   // The lone step opened: once another joins it, the group's line stands in its place, and what was being read stays open in it.
   const [openedAlone, setOpenedAlone] = useState<string>()
   const openFile = useContext(OpenFile)
-  const agentCalls = useContext(RunCalls)
+  const agentCalls = useContext(SessionCalls)
   const checkout = useContext(Checkout)
   const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
@@ -622,9 +622,9 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
  * `live`: the calls are of the turn going on; `answer`: the cards stand under a folded turn's answer.
  */
 export function CallCards({ calls, live = false, answer = false }: { calls: readonly ({ type: 'action' } & Call)[]; live?: boolean; /** Under a folded turn's answer. */ answer?: boolean }) {
-  const run = useContext(CallRun)
-  const views = useViewsAt('chat.call', run?.projectId)
-  if (!run || views.length === 0) return null
+  const session = useContext(CallSession)
+  const views = useViewsAt('chat.call', session?.projectId)
+  if (!session || views.length === 0) return null
   const ran = calls.flatMap(call => (call.at !== undefined && call.output?.at !== undefined ? [{ at: call.at, ended: call.output.at }] : []))
   if (ran.length === 0) return null
   return (
@@ -633,7 +633,7 @@ export function CallCards({ calls, live = false, answer = false }: { calls: read
         const View = view.View
         return (
           <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label="card in the chat">
-            <View {...run} calls={ran} {...(live ? { live: true as const } : {})} {...(answer ? { answer: true as const } : {})} />
+            <View {...session} calls={ran} {...(live ? { live: true as const } : {})} {...(answer ? { answer: true as const } : {})} />
           </ModuleSlot>
         )
       })}
@@ -647,14 +647,14 @@ export function CallCards({ calls, live = false, answer = false }: { calls: read
  * and every one where no run is known, is drawn as every message is (`children`).
  */
 export function ModuleMessage({ text, at, children }: { text: string; at?: string | undefined; children: ReactNode }) {
-  const run = useContext(CallRun)
-  const views = useViewsAt('chat.message', run?.projectId)
-  const view = run ? views.find(each => claims(each.sent, text)) : undefined
-  if (!run || !view) return <>{children}</>
+  const session = useContext(CallSession)
+  const views = useViewsAt('chat.message', session?.projectId)
+  const view = session ? views.find(each => claims(each.sent, text)) : undefined
+  if (!session || !view) return <>{children}</>
   const View = view.View
   return (
     <ModuleSlot package={view.package} label="message in the chat">
-      <View {...run} text={text} {...(at !== undefined ? { at } : {})} />
+      <View {...session} text={text} {...(at !== undefined ? { at } : {})} />
     </ModuleSlot>
   )
 }

@@ -37,11 +37,11 @@ import {
   Facts,
 } from '@openagt/ui/module'
 import type { UiPaneProps } from '@openagt/sessions/parts'
-import type { AgentCommit, FileMark } from '../src/run.js'
-import type { RunChanges } from '../src/server.js'
+import type { AgentCommit, FileMark } from '../src/session.js'
+import type { SessionChanges } from '../src/server.js'
 import type { FileDiff } from '../src/diff.js'
-import { commitKey, commitsKey, diffKey, projectKey, runKey } from './keys.js'
-import { readCommit, readCommits, readDiff, readProject, readRepos, readRun } from './reads.js'
+import { commitKey, commitsKey, diffKey, projectKey, sessionKey } from './keys.js'
+import { readCommit, readCommits, readDiff, readProject, readRepos, readSession } from './reads.js'
 import { DiffShape, DiffView, isNewFile } from './DiffView.js'
 import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
 import { CONTEXT_LINES } from '../src/context-lines.js'
@@ -470,11 +470,11 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
   const listShown = narrow ? peek : settings.list
   const [commitsOpen, setCommitsOpen] = useState(true)
   const { value: projectChanges, state: projectState, reload: reloadProject } = usePolled<Record<string, FileMark>>(agentId ? null : () => readProject(host, projectId), NO_CHANGES, 8_000, [projectId, agentId], { remember: projectKey(projectId) })
-  const { value: answer, state: runState, reload } = usePolled<RunChanges | null>(agentId ? () => readRun(host, projectId, agentId, ...repoArg(repo)) : null, null, 8_000, [projectId, agentId, repo], agentId ? { remember: runKey(projectId, agentId, repo) } : undefined)
+  const { value: answer, state: sessionState, reload } = usePolled<SessionChanges | null>(agentId ? () => readSession(host, projectId, agentId, ...repoArg(repo)) : null, null, 8_000, [projectId, agentId, repo], agentId ? { remember: sessionKey(projectId, agentId, repo) } : undefined)
   // The run's copies of other repositories: the title's menu offers them after the project.
   // A run whose files move as it ends answers pending for a moment: the list it last showed stays.
   const moving = answer?.source === 'pending'
-  const run = useHeld(agentId, answer, answer !== null && 'changes' in answer, moving)
+  const session = useHeld(agentId, answer, answer !== null && 'changes' in answer, moving)
   const { value: commitsRead, state: commitsState, reload: reloadCommits } = usePolled<AgentCommit[]>(agentId ? () => readCommits(host, projectId, agentId, ...repoArg(repo)) : null, NO_COMMITS, 8_000, [projectId, agentId, repo], agentId ? { remember: commitsKey(projectId, agentId, repo) } : undefined)
   // As with the list of files: while the run's files move as it ends, the commits last read stay.
   const commits = useHeld(agentId, commitsRead, commitsState !== 'unknown' && !moving, moving)
@@ -514,7 +514,7 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
     setClick({ agentId, sha: undefined, path: revealedPath, at: Date.now() })
     setPeek(false)
   }, [revealedAt, revealedPath, agentId])
-  const all = agentId ? (run && 'changes' in run ? run.changes : NO_CHANGES) : projectChanges
+  const all = agentId ? (session && 'changes' in session ? session.changes : NO_CHANGES) : projectChanges
   const changes = commit ? (commitChanges ?? NO_CHANGES) : all
   // One order for the list and the diffs, so the first row is the first diff.
   const paths = useMemo(() => listOrder(Object.keys(changes).sort((a, b) => a.localeCompare(b)), settings.group), [changes, settings.group])
@@ -536,8 +536,8 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
   }
 
   // Only work that changed something is merged or not: a run that changed nothing, or one starting, says neither.
-  const merged = agentId !== undefined && run !== null && 'merged' in run ? run.merged : undefined
-  const between = run && 'changes' in run && run.from && run.to ? { from: run.from, to: run.to } : undefined
+  const merged = agentId !== undefined && session !== null && 'merged' in session ? session.merged : undefined
+  const between = session && 'changes' in session && session.from && session.to ? { from: session.from, to: session.to } : undefined
   const [diffsElement, setDiffsElement] = useState<HTMLElement | null>(null)
   // `files`: whether there are files to search and list. A pane with none draws neither press.
   const header = (files: boolean) => (
@@ -579,11 +579,11 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
     </>
   )
   if (agentId) {
-    if (runState === 'unknown' || commitsState === 'unknown' || !run || run.source === 'pending') return waiting
-    if (run.source === 'gone') return line('Could not find this session’s changes: neither its folder nor its branch is on this computer.')
+    if (sessionState === 'unknown' || commitsState === 'unknown' || !session || session.source === 'pending') return waiting
+    if (session.source === 'gone') return line('Could not find this session’s changes: neither its folder nor its branch is on this computer.')
   } else if (projectState === 'unknown') return waiting
   // A session that works in the project's own folder: what is uncommitted there, whoever changed it.
-  const inFolder = agentId !== undefined && run?.source === 'folder'
+  const inFolder = agentId !== undefined && session?.source === 'folder'
   if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId && !inFolder ? 'This session changed no files.' : 'No uncommitted changes in the project’s folder.')
 
   const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? (inFolder ? 'Uncommitted changes in the project’s folder, yours included' : undefined) : 'Uncommitted changes in the project’s folder'

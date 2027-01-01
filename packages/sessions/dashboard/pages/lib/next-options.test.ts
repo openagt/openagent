@@ -1,14 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 import { READ_GRACE_MS, keepSentPick, sentOptions, sentPickRead, useRecordedOptions } from './next-options.js'
 
 // A model and an effort sent with a message stay in view until the session settles them (#3004): taken, the record says them;
 // read and not taken (a model its agent does not list, one smaller than the conversation), or taken in part (an effort its model
 // does not take), the box goes by the record again.
 
-const OPUS: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }
-const slice = (options: RunOptions | undefined) => options?.['agent-driver']
+const OPUS: SessionOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }
+const slice = (options: SessionOptions | undefined) => options?.['agent-driver']
 
 afterEach(() => vi.useRealTimers())
 
@@ -34,7 +34,7 @@ describe("a session's sent pick", () => {
     act(() => keepSentPick('p', 'trimmed', 'm1', { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'low' } }, OPUS))
     act(() => sentPickRead('p', 'trimmed', () => true, 4))
     expect(slice(shown.result.current)?.effort).toBe('low')
-    const took: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'medium' } }
+    const took: SessionOptions = { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'medium' } }
     shown.rerender({ options: took })
     expect(shown.result.current).toBe(took)
   })
@@ -54,7 +54,7 @@ describe("a session's sent pick", () => {
 })
 
 describe("a session's account (#3017)", () => {
-  const ON_ROM: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Rom' } }
+  const ON_ROM: SessionOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Rom' } }
 
   test('a message goes with the account only when it changed, and with the model and the effort only when one of them did', () => {
     expect(sentOptions({ 'agent-driver': { ...slice(ON_ROM), context: 200_000 } }, ON_ROM)).toEqual({ 'agent-driver': { driver: 'claude-code', context: 200_000 } })
@@ -66,13 +66,13 @@ describe("a session's account (#3017)", () => {
     const shown = renderHook(({ options }) => useRecordedOptions('p', 'moved', options), { initialProps: { options: ON_ROM } })
     act(() => keepSentPick('p', 'moved', 'm1', { 'agent-driver': { driver: 'claude-code', account: 'Dani' } }, ON_ROM))
     expect(slice(shown.result.current)).toEqual({ ...slice(ON_ROM), account: 'Dani' })
-    const took: RunOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Dani' } }
+    const took: SessionOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Dani' } }
     shown.rerender({ options: took })
     expect(shown.result.current).toBe(took)
     // Picked again and passed over: once read, the record says yet another account, and the box goes by it.
     act(() => keepSentPick('p', 'moved', 'm2', { 'agent-driver': { driver: 'claude-code', account: 'Rom' } }, took))
     act(() => sentPickRead('p', 'moved', () => true, 5))
-    const passed: RunOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Ada' } }
+    const passed: SessionOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Ada' } }
     shown.rerender({ options: passed })
     expect(shown.result.current).toBe(passed)
   })

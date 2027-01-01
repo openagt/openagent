@@ -5,7 +5,7 @@ import { createPlugins, defineModule, type DistributionEntry, type PluginError, 
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp } from './app.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
-import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
+import type { AppContext, AppLifecycle, AttentionSession, UiPlugin } from './plugin.js'
 
 // The app: what the modules give ui called in the distribution's order, a plugin's only where it is
 // on, and one that throws told and gone past.
@@ -36,11 +36,11 @@ test('where something works is what every module on says, each project once; one
 
 test('what is known of the runs is what every module on says; one that throws is told, and they are not read whole', async () => {
   const errors: PluginError[] = []
-  const knows = (name: string, runs: () => Promise<Map<string, AttentionRun>>) => ({ module: defineModule<UiPlugin>({ name, ui: { runs } }) })
+  const knows = (name: string, sessions: () => Promise<Map<string, AttentionSession>>) => ({ module: defineModule<UiPlugin>({ name, ui: { sessions } }) })
   const sessions = knows('sessions', async () => new Map([['r1', { working: true }]]))
-  assert.deepEqual(await appOf([sessions]).runs(P1), { runs: new Map([['r1', { working: true }]]), whole: true })
+  assert.deepEqual(await appOf([sessions]).sessions(P1), { sessions: new Map([['r1', { working: true }]]), whole: true })
   const app = appOf([sessions, knows('broken', async () => Promise.reject(new Error('no idea')))], errors)
-  assert.deepEqual(await app.runs(undefined), { runs: new Map([['r1', { working: true }]]), whole: false })
+  assert.deepEqual(await app.sessions(undefined), { sessions: new Map([['r1', { working: true }]]), whole: false })
   assert.deepEqual(messages(errors), ['broken ui.runs: no idea'])
 })
 
@@ -119,8 +119,8 @@ test('asked about this computer, a plugin kept per project is asked where it is 
 })
 
 test('asked about this computer, a plugin kept per project that the distribution starts on is asked, as on in no project yet', async () => {
-  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'ask', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer' }] } }), on: true }])
-  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
+  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'ask', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'waiting', scope: 'session', session: 's1', words: 'Needs answer' }] } }), on: true }])
+  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'session', session: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
 })
 
 test('a function that throws is told, and the others are still asked', async () => {
@@ -141,7 +141,7 @@ test('a function that throws is told, and the others are still asked', async () 
         module: defineModule<UiPlugin>({
           name: 'notifications-command',
           ui: {
-            attention: () => [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
+            attention: () => [{ kind: 'waiting', scope: 'session', session: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
           },
         }),
       },
@@ -149,7 +149,7 @@ test('a function that throws is told, and the others are still asked', async () 
     errors,
   )
   // The module that threw gave nothing, and says the read is not whole: its items are not known to be gone.
-  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
+  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'session', session: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
   assert.deepEqual(messages(errors), ['broken ui.attention: no idea'])
 })
 

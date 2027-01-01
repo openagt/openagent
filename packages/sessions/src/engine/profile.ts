@@ -25,7 +25,7 @@ export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | und
  * for what it leaves unset, but for Default's GitHub account: github reads it itself, as
  * it gives way where this computer no longer has it, and one a profile of its own names does not.
  */
-export async function runProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
+export async function sessionProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
   const saved = await settings.get(PROFILES).catch((): Profile[] => [])
   const profile = profileOf(saved, id)
   if (id !== undefined && profile.id !== id) log(`[agent-runner] no agent profile ${id} on this computer: the run is on Default`)

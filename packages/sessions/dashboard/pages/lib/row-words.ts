@@ -1,5 +1,5 @@
 import { limitGoOn, limitWindowWords, restartOf } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from '@openagt/ui/module'
 
@@ -34,7 +34,7 @@ export function isOpenAgentsPrompt(prompt: string): boolean {
 }
 
 /** The chat's words for one event, or nothing when the terminal's line is what it says. */
-export function rowWords(e: RunEvent): RowWords | undefined {
+export function rowWords(e: SessionEvent): RowWords | undefined {
   switch (e.kind) {
     case 'end':
       // A clean end and an end waiting on an answer are no rows at all: the chat drops them

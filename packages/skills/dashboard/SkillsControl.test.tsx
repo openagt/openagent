@@ -5,7 +5,7 @@ import { fakeHost, hoverTooltip, openMenu, renderWithHost } from '@openagt/ui/mo
 import type { UiComposerControlProps } from '@openagt/sessions/parts'
 import { GearMenu, gear, linePress, loadingLines, openSetupLine } from '@openagt/sessions/parts/testing'
 import { SKILLS_IN_VIEW, SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { SkillChoices } from './calls.js'
 
 // The gear's Skills line, drawn in the shell's gear, its server part's answers as a test gives them.
@@ -17,9 +17,9 @@ const PLUGINS = [
   { name: 'notify', label: 'Notify', skills: [] },
 ]
 /** What the profiles a session may be on have of the skills, as the box hands them to its controls (`defaults`). */
-const QUIET: RunOptions = { skills: { project: 'none' } }
-const LEAN: RunOptions = { plugins: { without: ['readability'] } }
-const STYLED: RunOptions = { skills: { installed: { style: true, notes: false } } }
+const QUIET: SessionOptions = { skills: { project: 'none' } }
+const LEAN: SessionOptions = { plugins: { without: ['readability'] } }
+const STYLED: SessionOptions = { skills: { installed: { style: true, notes: false } } }
 /** What the line picks from: no skill installed on the computer unless a test installs some. */
 let choices: Omit<SkillChoices, 'installed'> & { installed?: SkillChoices['installed'] }
 const answer = async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> =>

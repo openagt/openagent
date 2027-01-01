@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { sessionsHome, type Store } from '@openagt/local-data'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
-import { listRuns, lockHolder, sessionsOf, type RunCard } from '@openagt/sessions'
+import { listSessions, lockHolder, sessionsOf, type SessionCard } from '@openagt/sessions'
 import { listSessionFolders, worktreeDirEntries } from '@openagt/sessions/folder'
 import { prunePnpm, sizesOf, writtenSince } from './commands.js'
 import { changeHistory, readHistory } from './history.js'
@@ -64,7 +64,7 @@ interface Session {
   id: string
   project?: ProjectRef
   /** Its record; none for a folder OpenAgent has no record of. */
-  card?: RunCard
+  card?: SessionCard
   /** Its checkout of its project, and its session's folder: what it worked in, its copies of repos, its scratch folder. None once they were deleted. */
   folders: string[]
 }
@@ -72,20 +72,20 @@ interface Session {
 const OVER = new Set(['done', 'stopped', 'failed'])
 
 /** When a session was last used, by its record: its last turn's end, or its start. */
-function lastTurn(card: RunCard): number {
+function lastTurn(card: SessionCard): number {
   return Math.max(...[card.startedAt, card.turnStartedAt, card.promptedAt, card.endedAt].flatMap(at => (at !== undefined && !Number.isNaN(Date.parse(at)) ? [Date.parse(at)] : [])))
 }
 
 /** Every session here: those of `projects` and those in none, by their records, their checkouts and their folders in the sessions home. */
 async function sessionsHere(projects: readonly ProjectRef[]): Promise<Session[]> {
   const home = sessionsHome()
-  const cards = new Map<string, { card: RunCard; project?: ProjectRef }>()
+  const cards = new Map<string, { card: SessionCard; project?: ProjectRef }>()
   const folders = new Map<string, string[]>()
   const add = (id: string, path: string): void => void folders.set(id, [...(folders.get(id) ?? []), path])
   const inProject = new Map<string, ProjectRef>()
-  for (const card of await listRuns(home)) cards.set(card.id, { card })
+  for (const card of await listSessions(home)) cards.set(card.id, { card })
   for (const project of projects) {
-    for (const card of await listRuns(project.dir)) cards.set(card.id, { card, project })
+    for (const card of await listSessions(project.dir)) cards.set(card.id, { card, project })
     for (const { agentId, path } of await worktreeDirEntries(project.dir)) {
       add(agentId, path)
       inProject.set(agentId, project)
@@ -207,7 +207,7 @@ export async function cleanPnpm(host: CleanHost, deps: CleanDeps = {}): Promise<
   if ((await readHistory(deps.store)).pnpmDue !== true) return
   const isAlive = deps.isAlive ?? isPidAlive
   for (const dir of [sessionsHome(), ...(await host.projects()).map(project => project.dir)]) {
-    for (const card of await listRuns(dir)) if ((await lockHolder(dir, card.id, isAlive)) !== undefined) return
+    for (const card of await listSessions(dir)) if ((await lockHolder(dir, card.id, isAlive)) !== undefined) return
   }
   await (deps.prune ?? prunePnpm)()
   await changeHistory(({ pnpmDue: _, ...history }) => history, deps.store)

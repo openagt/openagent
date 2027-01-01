@@ -7,7 +7,7 @@ import { sessionsHome } from '@openagt/local-data'
 import { projectSessions, sessionsOf } from '../engine/sessions-of.js'
 import { metaOf, type AgentMeta } from '../rows/row.js'
 import { sessionRow } from '../rows/rows.js'
-import { NAME_RUNS } from '../name-runs.js'
+import { NAME_SESSIONS } from '../name-sessions.js'
 import { defaultFirst } from '../profile-agent.js'
 import { codingAgents } from '../agents.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
@@ -19,10 +19,10 @@ import { readPersonal } from '../engine/config.js'
 import { limitStopOf, type LimitStop } from '../engine/limit-stop.js'
 import { agentDefaults } from '../starts-on.js'
 import { scanProcesses, type SeenProcess } from '../leftovers.js'
-import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftRun, type RunPlace } from '../engine/left-running.js'
-import { isRunId } from '../record.js'
+import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftSession, type SessionPlace } from '../engine/left-running.js'
+import { isSessionId } from '../record.js'
 import type { ProfileOptions } from '../profiles.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import type { CallDetail, LogWindow } from '../log/log-window.js'
 import type { AgentDefaults } from '../in-force.js'
 import { ROOM_AGAIN_PROMPT } from '../browser.js'
@@ -102,11 +102,11 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
 })
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
-export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
+export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_SESSIONS))
 
 /** Name each session started on this computer, or not: `setNaming`. */
 export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean }): Promise<boolean> => {
-  await host.settings.set(NAME_RUNS, input.on === true)
+  await host.settings.set(NAME_SESSIONS, input.on === true)
   return input.on === true
 })
 
@@ -178,10 +178,10 @@ const WORDS_CALL_INPUT = 5 * 1024 * 1024
 export const start = act((host: RpcHost, input: SessionStart): Promise<SessionStarted> => startSession(sessionsOf(host.plugins), host, input), { maxInput: WORDS_CALL_INPUT })
 
 /** What would stop a session on these picks, asked before its start: `startCheck`. */
-export const startCheck = read((host: RpcHost, input: { options?: RunOptions }) => startCheckHere(sessionsOf(host.plugins), host, input))
+export const startCheck = read((host: RpcHost, input: { options?: SessionOptions }) => startCheckHere(sessionsOf(host.plugins), host, input))
 
 /** Where a session on these picks would work, or null where there is nothing to say of it: `worksIn`. */
-export const worksIn = read((host: RpcHost, input: { options?: RunOptions; publish?: PublishPick }): Promise<StartPlace | null> => startPlace(sessionsOf(host.plugins), host, input))
+export const worksIn = read((host: RpcHost, input: { options?: SessionOptions; publish?: PublishPick }): Promise<StartPlace | null> => startPlace(sessionsOf(host.plugins), host, input))
 
 /** What a session on the profile `profile` starts with, Default where none is named: what its box shows as picked where the session picks nothing: `profileDefaults`. */
 export const profileDefaults = read((host: RpcComputerHost, input: { profile?: string }): Promise<ProfileOptions> => profileStart(host, typeof input.profile === 'string' ? input.profile : undefined))
@@ -264,7 +264,7 @@ export const files = read(async (host: RpcHost, input: { agentId?: string }): Pr
 
 /** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
+  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return null
   return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
@@ -276,13 +276,13 @@ const GO_ON_STARTING_MS = 30_000
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
 export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return { ok: false, error: 'No such session.' }
   try {
     // It went on already, pressed in another tab say.
     if (!(await limitStopOf(host.plugins, host.root, input.agentId))) return { ok: true }
-    const [run] = await projectSessions(host).runs({ ids: [input.agentId] })
+    const [session] = await projectSessions(host).sessions({ ids: [input.agentId] })
     const told = toldToGoOn.get(input.agentId)
-    if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(run?.promptedAt ?? '') < told) return { ok: true }
+    if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(session?.promptedAt ?? '') < told) return { ok: true }
     toldToGoOn.set(input.agentId, Date.now())
     await projectSessions(host).say(input.agentId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
     return { ok: true }
@@ -293,7 +293,7 @@ export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promi
 })
 
 /** Where this computer's runs are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
-async function runPlaces(host: RpcComputerHost): Promise<RunPlace[]> {
+async function sessionPlaces(host: RpcComputerHost): Promise<SessionPlace[]> {
   return [...(await host.projects()).map(project => ({ dir: project.dir, projectId: project.id })), { dir: sessionsHome() }]
 }
 
@@ -313,8 +313,8 @@ function recentScan(): Promise<SeenProcess[]> {
  */
 export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRead> => {
   const only = typeof input?.agentId === 'string' ? input.agentId : undefined
-  if (only !== undefined && !isRunId(only)) return { runs: [], unread: [] }
-  return leftRunningHere(await runPlaces(host), only, { scan: recentScan })
+  if (only !== undefined && !isSessionId(only)) return { sessions: [], unread: [] }
+  return leftRunningHere(await sessionPlaces(host), only, { scan: recentScan })
 })
 
 /**
@@ -322,11 +322,11 @@ export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?:
  * every one with neither. Only a process the session's mark still names is ever signalled: `stopLeftRunning`.
  */
 export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return { ok: false, error: 'No such session.' }
   const named = Number.isInteger(input.pid) && Number.isInteger(input.startTicks)
   if ((input.pid !== undefined || input.startTicks !== undefined) && !named) return { ok: false, error: 'A process is named by its pid and its start time.' }
   try {
-    const stopped = await stopLeft(await runPlaces(host), input.agentId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
+    const stopped = await stopLeft(await sessionPlaces(host), input.agentId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
     lastScan = undefined
     return stopped > 0 ? { ok: true, stopped } : { ok: false, error: 'It is no longer running.' }
   } catch (err) {

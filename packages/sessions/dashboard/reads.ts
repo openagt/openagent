@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { computerRpcClient, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { ComputerRpcClient } from '@openagt/ui/rpc'
-import type { AgentDriverOptions } from '../src/run-options.js'
+import type { AgentDriverOptions } from '../src/session-options.js'
 import type { AgentDefaults } from '../src/in-force.js'
 import type { AgentOffered, AgentState } from '../src/in-dashboard/server.js'
 

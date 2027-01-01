@@ -119,9 +119,9 @@ export function onKeptDraft(key: string, take: (was: string | undefined, now: st
 }
 
 /** The messages sent to `run` that it had not read when the page was left or reloaded. */
-export function keptWaiting<Message>(run: string): Message[] {
+export function keptWaiting<Message>(session: string): Message[] {
   try {
-    const messages = globalThis.localStorage?.getItem(KEPT_WAITING_KEY + run)
+    const messages = globalThis.localStorage?.getItem(KEPT_WAITING_KEY + session)
     return messages ? (JSON.parse(messages) as Message[]) : []
   } catch {
     return []
@@ -129,22 +129,22 @@ export function keptWaiting<Message>(run: string): Message[] {
 }
 
 /** Call `take` with the messages kept for `run` each time another tab keeps them; returns what stops it. */
-export function onKeptWaiting<Message>(run: string, take: (messages: Message[]) => void): () => void {
+export function onKeptWaiting<Message>(session: string, take: (messages: Message[]) => void): () => void {
   const listener = (event: StorageEvent) => {
-    if (event.key === KEPT_WAITING_KEY + run) take(keptWaiting<Message>(run))
+    if (event.key === KEPT_WAITING_KEY + session) take(keptWaiting<Message>(session))
   }
   window.addEventListener('storage', listener)
   return () => window.removeEventListener('storage', listener)
 }
 
 /** Keep the messages `run` has not read yet; none keeps nothing. */
-export function keepWaiting(run: string, messages: readonly unknown[]): void {
-  keep(KEPT_WAITING_KEY + run, messages.length === 0 ? undefined : JSON.stringify(messages))
+export function keepWaiting(session: string, messages: readonly unknown[]): void {
+  keep(KEPT_WAITING_KEY + session, messages.length === 0 ? undefined : JSON.stringify(messages))
 }
 
 /** The message sent to continue `run` that it had not begun on when the page was left or reloaded. */
-export function keptSending<Message>(run: string): Message | null {
-  const message = kept(KEPT_SENDING_KEY + run)
+export function keptSending<Message>(session: string): Message | null {
+  const message = kept(KEPT_SENDING_KEY + session)
   try {
     return message ? (JSON.parse(message) as Message) : null
   } catch {
@@ -153,8 +153,8 @@ export function keptSending<Message>(run: string): Message | null {
 }
 
 /** Keep the message sent to continue `run`; none keeps nothing. */
-export function keepSending(run: string, message: unknown): void {
-  keep(KEPT_SENDING_KEY + run, message === null ? undefined : JSON.stringify(message))
+export function keepSending(session: string, message: unknown): void {
+  keep(KEPT_SENDING_KEY + session, message === null ? undefined : JSON.stringify(message))
 }
 
 function kept(key: string): string | undefined {

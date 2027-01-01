@@ -1,4 +1,4 @@
-import { inFolder, type RunAgent } from '@openagt/agent-driver'
+import { inFolder, type CodingAgent } from '@openagt/agent-driver'
 import { CODEX_CALLS } from './calls.js'
 import { CodexDriver, codexReady, type CodexReadyOptions } from './codex.js'
 import { CODEX_LOGO } from './logo.js'
@@ -10,7 +10,7 @@ import { codexLogins } from './logins.js'
  * opening its pull request. The person's Codex accounts are the list `codex` ({@link codexLogins}).
  * `checks` is how its CLI and the person's skills are asked, swapped in tests.
  */
-export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 'agentsSkills'> = {}): RunAgent {
+export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 'agentsSkills'> = {}): CodingAgent {
   return {
     id: 'codex',
     label: 'Codex',

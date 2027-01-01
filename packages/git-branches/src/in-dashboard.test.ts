@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { addSessionRepos } from './session-folder.js'
 import { nodeGitRunner, isWorktreeRoot } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import { inDashboard } from './in-dashboard.js'
@@ -35,17 +35,17 @@ test("a finished run's work left on this computer is what waits on the person: i
     await git(['push', '-q', 'origin', 'main'], p.dir)
     await git(['fetch', '-q', 'origin'], p.dir)
     await git(['remote', 'set-head', 'origin', 'main'], p.dir)
-    await git(['checkout', '-q', '-b', 'agent-run1'], p.dir)
+    await git(['checkout', '-q', '-b', 'agent-session1'], p.dir)
     await writeFile(join(p.dir, 'cart.txt'), 'cart\n')
     await git(['add', '-A'], p.dir)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'cart'], p.dir)
     await git(['checkout', '-q', 'main'], p.dir)
-    const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
+    const done: SessionSummary = { id: 'session1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-session1' }
     const attention = inDashboard(git).attention!
     const items = await attention({ project: p }, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project?.id === p.id ? [done] : []) }) }))
     assert.deepEqual(
-      items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
-      [['unpushed:run1', 'Needs push', '1 commit', 'run1']],
+      items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.session]),
+      [['unpushed:session1', 'Needs push', '1 commit', 'session1']],
     )
   } finally {
     await rm(p.dir, { recursive: true, force: true })
@@ -64,17 +64,17 @@ test("a session with no project whose copy of a project holds a commit never pus
     await git(['remote', 'add', 'origin', origin], p.dir)
     await git(['push', '-q', 'origin', 'main'], p.dir)
     // The agent's `add`, mid-session: a copy of the project in the session's folder, on the session's branch.
-    const added = await addSessionRepos(join(home, 'openagent-sessions'), 'run7', [], [p.dir], git)
+    const added = await addSessionRepos(join(home, 'openagent-sessions'), 'session7', [], [p.dir], git)
     const copy = join(added.path, added.made[0]!.name)
     await writeFile(join(copy, 'date.txt'), 'December\n')
     await git(['add', '-A'], copy)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'date'], copy)
-    const done: RunSummary = { id: 'run7', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
+    const done: SessionSummary = { id: 'session7', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
     const attention = inDashboard(git).attention!
     const items = await attention({}, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project === undefined ? [done] : []) }) }))
     assert.deepEqual(
-      items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
-      [['unpushed:run7', 'Needs push', '1 commit', 'run7']],
+      items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.session]),
+      [['unpushed:session7', 'Needs push', '1 commit', 'session7']],
     )
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
@@ -89,10 +89,10 @@ test("a project removed with its files loses the agents' checkouts; removed with
   const p = await project()
   try {
     const { projectRemoved } = inDashboard(git).lifecycle!
-    const { path } = await addWorktree(p.dir, { branch: 'agent-run1', agentId: 'run1' }, git)
+    const { path } = await addWorktree(p.dir, { branch: 'agent-session1', agentId: 'session1' }, git)
     assert.equal(await projectRemoved!(p, fakeApp(), { files: false }), undefined)
     assert.equal(await isWorktreeRoot(path, git), true)
-    assert.deepEqual(await projectRemoved!(p, fakeApp(), { files: true }), { removed: ['.branches/agent-run1', '.branches'], kept: [] })
+    assert.deepEqual(await projectRemoved!(p, fakeApp(), { files: true }), { removed: ['.branches/agent-session1', '.branches'], kept: [] })
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

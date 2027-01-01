@@ -33,7 +33,7 @@ export { ACCOUNTS_SETTINGS, CARD_ORDER, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM
 export const NO_PROJECT = SESSIONS_ID
 
 /** What starting a run answered: the run's id, or in words why there is none. */
-type StartRunResult = { ok: true; agentId: string } | { ok: false; error: string }
+type StartSessionResult = { ok: true; agentId: string } | { ok: false; error: string }
 
 /**
  * What the dashboard gives the module it is rendering. Every service is generic — a project, a
@@ -119,15 +119,15 @@ export interface ModuleHost {
    * rather than one a small model makes of the prompt: a module that knows what the run is about
    * (a ticket's title) names it. Answers the run's id, or why there is none.
    */
-  startRun(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartRunResult>
+  startSession(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartSessionResult>
   /**
    * Stop a run where it is, as the session's own Stop button does: its agent ends the turn it is
    * in, and a message goes on with it. For a module that shows a run working outside its page (a
    * design's canvas, while the agent answers a comment). Answers why where there is nothing to stop.
    */
-  stopRun(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
+  stopSession(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
-  configureRun(projectId: string, prompt: string): void
+  configureSession(projectId: string, prompt: string): void
   /**
    * Open one of the module's own panes (`chat.pane`, by its id) beside a run's chat: its tab opened
    * and shown, the side panel open, kept for the run's page as a person's own pick is. A card in the
@@ -225,7 +225,7 @@ export { nameInAddress } from '../lib/use-route.js'
 export { placeWhileDrawn } from '../lib/place-while-drawn.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
 /** For a read of runs: read again the moment the runs of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
-export { runsAgain } from '../lib/runs-changed.js'
+export { sessionsAgain } from '../lib/sessions-changed.js'
 export { useKeptDraft } from '../lib/draft-handoff.js'
 export { FadeWhileStale } from '../components/FadeWhileStale.js'
 export { Badge } from '../components/ui/badge.js'
@@ -281,7 +281,7 @@ export { ProjectMark } from '../components/ProjectMark.js'
 // What fills a place, for the package that declares it to draw.
 export { useViewsAt, useOptionsAt } from '../components/Places.js'
 /** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
-export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
+export { nextSessionAgain, tellNextSessionPicked } from '../lib/next-session-picked.js'
 // The projects the shell lists, and the word a module that changes the list sends it (`projects`'s).
 export { useProjects, projectsChanged } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'

@@ -13,9 +13,9 @@ const NOTHING_DOING: Record<string, AgentDoing> = {}
  * What each of these runs is doing now, by project and run (`${projectId}/${agentId}`): the last step
  * its diary says it took, or said. Only a run of this computer's whose diary has a step has an entry.
  */
-export function useRunsDoing(runs: readonly ActiveAgent[]): Record<string, AgentDoing> {
+export function useSessionsDoing(sessions: readonly ActiveAgent[]): Record<string, AgentDoing> {
   const byProject = new Map<string, string[]>()
-  for (const run of runs) byProject.set(run.projectId, [...(byProject.get(run.projectId) ?? []), run.agentId])
+  for (const session of sessions) byProject.set(session.projectId, [...(byProject.get(session.projectId) ?? []), session.agentId])
   const key = [...byProject].map(([project, ids]) => `${project}:${ids.join(',')}`).join(';')
   const { value } = usePolled<Record<string, AgentDoing>>(
     key === ''

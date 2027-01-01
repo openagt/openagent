@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { localHost } from './host.js'
 import { markerCard, writeMarker } from './records.js'
-import { runsAlive } from './run-lock.js'
+import { sessionsAlive } from './session-lock.js'
 import { sweep } from './sweep.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
@@ -17,7 +17,7 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 // When one must change, sessions at work through that update would be taken for dead: marked
 // failed, and a message would start a second agent beside the first, in the same folder. So the
 // new version also reads the files as they were, or pauses such sessions as it starts
-// (`pauseRuns`, `restart.ts`, by the pid in the old lock); then change this test.
+// (`pauseSessions`, `restart.ts`, by the pid in the old lock); then change this test.
 
 const ID = '2026-12-28T20-00-00-000Z'
 /** The session's process: this test's own, which lives. */
@@ -41,11 +41,11 @@ test('a session at work, as the version before an update left its files, is foun
     await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(join(repo, '.agent-runner', 'runs', `${ID}.lock`), `${PID}\n`)
 
-    assert.deepEqual(await runsAlive(repo), [ID], 'its process is known')
+    assert.deepEqual(await sessionsAlive(repo), [ID], 'its process is known')
     const resumed: string[] = []
-    const host = localHost({ plugins: fakePlugins(), host: 'this-box', spawnResume: async (_repo, run) => void resumed.push(run.id) as never })
+    const host = localHost({ plugins: fakePlugins(), host: 'this-box', spawnResume: async (_repo, session) => void resumed.push(session.id) as never })
     const project = { id: 'project', name: 'project', dir: repo }
-    const listed = (await host.list(project)).map(run => ({ id: run.id, status: run.status, gone: run.gone }))
+    const listed = (await host.list(project)).map(session => ({ id: session.id, status: session.status, gone: session.gone }))
     assert.deepEqual(listed, [{ id: ID, status: 'working', gone: undefined }])
 
     await host.steer({ project, id: ID }, { kind: 'message', text: 'Also update the docs.' })

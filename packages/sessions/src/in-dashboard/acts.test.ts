@@ -4,11 +4,11 @@ import { hostname } from 'node:os'
 import { mock, test } from 'node:test'
 import type { InboxLine } from '@openagt/agent-driver'
 import type { By } from '../by.js'
-import type { RunSummary } from '../run-summary.js'
-import type { Act, RunRef } from '../engine/host.js'
+import type { SessionSummary } from '../session-summary.js'
+import type { Act, SessionRef } from '../engine/host.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '../testing.js'
+import { sessionSummary } from '../testing.js'
 import { deleteSession, messageSession, renameSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type SessionMessage } from './acts.js'
 
 // What a person does to a session on its page: what this computer's sessions are told, and what the page is answered.
@@ -20,12 +20,12 @@ const CALLER = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.exampl
 const BY = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
 
 /** Sessions that write down what they are told; `known`, the one they list. */
-function told(known: Partial<RunSummary> = {}) {
-  const lines: [RunRef, InboxLine][] = []
-  const stopped: [RunRef, { by?: By } | undefined][] = []
-  const noted: [RunRef, Act][] = []
-  const deleted: RunRef[] = []
-  const renamed: [RunRef, string][] = []
+function told(known: Partial<SessionSummary> = {}) {
+  const lines: [SessionRef, InboxLine][] = []
+  const stopped: [SessionRef, { by?: By } | undefined][] = []
+  const noted: [SessionRef, Act][] = []
+  const deleted: SessionRef[] = []
+  const renamed: [SessionRef, string][] = []
   return {
     lines,
     stopped,
@@ -33,12 +33,12 @@ function told(known: Partial<RunSummary> = {}) {
     deleted,
     renamed,
     sessions: {
-      list: async () => [runSummary({ id: HERE, ...known })],
-      steer: async (run: RunRef, line: InboxLine) => void lines.push([run, line]),
-      stop: async (run: RunRef, opts?: { by?: By }) => void stopped.push([run, opts]),
-      note: async (run: RunRef, act: Act) => void noted.push([run, act]),
-      delete: async (run: RunRef) => void deleted.push(run),
-      rename: async (run: RunRef, name: string) => void renamed.push([run, name]),
+      list: async () => [sessionSummary({ id: HERE, ...known })],
+      steer: async (session: SessionRef, line: InboxLine) => void lines.push([session, line]),
+      stop: async (session: SessionRef, opts?: { by?: By }) => void stopped.push([session, opts]),
+      note: async (session: SessionRef, act: Act) => void noted.push([session, act]),
+      delete: async (session: SessionRef) => void deleted.push(session),
+      rename: async (session: SessionRef, name: string) => void renamed.push([session, name]),
     },
   }
 }

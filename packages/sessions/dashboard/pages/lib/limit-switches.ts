@@ -1,5 +1,5 @@
 import { limitGoOn, limitWindowWords, switchedOf, isPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { RowWords } from './row-words.js'
 
 // A turn its account's usage limit stopped, where OpenAgent went on at once on another account of
@@ -14,12 +14,12 @@ import type { RowWords } from './row-words.js'
 
 /** The rows a switch of accounts folds into one line: the ones it hides, and the line, on the row that says it. */
 export interface LimitSwitches {
-  hidden: Set<RunEvent>
-  words: Map<RunEvent, RowWords>
+  hidden: Set<SessionEvent>
+  words: Map<SessionEvent, RowWords>
 }
 
 /** Whether an event is the agent's own work, which a limit's rows never reach back past. */
-function isWork(e: RunEvent): boolean {
+function isWork(e: SessionEvent): boolean {
   if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'coding-agent-session' || e.kind === 'title')
   return ['start', 'steered', 'action', 'thought', 'output', 'subagent', 'notice'].includes(e.event.type)
 }
@@ -30,9 +30,9 @@ function isWork(e: RunEvent): boolean {
  * The line is on the prompt the next account went on with, OpenAgent's note; on the switch's notice
  * until that prompt is there.
  */
-export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
-  const hidden = new Set<RunEvent>()
-  const words = new Map<RunEvent, RowWords>()
+export function limitSwitches(events: readonly SessionEvent[]): LimitSwitches {
+  const hidden = new Set<SessionEvent>()
+  const words = new Map<SessionEvent, RowWords>()
   events.forEach((notice, at) => {
     if (notice.kind !== 'driver' || notice.event.type !== 'notice') return
     const change = switchedOf(notice.event.message)

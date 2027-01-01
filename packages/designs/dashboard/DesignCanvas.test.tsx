@@ -273,7 +273,7 @@ describe('marking a board up', () => {
   })
 
   function markUp(comments: Comment[] = [], lit?: string) {
-    const onSend = vi.fn(async (comment: object) => ({ ok: true as const, comment: { id: 'c1', ...comment } as unknown as Comment, session: 'run-1' }))
+    const onSend = vi.fn(async (comment: object) => ({ ok: true as const, comment: { id: 'c1', ...comment } as unknown as Comment, session: 'session-1' }))
     const onState = vi.fn()
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
     renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={comments} lit={lit} onSend={onSend} onState={onState} reach={{ name: 'Cart page design', words: 'It is running: it reads your ask now.' }} />, host)
@@ -813,8 +813,8 @@ describe('a thread open', () => {
     made: '2026-12-12T10:00:00.000Z',
     text: 'Make it green',
     kept: 'comments/c1/0',
-    sessions: ['run-1'],
-    replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: it is green.', agent: true, changed: ['a.html'] }],
+    sessions: ['session-1'],
+    replies: [{ by: { name: 'Agent', session: 'session-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: it is green.', agent: true, changed: ['a.html'] }],
   }
 
   /** The canvas with one comment, open from the start; `closed`, not open yet. */

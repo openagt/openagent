@@ -12,8 +12,8 @@ import { addWorktree, reclaimWorktree, type ReclaimOptions } from './index.js'
 // in it, and the branch stays. Nothing is ever pushed: publishing is a person's call. Against real
 // git, because "was the diff actually destroyed" is not a question a fake answers.
 
-const RUN_ID = 'run1'
-const ORDINARY: ReclaimOptions = { birthBranch: agentBranchName(RUN_ID) }
+const SESSION_ID = 'session1'
+const ORDINARY: ReclaimOptions = { birthBranch: agentBranchName(SESSION_ID) }
 
 /**
  * A repo whose checkout holds an uncommitted edit, as a failed agent leaves one, with a bare repo
@@ -33,7 +33,7 @@ async function repoWithDirtyWorktree(opts: { remote?: boolean } = {}): Promise<{
     await git(['init', '-q', '--bare', join(repo, 'origin.git')], repo)
     await git(['remote', 'add', 'origin', join(repo, 'origin.git')], repo)
   }
-  const { path, branch } = await addWorktree(repo, { agentId: RUN_ID, branch: agentBranchName(RUN_ID) }, git)
+  const { path, branch } = await addWorktree(repo, { agentId: SESSION_ID, branch: agentBranchName(SESSION_ID) }, git)
   await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
   return { repo, path, branch }
 }
@@ -103,7 +103,7 @@ test('a checkout on the user\'s own unpushed branch goes, and the branch stays, 
   try {
     await git(['checkout', '-q', '-b', 'release'], path)
     await commitWork(path)
-    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(RUN_ID)] })
+    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(SESSION_ID)] })
     await assert.rejects(() => stat(path), 'the checkout is gone')
     assert.match(await git(['show', 'release:index.html'], repo), /Welcome!/, 'the branch stays')
     assert.equal((await git(['ls-remote', '--heads', 'origin'], repo)).trim(), '', 'nothing reached the remote')
@@ -168,11 +168,11 @@ test('a run branch another run was started from, and pushed, still holds its own
 /** A second agent's checkout, on a branch started from the first agent's tip, as a subagent's is; the commit it started from. */
 async function checkoutStartedFrom(repo: string, base: string): Promise<{ path: string; branch: string; from: string }> {
   const git = nodeGitRunner()
-  const sub = await addWorktree(repo, { agentId: 'run2', branch: agentBranchName('run2'), base }, git)
+  const sub = await addWorktree(repo, { agentId: 'session2', branch: agentBranchName('session2'), base }, git)
   return { ...sub, from: (await git(['rev-parse', 'HEAD'], sub.path)).trim() }
 }
 
-const STARTED: ReclaimOptions = { birthBranch: agentBranchName('run2') }
+const STARTED: ReclaimOptions = { birthBranch: agentBranchName('session2') }
 
 test('a run branch with no commit past the commit it started from goes with its checkout, unpushed', async () => {
   // A subagent that committed nothing: its tip is the main agent's commit, which origin has under
@@ -268,8 +268,8 @@ test('a run branch whose start is named goes once the remote\'s default branch h
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
     await commitWork(path)
     // Its work is its own: a commit past its start, which the default branch does not have.
-    const kept = await addWorktree(repo, { agentId: 'run3', branch: agentBranchName('run3'), base: branch }, git)
-    assert.deepEqual(await reclaimWorktree(repo, kept.path, { birthBranch: agentBranchName('run3'), from }), { ok: true })
+    const kept = await addWorktree(repo, { agentId: 'session3', branch: agentBranchName('session3'), base: branch }, git)
+    assert.deepEqual(await reclaimWorktree(repo, kept.path, { birthBranch: agentBranchName('session3'), from }), { ok: true })
     await git(['rev-parse', '--verify', `refs/heads/${kept.branch}`], repo)
     // Merged: the remote's default branch has every commit on it.
     await git(['push', '-q', 'origin', `${branch}:main`], repo)
@@ -285,11 +285,11 @@ test('with no remote, a run branch with no commit past its start goes with its c
   const git = nodeGitRunner()
   try {
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
-    const idle = await addWorktree(repo, { agentId: 'run3', branch: agentBranchName('run3') }, git)
-    assert.deepEqual(await reclaimWorktree(repo, idle.path, { birthBranch: agentBranchName('run3'), from }), { ok: true, branchesDeleted: [idle.branch] })
+    const idle = await addWorktree(repo, { agentId: 'session3', branch: agentBranchName('session3') }, git)
+    assert.deepEqual(await reclaimWorktree(repo, idle.path, { birthBranch: agentBranchName('session3'), from }), { ok: true, branchesDeleted: [idle.branch] })
     // Its start not named: nothing says the branch is empty, so it is kept.
-    const unnamed = await addWorktree(repo, { agentId: 'run4', branch: agentBranchName('run4') }, git)
-    assert.deepEqual(await reclaimWorktree(repo, unnamed.path, { birthBranch: agentBranchName('run4') }), { ok: true })
+    const unnamed = await addWorktree(repo, { agentId: 'session4', branch: agentBranchName('session4') }, git)
+    assert.deepEqual(await reclaimWorktree(repo, unnamed.path, { birthBranch: agentBranchName('session4') }), { ok: true })
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from }), { ok: true })
     assert.match(await git(['show', `${branch}:index.html`], repo), /Welcome!/, 'the branch stays')
@@ -310,7 +310,7 @@ test('a leftover checkout on a branch not minted for an agent keeps that branch,
     await ignoreStateDir(repo, path)
     // The user's branch stays; the birth branch it was cut from is ours and holds nothing
     // `release` does not, so that one goes (#1657).
-    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(RUN_ID)] })
+    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(SESSION_ID)] })
     await assert.rejects(() => stat(path), 'the checkout is gone')
     await git(['rev-parse', '--verify', 'refs/heads/release'], repo)
   } finally {
@@ -412,8 +412,8 @@ test('a branch renamed after its birth name was pushed stays, never read as empt
   const git = nodeGitRunner()
   try {
     await commitWork(path)
-    await git(['push', '-q', 'origin', 'agent-run1'], path)
-    await git(['branch', '-m', 'agent-run1', 'agent-renamed'], path)
+    await git(['push', '-q', 'origin', 'agent-session1'], path)
+    await git(['branch', '-m', 'agent-session1', 'agent-renamed'], path)
     // The tip is on the remote under the birth name only: the branch's own copy, which says
     // nothing about the branch being empty.
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true })
@@ -496,7 +496,7 @@ test('asked to keep work, the checkout goes once the project\'s own default bran
   try {
     await commitWork(path)
     assert.equal((await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} })).ok, false, 'kept while not merged')
-    await git(['merge', '--no-edit', agentBranchName(RUN_ID)], repo)
+    await git(['merge', '--no-edit', agentBranchName(SESSION_ID)], repo)
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} }), { ok: true })
   } finally {
     await rm(repo, { recursive: true, force: true })

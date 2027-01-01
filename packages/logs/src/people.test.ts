@@ -11,10 +11,10 @@ const idAt = (ms: number): string => new Date(ms).toISOString().replace(/:/g, '-
 /** Records in memory: a person's folder of cards, each read counted. */
 function records(people: Record<string, { at: number; status: string; cost?: number }[]>): RecordsReader & { reads: string[] } {
   const files = new Map<string, string>()
-  for (const [person, runs] of Object.entries(people))
-    for (const run of runs) {
-      const id = idAt(run.at)
-      files.set(`agents/${person}/${id}.json`, JSON.stringify({ id, startedAt: new Date(run.at).toISOString(), status: run.status, ...(run.cost !== undefined ? { cost: run.cost } : {}) }))
+  for (const [person, sessions] of Object.entries(people))
+    for (const session of sessions) {
+      const id = idAt(session.at)
+      files.set(`agents/${person}/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: session.status, ...(session.cost !== undefined ? { cost: session.cost } : {}) }))
       files.set(`agents/${person}/${id}.jsonl`, '')
     }
   const reads: string[] = []
@@ -45,8 +45,8 @@ test('each person who started runs, the busiest first: the runs of the last days
   const people = await peopleOf(reader, 'agents', NOW - 7 * DAY, { email: 'ADA@x.dev', name: 'Ada' })
   assert.deepEqual(people, [
     // With no commit to give a name, the person at this computer has git's.
-    { person: 'ada@x.dev', name: 'Ada', runs: 3, running: 1, waiting: 1, cost: 0.75, commits: 0, lastAt: new Date(NOW - DAY).toISOString(), you: true },
-    { person: 'rom@y.dev', runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(NOW - 40 * DAY).toISOString() },
+    { person: 'ada@x.dev', name: 'Ada', sessions: 3, running: 1, waiting: 1, cost: 0.75, commits: 0, lastAt: new Date(NOW - DAY).toISOString(), you: true },
+    { person: 'rom@y.dev', sessions: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(NOW - 40 * DAY).toISOString() },
   ])
   // Only the cards of those days are read: the older ones are passed over by their ids.
   assert.equal(reader.reads.length, 3)

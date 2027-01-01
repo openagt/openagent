@@ -1,6 +1,6 @@
 // How a tool call of the coding agent reads in the chat: a verb, then what it was done to
 // ("Read AGENTS.md", "Ran pnpm test"), and how a run of calls sums up ("Ran 2 commands and
-// changed 3 files"). A call's words are its coding agent's own (`RunAgent.calls`): each
+// changed 3 files"). A call's words are its coding agent's own (`CodingAgent.calls`): each
 // agent says how its calls read, and the chat reads those of the run's agent.
 
 import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/agent-driver/browser'

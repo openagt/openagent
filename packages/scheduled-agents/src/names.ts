@@ -42,7 +42,7 @@ export const AGENT_SKILLS_DIR: Readonly<Record<AgentName, string>> = { 'claude-c
 export const DEFAULT_AGENT: AgentName = 'claude-code'
 
 /** Where a shared automation is saved, and the first folder the schedule is read from: the skills folder of the agent a run is on by default. */
-export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
+export const SESSION_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'

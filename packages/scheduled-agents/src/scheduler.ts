@@ -3,14 +3,14 @@ import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
-import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
+import { inFlight, lastSessions, lastStart, type LastSession } from './records.js'
 import { readSchedule, type Schedule, type Automation, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
@@ -26,7 +26,7 @@ import { Signals } from './signals.js'
  * person's own login: with no account to go as, a fetch is refused, and the start point is this
  * clone's own copy, as offline. A remote that is a folder on this disk is fetched as it is.
  */
-export function fetchingAsRunsAccount(repo: string, plugins: PackagePlugins, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
+export function fetchingAsSessionsAccount(repo: string, plugins: PackagePlugins, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
   return async (args, cwd) => {
     if (args[0] !== 'fetch') return git(args, cwd)
     // A remote that is a folder on this disk asks no login.
@@ -70,7 +70,7 @@ export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string 
  * at the git host, never the person's own `gh`, with the plugins' commands on its PATH. With no
  * account to go as, nothing is asked.
  */
-export function checkAsRuns(plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
+export function checkAsSessions(plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
   return async (repo, shell, timeoutMs, lastRun, switchedOn) => {
     const env = await checkEnv(repo, plugins, schedule)
     return typeof env === 'string' ? { ok: false, stdout: '', stderr: env } : runCheck(repo, shell, timeoutMs, lastRun, switchedOn, env)
@@ -88,9 +88,9 @@ async function checkEnv(repo: string, plugins: PackagePlugins, schedule: Pick<Sc
  * that worked on a copy of it, whose pull request the check found (`github-auto-reply`), where it
  * was started: its own project (#2770), or the sessions home for a session with no project.
  */
-export async function runHome(repo: string, id: string): Promise<string> {
-  if ((await findRun(repo, id)) !== undefined) return repo
-  const copied = await findCopiedRun(repo, id).catch(() => undefined)
+export async function sessionHome(repo: string, id: string): Promise<string> {
+  if ((await findSession(repo, id)) !== undefined) return repo
+  const copied = await findCopiedSession(repo, id).catch(() => undefined)
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
@@ -123,20 +123,20 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     host,
     now,
     sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: computerBooted(), now, log }),
-    atStart: atStartOf(repo, fetchingAsRunsAccount(repo, plugins, git)),
-    check: (shell, lastRun, switchedOn) => checkAsRuns(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
+    atStart: atStartOf(repo, fetchingAsSessionsAccount(repo, plugins, git)),
+    check: (shell, lastRun, switchedOn) => checkAsSessions(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
     lastStart: async command => [await lastStart(repo, command, schedule, host), state.starts?.[command]].filter(isTime).sort().at(-1),
     inFlight: command => inFlight(repo, command, schedule, host),
-    findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
-    busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
+    findSession: async id => findSession(await sessionHome(repo, id), id).catch(() => undefined),
+    busy: async id => (await lockHolder(await sessionHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(plugins, repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
-    mint: () => runIdFrom(now().toISOString()),
+    mint: () => sessionIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
     picked: (agent, caller) => defaultsOf(settings, agent, caller),
@@ -147,8 +147,8 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     },
     roleNow: async caller => withRoleNow(await readTeam(teamPath(process.env)), caller),
     // A teammate's run is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
-    spawn: ({ caller, ...run }) => spawnRun(repo, { ...run, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
-    resume: async run => spawnResume(await runHome(repo, run.id), run),
+    spawn: ({ caller, ...session }) => spawnSession(repo, { ...session, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
+    resume: async session => spawnResume(await sessionHome(repo, session.id), session),
     ...(wiring.stopped ? { stopped: wiring.stopped } : {}),
     log,
   }
@@ -207,7 +207,7 @@ async function glanceProject(repo: string, due: (command: Automation) => boolean
   await signals.keep(state.on ? schedule.commands.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)
   if (!schedule.commands.some(command => command.checkEvery)) return
   const decided = await glance(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring), due)
-  for (const decision of decided) if (decision.run !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
+  for (const decision of decided) if (decision.session !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
 }
 
 /** Whether the project's scheduler is on and its process ended on its own, killed or crashed: a stop takes its pid off the state. */
@@ -340,7 +340,7 @@ export async function stopScheduler(repo: string, settings: Settings | undefined
 }
 
 /** A command as `status` lists it: what its file says, its last run when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
-export type StatusCommand = ListedCommand & { lastRun?: LastRun; untracked?: true; notOn?: string }
+export type StatusCommand = ListedCommand & { lastSession?: LastSession; untracked?: true; notOn?: string }
 
 /** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's runs can be picked to start on. */
 export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
@@ -354,14 +354,14 @@ export type Status = State & { running: boolean; schedule: StatusCommand[]; unre
  */
 export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
-  const last = await lastRuns(repo, schedule, hostname()).catch((): Record<string, LastRun> => ({}))
+  const last = await lastSessions(repo, schedule, hostname()).catch((): Record<string, LastSession> => ({}))
   const shared = (command: Automation): boolean => command.editable === true && command.text === undefined
   // Where a run's checkout starts is asked once, and only where a shared automation is listed.
   const ref = schedule.commands.some(shared) ? await startRef(repo, git) : undefined
   const commands = await Promise.all(
     schedule.commands.map(async (command): Promise<StatusCommand> => ({
       ...listed(command),
-      ...(last[command.name] ? { lastRun: last[command.name]! } : {}),
+      ...(last[command.name] ? { lastSession: last[command.name]! } : {}),
       ...(ref !== undefined && shared(command) ? await sharedInGit(repo, command.name, ref, git) : {}),
     })),
   )

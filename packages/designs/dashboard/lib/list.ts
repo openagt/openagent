@@ -1,6 +1,6 @@
 import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { useEffect, useRef, useState } from 'react'
-import { isUnreachable, runsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { isUnreachable, sessionsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'
 import type { Comment } from '../../src/thread.js'
 import { designsClient } from './client.js'
@@ -81,7 +81,7 @@ export function useSessions(host: ModuleHost, projectId: string, ids: readonly s
     missing ? SOON_MS : 30_000,
     [projectId, key],
     'previous',
-    runsAgain(projectId),
+    sessionsAgain(projectId),
   )
   useEffect(() => setMissing(key !== '' && key.split(',').some(id => !(id in value)) && Date.now() - since.current.at < SOON_FOR_MS), [key, value])
   return value
@@ -104,7 +104,7 @@ export function useAgent(host: ModuleHost, projectId: string, id: string | undef
     missing ? Math.min(SOON_MS, everyMs) : everyMs,
     [projectId, id],
     'previous',
-    runsAgain(projectId),
+    sessionsAgain(projectId),
   )
   useEffect(() => setMissing(id !== undefined && value === null && Date.now() - since.current.at < SOON_FOR_MS), [id, value])
   return value

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/local-data'
 import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
 import type { By } from '../by.js'
-import { formatDiary, parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type CardStatus } from '../record.js'
+import { formatDiary, parseDiary, parseSessionCard, type AnyDiaryLine, type SessionCard, type CardStatus } from '../record.js'
 import { DASHBOARD_DIR } from './names.js'
 import { runnerMark } from './records.js'
 
@@ -41,10 +41,10 @@ export async function hideLiveDir(checkout: string): Promise<void> {
 }
 
 /** A checkout's live card, or `undefined` when it holds none, it does not parse, or it is not this tool's (no mark). */
-export async function readLiveCard(checkout: string, id: string): Promise<RunCard | undefined> {
+export async function readLiveCard(checkout: string, id: string): Promise<SessionCard | undefined> {
   const raw = await readFile(join(liveDir(checkout), logCardFile(id)), 'utf8').catch(() => undefined)
   if (raw === undefined) return undefined
-  const card = parseRunCard(raw)
+  const card = parseSessionCard(raw)
   return card && runnerMark(card) ? card : undefined
 }
 
@@ -60,8 +60,8 @@ export async function readLiveDiary(checkout: string, id: string): Promise<AnyDi
  * hard leaves the last lines written before it as NUL bytes or a torn line, and a line appended
  * after them would never read, nor would the record copied from it say how the run ended.
  */
-export async function endLiveCard(checkout: string, card: RunCard, status: Exclude<CardStatus, 'running'>, detail: string, at: string, by?: By): Promise<RunCard> {
-  const ended: RunCard = { ...card, status, endedAt: at }
+export async function endLiveCard(checkout: string, card: SessionCard, status: Exclude<CardStatus, 'running'>, detail: string, at: string, by?: By): Promise<SessionCard> {
+  const ended: SessionCard = { ...card, status, endedAt: at }
   const diary = await readLiveDiary(checkout, card.id)
   await writeFileWhole(join(liveDir(checkout), logDiaryFile(card.id)), formatDiary([...diary, { kind: 'ended', status, detail, ...(by !== undefined ? { by } : {}), at }])).catch(() => {})
   await writeFileWhole(join(liveDir(checkout), logCardFile(card.id)), JSON.stringify(ended, null, 2) + '\n').catch(() => {})

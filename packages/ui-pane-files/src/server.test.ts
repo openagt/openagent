@@ -7,11 +7,11 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { scratchFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import * as server from './server.js'
 
 const SETTINGS = memorySettings()
@@ -21,10 +21,10 @@ let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** The host for the project at `root` whose runs are known so. */
-const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])) }) })
+const host = (sessions: Record<string, Partial<SessionSummary>> = {}): RpcHost =>
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (sessions[id] ? [sessionSummary({ id, ...sessions[id] })] : [])) }) })
 /** A call of function `name`, with an input as a page may send it: anything. */
-const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)
+const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, sessions?: Record<string, Partial<SessionSummary>>) => server[name](host(sessions), input as never)
 
 before(async () => {
   dir = await realpath(await mkdtemp(join(tmpdir(), 'files-server-')))
@@ -55,13 +55,13 @@ test('a run’s tree and files are its own checkout’s', async () => {
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const runs = { 'run-x': { checkout } }
-  assert.deepEqual(await read('tree', { agentId: 'run-x' }, runs), { source: 'checkout', files: ['a.txt', 'b.txt'] })
-  assert.equal(((await read('content', { agentId: 'run-x', path: 'a.txt' }, runs)) as { text: string }).text, 'a', 'the run’s copy, not the person’s edit in the project folder')
+  const sessions = { 'session-x': { checkout } }
+  assert.deepEqual(await read('tree', { agentId: 'session-x' }, sessions), { source: 'checkout', files: ['a.txt', 'b.txt'] })
+  assert.equal(((await read('content', { agentId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the run’s copy, not the person’s edit in the project folder')
 })
 
 test('a tree read for a run the host does not know yet is starting, from the project HEAD; a read naming no run is gone', async () => {
-  assert.deepEqual(await read('tree', { agentId: 'run-unknown' }), { source: 'starting', files: ['a.txt'] })
+  assert.deepEqual(await read('tree', { agentId: 'session-unknown' }), { source: 'starting', files: ['a.txt'] })
   assert.deepEqual(await read('tree', {}), { source: 'gone' })
 })
 

@@ -65,7 +65,7 @@ export interface AutomationStatus {
   /** A shared automation whose file is not where a run's checkout starts, as this computer last saw it: that start point. A run of it would start nothing. */
   notOn?: string
   /** The command's last run, when it has one: which run, when it started, and whether it failed. */
-  lastRun?: LastRun
+  lastSession?: LastSession
   /** When a tick last started the command, also once that run's session was deleted. */
   startedAt?: string
   /** What the scheduler's last tick decided for the command, when it decided anything. */
@@ -140,7 +140,7 @@ export function runsOnWords(command: AutomationStatus, agents: readonly AgentMod
 }
 
 /** A command's last run as the scheduler lists it: the run's id, when it started (ISO), whether it failed, and whether it is still going. */
-export interface LastRun {
+export interface LastSession {
   id: string
   at: string
   failed?: true
@@ -148,10 +148,10 @@ export interface LastRun {
 }
 
 /** A row's last run out of what `status` printed; nothing when it is not what the command promises. */
-function lastRunOf(value: unknown): LastRun | undefined {
-  const run = record(value)
-  if (typeof run['id'] !== 'string' || run['id'] === '' || !isTime(run['at'])) return undefined
-  return { id: run['id'], at: run['at'], ...(run['failed'] === true ? { failed: true as const } : {}), ...(run['running'] === true ? { running: true as const } : {}) }
+function lastSessionOf(value: unknown): LastSession | undefined {
+  const session = record(value)
+  if (typeof session['id'] !== 'string' || session['id'] === '' || !isTime(session['at'])) return undefined
+  return { id: session['id'], at: session['at'], ...(session['failed'] === true ? { failed: true as const } : {}), ...(session['running'] === true ? { running: true as const } : {}) }
 }
 
 /**
@@ -258,7 +258,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
   for (const item of Array.isArray(tick['decisions']) ? (tick['decisions'] as unknown[]) : []) {
     const d = record(item)
     if (typeof d['command'] !== 'string' || typeof d['outcome'] !== 'string') continue
-    decisions.push({ command: d['command'], outcome: d['outcome'], ...(typeof d['run'] === 'string' ? { run: d['run'] } : {}) })
+    decisions.push({ command: d['command'], outcome: d['outcome'], ...(typeof d['session'] === 'string' ? { session: d['session'] } : {}) })
   }
   const commands: AutomationStatus[] = []
   for (const item of Array.isArray(state['schedule']) ? (state['schedule'] as unknown[]) : []) {
@@ -307,7 +307,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['withPlugin'] === 'string' ? { withPlugin: row['withPlugin'] } : {}),
       ...(row['untracked'] === true ? { untracked: true as const } : {}),
       ...(typeof row['notOn'] === 'string' ? { notOn: row['notOn'] } : {}),
-      ...(lastRunOf(row['lastRun']) ? { lastRun: lastRunOf(row['lastRun'])! } : {}),
+      ...(lastSessionOf(row['lastSession']) ? { lastSession: lastSessionOf(row['lastSession'])! } : {}),
       ...(isTime(starts[command]) ? { startedAt: starts[command] } : {}),
       ...(decision ? { decision } : {}),
     })
@@ -609,7 +609,7 @@ export function nextStart(command: AutomationStatus, now: Date = new Date()): st
   const skills = command.every === undefined ? undefined : parseInterval(command.every)
   const inForce = paceInForce(command.pace, { ...(skills ? { every: skills } : {}), ...(command.when !== undefined ? { when: command.when } : {}) })
   if (!inForce) return soon
-  const last = [command.lastRun?.at, command.startedAt].filter(isTime).sort().at(-1)
+  const last = [command.lastSession?.at, command.startedAt].filter(isTime).sort().at(-1)
   const from = dueFrom(inForce, last === undefined ? undefined : new Date(last), now)
   if (from.getTime() <= now.getTime()) return soon
   const when = inForce.at ? nextWords(from, now) : `in ${waitWords(from.getTime() - now.getTime())}`
@@ -678,7 +678,7 @@ export interface Answered {
 export function startedNow(answer: ModuleCommandResult): Answered {
   if (answer.ok) {
     const output = record(answer.output)
-    return { started: typeof output['run'] === 'string' ? output['run'] : '', ...(output['resumed'] === true ? { resumed: true as const } : {}) }
+    return { started: typeof output['session'] === 'string' ? output['session'] : '', ...(output['resumed'] === true ? { resumed: true as const } : {}) }
   }
   if (answer.error === 'not due') return { note: 'Nothing started. There is no work.' }
   if (answer.error.startsWith('cap reached ')) return { note: `Nothing started. ${outcomeWords(answer.error)}.` }

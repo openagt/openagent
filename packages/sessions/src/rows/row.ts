@@ -1,8 +1,8 @@
 import type { ProjectRef } from '@openagt/plugins'
 import type { LocalSessions } from '../engine/host.js'
 import type { PullRequestCheck } from '../pull-request.js'
-import type { RunOptions } from '../run-options.js'
-import type { RunSummary, RunsWanted } from '../run-summary.js'
+import type { SessionOptions } from '../session-options.js'
+import type { SessionSummary, SessionsWanted } from '../session-summary.js'
 
 /**
  * A session as the dashboard's lists and pages show it, {@link AgentMeta}: made from what this computer's sessions
@@ -48,7 +48,7 @@ export interface AgentMeta {
   /** How far the run takes its work when its agent finishes: `commit`, `branch`, `pr` or `merge`; absent on a run with none. The session's "Auto" pick shows it. */
   publish?: string
   /** The run's options, one slice per module, as its record keeps them: what its box's controls say. */
-  options?: RunOptions
+  options?: SessionOptions
   /**
    * A session with no project: the projects it is listed under, each one it has a copy of
    * (`projects-under.ts`). Its row opens on its own page, the sessions'.
@@ -56,7 +56,7 @@ export interface AgentMeta {
   under?: { id: string; name: string }[]
   /** The folder the run's agent works or worked in. */
   workspace?: string
-  /** The coding agent it is on, by its id (`RunAgent.id`). */
+  /** The coding agent it is on, by its id (`CodingAgent.id`). */
   driver?: string
   /** The branch the agent's work is on: for a run with a checkout, the one it has out now. */
   branch?: string
@@ -102,46 +102,46 @@ export interface AgentMeta {
 const ON_ORIGIN = 'origin/'
 
 /** A run as its sessions say it, in the shape of a row. */
-export function metaOf(run: RunSummary): AgentMeta {
-  const base = run.base
+export function metaOf(session: SessionSummary): AgentMeta {
+  const base = session.base
   return {
-    id: run.id,
-    status: run.status === 'working' ? 'running' : run.status,
-    startedAt: run.startedAt,
-    promptedAt: run.promptedAt ?? run.startedAt,
-    updatedAt: run.endedAt ?? run.startedAt,
-    ...(run.endedAt !== undefined ? { endedAt: run.endedAt } : {}),
-    ...(run.cost !== undefined ? { cost: run.cost } : {}),
-    ...(run.computer !== undefined ? { host: run.computer } : {}),
-    ...(run.person !== undefined ? { person: run.person } : {}),
-    ...(run.scheduled !== undefined ? { scheduled: run.scheduled } : {}),
-    ...(run.prompt ? { intent: run.prompt } : {}),
-    ...(run.title !== undefined ? { title: run.title } : {}),
-    ...(run.naming ? { naming: true as const } : {}),
+    id: session.id,
+    status: session.status === 'working' ? 'running' : session.status,
+    startedAt: session.startedAt,
+    promptedAt: session.promptedAt ?? session.startedAt,
+    updatedAt: session.endedAt ?? session.startedAt,
+    ...(session.endedAt !== undefined ? { endedAt: session.endedAt } : {}),
+    ...(session.cost !== undefined ? { cost: session.cost } : {}),
+    ...(session.computer !== undefined ? { host: session.computer } : {}),
+    ...(session.person !== undefined ? { person: session.person } : {}),
+    ...(session.scheduled !== undefined ? { scheduled: session.scheduled } : {}),
+    ...(session.prompt ? { intent: session.prompt } : {}),
+    ...(session.title !== undefined ? { title: session.title } : {}),
+    ...(session.naming ? { naming: true as const } : {}),
     ...(base !== undefined ? { base: base.startsWith(ON_ORIGIN) ? base.slice(ON_ORIGIN.length) : base } : {}),
-    ...(run.options?.publish !== undefined ? { publish: run.options.publish } : {}),
-    ...(run.options !== undefined ? { options: run.options } : {}),
-    ...(run.workspace !== undefined ? { workspace: run.workspace } : {}),
-    ...(run.agent !== undefined ? { driver: run.agent.id } : {}),
-    ...(run.agent?.model !== undefined ? { model: run.agent.model } : {}),
-    ...(run.agent?.effort !== undefined ? { effort: run.agent.effort } : {}),
-    ...(run.agent?.account !== undefined ? { codingAccount: run.agent.account } : {}),
-    ...(run.contextTokens !== undefined ? { contextTokens: run.contextTokens } : {}),
-    ...(run.contextWindow !== undefined ? { contextWindow: run.contextWindow } : {}),
-    ...(run.contextCap !== undefined ? { contextCap: run.contextCap } : {}),
-    ...(run.backgroundSince !== undefined && run.status === 'working' ? { backgroundSince: run.backgroundSince } : {}),
-    ...(run.branch !== undefined ? { branch: run.branch } : {}),
-    ...(run.pr ? { pr: run.pr } : {}),
-    ...(run.earlierPrs ? { earlierPrs: run.earlierPrs } : {}),
-    ...(run.copyPrs ? { copyPrs: run.copyPrs } : {}),
-    ...(run.session?.resume !== undefined ? { resumeCommand: run.session.resume } : {}),
-    ...(run.saving ? { saving: true } : {}),
+    ...(session.options?.publish !== undefined ? { publish: session.options.publish } : {}),
+    ...(session.options !== undefined ? { options: session.options } : {}),
+    ...(session.workspace !== undefined ? { workspace: session.workspace } : {}),
+    ...(session.agent !== undefined ? { driver: session.agent.id } : {}),
+    ...(session.agent?.model !== undefined ? { model: session.agent.model } : {}),
+    ...(session.agent?.effort !== undefined ? { effort: session.agent.effort } : {}),
+    ...(session.agent?.account !== undefined ? { codingAccount: session.agent.account } : {}),
+    ...(session.contextTokens !== undefined ? { contextTokens: session.contextTokens } : {}),
+    ...(session.contextWindow !== undefined ? { contextWindow: session.contextWindow } : {}),
+    ...(session.contextCap !== undefined ? { contextCap: session.contextCap } : {}),
+    ...(session.backgroundSince !== undefined && session.status === 'working' ? { backgroundSince: session.backgroundSince } : {}),
+    ...(session.branch !== undefined ? { branch: session.branch } : {}),
+    ...(session.pr ? { pr: session.pr } : {}),
+    ...(session.earlierPrs ? { earlierPrs: session.earlierPrs } : {}),
+    ...(session.copyPrs ? { copyPrs: session.copyPrs } : {}),
+    ...(session.session?.resume !== undefined ? { resumeCommand: session.session.resume } : {}),
+    ...(session.saving ? { saving: true } : {}),
   }
 }
 
 /** A project's runs, or the sessions with no project, newest first, one row per run; none where they cannot be read. */
-export async function readRows(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
-  return (await sessions.list(project, wanted).catch((): RunSummary[] => [])).map(metaOf)
+export async function readRows(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: SessionsWanted = {}): Promise<AgentMeta[]> {
+  return (await sessions.list(project, wanted).catch((): SessionSummary[] => [])).map(metaOf)
 }
 
 /** One run; none when it is not there. */

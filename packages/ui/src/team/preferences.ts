@@ -27,11 +27,11 @@ export function teamPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs?: 
     read: () => theirs().read(),
     save: preferences => theirs().save(preferences),
     patch: patch => theirs().patch(patch),
-    pin: (run, pinned) => theirs().pin(run, pinned),
+    pin: (session, pinned) => theirs().pin(session, pinned),
     // Everyone's: the computer's own, and each teammate's.
-    async unpinDeleted(run) {
+    async unpinDeleted(session) {
       const logins = await readdir(peopleDir(env)).catch((): string[] => [])
-      await Promise.all([computer, ...logins.map(login => registryPreferencesStore(personPreferencesEnv(env, login), ...(fs ? [fs] : [])))].map(store => store.unpinDeleted(run)))
+      await Promise.all([computer, ...logins.map(login => registryPreferencesStore(personPreferencesEnv(env, login), ...(fs ? [fs] : [])))].map(store => store.unpinDeleted(session)))
     },
   }
 }

@@ -3,7 +3,7 @@ import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import type { AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, signedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from '../profile-agent.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`ui.attention`, #2394): on this computer, a coding
@@ -49,18 +49,18 @@ function either(states: readonly AgentState[]): string {
 }
 
 /** The item of the agent a run would be on, where it cannot run: what is in the way, and the press that fixes it. */
-function runItem(state: AgentState): AttentionItem {
+function sessionItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
-  if (state.fixing) return { kind: 'setup', scope: 'run', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
+  if (state.fixing) return { kind: 'setup', scope: 'session', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
   // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
   if (signedOut(state) && state.list !== undefined) {
-    return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
+    return { kind: 'setup', scope: 'session', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }
   const fix = state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
   const words = agentWords(state)
   // The command an install runs is said under its words, so the person sees what is done on their computer; why the last one failed, after it.
   const detail = [fix?.action === 'install' ? `\`${state.fix!.command}\`` : state.problem !== words ? state.problem : undefined, state.failed].filter(Boolean).join(' ')
-  return { kind: 'setup', scope: 'run', id, words, ...(detail ? { detail } : {}), ...(fix ? { fix } : {}) }
+  return { kind: 'setup', scope: 'session', id, words, ...(detail ? { detail } : {}), ...(fix ? { fix } : {}) }
 }
 
 /**
@@ -69,7 +69,7 @@ function runItem(state: AgentState): AttentionItem {
  * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
-export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { options?: RunOptions }, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
+export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { options?: SessionOptions }, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
   // Asked about this computer alone (no project, no run to start): its agents' newer versions.
   const [all, versions] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
   const items: AttentionItem[] = versions.filter(update => update.behind).map(updateNote)
@@ -89,7 +89,7 @@ export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { op
     const named = args.options['agent-driver']?.driver ?? (await profileAgent(settings, args.options.profiles?.profile)).driver
     const state = all.find(one => one.agent === named) ?? all[0]!
     // With no agent that can run, it is the step of connecting one, said again.
-    if (!state.ready) items.push({ ...runItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })
+    if (!state.ready) items.push({ ...sessionItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })
   }
   return items
 }

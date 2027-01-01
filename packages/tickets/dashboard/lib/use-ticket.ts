@@ -1,9 +1,9 @@
 import { readAgents } from '@openagt/sessions/parts'
 import { useState } from 'react'
-import { isUnreachable, rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
+import { isUnreachable, rpcClient, sessionsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
 import { holderAgent, withHolder } from '../../src/module.js'
 import { sessionsOf, type TicketSession } from '../TicketSessions.js'
-import { holdingRun } from './holding-run.js'
+import { holdingSession } from './holding-session.js'
 import type { WorkspaceTicketDetail } from './types.js'
 
 /**
@@ -37,7 +37,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
       if (!shown.shown) return { ticket: null, plan: null, sessions: [] }
       const holder = holderAgent(agents, shown.shown.ticket.lockedBy)
       return {
-        ticket: withHolder(shown.shown.ticket, holdingRun(holder)),
+        ticket: withHolder(shown.shown.ticket, holdingSession(holder)),
         plan: shown.shown.plan ?? null,
         ...(holder ? { holderStatus: holder.status } : {}),
         sessions: sessionsOf(agents, shown.shown.ticket),
@@ -47,7 +47,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
     10_000,
     [projectId, slug],
     { remember: `tickets:ticket:${projectId}/${slug}`, stored: true },
-    runsAgain(projectId),
+    sessionsAgain(projectId),
   )
   const [releasedFrom, setReleasedFrom] = useState<string | null>(null)
   const ticket = polled && 'ticket' in polled ? polled.ticket : null

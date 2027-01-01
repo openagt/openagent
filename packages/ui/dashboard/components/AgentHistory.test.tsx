@@ -49,13 +49,13 @@ function SessionList() {
           {starting.intent}
         </button>
       )}
-      {['run-1', 'run-2'].filter(id => !gone.has(id)).map(id => (
+      {['session-1', 'session-2'].filter(id => !gone.has(id)).map(id => (
         <a key={id} href={agentHref('p1', id)} aria-current={open?.agentId === id ? 'page' : undefined} onClick={inPlace(() => openAgent('p1', id))}>
           {id}
         </a>
       ))}
-      <button type="button" onClick={() => deleted('p1', 'run-1')}>
-        delete run-1
+      <button type="button" onClick={() => deleted('p1', 'session-1')}>
+        delete session-1
       </button>
     </div>
   )
@@ -75,17 +75,17 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   test('is drawn under the pages where the module is on, told where the person is and which sessions were deleted here; a press on a row goes there, a delete is told', () => {
     const onOpenSession = vi.fn()
     const onDeleted = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId="run-2" onOpenSession={onOpenSession} onDeleted={onDeleted} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)
+    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId="session-2" onOpenSession={onOpenSession} onDeleted={onDeleted} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)
     expect(screen.getByTestId('sessions').dataset['project']).toBe('p1')
-    const row = screen.getByRole('link', { name: 'run-2' })
-    expect([row.getAttribute('href'), row.getAttribute('aria-current')]).toEqual(['/p1/run-2', 'page'])
+    const row = screen.getByRole('link', { name: 'session-2' })
+    expect([row.getAttribute('href'), row.getAttribute('aria-current')]).toEqual(['/p1/session-2', 'page'])
     fireEvent.click(row)
-    expect(onOpenSession).toHaveBeenCalledWith('p1', 'run-2')
-    fireEvent.click(screen.getByRole('button', { name: 'delete run-1' }))
-    expect(onDeleted).toHaveBeenCalledWith('p1', 'run-1')
+    expect(onOpenSession).toHaveBeenCalledWith('p1', 'session-2')
+    fireEvent.click(screen.getByRole('button', { name: 'delete session-1' }))
+    expect(onDeleted).toHaveBeenCalledWith('p1', 'session-1')
     cleanup()
-    renderRail(<AgentHistory projectId="p1" scope="p1" gone={new Set(['run-1'])} selectedAgentId={null} />)
-    expect(screen.queryByRole('link', { name: 'run-1' })).toBeNull()
+    renderRail(<AgentHistory projectId="p1" scope="p1" gone={new Set(['session-1'])} selectedAgentId={null} />)
+    expect(screen.queryByRole('link', { name: 'session-1' })).toBeNull()
   })
 
   test('in a project where the module is off the sidebar lists no session; with every project shown it lists them, whichever have it', () => {
@@ -106,7 +106,7 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   })
 
   test('what waits on the person is no part of the sidebar: the Overview row carries its count', () => {
-    const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'run', run: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' })
+    const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'session', session: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' })
     renderRail(<AgentHistory projectId={null} selectedAgentId={null} waiting={[1, 2, 3].map(asks)} />)
     expect(screen.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview3')
     expect([screen.queryByText('Waiting on human'), screen.queryByText('Run 1')]).toEqual([null, null])
@@ -115,7 +115,7 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   test("everything under the column's head is one scroll: the pages and the list", () => {
     renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} />)
     const viewport = document.querySelector<HTMLElement>('[data-slot="sidebar-content"] [data-slot="scroll-area-viewport"]')!
-    for (const name of [/^New agent session/, /^Overview/, 'run-1']) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
+    for (const name of [/^New agent session/, /^Overview/, 'session-1']) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
     // The column's head, with the project's name, and the projects' rail stay out of it.
     for (const outside of ['[data-slot="sidebar-header"]', 'nav[aria-label="Projects"]']) expect(viewport.contains(document.querySelector(outside)!)).toBe(false)
   })
@@ -134,10 +134,10 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   test('while the modules\' pages are not known, what stands under them waits, then fades in at its place; known from the start, it is there at once', async () => {
     const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={pages} />
     const { rerender, unmount } = renderRail(rail(null))
-    expect([screen.queryByTestId('sessions'), screen.queryByRole('link', { name: 'run-1' })]).toEqual([null, null])
+    expect([screen.queryByTestId('sessions'), screen.queryByRole('link', { name: 'session-1' })]).toEqual([null, null])
     rerender(inShell(rail([{ segment: 'logs', label: 'Logs' }])))
     expect((await screen.findByRole('link', { name: 'Logs' })).parentElement?.className).toContain('starting:opacity-0')
-    expect(await screen.findByRole('link', { name: 'run-1' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'session-1' })).toBeTruthy()
     unmount()
     renderRail(rail([{ segment: 'logs', label: 'Logs' }]))
     expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).not.toContain('starting:opacity-0')
@@ -146,13 +146,13 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
 
 describe('the row of a session just started, which its list draws until it has its own', () => {
   const rail = (over: Partial<Parameters<typeof AgentHistory>[0]> = {}) => inShell(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} {...over} />)
-  const started = { tick: 1, intent: 'add dark mode', id: 'run-9', projectId: 'p1' }
+  const started = { tick: 1, intent: 'add dark mode', id: 'session-9', projectId: 'p1' }
   const standIn = () => document.querySelector('[data-stand-in]')
 
   test('a start has its row at once, marked as the page it opened; "New agent session" is not marked (#784)', () => {
     const { rerender } = render(rail())
     expect(standIn()).toBeNull()
-    rerender(rail({ selectedAgentId: 'run-9', started }))
+    rerender(rail({ selectedAgentId: 'session-9', started }))
     expect([standIn()?.textContent, standIn()?.getAttribute('aria-current')]).toEqual(['add dark mode', 'page'])
     expect(screen.getByRole('link', { name: /^New agent session/ }).getAttribute('aria-current')).toBeNull()
   })
@@ -161,7 +161,7 @@ describe('the row of a session just started, which its list draws until it has i
     const { rerender } = render(rail())
     rerender(rail({ started }))
     expect(standIn()).toBeTruthy()
-    rerender(rail({ started, gone: new Set(['run-9']) }))
+    rerender(rail({ started, gone: new Set(['session-9']) }))
     expect(standIn()).toBeNull()
   })
 
@@ -332,9 +332,9 @@ describe('AgentHistory on a phone', () => {
 
       // An agent's row closes it too.
       fireEvent.click(screen.getByRole('button', { name: 'More' }))
-      fireEvent.click(await screen.findByText('run-1'))
-      expect(onOpenSession).toHaveBeenCalledWith('p1', 'run-1')
-      await waitFor(() => expect(screen.queryByText('run-1')).toBeNull())
+      fireEvent.click(await screen.findByText('session-1'))
+      expect(onOpenSession).toHaveBeenCalledWith('p1', 'session-1')
+      await waitFor(() => expect(screen.queryByText('session-1')).toBeNull())
     } finally {
       wide()
     }

@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { attachmentsOf } from './attachments.js'
 
 /** A message queued for after the turn, as the run's log says it: what its page shows over the box. */
@@ -19,7 +19,7 @@ export interface LoggedQueued {
  * them only when the run waits on its question or pauses for a restart: its next leg sends them.
  * Any other end ends them: a stopped run sends none, and one that ended done had sent them all.
  */
-export function queuedInLog(events: readonly RunEvent[]): { queued: LoggedQueued[]; said: ReadonlySet<string> } {
+export function queuedInLog(events: readonly SessionEvent[]): { queued: LoggedQueued[]; said: ReadonlySet<string> } {
   const held = new Map<string, LoggedQueued>()
   const said = new Set<string>()
   for (const e of events) {

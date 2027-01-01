@@ -1,15 +1,15 @@
 import { accountLogins, accountsRoot } from './accounts.js'
 import { branchesWorked } from './left-branches.js'
-import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
+import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, onPrMerged, openedByAccount, readNamed, requestsRead, sessionRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 import { cliAnswer, githubAccounts } from './host-accounts.js'
-import { isOnGithub, type GithubRunDeps } from './in-run.js'
+import { isOnGithub, type GithubSessionDeps } from './session-steps.js'
 import { mergedSince as mergedSinceOn } from './requests.js'
 import { NO_ACCOUNT } from './working-account.js'
 import { ownLoginsFor } from './team.js'
 import type { GithubAccounts } from './cli.js'
 import type { PullRequestCheck } from '@openagt/sessions'
 import { callerNow, sameLogin } from '@openagt/team'
-import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, sessionName, type SessionOptions, type SessionSummary } from '@openagt/sessions'
 import { worksInFolder } from '@openagt/sessions/folder'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
@@ -21,13 +21,13 @@ import { ADD_ACCOUNT } from './ids.js'
  */
 
 /** What it works with; the real one when absent. */
-export interface DashboardDeps extends Pick<GithubRunDeps, 'onGithub' | 'branchesWorked'> {
+export interface DashboardDeps extends Pick<GithubSessionDeps, 'onGithub' | 'branchesWorked'> {
   /** OpenAgent's GitHub accounts and gh's own state, as the Accounts page lists them. */
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
   openRequests?: (dir: string) => Promise<OpenPr[]>
-  /** The open requests the runs' records name that the listing (`openRequests`) does not have yet (`runRequestsOpen`). */
-  runRequests?: (dir: string, runs: readonly RunSummary[], listed: readonly OpenPr[]) => Promise<OpenPr[]>
+  /** The open requests the runs' records name that the listing (`openRequests`) does not have yet (`sessionRequestsOpen`). */
+  sessionRequests?: (dir: string, sessions: readonly SessionSummary[], listed: readonly OpenPr[]) => Promise<OpenPr[]>
   /** The logins of OpenAgent's own GitHub accounts on this computer that are the person's: a request of no run waits on them only when one of these opened it. */
   agentLogins?: () => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
@@ -137,19 +137,19 @@ export function inDashboard(deps: DashboardDeps = {}): UiPlugin['ui'] {
     attention: async (args, app) => {
       // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
       if (args.project === undefined) {
-        const [missing, runs] = await Promise.all([accounts(), sessionsOf(app.plugins).list().catch(() => [])])
-        return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
+        const [missing, sessions] = await Promise.all([accounts(), sessionsOf(app.plugins).list().catch(() => [])])
+        return [...accountsMissing(missing), ...copyRequestsWaiting(sessions, requestsRead())]
       }
       if (!(await onGithub(args.project.dir))) return []
       // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
       // A run that works in the project's folder publishes nothing, and needs none. Nothing else is said then,
       // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
-      const options: RunOptions | undefined = args.options
-      const toStart = options === undefined || worksInFolder(options) ? [] : await accounts().then(read => runAccountMissing(options.github?.account, read), (): AttentionItem[] => [])
+      const options: SessionOptions | undefined = args.options
+      const toStart = options === undefined || worksInFolder(options) ? [] : await accounts().then(read => sessionAccountMissing(options.github?.account, read), (): AttentionItem[] => [])
       if (toStart.length > 0) return toStart
       // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
       // Runs that cannot be listed tell no request apart: each is still said, as the project's.
-      const [open, runs, agents] = await Promise.all([
+      const [open, sessions, agents] = await Promise.all([
         (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
         sessionsOf(app.plugins).list(args.project).catch(() => []),
         agentLogins().catch((): string[] => []),
@@ -159,11 +159,11 @@ export function inDashboard(deps: DashboardDeps = {}): UiPlugin['ui'] {
         (deps.requestChecks ?? cachedChecks)(args.project.dir),
       ])
       // The runs' requests older than the project's listing are read by their numbers, behind this answer: the lists are told once they are.
-      void (deps.namedRequests ?? readNamed)(runs.flatMap(run => [...(run.pr ? [run.pr] : []), ...(run.earlierPrs ?? [])].map(pr => pr.url)), { cwd: args.project.dir })
+      void (deps.namedRequests ?? readNamed)(sessions.flatMap(session => [...(session.pr ? [session.pr] : []), ...(session.earlierPrs ?? [])].map(pr => pr.url)), { cwd: args.project.dir })
       // A request a run just opened, which the listing does not have yet, is said as its page says it.
-      const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
+      const opened = await (deps.sessionRequests ?? sessionRequestsOpen)(args.project.dir, sessions, open).catch((): OpenPr[] => [])
       const all = [...open, ...opened]
-      return [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf), deps.standing ?? checksRead), ...copyRequestsWaiting(runs, requestsRead())]
+      return [...requestsWaiting(all, sessions, agents, await leftByWorkingSessions(all, sessions, leftOf), deps.standing ?? checksRead), ...copyRequestsWaiting(sessions, requestsRead())]
     },
   }
 }
@@ -188,12 +188,12 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
  * that adds one, where the run's check said it as a line to read (`problem`, left out where this is
  * said), and the card's step it says again (`step`). An account the session names is the check's to say, by its name.
  */
-export function runAccountMissing(named: string | undefined, { accounts }: Pick<GithubAccounts, 'accounts'>): AttentionItem[] {
+export function sessionAccountMissing(named: string | undefined, { accounts }: Pick<GithubAccounts, 'accounts'>): AttentionItem[] {
   if (named !== undefined || accounts.length > 0) return []
   return [
     {
       kind: 'setup',
-      scope: 'run',
+      scope: 'session',
       id: 'run-account',
       words: 'Connect GitHub',
       detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
@@ -221,19 +221,19 @@ export function runAccountMissing(named: string | undefined, { accounts }: Pick<
  * are going or green: it is left out, its run's with the rest. With a red check or a conflict, as `standing` says it, it
  * merges by itself no more, and waits on the person again, said so (#2800: auto-merge on, a red check, nothing moved it).
  */
-export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map(), standing: Standing = () => undefined): AttentionItem[] {
+export function requestsWaiting(open: readonly OpenPr[], sessions: readonly SessionSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map(), standing: Standing = () => undefined): AttentionItem[] {
   return open.flatMap((pr): AttentionItem[] => {
     const stuck = pr.armed ? stuckWords(standing(pr.url)) : undefined
     if (pr.armed && stuck === undefined) return []
-    const run = runOfRequest(pr, runs, left)
-    if (!run && (pr.isDraft || pr.author === undefined || !agents.some(login => sameLogin(login, pr.author ?? '')))) return []
+    const session = sessionOfRequest(pr, sessions, left)
+    if (!session && (pr.isDraft || pr.author === undefined || !agents.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
       {
         kind: 'waiting',
-        ...(run ? { scope: 'run' as const, run: run.id } : { scope: 'project' as const }),
+        ...(session ? { scope: 'session' as const, session: session.id } : { scope: 'project' as const }),
         id: pr.url,
         words: stuck ?? 'Needs merge',
-        title: (run && runName(run, run.branch)) ?? pr.title,
+        title: (session && sessionName(session, session.branch)) ?? pr.title,
         detail: `#${pr.number}`,
         mark: 'pull-request',
         ...(pr.createdAt ? { since: pr.createdAt } : {}),
@@ -253,8 +253,8 @@ function stuckWords(read: ReturnType<Standing>): string | undefined {
 }
 
 /** The run an open request is of, as {@link requestsWaiting} says it; none for a request no run opened. */
-function runOfRequest(pr: OpenPr, runs: readonly RunSummary[], left: ReadonlyMap<string, readonly string[]> = new Map()): RunSummary | undefined {
-  const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+function sessionOfRequest(pr: OpenPr, sessions: readonly SessionSummary[], left: ReadonlyMap<string, readonly string[]> = new Map()): SessionSummary | undefined {
+  const newest = [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const branch = pr.headRefName
   return (
     newest.find(one => one.pr?.url === pr.url || one.earlierPrs?.some(earlier => earlier.url === pr.url)) ??
@@ -271,11 +271,11 @@ function openedSince(pr: OpenPr, since: string): boolean {
  * The branches each working run's checkout left since it started, by run, read only when an open
  * request its account opened since one started is of no run otherwise: the ones its record will name once it ends.
  */
-async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string, runId: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
+async function leftByWorkingSessions(open: readonly OpenPr[], sessions: readonly SessionSummary[], branchesOf: (dir: string, since: string, sessionId: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
   // The branches the project's own folder was on since are the person's: a run that works there notes the requests it opens.
-  const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined && !worksInFolder(run.options))
-  if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt) && openedByAccount(pr.author, run.options?.github?.account)) && !runOfRequest(pr, runs))) return new Map()
-  return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt, run.id).catch(() => [])] as const)))
+  const working = sessions.filter(session => session.status === 'working' && session.workspace !== undefined && !worksInFolder(session.options))
+  if (!open.some(pr => pr.headRefName !== undefined && working.some(session => openedSince(pr, session.startedAt) && openedByAccount(pr.author, session.options?.github?.account)) && !sessionOfRequest(pr, sessions))) return new Map()
+  return new Map(await Promise.all(working.map(async session => [session.id, await branchesOf(session.workspace!, session.startedAt, session.id).catch(() => [])] as const)))
 }
 
 /**
@@ -286,23 +286,23 @@ async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSumm
  * requests, another once its row in the session was shown. The same request listed by its own
  * project, with no run, is the same item: the lists keep the run's.
  */
-export function copyRequestsWaiting(runs: readonly RunSummary[], read: readonly { url: string; state: string; title?: string }[]): AttentionItem[] {
+export function copyRequestsWaiting(sessions: readonly SessionSummary[], read: readonly { url: string; state: string; title?: string }[]): AttentionItem[] {
   const states = new Map(read.map(pr => [pr.url, pr]))
-  return runs.flatMap(run =>
-    (run.copyPrs ?? []).flatMap((pr): AttentionItem[] => {
+  return sessions.flatMap(session =>
+    (session.copyPrs ?? []).flatMap((pr): AttentionItem[] => {
       const known = states.get(pr.url)
       if (known?.state !== 'open' && known?.state !== 'draft') return []
       return [
         {
           kind: 'waiting',
-          scope: 'run',
-          run: run.id,
+          scope: 'session',
+          session: session.id,
           id: pr.url,
           words: 'Needs merge',
-          title: runName(run, run.branch) ?? known.title ?? `${pr.repo} #${pr.number}`,
+          title: sessionName(session, session.branch) ?? known.title ?? `${pr.repo} #${pr.number}`,
           detail: `${pr.repo} #${pr.number}`,
           mark: 'pull-request',
-          ...(run.endedAt !== undefined ? { since: run.endedAt } : {}),
+          ...(session.endedAt !== undefined ? { since: session.endedAt } : {}),
           fix: { label: `Open PR #${pr.number}`, href: pr.url },
         },
       ]

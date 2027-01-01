@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentLogins } from '@openagt/agent-driver'
-import { testAgent } from '../engine/run-test-support.js'
+import { testAgent } from '../engine/session-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
 import { accountsPath, addAccount, markLimited, noteWindows, readAccounts } from './accounts.js'
 import { runCli } from './cli.js'
@@ -14,7 +14,7 @@ import { testLogins } from './test-logins.js'
 import { readAccountUsage, readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
-// How full each account is: what its agent reads now (`RunAgent.accounts`, tested in each adapter),
+// How full each account is: what its agent reads now (`CodingAgent.accounts`, tested in each adapter),
 // else what its last run saw.
 
 const NOW = 1_800_000_000_000

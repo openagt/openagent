@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { humansLine, personOfRun } from './co-authors.js'
+import { humansLine, personOfSession } from './co-authors.js'
 
 // An agent's commits name the humans who prompted them (#2941): what the agent is told of it.
 
@@ -28,8 +28,8 @@ test('on a computer of one person, they are who git says in the project, whateve
   try {
     for (const args of [['init', '-q'], ['config', 'user.name', 'Dani'], ['config', 'user.email', 'dani@example.com']]) execFileSync('git', args, { cwd: dir })
     Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'dani-agent' })
-    assert.deepEqual(await personOfRun(undefined, dir, async () => false), { who: 'the person at this computer', as: { name: 'Dani', email: 'dani@example.com' } })
-    assert.equal(await personOfRun(undefined, dir, async () => true), undefined)
+    assert.deepEqual(await personOfSession(undefined, dir, async () => false), { who: 'the person at this computer', as: { name: 'Dani', email: 'dani@example.com' } })
+    assert.equal(await personOfSession(undefined, dir, async () => true), undefined)
   } finally {
     for (const key of ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']) {
       if (before[key] === undefined) delete process.env[key]

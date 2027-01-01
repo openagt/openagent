@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { readFile, mkdtemp, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
-import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
+import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardSession } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/sessions'
-import type { SessionPlugin, RunContext } from '@openagt/sessions/plugin'
+import type { SessionPlugin, SessionContext } from '@openagt/sessions/plugin'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
 import { EDITED_TEXT, MAYBE_NOT_FOR_YOU } from './replies.js'
@@ -29,7 +29,7 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   assert.equal(when, 'github-auto-reply replies --since "$SWITCHED_ON"')
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string> }
   assert.ok(manifest.bin['github-auto-reply'], 'the command is this package\'s')
-  const given = await replies.skills.runSkills!({ options: {} })
+  const given = await replies.skills.sessionSkills!({ options: {} })
   // One row answers both calls and new issues (#3024): no answer-issue row of its own.
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
 })
@@ -104,7 +104,7 @@ test("the reply skill leaves the ratings to the uncertainty skill and Tickets: a
 })
 
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
-  const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
+  const leg = (resume?: SessionContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as SessionContext
   const first = leg()
   await replies.sessions.beforeAgent!(first)
   assert.deepEqual(first.context, [{ text: BRINGS_COMMENTS }])
@@ -125,10 +125,10 @@ test('a run started for a thread takes, as it starts, the comments that waited u
     const url = 'https://github.com/o/r/issues/5'
     const line = { url: `${url}#issuecomment-1`, said: '@rom on #5: /agent go', handed: '2026-12-06T21:00:00.000Z' }
     await updateOwed(owedForPath(dir, url), () => [line])
-    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
+    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as SessionContext
     await replies.sessions.beforeAgent!(resumed)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [], 'a resume takes nothing: its list has what it was handed')
-    const started = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
+    const started = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as SessionContext
     await replies.sessions.beforeAgent!(started)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [line])
     assert.deepEqual(await readOwed(owedForPath(dir, url)), [])
@@ -138,7 +138,7 @@ test('a run started for a thread takes, as it starts, the comments that waited u
     await updateOwed(owedForPath(dir, url, 'Brillout-Agent'), () => [theirs])
     await updateOwed(owedForPath(dir, url, 'suleimansh-agent'), () => [line])
     await updateOwed(owedForPath(dir, url), () => [plain])
-    await replies.sessions.beforeAgent!({ ...started, id: 'r6', options: { github: { account: 'brillout-agent' } } } as unknown as RunContext)
+    await replies.sessions.beforeAgent!({ ...started, id: 'r6', options: { github: { account: 'brillout-agent' } } } as unknown as SessionContext)
     assert.deepEqual(await readOwed(owedPath(dir, 'r6')), [theirs, plain])
     assert.deepEqual(await readOwed(owedForPath(dir, url, 'suleimansh-agent')), [line], "another account's waits for its run")
   } finally {
@@ -172,10 +172,10 @@ test("the watcher of pings off this computer's projects looks while the plugin i
 const CALL = { for: 'https://github.com/suleimansh/test-project/issues/58', account: 'suleimansh-agent', by: 'suleimansh', prompt: 'Do what the call asks.', attached: '- @suleimansh commented: @suleimansh-agent fix it' }
 
 test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply row's, for whose call it is, for the thread, as the account", () => {
-  const run = unheardRun(CALL, undefined, '2026-12-12T21:00:00.000Z')
-  const line = readRunLine(runArgs(run).slice(1))
+  const session = unheardSession(CALL, undefined, '2026-12-12T21:00:00.000Z')
+  const line = readRunLine(runArgs(session).slice(1))
   assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
-  assert.equal(run.gitAccount, 'suleimansh-agent')
+  assert.equal(session.gitAccount, 'suleimansh-agent')
   const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
   assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a run of a project that has it off goes on with it (#2770)')
   // Words of more than one person resume it for nobody in particular: still the reply row's.
@@ -202,7 +202,7 @@ test("#2770: a run woken by the reply row of another project, in its own project
   assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
   assert.deepEqual((await skillsOf(plugins, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
-  const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
+  const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as SessionContext
   for (const module of await plugins.on<SessionPlugin>(app, options)) await module.sessions?.beforeAgent?.(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
   assert.ok(leg.context.some(part => part.text === BRINGS_COMMENTS), 'told how to clear one')

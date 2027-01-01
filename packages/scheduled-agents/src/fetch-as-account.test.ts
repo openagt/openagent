@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner } from '@openagt/git'
-import { fetchingAsRunsAccount } from './scheduler.js'
+import { fetchingAsSessionsAccount } from './scheduler.js'
 
 /** git as a fake: origin is `url`; every call is written down. */
 function fakeGit(url: string): { git: GitRunner; calls: string[][] } {
@@ -27,16 +27,16 @@ test("the start point's fetch goes as the account runs use, never the person's o
     // The git that would run as the account: never reached here.
     const asAccount = (): GitRunner => async () => assert.fail('fetched with no account to go as')
     const hosted = fakeGit('https://github.com/acme/shop.git')
-    await assert.rejects(fetchingAsRunsAccount(dir, fakePlugins(), hosted.git, asAccount)(['fetch', '--quiet', 'origin', 'main'], dir), /account/)
+    await assert.rejects(fetchingAsSessionsAccount(dir, fakePlugins(), hosted.git, asAccount)(['fetch', '--quiet', 'origin', 'main'], dir), /account/)
     assert.ok(!hosted.calls.some(args => args[0] === 'fetch'))
     // A host no package answers for: no account to go as either, so no fetch with the person's own login.
     const elsewhere = fakeGit('https://gitlab.com/acme/shop.git')
-    await assert.rejects(fetchingAsRunsAccount(dir, fakePlugins(), elsewhere.git, asAccount)(['fetch', '--quiet', 'origin', 'main'], dir), /no account of OpenAgent's to fetch as/)
+    await assert.rejects(fetchingAsSessionsAccount(dir, fakePlugins(), elsewhere.git, asAccount)(['fetch', '--quiet', 'origin', 'main'], dir), /no account of OpenAgent's to fetch as/)
     assert.ok(!elsewhere.calls.some(args => args[0] === 'fetch'))
     // A remote that is a folder on this disk asks no login; other commands are git's own.
     const folder = fakeGit('/srv/origin.git')
-    await fetchingAsRunsAccount(dir, fakePlugins(), folder.git)(['fetch', '--quiet', 'origin', 'main'], dir)
-    await fetchingAsRunsAccount(dir, fakePlugins(), folder.git)(['rev-parse', 'HEAD'], dir)
+    await fetchingAsSessionsAccount(dir, fakePlugins(), folder.git)(['fetch', '--quiet', 'origin', 'main'], dir)
+    await fetchingAsSessionsAccount(dir, fakePlugins(), folder.git)(['rev-parse', 'HEAD'], dir)
     assert.deepEqual(folder.calls.filter(args => args[0] !== 'remote'), [['fetch', '--quiet', 'origin', 'main'], ['rev-parse', 'HEAD']])
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME

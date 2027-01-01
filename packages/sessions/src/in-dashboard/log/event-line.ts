@@ -1,13 +1,13 @@
 import { pickedIds } from '../../browser.js'
-import type { ChoiceOption, RunEvent } from '../../log/run-event.js'
+import type { ChoiceOption, SessionEvent } from '../../log/session-event.js'
 import { actWords } from './by-words.js'
 import type { DriverEvent, DriverRateLimit } from '@openagt/agent-driver'
 
 // A session's event as one line of text, for the rows of its log that have no drawing of their own.
 // Node-free: the page shows it.
 
-/** Render a {@link RunEvent} as one line a person reads. */
-export function formatRunEvent(event: RunEvent): string {
+/** Render a {@link SessionEvent} as one line a person reads. */
+export function formatSessionEvent(event: SessionEvent): string {
   switch (event.kind) {
     case 'session':
       return `◆ ${event.fake ? 'fake' : event.driver}${event.model ? ` (${event.model})` : ''} in ${event.workspace}${

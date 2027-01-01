@@ -31,7 +31,7 @@ export interface TickDecision {
   /** One line, for a person: `started`, `not due`, `cap reached (…)`, `usage limit: …`, … */
   outcome: string
   /** The run's id, when one was started or resumed. */
-  run?: string
+  session?: string
 }
 
 /** One command of the schedule as the tick read it, for a dashboard to list with its switch. */
@@ -153,7 +153,7 @@ const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn
 
 /** The state with when `tick` started each command it started a run of. */
 export function withStarts(state: KeptState, { at, decisions }: Pick<TickRecord, 'at' | 'decisions'>): KeptState {
-  return decisions.reduce((kept, { command, run }) => (run === undefined ? kept : withPick(kept, 'starts', command, at)), state)
+  return decisions.reduce((kept, { command, session }) => (session === undefined ? kept : withPick(kept, 'starts', command, at)), state)
 }
 
 /** One of the maps the state keeps a person's picks for a command in. */

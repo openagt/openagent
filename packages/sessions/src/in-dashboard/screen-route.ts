@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { PROJECTS } from '@openagt/plugins'
-import { isRunId } from '../record.js'
+import { isSessionId } from '../record.js'
 import { sessionsOf } from '../engine/sessions-of.js'
 import type { AppContext, AppRoute } from '@openagt/ui/plugin'
 import { NO_PROJECT } from './module-agents.js'
@@ -32,9 +32,9 @@ export function screenRoute(now: () => number = Date.now): AppRoute {
       const call = screenCallOf(pathname)
       if (!call) return end(res, 404, 'not found')
       const projectId = searchParams.get('project')
-      const agentId = searchParams.get('run')
+      const agentId = searchParams.get('session')
       if (!projectId || !agentId) return end(res, 400, 'missing project or run')
-      if (!isRunId(agentId)) return end(res, 400, 'not a run')
+      if (!isSessionId(agentId)) return end(res, 400, 'not a run')
       return passToScreen(req, res, call, await known(`${projectId}\n${agentId}`, () => screenOf(app, projectId, agentId)).catch(() => undefined))
     },
   }
@@ -89,16 +89,16 @@ const KEPT_MS = 2_000
  * at the same moment: it changes only when a browser opens or closes. Only a screen that is there is
  * kept: an ask that found none is asked again, and keeps nothing.
  */
-function keptScreens(now: () => number): (run: string, find: () => Promise<string | undefined>) => Promise<string | undefined> {
+function keptScreens(now: () => number): (session: string, find: () => Promise<string | undefined>) => Promise<string | undefined> {
   const answers = new Map<string, { screen: Promise<string | undefined>; until: number }>()
-  return (run, find) => {
-    const answer = answers.get(run)
+  return (session, find) => {
+    const answer = answers.get(session)
     if (answer && answer.until > now()) return answer.screen
     for (const [old, { until }] of answers) if (until <= now()) answers.delete(old)
     const screen = find()
-    answers.set(run, { screen, until: now() + KEPT_MS })
+    answers.set(session, { screen, until: now() + KEPT_MS })
     const drop = (): void => {
-      if (answers.get(run)?.screen === screen) answers.delete(run)
+      if (answers.get(session)?.screen === screen) answers.delete(session)
     }
     void screen.then(found => (found === undefined ? drop() : undefined), drop)
     return screen

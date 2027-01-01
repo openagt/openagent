@@ -4,7 +4,7 @@ import { MODULE_NAME, defineSetting, settingsAs, type Settings } from '@openagt/
 import { installedPicksOf } from './skills-options.js'
 import { isProfileId, profileOf, type Profile, type ProfileOptions } from './profiles.js'
 import type { TeamCaller } from '@openagt/team'
-import { contextPickOf, type AgentPicks } from './run-options.js'
+import { contextPickOf, type AgentPicks } from './session-options.js'
 
 /** profiles': the profiles the person made, and Default once it was changed: on a computer shared by a team, each person's own. One that is no profile reads as none. */
 export const PROFILES = defineSetting<Profile[]>({

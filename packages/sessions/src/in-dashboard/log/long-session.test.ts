@@ -12,8 +12,8 @@ import { join } from 'node:path'
 import { OPENAGENT_DIR, PROJECTS } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import { localHost as openSessions } from '../../engine/host.js'
-import { writeRun } from '../../record-store.js'
-import type { RunEvent } from '../../log/run-event.js'
+import { writeSession } from '../../record-store.js'
+import type { SessionEvent } from '../../log/session-event.js'
 import type { PageFeedEvent } from '../../log/stream.js'
 import { pluginsWithSessions, git, removeRepo, testRepo } from '../../testing.js'
 import { fakeApp, rpcHost } from '@openagt/ui/testing'
@@ -73,7 +73,7 @@ before(async () => {
   await mkdir(process.env['XDG_CONFIG_HOME'], { recursive: true })
   await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), worktreePath(dir, AGENT)], dir)
   diary = await working(worktreePath(dir, AGENT), DIARY)
-  assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
+  assert.ok((await writeSession(dir, CARD, [])).ok, 'the record landed')
   const app = fakeApp({ plugins: pluginsWithSessions(sessions) })
   await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
   server = createServer((req, res) => void eventsRoute.handle(req, res, app))
@@ -88,7 +88,7 @@ after(async () => {
   await removeRepo(dir)
 })
 
-const isPrompt = (event: RunEvent | undefined, text: string): boolean => event?.kind === 'driver' && event.event.type === 'start' && event.event.prompt === text
+const isPrompt = (event: SessionEvent | undefined, text: string): boolean => event?.kind === 'driver' && event.event.type === 'start' && event.event.prompt === text
 
 test('a long session opens on its last turns, a fraction of its log, with no command\'s output in it', async () => {
   const window = await log(host, { agentId: AGENT })
@@ -177,7 +177,7 @@ test('the stream replays the same end of the log, says where it starts first, an
   const sync = rest.findIndex(frame => frame.kind === 'stream-sync')
   const replay = rest.slice(0, sync).filter(frame => frame.kind !== 'partial')
   assert.equal(replay.length, 200, 'the last two turns, not the thousand lines')
-  assert.ok(isPrompt(replay[0] as RunEvent, 'prompt 9'))
+  assert.ok(isPrompt(replay[0] as SessionEvent, 'prompt 9'))
   // What the session writes after is followed, its output held back like the others.
   const followed = rest.slice(sync + 1).filter(frame => frame.kind === 'driver')
   assert.deepEqual(followed.map(frame => (frame.kind === 'driver' ? frame.event : undefined)), [
@@ -193,7 +193,7 @@ test('a stream opened again by a page that holds lines replays from the first of
   assert.ok(start?.kind === 'stream-window')
   assert.equal(start.from, 600)
   assert.equal(start.turns, 6)
-  assert.ok(isPrompt(frames[1] as RunEvent, 'prompt 7'))
+  assert.ok(isPrompt(frames[1] as SessionEvent, 'prompt 7'))
   // The two lines the test before appended are in the log now.
   assert.equal(frames.filter(frame => frame.kind !== 'stream-window' && frame.kind !== 'stream-sync' && frame.kind !== 'partial').length, 402)
 })
@@ -201,7 +201,7 @@ test('a stream opened again by a page that holds lines replays from the first of
 test('a session with no project is followed by its id alone', async () => {
   await working(sessionFolder(sessionsHome(), AGENT), [{ kind: 'start', prompt: 'read the news' }])
   const frames = await stream(undefined, all => all.some(frame => frame.kind === 'stream-sync'), undefined, {})
-  assert.ok(isPrompt(frames[1] as RunEvent, 'read the news'))
+  assert.ok(isPrompt(frames[1] as SessionEvent, 'read the news'))
 })
 
 test('the stream of a session that is not here ends at once, as a clean close; nothing but a read is answered', async () => {

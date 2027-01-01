@@ -25,7 +25,7 @@ function openStream(values: unknown[]): { response: Response; more: (chunk: stri
 }
 
 function Feed() {
-  const { events, lost } = useLiveEvents('p1', 'run-1')
+  const { events, lost } = useLiveEvents('p1', 'session-1')
   return <span data-testid="feed">{`${events.map(e => (e.kind === 'log' ? e.message : e.kind)).join(',')} ${lost ? 'lost' : 'live'}`}</span>
 }
 const feed = () => screen.getByTestId('feed').textContent

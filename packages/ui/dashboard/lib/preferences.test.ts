@@ -3,11 +3,11 @@ import { act, renderHook } from '@testing-library/react'
 
 const onPreferences = vi.hoisted(() => vi.fn())
 const patchPreferences = vi.hoisted(() => vi.fn())
-const pinSession = vi.hoisted(() => vi.fn())
+const sendPin = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/preferences.js', () => ({
   onPreferences,
   patchPreferences,
-  pinSession,
+  pinSession: sendPin,
 }))
 
 const flush = () => act(async () => {
@@ -169,18 +169,18 @@ describe('preferences', () => {
 
   test('a pin is sent alone, never the list this tab has, and the pins another tab made are taken from the answer', async () => {
     onPreferences.mockResolvedValue({})
-    pinSession.mockResolvedValue({ ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
-    const { usePreferences, pinRun } = await import('./preferences.js')
+    sendPin.mockResolvedValue({ ok: true, preferences: { pinnedSessions: ['a', 'b'] } })
+    const { usePreferences, pinSession } = await import('./preferences.js')
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => pinRun('b', true))
+    act(() => pinSession('b', true))
     // Shown at once, on what this tab knows.
-    expect(result.current.pinnedRuns).toEqual(['b'])
-    expect(pinSession).toHaveBeenCalledWith('b', true)
+    expect(result.current.pinnedSessions).toEqual(['b'])
+    expect(sendPin).toHaveBeenCalledWith('b', true)
     expect(patchPreferences).not.toHaveBeenCalled()
     await flush()
-    expect(result.current.pinnedRuns).toEqual(['a', 'b'])
+    expect(result.current.pinnedSessions).toEqual(['a', 'b'])
   })
 
   test('themePreference falls back to system and resolvedDark honours the choice (#725)', async () => {

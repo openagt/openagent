@@ -1,4 +1,4 @@
-import type { ChoiceRequest } from '../../../src/log/run-event.js'
+import type { ChoiceRequest } from '../../../src/log/session-event.js'
 import type { GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
 import type { By } from '../../../src/browser.js'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -12,7 +12,7 @@ import { images as keptImages } from '../../images.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { AskedQuestion } from './AskedQuestion.js'
-import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
+import { CallSession, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { projectSessions } from '../../parts/server.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
@@ -540,7 +540,7 @@ function Given({ item: { name, note, text, kept, items }, how }: { item: GivenIt
 
 /** The text the run's log kept as `kept`, that of the thing `name`, whole, as it was for the run: the page is sent it only now that it is opened. */
 function KeptText({ name, kept }: { name: string; kept: string }) {
-  const { projectId, agentId } = useContext(CallRun) ?? {}
+  const { projectId, agentId } = useContext(CallSession) ?? {}
   const [read, setRead] = useState<{ text: string | null } | 'failed'>()
   useEffect(() => {
     if (projectId === undefined || agentId === undefined) return

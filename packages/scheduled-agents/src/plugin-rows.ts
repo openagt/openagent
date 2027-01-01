@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import { skillsOf } from '@openagt/skills/plugin'
-import { RUN_SKILLS_DIR } from './names.js'
+import { SESSION_SKILLS_DIR } from './names.js'
 import { readPicks } from './picks.js'
 import { readSchedule, skillSchedule } from './schedule.js'
 import { updateState, withSwitchedOff, withSwitchedOn } from './state.js'
@@ -38,7 +38,7 @@ async function rowsOfPluginsOff(project: ProjectRef, plugins: PackagePlugins): P
   const names: string[] = []
   for (const skill of (await skillsOf(plugins, { project, options: {} }, { every: true })).filter(one => !on.has(one.module))) {
     const md = await readFile(join(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir), 'SKILL.md'), 'utf8').catch(() => undefined)
-    if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.filter(command => command.withPlugin !== undefined).map(command => command.name))
+    if (md !== undefined) names.push(...skillSchedule(skill.name, md, SESSION_SKILLS_DIR).commands.filter(command => command.withPlugin !== undefined).map(command => command.name))
   }
   return names
 }

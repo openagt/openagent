@@ -7,16 +7,16 @@ import { test } from 'node:test'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { worktreePath } from '@openagt/sessions/folder'
-import type { RunContext } from '@openagt/sessions/plugin'
-import { fakeRun as fakeRunWithout } from '@openagt/sessions/testing'
-import { makePlace, reclaimCheckout } from '@openagt/sessions/testing/run'
+import type { SessionContext } from '@openagt/sessions/plugin'
+import { fakeSession as fakeSessionWithout } from '@openagt/sessions/testing'
+import { makePlace, reclaimCheckout } from '@openagt/sessions/testing/session'
 import { CLI_BIN_DIR } from '../bin-dir.js'
 import { inSession } from '../in-session.js'
 import { withCheckouts } from './support.js'
 
 // What git-branches answers, put on the session's context for the steps after it.
 
-const fakeRun: typeof fakeRunWithout = given => fakeRunWithout({ plugins: withCheckouts(), ...given })
+const fakeSession: typeof fakeSessionWithout = given => fakeSessionWithout({ plugins: withCheckouts(), ...given })
 const tellCopies = inSession().beforeAgent!
 
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
@@ -24,8 +24,8 @@ const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 test('the agent is told where the copies made for this start are: in a project, or when a resume made them; with none made, nothing', () => {
   const copies = (made: { name: string; from: string }[]) => ({ 'git-branches': { copies: { folder: '/sessions/s1', branch: 'agent-s1', made } } })
   const lib = [{ name: 'lib', from: '/repos/lib' }]
-  const told = (given: Parameters<typeof fakeRun>[0]): number => {
-    const ctx = fakeRun(given)
+  const told = (given: Parameters<typeof fakeSession>[0]): number => {
+    const ctx = fakeSession(given)
     void tellCopies(ctx)
     assert.ok(ctx.env['PATH']?.startsWith(join(CLI_BIN_DIR, '.').replace(/\/$/, '')), 'its `branches` command is on its PATH')
     return ctx.context.length
@@ -49,26 +49,26 @@ test('where a session works is on its context as soon as it is made, with its sc
     const project: ProjectRef = { id: 'shop', name: 'shop', dir }
     const main = (await git(['rev-parse', 'main'], dir)).trim()
 
-    const ctx = fakeRun({ id: 'run1', project })
+    const ctx = fakeSession({ id: 'session1', project })
     await makePlace(ctx, git)
-    assert.equal(ctx.workspace, worktreePath(dir, 'run1'))
-    assert.equal(ctx.env['TMPDIR'], join(home, 'openagent-sessions', 'run1', 'tmp'))
-    assert.deepEqual(ctx.facts['git-branches'], { branch: 'agent-run1', baseCommit: main })
+    assert.equal(ctx.workspace, worktreePath(dir, 'session1'))
+    assert.equal(ctx.env['TMPDIR'], join(home, 'openagent-sessions', 'session1', 'tmp'))
+    assert.deepEqual(ctx.facts['git-branches'], { branch: 'agent-session1', baseCommit: main })
     // Resumed, it goes on from what its record has: the commit its own work begins at stays.
-    const resumed = fakeRun({ id: 'run1', project, resume: { text: 'more' }, facts: { 'git-branches': { branch: 'agent-run1', baseCommit: main } } })
+    const resumed = fakeSession({ id: 'session1', project, resume: { text: 'more' }, facts: { 'git-branches': { branch: 'agent-session1', baseCommit: main } } })
     await makePlace(resumed, git)
-    assert.deepEqual([resumed.workspace, resumed.facts['git-branches']], [ctx.workspace, { branch: 'agent-run1', baseCommit: main }])
+    assert.deepEqual([resumed.workspace, resumed.facts['git-branches']], [ctx.workspace, { branch: 'agent-session1', baseCommit: main }])
 
-    const failing = fakeRun({ id: 'run2', project, repos: [join(home, 'gone')] })
+    const failing = fakeSession({ id: 'session2', project, repos: [join(home, 'gone')] })
     await assert.rejects(makePlace(failing, git), /gone is not a git repository/)
-    assert.equal(failing.workspace, worktreePath(dir, 'run2'))
+    assert.equal(failing.workspace, worktreePath(dir, 'session2'))
     failing.outcome = { status: 'failed', error: 'make the checkout: no' }
     await reclaimCheckout(failing, git)
     assert.deepEqual(failing.facts['git-branches']?.reclaimed, { reclaimed: false, reason: 'next-message' })
 
     // In the project's own folder, which its agent is told: no branch is its own.
-    const options: RunContext['options'] = { 'git-branches': { worksIn: 'folder' } }
-    const inFolder = fakeRun({ id: 'run3', project, options })
+    const options: SessionContext['options'] = { 'git-branches': { worksIn: 'folder' } }
+    const inFolder = fakeSession({ id: 'session3', project, options })
     await makePlace(inFolder, git)
     assert.deepEqual([inFolder.workspace, inFolder.facts['git-branches'], inFolder.context.length], [dir, undefined, 1])
     inFolder.outcome = { status: 'waiting', question: 'Ship it?' }

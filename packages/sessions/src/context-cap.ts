@@ -1,4 +1,4 @@
-import type { ContextPick } from './run-options.js'
+import type { ContextPick } from './session-options.js'
 
 // How much conversation a session holds, by the pick made for it (`ContextPick`): the caps a person
 // picks among, in words, and what a pick puts on a session. Node-free: the pages show them.

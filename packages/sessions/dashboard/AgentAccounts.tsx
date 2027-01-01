@@ -1,8 +1,8 @@
 import { Plus, UserRound } from 'lucide-react'
 import { UsageDot, Segmented, inPlace, usageLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
-import { AUTOMATIC_ACCOUNT } from '../src/run-options.js'
-import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
+import { AUTOMATIC_ACCOUNT } from '../src/session-options.js'
+import { accountUse, longest, sessionAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a
 // profile's editor: which one a session starts on, and how full each is.
@@ -70,7 +70,7 @@ export function AgentAccountsRow({
   onRecheck: () => Promise<void>
 }) {
   const menu = useBoxMenu()
-  const accounts = runAccounts(view)
+  const accounts = sessionAccounts(view)
   const taken = takenAccount(view)
   // Of one account there is nothing to pick.
   const offersAutomatic = automatic !== undefined && accounts.length > 1

@@ -41,7 +41,7 @@ export function dateOf(agent: SessionRow, order: RecentsSort): string {
  * comment): it keeps its place while it works and when it ends. By creation, a run never moves. By
  * the last update, the run that did something last is first. By name, as the rows say it.
  */
-export function sortRuns<R extends { agent: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
+export function sortSessions<R extends { agent: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
   const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0)
   const byCreated = (a: R, b: R) => newestFirst(a.agent.startedAt, b.agent.startedAt) || newestFirst(a.agent.id, b.agent.id)
   if (order === 'name') return [...rows].sort((a, b) => agentLabel(a.agent).localeCompare(agentLabel(b.agent), undefined, { sensitivity: 'base', numeric: true }) || byCreated(a, b))
@@ -54,7 +54,7 @@ export function sortRuns<R extends { agent: SessionRow }>(rows: readonly R[], or
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */
-export function groupRuns<R extends { agent: SessionRow; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
+export function groupSessions<R extends { agent: SessionRow; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
   if (by === 'none' || (by === 'day' && order === 'name')) return [{ rows: [...rows] }]
   if (by === 'state') {
     const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent, row.need) === label) })).filter(group => group.rows.length > 0)

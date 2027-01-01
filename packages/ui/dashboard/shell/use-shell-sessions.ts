@@ -2,7 +2,7 @@ import { useMemo, useReducer, useState } from 'react'
 import type { StartedSession } from '../components/AgentHistory.js'
 import { refreshPreferences } from '../lib/preferences.js'
 import type { SessionsAt } from '../lib/sessions.js'
-import { NO_RUN_STARTED, type OnStarted, type StartedRun } from '../lib/started-from.js'
+import { NO_SESSION_STARTED, type OnStarted, type LastStarted } from '../lib/started-from.js'
 import type { ShownSession } from '../module/session-pages.js'
 import { unpinDeleted } from '../rpc/preferences.js'
 import type { Address } from './use-address.js'
@@ -12,7 +12,7 @@ import type { ShellProjects } from './use-shell-projects.js'
 export function useShellSessions({ projectId, agentId, scope, go }: Address, { labels }: ShellProjects) {
   // A just-started run: the Sessions rail shows an optimistic "starting…" row with the typed prompt
   // at once, before the run's tool writes its card, and its page says what the start said.
-  const [agentStart, setAgentStart] = useState<StartedRun>(NO_RUN_STARTED)
+  const [agentStart, setAgentStart] = useState<LastStarted>(NO_SESSION_STARTED)
   // The session on the page, as its page says it is: what it said of another session is not said of this one.
   const [saidSession, setSaidSession] = useState<ShownSession | null>(null)
   const session = saidSession !== null && saidSession.projectId === projectId && saidSession.agentId === agentId ? saidSession : undefined
@@ -25,12 +25,12 @@ export function useShellSessions({ projectId, agentId, scope, go }: Address, { l
 
   // The sessions deleted from this page: what waited on them goes the moment they are, not once
   // every module's read has let go of them (git-branches keeps what the runs left for a few seconds).
-  const [deletedRuns, setDeletedRuns] = useState<ReadonlySet<string>>(() => new Set())
+  const [deletedSessions, setDeletedSessions] = useState<ReadonlySet<string>>(() => new Set())
 
   // Where the person is among the sessions, for the page's lists of them; the sidebar's column says its own (`AgentHistory`).
   const pageSessions = useMemo(
-    (): SessionsAt => ({ projectId: scope, open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null, gone: deletedRuns, deleted: (inProject, id) => sessionDeleted(inProject, id) }),
-    [projectId, agentId, scope, deletedRuns], // eslint-disable-line react-hooks/exhaustive-deps
+    (): SessionsAt => ({ projectId: scope, open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null, gone: deletedSessions, deleted: (inProject, id) => sessionDeleted(inProject, id) }),
+    [projectId, agentId, scope, deletedSessions], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // An agent just started in `inProject`, which is not always the selected one: the onboarding
@@ -64,7 +64,7 @@ export function useShellSessions({ projectId, agentId, scope, go }: Address, { l
   // it: the pins are read again then. Its own page would point at a session that no longer exists: it
   // goes to the project's launcher.
   const sessionDeleted = (inProject: string, id: string) => {
-    setDeletedRuns(was => new Set([...was, id]))
+    setDeletedSessions(was => new Set([...was, id]))
     // A pin that could not be taken off is one nothing shows.
     void unpinDeleted(id).catch(() => {}).finally(refreshPreferences)
     if (inProject === projectId && id === agentId) go({ projectId, agentId: null })
@@ -77,5 +77,5 @@ export function useShellSessions({ projectId, agentId, scope, go }: Address, { l
     askNew()
   }
 
-  return { session, sessionShown, agentStart, startedSession, newAsked, deletedRuns, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject }
+  return { session, sessionShown, agentStart, startedSession, newAsked, deletedSessions, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject }
 }

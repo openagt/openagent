@@ -18,7 +18,7 @@ export function sessionFolder(home: string, id: string): string {
 export const SESSION_FOLDER_STAYS = 'a session folder stays'
 
 /** The folder whose runs a command started in `cwd` is about: the sessions home when `cwd` is in it, else the root of the git checkout `cwd` is in. Throws git's error outside both. */
-export async function runsRootOf(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
+export async function sessionsRootOf(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
   return (await sessionsHomeOf(cwd)) ?? checkoutRoot(cwd, git)
 }
 

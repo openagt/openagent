@@ -1,7 +1,7 @@
 import type { CleanupReport, GivenFolder, ProjectRemoval, ProjectsLifecycle, Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { somethingChanged } from './dashboard/kept-reads.js'
-import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionRun, AppWatch, UiPlugin } from './plugin.js'
+import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionSession, AppWatch, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */
 export interface AppStart {
@@ -26,8 +26,8 @@ export interface AttentionRead {
 }
 
 /** What the modules on say of the runs items are about, by id, and whether each one answered. */
-export interface RunsRead {
-  runs: ReadonlyMap<string, AttentionRun>
+export interface SessionsRead {
+  sessions: ReadonlyMap<string, AttentionSession>
   whole: boolean
 }
 
@@ -57,8 +57,8 @@ export interface App {
    * With no project, a plugin kept per project is asked where it is on in every project, or in one (`AppAttention`).
    */
   attention(args: AttentionArgs): Promise<AttentionRead>
-  /** What the modules on say of the project's runs, or with none of the ones with no project (`AppRuns`). */
-  runs(project: ProjectRef | undefined): Promise<RunsRead>
+  /** What the modules on say of the project's runs, or with none of the ones with no project (`AppSessions`). */
+  sessions(project: ProjectRef | undefined): Promise<SessionsRead>
   /** The projects something works in now, by id, each once: what every module on says (`AppWorking`). */
   working(): Promise<string[]>
   /** When the project was last active, ISO: the latest the modules on say (`AppLastActive`). */
@@ -257,18 +257,18 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       )
       return { items: said.flatMap(items => items ?? []), whole: said.every(items => items !== undefined) }
     },
-    async runs(project) {
+    async sessions(project) {
       const said = await Promise.all(
         (await plugins.on<UiPlugin>(project)).map(async module => {
           try {
-            return [...((await module.ui?.runs?.(project, contextOf(module))) ?? [])]
+            return [...((await module.ui?.sessions?.(project, contextOf(module))) ?? [])]
           } catch (error) {
-            report(module.name, 'ui.runs', error)
+            report(module.name, 'ui.sessions', error)
             return undefined
           }
         }),
       )
-      return { runs: new Map(said.flatMap(runs => runs ?? [])), whole: said.every(runs => runs !== undefined) }
+      return { sessions: new Map(said.flatMap(sessions => sessions ?? [])), whole: said.every(sessions => sessions !== undefined) }
     },
     async working() {
       const said = await Promise.all(

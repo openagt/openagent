@@ -1,5 +1,5 @@
 import { useModuleHost, usePolled } from '@openagt/ui/module'
-import type { UiRunProps } from '@openagt/sessions/parts'
+import type { UiSessionProps } from '@openagt/sessions/parts'
 import { server } from './calls.js'
 
 // What the project's row above a session's message box says while the agent does what its Commit
@@ -11,7 +11,7 @@ import { server } from './calls.js'
 const EVERY_MS = 2_000
 
 /** "Committing…" while the run works on a Commit press's ask; nothing otherwise. */
-export function Committing({ projectId, agentId, working }: UiRunProps) {
+export function Committing({ projectId, agentId, working }: UiSessionProps) {
   const host = useModuleHost()
   const { value: committing } = usePolled<boolean>(working ? () => server(host).committing(projectId, { agentId }) : null, false, EVERY_MS, [projectId, agentId, working])
   return working && committing ? (

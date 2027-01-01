@@ -37,7 +37,7 @@ export interface Preferences {
    */
   recentsGroup?: 'none' | 'state' | 'project' | 'day'
   /** The sessions the person pinned, by their runs' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
-  pinnedRuns?: string[]
+  pinnedSessions?: string[]
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
    * opens, saying the thought's first words. Thinking is not a step the agent took, and Claude Code
@@ -91,9 +91,9 @@ export interface PreferencesStore {
    * Pin a session, by its run's id, or take its pin off, in the list as it is stored, and hand back the
    * stored result: a page's own copy of the list may lack what another tab pinned since.
    */
-  pin(run: string, pinned: boolean): Promise<Preferences>
+  pin(session: string, pinned: boolean): Promise<Preferences>
   /** Take a deleted session's pin off, whoever pinned it. */
-  unpinDeleted(run: string): Promise<void>
+  unpinDeleted(session: string): Promise<void>
 }
 
 /** How many pins are kept; past it the oldest go. A session removed some other way than from the dashboard leaves its pin behind, which nothing shows. */
@@ -197,9 +197,9 @@ function sanitizePreferences(value: unknown): Preferences {
   // How the list is grouped: constrained to the known set; the default, one list, is stored as nothing.
   if (input['recentsGroup'] === 'state' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
   // The pinned sessions, each once; none is stored as nothing.
-  if (Array.isArray(input['pinnedRuns'])) {
-    const pinned = new Set(input['pinnedRuns'].filter((id): id is string => isPinId(id)))
-    if (pinned.size > 0) preferences.pinnedRuns = [...pinned].slice(-PINNED_MOST)
+  if (Array.isArray(input['pinnedSessions'])) {
+    const pinned = new Set(input['pinnedSessions'].filter((id): id is string => isPinId(id)))
+    if (pinned.size > 0) preferences.pinnedSessions = [...pinned].slice(-PINNED_MOST)
   }
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])
   if (Object.keys(overviewLayouts).length) preferences.overviewLayouts = overviewLayouts
@@ -322,12 +322,12 @@ export async function patchPreferences(
 }
 
 /** Pin a session or take its pin off ({@link PreferencesStore.pin}); nothing is written when it is so already. */
-export async function pinRun(run: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
+export async function pinSession(session: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
   return serialize(async () => {
     const registry = await readRegistry(env, fs)
-    const stored = registry.preferences.pinnedRuns ?? []
-    if (stored.includes(run) === pinned) return registry.preferences
-    const preferences = sanitizePreferences({ ...registry.preferences, pinnedRuns: pinned ? [...stored, run] : stored.filter(id => id !== run) })
+    const stored = registry.preferences.pinnedSessions ?? []
+    if (stored.includes(session) === pinned) return registry.preferences
+    const preferences = sanitizePreferences({ ...registry.preferences, pinnedSessions: pinned ? [...stored, session] : stored.filter(id => id !== session) })
     await writeRegistry({ ...registry, preferences }, env, fs)
     return preferences
   })
@@ -340,7 +340,7 @@ export function registryPreferencesStore(env: NodeJS.ProcessEnv = process.env, f
     read: () => readPreferences(env, fs),
     save: preferences => writePreferences(preferences, env, fs),
     patch: patch => patchPreferences(patch, env, fs),
-    pin: (run, pinned) => pinRun(run, pinned, env, fs),
-    unpinDeleted: async run => void (await pinRun(run, false, env, fs)),
+    pin: (session, pinned) => pinSession(session, pinned, env, fs),
+    unpinDeleted: async session => void (await pinSession(session, false, env, fs)),
   }
 }

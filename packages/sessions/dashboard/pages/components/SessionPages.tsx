@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { OpenAgentDownContext, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module/sessions'
-import { agentLabel, awaitingName, useNamesRuns, useRun, useRunCalls } from '@openagt/sessions/parts'
+import { agentLabel, awaitingName, useNamesSessions, useSession, useSessionCalls } from '@openagt/sessions/parts'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { backgroundWait } from '../lib/session-log.js'
 import { callSubagents } from '../lib/subagents.js'
@@ -11,7 +11,7 @@ import { BackgroundTasksPane } from './BackgroundTasksPane.js'
 import { PaneLayout, PanesProvider } from './Panes.js'
 import { ProjectHome } from './ProjectHome.js'
 import { SubagentsPanel } from './SubagentsPanel.js'
-import { Checkout, RunCalls } from './ToolCalls.js'
+import { Checkout, SessionCalls } from './ToolCalls.js'
 
 /**
  * The pages of sessions, each with its panes beside it (Panes): a project's "New agent session" page
@@ -35,10 +35,10 @@ export function SessionPages({
   newHref,
   onBack,
 }: UiSessionPagesProps) {
-  const namesRuns = useNamesRuns()
+  const namesSessions = useNamesSessions()
   const { files, contextSet } = useContextFiles(projectId, agentId, asked)
   const justStarted = agentId !== null && agentId === started.id
-  const { run, reload, state } = useRun(projectId, agentId, justStarted)
+  const { session, reload, state } = useSession(projectId, agentId, justStarted)
   // Started from this page, or continued: its record says so next, and is read without waiting for a poll.
   const startedAt = useRef(started.at)
   useEffect(() => {
@@ -68,10 +68,10 @@ export function SessionPages({
 
   // A session with no record once it was read: it was deleted, or never was here. The run
   // just started is exempt only until a read has had it, the beat before its card lands.
-  const gone = agentId !== null && run === null && state === 'fresh' && (!justStarted || started.listed === true)
+  const gone = agentId !== null && session === null && state === 'fresh' && (!justStarted || started.listed === true)
   // What a listed session's page is called: nothing while its name is on its way.
-  const label = run !== null && !awaitingName(run, namesRuns) ? agentLabel(run) : undefined
-  const listed = run !== null
+  const label = session !== null && !awaitingName(session, namesSessions) ? agentLabel(session) : undefined
+  const listed = session !== null
   // Before the page is painted: the shell's part around it is drawn with it, never a frame later.
   useLayoutEffect(() => {
     if (agentId !== null) onShown({ projectId, agentId, label, listed, gone })
@@ -82,11 +82,11 @@ export function SessionPages({
   // Whether the run's coding agent started subagents, and what it leaves running in the
   // background now: they have the side panel's Background tasks tab, which says how many run.
   const subagents = useMemo(() => callSubagents(events), [events])
-  const background = useMemo(() => (run?.status === 'running' ? (backgroundWait(events) ?? []) : []), [events, run?.status])
+  const background = useMemo(() => (session?.status === 'running' ? (backgroundWait(events) ?? []) : []), [events, session?.status])
   const tasksRunning = subagents.filter(one => one.status === 'working').length + background.length
   const counts = useMemo(() => (tasksRunning > 0 ? { background: <span className="text-warning">{`${tasksRunning} running`}</span> } : undefined), [tasksRunning])
   // How the calls of its coding agent read, in that pane's transcripts as in its chat.
-  const runCalls = useRunCalls(run?.driver)
+  const sessionCalls = useSessionCalls(session?.driver)
   // While OpenAgent is not answering, its banner says all of it: that the stream is lost would only repeat one part.
   const down = useContext(OpenAgentDownContext)
 
@@ -122,13 +122,13 @@ export function SessionPages({
             background={background}
             subagents={
               subagents.length > 0 ? (
-                <RunCalls.Provider value={runCalls}>
-                  <Checkout.Provider value={run?.workspace}>
+                <SessionCalls.Provider value={sessionCalls}>
+                  <Checkout.Provider value={session?.workspace}>
                     <CallDetailsOf projectId={projectId} agentId={agentId}>
-                      <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={run?.status === 'running'} />
+                      <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={session?.status === 'running'} />
                     </CallDetailsOf>
                   </Checkout.Provider>
-                </RunCalls.Provider>
+                </SessionCalls.Provider>
               ) : undefined
             }
           />
@@ -174,11 +174,11 @@ export function SessionPages({
               onContinued={intent => onContinued(projectId, agentId, intent)}
               contextSet={contextSet}
               onBack={onBack}
-              {...(run !== null
-                ? { live: run.status === 'running', card: run, label, naming: awaitingName(run, namesRuns), onDeleted: () => onDeleted(projectId, run.id) }
+              {...(session !== null
+                ? { live: session.status === 'running', card: session, label, naming: awaitingName(session, namesSessions), onDeleted: () => onDeleted(projectId, session.id) }
                 : // Not read: either the run just started (its card lands a beat later) or one not read
                   // yet, where whether the agent runs is not known.
-                  { live: justStarted ? true : null, label: namesRuns ? undefined : (justStarted && started.intent) || undefined, naming: justStarted && namesRuns })}
+                  { live: justStarted ? true : null, label: namesSessions ? undefined : (justStarted && started.intent) || undefined, naming: justStarted && namesSessions })}
             />
           )}
         </PageMain>

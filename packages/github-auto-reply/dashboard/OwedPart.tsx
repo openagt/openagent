@@ -1,6 +1,6 @@
 import { Check, MessageSquare } from 'lucide-react'
 import { HoverDetails, rpcClient, useModuleHost, usePolled } from '@openagt/ui/module'
-import { ActivityPart, EnvironmentRow, type UiRunProps } from '@openagt/sessions/parts'
+import { ActivityPart, EnvironmentRow, type UiSessionProps } from '@openagt/sessions/parts'
 import type { OwedLine } from '../src/server.js'
 
 // What the session's run owes on GitHub, in its Activity panel (`chat.part` at `activity`): each comment
@@ -11,7 +11,7 @@ import type { OwedLine } from '../src/server.js'
 export const WORKING_MS = 5_000
 export const RESTING_MS = 30_000
 
-export function OwedPart({ projectId, agentId, working }: UiRunProps) {
+export function OwedPart({ projectId, agentId, working }: UiSessionProps) {
   const host = useModuleHost()
   const lines =
     usePolled<OwedLine[]>(

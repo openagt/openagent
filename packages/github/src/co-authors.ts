@@ -20,14 +20,14 @@ export interface GitPerson {
 const ANYONE = `gh api users/<login> --jq '"Co-authored-by: \\(.name // .login) <\\(.id)+\\(.login)@users.noreply.github.com>"'`
 
 /** Whom a run may name without asking GitHub. */
-export interface RunPerson {
+export interface SessionPerson {
   /** Who they are to the run, as the agent is told it. */
   who: string
   as: GitPerson
 }
 
 /** What the agent is told, `person` being the one whose line is known. */
-export function coAuthorsLine(person: RunPerson | undefined): string {
+export function coAuthorsLine(person: SessionPerson | undefined): string {
   return [
     "End each commit message with a `Co-authored-by:` line for each human who prompted you to make that commit, beside the line you add for yourself: whoever wrote the message here, or the comment on GitHub, that the commit acts on. Each human once; nobody who asked only for other commits, and never an agent's account.",
     ...(person !== undefined ? [`For ${person.who}: \`Co-authored-by: ${person.as.name} <${person.as.email}>\`.`] : []),
@@ -40,7 +40,7 @@ export function coAuthorsLine(person: RunPerson | undefined): string {
  * for a guest, whose number at GitHub is not known; on a computer of one person, that person, as git
  * names them in `dir`. A shared computer's own git names nobody who prompted anything.
  */
-export async function personOfRun(caller: TeamCaller | undefined, dir: string, shared: () => Promise<boolean> = teamIsOn): Promise<RunPerson | undefined> {
+export async function personOfSession(caller: TeamCaller | undefined, dir: string, shared: () => Promise<boolean> = teamIsOn): Promise<SessionPerson | undefined> {
   if (caller) return caller.id !== undefined ? { who: `@${caller.login}, whom this session was started for`, as: { name: caller.name ?? caller.login, email: noreplyEmail(caller) } } : undefined
   if (await shared()) return undefined
   const as = await ownIdentity(dir)
@@ -49,7 +49,7 @@ export async function personOfRun(caller: TeamCaller | undefined, dir: string, s
 
 /** What the agent of a run in `dir` for `caller` is told of naming the humans: only a run that commits as an account of OpenAgent's; any other's commits are the person's own. */
 export async function humansLine(caller: TeamCaller | undefined, dir: string = homedir()): Promise<string> {
-  return coAuthorsLine(await personOfRun(caller, dir))
+  return coAuthorsLine(await personOfSession(caller, dir))
 }
 
 const teamIsOn = async (): Promise<boolean> => (await readTeam(teamPath(process.env))).on

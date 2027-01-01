@@ -36,7 +36,7 @@ const comment: Comment = {
 describe("a comment sent to the agent, in its session's Log", () => {
   test('is one short row: where it was asked, the person’s words and the agent’s answer from the thread; opened, it links back to the comment', async () => {
     const host = designsHost(name => (name === 'comments' ? [comment] : null))
-    renderWithHost(<AskRow projectId="p" agentId="run-1" working={false} text={askText(design, folder, comment, '/data/c1.png')} at="2026-12-12T10:00:01.000Z" />, host)
+    renderWithHost(<AskRow projectId="p" agentId="session-1" working={false} text={askText(design, folder, comment, '/data/c1.png')} at="2026-12-12T10:00:01.000Z" />, host)
     const row = screen.getByRole('button', { name: 'Asked in Cart page options' })
     expect(row.getAttribute('aria-expanded')).toBe('false')
     // Closed already, the words and the answer, a few lines of each; nothing else of what the agent was sent.
@@ -57,19 +57,19 @@ describe("a comment sent to the agent, in its session's Log", () => {
 
   test('a reply in the thread shows the answer to that reply, by when it was sent; one not answered says so', async () => {
     const host = designsHost(name => (name === 'comments' ? [comment] : null))
-    renderWithHost(<AskRow projectId="p" agentId="run-1" working={false} text={replyText(design, folder, comment, 'Greener', 'Ana Lee')} at="2026-12-12T10:05:01.000Z" />, host)
+    renderWithHost(<AskRow projectId="p" agentId="session-1" working={false} text={replyText(design, folder, comment, 'Greener', 'Ana Lee')} at="2026-12-12T10:05:01.000Z" />, host)
     fireEvent.click(screen.getByRole('button', { name: 'Replied in Cart page options' }))
     expect(await screen.findByText('Greener now.')).toBeTruthy()
     expect(screen.queryByText('Done: A2 has it green.')).toBeNull()
     cleanup()
 
-    renderWithHost(<AskRow projectId="p" agentId="run-1" working={false} text={replyText(design, folder, comment, 'Still greener', 'Ana Lee')} at="2026-12-12T10:09:01.000Z" />, host)
+    renderWithHost(<AskRow projectId="p" agentId="session-1" working={false} text={replyText(design, folder, comment, 'Still greener', 'Ana Lee')} at="2026-12-12T10:09:01.000Z" />, host)
     fireEvent.click(screen.getByRole('button', { name: 'Replied in Cart page options' }))
     expect(await screen.findByText('No answer yet')).toBeTruthy()
     cleanup()
     forgetRemembered()
     // While the agent works on it, the row says so, and reads the thread again until the answer is there.
-    renderWithHost(<AskRow projectId="p" agentId="run-1" working text={replyText(design, folder, comment, 'Still greener', 'Ana Lee')} at="2026-12-12T10:09:01.000Z" />, host)
+    renderWithHost(<AskRow projectId="p" agentId="session-1" working text={replyText(design, folder, comment, 'Still greener', 'Ana Lee')} at="2026-12-12T10:09:01.000Z" />, host)
     expect((await screen.findByText('Working…')).className).toContain('text-shimmer')
     expect(askOf(comment, { kind: 'reply' }, undefined)?.text, 'no time known: the last reply').toBe('Still greener')
     expect(askOf(comment, { kind: 'rethink' }, undefined)).toBeUndefined()
@@ -77,7 +77,7 @@ describe("a comment sent to the agent, in its session's Log", () => {
 
   test('a comment deleted since says so, with no link; any other message is not the module\'s', async () => {
     const host = designsHost(name => (name === 'comments' ? [] : null))
-    renderWithHost(<AskRow projectId="p" agentId="run-1" working={false} text={askText(design, folder, comment, undefined)} />, host)
+    renderWithHost(<AskRow projectId="p" agentId="session-1" working={false} text={askText(design, folder, comment, undefined)} />, host)
     fireEvent.click(screen.getByRole('button', { name: 'Asked in Cart page options' }))
     expect(await screen.findByText('The comment was deleted')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Open the comment' })).toBeNull()

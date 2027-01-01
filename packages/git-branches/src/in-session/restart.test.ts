@@ -1,12 +1,12 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { withCheckouts, testRun } from './support.js'
+import { withCheckouts, testSession } from './support.js'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { test } from 'node:test'
 import { worktreePath } from '@openagt/sessions/folder'
-import { restartedPrompt, findRun, readDiary, inboxPath, recordRun, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeRun, runCommand, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/run'
+import { restartedPrompt, findSession, readDiary, inboxPath, recordSession, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeSession, runCommand, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type CodingAgentSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
 
 // A run paused for an OpenAgent restart (#2452), in this process, on a real repository with the
@@ -47,7 +47,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
   try {
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver(() => prompted()), now: () => NOW, ...testRun() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver(() => prompted()), now: () => NOW, ...testSession() })
     await started
     process.kill(process.pid, PAUSE_SIGNAL)
     const outcome = await running
@@ -55,7 +55,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.equal(outcome.detail, PAUSED_DETAIL)
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'paused' })
     assert.ok(existsSync(worktreePath(repo, outcome.id)))
-    const card = (await findRun(repo, outcome.id))!
+    const card = (await findSession(repo, outcome.id))!
     assert.equal(card.status, 'paused')
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
@@ -66,7 +66,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
 
     // A scheduler's row had resumed it before: it goes on as that row's.
     const row = { by: 'nightly', at: '2026-09-16T14:00:00.000Z' }
-    await recordRun(repo, { ...card, caller: { ...card.caller, runner: { ...runnerMark(card)!, resumed: row } } }, (await readDiary(repo, outcome.id)) ?? [])
+    await recordSession(repo, { ...card, caller: { ...card.caller, runner: { ...runnerMark(card)!, resumed: row } } }, (await readDiary(repo, outcome.id)) ?? [])
     let sent: string[] = []
     const going: Driver = {
       id: 'fake',
@@ -76,11 +76,11 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
         return fake
       },
     }
-    const resumed = await resumeRun(repo, { id: outcome.id, inbox: true, driver: going, now: () => NOW, ...testRun() })
+    const resumed = await resumeSession(repo, { id: outcome.id, inbox: true, driver: going, now: () => NOW, ...testSession() })
     assert.equal(resumed.status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
     assert.deepEqual(await takeInbox(waitingPath(repo, outcome.id)), [])
-    assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed, row, "still the row's")
+    assert.deepEqual(runnerMark((await findSession(repo, outcome.id))!)?.resumed, row, "still the row's")
   } finally {
     await removeRepo(repo)
   }
@@ -95,7 +95,7 @@ test("a run paused before its agent's first turn goes on with its own prompt, fr
     // The pause comes as the run begins: its leg is paused before any of its steps.
     process.kill(process.pid, PAUSE_SIGNAL)
     await new Promise(resolve => setTimeout(resolve, 100))
-    const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, ...testRun() })
+    const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, ...testSession() })
     assert.equal(first.status, 'paused')
     assert.deepEqual(await readUntimedDiary(repo, id), [{ kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }], 'its agent never had a turn, and OpenAgent paused it')
     const scheduler = { openagent: 'scheduler', row: 'update-tickets' }
@@ -112,7 +112,7 @@ test("a run paused before its agent's first turn goes on with its own prompt, fr
         return fake
       },
     }
-    const second = await resumeRun(repo, { id, inbox: true, driver: going, now: () => NOW, ...testRun() })
+    const second = await resumeSession(repo, { id, inbox: true, driver: going, now: () => NOW, ...testSession() })
     assert.equal(second.status, 'done')
     assert.equal(sent.length, 1)
     assert.equal(sent[0]!.split('\n')[0], '/update-tickets')
@@ -137,10 +137,10 @@ test('a message to an ended run, paused before its agent took it, waits as it wa
         return fake
       },
     })
-    assert.equal((await runCommand(repo, { id, prompt: 'Fix the parser.', model: 'opus', driver: driver(), now: () => NOW, ...testRun() })).status, 'done')
+    assert.equal((await runCommand(repo, { id, prompt: 'Fix the parser.', model: 'opus', driver: driver(), now: () => NOW, ...testSession() })).status, 'done')
     process.kill(process.pid, PAUSE_SIGNAL)
     await new Promise(resolve => setTimeout(resolve, 100))
-    assert.equal((await resumeRun(repo, { id, text: 'And its docs.', driver: driver(), now: () => NOW, ...testRun() })).status, 'paused')
+    assert.equal((await resumeSession(repo, { id, text: 'And its docs.', driver: driver(), now: () => NOW, ...testSession() })).status, 'paused')
     const parked = await takeInbox(waitingPath(repo, id))
     assert.deepEqual(parked.map(line => line.kind === 'message' && line.text), ['And its docs.'])
   } finally {
@@ -165,7 +165,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
       process.kill(process.pid, PAUSE_SIGNAL)
       return running
     }
-    const first = await pausedWhile(driver => runCommand(repo, { prompt: 'Fix the cache', model: 'opus', driver, now: () => NOW, ...testRun() }), queuedLines)
+    const first = await pausedWhile(driver => runCommand(repo, { prompt: 'Fix the cache', model: 'opus', driver, now: () => NOW, ...testSession() }), queuedLines)
     assert.equal(first.status, 'paused')
     const texts = (lines: readonly InboxLine[]) => lines.map(line => (line.kind === 'message' ? line.text.split('\n')[0] : line.kind))
     const parked = await takeInbox(waitingPath(repo, first.id))
@@ -173,7 +173,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
     for (const line of parked) await appendInbox(waitingPath(repo, first.id), line)
 
     // Back, it goes on with the restart line, the two queued behind it; a second restart pauses that first prompt.
-    const second = await pausedWhile(driver => resumeRun(repo, { id: first.id, inbox: true, driver, now: () => NOW, ...testRun() }), [])
+    const second = await pausedWhile(driver => resumeSession(repo, { id: first.id, inbox: true, driver, now: () => NOW, ...testSession() }), [])
     assert.equal(second.status, 'paused')
     const again = await takeInbox(waitingPath(repo, first.id))
     assert.deepEqual(texts(again), [restartedPrompt([]), 'Task one', 'Task two'], 'the two never sent wait again, behind the new restart line')
@@ -190,7 +190,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
         return fake
       },
     }
-    assert.equal((await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testRun() })).status, 'done')
+    assert.equal((await resumeSession(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testSession() })).status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Task one', 'Task two'])
   } finally {
     await removeRepo(repo)
@@ -228,26 +228,26 @@ test('a bare command paused in its first turn is named from the report of the le
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
     const patient = patientDriver(() => prompted(), [])
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: naming(async () => 'Not asked', opts => patient.start(opts), asked), now: () => NOW, ...testRun() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: naming(async () => 'Not asked', opts => patient.start(opts), asked), now: () => NOW, ...testSession() })
     await started
     process.kill(process.pid, PAUSE_SIGNAL)
     const first = await running
     assert.equal(first.status, 'paused')
-    assert.equal((await findRun(repo, first.id))?.title, undefined)
+    assert.equal((await findSession(repo, first.id))?.title, undefined)
     assert.equal(asked.length, 0, 'a pause is no report of the work')
 
     const report = 'Pressing ↑ now brings back an earlier message with the caret at its start; it is in pull request #2596.'
     const going = naming(async () => 'Up-arrow caret at start', opts => new FakeDriver({ turns: [{ text: report }], codingAgentSessionId: 's-1' }).start(opts), asked)
-    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testRun() })
+    const second = await resumeSession(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testSession() })
     assert.equal(second.status, 'done')
-    assert.equal((await findRun(repo, first.id))?.title, 'Up-arrow caret at start')
+    assert.equal((await findSession(repo, first.id))?.title, 'Up-arrow caret at start')
     assert.equal(asked.length, 1)
     assert.ok(asked[0]!.includes(`--------\n${report}\n--------`), 'named from what the leg that did the work reported')
     const kinds = (await readUntimedDiary(repo, first.id)).map(line => line.kind)
     assert.ok(kinds.lastIndexOf('title') < kinds.lastIndexOf('ended'))
 
     // Named, a later leg does not name it again.
-    await resumeRun(repo, { id: first.id, text: 'Thanks.', driver: going, now: () => NOW, ...testRun() })
+    await resumeSession(repo, { id: first.id, text: 'Thanks.', driver: going, now: () => NOW, ...testSession() })
     assert.equal(asked.length, 1)
   } finally {
     await removeRepo(repo)
@@ -269,9 +269,9 @@ test('a pause that comes while a bare command is named from its report does not 
       async opts => (await paused(opts), 'Queued plan requests'),
       opts => new FakeDriver({ turns: [{ text: 'I put requests for new plans for two tickets on the queue.' }] }).start(opts),
     )
-    const run = await runCommand(repo, { prompt: '/plan-tickets', model: 'opus', driver, now: () => NOW, ...testRun() })
-    assert.equal(run.status, 'done')
-    assert.equal((await findRun(repo, run.id))?.title, 'Queued plan requests')
+    const session = await runCommand(repo, { prompt: '/plan-tickets', model: 'opus', driver, now: () => NOW, ...testSession() })
+    assert.equal(session.status, 'done')
+    assert.equal((await findSession(repo, session.id))?.title, 'Queued plan requests')
   } finally {
     await removeRepo(repo)
   }
@@ -293,11 +293,11 @@ test('the runs a restart paused go on, each once, with what waits for it: of thi
   try {
     const here = 'this-box'
     const card = (id: string, status: 'paused' | 'done', host: string) => ({ id, startedAt: '2026-09-16T14:01:00.000Z', status, endedAt: '2026-09-16T14:02:00.000Z', intent: 'go', driver: 'fake', caller: { runner: { host, pid: 1 } } })
-    await recordRun(repo, card('mine', 'paused', here), [])
-    await recordRun(repo, card('ended', 'done', here), [])
-    await recordRun(repo, card('theirs', 'paused', 'other-box'), [])
+    await recordSession(repo, card('mine', 'paused', here), [])
+    await recordSession(repo, card('ended', 'done', here), [])
+    await recordSession(repo, card('theirs', 'paused', 'other-box'), [])
     const asked: unknown[] = []
-    const resumed = await resumePaused([repo], { host: here, resume: async (dir, run) => (asked.push([dir, run]), { id: run.id }) })
+    const resumed = await resumePaused([repo], { host: here, resume: async (dir, session) => (asked.push([dir, session]), { id: session.id }) })
     assert.deepEqual(resumed, ['mine'])
     assert.deepEqual(asked, [[repo, { id: 'mine', inbox: true }]])
   } finally {

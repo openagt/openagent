@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/agent-driver'
+import type { DriverReadiness, CodingAgent, CodingAgentReadyOptions } from '@openagt/agent-driver'
 import type { Plugins } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
@@ -16,18 +16,18 @@ import { agentState, agentStates, endInstalls, forgetSetup, installAgent, setupW
 const realInstall = setupWiring.install
 
 /** A coding agent whose readiness is `ready`, each question it is asked written down. */
-function agent(id: string, ready: () => DriverReadiness, asked: RunAgentReadyOptions[] = []): RunAgent {
+function agent(id: string, ready: () => DriverReadiness, asked: CodingAgentReadyOptions[] = []): CodingAgent {
   return {
     id,
     label: id === 'codex' ? 'Codex' : 'Claude Code',
-    accounts: { list: id === 'codex' ? 'codex' : 'claude' } as NonNullable<RunAgent['accounts']>,
+    accounts: { list: id === 'codex' ? 'codex' : 'claude' } as NonNullable<CodingAgent['accounts']>,
     ready: async opts => (asked.push(opts), ready()),
     driver: () => ({}) as never,
   }
 }
 
 /** Run `body` with the plugins that give the agents, the install swapped, every state forgotten before and after. */
-async function withSetup(agents: RunAgent[], install: (command: string) => Promise<void>, body: (plugins: Plugins) => Promise<void>): Promise<void> {
+async function withSetup(agents: CodingAgent[], install: (command: string) => Promise<void>, body: (plugins: Plugins) => Promise<void>): Promise<void> {
   const before = { ...setupWiring }
   let now = 0
   Object.assign(setupWiring, { install, now: () => (now += 10_000) })
@@ -82,7 +82,7 @@ test('an agent that is installed and has no account is no press here: its log-in
 test("an agent is asked whether an account was added to its own list: with the CLI signed out, that account is a login runs use", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'oa-ready-'))
   const before = process.env['XDG_CONFIG_HOME']
-  const asked: RunAgentReadyOptions[] = []
+  const asked: CodingAgentReadyOptions[] = []
   const claude = agent('claude-code', () => ({ problems: [], warnings: [] }), asked)
   try {
     process.env['XDG_CONFIG_HOME'] = dir

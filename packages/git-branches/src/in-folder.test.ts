@@ -11,7 +11,7 @@ import { cleanupCheckouts } from './cleanup.js'
 import { nodeGitRunner } from '@openagt/git'
 import { runCli } from './index.js'
 import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder, worktreePath } from '@openagt/sessions/folder'
-import { IN_FOLDER_LINE } from '@openagt/sessions/testing/run'
+import { IN_FOLDER_LINE } from '@openagt/sessions/testing/session'
 import { makePlace, reclaim } from './in-session/support.js'
 import { linkSkillsInFolder } from './skill-links.js'
 

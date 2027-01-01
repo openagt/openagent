@@ -1,5 +1,5 @@
 import { StateCell, cn } from '@openagt/ui/module'
-import { RunMark } from '@openagt/sessions/parts'
+import { SessionMark } from '@openagt/sessions/parts'
 import type { WorkspaceTicket } from './lib/types.js'
 import { parsePriority } from './lib/ticket-priority.js'
 import { STAGE_LABEL, claimStanding, claimWorking, ticketStage, type TicketStageId } from './lib/ticket-stage.js'
@@ -58,5 +58,5 @@ export function claimSaid(ticket: WorkspaceTicket): string {
  */
 function ClaimMark({ ticket }: { ticket: WorkspaceTicket }) {
   if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="idle" className="size-3" />
-  return <RunMark status={ticket.holderStatus} className="size-3" />
+  return <SessionMark status={ticket.holderStatus} className="size-3" />
 }

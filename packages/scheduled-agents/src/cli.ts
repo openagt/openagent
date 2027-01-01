@@ -3,7 +3,7 @@ import { projectRoot } from '@openagt/sessions/folder'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import { codingAgent, driverFor } from '@openagt/sessions'
-import { checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { checkAsSessions, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
 import { AGENTS, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent } from './names.js'
@@ -180,7 +180,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     const given = await handed()
     const command = await scheduled(repo, given.plugins, positionals[0]!)
     const started = await runNow(repo, command, { ...given, git, log: io.stderr })
-    if (started.ok) return { ok: true, command: command.name, run: started.run.id, ...(started.resumed ? { resumed: true } : {}) }
+    if (started.ok) return { ok: true, command: command.name, session: started.session.id, ...(started.resumed ? { resumed: true } : {}) }
     throw new Refused({ ok: false, reason: 'not-started', command: command.name, outcome: started.outcome }, started.outcome)
   },
 
@@ -189,7 +189,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     if (values.when === undefined || !values.when.trim()) throw new UsageError('try needs --when, the shell line to run')
     const repo = await project(io.cwd, git)
     const { plugins } = await handed()
-    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(plugins, await readSchedule(repo, plugins)))) }
+    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsSessions(plugins, await readSchedule(repo, plugins)))) }
   },
 
   async 'write-line'(args, io, git, handed) {

@@ -2,21 +2,21 @@ import { callerEnv, readTeam, teammateOf, teamPath, type TeamCaller } from '@ope
 import { defineModule, OPENAGENT_DIR, PROJECTS } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AppLifecycle, UiPlugin } from '@openagt/ui/plugin'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { dashboardUrl } from '@openagt/local-data/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { handWhileWorking, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
+import { handWhileWorking, listSessions, lockHolder, readyToRun, sessionIdFrom, startResume, startSession, wholeDiary, workingCard, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
 import type { GithubPlugin } from '@openagt/github/plugin'
 import { calledHere, runsHere } from './accounts-here.js'
-import { listRunsOnIssues } from './issues.js'
+import { listSessionsOnIssues } from './issues.js'
 import { REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
-import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { LOOK_EVERY_MS, lookUnheard, type PlacedSession, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, its callers' and their teammates' next words where it was called, and maintainers' words on every thread it opened, works on or wrote on, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
@@ -30,7 +30,7 @@ export const BRINGS_COMMENTS =
  * started for a thread owes, from its start, the comments it was started for: they waited under
  * the thread's address and the account it works as, and the agent may answer one before any look sees the run.
  */
-async function bringsComments(ctx: RunContext): Promise<void> {
+async function bringsComments(ctx: SessionContext): Promise<void> {
   const dir = ctx.project?.dir ?? sessionsHome()
   ctx.env[OWED_ENV] = owedPath(dir, ctx.id)
   ctx.context.push({ text: BRINGS_COMMENTS })
@@ -48,8 +48,8 @@ async function coveredBy(app: AppContext): Promise<string[]> {
 }
 
 /** The run a session started for a call off this computer's projects is: the reply automation's, for the thread, for its caller, as the account called. */
-export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedRun {
-  return { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
+export function unheardSession(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedSession {
+  return { id: sessionIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
 }
 
 /** The plugin's name: a run its watcher wakes goes on with it, wherever it is switched off. */
@@ -64,10 +64,10 @@ export function unheardResume(id: string, text: string, by: string | undefined):
 }
 
 /** Every run of this computer where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */
-async function everyRun(app: AppContext): Promise<PlacedRun[]> {
+async function everySession(app: AppContext): Promise<PlacedSession[]> {
   const projects = await app.settings.get(PROJECTS).catch((): { path: string }[] => [])
   const homes = [sessionsHome(), ...projects.map(project => project.path)]
-  const each = await Promise.all(homes.map(async home => Promise.all((await listRuns(home).catch(() => [])).map(async card => ({ card: await workingCard(home, card).catch(() => card), home })))))
+  const each = await Promise.all(homes.map(async home => Promise.all((await listSessions(home).catch(() => [])).map(async card => ({ card: await workingCard(home, card).catch(() => card), home })))))
   return each.flat()
 }
 
@@ -81,8 +81,8 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     covered: () => coveredBy(app),
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
     calledAs: (writer, named) => calledHere(app.settings, writer, named),
-    runs: () => everyRun(app),
-    diary: run => wholeDiary(run.home, run.card.id),
+    sessions: () => everySession(app),
+    diary: session => wholeDiary(session.home, session.card.id),
     dashboard: () => dashboardUrl(process.env),
     runsAs: () => runsHere(app.settings),
     host: hostname(),
@@ -94,15 +94,15 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     start: async start => {
       await mkdir(join(home, OPENAGENT_DIR), { recursive: true })
       const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
-      await startRun(home, unheardRun(start, caller, new Date().toISOString()))
+      await startSession(home, unheardSession(start, caller, new Date().toISOString()))
     },
-    hand: (run, message, now) => handWhileWorking(run.home, run.card.id, message, { now }),
-    resume: async (run, text, by) => {
-      if ((await lockHolder(run.home, run.card.id, isPidAlive)) !== undefined) return false
-      await startResume(run.home, unheardResume(run.card.id, text, by))
+    hand: (session, message, now) => handWhileWorking(session.home, session.card.id, message, { now }),
+    resume: async (session, text, by) => {
+      if ((await lockHolder(session.home, session.card.id, isPidAlive)) !== undefined) return false
+      await startResume(session.home, unheardResume(session.card.id, text, by))
       return true
     },
-    owed: run => owedPath(run.home, run.card.id),
+    owed: session => owedPath(session.home, session.card.id),
     owedFor: (thread, account) => owedForPath(home, thread, account),
     keptAt: join(home, OPENAGENT_DIR, 'github-auto-reply', 'unheard.json'),
     log: line => console.log(line),
@@ -152,11 +152,11 @@ export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlug
   ui: { lifecycle: { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
   skills: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
-    runSkills: () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+    sessionSkills: () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
   },
   sessions: { beforeAgent: bringsComments },
   github: {
     // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
-    issueAssignedAgents: ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
+    issueAssignedAgents: ({ project }) => listSessionsOnIssues(project.dir).catch(() => []),
   },
 })

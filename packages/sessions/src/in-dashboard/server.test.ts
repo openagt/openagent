@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { rpcKind } from '@openagt/ui/rpc'
 import { computerRpcHost, rpcHost } from '@openagt/ui/testing'
-import { writeRun } from '../record-store.js'
-import { pluginsWithSessions, runSummary } from '../testing.js'
+import { writeSession } from '../record-store.js'
+import { pluginsWithSessions, sessionSummary } from '../testing.js'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts', () => {
@@ -83,14 +83,14 @@ test('Continue after a usage limit, pressed again before the session is at work,
     const id = '2026-12-03T02-38-28-716Z'
     const card = { id, startedAt: '2026-12-03T02:38:28.716Z', driver: 'claude-code' }
     const limited = [{ kind: 'start', prompt: 'fix the bugs' }, { kind: 'rate-limit', limit: { status: 'rejected', window: 'five_hour', resetsAt: 1 } }, { kind: 'ended', status: 'failed' }]
-    await writeRun(root, { ...card, status: 'failed' }, limited)
+    await writeSession(root, { ...card, status: 'failed' }, limited)
     const said: unknown[] = []
-    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [runSummary({ id, status: 'failed', promptedAt: '2026-12-03T02:38:28.716Z' })], steer: async (_run, line) => void said.push(line.kind) }) })
+    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, status: 'failed', promptedAt: '2026-12-03T02:38:28.716Z' })], steer: async (_run, line) => void said.push(line.kind) }) })
     const press = () => server.goOn(host, { agentId: id })
     assert.deepEqual(await Promise.all([press(), press()]), [{ ok: true }, { ok: true }])
     assert.deepEqual(await press(), { ok: true })
     assert.deepEqual(said, ['message'])
-    await writeRun(root, { ...card, status: 'done' }, [...limited, { kind: 'start', prompt: 'go on' }, { kind: 'ended', status: 'done' }])
+    await writeSession(root, { ...card, status: 'done' }, [...limited, { kind: 'start', prompt: 'go on' }, { kind: 'ended', status: 'done' }])
     assert.deepEqual(await press(), { ok: true })
     assert.deepEqual(said, ['message'])
   } finally {
@@ -110,7 +110,7 @@ test("a session's folder is opened in the editor, and the project's once the ses
     await writeFile(editor, `#!/bin/sh\nprintf %s "$1" > "${opened}.part" && mv "${opened}.part" "${opened}"\n`)
     await chmod(editor, 0o755)
     process.env.OPENAGENT_EDITOR = editor
-    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [runSummary({ id, checkout: own })] }) })
+    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, checkout: own })] }) })
     const openedFolder = async (): Promise<string> => {
       assert.deepEqual(await server.open(host, { agentId: id, target: 'editor' }), { ok: true })
       for (;;) {

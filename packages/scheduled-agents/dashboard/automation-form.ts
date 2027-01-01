@@ -191,7 +191,7 @@ export interface TriedLine {
 export function triedLine(output: unknown): TriedLine {
   const answer = record(output)
   const printed = typeof answer['printed'] === 'string' ? answer['printed'] : ''
-  const lastRun = typeof answer['lastRun'] === 'string' ? { lastRun: answer['lastRun'] } : {}
+  const lastRun = typeof answer['lastSession'] === 'string' ? { lastRun: answer['lastSession'] } : {}
   if (answer['ran'] !== true) return { ...lastRun, printed, verdict: `The command failed${typeof answer['error'] === 'string' && answer['error'] !== '' ? `: ${answer['error']}` : '.'}`, tone: 'failed' }
   return answer['due'] === true ? { ...lastRun, printed, verdict: 'It found work: an agent would start now.', tone: 'start' } : { ...lastRun, printed, verdict: 'It found no work: no agent would start.', tone: 'quiet' }
 }

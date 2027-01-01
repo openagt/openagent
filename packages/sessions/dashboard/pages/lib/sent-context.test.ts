@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { restartedPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { GivenItem } from '@openagt/agent-driver/browser'
 import { messageContexts, sentPrompt, type LoadedEvent } from './sent-context.js'
 
-const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
 const DOCS = { name: 'docs', text: 'Search first.' }
-const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): RunEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
-const conversation = (codingAgentSessionId: string): RunEvent => ({ kind: 'coding-agent-session', codingAgentSessionId })
+const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): SessionEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
+const conversation = (codingAgentSessionId: string): SessionEvent => ({ kind: 'coding-agent-session', codingAgentSessionId })
 const none = { added: [], changed: [], gone: [] }
 
 describe('the context of each message', () => {
@@ -37,7 +37,7 @@ describe('the context of each message', () => {
   })
 
   test("a message its agent started a fresh conversation with is a first message again, the context it has said anew in the log or not, its words and all", () => {
-    const two: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'two', attached: 'Your earlier conversation in this run is gone.' } }
+    const two: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'two', attached: 'Your earlier conversation in this run is gone.' } }
     const three = prompt('three')
     const gone = loaded({ servers: [] })
     const log = [prompt('one'), conversation('a'), loaded(), two, conversation('b')]

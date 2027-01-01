@@ -275,7 +275,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
   const dir = await scratch()
   try {
     const driver = new FakeDriver({ turns: [{ text: 'Working.', actions: ['Bash'], usage: { costUsd: 0.5, inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheCreationTokens: 0 } }, { text: QUESTION }] })
-    const session = await driver.start({ cwd: dir, log: { dir: join(dir, 'log'), card: { id: 'run-1', intent: '/work-queue', driver: 'fake', caller: { pid: 42 } } } })
+    const session = await driver.start({ cwd: dir, log: { dir: join(dir, 'log'), card: { id: 'session-1', intent: '/work-queue', driver: 'fake', caller: { pid: 42 } } } })
     assert.ok(session.log)
     await session.prompt('/work-queue')
     await session.log.patch({ branch: 'agent-fix-it', caller: { host: 'box' } })
@@ -283,7 +283,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     await session.log.end('done')
     await session.log.settled()
 
-    const card = JSON.parse(await readFile(join(dir, 'log', 'run-1.json'), 'utf8'))
+    const card = JSON.parse(await readFile(join(dir, 'log', 'session-1.json'), 'utf8'))
     assert.equal(card.status, 'done')
     assert.equal(card.intent, '/work-queue')
     assert.equal(card.branch, 'agent-fix-it')
@@ -291,7 +291,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     assert.deepEqual(card.caller, { pid: 42, codingAgentSessionId: 'fake-session', host: 'box' })
     assert.ok(card.startedAt && card.endedAt)
 
-    const lines = (await readFile(join(dir, 'log', 'run-1.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l))
+    const lines = (await readFile(join(dir, 'log', 'session-1.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l))
     // Every line says when it was written; the rest of each line is the event.
     for (const line of lines) assert.equal(new Date(line.at).toISOString(), line.at, `a time on ${line.kind}`)
     assert.equal(lines.at(-1).at, card.endedAt, 'the ended line and the card agree on the end')

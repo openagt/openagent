@@ -3,7 +3,7 @@
 export { AGENT_ID_ENV } from './agent-id.js'
 export { AGENT_BRANCH_PREFIX, agentBranchName, agentIdFromWorktreeDir, BRANCHES_DIR, isAgentBranch, isSafeAgentId, SCRATCH_DIR } from './names.js'
 export { projectRoot, worktreeDirEntries, worktreePath, type DirReader, type WorktreeDirEntry } from './own-folder.js'
-export { listSessionFolders, runsRootOf, SESSION_FOLDER_STAYS, sessionFolder } from './session-folders.js'
+export { listSessionFolders, sessionsRootOf, SESSION_FOLDER_STAYS, sessionFolder } from './session-folders.js'
 export { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, scratchFolder, scratchInUse, SCRATCH_GOES, SCRATCH_LISTED, type DiskUse, type Scratch, type ScratchDrop, type ScratchUse } from './scratch.js'
 export { changedInFolder, dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder } from './in-folder.js'
 export { checkoutsOf, type Checkouts } from './checkouts-size.js'

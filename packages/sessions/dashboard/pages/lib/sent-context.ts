@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { splitParts, type DriverEvent, type GivenItem, type ToldPart } from '@openagt/agent-driver/browser'
 import { isPrompt } from '../../../src/browser.js'
@@ -54,14 +54,14 @@ export interface SentPrompt extends Omit<MessageContext, 'first'> {
  * conversation than the one before started afresh: what the agent has is all new to it, though the log says it again
  * only when it changed. `before`: the log the events are the end of, when they are not all of it.
  */
-export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWindow, 'from' | 'earlier'>): ReadonlyMap<RunEvent, MessageContext> {
-  const contexts = new Map<RunEvent, MessageContext>()
-  const loadedIn = (e: RunEvent): LoadedEvent | undefined => (e.kind === 'driver' && e.event.type === 'loaded' ? e.event : undefined)
+export function messageContexts(events: readonly SessionEvent[], before?: Pick<LogWindow, 'from' | 'earlier'>): ReadonlyMap<SessionEvent, MessageContext> {
+  const contexts = new Map<SessionEvent, MessageContext>()
+  const loadedIn = (e: SessionEvent): LoadedEvent | undefined => (e.kind === 'driver' && e.event.type === 'loaded' ? e.event : undefined)
   // What the agent had as the turn before ended, and what it last said it has.
   let had = before?.earlier.map(loadedIn).filter(loaded => loaded !== undefined).at(-1)
   let has = had
   let conversation = before?.earlier.flatMap(e => (e.kind === 'coding-agent-session' ? [e.codingAgentSessionId] : [])).at(-1)
-  let prompt: RunEvent | undefined
+  let prompt: SessionEvent | undefined
   /** The turn's own prompt is the message `prompt`, not one OpenAgent went on with after it. */
   let itsTurn = false
   let first = (before?.from ?? 0) === 0
@@ -94,7 +94,7 @@ export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWi
 }
 
 /** What the chat opens of what the agent was sent with a message, as its event says, with the `context` of its turn; none for an event that is no message. */
-export function sentPrompt(e: RunEvent, context: MessageContext | undefined): SentPrompt | undefined {
+export function sentPrompt(e: SessionEvent, context: MessageContext | undefined): SentPrompt | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
   const text = event.type === 'start' ? event.prompt : event.text

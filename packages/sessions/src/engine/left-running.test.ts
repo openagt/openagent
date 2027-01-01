@@ -8,7 +8,7 @@ import { worktreePath } from '../folder/own-folder.js'
 import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
 import type { SeenProcess } from '../leftovers.js'
 import { liveDir } from './live-card.js'
-import { writeRun } from '../record-store.js'
+import { writeSession } from '../record-store.js'
 import { leftRunning, leftTrees, stopLeft, waitingIn } from './left-running.js'
 
 // What each session left running, by session: its processes outside its run's own, one row per
@@ -18,19 +18,19 @@ const WORKING = '2026-12-10T17-54-42-193Z'
 const ENDED = '2026-12-08T10-00-00-000Z'
 const HERE = 'this-box'
 
-function seen(pid: number, ppid: number, runId: string | undefined, more: Partial<SeenProcess> = {}): SeenProcess {
-  return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-10T18:00:00.000Z', command: `cmd ${pid}`, ...(runId !== undefined ? { runId } : {}), ports: [], ownNetwork: false, ...more }
+function seen(pid: number, ppid: number, sessionId: string | undefined, more: Partial<SeenProcess> = {}): SeenProcess {
+  return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-10T18:00:00.000Z', command: `cmd ${pid}`, ...(sessionId !== undefined ? { sessionId } : {}), ports: [], ownNetwork: false, ...more }
 }
 
 /** A project folder with a run's live card, and its diary, in the run's checkout. */
-async function projectWith(runs: { id: string; status: string; pid?: number; title?: string; endedAt?: string; diary?: object[] }[]): Promise<string> {
+async function projectWith(sessions: { id: string; status: string; pid?: number; title?: string; endedAt?: string; diary?: object[] }[]): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), 'left-'))
-  for (const run of runs) {
-    const dir = liveDir(worktreePath(repo, run.id))
+  for (const session of sessions) {
+    const dir = liveDir(worktreePath(repo, session.id))
     await mkdir(dir, { recursive: true })
-    const card = { id: run.id, startedAt: '2026-12-10T17:54:42.492Z', status: run.status, title: run.title, ...(run.endedAt ? { endedAt: run.endedAt } : {}), caller: { runner: { host: HERE, pid: run.pid }, host: HERE, pid: run.pid } }
-    await writeFile(join(dir, logCardFile(run.id)), JSON.stringify(card))
-    await writeFile(join(dir, logDiaryFile(run.id)), (run.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
+    const card = { id: session.id, startedAt: '2026-12-10T17:54:42.492Z', status: session.status, title: session.title, ...(session.endedAt ? { endedAt: session.endedAt } : {}), caller: { runner: { host: HERE, pid: session.pid }, host: HERE, pid: session.pid } }
+    await writeFile(join(dir, logCardFile(session.id)), JSON.stringify(card))
+    await writeFile(join(dir, logDiaryFile(session.id)), (session.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
   }
   return repo
 }
@@ -82,9 +82,9 @@ test("each session's leftovers come with its project, name and end; a working on
       // A run no place here knows: another dashboard's, perhaps at work. Never listed.
       seen(400, 1, '2026-12-01T00-00-00-000Z', { command: 'node server.js' }),
     ]
-    const { runs, unread } = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
+    const { sessions, unread } = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
     assert.deepEqual(
-      runs.map(run => [run.runId, run.projectId, run.title, run.status, run.endedAt, run.processes.map(one => one.command), run.waiting.map(task => task.command)]),
+      sessions.map(session => [session.sessionId, session.projectId, session.title, session.status, session.endedAt, session.processes.map(one => one.command), session.waiting.map(task => task.command)]),
       [
         [WORKING, 'shop', 'Test PR', 'running', undefined, [], ['sleep 2400; github open']],
         [ENDED, 'shop', 'Show the mock', 'done', '2026-12-08T11:00:00.000Z', ['python3 -m http.server 8765'], []],
@@ -93,11 +93,11 @@ test("each session's leftovers come with its project, name and end; a working on
     // It is said unread, never listed: what was shown of a session stands while it is.
     assert.deepEqual(unread, ['2026-12-01T00-00-00-000Z'])
     const one = await leftRunning([{ dir: repo, projectId: 'shop' }], ENDED, { scan: async () => processes, host: HERE })
-    assert.deepEqual([one.runs.map(run => run.runId), one.unread], [[ENDED], []])
+    assert.deepEqual([one.sessions.map(session => session.sessionId), one.unread], [[ENDED], []])
     // A working one renamed goes by that name, which its record alone has.
-    await writeRun(repo, { id: WORKING, startedAt: '2026-12-10T17:54:42.492Z', status: 'running', title: 'Retry the PR', renamed: true }, [])
+    await writeSession(repo, { id: WORKING, startedAt: '2026-12-10T17:54:42.492Z', status: 'running', title: 'Retry the PR', renamed: true }, [])
     const renamed = await leftRunning([{ dir: repo, projectId: 'shop' }], WORKING, { scan: async () => processes, host: HERE })
-    assert.deepEqual(renamed.runs.map(run => run.title), ['Retry the PR'])
+    assert.deepEqual(renamed.sessions.map(session => session.title), ['Retry the PR'])
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -110,7 +110,7 @@ test('a session whose card or diary cannot be read right now, as its record is w
     // The working run's diary gone for a moment; the ended run's card not there to read.
     await rm(join(liveDir(worktreePath(repo, WORKING)), logDiaryFile(WORKING)))
     const read = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
-    assert.deepEqual(read, { runs: [], unread: [ENDED, WORKING].sort() })
+    assert.deepEqual(read, { sessions: [], unread: [ENDED, WORKING].sort() })
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

@@ -261,8 +261,8 @@ describe('StartAgentForm (#1774)', () => {
   test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the run that says it again is left out under the box; with the card hidden, it is said', async () => {
     onRemote.mockResolvedValue({ remote: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
-    const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
-    const other = { module: 'sessions', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not signed in.' }
+    const again = { module: 'github', kind: 'setup', scope: 'session', id: 'session-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
+    const other = { module: 'sessions', kind: 'setup', scope: 'session', id: 'agent:codex', words: 'Codex is not signed in.' }
     onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
     const { unmount } = render(<StartAgentForm {...props} onOverview />)
     await screen.findByRole('region', { name: '1 step to start a session' })
@@ -572,7 +572,7 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue({ remote: true })
     const line = '`claude` is not signed in. Run `claude auth login`, then start again.'
     startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'sign-in', command: 'claude auth login', problem: line } })
-    const item = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not signed in', fix: { label: 'Add account', href: '/accounts' } }
+    const item = { module: '@openagt/sessions', kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Claude Code is not signed in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
     const press = await screen.findByRole('link', { name: 'Add account' })
@@ -595,7 +595,7 @@ describe('StartAgentForm (#1774)', () => {
     startCheck.mockResolvedValue({ problems: [line], warnings: [] })
     const run = vi.fn(async () => ({ ok: true as const, said: '@octo-agent is added.' }))
     const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github', module: 'github', projects: [] }
-    const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
+    const item = { module: 'github', kind: 'setup', scope: 'session', id: 'session-account', words: 'Connect GitHub', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(
       <ModulesContext.Provider value={{ ...AUTO, actions: { ...AUTO.actions, 'attention.fix': [connect] } }}>

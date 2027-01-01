@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { rememberedUnder, rememberUnder } from '@openagt/ui/module/sessions'
 import { NO_WINDOW, reachingBack } from '../../../src/browser.js'
@@ -8,7 +8,7 @@ import { openEvents, type EventChannel } from './open-events.js'
 
 // The live agent feed (#405), shared. The dashboard is a projection of the selected run's diary,
 // the file the run's own tool writes as the agent works, streamed over Server-Sent Events that
-// push one `RunEvent` per new line. Both the main event view and the choice
+// push one `SessionEvent` per new line. Both the main event view and the choice
 // gates (#440) read this same stream, so the subscription lives here and each consumer owns one
 // channel rather than opening a second.
 //
@@ -30,7 +30,7 @@ import { openEvents, type EventChannel } from './open-events.js'
 /** The live feed plus whether its channel is currently down (#948). */
 export interface LiveEvents {
   /** The lines of the run the page holds: its end, and what was read before that. */
-  events: RunEvent[]
+  events: SessionEvent[]
   /** Those lines by their place in the run's log, with what the page reads of the ones before them. */
   window: LogWindow
   /** Read the batch of lines before the place `before`, which the page shows from: they are put before the ones held. */
@@ -147,7 +147,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         channel = ch
         attempt = 0
         setLost(false)
-        let buffer: RunEvent[] | undefined = []
+        let buffer: SessionEvent[] | undefined = []
         // Where the replay starts in the run's log; a stream that does not say replays all of it.
         let start: Omit<LogWindow, 'events'> = NO_WINDOW
         // The whole message just arrived: its pieces, read a beat late, would show it twice.

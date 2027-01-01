@@ -14,7 +14,7 @@ const TOGETHER_MS = 200
 export function followChanges(app: Pick<App, 'follow'>, send: (change: AppChange) => void): () => void {
   const told = new Map<string, ReturnType<typeof setTimeout>>()
   const stop = app.follow(change => {
-    const key = change.kind === 'runs' ? `runs:${change.projectId}` : change.kind
+    const key = change.kind === 'sessions' ? `runs:${change.projectId}` : change.kind
     if (told.has(key)) return
     told.set(
       key,

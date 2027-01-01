@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { listCopiedRuns, listRuns, type RunCard } from '@openagt/sessions'
+import { listCopiedSessions, listSessions, type SessionCard } from '@openagt/sessions'
 import type { AssignedAgents } from '@openagt/github/plugin'
 import { accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import type { Settings } from '@openagt/plugins'
@@ -190,7 +190,7 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
  * is still to be asked), none a run of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
-export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
+export function newIssues(output: unknown, cards: readonly SessionCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
   // GitHub lists the newest first; the scheduler gives the next free run to the first (#3090).
@@ -229,23 +229,23 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
 }
 
 /** The runs of the project at `repo`, and the runs of elsewhere that worked on a copy of it. */
-const projectRuns = async (repo: string): Promise<RunCard[]> => [...(await listRuns(repo)), ...(await listCopiedRuns(repo))]
+const projectSessions = async (repo: string): Promise<SessionCard[]> => [...(await listSessions(repo)), ...(await listCopiedSessions(repo))]
 
 /** The issue a run was started for, by its address, as its record says: none for a run started for a pull request, a discussion or nothing. */
-const issueFor = (card: RunCard): string | undefined => {
+const issueFor = (card: SessionCard): string | undefined => {
   const thread = card.caller?.['for']
   return typeof thread === 'string' && /\/issues\/\d+$/.test(thread) ? thread : undefined
 }
 
 /** A run that is over: any other goes on, waiting on an answer or paused while OpenAgent restarts. */
-const over = (card: RunCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
+const over = (card: SessionCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
 
 /**
  * The agents github-auto-reply assigns to issues (`issueAssignedAgents`): each run of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
  * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */
-export function runsOnIssues(cards: readonly RunCard[]): AssignedAgents[] {
+export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedAgents[] {
   const by = new Map<string, string[]>()
   for (const card of cards) {
     const issue = issueFor(card)
@@ -254,9 +254,9 @@ export function runsOnIssues(cards: readonly RunCard[]): AssignedAgents[] {
   return [...by].map(([issue, agents]) => ({ issue, agents }))
 }
 
-/** {@link runsOnIssues} of the runs of the project at `repo`. */
-export async function listRunsOnIssues(repo: string, runs: () => Promise<RunCard[]> = () => projectRuns(repo)): Promise<AssignedAgents[]> {
-  return runsOnIssues(await runs())
+/** {@link sessionsOnIssues} of the runs of the project at `repo`. */
+export async function listSessionsOnIssues(repo: string, sessions: () => Promise<SessionCard[]> = () => projectSessions(repo)): Promise<AssignedAgents[]> {
+  return sessionsOnIssues(await sessions())
 }
 
 /**
@@ -274,7 +274,7 @@ export async function listNewIssues(
     actAs?: (login: string | undefined) => Promise<GhRunner>
     /** The account runs use, which an issue's run with no account of its own works as. */
     runsAs?: () => string | undefined | Promise<string | undefined>
-    runs?: () => Promise<RunCard[]>
+    sessions?: () => Promise<SessionCard[]>
     /** OpenAgent's GitHub accounts, by login. */
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
@@ -297,7 +297,7 @@ export async function listNewIssues(
   const question = await changedSince(gh, repo, CHANGED, looked.etag)
   const etag = question.etag !== undefined ? { etag: question.etag } : {}
   if (!question.changed && looked.noneAt !== undefined && now - looked.noneAt < ISSUES_READ_EVERY_MS) return []
-  const cards = await (deps.runs ?? (() => projectRuns(repo)))()
+  const cards = await (deps.sessions ?? (() => projectSessions(repo)))()
   const answered = await gh(issuesArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()

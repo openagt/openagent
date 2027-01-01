@@ -28,7 +28,7 @@ afterEach(() => {
 
 const noop = () => {}
 const props = { projectId: 'p1', files: [], context: new Set<string>(), addContext: noop, removeContext: noop, toggleContext: noop, onPickProject: noop }
-const signedOut = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not signed in' }
+const signedOut = { module: '@openagt/sessions', kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Claude Code is not signed in' }
 
 test('the check is asked once as the launcher opens, though the modules then say what stops the run; and again once that is fixed', async () => {
   onAttention.mockResolvedValue({ items: [signedOut], whole: true })

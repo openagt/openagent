@@ -1,4 +1,4 @@
-import { runName, type RunSummary } from '@openagt/sessions'
+import { sessionName, type SessionSummary } from '@openagt/sessions'
 import type { Handoff } from './handoff.js'
 import type { AttentionItem } from '@openagt/ui/plugin'
 import type { BranchAhead } from './branch-ahead.js'
@@ -47,35 +47,35 @@ export type AheadOf = (branches: readonly string[], from?: string) => Promise<Br
  * its branch. A read that does not answer for every branch asked throws: "nothing waits" would be
  * a false answer.
  */
-export async function unpublishedRuns(runs: readonly RunSummary[], ahead: AheadOf): Promise<Map<string, Unpublished>> {
-  const finished = runs.flatMap(run => {
-    const branch = run.branch
-    return branch === undefined || run.status === 'working' ? [] : [{ run, branch }]
+export async function unpublishedSessions(sessions: readonly SessionSummary[], ahead: AheadOf): Promise<Map<string, Unpublished>> {
+  const finished = sessions.flatMap(session => {
+    const branch = session.branch
+    return branch === undefined || session.status === 'working' ? [] : [{ session, branch }]
   })
   const found = new Map<string, Unpublished>()
   if (finished.length === 0) return found
-  const fromOf = (run: RunSummary): string | undefined => (run.options?.['git-branches']?.base !== undefined ? run.facts?.['git-branches']?.baseCommit : undefined)
+  const fromOf = (session: SessionSummary): string | undefined => (session.options?.['git-branches']?.base !== undefined ? session.facts?.['git-branches']?.baseCommit : undefined)
   const asks = new Map<string | undefined, string[]>()
-  for (const { run, branch } of finished) asks.set(fromOf(run), [...new Set([...(asks.get(fromOf(run)) ?? []), branch])])
+  for (const { session, branch } of finished) asks.set(fromOf(session), [...new Set([...(asks.get(fromOf(session)) ?? []), branch])])
   const counts = new Map<string, BranchAhead>()
   for (const answered of await Promise.all([...asks].map(async ([from, asked]) => ({ from, asked, states: await ahead(asked, from) })))) {
     if (answered.states.length !== answered.asked.length) throw new Error('the branches were not all read')
     for (const state of answered.states) counts.set(`${answered.from ?? ''}\0${state.branch}`, state)
   }
   // The newest run on each branch, working or not: the one whose checkout is on it.
-  const newest = new Map<string, RunSummary>()
-  for (const run of runs) {
-    const branch = run.branch
+  const newest = new Map<string, SessionSummary>()
+  for (const session of sessions) {
+    const branch = session.branch
     const known = branch === undefined ? undefined : newest.get(branch)
-    if (branch !== undefined && (!known || run.startedAt > known.startedAt)) newest.set(branch, run)
+    if (branch !== undefined && (!known || session.startedAt > known.startedAt)) newest.set(branch, session)
   }
-  for (const { run, branch } of finished) {
-    const state = counts.get(`${fromOf(run) ?? ''}\0${branch}`)
+  for (const { session, branch } of finished) {
+    const state = counts.get(`${fromOf(session) ?? ''}\0${branch}`)
     if (!state || !state.exists || !state.agent) continue
-    const uncommitted = run.status === 'waiting' || newest.get(branch) !== run ? 0 : state.uncommitted
-    const own = run.pr === undefined && state.ahead > 0 && !state.merged && !state.gone && state.hasRemote
-    const commits = own && !state.pushed && !isSetAside(run, state.tip) ? state.ahead : 0
-    if (uncommitted > 0 || commits > 0) found.set(run.id, { branch, commits, uncommitted })
+    const uncommitted = session.status === 'waiting' || newest.get(branch) !== session ? 0 : state.uncommitted
+    const own = session.pr === undefined && state.ahead > 0 && !state.merged && !state.gone && state.hasRemote
+    const commits = own && !state.pushed && !isSetAside(session, state.tip) ? state.ahead : 0
+    if (uncommitted > 0 || commits > 0) found.set(session.id, { branch, commits, uncommitted })
   }
   return found
 }
@@ -85,35 +85,35 @@ export type CopyWork = Pick<Handoff, 'pendingFiles' | 'commits' | 'pushed' | 'ha
 
 /**
  * The work the runs left in their copies of other repositories, added to what they left in the
- * project (`unpublishedRuns`): a session's mark counts all of its repos. Only a run started with
+ * project (`unpublishedSessions`): a session's mark counts all of its repos. Only a run started with
  * copies is asked, and not one still working. A copy whose pull request the run's record names
  * waits on the request, not on a push.
  */
-export async function withCopies(found: ReadonlyMap<string, Unpublished>, runs: readonly RunSummary[], copies: (runId: string) => Promise<string[]>, work: (runId: string, repo: string) => Promise<CopyWork | undefined>): Promise<Map<string, Unpublished>> {
+export async function withCopies(found: ReadonlyMap<string, Unpublished>, sessions: readonly SessionSummary[], copies: (sessionId: string) => Promise<string[]>, work: (sessionId: string, repo: string) => Promise<CopyWork | undefined>): Promise<Map<string, Unpublished>> {
   const summed = new Map(found)
-  const asked = runs.filter(run => run.status !== 'working' && (run.options?.['git-branches']?.repos?.length ?? 0) > 0)
+  const asked = sessions.filter(session => session.status !== 'working' && (session.options?.['git-branches']?.repos?.length ?? 0) > 0)
   await Promise.all(
-    asked.map(async run => {
+    asked.map(async session => {
       let uncommitted = 0
       let commits = 0
-      for (const repo of await copies(run.id).catch(() => [])) {
-        const held = await work(run.id, repo).catch(() => undefined)
+      for (const repo of await copies(session.id).catch(() => [])) {
+        const held = await work(session.id, repo).catch(() => undefined)
         if (!held) continue
-        uncommitted += run.status === 'waiting' ? 0 : (held.pendingFiles?.length ?? 0)
-        const requested = run.copyPrs?.some(pr => pr.repo === repo) === true
-        if (!requested && held.hasRemote && !held.pushed && !held.merged && !isSetAside(run, held.commits[0]?.sha)) commits += held.commits.length
+        uncommitted += session.status === 'waiting' ? 0 : (held.pendingFiles?.length ?? 0)
+        const requested = session.copyPrs?.some(pr => pr.repo === repo) === true
+        if (!requested && held.hasRemote && !held.pushed && !held.merged && !isSetAside(session, held.commits[0]?.sha)) commits += held.commits.length
       }
       if (uncommitted === 0 && commits === 0) return
-      const own = summed.get(run.id)
-      summed.set(run.id, { branch: own?.branch ?? run.branch ?? run.id, commits: (own?.commits ?? 0) + commits, uncommitted: (own?.uncommitted ?? 0) + uncommitted })
+      const own = summed.get(session.id)
+      summed.set(session.id, { branch: own?.branch ?? session.branch ?? session.id, commits: (own?.commits ?? 0) + commits, uncommitted: (own?.uncommitted ?? 0) + uncommitted })
     }),
   )
   return summed
 }
 
 /** The person discarded the run's work on a branch at `tip`, its last commit: it waits on them no more, until a commit is made on it. */
-export function isSetAside(run: RunSummary, tip: string | undefined): boolean {
-  return tip !== undefined && run.facts?.['git-branches']?.setAside?.includes(tip) === true
+export function isSetAside(session: SessionSummary, tip: string | undefined): boolean {
+  return tip !== undefined && session.facts?.['git-branches']?.setAside?.includes(tip) === true
 }
 
 /**
@@ -121,16 +121,16 @@ export function isSetAside(run: RunSummary, tip: string | undefined): boolean {
  * left uncommitted first, since committing them is the run's next step, else commits never pushed.
  * Committing the files is a new step from publishing them, and is said anew once they are.
  */
-export function unpublishedItems(runs: readonly RunSummary[], found: ReadonlyMap<string, Unpublished>): AttentionItem[] {
-  return runs.flatMap((run): AttentionItem[] => {
-    const work = found.get(run.id)
+export function unpublishedItems(sessions: readonly SessionSummary[], found: ReadonlyMap<string, Unpublished>): AttentionItem[] {
+  return sessions.flatMap((session): AttentionItem[] => {
+    const work = found.get(session.id)
     if (!work) return []
     const left =
       work.uncommitted > 0
-        ? { id: `uncommitted:${run.id}`, words: 'Needs commit', detail: counted(work.uncommitted, 'file'), mark: 'changes' as const }
-        : { id: `unpushed:${run.id}`, words: 'Needs push', detail: counted(work.commits, 'commit'), mark: 'branch' as const }
-    const since = run.endedAt ?? run.startedAt
-    return [{ kind: 'waiting', scope: 'run', run: run.id, ...left, title: runName(run, work.branch) ?? work.branch, since }]
+        ? { id: `uncommitted:${session.id}`, words: 'Needs commit', detail: counted(work.uncommitted, 'file'), mark: 'changes' as const }
+        : { id: `unpushed:${session.id}`, words: 'Needs push', detail: counted(work.commits, 'commit'), mark: 'branch' as const }
+    const since = session.endedAt ?? session.startedAt
+    return [{ kind: 'waiting', scope: 'session', session: session.id, ...left, title: sessionName(session, work.branch) ?? work.branch, since }]
   })
 }
 

@@ -15,7 +15,7 @@ import {
 import { HashLink } from './HashLink.js'
 import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { readProfiles, removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
@@ -179,7 +179,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
     in: 'profile',
     options: own,
     defaults: isDefault ? {} : under,
-    onChange: (next: RunOptions) => void pick(publish === undefined ? next : { ...next, publish }),
+    onChange: (next: SessionOptions) => void pick(publish === undefined ? next : { ...next, publish }),
     busy,
   }
   return (

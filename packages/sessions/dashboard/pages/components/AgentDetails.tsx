@@ -1,7 +1,7 @@
 import { PackageLogo, formatAge, formatDateTime } from '@openagt/ui/module'
 import { useNow } from '@openagt/ui/module/sessions'
 import { agentOf, modelName, useAgents } from '@openagt/sessions/parts'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { AgentMeta } from '../../../src/rows/row.js'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the
@@ -14,7 +14,7 @@ import type { AgentMeta } from '../../../src/rows/row.js'
 // request is, because the bar goes once the work is landed and the request would go with it.
 
 /** What the record says the agent spent: the priced turns added up, and the turns it answered. */
-function spend(events: RunEvent[]): { costUsd?: number; turns: number } {
+function spend(events: SessionEvent[]): { costUsd?: number; turns: number } {
   let costUsd: number | undefined
   let turns = 0
   for (const event of events) {
@@ -46,7 +46,7 @@ function Started({ at }: { at: string }) {
   return <Fact label="Started" value={formatAge(at)} title={formatDateTime(at)} />
 }
 
-export function AgentDetails({ events, card, pr }: { events: RunEvent[]; card?: AgentDetailsCard | undefined; pr?: { number: number; url: string; state?: string | undefined } | undefined }) {
+export function AgentDetails({ events, card, pr }: { events: SessionEvent[]; card?: AgentDetailsCard | undefined; pr?: { number: number; url: string; state?: string | undefined } | undefined }) {
   const ran = agentOf(useAgents(), card?.driver)
   const agent = ran?.label ?? card?.driver
   const model = card?.model && modelName(ran, card.model)

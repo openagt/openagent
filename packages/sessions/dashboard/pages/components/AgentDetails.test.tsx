@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { AgentDetails } from './AgentDetails.js'
 
 const onCodingAgents = vi.hoisted(() => vi.fn(async () => [{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]))
@@ -8,8 +8,8 @@ vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: onCodingAgen
 
 afterEach(cleanup)
 
-const answered: RunEvent = { kind: 'driver', event: { type: 'result', text: 'Done.' } }
-const priced = (usd: number): RunEvent => ({ kind: 'usage', costUsd: usd })
+const answered: SessionEvent = { kind: 'driver', event: { type: 'result', text: 'Done.' } }
+const priced = (usd: number): SessionEvent => ({ kind: 'usage', costUsd: usd })
 const shown = (label: string) => screen.getByText(label).nextSibling?.textContent
 
 describe('AgentDetails', () => {

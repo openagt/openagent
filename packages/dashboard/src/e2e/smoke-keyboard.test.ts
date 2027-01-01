@@ -102,7 +102,7 @@ test('Escape in a question over a working run closes the question and stops noth
 test("a git account forgotten from its row in Settings › Accounts leaves the keyboard in Settings", needsChrome, async () => {
   await flow('forget-account', async page => {
     let forgotten = false
-    const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
+    const account = (login: string) => ({ login, forSessions: login === 'alice', ok: true, avatar: '' })
     // github's own calls, as its server part would answer them.
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/accounts`, route =>

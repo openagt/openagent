@@ -5,7 +5,7 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { UiComposerControlProps, UiControlSaid } from '@openagt/sessions/parts'
 import { GearMenu, gear, openSetupLine, setupLine } from '@openagt/sessions/parts/testing'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { PrBaseControl } from './PrBaseControl.js'
 
 // The branch a run's pull request goes into, a line of the gear's menu under the message box, its
@@ -23,10 +23,10 @@ afterEach(() => {
 })
 
 /** The control in the gear of a box that keeps the options it picks, as the launcher does; what it says is kept in `told`. */
-function draw(over: Partial<UiComposerControlProps> = {}, start: RunOptions = {}) {
-  const told: { said?: UiControlSaid | undefined; options: RunOptions } = { options: start }
+function draw(over: Partial<UiComposerControlProps> = {}, start: SessionOptions = {}) {
+  const told: { said?: UiControlSaid | undefined; options: SessionOptions } = { options: start }
   function Box() {
-    const [options, setOptions] = useState<RunOptions>(start)
+    const [options, setOptions] = useState<SessionOptions>(start)
     told.options = options
     const props: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options, onChange: setOptions, busy: false, say: said => void (told.said = said), ...over }
     return <GearMenu lines={<PrBaseControl {...props} />} />

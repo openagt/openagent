@@ -49,7 +49,7 @@ export function useQueueStarts(host: ModuleHost): QueueStarts {
       setStarting(`${projectId}\n${entry}`)
       setError(null)
       // One run on one named entry is a session to watch: the dashboard lands on it.
-      const result = await host.startRun(projectId, workOnEntryPrompt(entry))
+      const result = await host.startSession(projectId, workOnEntryPrompt(entry))
       setStarting(null)
       if (!result.ok) setError(result.error)
     },
@@ -58,7 +58,7 @@ export function useQueueStarts(host: ModuleHost): QueueStarts {
       setFanningOut(projectId)
       setError(null)
       // A batch lands nowhere: the runs show among the agents at work, and the page stays.
-      const outcome = await fanOut(prompt => host.startRun(projectId, prompt, { land: false }), topEntries(entries, countOf(projectId)))
+      const outcome = await fanOut(prompt => host.startSession(projectId, prompt, { land: false }), topEntries(entries, countOf(projectId)))
       setFanningOut(null)
       if (outcome.error !== undefined) setError(outcome.error)
     },

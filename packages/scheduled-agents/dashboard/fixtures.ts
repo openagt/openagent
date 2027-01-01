@@ -39,7 +39,7 @@ export const STATUS = {
   lastTick: {
     at: '2026-10-03T10:00:00.000Z',
     decisions: [
-      { command: 'post-merge-cleanup', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' },
+      { command: 'post-merge-cleanup', outcome: 'started 2026-10-03T10-00-00-000Z', session: '2026-10-03T10-00-00-000Z' },
       { command: 'work-queue', outcome: 'switched off on this computer' },
     ],
   },

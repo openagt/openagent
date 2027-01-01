@@ -103,12 +103,12 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
   const team = readTeamPicks(path)
   const logins = read.accounts.map(account => account.login)
   const usable = loginsFor(caller, logins, path)
-  const runs = usable[0]
+  const forSessions = usable[0]
   const accounts = usable.flatMap((login): GithubAccount[] => {
     const account = read.accounts.find(one => one.login === login)
     if (!account) return []
     const own = owned(team, login)
-    return [{ ...account, runs: login === runs, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
+    return [{ ...account, forSessions: login === forSessions, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
   })
   return { ...read, accounts }
 }

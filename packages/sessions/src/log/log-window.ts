@@ -1,5 +1,5 @@
 import { limitGoOn } from './go-on.js'
-import type { AgentEvent, RunEvent } from './run-event.js'
+import type { AgentEvent, SessionEvent } from './session-event.js'
 import { byField, type By } from '../by.js'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
@@ -23,13 +23,13 @@ export interface LogWindow {
    * boundaries and ids, what each turn cost, its errors, each turn's end (without its text); what
    * the agent had loaded last; and, of the turn `from` cuts through, its prompt. Whatever else was before is asked for with {@link olderFrom}.
    */
-  earlier: RunEvent[]
+  earlier: SessionEvent[]
   /**
    * The messages the person sent before `from`, oldest first: the page's jump list names every message of the
    * session from the start, also the ones whose rows are not read yet, and a click reads back to one (#2503).
    */
   sent: SentBefore[]
-  events: RunEvent[]
+  events: SessionEvent[]
 }
 
 /** A message sent before a window: a prompt, or one the agent read between two steps. */
@@ -63,10 +63,10 @@ const WINDOW_MAX = 400
 const WINDOW_REST = 40
 
 /** A prompt's line: the start of a turn. */
-export type PromptEvent = Extract<RunEvent, { kind: 'driver' }> & { event: Extract<AgentEvent, { type: 'start' }> }
+export type PromptEvent = Extract<SessionEvent, { kind: 'driver' }> & { event: Extract<AgentEvent, { type: 'start' }> }
 
 /** Whether a line is a prompt's: the start of a turn. */
-export function isPrompt(e: RunEvent | undefined): e is PromptEvent {
+export function isPrompt(e: SessionEvent | undefined): e is PromptEvent {
   return e?.kind === 'driver' && e.event.type === 'start'
 }
 
@@ -75,9 +75,9 @@ export function isPrompt(e: RunEvent | undefined): e is PromptEvent {
  * prompt goes on with the turn the limit stopped, and the page says the two in one line read off the rows before it
  * (the switch's notice: whose account hit which limit, whose it went on with), which a batch starting there leaves out.
  */
-const opensBatch = (e: RunEvent | undefined): boolean => isPrompt(e) && limitGoOn(e.event.prompt) === undefined
+const opensBatch = (e: SessionEvent | undefined): boolean => isPrompt(e) && limitGoOn(e.event.prompt) === undefined
 /** A place a turn can be cut at with no step parted from its run of steps: a message of the agent's own. */
-const isSaid = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined
+const isSaid = (e: SessionEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined
 
 /**
  * Where the batch of lines before `before` starts: at a prompt (not OpenAgent's after a usage limit), so a batch is whole turns, with at
@@ -85,7 +85,7 @@ const isSaid = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.e
  * of the agent's, or where that many lines end. With `before` the log's length, it is where the log's end, as a page opens on
  * it, starts.
  */
-export function olderFrom(events: readonly RunEvent[], before: number = events.length): number {
+export function olderFrom(events: readonly SessionEvent[], before: number = events.length): number {
   const end = Math.max(0, Math.min(before, events.length))
   const want = end - WINDOW_MIN
   const floor = Math.max(0, end - WINDOW_MAX)
@@ -107,14 +107,14 @@ export function olderFrom(events: readonly RunEvent[], before: number = events.l
  * (a module's message, whether the agent answered it in the module's own place), and the one
  * line a call's row shows is cut too short for that.
  */
-export function withoutLongTexts(event: RunEvent): RunEvent {
+export function withoutLongTexts(event: SessionEvent): SessionEvent {
   if (event.kind !== 'driver') return event
   const driven = event.event
   return driven.type === 'output' && driven.text !== '' ? { ...event, event: { ...driven, text: '', held: true } } : event
 }
 
 /** What a line before a window says that the page still reads: see {@link LogWindow.earlier}. `inTurn`: the line is of the turn the window cuts through. */
-function readEarlier(event: RunEvent, inTurn: boolean): RunEvent | undefined {
+function readEarlier(event: SessionEvent, inTurn: boolean): SessionEvent | undefined {
   if (event.kind === 'session' || event.kind === 'coding-agent-session' || event.kind === 'usage' || event.kind === 'error') return event
   if (event.kind !== 'driver') return undefined
   const driven = event.event
@@ -124,7 +124,7 @@ function readEarlier(event: RunEvent, inTurn: boolean): RunEvent | undefined {
 }
 
 /** The messages sent before `before`, each with how the agent's last words before the next message start. */
-function sentBefore(events: readonly RunEvent[], before: number): SentBefore[] {
+function sentBefore(events: readonly SessionEvent[], before: number): SentBefore[] {
   const sent: SentBefore[] = []
   let turn = 0
   let last: SentBefore | undefined
@@ -143,7 +143,7 @@ function sentBefore(events: readonly RunEvent[], before: number): SentBefore[] {
 }
 
 /** The lines of a log from `from` on, as a page is sent them. */
-export function windowOf(events: readonly RunEvent[], from: number = olderFrom(events)): LogWindow {
+export function windowOf(events: readonly SessionEvent[], from: number = olderFrom(events)): LogWindow {
   const start = Math.max(0, Math.min(Math.trunc(from) || 0, events.length))
   let turns = 0
   let turnAt = -1
@@ -155,7 +155,7 @@ export function windowOf(events: readonly RunEvent[], from: number = olderFrom(e
   // A window that starts at a prompt cuts through no turn.
   const cut = isPrompt(events[start]) ? -1 : turnAt
   const loadedAt = events.slice(0, start).map(e => e.kind === 'driver' && e.event.type === 'loaded').lastIndexOf(true)
-  const earlier: RunEvent[] = []
+  const earlier: SessionEvent[] = []
   for (let at = 0; at < start; at++) {
     const read = at === loadedAt ? events[at] : readEarlier(events[at]!, cut >= 0 && at >= cut)
     if (read) earlier.push(read)
@@ -164,7 +164,7 @@ export function windowOf(events: readonly RunEvent[], from: number = olderFrom(e
 }
 
 /** The batch of lines before `before`, as a page is sent it when its reader scrolls up to them: up to `upTo`, where the lines the page holds start. */
-export function windowBefore(events: readonly RunEvent[], before: number, upTo: number = before): LogWindow {
+export function windowBefore(events: readonly SessionEvent[], before: number, upTo: number = before): LogWindow {
   const window = windowOf(events, olderFrom(events, before))
   const end = Math.max(before, Math.min(upTo, events.length))
   return { ...window, events: window.events.slice(0, Math.max(0, end - window.from)) }
@@ -189,7 +189,7 @@ export interface CallDetail {
 }
 
 /** What the call `id` of a log gave back; nothing of a call the log does not hold. */
-export function callDetail(events: readonly RunEvent[], id: string): CallDetail {
+export function callDetail(events: readonly SessionEvent[], id: string): CallDetail {
   const detail: CallDetail = {}
   for (const event of events) if (event.kind === 'driver' && event.event.type === 'output' && event.event.id === id) detail.output = event.event.text
   return detail

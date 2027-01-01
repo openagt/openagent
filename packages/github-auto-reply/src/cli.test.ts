@@ -10,18 +10,18 @@ import { runCli, USAGE, type CliDeps } from './cli.js'
 import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
 import replies from './module.js'
-import type { RunContext } from '@openagt/sessions/plugin'
+import type { SessionContext } from '@openagt/sessions/plugin'
 
 // The command the plugin's scheduler row checks GitHub with: JSON on stdout, a line for a person on
 // stderr, an exit code that says refusal or usage error. gh is scripted throughout.
 
 /** A run's environment: the account it was given, one of OpenAgent's, so gh works as it. */
-const IN_A_RUN = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
+const IN_A_SESSION = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
 
 async function run(cwd: string, argv: string[], deps: CliDeps = {}): Promise<{ code: number; out: unknown; err: string }> {
   const outLines: string[] = []
   const errLines: string[] = []
-  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_RUN, ...deps.env } })
+  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_SESSION, ...deps.env } })
   return { code, out: outLines.length ? JSON.parse(outLines.join('\n')) : undefined, err: errLines.join('\n') }
 }
 
@@ -47,7 +47,7 @@ test('replies asks GitHub as the account the run was given, and a GitHub that ca
     const failed = await run(dir, ['replies', '--since', '2026-10-09T10:00:00Z'], { gh })
     assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: not logged in' }])
     assert.equal(failed.err, 'the pull requests could not be read: gh: not logged in')
-    assert.equal(asked[0]?.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
+    assert.equal(asked[0]?.env?.['GH_CONFIG_DIR'], IN_A_SESSION.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -67,7 +67,7 @@ test('replies --since lists the new issues an agent answers too, after the calls
     }
     const listed = await run(dir, ['replies', '--since', '2026-10-09T10:00:00Z'], { gh })
     assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', guest: true }]])
-    assert.ok(asked.length > 0 && asked.every(one => one.env?.['GH_CONFIG_DIR'] === IN_A_RUN.GH_CONFIG_DIR), 'as the run’s account, never the person’s gh')
+    assert.ok(asked.length > 0 && asked.every(one => one.env?.['GH_CONFIG_DIR'] === IN_A_SESSION.GH_CONFIG_DIR), 'as the run’s account, never the person’s gh')
     asked.length = 0
     assert.deepEqual((await run(dir, ['replies'], { gh })).out, [])
     assert.ok(!asked.some(one => one.args.some(arg => arg.includes('issues(states: OPEN, first: 20'))))
@@ -99,7 +99,7 @@ test("owed lists what the run owes, and owed done clears one by its address, say
     assert.match(again.err, /no open comment is at https:\/\/github.com\/o\/r\/pull\/1#issuecomment-2; these are: https:\/\/github.com\/o\/r\/pull\/1#discussion_r1/)
     assert.equal((await run(dir, ['owed', 'finished', 'x'], { env })).code, 2)
     const outside = await run(dir, ['owed'])
-    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-session' }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -122,14 +122,14 @@ test("left puts ❤️, as the run's account, on a comment the run leaves with n
     assert.deepEqual([left.code, left.out], [0, { ok: true, open: 1 }])
     assert.deepEqual(asked.map(one => one.args), [leftArgs('IC_2')])
     assert.equal(leftArgs('IC_2').at(-1), 'query=mutation { addReaction(input: { subjectId: "IC_2", content: HEART }) { clientMutationId } }')
-    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
+    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_SESSION.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
     assert.deepEqual((await readOwed(path)).map(line => line.done?.how), [undefined, 'left'])
 
     asked.length = 0
     const again = await run(dir, ['left', ok], { gh, env })
     assert.deepEqual([again.code, again.out], [1, { ok: false, reason: 'not-owed', owed: [old] }])
     const outside = await run(dir, ['left', old], { gh })
-    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-session' }])
     // GitHub refuses the ❤️: the comment stays owed, so the agent tries again.
     const noId = { url: 'https://github.com/o/r/issues/1#issuecomment-3', said: '@rom on #1: 👍', id: 'IC_3', handed: '2026-12-24T15:07:00.000Z' }
     await updateOwed(path, lines => [...lines, noId])
@@ -163,7 +163,7 @@ test("working puts 🚀, as the run's account, on a comment the run owes, by its
     assert.deepEqual([working.code, working.out], [0, { ok: true }])
     assert.deepEqual(asked.map(one => one.args), [workingArgs('IC_2')])
     assert.equal(workingArgs('IC_2').at(-1), 'query=mutation { addReaction(input: { subjectId: "IC_2", content: ROCKET }) { clientMutationId } }')
-    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
+    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_SESSION.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
     assert.equal((await readOwed(path)).filter(line => line.done !== undefined).length, 0, 'still owed: the answer comes later')
 
     asked.length = 0
@@ -172,7 +172,7 @@ test("working puts 🚀, as the run's account, on a comment the run owes, by its
     const noId = await run(dir, ['working', old], { gh, env })
     assert.deepEqual([noId.code, noId.out], [1, { ok: false, reason: 'no-id' }])
     const outside = await run(dir, ['working', call], { gh })
-    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-session' }])
     assert.deepEqual(asked, [])
     assert.equal((await run(dir, ['working'], { gh, env })).code, 2)
     assert.equal((await run(dir, ['owed', 'working', call], { gh, env })).code, 2, 'owed only lists and clears')
@@ -191,10 +191,10 @@ test("a run started for a thread owes, from its start, the call it was started f
     const issue = { id: 'I_23', number: 23, title: 'Mention test', url, author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Something.', createdAt: '2026-12-06T21:00:00Z', comments: { nodes: [{ id: 'IC_1', author: { login: 'rom' }, authorAssociation: 'OWNER', body: '@octo-agent what is the last line of README.md?', createdAt: '2026-12-06T21:11:49Z', url: call }] } }
     const gh: GhRunner = async args => (args[1] === 'graphql' ? JSON.stringify({ data: { repository: { issues: { nodes: [issue] }, pullRequests: { nodes: [] } } } }) : args[1] === '--include' ? 'HTTP/2.0 200 OK\n\n[]' : '[]')
     // The check tells the scheduler to start a run for the thread: the run has no id yet.
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: '2026-12-06T21:10:00Z', agents: () => ['octo-agent'], calledAs: async () => undefined })
-    assert.deepEqual(told.map(one => ('for' in one ? one.for : one.run)), [url])
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'look.json'), since: '2026-12-06T21:10:00Z', agents: () => ['octo-agent'], calledAs: async () => undefined })
+    assert.deepEqual(told.map(one => ('for' in one ? one.for : one.session)), [url])
     // The run starts for it, and takes what waited under the thread's address onto its own list.
-    const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
+    const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as SessionContext
     await replies.sessions.beforeAgent!(ctx)
     assert.equal(ctx.env[OWED_ENV], owedPath(dir, 'r23'))
     assert.deepEqual((await readOwed(owedPath(dir, 'r23'))).map(line => [line.url, line.id, line.done]), [[call, 'IC_1', undefined]], 'with its id on GitHub, for the 🚀')

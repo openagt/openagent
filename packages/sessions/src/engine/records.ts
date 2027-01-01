@@ -1,16 +1,16 @@
 import { isSkillName, installedPicksOf } from '../skills-options.js'
 import { publishedBranch } from '@openagt/git'
 import type { DataWrite } from '@openagt/local-data'
-import { contextPickOf, type AgentDriverOptions, type ContextPick, type RunOptions } from '../run-options.js'
+import { contextPickOf, type AgentDriverOptions, type ContextPick, type SessionOptions } from '../session-options.js'
 import { isProfileId } from '../profiles.js'
 import { MODULE_NAME, type Settings, PROJECTS } from '@openagt/plugins'
 import { teamCallerOf, type TeamCaller } from '@openagt/team'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { isPublish, type Publish } from '../on-git-host.js'
 import type { SessionProject, SessionRepo } from '../folder/branches-options.js'
-import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
+import { deleteSession, writeSession, type RecordDeps } from '../record-store.js'
 import { byOf } from '../by.js'
-import type { AnyDiaryLine, RunCard } from '../record.js'
+import type { AnyDiaryLine, SessionCard } from '../record.js'
 import type { AgentPick } from './given.js'
 
 /**
@@ -110,7 +110,7 @@ function projectsOf(value: unknown): SessionProject[] | undefined {
 }
 
 /** The mark a card carries, or `undefined` for a run this tool did not start. */
-export function runnerMark(card: RunCard): RunnerMark | undefined {
+export function runnerMark(card: SessionCard): RunnerMark | undefined {
   const mark = card.caller?.['runner']
   if (!mark || typeof mark !== 'object') return undefined
   const { host, pid, resumed } = mark as Record<string, unknown>
@@ -124,7 +124,7 @@ export function runnerMark(card: RunCard): RunnerMark | undefined {
  * `caller.earlierPrs`: a run that moved its work to a new branch opened a request for each, and
  * the card's own `pr` is only the last.
  */
-export function earlierPrs(card: RunCard): { number: number; url: string }[] {
+export function earlierPrs(card: SessionCard): { number: number; url: string }[] {
   const prs = card.caller?.['earlierPrs']
   if (!Array.isArray(prs)) return []
   return prs.flatMap(pr => (pr && typeof pr === 'object' && typeof pr.number === 'number' && typeof pr.url === 'string' ? [{ number: pr.number as number, url: pr.url as string }] : []))
@@ -176,16 +176,16 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
 }
 
 /** The card a run starts with. */
-export function markerCard(run: { id: string; startedAt: string; prompt: string; driver: string; model?: string; mark: RunnerMark }): RunCard {
+export function markerCard(session: { id: string; startedAt: string; prompt: string; driver: string; model?: string; mark: RunnerMark }): SessionCard {
   return {
-    id: run.id,
-    startedAt: run.startedAt,
+    id: session.id,
+    startedAt: session.startedAt,
     status: 'running',
-    intent: run.prompt,
-    driver: run.driver,
-    ...(run.model !== undefined ? { model: run.model } : {}),
+    intent: session.prompt,
+    driver: session.driver,
+    ...(session.model !== undefined ? { model: session.model } : {}),
     // `host` as the run's live card has it too: a reader tells this computer's runs from another's by it.
-    caller: { runner: run.mark, host: run.mark.host, ...forReaders(run.mark, agentAsked(run.driver, run.model)) },
+    caller: { runner: session.mark, host: session.mark.host, ...forReaders(session.mark, agentAsked(session.driver, session.model)) },
   }
 }
 
@@ -196,7 +196,7 @@ export function markerCard(run: { id: string; startedAt: string; prompt: string;
  * change, and what it was started for, which a git host's check reads to find the run a thread has,
  * and the repos a session with no project has, which its page shows.
  */
-export function forReaders(mark: Lasting, agent: AgentDriverOptions = {}): Lasting & { options?: RunOptions } {
+export function forReaders(mark: Lasting, agent: AgentDriverOptions = {}): Lasting & { options?: SessionOptions } {
   // The run's options, one slice per module, as the run was asked them: what its box's controls say.
   const options = { ...(Object.keys(agent).length > 0 ? { 'agent-driver': agent } : {}), ...markOptions(mark) }
   return {
@@ -226,7 +226,7 @@ export function agentAsked(driver: string, model?: string, effort?: string): Age
  * where its pull request goes, the account it works as, the repos it has, its profile and the
  * session's picks over it; the profile's own picks are not in them.
  */
-export function markOptions(mark: Lasting): RunOptions {
+export function markOptions(mark: Lasting): SessionOptions {
   const branches = { ...(mark.inFolder ? { worksIn: 'folder' as const } : {}), ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
   // A run the scheduler started for a call on the git host works as the account that call named: github lets it.
   const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}), ...(mark.for !== undefined ? { calledOn: mark.for } : {}) }
@@ -244,7 +244,7 @@ export function markOptions(mark: Lasting): RunOptions {
 }
 
 /** What the reclaim of a run's checkout is told: the commit its branch was made at, when its mark names one. */
-export function startOf(card: RunCard): { baseCommit?: string } {
+export function startOf(card: SessionCard): { baseCommit?: string } {
   const baseCommit = runnerMark(card)?.baseCommit
   return baseCommit !== undefined ? { baseCommit } : {}
 }
@@ -259,18 +259,18 @@ export function projectFolders(settings: Pick<Settings, 'get'>): () => Promise<s
 }
 
 /** Record the run's card before its agent exists. */
-export function writeMarker(repo: string, card: RunCard, deps: RecordDeps = {}): Promise<DataWrite> {
-  return writeRun(repo, card, [], deps)
+export function writeMarker(repo: string, card: SessionCard, deps: RecordDeps = {}): Promise<DataWrite> {
+  return writeSession(repo, card, [], deps)
 }
 
 /** Take a marker back: a scheduler lost a cap to another's marker, so this run never starts. */
-export function withdrawMarker(repo: string, id: string, deps: RecordDeps = {}): ReturnType<typeof deleteRun> {
-  return deleteRun(repo, id, deps)
+export function withdrawMarker(repo: string, id: string, deps: RecordDeps = {}): ReturnType<typeof deleteSession> {
+  return deleteSession(repo, id, deps)
 }
 
 /** Record how a run went: its card and its diary, over the marker. */
-export function recordRun(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
-  return writeRun(repo, card, diary, deps)
+export function recordSession(repo: string, card: SessionCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
+  return writeSession(repo, card, diary, deps)
 }
 
 /**
@@ -279,9 +279,9 @@ export function recordRun(repo: string, card: RunCard, diary: readonly AnyDiaryL
  * after the reclaim rather than reclaiming first, so the record never says `running` with no
  * checkout behind it. Nothing is written when the branch stayed.
  */
-export async function recordBranchGone(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deleted: readonly string[] | undefined, deps: RecordDeps = {}): Promise<DataWrite | undefined> {
+export async function recordBranchGone(repo: string, card: SessionCard, diary: readonly AnyDiaryLine[], deleted: readonly string[] | undefined, deps: RecordDeps = {}): Promise<DataWrite | undefined> {
   if (card.branch === undefined || !deleted?.includes(card.branch)) return undefined
-  const branchless: RunCard = { ...card }
+  const branchless: SessionCard = { ...card }
   delete branchless.branch
-  return recordRun(repo, branchless, diary, deps)
+  return recordSession(repo, branchless, diary, deps)
 }

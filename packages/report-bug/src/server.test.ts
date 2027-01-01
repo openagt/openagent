@@ -38,7 +38,7 @@ interface Created {
  * write to the repository unless `readers` names it. `created` holds each issue asked for, `asked`
  * each time GitHub was asked what an account may do.
  */
-function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help = HELP, readers = [], create = async () => ISSUE }: { logins?: string[]; runs?: string | undefined; mine?: (caller: TeamCaller) => { logins: string[]; runs?: string }; help?: string; readers?: string[]; create?: (made: Created) => Promise<string> } = {}) {
+function serving({ logins = ['suleimansh-agent'], forSessions = logins[0], mine, help = HELP, readers = [], create = async () => ISSUE }: { logins?: string[]; forSessions?: string | undefined; mine?: (caller: TeamCaller) => { logins: string[]; forSessions?: string }; help?: string; readers?: string[]; create?: (made: Created) => Promise<string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'report-bug-server-'))
   const root = join(dir, 'staged')
   mkdirSync(root)
@@ -63,12 +63,12 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
   }
   /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
   const accountsOf = (caller: TeamCaller | undefined): Plugins => {
-    const theirs = caller && mine ? mine(caller) : { logins, runs }
+    const theirs = caller && mine ? mine(caller) : { logins, forSessions }
     return fakePlugins<GitPlugin>({ git: { accounts: {
       hosts: async () => [{ host: 'github.com', logins: theirs.logins }],
       runAs: async (folder, login) => {
         assert.equal(folder, undefined, 'asked in no project')
-        const as = login ?? theirs.runs
+        const as = login ?? theirs.forSessions
         return as !== undefined && theirs.logins.includes(as) ? { ok: true, login: as, env: envOf(as) } : { ok: false, error: 'OpenAgent has no GitHub account' }
       },
     } } })
@@ -120,8 +120,8 @@ test('a report is posted as an issue on openagt/openagent: its title, its body f
 test('a report goes out as the person’s own GitHub account when OpenAgent has it; else as the one runs use, its text opening with who reported it', async () => {
   const settings = memorySettings()
   await settings.set(PERSON_INFO, { name: 'Suleiman Shahbari', login: 'SuleimanSh' })
-  const own = serving({ logins: ['suleimansh-agent', 'suleimansh'], runs: 'suleimansh-agent' })
-  const agents = serving({ logins: ['suleimansh-agent', 'other-agent'], runs: 'other-agent' })
+  const own = serving({ logins: ['suleimansh-agent', 'suleimansh'], forSessions: 'suleimansh-agent' })
+  const agents = serving({ logins: ['suleimansh-agent', 'other-agent'], forSessions: 'other-agent' })
   try {
     assert.deepEqual(await own.server.account(own.host({ settings }), {}), { login: 'suleimansh', version: '0.1.14' })
     const first = (await own.server.begin(own.host(), {})).post
@@ -149,7 +149,7 @@ test('on a computer shared by a team, a person posts as their own sign-in’s ac
   const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
   const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['nitedani'] }
   // What each may use, as the module that keeps the accounts says: theirs, and the shared ones.
-  const mine = (caller: TeamCaller) => ({ nitedani: { logins: ['dani-bot', 'nitedani'], runs: 'dani-bot' }, suleimansh: { logins: ['suleiman-bot'], runs: 'suleiman-bot' } })[caller.login] ?? { logins: [] }
+  const mine = (caller: TeamCaller) => ({ nitedani: { logins: ['dani-bot', 'nitedani'], forSessions: 'dani-bot' }, suleimansh: { logins: ['suleiman-bot'], forSessions: 'suleiman-bot' } })[caller.login] ?? { logins: [] }
   const { server, host, created, done } = serving({ mine })
   try {
     assert.deepEqual(await server.account(host({ caller: DANI }), {}), { login: 'nitedani', version: '0.1.14' })
@@ -166,7 +166,7 @@ test('on a computer shared by a team, a person posts as their own sign-in’s ac
 })
 
 test('with no GitHub account in OpenAgent, nothing is posted, and the page is told where one is added', async () => {
-  const { server, host, root, created, done } = serving({ logins: [], runs: undefined })
+  const { server, host, root, created, done } = serving({ logins: [], forSessions: undefined })
   try {
     assert.deepEqual(await server.account(host(), {}), { version: '0.1.14' })
     const { post } = await server.begin(host(), {})

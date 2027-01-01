@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import type { RunOutcome } from '@openagt/sessions/plugin'
+import type { SessionOutcome } from '@openagt/sessions/plugin'
 
 /**
  * The person's command, run when a run needs them: when it ends waiting on a question, and when it
@@ -16,8 +16,8 @@ import type { RunOutcome } from '@openagt/sessions/plugin'
 export const COMMAND_TIMEOUT_MS = 60_000
 
 /** A run's end, as the news is read from it: how it ended, and its pull request. */
-export interface RunEnd {
-  outcome: RunOutcome
+export interface SessionEnd {
+  outcome: SessionOutcome
   pr?: { url: string }
   /** The pull request the run had when this leg of it started. */
   prBefore?: { url: string }
@@ -31,7 +31,7 @@ export type News = { status: 'waiting'; question: string; pr?: { url: string } }
  * request it did not have when this leg started. A failed or stopped run is left to whoever is
  * looking at the runs.
  */
-export function newsOf({ outcome, pr, prBefore }: RunEnd): News | undefined {
+export function newsOf({ outcome, pr, prBefore }: SessionEnd): News | undefined {
   const newPr = pr && pr.url !== prBefore?.url ? { pr: { url: pr.url } } : {}
   if (outcome.status === 'waiting') return { status: 'waiting', question: outcome.question, ...newPr }
   if (outcome.status === 'done' && newPr.pr) return { status: 'done', pr: newPr.pr }
@@ -66,12 +66,12 @@ export interface Notified {
  * process should not exit while the command posts. Throws why it failed, ran too long or could not
  * start, in words for the run's log.
  */
-export async function runCommandFor(line: string, cwd: string, run: Notified, timeoutMs = COMMAND_TIMEOUT_MS): Promise<void> {
-  const { news } = run
+export async function runCommandFor(line: string, cwd: string, session: Notified, timeoutMs = COMMAND_TIMEOUT_MS): Promise<void> {
+  const { news } = session
   const env = {
     ...process.env,
-    MESSAGE: messageOf(run.project, run.prompt, news),
-    RUN_ID: run.id,
+    MESSAGE: messageOf(session.project, session.prompt, news),
+    SESSION_ID: session.id,
     STATUS: news.status,
     QUESTION: news.status === 'waiting' ? news.question : '',
     PR_URL: news.pr?.url ?? '',

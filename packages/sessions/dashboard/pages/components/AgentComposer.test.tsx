@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 
 // The two writes this component makes: what the person says to the run, and the slot's Stop (#1455).
 const sendMessage = vi.hoisted(() => vi.fn())
@@ -65,7 +65,7 @@ const { ConfirmDialog } = await import('../../../../ui/dashboard/components/ui/c
 
 function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {}) {
   const onContinued = vi.fn()
-  render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} onContinued={onContinued} {...over} />)
+  render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} onContinued={onContinued} {...over} />)
   return { onContinued }
 }
 
@@ -86,7 +86,7 @@ afterEach(() => {
 // The box sits in the chat's column: centered, at the transcript's width.
 describe('AgentComposer column', () => {
   test('the box is centered at the transcript\'s column width', () => {
-    const { container } = render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} />)
+    const { container } = render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
     const box = container.firstElementChild!
     expect(box.className).toContain('mx-auto')
     expect(box.className).toContain('max-w-3xl')
@@ -198,10 +198,10 @@ describe('AgentComposer box', () => {
 describe('AgentComposer slot control (#1455)', () => {
   test('a live session offers Stop in the slot, and pressing it stops this run', async () => {
     sendStop.mockResolvedValue({ ok: true })
-    renderComposer({ agentId: 'run-stopped' })
+    renderComposer({ agentId: 'session-stopped' })
     const stop = screen.getByRole('button', { name: 'Stop agent' })
     fireEvent.click(stop)
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-stopped' }))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-stopped' }))
     // A landed Stop must not be re-fireable while the end event is still in flight: the button
     // waits ("Stopping…") until `live` flips, and takes no second press.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
@@ -215,7 +215,7 @@ describe('AgentComposer slot control (#1455)', () => {
     const clock = vi.spyOn(Date, 'now')
     try {
       clock.mockReturnValue(10_000)
-      renderComposer({ agentId: 'run-double' })
+      renderComposer({ agentId: 'session-double' })
       fireEvent.click(screen.getByRole('button', { name: 'submit' }))
       clock.mockReturnValue(10_200)
       fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
@@ -223,7 +223,7 @@ describe('AgentComposer slot control (#1455)', () => {
       expect(sendStop).not.toHaveBeenCalled()
       clock.mockReturnValue(10_600)
       fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
-      expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-double' })
+      expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-double' })
     } finally {
       clock.mockRestore()
     }
@@ -231,7 +231,7 @@ describe('AgentComposer slot control (#1455)', () => {
 
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
     sendStop.mockResolvedValue({ ok: false, error: 'The session had already ended.' })
-    renderComposer({ agentId: 'run-refused' })
+    renderComposer({ agentId: 'session-refused' })
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'The session had already ended.')
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
@@ -241,7 +241,7 @@ describe('AgentComposer slot control (#1455)', () => {
     sendMessage.mockResolvedValue({ ok: true })
     sendStop.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
-    renderComposer({ agentId: 'run-stopping', onQueued })
+    renderComposer({ agentId: 'session-stopping', onQueued })
     fireEvent.click(screen.getByRole('button', { name: 'submit' }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1))
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -254,7 +254,7 @@ describe('AgentComposer slot control (#1455)', () => {
     // A message continues the SAME agent (#762) — same id — so a latch keyed to the agent id alone
     // re-engaged on the resumed session and froze its Stop as a disabled spinner.
     sendStop.mockResolvedValue({ ok: true })
-    const ui = (live: boolean) => <AgentComposer projectId="p1" agentId="run-continued" live={live} files={[]} />
+    const ui = (live: boolean) => <AgentComposer projectId="p1" agentId="session-continued" live={live} files={[]} />
     const { rerender } = render(ui(true))
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
@@ -277,7 +277,7 @@ describe('AgentComposer slot control (#1455)', () => {
     const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     render(
       <OpenAgentDownContext.Provider value>
-        <AgentComposer projectId="p1" agentId="run-1" live files={[]} />
+        <AgentComposer projectId="p1" agentId="session-1" live files={[]} />
       </OpenAgentDownContext.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Stop agent' }) as HTMLButtonElement).disabled).toBe(true)
@@ -295,7 +295,7 @@ describe('AgentComposer slot control (#1455)', () => {
     // The clock alone is stood in for: a double press is told by it.
     vi.useFakeTimers({ toFake: ['Date'] })
     sendStop.mockResolvedValue({ ok: true })
-    renderComposer({ agentId: 'run-esc' })
+    renderComposer({ agentId: 'session-esc' })
     // A question over the session: the key is its Cancel.
     const question = render(<ConfirmDialog open onOpenChange={() => {}} title="Delete this session?" body="It goes for good." confirmLabel="Delete" />)
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
@@ -326,7 +326,7 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).not.toHaveBeenCalled()
     // A press of its own in the box stops the agent, even when the box takes the key.
     fireEvent.keyDown(box, { key: 'Escape' })
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-esc' }))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-esc' }))
     box.remove()
     sendStop.mockClear()
     cleanup()
@@ -344,7 +344,7 @@ describe('AgentComposer, live (#714)', () => {
       { live: false },
     ]
     for (const state of states) {
-      const { container } = render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} {...state} />)
+      const { container } = render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} {...state} />)
       expect(container.querySelector('p')).toBeNull()
       expect(screen.queryByRole('status')).toBeNull()
       cleanup()
@@ -356,7 +356,7 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     const { onContinued } = renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
     const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
     // The run was live already: nothing was started, so the shell is told nothing.
@@ -368,44 +368,44 @@ describe('AgentComposer, live (#714)', () => {
     const options = { 'agent-driver': { driver: 'claude-code', context: 500_000 } }
     renderComposer({ options })
     // As the Activity panel's Context meter picks it, for the same session.
-    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } }))
+    act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'run-1', text: 'hello', id: expect.any(String) })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'session-1', text: 'hello', id: expect.any(String) })
   })
 
   test('the model and the effort go with a message only once one of them changed: the session goes on with what a message names, and ends a turn for it (#3004)', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const options = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } }
     renderComposer({ options })
-    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 200_000 } }))
+    act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 200_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
-    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
+    act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
   })
 
   test('a model picked with a message queued behind the turn stays in view until the session takes it, so an effort picked meanwhile goes with it, not with the model before; taken back, it is gone (#3004)', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const recorded = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }
     renderComposer({ options: recorded })
-    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high' } }))
+    act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high' } }))
     fireEvent.click(screen.getByText('submit later'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
     const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     // The record says Opus until the turn ends: the box shows the pick, and compares the next one with it.
-    const shown = renderHook(({ options }) => useRecordedOptions('p1', 'run-1', options), { initialProps: { options: recorded as RunOptions } })
+    const shown = renderHook(({ options }) => useRecordedOptions('p1', 'session-1', options), { initialProps: { options: recorded as SessionOptions } })
     await waitFor(() => expect(shown.result.current?.['agent-driver']).toEqual({ driver: 'claude-code', model: 'fable', effort: 'high' }))
     expect(sentOptions({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'low' } }, shown.result.current)).toEqual({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'low' } })
     // Taken back before the turn ended: the session never had it.
-    act(() => dropSentPick('p1', 'run-1', id))
+    act(() => dropSentPick('p1', 'session-1', id))
     await waitFor(() => expect(shown.result.current).toBe(recorded))
     // Sent again and taken: the record says it, at the model's own level, and the box goes by the record again.
-    keepSentPick('p1', 'run-1', id, { 'agent-driver': { driver: 'claude-code', model: 'fable' } }, recorded)
+    keepSentPick('p1', 'session-1', id, { 'agent-driver': { driver: 'claude-code', model: 'fable' } }, recorded)
     await waitFor(() => expect(shown.result.current?.['agent-driver']).toEqual({ driver: 'claude-code', model: 'fable' }))
     const took = { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'medium' } }
     shown.rerender({ options: took })
@@ -419,7 +419,7 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit later'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), later: true }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), later: true }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith(expect.objectContaining({ text: 'hello', later: true })))
   })
 
@@ -453,74 +453,74 @@ describe('AgentComposer, another session picked', () => {
   test('a send going and its refusal are its own session’s, the refusal said there however late it comes back', async () => {
     let answer: (outcome: unknown) => void = () => {}
     sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
-    const page = render(composer('run-1'))
+    const page = render(composer('session-1'))
     fireEvent.click(screen.getByText('submit'))
     expect((screen.getByText('submit') as HTMLButtonElement).disabled).toBe(true)
-    page.rerender(composer('run-2'))
+    page.rerender(composer('session-2'))
     expect((screen.getByText('submit') as HTMLButtonElement).disabled).toBe(false)
     await act(async () => answer({ ok: false, error: 'session A refused it' }))
     expect(screen.queryByRole('alert')).toBeNull()
-    page.rerender(composer('run-1'))
+    page.rerender(composer('session-1'))
     expect(screen.getByRole('alert').textContent).toBe('session A refused it')
   })
 
   test('a Stop that failed is said in its own session, not in the next one picked', async () => {
     sendStop.mockRejectedValueOnce(new Error('session A could not be stopped'))
-    const page = render(composer('run-1'))
+    const page = render(composer('session-1'))
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('session A could not be stopped'))
-    page.rerender(composer('run-2'))
+    page.rerender(composer('session-2'))
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   test('a send refused once another session is shown gives its words back to its own session’s box, after what it holds, and leaves the shown box and its focus alone', async () => {
     let answer: (outcome: unknown) => void = () => {}
     sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
-    const page = render(composer('run-1'))
+    const page = render(composer('session-1'))
     fireEvent.click(screen.getByText('submit'))
-    // Typed in run-1's box while the message went.
-    keepDraft('p1:run-1', 'and one more thing')
-    page.rerender(composer('run-2'))
+    // Typed in session-1's box while the message went.
+    keepDraft('p1:session-1', 'and one more thing')
+    page.rerender(composer('session-2'))
     box.append.mockClear()
     box.restore.mockClear()
     box.focus.mockClear()
     await act(async () => answer({ ok: false, error: 'session A refused it' }))
     expect([box.append.mock.calls, box.restore.mock.calls, box.focus.mock.calls]).toEqual([[], [], []])
-    page.rerender(composer('run-1'))
-    // What run-1's box opens with (Composer's own test).
-    expect(keptDraft('p1:run-1')).toBe('and one more thing\n\nhello')
+    page.rerender(composer('session-1'))
+    // What session-1's box opens with (Composer's own test).
+    expect(keptDraft('p1:session-1')).toBe('and one more thing\n\nhello')
   })
 
   test('a message to an ended run that met OpenAgent restarting goes once it is back, though the page was left meanwhile, and nothing goes back to the box', async () => {
     const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
     sendMessage.mockRejectedValueOnce(new Unreachable()).mockResolvedValue({ ok: true })
     const onContinued = vi.fn()
-    const page = render(<AgentComposer projectId="p1" agentId="run-1" live={false} files={[]} onContinued={onContinued} />)
+    const page = render(<AgentComposer projectId="p1" agentId="session-1" live={false} files={[]} onContinued={onContinued} />)
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
     // Another page opened, a moment after the send.
     page.unmount()
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2), { timeout: 4_000 })
-    expect(sendMessage.mock.calls[1]).toEqual(['p1', { agentId: 'run-1', text: 'hello' }])
+    expect(sendMessage.mock.calls[1]).toEqual(['p1', { agentId: 'session-1', text: 'hello' }])
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
-    expect(keptDraft('p1:run-1')).toBeUndefined()
+    expect(keptDraft('p1:session-1')).toBeUndefined()
   })
 
   test('a page reloaded while its message waits for OpenAgent leaves the message in the draft; one that is going, or went, does not', async () => {
     const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
     let answer: (outcome: unknown) => void = () => {}
     sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
-    render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} />)
+    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
     fireEvent.click(screen.getByText('submit'))
     // On its way, the browser sees it through.
     fireEvent(window, new Event('pagehide'))
-    expect(keptDraft('p1:run-1')).toBeUndefined()
+    expect(keptDraft('p1:session-1')).toBeUndefined()
     await act(async () => answer({ ok: true }))
     sendMessage.mockRejectedValue(new Unreachable())
     fireEvent.click(screen.getByText('submit'))
     await act(async () => {})
     fireEvent(window, new Event('pagehide'))
-    expect(keptDraft('p1:run-1')).toBe('hello')
+    expect(keptDraft('p1:session-1')).toBe('hello')
   })
 
   test('a late successful Stop for A leaves B stoppable', async () => {
@@ -564,7 +564,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit with image'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'and this?', id: expect.any(String), images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'and this?', id: expect.any(String), images: [shot] }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id: expect.any(String), text: 'and this?', later: false, attachments: [shot] }))
     cleanup()
     sendMessage.mockClear()
@@ -572,7 +572,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     renderComposer({ live: false, onSending })
     fireEvent.click(screen.getByText('submit with image'))
     expect(onSending).toHaveBeenCalledWith('and this?', [shot])
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'and this?', images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'and this?', images: [shot] }))
   })
 
   test('a message sent to an ended run is not queued: it continues the run', async () => {
@@ -588,15 +588,15 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     sendMessage.mockResolvedValue({ ok: true })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello' }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello' }))
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
   })
 
   test('a refused resume shows why and moves nowhere', async () => {
-    sendMessage.mockResolvedValue({ ok: false, error: 'the resume hook: no run run-1 in this project' })
+    sendMessage.mockResolvedValue({ ok: false, error: 'the resume hook: no run session-1 in this project' })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no run run-1 in this project'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no run session-1 in this project'))
     expect(onContinued).not.toHaveBeenCalled()
   })
 })
@@ -641,7 +641,7 @@ describe('AgentComposer sending to an ended run', () => {
     fireEvent.click(screen.getByText('submit'))
     // Cleared of what it went with, which is all of it here (AgentComposer.editor.test.tsx: what was picked meanwhile stays).
     await waitFor(() => expect(remove).toHaveBeenCalledWith('src/app.ts'))
-    expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello\n\nContext: src/app.ts', id: expect.any(String) })
+    expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello\n\nContext: src/app.ts', id: expect.any(String) })
   })
 
   test('a refused message keeps the Context picked', async () => {
@@ -655,33 +655,33 @@ describe('AgentComposer sending to an ended run', () => {
 
   test('"Auto" shows the run\'s level; a pick goes with the next message, and shows until the run\'s record says it (his pick)', async () => {
     sendMessage.mockResolvedValue({ ok: true })
-    render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} publish="commit" />)
+    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} publish="commit" />)
     expect(screen.getByText(/Auto: commit/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
     // No pick: no level.
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
     fireEvent.click(screen.getByText('pick Open PR'))
     expect(screen.getByText(/Auto: pr/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
     expect(screen.getByText(/Auto: pr/), 'still shown while the run has not taken it').toBeTruthy()
     // Picked back to what the record says: nothing to send.
     fireEvent.click(screen.getByText('pick Commit'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
   })
 
   test('sent to an ended run, the menu goes back to what the record says: a resume that never records the level must not read as changed', async () => {
     sendMessage.mockResolvedValue({ ok: true })
-    render(<AgentComposer projectId="p1" agentId="run-1" live={false} files={[]} publish="commit" />)
+    render(<AgentComposer projectId="p1" agentId="session-1" live={false} files={[]} publish="commit" />)
     fireEvent.click(screen.getByText('pick Open PR'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', publish: 'pr' }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', publish: 'pr' }))
     await waitFor(() => expect(screen.getByText(/Auto: commit/)).toBeTruthy())
   })
 
   test('a run with no level shows Off', () => {
-    render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} />)
+    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
     expect(screen.getByText(/Auto: nothing/)).toBeTruthy()
   })
 })

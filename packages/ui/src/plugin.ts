@@ -1,7 +1,7 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugins, ProjectRef, RunPlugins, Settings, ProjectCleanup, ProjectRemoval, ProjectsLifecycle, GivenFolder } from '@openagt/plugins'
+import type { Plugins, ProjectRef, SessionPlugins, Settings, ProjectCleanup, ProjectRemoval, ProjectsLifecycle, GivenFolder } from '@openagt/plugins'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -16,7 +16,7 @@ export interface UiPlugin {
     /** What it says needs the person. */
     attention?: AppAttention
     /** What it says of the runs items are about. */
-    runs?: AppRuns
+    sessions?: AppSessions
     /** Where something of it works now. */
     working?: AppWorking
     /** What it watches while a page is open. */
@@ -57,7 +57,7 @@ export interface AppContext {
  * What changed that pages show: the runs of a project, by its id (`SESSIONS_ID` for those with none), or how a
  * pull request stands (opened, merged, closed), which the rows of the runs and a run's own page show.
  */
-export type AppChange = { kind: 'runs'; projectId: string } | { kind: 'prs' }
+export type AppChange = { kind: 'sessions'; projectId: string } | { kind: 'prs' }
 
 /** How the app stops. */
 export interface AppStopping {
@@ -145,9 +145,9 @@ export interface AttentionItem {
    * project's pages, and those about the run to start above the message box that would start it;
    * the `note`s about this computer that are an `update`, on the Settings gear.
    */
-  scope: 'computer' | 'project' | 'run'
+  scope: 'computer' | 'project' | 'session'
   /** The run it is about, for an item about one of the project's runs. */
-  run?: string
+  session?: string
   /**
    * Which of the module's items about the project this is: the same thing said again keeps its
    * id, so it is new only once (a notification of it is not said twice), and a list keys its row
@@ -193,9 +193,9 @@ export interface AttentionArgs {
   project?: ProjectRef
   /**
    * The options picked in a launcher, whole. The app reads of them which plugins the session has; a module reads
-   * its own slice as the package that keeps the sessions types them (`RunOptions` of `@openagt/sessions`).
+   * its own slice as the package that keeps the sessions types them (`SessionOptions` of `@openagt/sessions`).
    */
-  options?: RunPlugins
+  options?: SessionPlugins
   /** The `waiting` items are listed: without it, a module may leave out the ones that take long to read. */
   waiting?: true
 }
@@ -209,7 +209,7 @@ export interface AttentionArgs {
 export type AppAttention = (args: AttentionArgs, app: AppContext) => AttentionItem[] | Promise<AttentionItem[]>
 
 /** What the list of what waits on the person has to know of a run, to list the items about it. */
-export interface AttentionRun {
+export interface AttentionSession {
   /** It works now, so nothing of it waits on the person yet: its items are left out until it stops. */
   working?: true
   /** Whose it is, on a computer shared by a team, where it is not the reader's: said before its items' words ("Rom · Needs merge"). */
@@ -220,9 +220,9 @@ export interface AttentionRun {
 
 /**
  * The project's runs the module knows, by id, or with none the ones with no project: those the list
- * of what waits on the person has something to know of ({@link AttentionRun}). Throws when they cannot be read.
+ * of what waits on the person has something to know of ({@link AttentionSession}). Throws when they cannot be read.
  */
-export type AppRuns = (project: ProjectRef | undefined, app: AppContext) => Promise<ReadonlyMap<string, AttentionRun>>
+export type AppSessions = (project: ProjectRef | undefined, app: AppContext) => Promise<ReadonlyMap<string, AttentionSession>>
 
 /**
  * The projects something of the module works in now, by id (`SESSIONS_ID` for work in none): the dashboard

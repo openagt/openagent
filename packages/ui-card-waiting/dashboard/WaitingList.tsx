@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger, cn, formatRelative, inPlace, needState, useModuleHost, useProjectLabel, waitingKey, type WaitingItem } from '@openagt/ui/module'
-import { RunMark, PR_MARKS } from '@openagt/sessions/parts'
+import { SessionMark, PR_MARKS } from '@openagt/sessions/parts'
 
 /** How many rows show before the list offers the rest. */
 const SHOWN_AT_FIRST = 5
@@ -11,7 +11,7 @@ const PR_OPEN = PR_MARKS.open
 
 /** Where a click on the row takes the person, said on its hover: the session it is about, else the page that fixes it. */
 function hoverOf(item: WaitingItem): string {
-  return item.run === undefined && item.fix !== undefined && 'href' in item.fix ? item.fix.label : 'Open the session'
+  return item.session === undefined && item.fix !== undefined && 'href' in item.fix ? item.fix.label : 'Open the session'
 }
 
 /** The page a row's item opens when it is about no run: a page on the web that fixes it. */
@@ -47,7 +47,7 @@ function useWaitingRows(items: readonly WaitingItem[]) {
     item,
     hint: hoverOf(item),
     since: formatRelative(item.since, ''),
-    href: item.run !== undefined ? host.agentHref(item.projectId, item.run) : pageOf(item),
+    href: item.session !== undefined ? host.agentHref(item.projectId, item.session) : pageOf(item),
   }))
   return {
     rows,
@@ -90,13 +90,13 @@ export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
     <div className="@container -mx-2">
       <ul className="@md:grid @md:grid-cols-[fit-content(40%)_minmax(0,1fr)]">
         {rows.map(({ key, item, hint, since, href }) => {
-          const { projectId, run } = item
+          const { projectId, session } = item
           const row = (
             <>
               {/* The sidebar's waiting hexagon, in the colour of what is needed; the words quiet, as the sidebar's (his ask, 2026-11-26). */}
               <span className="flex min-w-0 items-center gap-2 @md:min-w-28 @md:max-w-56 @max-md:flex-1">
                 <span className="flex size-4 shrink-0 items-center justify-center">
-                  <RunMark status={needState(item)} />
+                  <SessionMark status={needState(item)} />
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{item.words}</span>
               </span>
@@ -138,7 +138,7 @@ export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
             <li key={key} className="@md:col-span-full @md:grid @md:grid-cols-subgrid">
               <Tooltip>
                 <TooltipTrigger
-                  render={<a href={href} {...(run !== undefined ? { onClick: inPlace(() => host.openAgent(projectId, run)) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />}
+                  render={<a href={href} {...(session !== undefined ? { onClick: inPlace(() => host.openAgent(projectId, session)) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />}
                 >
                   {row}
                 </TooltipTrigger>

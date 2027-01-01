@@ -9,12 +9,12 @@ const NOW = Date.parse('2026-10-25T12:00:00.000Z')
 const idAt = (ms: number): string => new Date(ms).toISOString().replace(/:/g, '-').replace('.', '-')
 
 /** One person's runs in memory: each its ask and the skills its agent loaded; each read counted. */
-function records(runs: { at: number; intent?: string; loaded: string[] }[]): RecordsReader & { reads: string[] } {
+function records(sessions: { at: number; intent?: string; loaded: string[] }[]): RecordsReader & { reads: string[] } {
   const files = new Map<string, string>()
-  for (const run of runs) {
-    const id = idAt(run.at)
-    files.set(`agents/ada@x.dev/${id}.json`, JSON.stringify({ id, startedAt: new Date(run.at).toISOString(), status: 'done', ...(run.intent ? { intent: run.intent } : {}) }))
-    files.set(`agents/ada@x.dev/${id}.jsonl`, [{ kind: 'start', prompt: run.intent ?? '' }, ...run.loaded.map(skill => ({ kind: 'action', label: 'Skill', detail: skill, at: new Date(run.at + 1000).toISOString() })), { kind: 'action', label: 'Bash', detail: 'ls' }].map(line => JSON.stringify(line)).join('\n'))
+  for (const session of sessions) {
+    const id = idAt(session.at)
+    files.set(`agents/ada@x.dev/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: 'done', ...(session.intent ? { intent: session.intent } : {}) }))
+    files.set(`agents/ada@x.dev/${id}.jsonl`, [{ kind: 'start', prompt: session.intent ?? '' }, ...session.loaded.map(skill => ({ kind: 'action', label: 'Skill', detail: skill, at: new Date(session.at + 1000).toISOString() })), { kind: 'action', label: 'Bash', detail: 'ls' }].map(line => JSON.stringify(line)).join('\n'))
   }
   const reads: string[] = []
   return {
@@ -32,7 +32,7 @@ test('each skill the agents loaded or a run was started with, the most used firs
   ])
   const used = await skillUseOf(reader, 'agents', NOW - 30 * DAY)
   assert.deepEqual(
-    used.map(use => [use.skill, use.uses, use.runs]),
+    used.map(use => [use.skill, use.uses, use.sessions]),
     [
       ['tickets', 3, 2],
       // A tie: the one used last first; the queue was loaded a second after the run was started with /work-queue.

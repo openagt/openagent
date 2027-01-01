@@ -17,11 +17,11 @@ test("a run's driver has Codex's full access, in the run's environment, with thi
   const agent = codexAgent()
   assert.deepEqual([agent.id, agent.label, agent.accounts?.list, agent.ownQuestionTool], ['codex', 'Codex', 'codex', undefined])
   const accounts: AccountRotation = { first: () => undefined, turn: async () => ({ text: '' }) }
-  const driver = agent.driver({ env: { AGENT_ID: 'run-1' }, personal, accounts })
+  const driver = agent.driver({ env: { AGENT_ID: 'session-1' }, personal, accounts })
   assert.ok(driver instanceof CodexDriver)
   const opts = (driver as unknown as { opts: CodexDriverOptions }).opts
   assert.equal(opts.sandbox, 'danger-full-access', 'the default sandbox would keep the agent from pushing its branch and opening its pull request')
-  assert.equal(opts.env?.['AGENT_ID'], 'run-1')
+  assert.equal(opts.env?.['AGENT_ID'], 'session-1')
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
   assert.equal(driver.namingModel, 'gpt-5.6-luna', 'a run is named on its smallest model')

@@ -18,7 +18,7 @@ test('the agents assigned to an issue are what every plugin on in the project sa
   const plugins = createPlugins(
     [
       { module: defineModule<GithubPlugin>({ name: 'tickets', plugin: { scope: 'project' }, github: { issueAssignedAgents: async ({ project }) => [{ issue, agents: [`run-${project.id}`, 'agent-fix'] }, { issue: 'https://github.com/o/r/issues/8', agents: [] }] } }) },
-      { module: defineModule<GithubPlugin>({ name: 'board', github: { issueAssignedAgents: async () => [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }] } }) },
+      { module: defineModule<GithubPlugin>({ name: 'board', github: { issueAssignedAgents: async () => [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'session-b'] }] } }) },
       {
         module: defineModule<GithubPlugin>({
           name: 'broken',
@@ -32,9 +32,9 @@ test('the agents assigned to an issue are what every plugin on in the project sa
     ],
     { store: memoryStore(), onError: error => errors.push(error) },
   )
-  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }], 'tickets is off in the project: only the module with no switch names its assigned agents')
+  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'session-b'] }], 'tickets is off in the project: only the module with no switch names its assigned agents')
   await plugins.setEnabled('tickets', true, P1)
-  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue, agents: ['run-p1', 'agent-fix', 'run-b'] }], 'an issue nobody works on is left out')
-  assert.deepEqual(await agentsAssigned(plugins, P2), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }])
+  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue, agents: ['session-p1', 'agent-fix', 'session-b'] }], 'an issue nobody works on is left out')
+  assert.deepEqual(await agentsAssigned(plugins, P2), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'session-b'] }])
   assert.deepEqual(messages(errors), Array(3).fill('broken github.issueAssignedAgents: the tracker is down'))
 })

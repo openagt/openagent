@@ -150,7 +150,7 @@ test('a project added after a plugin was switched on for every project has the a
         await mkdir(join(dir, skill))
         await writeFile(join(dir, skill, 'SKILL.md'), `---\nname: ${skill}\nschedule:\n${row}---\nDo the job.\n`)
       }
-      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, skills: { runSkills: () => Object.keys(skills).map(skill => ({ name: skill, dir: join(dir, skill) })) } } }
+      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, skills: { sessionSkills: () => Object.keys(skills).map(skill => ({ name: skill, dir: join(dir, skill) })) } } }
     }
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })

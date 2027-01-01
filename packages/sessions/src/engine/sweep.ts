@@ -6,11 +6,11 @@ import { uptime } from 'node:os'
 import { folderPart } from './folder-part.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import type { PackagePlugins } from '@openagt/plugins'
-import { listRuns, type RecordDeps } from '../record-store.js'
-import type { AnyDiaryLine, RunCard } from '../record.js'
+import { listSessions, type RecordDeps } from '../record-store.js'
+import type { AnyDiaryLine, SessionCard } from '../record.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
-import { lockHolder, runStderrPath, waitingPath } from './run-lock.js'
-import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
+import { lockHolder, sessionStderrPath, waitingPath } from './session-lock.js'
+import { recordBranchGone, recordSession, runnerMark, startOf } from './records.js'
 import { requestMerged } from './git-host.js'
 import { cutOffIn, parkForRestart, queuedIn } from './restart.js'
 import { detachResume } from './runner.js'
@@ -70,7 +70,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const seen = new Set<string>()
   const booted = deps.bootedAt?.getTime() ?? -Infinity
   /** A run that went down with the computer goes on, as a paused one does once OpenAgent is back; one that cannot stays paused, for the next start of OpenAgent's. */
-  const goOn = async (card: RunCard, diary: readonly AnyDiaryLine[]): Promise<void> => {
+  const goOn = async (card: SessionCard, diary: readonly AnyDiaryLine[]): Promise<void> => {
     const { id } = card
     try {
       // Down before its agent took the run's own prompt: the prompt waits, with no turn to go on from (its giver is not on the record, nor its images and files: one with no words is lost).
@@ -83,7 +83,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   }
 
   const sessions = await sessionsHomeOf(repo)
-  const recorded = await listRuns(repo, {}, logs)
+  const recorded = await listSessions(repo, {}, logs)
   const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ agentId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
 
   // Checkouts first: the live card is the truth about a run this computer started.
@@ -92,7 +92,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const mark = card && runnerMark(card)
     if (!card || !mark || mark.host !== deps.host) continue
     seen.add(card.id)
-    if (sessions !== undefined && card.status !== 'running' && recorded.some(run => run.id === card!.id && run.status !== 'running')) continue
+    if (sessions !== undefined && card.status !== 'running' && recorded.some(session => session.id === card!.id && session.status !== 'running')) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
     const wentDown = card.status === 'running' && legBegan(card) < booted
     const died = card.status === 'running' && !wentDown
@@ -101,8 +101,8 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     // A record that already says this end is not written again: a
     // run that waits for its answer is here at every tick, as is one whose checkout holds work.
     const ended = card
-    if (!recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)) {
-      const written = await recordRun(repo, card, diary, logs)
+    if (!recorded.some(session => session.id === ended.id && session.status === ended.status && session.endedAt === ended.endedAt)) {
+      const written = await recordSession(repo, card, diary, logs)
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
       if (written.ok && wentDown) await goOn(card, diary)
       // A message sent since its process died waits: no run could take it while its record said it worked.
@@ -121,7 +121,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     // One that worked in the project's folder has no checkout to judge, and what it did there is the person's: its own
     // folder, with its record saved by now, goes once it has had no message for a while.
     if (await isInFolder(repo, entry.agentId)) {
-      const saved = recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)
+      const saved = recorded.some(session => session.id === ended.id && session.status === ended.status && session.endedAt === ended.endedAt)
       if (saved && !endedLately(card, now()) && (await dropInFolder(repo, entry.agentId, 'unused'))) result.reclaimed.push(card.id)
       else result.kept.push({ id: card.id, reason: 'next-message' })
       continue
@@ -151,12 +151,12 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
     if (await checkoutExists(sessions !== undefined ? sessionFolder(sessions, card.id) : worktreePath(repo, card.id))) continue // a checkout with no live card yet: the run is opening it
     // `failed` with the last of the stderr its spawn left, else `stopped`: gone, saying nothing.
-    const stderr = (await readFile(runStderrPath(repo, card.id), 'utf8').catch(() => '')).trim()
+    const stderr = (await readFile(sessionStderrPath(repo, card.id), 'utf8').catch(() => '')).trim()
     const status = stderr ? 'failed' : 'stopped'
     const detail = stderr ? `the session's process ended unexpectedly before the session started: ${stderr.split('\n').slice(-5).join('\n')}` : "the session's process ended before the session had a folder"
     const at = now().toISOString()
-    const ended: RunCard = { ...card, status, endedAt: at }
-    const written = await recordRun(repo, ended, [{ kind: 'ended', status, detail, at }], logs)
+    const ended: SessionCard = { ...card, status, endedAt: at }
+    const written = await recordSession(repo, ended, [{ kind: 'ended', status, detail, at }], logs)
     if (written.ok) result.recorded.push({ id: card.id, status })
   }
   return result
@@ -169,7 +169,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
 export const EMPTY_KEPT_MS = 7 * 24 * 60 * 60_000
 
 /** Whether a run's last turn ended less than {@link EMPTY_KEPT_MS} ago; a card that says no end is taken as ended now. */
-function endedLately(card: RunCard, now: Date): boolean {
+function endedLately(card: SessionCard, now: Date): boolean {
   const ended = card.endedAt === undefined ? NaN : Date.parse(card.endedAt)
   return Number.isNaN(ended) || now.getTime() - ended < EMPTY_KEPT_MS
 }
@@ -195,7 +195,7 @@ export function computerBooted(): Date {
 }
 
 /** When the run's leg began: its turn's start, else its own; never, for a card that says neither. */
-function legBegan(card: RunCard): number {
+function legBegan(card: SessionCard): number {
   const began = Date.parse(card.turnStartedAt ?? card.startedAt)
   return Number.isNaN(began) ? Infinity : began
 }

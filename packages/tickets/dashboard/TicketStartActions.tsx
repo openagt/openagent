@@ -3,7 +3,7 @@ import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
 import { Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
 import { useAddToQueue } from './queue/AddToQueue.js'
 import { StartAgentButton, type StartMenuItem } from './StartAgentButton.js'
-import { planLink, planTicketPrompt, ticketLink, ticketRunName, workOnTicketPrompt } from '../src/module.js'
+import { planLink, planTicketPrompt, ticketLink, ticketSessionName, workOnTicketPrompt } from '../src/module.js'
 
 /**
  * A ticket's next step, now or later, wherever the ticket is shown: with no plan yet, its plan is
@@ -123,10 +123,10 @@ export function TicketStartActions({
 
 /**
  * Starting the work on a planned ticket: its ask, what is said when no agent could be started, and
- * the run's name, the ticket's title ({@link ticketRunName}). Its Start press's, and a board's drop into Claimed.
+ * the run's name, the ticket's title ({@link ticketSessionName}). Its Start press's, and a board's drop into Claimed.
  */
 export function workStart(ticket: { file: string; title: string }): { prompt: string; failure: string; title: string } {
-  return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketRunName(ticket.title) }
+  return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketSessionName(ticket.title) }
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */

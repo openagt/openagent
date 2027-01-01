@@ -18,7 +18,7 @@ import {
 } from '@openagt/ui/module'
 import { PreferredEditorItems, SESSIONS_ID, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/in-dashboard/log/facts.js'
-import { usePin } from './pinned-runs.js'
+import { usePin } from './pinned-sessions.js'
 import { RenameSession } from './RenameSession.js'
 import { describeCodingAgentSessionLink } from './coding-agent-session-link.js'
 import { projectSessions } from './server.js'

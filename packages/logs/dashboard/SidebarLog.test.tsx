@@ -12,18 +12,18 @@ vi.mock('../../ui/dashboard/rpc/person.js', async original => ({ ...(await origi
 // The person's preferences: the order of the list, what a row shows, the pins.
 const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const updatePreferences = vi.hoisted(() => vi.fn())
-const pinRun = vi.hoisted(() => vi.fn())
-vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await original<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences, pinRun }))
+const pinSession = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await original<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences, pinSession }))
 // The coding agents as each says itself: its name and its mark; and whether this computer names its runs.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
-const namesRuns = vi.hoisted(() => ({ current: true }))
+const namesSessions = vi.hoisted(() => ({ current: true }))
 const removeSession = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
 vi.mock('../../sessions/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession, session: async () => null, log, menuFacts }, sessionsServer: {
   agents: async () => [
     { id: 'claude-code', label: 'Claude Code', logo: LOGO, models: { models: [{ id: 'opus', name: 'Opus 5.5' }] } },
     { id: 'codex', label: 'Codex', logo: LOGO, models: { models: [] } },
   ],
-  naming: async () => namesRuns.current,
+  naming: async () => namesSessions.current,
 } }))
 
 const { ModuleHostContext, ScrollArea, forgetRemembered } = await import('@openagt/ui/module')
@@ -54,7 +54,7 @@ afterEach(() => {
   forgetRemembered()
   localStorage.clear()
   list.asked.mockClear()
-  namesRuns.current = true
+  namesSessions.current = true
   preferences.current = {}
   updatePreferences.mockReset()
 })
@@ -105,7 +105,7 @@ function agent(over: Partial<SessionRow> = {}): SessionRow {
   const startedAt = over.startedAt ?? '2026-07-19T16:05:44.756Z'
   return {
     status: 'running',
-    id: 'run-1',
+    id: 'session-1',
     startedAt,
     promptedAt: startedAt,
     updatedAt: '2026-07-19T16:06:21.000Z',
@@ -116,8 +116,8 @@ function agent(over: Partial<SessionRow> = {}): SessionRow {
 }
 
 /** What waits on the person for runs of p1. */
-const waitingOn = (...items: (Pick<WaitingItem, 'words' | 'detail' | 'mark'> & { run: string })[]): WaitingItem[] =>
-  items.map(({ run, ...said }) => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'some', scope: 'run' as const, id: `${said.mark}:${run}`, title: run, run, ...said }) as WaitingItem)
+const waitingOn = (...items: (Pick<WaitingItem, 'words' | 'detail' | 'mark'> & { session: string })[]): WaitingItem[] =>
+  items.map(({ session, ...said }) => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'some', scope: 'session' as const, id: `${said.mark}:${session}`, title: session, session, ...said }) as WaitingItem)
 
 /** The names of a part's rows, in order. */
 const namesIn = (part: string) => [...document.querySelectorAll(`[data-rail-part="${part}"] ul a`)].map(row => row.getAttribute('aria-label')!.split(' · ')[0])
@@ -130,7 +130,7 @@ describe('what waits on the person', () => {
       agent({ id: 'fix', title: 'Fix the cart', status: 'done', startedAt: '2026-07-19T16:01:00.000Z' }),
     ]
     preferences.current = { recentsGroup: 'none' }
-    render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId="colour" waiting={waitingOn({ run: 'colour', words: 'Needs answer', detail: 'Blue or green?', mark: 'question' }, { run: 'fix', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
+    render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId="colour" waiting={waitingOn({ session: 'colour', words: 'Needs answer', detail: 'Blue or green?', mark: 'question' }, { session: 'fix', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
     expect(namesIn('log')).toEqual(['Make the cart', 'Pick a colour', 'Fix the cart'])
     expect(screen.queryByText('Waiting on human')).toBeNull()
     const mark = (words: string) => screen.getByLabelText(words).closest('[aria-label]')!
@@ -145,13 +145,13 @@ describe('what waits on the person', () => {
   test('cut by state, what waits on the person stands first, under "Waiting": a question, and the pull request to merge of a done session (#3159)', () => {
     const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' }), agent({ id: 'd', title: 'To merge', status: 'done' })]
     preferences.current = { recentsGroup: 'state' }
-    render(<List projectId="p1" scope="p1" agents={agents} waiting={waitingOn({ run: 'd', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
+    render(<List projectId="p1" scope="p1" agents={agents} waiting={waitingOn({ session: 'd', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
     expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Waiting', 'Working', 'Done'])
     expect(namesIn('log')).toEqual(['To merge', 'Asks', 'Works', 'Ended'])
   })
 
   test('pointed at, it says what it needs and what that is about', async () => {
-    render(<List projectId="p1" scope="p1" agents={[agent({ title: 'Pick a colour', status: 'waiting', startedAt: new Date().toISOString() })]} waiting={waitingOn({ run: 'run-1', words: 'Needs answer', detail: 'Blue or green?', mark: 'question' })} />)
+    render(<List projectId="p1" scope="p1" agents={[agent({ title: 'Pick a colour', status: 'waiting', startedAt: new Date().toISOString() })]} waiting={waitingOn({ session: 'session-1', words: 'Needs answer', detail: 'Blue or green?', mark: 'question' })} />)
     const tip = await hoverTooltip(screen.getByRole('link', { name: /^Pick a colour/ }))
     expect(tip.querySelector('[data-card="state"]')!.textContent).toBe('Needs answer · just now')
     expect(tip.querySelector('[data-card="need"]')!.textContent).toBe('Blue or green?')
@@ -251,16 +251,16 @@ describe('a row', () => {
     const onOpen = vi.fn()
     render(<List projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} onOpen={onOpen} />)
     const row = screen.getByRole('link', { name: /Welcome/ })
-    expect(row.getAttribute('href')).toBe('/p1/run-1')
+    expect(row.getAttribute('href')).toBe('/p1/session-1')
     expect(fireEvent.click(row, { ctrlKey: true })).toBe(true)
     expect(onOpen).not.toHaveBeenCalled()
     expect(fireEvent.click(row)).toBe(false)
-    expect(onOpen.mock.calls).toEqual([['p1', 'run-1']])
+    expect(onOpen.mock.calls).toEqual([['p1', 'session-1']])
   })
 })
 
 describe('the row of a session just started', () => {
-  const started = { projectId: 'p1', agentId: 'run-2', intent: 'add dark mode', projectName: 'alpha', open: true }
+  const started = { projectId: 'p1', agentId: 'session-2', intent: 'add dark mode', projectName: 'alpha', open: true }
   const standIn = () => document.querySelector<HTMLElement>('[data-stand-in]')!
 
   test('reads as the run’s own row will: working, the project and "just now" where every project shows, the name on its way, not dimmed, marked as the page it opened', () => {
@@ -281,7 +281,7 @@ describe('the row of a session just started', () => {
   })
 
   test('with naming turned off it prints the prompt: no name is coming to replace it', async () => {
-    namesRuns.current = false
+    namesSessions.current = false
     render(<List projectId="p1" scope="p1" starting={started} />)
     await waitFor(() => expect(standIn().querySelector('.rail-title')!.textContent).toBe('add dark mode'))
     expect(standIn().querySelector('.rail-title .animate-pulse')).toBeNull()
@@ -293,7 +293,7 @@ describe('the row of a session just started', () => {
     render(<List projectId="p1" scope="p1" agents={[agent({ id: 'a', status: 'done', person: 'ada@x.dev' })]} starting={started} onOpen={onOpen} />)
     expect(standIn().querySelector('[aria-hidden="true"][class*="size-5"].rounded-full')).toBeTruthy()
     fireEvent.click(standIn())
-    expect(onOpen).toHaveBeenCalledWith('p1', 'run-2')
+    expect(onOpen).toHaveBeenCalledWith('p1', 'session-2')
   })
 })
 
@@ -301,7 +301,7 @@ describe('the marks of a row', () => {
   test('the marks of a row stand in one order: where it runs, its pull requests and the work it left, its age, then who and which agent', async () => {
     preferences.current = { recentsAgent: true }
     const main = agent({ id: 'main', status: 'done', elsewhere: 'rom-mac', driver: 'codex', prs: [{ number: 3, url: 'u', state: 'open' }] })
-    render(<List projectId="p1" scope="p1" agents={[main]} waiting={waitingOn({ run: 'main', words: 'Needs push', detail: '1 commit', mark: 'branch' })} selectedAgentId={null} />)
+    render(<List projectId="p1" scope="p1" agents={[main]} waiting={waitingOn({ session: 'main', words: 'Needs push', detail: '1 commit', mark: 'branch' })} selectedAgentId={null} />)
     const row = (await screen.findByLabelText('Started on rom-mac')).closest('a')!
     expect([...row.querySelectorAll('[aria-label]')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Needs push', 'Started on rom-mac', 'PR #3 open', 'Needs push · 1 commit', 'Codex'])
     // Where it runs, the request and the work stand in one box with the age, set to its right, 4 from the age's word.
@@ -324,9 +324,9 @@ describe('the marks of a row', () => {
   test('work that never left the computer is the mark of what waits on its run, in gray, where a pull request would be: a branch for commits, a file for files left uncommitted', async () => {
     const agents = [agent({ id: 'waits', status: 'done', driver: 'claude-code' }), agent({ id: 'one', status: 'done' }), agent({ id: 'left', status: 'done' }), agent({ id: 'none', status: 'done' })]
     const waiting = waitingOn(
-      { run: 'waits', words: 'Needs push', detail: '2 commits', mark: 'branch' },
-      { run: 'one', words: 'Needs push', detail: '1 commit', mark: 'branch' },
-      { run: 'left', words: 'Needs commit', detail: '1 file', mark: 'changes' },
+      { session: 'waits', words: 'Needs push', detail: '2 commits', mark: 'branch' },
+      { session: 'one', words: 'Needs push', detail: '1 commit', mark: 'branch' },
+      { session: 'left', words: 'Needs commit', detail: '1 file', mark: 'changes' },
     )
     render(<List projectId="p1" scope="p1" agents={agents} waiting={waiting} selectedAgentId={null} />)
     const glyph = screen.getByLabelText('Needs push · 2 commits').querySelector('svg')!.getAttribute('class')
@@ -526,7 +526,7 @@ describe('a row pointed at', () => {
   test('pointed at, a row says all of it beside itself: its whole name and how it stands, a chip per thing known of where it is, and at the foot who started it and what ran it', async () => {
     const long = 'refactor the queue promotion sweep so drains claim tickets through lock files'
     const recentAgents = [{ projectId: 'p1', projectName: 'shop', agent: agent({ status: 'done', intent: long, driver: 'codex', model: 'gpt-5', effort: 'xhigh', base: 'next', person: 'ada@x.dev', prs: [{ number: 5, url: 'https://x/pull/5', state: 'open' }] }) }]
-    render(<List recentAgents={recentAgents} waiting={waitingOn({ run: 'run-1', words: 'Needs push', detail: '2 commits', mark: 'branch' })} selectedAgentId={null} />)
+    render(<List recentAgents={recentAgents} waiting={waitingOn({ session: 'session-1', words: 'Needs push', detail: '2 commits', mark: 'branch' })} selectedAgentId={null} />)
     const tip = await hoverTooltip(screen.getByRole('link', { name: new RegExp(`^${long}`) }))
     expect(tip.querySelector('[data-card="name"]')!.textContent).toBe(long)
     expect(tip.querySelector('[data-card="state"]')!.textContent).toMatch(/^Needs push · /)
@@ -598,13 +598,13 @@ describe('a log read ahead', () => {
     expect(log).not.toHaveBeenCalled()
     fireEvent.pointerEnter(row)
     fireEvent.pointerEnter(row)
-    expect(log.mock.calls).toEqual([['p1', { agentId: 'run-1' }]])
+    expect(log.mock.calls).toEqual([['p1', { agentId: 'session-1' }]])
   })
 
   test('the keyboard reaching the row reads it too', () => {
     render(<List projectId="p1" scope="p1" agents={[agent({ status: 'failed' })]} selectedAgentId={null} />)
     fireEvent.focus(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
-    expect(log.mock.calls).toEqual([['p1', { agentId: 'run-1' }]])
+    expect(log.mock.calls).toEqual([['p1', { agentId: 'session-1' }]])
   })
 
   test('a working agent\'s row reads nothing: its page shows the live feed, not a saved log', () => {
@@ -617,7 +617,7 @@ describe('a log read ahead', () => {
     const recent = { projectId: 'p2', projectName: 'other', agent: agent({ status: 'done' }) }
     render(<List recentAgents={[recent]} selectedAgentId={null} />)
     fireEvent.pointerEnter(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
-    expect(log.mock.calls).toEqual([['p2', { agentId: 'run-1' }]])
+    expect(log.mock.calls).toEqual([['p2', { agentId: 'session-1' }]])
   })
 })
 
@@ -756,40 +756,40 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     // `false`: the browser's own menu is held back.
     expect(fireEvent.contextMenu(screen.getByRole('link', { name: /^Login/ }), { clientX: 20, clientY: 30 })).toBe(false)
     fireEvent.click(await screen.findByText('Pin'))
-    expect(pinRun).toHaveBeenCalledWith('b', true)
+    expect(pinSession).toHaveBeenCalledWith('b', true)
   })
 
   test('the pinned ones stand under "Pinned", over the Log and not in it, in the order they were pinned; one that is gone is not listed', () => {
     render(rail())
     expect(document.querySelector('[data-rail-part="pinned"]')).toBeNull()
     cleanup()
-    preferences.current = { pinnedRuns: ['b', 'gone'] }
+    preferences.current = { pinnedSessions: ['b', 'gone'] }
     render(rail())
     expect([namesIn('pinned'), namesIn('log')]).toEqual([['Login'], ['Cart']])
     expect(document.querySelector('[data-rail-part="pinned"]')!.nextElementSibling!.getAttribute('data-rail-part')).toBe('log')
     cleanup()
-    preferences.current = { pinnedRuns: ['b', 'a'] }
+    preferences.current = { pinnedSessions: ['b', 'a'] }
     render(rail())
     expect([namesIn('pinned'), namesIn('log')]).toEqual([['Login', 'Cart'], []])
   })
 
   test('a pinned one that waits on the person stays under "Pinned", its mark saying what it needs', () => {
-    preferences.current = { pinnedRuns: ['a', 'b'] }
-    render(rail({ waiting: waitingOn({ run: 'b', words: 'Needs answer', detail: 'Which one?', mark: 'question' }) }))
+    preferences.current = { pinnedSessions: ['a', 'b'] }
+    render(rail({ waiting: waitingOn({ session: 'b', words: 'Needs answer', detail: 'Which one?', mark: 'question' }) }))
     expect([namesIn('pinned'), namesIn('log')]).toEqual([['Cart', 'Login'], []])
     expect(screen.getByRole('link', { name: /^Login · Needs answer/ })).toBeTruthy()
     expect(screen.getByText('No other sessions.')).toBeTruthy()
   })
 
   test('cut by project, a pinned session listed under two projects is pinned once', () => {
-    preferences.current = { pinnedRuns: ['a'], recentsGroup: 'project' }
+    preferences.current = { pinnedSessions: ['a'], recentsGroup: 'project' }
     const both = { ...cart, under: [{ id: 'p1', name: 'shop' }, { id: 'p2', name: 'blog' }] }
     render(rail({ scope: null, recentAgents: [{ projectId: 'session', projectName: '', agent: both }] }))
     expect([namesIn('pinned'), namesIn('log')]).toEqual([['Cart'], []])
   })
 
   test('deleted from its row, once confirmed, the shell is told which', async () => {
-    preferences.current = { pinnedRuns: ['a', 'b'] }
+    preferences.current = { pinnedSessions: ['a', 'b'] }
     const onDeleted = vi.fn()
     render(rail({ onDeleted }))
     fireEvent.click(dots('Login'))
@@ -843,7 +843,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
 })
 
 test("scrolled past the pinned ones, the Log's label is held in place of theirs, and fades the rows under it", () => {
-  preferences.current = { pinnedRuns: ['a'] }
+  preferences.current = { pinnedSessions: ['a'] }
   render(<List projectId="p1" scope="p1" agents={[agent({ id: 'a', status: 'done' }), agent({ id: 'b', status: 'done' })]} />)
   const viewport = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!
   const part = (name: string) => document.querySelector<HTMLElement>(`[data-rail-part="${name}"]`)!
@@ -888,7 +888,7 @@ describe('the Log a page at a time (#2980)', () => {
   afterEach(() => vi.unstubAllGlobals())
   const scrollToEnd = () => act(() => watching.filter(one => !one.gone).at(-1)!.seen([{ isIntersecting: true }]))
   /** `count` runs, the newest first: `Run 0`, `Run 1`, … */
-  const runs = (count: number, over: (at: number) => Partial<SessionRow> = () => ({})) =>
+  const sessions = (count: number, over: (at: number) => Partial<SessionRow> = () => ({})) =>
     Array.from({ length: count }, (_, at) => agent({ id: `r${at}`, status: 'done', title: `Run ${at}`, startedAt: new Date(Date.UTC(2026, 6, 19) - at * 60_000).toISOString(), ...over(at) }))
   const names = () => [...document.querySelectorAll('[data-rail-part="log"] ul a')].map(row => row.getAttribute('aria-label')!.split(' · ')[0])
   const first = (count: number) => Array.from({ length: count }, (_, at) => `Run ${at}`)
@@ -897,7 +897,7 @@ describe('the Log a page at a time (#2980)', () => {
   )
 
   test('it shows its last 25 runs, and 25 more each time its end comes into view, until all are there', () => {
-    render(rail({ agents: runs(60) }))
+    render(rail({ agents: sessions(60) }))
     expect(names()).toEqual(first(25))
     expect(watching.at(-1)!.root).toBe(document.querySelector('[data-rail-part="log"]')!.closest('[data-slot="scroll-area-viewport"]'))
     scrollToEnd()
@@ -910,12 +910,12 @@ describe('the Log a page at a time (#2980)', () => {
 
   test('cut into groups, the 25 are counted across them in the order shown', () => {
     preferences.current = { recentsGroup: 'state' }
-    render(rail({ agents: runs(60, at => (at >= 40 ? { status: 'running' } : {})) }))
+    render(rail({ agents: sessions(60, at => (at >= 40 ? { status: 'running' } : {})) }))
     expect(names()).toEqual([...first(60).slice(40), ...first(5)])
   })
 
   test('the open run past them is reached, in its place, and what the list grew to stays once another is opened', () => {
-    const agents = runs(100)
+    const agents = sessions(100)
     const { rerender } = render(rail({ agents, selectedAgentId: 'r40' }))
     expect(names()).toEqual(first(50))
     expect(screen.getByRole('link', { name: /^Run 40 / }).getAttribute('aria-current')).toBe('page')
@@ -924,14 +924,14 @@ describe('the Log a page at a time (#2980)', () => {
   })
 
   test('another project starts from its last 25 again', () => {
-    const { rerender } = render(rail({ agents: runs(60) }))
+    const { rerender } = render(rail({ agents: sessions(60) }))
     scrollToEnd()
-    rerender(rail({ agents: runs(60), projectId: 'p2', scope: 'p2' }))
+    rerender(rail({ agents: sessions(60), projectId: 'p2', scope: 'p2' }))
     expect(names()).toEqual(first(25))
   })
 
   test('a page more than is shown is read, so that the next ones are there', () => {
-    const pooled = (count: number) => runs(count).map(one => ({ projectId: 'p1', projectName: 'shop', agent: one }))
+    const pooled = (count: number) => sessions(count).map(one => ({ projectId: 'p1', projectName: 'shop', agent: one }))
     const { rerender } = render(<List recentAgents={pooled(50)} />)
     expect(new Set(list.asked.mock.calls.flat())).toEqual(new Set([50]))
     scrollToEnd()
@@ -942,7 +942,7 @@ describe('the Log a page at a time (#2980)', () => {
     scrollToEnd()
     expect(names()).toEqual(first(75))
     // One project picked: every project's list starts over for the next time.
-    rerender(<List projectId="p1" scope="p1" agents={runs(75)} />)
+    rerender(<List projectId="p1" scope="p1" agents={sessions(75)} />)
     expect(list.asked).toHaveBeenLastCalledWith(50)
   })
 })

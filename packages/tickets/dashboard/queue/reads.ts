@@ -1,5 +1,5 @@
 import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
-import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
+import { isUnreachable, pathsIn, rpcClient, sessionsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
 
 /** One project's open entries as read, or why they could not be, and its agents at work. */
 export interface ProjectRead {
@@ -45,7 +45,7 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
     [key],
     // One read for the tile and the card, kept for the next visit: the page opens with the last count.
     { remember: `queue:queue:${key}`, stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   const names = useFileNames(
     reads.map(read => ({ projectId: read.project.id, paths: read.entries.flatMap(pathsIn) })),

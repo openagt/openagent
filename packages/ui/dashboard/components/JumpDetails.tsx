@@ -41,12 +41,12 @@ const NEWEST = 4
 
 /** What waits on the person for the session a result opens. */
 export const waitsOn = ({ projectId, opens }: UiJumpResult, waiting: readonly Waiting[]): Waiting | undefined =>
-  'session' in opens ? waiting.find(item => item.projectId === projectId && item.run === opens.session) : undefined
+  'session' in opens ? waiting.find(item => item.projectId === projectId && item.session === opens.session) : undefined
 
 /** The marks of work still going, or stopped on a question: what it has yet to commit, push or merge is not said over them. */
 const GOING: ReadonlySet<UiWorkState> = new Set<UiWorkState>(['working', 'waiting', 'idle'])
 
-/** How a result stands, given what waits on the person for it: in that item's words, by the rule every list of sessions follows (`runState`). */
+/** How a result stands, given what waits on the person for it: in that item's words, by the rule every list of sessions follows (`sessionState`). */
 export function jumpState(state: UiJumpState | undefined, waits: Waiting | undefined): UiJumpState | undefined {
   if (!waits) return state
   const mark = needState(waits)

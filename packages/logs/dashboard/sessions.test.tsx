@@ -73,8 +73,8 @@ test('as many as asked for, with how many are in; asked for more, what was read 
 })
 
 test('the pinned ones, the one that waits on the person and the one on the page are asked for however old', async () => {
-  preferences.current = { pinnedRuns: ['d'] }
-  waiting = [{ kind: 'waiting', scope: 'run', run: 'c', projectId: 'p1' } as WaitingItem]
+  preferences.current = { pinnedSessions: ['d'] }
+  waiting = [{ kind: 'waiting', scope: 'session', session: 'c', projectId: 'p1' } as WaitingItem]
   has = ['a', 'b', 'x', 'y', 'c', 'd', 'e'].map(id => listed(id))
   at = { ...at, open: { projectId: 'p1', agentId: 'e' } }
   const list = useList()

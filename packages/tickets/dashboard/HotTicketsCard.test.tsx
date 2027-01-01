@@ -82,15 +82,15 @@ describe('HotTicketsCard', () => {
 
   test('a row opens the ticket\'s page; a claim held by one of the project\'s runs opens that run', async () => {
     render(
-      { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'run-1' })] }, p2: { list: [] } },
-      { p1: [{ id: 'run-1', name: 'login-page', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'session-1' })] }, p2: { list: [] } },
+      { p1: [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     fireEvent.click(await screen.findByText('held'))
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['held.md'], 'p1')
     expect(screen.getByRole('link', { name: 'held' }).getAttribute('href')).toBe('/p1/tickets/held.md')
     // The run at work opens from the mark that says so.
     fireEvent.click(screen.getByRole('link', { name: 'Its session is working, claimed by login-page: open the session' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-1')
+    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-1')
   })
 
   test('a claim is told apart by its run: one at work, or waiting on an answer, is being worked on; one whose run stopped holds the ticket for nobody', async () => {
@@ -98,18 +98,18 @@ describe('HotTicketsCard', () => {
       {
         p1: {
           list: [
-            ticket('busy.md', { locked: true, lockedBy: 'run-1' }),
-            ticket('asking.md', { locked: true, lockedBy: 'run-2' }),
-            ticket('left.md', { locked: true, lockedBy: 'run-3' }),
+            ticket('busy.md', { locked: true, lockedBy: 'session-1' }),
+            ticket('asking.md', { locked: true, lockedBy: 'session-2' }),
+            ticket('left.md', { locked: true, lockedBy: 'session-3' }),
           ],
         },
         p2: { list: [] },
       },
       {
         p1: [
-          { id: 'run-1', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' },
-          { id: 'run-2', status: 'waiting', startedAt: '2026-08-01T00:00:00.000Z' },
-          { id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-1', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-2', status: 'waiting', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' },
         ],
       },
     )
@@ -118,20 +118,20 @@ describe('HotTicketsCard', () => {
     expect(working).toContain('busy')
     expect(working).toContain('asking')
     expect(screen.getByRole('region', { name: 'Claimed, session stopped' }).textContent).toContain('left')
-    expect(screen.getByLabelText('Its session waits on your answer, claimed by run-2: open the session')).toBeTruthy()
+    expect(screen.getByLabelText('Its session waits on your answer, claimed by session-2: open the session')).toBeTruthy()
     // The claims held for nobody come first: they are the ones a person has to act on.
     expect(within(screen.getByRole('region', { name: 'Hot tickets' })).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Claimed, session stopped')
   })
 
   test('a claim whose run stopped is gone on with in its run, or let go: the claim is lifted, whoever holds it, and the card reads again; it is not offered to the queue meanwhile', async () => {
     render(
-      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })], 'release left.md --force': { ok: true } }, p2: { list: [] } },
-      { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'session-3' })], 'release left.md --force': { ok: true } }, p2: { list: [] } },
+      { p1: [{ id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     await screen.findByText('left')
     expect(screen.queryByRole('button', { name: 'Add to queue' })).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'Continue' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-3')
+    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-3')
     const reads = host.call.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', 'left.md', '--force'], 'tickets'))
@@ -140,8 +140,8 @@ describe('HotTicketsCard', () => {
 
   test('a release that is refused says why on a line of its own, under the title and the presses', async () => {
     render(
-      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })] }, p2: { list: [] } },
-      { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'session-3' })] }, p2: { list: [] } },
+      { p1: [{ id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     await screen.findByText('left')
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))

@@ -5,15 +5,15 @@ import type { GitPlugin } from '@openagt/git/plugin'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import type { GitBranchesOptions } from '@openagt/sessions/folder'
-import type { ReleasedFolder, RunContext, SessionPlugin } from '@openagt/sessions/plugin'
-import { fakeRun } from '@openagt/sessions/testing'
-import { EMPTY_KEPT_MS, makePlace as makePlaceOf, reclaimCheckout, sweep, testRun as testRunWithout } from '@openagt/sessions/testing/run'
+import type { ReleasedFolder, SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
+import { fakeSession } from '@openagt/sessions/testing'
+import { EMPTY_KEPT_MS, makePlace as makePlaceOf, reclaimCheckout, sweep, testSession as testSessionWithout } from '@openagt/sessions/testing/session'
 import { inSession } from '../in-session.js'
 import { gitBranchesModule } from '../module.js'
 
-/** What a test's run goes through (`testRun` of sessions), with this package's module before the others. */
-export function testRun(deps: Parameters<typeof testRunWithout>[0] = {}): ReturnType<typeof testRunWithout> {
-  return testRunWithout({ ...deps, before: [gitBranchesModule(deps.git ? { git: deps.git } : {}), ...(deps.before ?? [])] })
+/** What a test's run goes through (`testSession` of sessions), with this package's module before the others. */
+export function testSession(deps: Parameters<typeof testSessionWithout>[0] = {}): ReturnType<typeof testSessionWithout> {
+  return testSessionWithout({ ...deps, before: [gitBranchesModule(deps.git ? { git: deps.git } : {}), ...(deps.before ?? [])] })
 }
 
 /** The modules a sweep is handed: this package's, and what `gives` says a git host's gives. */
@@ -43,8 +43,8 @@ interface PlaceFor {
   settings?: Settings
 }
 
-function sessionOf({ id, project, options = {}, workspace, inFolder, goesOn, baseCommit, settings }: PlaceFor, git: GitRunner): RunContext {
-  return fakeRun({
+function sessionOf({ id, project, options = {}, workspace, inFolder, goesOn, baseCommit, settings }: PlaceFor, git: GitRunner): SessionContext {
+  return fakeSession({
     id,
     ...(project ? { project } : {}),
     options: { 'git-branches': { ...options, ...(inFolder ? { worksIn: 'folder' as const } : {}) } },
@@ -72,7 +72,7 @@ export async function reclaim(session: PlaceFor, git: GitRunner): Promise<Releas
 
 /** The branch the agent left its work on in the checkout `workspace`, made on `branch`. */
 export async function readBranch(workspace: string, branch: string, git: GitRunner): Promise<string | undefined> {
-  const ctx = fakeRun({ workspace, facts: { 'git-branches': { branch } } })
+  const ctx = fakeSession({ workspace, facts: { 'git-branches': { branch } } })
   await inSession(git).afterAgent!(ctx)
   return ctx.facts['git-branches']?.branch
 }

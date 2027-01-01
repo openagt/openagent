@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { sessionFolder } from '../folder/session-folders.js'
 import { join } from 'node:path'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { logDiaryFile, takeInbox } from '@openagt/agent-driver'
-import type { AnyDiaryLine, RunCard } from '../record.js'
+import type { AnyDiaryLine, SessionCard } from '../record.js'
 import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { ModuleDefinition } from '@openagt/plugins'
@@ -12,10 +12,10 @@ import type { EarlierLeg, Leg } from './leg.js'
 import { folderPart } from './folder-part.js'
 import { makePlace, reclaimCheckout } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
-import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
+import { agentAsked, forReaders, markerCard, recordBranchGone, recordSession, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './coding-agent-session.js'
 import type { Step, Steps } from './pipeline.js'
-import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
+import type { SessionContext, SessionOutcome, SessionPlugin } from '../plugin.js'
 
 /** A plugin's functions that run in a session. */
 type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'folder' | 'refuse' | 'requests' | 'projectCleaned'>
@@ -69,7 +69,7 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
  * checkout is made and its agent starts: pushing takes seconds, and the person watching the run
  * waits on the agent.
  */
-function workInEnvironment(ctx: RunContext, leg: Leg): void {
+function workInEnvironment(ctx: SessionContext, leg: Leg): void {
   leg.leaveEnvironment = intoProcess(ctx.env)
   const account = ctx.facts.github?.account
   if (account !== undefined) leg.mark = { ...leg.mark, gitAccount: account }
@@ -97,7 +97,7 @@ function intoProcess(env: Readonly<Record<string, string>>): () => void {
 }
 
 /** How the run ended, as a finishing step reads it: the pipeline says it before the first one. */
-function endOf(ctx: RunContext): RunOutcome {
+function endOf(ctx: SessionContext): SessionOutcome {
   if (ctx.outcome === undefined) throw new Error(`run ${ctx.id} has not ended`)
   return ctx.outcome
 }
@@ -109,7 +109,7 @@ function endOf(ctx: RunContext): RunOutcome {
  * the host. A continued run's diary is written there before the session opens, and goes on from
  * where it stopped.
  */
-async function runAgent(ctx: RunContext, leg: Leg): Promise<void> {
+async function runAgent(ctx: SessionContext, leg: Leg): Promise<void> {
   ctx.agentStarted = new Date().toISOString()
   const workspace = ctx.workspace
   if (workspace === undefined) throw new Error('the run has nowhere to work')
@@ -139,9 +139,9 @@ async function runAgent(ctx: RunContext, leg: Leg): Promise<void> {
  * arguments, which never held it, so without reading the marker back, a run would lose those
  * fields the moment it ends, which is when a person and the tool that started it read them.
  */
-async function freshCard(leg: Leg, workspace: string, branch: string | undefined): Promise<RunCard> {
+async function freshCard(leg: Leg, workspace: string, branch: string | undefined): Promise<SessionCard> {
   const { here, mark } = leg
-  const marked = leg.marked ? await findRun(leg.repo, leg.id).catch(() => undefined) : undefined
+  const marked = leg.marked ? await findSession(leg.repo, leg.id).catch(() => undefined) : undefined
   return carried(marked, {
     id: leg.id,
     startedAt: leg.card.startedAt,
@@ -165,7 +165,7 @@ async function freshCard(leg: Leg, workspace: string, branch: string | undefined
  * What this process does know wins: it is running, so its status, its branch, its checkout and its
  * pid are the true ones, and a stale marker never speaks over them.
  */
-function carried(marked: RunCard | undefined, card: RunCard): RunCard {
+function carried(marked: SessionCard | undefined, card: SessionCard): SessionCard {
   if (marked === undefined) return card
   const theirs = Object.fromEntries(Object.entries(marked).filter(([key]) => !(key in card)))
   const caller = Object.fromEntries(Object.entries(marked.caller ?? {}).filter(([key]) => !(key in (card.caller ?? {}))))
@@ -177,18 +177,18 @@ function carried(marked: RunCard | undefined, card: RunCard): RunCard {
  * sees the run in flight, with this leg's mark and when it began. What the leg that ended left in the inbox it did
  * not take is never this leg's to send.
  */
-async function reopenedCard(leg: Leg, workspace: string, own: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<RunCard> {
+async function reopenedCard(leg: Leg, workspace: string, own: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<SessionCard> {
   const { here, mark } = leg
   await takeInbox(inboxPath(own))
   const now = here.clock()
-  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: now, promptedAt: now, caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
+  const running: SessionCard = { ...leg.card, status: 'running', turnStartedAt: now, promptedAt: now, caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
   delete running.endedAt
   // A level taken away by this resume is no longer the run's, for its readers either.
   if (mark.publish === undefined) delete running.caller?.['publish']
   // A record that says its work was landed lost its branch to that. On a branch made again the
   // work is new and not landed: left on the record, every reader would go on saying it is.
   if (branchMadeAgain) delete running.caller?.['landed']
-  const reopened = await recordRun(leg.repo, running, earlier.diary, here.logs)
+  const reopened = await recordSession(leg.repo, running, earlier.diary, here.logs)
   if (!reopened.ok) here.log(`[agent-runner] the run's record could not be written: ${reopened.error}`)
   return running
 }
@@ -199,7 +199,7 @@ async function reopenedCard(leg: Leg, workspace: string, own: string, earlier: E
  * card the run had says how it ended, and its diary gets the ended line. The run's own marker
  * lands first.
  */
-async function saveRecord(ctx: RunContext, leg: Leg): Promise<void> {
+async function saveRecord(ctx: SessionContext, leg: Leg): Promise<void> {
   const { here, live } = leg
   const end = endOf(ctx)
   // A name asked for as the run began is on its card by now, or never will be.
@@ -210,7 +210,7 @@ async function saveRecord(ctx: RunContext, leg: Leg): Promise<void> {
   const callerFacts = { ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs?.length ? { copyPrs: copyPrs.map(({ repo, number, url, branch }) => ({ repo, number, url, ...(branch !== undefined ? { branch } : {}) })) } : {}) }
   const keeps = Object.keys(callerFacts).length > 0
   const where = { ...(branch !== undefined ? { branch } : {}), ...(pr ? { pr } : {}) }
-  let kept: RunCard | undefined
+  let kept: SessionCard | undefined
   let diary: AnyDiaryLine[] | undefined
   if (live && ctx.workspace !== undefined) {
     await live.patch({ ...where, ...(keeps ? { caller: callerFacts } : {}) })
@@ -225,7 +225,7 @@ async function saveRecord(ctx: RunContext, leg: Leg): Promise<void> {
   const by = end.status === 'paused' ? ({ openagent: 'restart' } as const) : undefined
   diary ??= [...(leg.earlier?.diary ?? []), { kind: 'ended', status: end.status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at: card.endedAt ?? here.clock() }]
   await leg.marking
-  const recorded = await recordRun(leg.repo, card, diary, here.logs)
+  const recorded = await recordSession(leg.repo, card, diary, here.logs)
   if (!recorded.ok) here.log(`[agent-runner] the run's record could not be written: ${recorded.error}`)
   leg.recorded = { card, diary }
 }
@@ -235,7 +235,7 @@ async function saveRecord(ctx: RunContext, leg: Leg): Promise<void> {
  * goes with its checkout, and the record must not name a branch that is gone. Written after the
  * reclaim rather than reclaiming first, so the record never says `running` with no checkout behind it.
  */
-async function recordGone(ctx: RunContext, leg: Leg): Promise<void> {
+async function recordGone(ctx: SessionContext, leg: Leg): Promise<void> {
   const reclaimed = ctx.facts['git-branches']?.reclaimed
   if (!leg.recorded || !reclaimed?.reclaimed || !reclaimed.deleted) return
   const rewritten = await recordBranchGone(leg.repo, leg.recorded.card, leg.recorded.diary, reclaimed.deleted, leg.here.logs)

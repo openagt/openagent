@@ -2,7 +2,7 @@ import { GitPullRequest } from 'lucide-react'
 import type { PullRequestCheck } from '@openagt/sessions'
 import { cn, useViewsAt } from '@openagt/ui/module'
 import { Views } from '@openagt/ui/module/sessions'
-import { PR_MARKS, prStateOf, type UiRunProps } from '@openagt/sessions/parts'
+import { PR_MARKS, prStateOf, type UiSessionProps } from '@openagt/sessions/parts'
 import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
 
@@ -19,8 +19,8 @@ import { askActivity } from '../lib/panes.js'
  * Activity panel, whose Changes list them all (his pick, #3368).
  * Each label is an item of the row itself (`contents`), so many of them go on in its next lines.
  */
-export function PrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; run: UiRunProps }) {
-  const { projectId, agentId, working } = run
+export function PrLabels({ prs, session }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; session: UiSessionProps }) {
+  const { projectId, agentId, working } = session
   const checksMarks = useViewsAt('pr.checks', projectId)
   const { shown, more } = labelledPrs(prs)
   if (shown.length === 0) return null

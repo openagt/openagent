@@ -24,7 +24,7 @@ import { useRunOfferOf, type Offered } from './Places.js'
 
 /** A key an item is told apart by among a list's, as its module says it. */
 export function attentionKey(item: Attention): string {
-  return `${item.module}\n${item.id ?? `${item.scope}:${item.run ?? ''}`}`
+  return `${item.module}\n${item.id ?? `${item.scope}:${item.session ?? ''}`}`
 }
 
 /** What an item says after its words: what it is about, and what it adds. */
@@ -103,9 +103,9 @@ export function FixPress({ fix, href, loading, ...look }: { fix: () => void; hre
  * it starts, numbered in one card as the Overview's "Set up OpenAgent" steps are (his pick A,
  * 2026-12-18): not as errors. Each with its fix, the first step's the page's main press.
  */
-export function RunSetupSteps({ items, projectId, onFixed }: { items: readonly Attention[]; projectId?: string | undefined; onFixed?: () => void }) {
+export function SessionSetupSteps({ items, projectId, onFixed }: { items: readonly Attention[]; projectId?: string | undefined; onFixed?: () => void }) {
   const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(projectId, onFixed)
-  const steps = items.filter(item => item.kind === 'setup' && item.scope === 'run')
+  const steps = items.filter(item => item.kind === 'setup' && item.scope === 'session')
   if (steps.length === 0) return overlay
   const said = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} to start a session`
   return (

@@ -33,7 +33,7 @@ import { screenWatchers } from './watchers.js'
  * It ends, closing Chrome, on the first of: `browser close`; the diary's file going away (the
  * run's checkout reclaimed); nothing using it for `idleMs`; Chrome exiting. The run it belongs to
  * ending does not end it: a browser is a page a person looks at and clicks in, and the run
- * finishing is when they want it most, so it stays {@link AFTER_RUN_MS} longer, and longer than
+ * finishing is when they want it most, so it stays {@link AFTER_SESSION_MS} longer, and longer than
  * that while someone still watches. Using it is a command, a person's click, and a person
  * watching: a browser on someone's screen is not unused.
  */
@@ -109,7 +109,7 @@ const PULSE_EVERY_S = 20
 /** How often the page is asked what its cursor is where the person's pointer is. */
 const CURSOR_EVERY_MS = 100
 /** How long the browser stays after its run ended, unused, for the person to look at the page and click in it. */
-export const AFTER_RUN_MS = 10 * 60 * 1000
+export const AFTER_SESSION_MS = 10 * 60 * 1000
 
 /** The commands whose answer is the page, printed: where the agent is told of errors the page logged. */
 const PRINTS_THE_PAGE = new Set<HostCommand['name']>(['open', 'read', 'click', 'type', 'press'])
@@ -462,7 +462,7 @@ export async function runHost(opts: HostOptions): Promise<void> {
   const telling = setInterval(() => void tell().catch(() => {}), 1000)
 
   const diary = opts.diary ? await followDiary(opts.diary) : undefined
-  let runEnded = false
+  let sessionEnded = false
 
   /**
    * The browser outlives its run: the diary says until when, so whoever reads it keeps showing
@@ -470,9 +470,9 @@ export async function runHost(opts: HostOptions): Promise<void> {
    * whole window from that use, so a person reading the page keeps it as long as they are there;
    * at most one line per half a window, so a run's diary never fills with them.
    */
-  const keepAfterRun = async (): Promise<void> => {
-    const until = lastUse + AFTER_RUN_MS
-    if (!screenShown || until - keptUntil < AFTER_RUN_MS / 2) return
+  const keepAfterSession = async (): Promise<void> => {
+    const until = lastUse + AFTER_SESSION_MS
+    if (!screenShown || until - keptUntil < AFTER_SESSION_MS / 2) return
     keptUntil = until
     await writeScreen({ kind: 'screen', url: screenUrl, label: screenLabel, until: new Date(until).toISOString() })
   }
@@ -480,7 +480,7 @@ export async function runHost(opts: HostOptions): Promise<void> {
   const timer = setInterval(() => {
     void (async () => {
       // Once the run has ended the browser is the person's alone: it goes sooner when they leave it.
-      if (Date.now() - lastUse > (runEnded ? AFTER_RUN_MS : opts.idleMs)) return end()
+      if (Date.now() - lastUse > (sessionEnded ? AFTER_SESSION_MS : opts.idleMs)) return end()
       if (!diary) return
       const lines = await diary()
       // The run's checkout is reclaimed: there is nowhere left to say what the browser shows.
@@ -488,15 +488,15 @@ export async function runHost(opts: HostOptions): Promise<void> {
       for (const line of lines) {
         // A run that stops on a question ends `waiting`, and its browser is for the answer: it
         // stays while the person is there, as a run still going does.
-        if (line['kind'] === 'ended' && line['status'] !== 'waiting') runEnded = true
+        if (line['kind'] === 'ended' && line['status'] !== 'waiting') sessionEnded = true
         // The run goes again, on an answer or on more work: anything but its own end and this
         // browser's own lines says so, and the browser is the run's again, not the person's alone.
         else if (line['kind'] !== 'screen' && line['kind'] !== 'ended') {
-          runEnded = false
+          sessionEnded = false
           keptUntil = 0
         }
       }
-      if (runEnded) await keepAfterRun()
+      if (sessionEnded) await keepAfterSession()
     })()
   }, 2000)
 

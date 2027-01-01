@@ -29,7 +29,7 @@ export function fakeHost(answers: Answers = {}, agents: Record<string, ModuleAge
   return hostFor('@openagt/tickets', {
     call: answeringCalls(answers),
     act: answering('tickets', answers),
-    startRun: async () => ({ ok: true as const, agentId: 'started' }),
+    startSession: async () => ({ ok: true as const, agentId: 'started' }),
   })
 }
 

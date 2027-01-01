@@ -1,4 +1,4 @@
-import { runnerMark, listRuns, type RecordDeps, type RunCard } from '@openagt/sessions'
+import { runnerMark, listSessions, type RecordDeps, type SessionCard } from '@openagt/sessions'
 import { isTime } from './names.js'
 import { promptCommand, type Schedule } from './schedule.js'
 
@@ -20,7 +20,7 @@ import { promptCommand, type Schedule } from './schedule.js'
  * kept on a computer counts on that computer alone: another person may keep one of the same name,
  * and theirs is another automation.
  */
-export function commandOf(card: RunCard, schedule: Schedule, host: string): string | undefined {
+export function commandOf(card: SessionCard, schedule: Schedule, host: string): string | undefined {
   const mark = runnerMark(card)
   if (!mark || card.intent === undefined) return undefined
   const command = promptCommand(card.intent, schedule)
@@ -30,13 +30,13 @@ export function commandOf(card: RunCard, schedule: Schedule, host: string): stri
 }
 
 /** The automation that last resumed a run, and when, as the computer `host` counts: only its own runs are resumed here. */
-function resumedBy(card: RunCard, host: string): { by: string; at: string } | undefined {
+function resumedBy(card: SessionCard, host: string): { by: string; at: string } | undefined {
   const mark = runnerMark(card)
   return mark?.host === host && mark.resumed !== undefined && isTime(mark.resumed.at) ? mark.resumed : undefined
 }
 
 /** When a run started for a command, as `host` counts: its own start for the command it was started for, its last resume for the automation that resumed it; nothing for any other command. */
-function startFor(card: RunCard, command: string, schedule: Schedule, host: string): string | undefined {
+function startFor(card: SessionCard, command: string, schedule: Schedule, host: string): string | undefined {
   const resumed = resumedBy(card, host)
   if (resumed?.by === command) return resumed.at
   return commandOf(card, schedule, host) === command && isTime(card.startedAt) ? card.startedAt : undefined
@@ -48,7 +48,7 @@ function startFor(card: RunCard, command: string, schedule: Schedule, host: stri
  * the run that moment as its start. A record whose start is not a time is not counted.
  */
 export async function lastStart(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<string | undefined> {
-  const cards = await listRuns(repo, {}, deps)
+  const cards = await listSessions(repo, {}, deps)
   let latest: string | undefined
   for (const card of cards) {
     const at = startFor(card, command, schedule, host)
@@ -58,7 +58,7 @@ export async function lastStart(repo: string, command: string, schedule: Schedul
 }
 
 /** A command's last run, as a dashboard lists it: which run, when it started, and whether it failed. */
-export interface LastRun {
+export interface LastSession {
   id: string
   /** When the run started, ISO. */
   at: string
@@ -74,9 +74,9 @@ export interface LastRun {
  * waiting for an answer does not, so a later run takes a failure's place. One still going says
  * `running`. Counted like the starts.
  */
-export async function lastRuns(repo: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<Record<string, LastRun>> {
-  const latest = new Map<string, LastRun>()
-  for (const card of await listRuns(repo, {}, deps)) {
+export async function lastSessions(repo: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<Record<string, LastSession>> {
+  const latest = new Map<string, LastSession>()
+  for (const card of await listSessions(repo, {}, deps)) {
     for (const command of new Set([commandOf(card, schedule, host), resumedBy(card, host)?.by])) {
       const at = command === undefined ? undefined : startFor(card, command, schedule, host)
       if (command === undefined || at === undefined) continue
@@ -88,7 +88,7 @@ export async function lastRuns(repo: string, schedule: Schedule, host: string, d
 }
 
 /** The runs of one command still in flight: one paused while OpenAgent restarts too, which goes on once it is back (#2452). */
-export async function inFlight(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<RunCard[]> {
-  const cards = await listRuns(repo, {}, deps)
+export async function inFlight(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<SessionCard[]> {
+  const cards = await listSessions(repo, {}, deps)
   return cards.filter(card => (card.status === 'running' || card.status === 'paused') && (commandOf(card, schedule, host) === command || resumedBy(card, host)?.by === command))
 }

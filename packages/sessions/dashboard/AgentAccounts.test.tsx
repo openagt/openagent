@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { standingWords } from './AgentAccounts.js'
-import { accountRows, accountUse, firstAccount, runAccounts, timeUntil } from './accounts.js'
+import { accountRows, accountUse, firstAccount, sessionAccounts, timeUntil } from './accounts.js'
 import { InstallAgent } from './setup.js'
 
 const HOUR = 60 * 60_000
@@ -84,10 +84,10 @@ describe('Agent accounts', () => {
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
     const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, windows: [], ...more })
     const view = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true }), row('test', false), row('Suleiman', false)] }
-    expect(runAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
+    expect(sessionAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
     expect(firstAccount(view)?.name).toBe('test')
     const alone = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true })] }
-    expect(runAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
+    expect(sessionAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
   })
 
   test('the account runs take is the first with room, a limited first one passed over as the rotation does (#2762); the first, said limited, when every one is', () => {

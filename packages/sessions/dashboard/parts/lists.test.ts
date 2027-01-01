@@ -6,7 +6,7 @@ vi.mock('./server.js', () => ({ projectSessions: { listed } }))
 
 const { readAgents } = await import('./lists.js')
 
-const runs = (id: string): ModuleAgent[] => [{ id, status: 'done', startedAt: '2026-10-26T10:00:00.000Z' }]
+const sessions = (id: string): ModuleAgent[] => [{ id, status: 'done', startedAt: '2026-10-26T10:00:00.000Z' }]
 
 describe('readAgents', () => {
   beforeEach(() => {
@@ -16,7 +16,7 @@ describe('readAgents', () => {
   afterEach(() => vi.useRealTimers())
 
   test('two cards asking the same at once, or soon after, ask OpenAgent once; another question is its own read', async () => {
-    listed.mockResolvedValue(runs('a1'))
+    listed.mockResolvedValue(sessions('a1'))
     const [hot, again] = await Promise.all([readAgents('p-1', { ids: ['a1'] }), readAgents('p-1', { ids: ['a1'] })])
     expect(hot).toBe(again)
     expect(listed).toHaveBeenCalledTimes(1)
@@ -32,9 +32,9 @@ describe('readAgents', () => {
   })
 
   test('a failed read is not handed to the next asker', async () => {
-    listed.mockRejectedValueOnce(new Error('down')).mockResolvedValue(runs('a1'))
+    listed.mockRejectedValueOnce(new Error('down')).mockResolvedValue(sessions('a1'))
     await expect(readAgents('p-2')).rejects.toThrow('down')
-    expect(await readAgents('p-2')).toEqual(runs('a1'))
+    expect(await readAgents('p-2')).toEqual(sessions('a1'))
     expect(listed).toHaveBeenCalledTimes(2)
   })
 })

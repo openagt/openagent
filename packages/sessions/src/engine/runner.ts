@@ -1,4 +1,4 @@
-import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type RunAgent } from '@openagt/agent-driver'
+import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
 import { accountRotation } from '../accounts/rotation.js'
 import { accountsPath, hasAddedAccount, readAccounts } from '../accounts/accounts.js'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -8,22 +8,22 @@ import { constants, setPriority } from 'node:os'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import type { PackagePlugins } from '@openagt/plugins'
-import type { ContextPick, RunOptions } from '../run-options.js'
+import type { ContextPick, SessionOptions } from '../session-options.js'
 import type { Profile } from '../profiles.js'
 import { readPersonal } from './config.js'
-import { runProfile, type SessionPicks } from './profile.js'
+import { sessionProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
-import type { RunDeps } from './leg.js'
-import { namedAtStart, resumeRun, runCommand, type RunResult, type RunRequest } from './run.js'
-import { runIdFrom } from '../record.js'
+import type { SessionDeps } from './leg.js'
+import { namedAtStart, resumeSession, runCommand, type SessionResult, type SessionRequest } from './session.js'
+import { sessionIdFrom } from '../record.js'
 import { NAME_FILE_ENV, askName } from './title.js'
 import { handedLine, readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
 import type { Publish } from '../on-git-host.js'
-import { acquireRunLock, handOverRunLock, releaseRunLock, runLinePath, runStderrPath } from './run-lock.js'
+import { acquireSessionLock, handOverSessionLock, releaseSessionLock, sessionLinePath, sessionStderrPath } from './session-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { AGENT_ID_ENV } from '../folder/agent-id.js'
 
@@ -61,39 +61,39 @@ function cannotWorkAs(login: string, error: string): string {
 }
 
 /** The command line of a spawned run: the model, the coding agent, the publish level, the attached text, the task or the items, the base, the pull request's base, the branch and what it is for named only when the run has them, so the run's own defaults apply otherwise. */
-export function runArgs(run: SpawnedRun): string[] {
-  const args = ['run', run.prompt, '--id', run.id]
-  if (run.startedAt !== undefined) args.push('--started', run.startedAt)
-  if (run.mark) args.push('--mark')
-  if (run.model !== undefined) args.push('--model', run.model)
-  if (run.effort !== undefined) args.push('--effort', run.effort)
-  if (run.context !== undefined) args.push('--context', String(run.context))
-  if (run.driver !== undefined) args.push('--driver', run.driver)
-  if (run.publish !== undefined) args.push('--publish', run.publish)
+export function runArgs(session: SpawnedSession): string[] {
+  const args = ['run', session.prompt, '--id', session.id]
+  if (session.startedAt !== undefined) args.push('--started', session.startedAt)
+  if (session.mark) args.push('--mark')
+  if (session.model !== undefined) args.push('--model', session.model)
+  if (session.effort !== undefined) args.push('--effort', session.effort)
+  if (session.context !== undefined) args.push('--context', String(session.context))
+  if (session.driver !== undefined) args.push('--driver', session.driver)
+  if (session.publish !== undefined) args.push('--publish', session.publish)
   // One argument, flag and text: a text that opens with a dash would read as a flag of its own.
-  if (run.attached !== undefined) args.push(`--attach=${run.attached}`)
-  if (run.task !== undefined) args.push(`--task=${run.task}`)
-  for (const item of run.items ?? []) args.push(`--item=${item}`)
-  for (const image of run.images ?? []) args.push('--image', image)
-  for (const file of run.files ?? []) args.push('--file', file)
-  if (run.base !== undefined) args.push('--base', run.base)
-  if (run.inFolder) args.push('--in-folder')
-  if (run.prBase !== undefined) args.push('--pr-base', run.prBase)
-  if (run.branch !== undefined) args.push('--branch', run.branch)
-  if (run.for !== undefined) args.push('--for', run.for)
-  if (run.row !== undefined) args.push('--row', run.row)
-  if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
-  if (run.scheduled !== undefined && run.row !== undefined) args.push('--scheduled')
-  if (run.startedBy !== undefined) args.push('--by-agent')
+  if (session.attached !== undefined) args.push(`--attach=${session.attached}`)
+  if (session.task !== undefined) args.push(`--task=${session.task}`)
+  for (const item of session.items ?? []) args.push(`--item=${item}`)
+  for (const image of session.images ?? []) args.push('--image', image)
+  for (const file of session.files ?? []) args.push('--file', file)
+  if (session.base !== undefined) args.push('--base', session.base)
+  if (session.inFolder) args.push('--in-folder')
+  if (session.prBase !== undefined) args.push('--pr-base', session.prBase)
+  if (session.branch !== undefined) args.push('--branch', session.branch)
+  if (session.for !== undefined) args.push('--for', session.for)
+  if (session.row !== undefined) args.push('--row', session.row)
+  if (session.calledBy !== undefined) args.push('--called-by', session.calledBy)
+  if (session.scheduled !== undefined && session.row !== undefined) args.push('--scheduled')
+  if (session.startedBy !== undefined) args.push('--by-agent')
   // One argument, the folders one per line, each with the branch its copy starts from after a tab: the process reads them as the start did. None at all is said too: its profile's are left out.
-  if (run.repos !== undefined) args.push(`--repos=${run.repos.map(repo => (repo.base !== undefined ? `${repo.from}\t${repo.base}` : repo.from)).join('\n')}`)
+  if (session.repos !== undefined) args.push(`--repos=${session.repos.map(repo => (repo.base !== undefined ? `${repo.from}\t${repo.base}` : repo.from)).join('\n')}`)
   // One argument, the projects as JSON: names may hold anything.
-  if (run.projects !== undefined && run.projects.length > 0) args.push(`--projects=${JSON.stringify(run.projects)}`)
+  if (session.projects !== undefined && session.projects.length > 0) args.push(`--projects=${JSON.stringify(session.projects)}`)
   return args
 }
 
 /** A run spawned in its own process, its marker already on the branch unless it is to write it itself. */
-export interface SpawnedRun extends RunRequest {
+export interface SpawnedSession extends SessionRequest {
   id: string
   /** When the run was asked for (`run --started`), ISO: the start on its marker, kept as its record's start. */
   startedAt?: string
@@ -139,21 +139,21 @@ export interface SpawnedResume {
 }
 
 /** The command line of a spawned resume: the text as the argument, or the answer. */
-export function resumeArgs(run: SpawnedResume): string[] {
-  const args = ['run', '--resume', run.id]
-  if (run.text !== undefined) args.push(run.text)
-  if (run.inbox) args.push('--inbox')
-  for (const image of run.images ?? []) args.push('--image', image)
-  for (const file of run.files ?? []) args.push('--file', file)
-  if (run.answer !== undefined) args.push('--answer', run.answer)
-  if (run.model !== undefined) args.push('--model', run.model)
-  if (run.effort !== undefined) args.push('--effort', run.effort)
-  if (run.row !== undefined) args.push('--row', run.row)
-  if (run.plugin !== undefined) args.push('--plugin', run.plugin)
-  if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
-  if (run.publish !== undefined) args.push('--publish', run.publish)
-  if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.join('\n')}`)
-  if (run.context !== undefined) args.push('--context', String(run.context))
+export function resumeArgs(session: SpawnedResume): string[] {
+  const args = ['run', '--resume', session.id]
+  if (session.text !== undefined) args.push(session.text)
+  if (session.inbox) args.push('--inbox')
+  for (const image of session.images ?? []) args.push('--image', image)
+  for (const file of session.files ?? []) args.push('--file', file)
+  if (session.answer !== undefined) args.push('--answer', session.answer)
+  if (session.model !== undefined) args.push('--model', session.model)
+  if (session.effort !== undefined) args.push('--effort', session.effort)
+  if (session.row !== undefined) args.push('--row', session.row)
+  if (session.plugin !== undefined) args.push('--plugin', session.plugin)
+  if (session.calledBy !== undefined) args.push('--called-by', session.calledBy)
+  if (session.publish !== undefined) args.push('--publish', session.publish)
+  if (session.repos !== undefined && session.repos.length > 0) args.push(`--repos=${session.repos.join('\n')}`)
+  if (session.context !== undefined) args.push('--context', String(session.context))
   return args
 }
 
@@ -163,47 +163,47 @@ export function resumeArgs(run: SpawnedResume): string[] {
  * does, so the sweep never finds the run with neither a lock nor a checkout while it boots. A
  * command line the process would refuse is refused here, before it is spawned.
  */
-export async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
-  await spawnRunProcess(repo, run)
+export async function spawnSession(repo: string, session: SpawnedSession): Promise<void> {
+  await spawnSessionProcess(repo, session)
 }
 
 /** A resumed run's process, detached the same way: `agent-runner run --resume <id> …`. */
-export async function spawnResume(repo: string, run: SpawnedResume): Promise<void> {
-  await spawnDetached(repo, run.id, resumeArgs(run), run.account)
+export async function spawnResume(repo: string, session: SpawnedResume): Promise<void> {
+  await spawnDetached(repo, session.id, resumeArgs(session), session.account)
 }
 
-/** How long {@link startRun} and {@link startResume} wait at most for the run's process to take the run. */
+/** How long {@link startSession} and {@link startResume} wait at most for the run's process to take the run. */
 const TAKING_MS = 60_000
 
 /** How often they look whether it took it. */
 const TAKING_POLL_MS = 200
 
 /**
- * A run's process spawned as {@link spawnRun} spawns it, answered once it took the run: the run's
+ * A run's process spawned as {@link spawnSession} spawns it, answered once it took the run: the run's
  * record names it as its runner, a list of runs has it. A process that ended before refused the
  * run, and that is thrown, with what it said on its stderr: an account it cannot use, a distribution
  * it cannot load (#2758: every run a watcher spawned was refused at once, and the watcher went on
  * as if it ran). One still at it after `within` is taken to have it: it refused nothing so far.
  */
-export async function startRun(repo: string, run: SpawnedRun, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
-  const from = stderrSize(repo, run.id)
-  await taken(repo, run.id, await spawnRunProcess(repo, run), from, wait)
+export async function startSession(repo: string, session: SpawnedSession, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
+  const from = stderrSize(repo, session.id)
+  await taken(repo, session.id, await spawnSessionProcess(repo, session), from, wait)
 }
 
-/** A resume's process spawned as {@link spawnResume} spawns it, answered once it took the run, as {@link startRun} answers. */
-export async function startResume(repo: string, run: SpawnedResume, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
-  const from = stderrSize(repo, run.id)
-  await taken(repo, run.id, await spawnDetached(repo, run.id, resumeArgs(run), run.account), from, wait)
+/** A resume's process spawned as {@link spawnResume} spawns it, answered once it took the run, as {@link startSession} answers. */
+export async function startResume(repo: string, session: SpawnedResume, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
+  const from = stderrSize(repo, session.id)
+  await taken(repo, session.id, await spawnDetached(repo, session.id, resumeArgs(session), session.account), from, wait)
 }
 
-async function spawnRunProcess(repo: string, run: SpawnedRun): Promise<ChildProcess> {
-  await acquireRunLock(repo, run.id, { pid: process.pid, isAlive: isPidAlive })
+async function spawnSessionProcess(repo: string, session: SpawnedSession): Promise<ChildProcess> {
+  await acquireSessionLock(repo, session.id, { pid: process.pid, isAlive: isPidAlive })
   try {
-    const child = await spawnDetached(repo, run.id, runArgs(run), run.account, { ...run.env, ...(run.gitAccount !== undefined ? { [GIT_ACCOUNT_ENV]: run.gitAccount } : {}) })
-    await handOverRunLock(repo, run.id, process.pid, child.pid!)
+    const child = await spawnDetached(repo, session.id, runArgs(session), session.account, { ...session.env, ...(session.gitAccount !== undefined ? { [GIT_ACCOUNT_ENV]: session.gitAccount } : {}) })
+    await handOverSessionLock(repo, session.id, process.pid, child.pid!)
     return child
   } catch (err) {
-    await releaseRunLock(repo, run.id, process.pid)
+    await releaseSessionLock(repo, session.id, process.pid)
     throw err
   }
 }
@@ -211,7 +211,7 @@ async function spawnRunProcess(repo: string, run: SpawnedRun): Promise<ChildProc
 /** How much the run's stderr holds now: what a process spawned after it says comes after. */
 function stderrSize(repo: string, id: string): number {
   try {
-    return statSync(runStderrPath(repo, id)).size
+    return statSync(sessionStderrPath(repo, id)).size
   } catch {
     return 0
   }
@@ -226,7 +226,7 @@ async function taken(repo: string, id: string, child: ChildProcess, from: number
   let gone = false
   void ended.then(() => (gone = true))
   const has = async (): Promise<boolean> => {
-    const card = await findRun(repo, id).catch(() => undefined)
+    const card = await findSession(repo, id).catch(() => undefined)
     return card !== undefined && runnerMark(card)?.pid === child.pid
   }
   const until = Date.now() + within
@@ -236,16 +236,16 @@ async function taken(repo: string, id: string, child: ChildProcess, from: number
   }
   // A process that took the run and ended it already took it all the same.
   if (!gone || (await has())) return
-  const said = (await readFile(runStderrPath(repo, id)).catch(() => Buffer.alloc(0))).subarray(from).toString('utf8').trim()
+  const said = (await readFile(sessionStderrPath(repo, id)).catch(() => Buffer.alloc(0))).subarray(from).toString('utf8').trim()
   throw new Error(`the session's process ended before the session started${said !== '' ? `: ${said.split('\n').slice(-5).join(' ')}` : ''}`)
 }
 
 /** Spawn a detached process of this tool for the run `id`, with `env` on top of this one's; resolves with it once it is spawned. A command line `run` would refuse is refused first. */
 async function spawnDetached(repo: string, id: string, args: string[], account?: string, env: Readonly<Record<string, string>> = {}): Promise<ChildProcess> {
   readRunLine(args.slice(1))
-  const stderrPath = runStderrPath(repo, id)
+  const stderrPath = sessionStderrPath(repo, id)
   mkdirSync(dirname(stderrPath), { recursive: true })
-  const line = await handedLine(args, runLinePath(repo, id))
+  const line = await handedLine(args, sessionLinePath(repo, id))
   const fd = openSync(stderrPath, 'a')
   const child = spawn(process.execPath, [BIN, ...line], {
     cwd: repo,
@@ -283,10 +283,10 @@ function belowDashboard(pid: number): void {
 let lastStart = 0
 
 /** The id of a run started now. An id is a time to the millisecond: of two started within the same one, the second takes the next. */
-function newRunId(now: Date): string {
+function newSessionId(now: Date): string {
   const at = now.getTime()
   lastStart = at <= lastStart && lastStart - at < 1000 ? lastStart + 1 : at
-  return runIdFrom(new Date(lastStart).toISOString())
+  return sessionIdFrom(new Date(lastStart).toISOString())
 }
 
 /**
@@ -294,14 +294,14 @@ function newRunId(now: Date): string {
  * computer's host starts a run (`host.ts`): the page needs the id back now, not when the agent
  * ends. The run's process writes its own marker: pushing it takes seconds, and the page waits on the id.
  */
-export async function detachRun(
+export async function detachSession(
   repo: string,
-  opts: RunRequest & { driver?: string; now?: () => Date; env?: Readonly<Record<string, string>> },
-  deps: { spawn?: typeof spawnRun } = {},
+  opts: SessionRequest & { driver?: string; now?: () => Date; env?: Readonly<Record<string, string>> },
+  deps: { spawn?: typeof spawnSession } = {},
 ): Promise<{ id: string }> {
   const { now = () => new Date(), ...request } = opts
-  const id = newRunId(now())
-  await (deps.spawn ?? spawnRun)(repo, { ...request, id, mark: true })
+  const id = newSessionId(now())
+  await (deps.spawn ?? spawnSession)(repo, { ...request, id, mark: true })
   return { id }
 }
 
@@ -315,13 +315,13 @@ export async function detachResume(
   opts: SpawnedResume,
   deps: { spawn?: typeof spawnResume } = {},
 ): Promise<{ id: string }> {
-  if (!(await findRun(repo, opts.id))) throw new Error(`no run ${opts.id} in this project`)
+  if (!(await findSession(repo, opts.id))) throw new Error(`no run ${opts.id} in this project`)
   await (deps.spawn ?? spawnResume)(repo, opts)
   return { id: opts.id }
 }
 
 /** A run of the real project in this process, as the command line starts one: what it is asked, and what the command read off its flags and its environment. */
-export interface ProjectRun extends RunRequest {
+export interface ProjectSession extends SessionRequest {
   /** The run's id, from whoever spawned it with its marker written; minted here when absent. */
   id?: string
   /** When the run was asked for (`run --started`), ISO; this process's clock when absent. */
@@ -347,15 +347,15 @@ export interface ProjectRun extends RunRequest {
  * id here and marks itself. The model is the
  * one given; none given, the coding agent starts on its own default.
  */
-export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pick<RunDeps, 'plugins'>): Promise<RunResult> {
+export async function runProject(repo: string, opts: ProjectSession, { plugins }: Pick<SessionDeps, 'plugins'>): Promise<SessionResult> {
   // What the run is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
-  const id = given ?? runIdFrom(new Date().toISOString())
+  const id = given ?? sessionIdFrom(new Date().toISOString())
   const log = rest.log ?? (() => {})
   const agent = await codingAgent(plugins, driver)
   const setup = await readPersonal(repo, log)
   // The profile the run is on, as the person's store keeps it: its options are the run's where the session picked none.
-  const profile = await runProfile(rest.profile, plugins.settings, log)
+  const profile = await sessionProfile(rest.profile, plugins.settings, log)
   const accounts = accountsOn(profile, agent)
   const first = accountOn(profile, agent)
   // Kept on the run's mark from here on, as the session's own picks are: a profile changed since changes neither on a resume.
@@ -394,10 +394,10 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pi
 export async function resumeProject(
   repo: string,
   opts: SpawnedResume & { log?: (line: string) => void },
-  deps: { driverFor?: typeof driverFor } & Pick<RunDeps, 'plugins'>,
-): Promise<RunResult> {
+  deps: { driverFor?: typeof driverFor } & Pick<SessionDeps, 'plugins'>,
+): Promise<SessionResult> {
   const { plugins } = deps
-  const card = await findRun(repo, opts.id)
+  const card = await findSession(repo, opts.id)
   const agent = await codingAgent(plugins, card?.driver)
   const log = opts.log ?? (() => {})
   const setup = await readPersonal(repo, log)
@@ -405,12 +405,12 @@ export async function resumeProject(
   // On a computer shared by a team, the run goes on for its person, in the role the team gives them now: what is read of their picks is theirs (`callerNow`).
   const startedFor = previous?.startedFor && withRoleNow(await readTeam(teamPath(process.env)), previous.startedFor)
   if (startedFor) Object.assign(process.env, callerEnv(startedFor))
-  // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`run.ts` optionsOf).
-  const profile = await runProfile(previous?.profile, plugins.settings, log)
+  // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`session.ts` optionsOf).
+  const profile = await sessionProfile(previous?.profile, plugins.settings, log)
   const accounts = accountsOn(profile, agent)
   // It goes on with the account it was on, else the one its profile starts on.
   const first = card?.account ?? accountOn(profile, agent)
-  return resumeRun(repo, {
+  return resumeSession(repo, {
     id: opts.id,
     plugins,
     ...(opts.text !== undefined ? { text: opts.text } : {}),
@@ -456,11 +456,11 @@ export async function profileLoginFor(plugins: PackagePlugins, repo: string, pro
 }
 
 /**
- * The accounts of `agent`'s list the run's profile names (`RunOptions['agent-driver']`), those this
+ * The accounts of `agent`'s list the run's profile names (`SessionOptions['agent-driver']`), those this
  * computer has: an account named on another computer applies only where it is. None of them here,
  * none named, or an agent with no list: every account of the computer's.
  */
-export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAgent, 'accounts'>, env: NodeJS.ProcessEnv = process.env): string[] | undefined {
+export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'accounts'>, env: NodeJS.ProcessEnv = process.env): string[] | undefined {
   const list = agent.accounts?.list
   if (list === undefined) return undefined
   const picks: Record<string, unknown> = { ...profile.options['agent-driver'] }
@@ -472,7 +472,7 @@ export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAge
 }
 
 /** The account of `agent`'s the run's profile starts on, by its name. */
-export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAgent, 'id'>): string | undefined {
+export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'id'>): string | undefined {
   return profile.options['agent-driver']?.agents?.[agent.id]?.account
 }
 
@@ -486,7 +486,7 @@ function reposOn(profile: Pick<Profile, 'options'>, repo: string): { name: strin
  * read as the run starts and kept on its mark, and how far the work goes, which whoever starts the
  * run says (an automation says its own).
  */
-function legOptions(profile: Pick<Profile, 'options'>): RunOptions {
+function legOptions(profile: Pick<Profile, 'options'>): SessionOptions {
   const { publish: _publish, 'git-branches': _branches, ...options } = profile.options
   return options
 }
@@ -498,13 +498,13 @@ function legOptions(profile: Pick<Profile, 'options'>): RunOptions {
  * its checkout (a dashboard to try its change) would take them for its own runs' picks, and
  * refuse to continue any of them.
  */
-export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, INSTALLED_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
+export const SESSION_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, INSTALLED_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
 
 /**
  * The driver of a run on `agent`, as the agent builds it for a run: unrestricted, as nobody is
  * there to approve what it does in the run's checkout. The run's id is in the agent's
  * environment, so the claim it makes names the run (the tickets skill reads `AGENT_ID`); the
- * picks this process was started with are not ({@link RUN_PICKS_ENV}).
+ * picks this process was started with are not ({@link SESSION_PICKS_ENV}).
  *
  * The coding agent starts with the person's own setup, as when started by hand, less the parts
  * this computer's config turns off (`personal:` in `config.ts`). How a part is turned off is the
@@ -512,9 +512,9 @@ export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, P
  * `caller`, on a computer shared by a team, whom the run is for: only theirs and the shared ones;
  * `first`, the account it starts on where whoever started it picked none ({@link ACCOUNT_ENV}).
  */
-export function driverFor(agent: RunAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
+export function driverFor(agent: CodingAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
   // Without an id, a driver for no run's agent: a session that only names one.
-  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !RUN_PICKS_ENV.includes(name)))
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !SESSION_PICKS_ENV.includes(name)))
   if (id !== undefined) env[AGENT_ID_ENV] = id
   // On the computer's accounts of the agent's list, or the few the run's profile names, the next free one taking over at a limit; the one to start on, when whoever started the run said.
   const prefer = process.env[ACCOUNT_ENV]?.trim() ?? first

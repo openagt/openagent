@@ -1,8 +1,8 @@
 import { stat } from 'node:fs/promises'
-import type { RunSummary } from '../../run-summary.js'
+import type { SessionSummary } from '../../session-summary.js'
 import { callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../../log/log-window.js'
-import type { RunEvent } from '../../log/run-event.js'
-import type { LocalSessions, RunRef } from '../../engine/host.js'
+import type { SessionEvent } from '../../log/session-event.js'
+import type { LocalSessions, SessionRef } from '../../engine/host.js'
 import { NO_WINDOW } from '../../browser.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { refOf } from '../ref-of.js'
@@ -16,7 +16,7 @@ import { sessionInfo, type SessionInfo } from './facts.js'
 type ReadHost = Pick<RpcHost, 'project'>
 
 /** Every event of the session `agentId`, as they are now, waited for at most `within` ms; none for a session that is not there. */
-async function logOf(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agentId: string, within?: number): Promise<RunEvent[]> {
+async function logOf(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agentId: string, within?: number): Promise<SessionEvent[]> {
   const ref = await refOf(host, agentId)
   return ref ? sessions.log(ref, within).catch(() => []) : []
 }
@@ -71,7 +71,7 @@ async function folderThere(folder: string | undefined): Promise<string | undefin
 }
 
 /** One session, as its list has it; none when it is not there. */
-async function listed(sessions: Pick<LocalSessions, 'list'>, { id, project }: RunRef): Promise<RunSummary | undefined> {
+async function listed(sessions: Pick<LocalSessions, 'list'>, { id, project }: SessionRef): Promise<SessionSummary | undefined> {
   return (await sessions.list(project, { ids: [id] }).catch(() => []))[0]
 }
 

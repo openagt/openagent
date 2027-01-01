@@ -95,7 +95,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
                   {on.length > 0 && (
                     <ul className="mt-2">
                       {on.map(command => (
-                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} runHref={run => host.agentHref(row.project.id, run)} onOpenRun={run => host.openAgent(row.project.id, run)} reload={reload} />
+                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} sessionHref={session => host.agentHref(row.project.id, session)} onOpenSession={session => host.openAgent(row.project.id, session)} reload={reload} />
                       ))}
                     </ul>
                   )}
@@ -124,12 +124,12 @@ export function SchedulerCard({ projects }: UiCardProps) {
  * started opens from it. At its end, "Run now" starts one at once, and what it answered
  * stays on the row: the run it started, or why none did.
  */
-function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload }: { project: UiProject; command: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; runHref: (run: string) => string; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
+function OnRow({ project, command, stopped, lookedAt, sessionHref, onOpenSession, reload }: { project: UiProject; command: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; sessionHref: (session: string) => string; onOpenSession: (session: string) => void; reload: () => Promise<void> }) {
   const host = useModuleHost()
   const down = useOpenAgentDown()
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<Answered>()
-  const started = said?.started || command.decision?.run
+  const started = said?.started || command.decision?.session
   // Switched on, and still not starting: no green dot, and why in the warning colour.
   const held = cannotRun(command) !== undefined || heldBy(command) !== undefined || checkFailed(command)
   const runNow = async (): Promise<void> => {
@@ -153,7 +153,7 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
         </span>
       )}
       {started !== undefined && started !== '' && (
-        <a href={runHref(started)} onClick={inPlace(() => onOpenRun(started))} className="min-w-0 truncate text-xs text-info hover:underline">
+        <a href={sessionHref(started)} onClick={inPlace(() => onOpenSession(started))} className="min-w-0 truncate text-xs text-info hover:underline">
           {said?.started ? 'Started: open it' : `Started an agent${lookedAt !== undefined ? ` ${formatAge(lookedAt)}` : ''}: open it`}
         </a>
       )}

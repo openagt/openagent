@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, personName, rpcClient, runsAgain, useModuleHost, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, personName, rpcClient, sessionsAgain, useModuleHost, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
 import { personSaid, usePeople } from './use-people.js'
-import { agentLabel, runCell, runState, useNamesRuns, awaitingName, usePinnedRuns } from '@openagt/sessions/parts'
+import { agentLabel, sessionCell, sessionState, useNamesSessions, awaitingName, usePinnedSessions } from '@openagt/sessions/parts'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -45,12 +45,12 @@ export function useSessionList(list: string, count: number): { sessions: readonl
   const host = useModuleHost()
   const { projectId, open, starting, gone } = useSessionsAt()
   const projects = useProjects().map(project => project.id)
-  const pins = usePinnedRuns()
+  const pins = usePinnedSessions()
   const waiting = useWaiting().all.items
   // The session on the page, once a read of the list did not have it: an old one is listed while it is open.
   const [opened, setOpened] = useState<string>()
   // In one order, whatever the items' own: the list is read anew only when another session waits.
-  const kept = useMemo(() => [...new Set([...pins, ...(opened !== undefined ? [opened] : []), ...waiting.flatMap(item => (item.scope === 'run' && item.run !== undefined ? [item.run] : []))])].sort(), [pins, waiting, opened])
+  const kept = useMemo(() => [...new Set([...pins, ...(opened !== undefined ? [opened] : []), ...waiting.flatMap(item => (item.scope === 'session' && item.session !== undefined ? [item.session] : []))])].sort(), [pins, waiting, opened])
   const limit = count + pins.length
   const asked = { limit, kept }
   const [waited, setWaited] = useState(false)
@@ -60,7 +60,7 @@ export function useSessionList(list: string, count: number): { sessions: readonl
     waited ? WAITED_EVERY_MS : EVERY_MS,
     [projectId, limit, kept.join(), projectId === null ? projects.join() : ''],
     { remember: `logs:${list}-v1:${projectId ?? ''}`, stored: true },
-    runsAgain(projectId ?? undefined),
+    sessionsAgain(projectId ?? undefined),
   )
   // A session just started, or deleted, is read for at once.
   const changed = `${starting?.agentId ?? ''}:${gone.size}`
@@ -68,7 +68,7 @@ export function useSessionList(list: string, count: number): { sessions: readonl
   const sessions = useMemo(() => (gone.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !gone.has(agent.id))), [read, gone])
   const unlisted = open !== null && open.agentId !== starting?.agentId && state === 'fresh' && !sessions.some(({ agent }) => agent.id === open.agentId) ? open.agentId : undefined
   useEffect(() => void (unlisted !== undefined && setOpened(unlisted)), [unlisted])
-  const naming = useNamesRuns()
+  const naming = useNamesSessions()
   const due = (starting !== null && !sessions.some(({ agent }) => agent.id === starting.agentId)) || sessions.some(({ agent }) => awaitingName(agent, naming))
   useEffect(() => setWaited(due), [due])
   return { sessions, state, reach: read.whole ? Infinity : read.limit }
@@ -84,7 +84,7 @@ export async function sessionsToFind(host: ModuleHost, projectIds: readonly stri
   if (place === undefined) return []
   const found = await rpcClient<Server>(host).found(place, { projects: [...projectIds] })
   return found.map(({ id, projectId, under, status, startedAt, title, prompt, branch, backgroundSince, saving, pr }) => {
-    const { state, word } = runState({ status, backgroundSince, saving, prs: pr ? [pr] : [] })
+    const { state, word } = sessionState({ status, backgroundSince, saving, prs: pr ? [pr] : [] })
     const number = pr && `#${pr.number}`
     return {
       name: agentLabel({ id, startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(branch !== undefined ? { branch } : {}) }),
@@ -92,7 +92,7 @@ export async function sessionsToFind(host: ModuleHost, projectIds: readonly stri
       projectId,
       ...(under !== undefined ? { under } : {}),
       opens: { session: id },
-      state: { mark: runCell(state), word },
+      state: { mark: sessionCell(state), word },
       ...(number !== undefined ? { note: number } : {}),
       date: { label: 'Started', at: startedAt },
       facts: [...(branch !== undefined ? [{ label: 'Branch', text: branch, code: true as const }] : []), ...(number !== undefined ? [{ label: 'Pull request', text: [number, pr?.title].filter(Boolean).join(' · ') }] : [])],
@@ -110,7 +110,7 @@ export const sessionKey = (projectId: string, agentId: string): string => `${pro
  */
 export function useNeeds(): ReadonlyMap<string, WaitingItem> {
   // Newest last, so a session that waits on two things is said by its newest.
-  return new Map([...useWaiting().all.items].reverse().flatMap(item => (item.scope === 'run' && item.run !== undefined ? [[sessionKey(item.projectId, item.run), item] as const] : [])))
+  return new Map([...useWaiting().all.items].reverse().flatMap(item => (item.scope === 'session' && item.session !== undefined ? [[sessionKey(item.projectId, item.session), item] as const] : [])))
 }
 
 /** How much of a session's work still waits before it leaves this computer, which its "Waiting on human" item says beside its words: "2 files", "1 commit". */

@@ -11,7 +11,7 @@ import { IMAGE_MAX_BYTES, IMAGES_PER_MESSAGE } from './image-bounds.js'
 // every hop between name an image by the name it is kept under, its content's hash and its kind
 // (`<sha256>.png`); only a driver, as it hands the image to its agent, reads the file.
 //
-// The images of a run's own are kept here too, by the run's log (`run-images.ts`): an image the agent
+// The images of a run's own are kept here too, by the run's log (`session-images.ts`): an image the agent
 // read or made, or named in its message, as it was then, so the chat shows it after the file has
 // gone. Those may be SVG as well, which no agent reads: a message never goes with one.
 
@@ -41,7 +41,7 @@ export type ImageMediaType = (typeof KINDS)[Kind]['type']
 const NAME = /^[0-9a-f]{64}\.(png|jpg|gif|webp|svg)$/
 
 /** The most bytes an image of a run's is kept at: a full-page screenshot, not a video. */
-export const RUN_IMAGE_MAX_BYTES = 20 * 1024 * 1024
+export const SESSION_IMAGE_MAX_BYTES = 20 * 1024 * 1024
 
 /** The folder the images are kept in, for the user `env` is. */
 export function imagesDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -97,11 +97,11 @@ export async function keepImage(type: string, bytes: Buffer, env: NodeJS.Process
 
 /**
  * Keep `bytes` when they are an image of a kind the store keeps, SVG too, and no larger than
- * {@link RUN_IMAGE_MAX_BYTES}: the name it is kept under, else none. What a run's log keeps of the
+ * {@link SESSION_IMAGE_MAX_BYTES}: the name it is kept under, else none. What a run's log keeps of the
  * images its agent read, made or named, whatever their file was called.
  */
 export async function keepAnyImage(bytes: Buffer, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
-  if (bytes.length === 0 || bytes.length > RUN_IMAGE_MAX_BYTES) return undefined
+  if (bytes.length === 0 || bytes.length > SESSION_IMAGE_MAX_BYTES) return undefined
   const kind = (Object.keys(KINDS) as Kind[]).find(one => KINDS[one].is(bytes))
   return kind === undefined ? undefined : keep(kind, bytes, env)
 }

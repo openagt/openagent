@@ -12,8 +12,8 @@ const { ActivityPanel } = await import('./ActivityPanel.js')
 
 afterEach(cleanup)
 
-const run: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
-const base = { runsOn: 'This computer', background: [], subagents: [], run }
+const session: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
+const base = { runsOn: 'This computer', background: [], subagents: [], session }
 const part = (name: string) => screen.getByRole('region', { name })
 const rows = (name: string) => [...part(name).querySelectorAll('.truncate:not(.truncate .truncate)')].map(row => row.textContent)
 
@@ -55,10 +55,10 @@ describe("a session's Activity panel", () => {
   })
 
   test('while the agent works, its context fills up as it goes: each new reading shows without waiting for the turn to end', () => {
-    const working = { ...run, working: true, ended: false }
-    const { rerender } = render(<ActivityPanel {...base} run={working} context={{ used: 0, size: 1_000_000 }} />)
+    const working = { ...session, working: true, ended: false }
+    const { rerender } = render(<ActivityPanel {...base} session={working} context={{ used: 0, size: 1_000_000 }} />)
     expect(part('Context').textContent).toBe('Context0% used0 / 1.0MUpdates as the agent works.')
-    rerender(<ActivityPanel {...base} run={working} context={{ used: 310_000, size: 1_000_000 }} />)
+    rerender(<ActivityPanel {...base} session={working} context={{ used: 310_000, size: 1_000_000 }} />)
     expect(part('Context').textContent).toBe('Context31% used310k / 1.0MUpdates as the agent works.')
     expect(within(part('Context')).getByRole('img', { name: '31% of the context used' })).toBeTruthy()
   })
@@ -125,7 +125,7 @@ describe("a session's Activity panel", () => {
   const Project = ({ pr }: UiChatPartProps) => (pr ? <WorkRow project name="shop" pr={pr} actions={<button type="button" data-next-step>Commit</button>} /> : null)
   const changes = (states: readonly ('open' | 'merged' | 'closed')[], last?: 'merged') => (
     <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Project, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
-      <ActivityPanel {...base} run={{ ...run, projectName: 'shop', ...(last ? { pr: { number: 9, url: 'https://x/pull/9', state: last } } : {}), earlierPrs: states.map((state, at) => ({ number: at + 1, url: `https://x/pull/${at + 1}`, state, title: `Title ${at + 1}`, diff: { additions: 4, deletions: 1 } })) }} />
+      <ActivityPanel {...base} session={{ ...session, projectName: 'shop', ...(last ? { pr: { number: 9, url: 'https://x/pull/9', state: last } } : {}), earlierPrs: states.map((state, at) => ({ number: at + 1, url: `https://x/pull/${at + 1}`, state, title: `Title ${at + 1}`, diff: { additions: 4, deletions: 1 } })) }} />
     </ModulesContext.Provider>
   )
 

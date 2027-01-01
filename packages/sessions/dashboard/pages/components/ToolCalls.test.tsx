@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallSession, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, SessionCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
@@ -9,7 +9,7 @@ import { SAMPLE_CALLS } from '../../test-utils.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/sessions/parts'
 
 // Every chat here is a run's on a coding agent that words its calls.
-const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })
+const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider> })
 
 afterEach(() => {
   cleanup()
@@ -557,12 +557,12 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
   test('is drawn under the row, given the run and when each step of the row that gave back ran', () => {
     render(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
+        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: true }}>
           <ToolCalls steps={steps} />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('run-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
+    expect(screen.getByText('session-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
   })
 
   test("is not drawn outside a run's chat, nor under a row no step of which gave back", () => {
@@ -571,16 +571,16 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
         <ToolCalls steps={steps} />
       </ModulesContext.Provider>,
     )
-    expect(screen.queryByText(/run-1/)).toBeNull()
+    expect(screen.queryByText(/session-1/)).toBeNull()
     cleanup()
     render(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
           <ToolCalls steps={[bash('ls designs'), bash('designs put x')]} />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.queryByText(/run-1/)).toBeNull()
+    expect(screen.queryByText(/session-1/)).toBeNull()
   })
 })
 
@@ -593,17 +593,17 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
   const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
   const message = (text: string, projectId = 'p1', at?: string) => (
     <ModulesContext.Provider value={modules}>
-      <CallRun.Provider value={{ projectId, agentId: 'run-1', working: false }}>
+      <CallSession.Provider value={{ projectId, agentId: 'session-1', working: false }}>
         <ModuleMessage text={text} at={at}>
           <p>as every message: {text}</p>
         </ModuleMessage>
-      </CallRun.Provider>
+      </CallSession.Provider>
     </ModulesContext.Provider>
   )
 
   test('a message the module says is its own is drawn by it, in place of the message as sent, given the run, the text and when', () => {
     render(message('Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder\n\nBoard: A', 'p1', '2026-12-12T10:00:00.000Z'))
-    expect(screen.getByText('run-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
+    expect(screen.getByText('session-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
     expect(screen.queryByText(/as every message/)).toBeNull()
   })
 

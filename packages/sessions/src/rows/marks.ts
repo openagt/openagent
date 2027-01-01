@@ -8,13 +8,13 @@ import type { AgentMeta } from './row.js'
 /** How a request stands, as its git host's module last read it, and the ones that module found to be a run's. */
 type PrStates = {
   get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: NonNullable<AgentMeta['prChecks']>; conflictsWith?: string } | undefined
-  ofRun?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
+  ofSession?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
 }
 
 /** The pull requests `read`, as a row's marks look them up. */
 export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
   const at = new Map(read.map(({ additions, deletions, ...pr }) => [pr.url, { ...pr, ...(additions !== undefined && deletions !== undefined ? { diff: { additions, deletions } } : {}) }]))
-  return { get: url => at.get(url), ofRun: id => read.filter((pr): pr is OwnedRequest & { number: number } => pr.session === id && pr.number !== undefined) }
+  return { get: url => at.get(url), ofSession: id => read.filter((pr): pr is OwnedRequest & { number: number } => pr.session === id && pr.number !== undefined) }
 }
 
 /**
@@ -25,7 +25,7 @@ export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
  * that says it (`ui.attention`), which the row shows from there.
  */
 export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] {
-  const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
+  const withRead = agents.map(agent => withSessionsRequests(agent, known.ofSession?.(agent.id) ?? []))
   if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
   // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
   const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'title' | 'branch' | 'diff' | 'checks' | 'conflictsWith'> => {
@@ -47,7 +47,7 @@ export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] 
  * branch it is on is its request, the others the ones it opened before, on the branches it left. A
  * copy's (`repo`) goes after that copy's others (#2577).
  */
-function withRunsRequests(agent: AgentMeta, read: readonly { number: number; url: string; branch?: string; repo?: string }[]): AgentMeta {
+function withSessionsRequests(agent: AgentMeta, read: readonly { number: number; url: string; branch?: string; repo?: string }[]): AgentMeta {
   const named = new Set([agent.pr?.url, ...(agent.earlierPrs ?? []).map(pr => pr.url), ...(agent.copyPrs ?? []).map(pr => pr.url)])
   const fresh = read.filter(pr => !named.has(pr.url)).sort((a, b) => a.number - b.number)
   if (fresh.length === 0) return agent

@@ -30,11 +30,11 @@ import {
   useSessionsAt,
   type WaitingItem,
 } from '@openagt/ui/module'
-import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesRuns, usePinnedRuns, type MenuAt } from '@openagt/sessions/parts'
+import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesSessions, usePinnedSessions, type MenuAt } from '@openagt/sessions/parts'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'
-import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from './recents-sort.js'
+import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupSessions, sortSessions, type RecentsGroup, type RecentsSort } from './recents-sort.js'
 import { SessionRow, type Showing } from './SessionRow.js'
 import { sessionKey, useNeeds, useProjectsOf, useSessionList, useSessionPeople, type ListedSession } from './sessions.js'
 import { usePresses } from './unchanged.js'
@@ -71,7 +71,7 @@ export function SidebarLog() {
   // and, cut by project, a row in each one's group. It opens on its own page all the same.
   const projectsOf = useProjectsOf()
   const needs = useNeeds()
-  const rows: Row[] = sortRuns(
+  const rows: Row[] = sortSessions(
     sessions.flatMap((session): Row[] => {
       const key = sessionKey(session.projectId, session.agent.id)
       const row = { ...session, key, need: needs.get(key) }
@@ -87,11 +87,11 @@ export function SidebarLog() {
   const standsIn = starting !== null && !rows.some(row => row.agent.id === starting.agentId)
   const isOpen = (row: Row) => open !== null && row.agent.id === open.agentId && row.projectId === open.projectId
   // The ones the person pinned, in the order they pinned them, each once: cut by project, a session listed under two has two rows.
-  const pins = usePinnedRuns()
+  const pins = usePinnedSessions()
   const pinned = pins.flatMap(id => rows.find(row => row.agent.id === id) ?? [])
   const logged = rows.filter(row => !pins.includes(row.agent.id))
   const stuck = useStuckParts(list, `${pinned.length > 0}`)
-  const groups = groupRuns(logged, groupBy, order)
+  const groups = groupSessions(logged, groupBy, order)
   // The first rows alone are drawn, and more as the Log is scrolled to its end (`log-shown.ts`).
   const inOrder = groups.flatMap(group => group.rows)
   const { shown, more } = useLogShown(scope ?? 'every project', inOrder.findIndex(isOpen))
@@ -101,7 +101,7 @@ export function SidebarLog() {
 
   const personOf = useSessionPeople(sessions, 'sidebar:people')
   const codingAgents = useAgents()
-  const namesRuns = useNamesRuns()
+  const namesSessions = useNamesSessions()
 
   // A row is drawn again only when what it shows changed (`unchanged.ts`): its presses are the same functions at every draw.
   const rowOf = new Map(rows.map(row => [row.key, row]))
@@ -137,7 +137,7 @@ export function SidebarLog() {
         intent={agentLabel(agent)}
         // A name is seconds away: the row holds the place rather than printing the whole prompt and
         // swapping it for the name a moment later.
-        naming={awaitingName(agent, namesRuns)}
+        naming={awaitingName(agent, namesSessions)}
         driver={agent.driver}
         scheduled={agent.scheduled}
         startedBy={agent.startedBy}
@@ -198,8 +198,8 @@ export function SidebarLog() {
                     printing the prompt and having it swapped a second later. */}
                 <SessionRow
                   status="running"
-                  intent={namesRuns ? undefined : starting.intent}
-                  naming={namesRuns}
+                  intent={namesSessions ? undefined : starting.intent}
+                  naming={namesSessions}
                   project={everyProject ? starting.projectName : undefined}
                   subtitle="just now"
                   age="now"

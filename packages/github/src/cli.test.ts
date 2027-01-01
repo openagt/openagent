@@ -26,12 +26,12 @@ interface Ran {
 }
 
 /** A run's environment: the account it was given, one of OpenAgent's, so gh works as it. */
-const IN_A_RUN = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
+const IN_A_SESSION = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
 
 async function run(cwd: string, argv: string[], deps: CliDeps = {}): Promise<Ran> {
   const outLines: string[] = []
   const errLines: string[] = []
-  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_RUN, ...deps.env } })
+  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_SESSION, ...deps.env } })
   return { code, out: outLines.length ? JSON.parse(outLines.join('\n')) : undefined, err: errLines.join('\n') }
 }
 
@@ -177,16 +177,16 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     const closing = 'Fixed.\n\nCloses tickets/2026-12-06_fix-it.md\nCloses #7'
-    const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'work-queue' } } })
+    const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', session: 'r9', started: { automation: 'work-queue' } } })
     assert.equal(automatic.code, 0, automatic.err)
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
     assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\n${closing}`)
     // A person's session, by their username on a computer shared by a team; with no secure address here, the reader's own dashboard.
-    await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
+    await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('https://experiment.tail928322.ts.net', 'http://localhost:4200')
     assert.equal(created[2]!.at(-1), `🤖 *automated* · [@rom's session](${installed}/r10)\n\n${closing}`)
     // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
-    await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
+    await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
     await rm(config, { recursive: true, force: true })
   } finally {
@@ -241,8 +241,8 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
       if (args[1] === 'merge') return ''
       throw new Error(`unexpected ${args.join(' ')}`)
     }
-    const inRun = { AGENT_DIARY: join(dir, 'r1.jsonl') }
-    const writer = { driver: 'claude-code', run: 'r1' }
+    const sessionEnv = { AGENT_DIARY: join(dir, 'r1.jsonl') }
+    const writer = { driver: 'claude-code', session: 'r1' }
     const merges = (): number => calls.filter(c => c[1] === 'merge').length
     const automation = { ...writer, started: { automation: 'work-queue' } }
     const inSession = { ...writer, started: { person: true as const, login: 'rom' } }
@@ -250,10 +250,10 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
       for (const body of ['Closes tickets/2026-12-17_unsure.md', '**Uncertainty after the work: 2/10**', 'Fixed.']) {
         open = undefined
         const before = merges()
-        const opened = await run(dir, ['open', '--title', 'Fix it', '--body', body, '--merge'], { gh, env: inRun, writer: by })
+        const opened = await run(dir, ['open', '--title', 'Fix it', '--body', body, '--merge'], { gh, env: sessionEnv, writer: by })
         assert.equal(opened.code, 0, opened.err)
         assert.ok(!open!.body.includes('Waits for a review'), open!.body)
-        const landing = await run(dir, ['merge', '42'], { gh, env: inRun, writer: by })
+        const landing = await run(dir, ['merge', '42'], { gh, env: sessionEnv, writer: by })
         assert.equal(landing.code, 0, landing.err)
         assert.equal(merges() - before, 2, body)
       }
@@ -261,7 +261,7 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
     // Opened for review, nothing is armed.
     open = undefined
     const before = merges()
-    assert.equal((await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.'], { gh, env: inRun, writer: automation })).code, 0)
+    assert.equal((await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.'], { gh, env: sessionEnv, writer: automation })).code, 0)
     assert.equal(merges(), before)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -304,7 +304,7 @@ test("open, in an agent's run, from a clone outside its session: the request is 
 
     // A press of the dashboard's records its request itself, and a person's open is no run's: neither is noted.
     listed.length = 0
-    await run(clone, ['open', '--title=Bump'], { gh, env, writer: { run: 'r9' } })
+    await run(clone, ['open', '--title=Bump'], { gh, env, writer: { session: 'r9' } })
     listed.length = 0
     await run(clone, ['open', '--title=Bump'], { gh })
     assert.equal((await readOpened(note)).length, 2)
@@ -353,12 +353,12 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
     if (args[1] === 'merge') return ''
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
-  const inRun = { AGENT_DIARY: '/runs/r1.jsonl' }
-  const refused = await run('/r', ['merge', '5'], { gh, env: inRun })
+  const sessionEnv = { AGENT_DIARY: '/runs/r1.jsonl' }
+  const refused = await run('/r', ['merge', '5'], { gh, env: sessionEnv })
   assert.equal(refused.code, 1)
   assert.deepEqual(refused.out, { ok: false, reason: 'merge-refused', number: 5, issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
   assert.equal(refused.err, 'pull request 5 does not merge by itself: it closes an issue opened by someone who cannot write to the project (#9 by @dani): a person with write access merges it')
-  const watched = await run('/r', ['watch', '5'], { gh, env: inRun })
+  const watched = await run('/r', ['watch', '5'], { gh, env: sessionEnv })
   assert.deepEqual([watched.code, (watched.out as { reason?: string }).reason], [1, 'merge-refused'])
   const pressed = await run('/r', ['merge', '5'], { gh })
   assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
@@ -744,7 +744,7 @@ test("comment in a project: the first line links the session that wrote it on th
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }
-    const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'reply' } }
+    const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', session: 'r9', started: { automation: 'reply' } }
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
     const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)`
     assert.equal((await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer })).code, 0)
@@ -788,14 +788,14 @@ test("comment from a run's copy of a repo its project adds: the first line links
     const project = 'https://experiment.tail928322.ts.net/vike'
     assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
     // The dashboard's Open PR names the project itself.
-    await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
+    await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { session: 'r9', project: vike } })
     assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
     // A session with no project keeps its log in its own folder: its copy is no project's, and its own page is linked.
     const own = join(sessions, 'r10', 'vike-react')
     mkdirSync(join(sessions, 'r10', '.openagent'), { recursive: true })
     mkdirSync(own)
     await git(['init', '-q', '-b', 'main'], own)
-    await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { run: 'r10' } })
+    await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { session: 'r10' } })
     assert.equal(asked[2]![3], `body=🤖 *automated* · [session](https://experiment.tail928322.ts.net/session/r10)\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -968,7 +968,7 @@ test("who started the run that writes, as its log's first prompt says: an automa
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom', scheduled: true } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, session: 'w', started: { person: true, login: 'rom', scheduled: true } })
     assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })

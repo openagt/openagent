@@ -30,7 +30,7 @@ export default defineModule<GithubPlugin & SkillsPlugin & UiPlugin>({
     pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
   },
   skills: {
-    runSkills: () => [
+    sessionSkills: () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       { name: 'queue', dir: new URL('../skills/queue/', import.meta.url), command: 'queue' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),

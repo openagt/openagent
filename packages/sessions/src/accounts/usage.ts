@@ -7,7 +7,7 @@ import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, LoginWho, UsageWindow } from '@openagt/agent-driver'
 
 // How full each account is, now where it can be known: the agent reads it where it can
-// (`RunAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
+// (`CodingAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
 // cannot read says what its last run saw. An account a limit keeps out is read since the limit, and
 // one whose reading has room is freed on the list: its limit went early (a bigger plan). One its
 // agent refused is freed so only when the person asks to check again. One with no reading whose plan

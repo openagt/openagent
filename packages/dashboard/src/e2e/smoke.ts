@@ -59,7 +59,7 @@ export interface Smoke {
   /** Start a run from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
   /** The project's runs, as OpenAgent lists them. */
-  runs(): Promise<ModuleAgent[]>
+  sessions(): Promise<ModuleAgent[]>
   /**
    * Wait until the run whose prompt this was is listed in one of `states`. The page shows a run's
    * first lines from its diary a moment before the list has the run.
@@ -86,11 +86,11 @@ export function smoke(): Smoke {
     if (!demo) throw new Error('no demo: the stories run only once it is up')
     return demo
   }
-  const runs = (): Promise<ModuleAgent[]> => theDemo().agentsOf(theDemo().project.id)
+  const sessions = (): Promise<ModuleAgent[]> => theDemo().agentsOf(theDemo().project.id)
 
   return {
     demo: theDemo,
-    runs,
+    sessions,
 
     async flow(name, steps, options) {
       const page = await browser!.newPage({ viewport: { width: 1280, height: 800 } })
@@ -123,7 +123,7 @@ export function smoke(): Smoke {
       const deadline = Date.now() + 30_000
       let last: ModuleAgent | undefined
       for (;;) {
-        last = (await runs()).find(agent => agent.ask === prompt)
+        last = (await sessions()).find(agent => agent.ask === prompt)
         if (last && states.includes(last.status)) return last
         if (Date.now() > deadline) throw new Error(`the run "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
         await new Promise(r => setTimeout(r, 200))

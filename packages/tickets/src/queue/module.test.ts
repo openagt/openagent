@@ -102,7 +102,7 @@ test('fanOut starts one run per entry in order, each on its own entry, and stops
     prompts.push(prompt)
     return { ok: true, agentId: `run-${prompts.length}` }
   }, ['a', 'b'])
-  assert.deepEqual(ok, { started: ['run-1', 'run-2'] })
+  assert.deepEqual(ok, { started: ['session-1', 'session-2'] })
   assert.deepEqual(prompts, [workOnEntryPrompt('a'), workOnEntryPrompt('b')])
 
   const seen: string[] = []
@@ -110,7 +110,7 @@ test('fanOut starts one run per entry in order, each on its own entry, and stops
     seen.push(prompt)
     return seen.length === 2 ? { ok: false, error: 'OpenAgent refused' } : { ok: true, agentId: `run-${seen.length}` }
   }, ['a', 'b', 'c'])
-  assert.deepEqual(stopped, { started: ['run-1'], error: 'OpenAgent refused' })
+  assert.deepEqual(stopped, { started: ['session-1'], error: 'OpenAgent refused' })
   assert.equal(seen.length, 2, 'the third entry is never tried')
   assert.deepEqual(await fanOut(async () => ({ ok: true, agentId: 'x' }), []), { started: [] })
 })

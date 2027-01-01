@@ -46,10 +46,10 @@ describe('useLiveEvents addressing (#770)', () => {
 
   test('resubscribes when the selected run changes, so two runs never share a feed', async () => {
     openEvents.mockResolvedValue(fakeChannel().channel)
-    const { rerender } = render(<Probe projectId="p1" agentId="run-a" />)
-    await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'run-a', undefined))
-    rerender(<Probe projectId="p1" agentId="run-b" />)
-    await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'run-b', undefined))
+    const { rerender } = render(<Probe projectId="p1" agentId="session-a" />)
+    await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'session-a', undefined))
+    rerender(<Probe projectId="p1" agentId="session-b" />)
+    await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'session-b', undefined))
   })
 
   test('no run id subscribes to nothing: OpenAgent streams no run for none', () => {
@@ -65,7 +65,7 @@ describe('useLiveEvents stream loss (#948)', () => {
   test('an errored close reports the stream lost and resubscribes', async () => {
     const first = fakeChannel()
     openEvents.mockResolvedValue(first.channel)
-    render(<Probe projectId="p1" agentId="run-a" />)
+    render(<Probe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.dropWith(new Error('connection reset'))
     await waitFor(() => expect(screen.getByText('lost')).toBeTruthy())
@@ -77,7 +77,7 @@ describe('useLiveEvents stream loss (#948)', () => {
   test('a clean close neither alarms nor retries', async () => {
     const first = fakeChannel()
     openEvents.mockResolvedValue(first.channel)
-    render(<Probe projectId="p1" agentId="run-a" />)
+    render(<Probe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.dropWith()
     // Give a would-be retry room to fire, then assert it did not.
@@ -88,7 +88,7 @@ describe('useLiveEvents stream loss (#948)', () => {
 
   test('a failed subscribe reports the stream lost and keeps trying', async () => {
     openEvents.mockRejectedValueOnce(new Error('OpenAgent is down')).mockResolvedValue(fakeChannel().channel)
-    render(<Probe projectId="p1" agentId="run-a" />)
+    render(<Probe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(screen.getByText('lost')).toBeTruthy())
     await waitFor(() => expect(screen.getByText('live')).toBeTruthy(), { timeout: 3000 })
   })
@@ -109,7 +109,7 @@ describe('useLiveEvents run scoping', () => {
   test("a run's own feed keeps the transcript from before a resume's session boundary", async () => {
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     ch.push(log('a'))
     ch.push({ kind: 'session' })
@@ -135,7 +135,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
   test('the first subscribe shows nothing of the replay until it is all in: never its first turn as if it were going on', async () => {
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     // The first turn, then the rest of a long replay that takes seconds to come.
     act(() => ['first-turn', 'its-steps'].forEach(m => ch.push(log(m))))
@@ -154,7 +154,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     const first = fakeChannel()
     const second = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     first.push({ kind: 'stream-sync' })
@@ -179,7 +179,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     const first = fakeChannel()
     const second = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     first.push({ kind: 'stream-sync' })
@@ -202,7 +202,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     const first = fakeChannel()
     const second = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     first.push(log('b'))
@@ -228,7 +228,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     const second = fakeChannel()
     const third = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel).mockResolvedValue(third.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
+    render(<FeedProbe projectId="p1" agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     first.push(log('b'))
@@ -266,7 +266,7 @@ describe('useLiveEvents going back to a run', () => {
     const b = fakeChannel()
     const again = fakeChannel()
     openEvents.mockResolvedValueOnce(a.channel).mockResolvedValueOnce(b.channel).mockResolvedValue(again.channel)
-    const { rerender } = render(<FeedProbe agentId="run-a" />)
+    const { rerender } = render(<FeedProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     a.push(log('a1'))
     a.push({ kind: 'stream-sync' })
@@ -274,14 +274,14 @@ describe('useLiveEvents going back to a run', () => {
     await waitFor(() => expect(feed()).toBe('a1,a2 replayed'))
 
     // Another run never seen here starts empty: none of run A's lines show as its own.
-    rerender(<FeedProbe agentId="run-b" />)
+    rerender(<FeedProbe agentId="session-b" />)
     expect(feed()).toBe(' replaying')
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(2))
     b.push(log('b1'))
     b.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('b1 replayed'))
 
-    rerender(<FeedProbe agentId="run-a" />)
+    rerender(<FeedProbe agentId="session-a" />)
     expect(feed()).toBe('a1,a2 replaying')
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(3))
     again.push(log('a1'))
@@ -310,14 +310,14 @@ describe('useLiveEvents replay', () => {
     const first = fakeChannel()
     const second = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    const { rerender } = render(<ReplayProbe agentId="run-a" />)
+    const { rerender } = render(<ReplayProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(replay()).toBe('0 replaying')
     first.push({ kind: 'stream-sync' })
     await waitFor(() => expect(replay()).toBe('1 replayed'))
-    rerender(<ReplayProbe agentId="run-b" />)
+    rerender(<ReplayProbe agentId="session-b" />)
     expect(replay()).toBe('0 replaying')
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(2))
     second.push(log('b'))
@@ -329,7 +329,7 @@ describe('useLiveEvents replay', () => {
     vi.useFakeTimers()
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)
-    render(<ReplayProbe agentId="run-a" />)
+    render(<ReplayProbe agentId="session-a" />)
     await act(async () => {})
     act(() => void vi.advanceTimersByTime(3500))
     expect(replay()).toBe('0 replaying')
@@ -343,7 +343,7 @@ describe('useLiveEvents replay', () => {
 // The message the agent is writing streams in as the text so far, beside the feed and never in it.
 describe('useLiveEvents message being written', () => {
   function Writing() {
-    const { events, writing } = useLiveEvents('p1', 'run-a')
+    const { events, writing } = useLiveEvents('p1', 'session-a')
     return (
       <span>
         {events.length} events, writing: [{writing}]
@@ -414,7 +414,7 @@ describe('useLiveEvents message being written', () => {
 
   test('the thought being written is apart from the message, and goes when the whole thought comes', async () => {
     function Thinking() {
-      const { events, writing, thinking } = useLiveEvents('p1', 'run-a')
+      const { events, writing, thinking } = useLiveEvents('p1', 'session-a')
       return <span>{`${events.length} events, writing: [${writing}], thinking: [${thinking}]`}</span>
     }
     const ch = fakeChannel()
@@ -464,7 +464,7 @@ describe('useLiveEvents out of sight', () => {
     const first = closable()
     const second = closable()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
-    render(<FeedProbe agentId="run-a" />)
+    render(<FeedProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     act(() => {
       ;['a', 'b'].forEach(m => first.push(log(m)))
@@ -491,7 +491,7 @@ describe('useLiveEvents out of sight', () => {
     const first = closable()
     const second = closable()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
-    render(<FeedProbe agentId="run-a" />)
+    render(<FeedProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     const history = Array.from({ length: 40 }, (_, at) => `e${at}`)
     act(() => {
@@ -526,7 +526,7 @@ describe('useLiveEvents out of sight', () => {
     const first = closable()
     const second = closable()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
-    render(<FeedProbe agentId="run-a" />)
+    render(<FeedProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     const history = Array.from({ length: 40 }, (_, at) => `e${at}`)
     act(() => {
@@ -563,7 +563,7 @@ describe('useLiveEvents out of sight', () => {
     const load = vi.fn(async () => void asked.push('poll'))
     function Both() {
       usePolled(load, undefined, 60_000, [])
-      return <FeedProbe agentId="run-a" />
+      return <FeedProbe agentId="session-a" />
     }
     render(<Both />)
     await waitFor(() => expect(asked).toEqual(expect.arrayContaining(['stream', 'poll'])))
@@ -577,7 +577,7 @@ describe('useLiveEvents out of sight', () => {
   test('a tab out of sight from the start opens its stream only once in sight', async () => {
     visibility.mockReturnValue('hidden')
     openEvents.mockResolvedValue(closable().channel)
-    render(<FeedProbe agentId="run-a" />)
+    render(<FeedProbe agentId="session-a" />)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(openEvents).not.toHaveBeenCalled()
     setHidden(false)
@@ -588,7 +588,7 @@ describe('useLiveEvents out of sight', () => {
     const late = closable()
     let open: (channel: unknown) => void = () => {}
     openEvents.mockReturnValueOnce(new Promise(resolve => (open = resolve)))
-    render(<FeedProbe agentId="run-a" />)
+    render(<FeedProbe agentId="session-a" />)
     await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     setHidden(true)
     await act(async () => open(late.channel))

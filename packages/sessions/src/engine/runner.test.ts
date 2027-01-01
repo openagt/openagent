@@ -6,24 +6,24 @@ import { test } from 'node:test'
 import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, type FakeCodingAgentSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
+import { FakeDriver, type FakeCodingAgentSession, isPidAlive, type CodingAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller } from '@openagt/team'
 import { defineModule, settingsIn } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
-import { runCommand } from './run.js'
-import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startRun } from './runner.js'
-import { lockHolder, runStderrPath } from './run-lock.js'
+import { runCommand } from './session.js'
+import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachSession, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startSession } from './runner.js'
+import { lockHolder, sessionStderrPath } from './session-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import type { AccountAccess, GitPlugin } from '@openagt/git/plugin'
-import { fakeAccounts, testAgent, testRun } from './run-test-support.js'
+import { fakeAccounts, testAgent, testSession } from './session-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
-import type { RunContext, SessionPlugin } from '../plugin.js'
+import type { SessionContext, SessionPlugin } from '../plugin.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
 // the run's process's to write: pushing it takes seconds, and the page waits on the id.
@@ -34,16 +34,16 @@ test('run --detach spawns the run with its id, to write its own marker, and answ
   const repo = await testRepo()
   try {
     const spawned: unknown[] = []
-    const started = await detachRun(repo, { prompt: '/work-queue now', now: () => NOW }, { spawn: async (_repo, run) => { spawned.push(run) } })
+    const started = await detachSession(repo, { prompt: '/work-queue now', now: () => NOW }, { spawn: async (_repo, session) => { spawned.push(session) } })
     assert.deepEqual(started, { id: '2026-09-17T20-00-00-000Z' })
     assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue now', mark: true }], 'no coding agent and no model named: the run is on the first of its distribution, on its own default model')
-    assert.equal(await findRun(repo, started.id), undefined, 'nothing written before the id is answered')
+    assert.equal(await findSession(repo, started.id), undefined, 'nothing written before the id is answered')
     const modelled: unknown[] = []
-    await detachRun(repo, { prompt: 'Read the docs', model: 'opus', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, run) => { modelled.push(run) } })
+    await detachSession(repo, { prompt: 'Read the docs', model: 'opus', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, session) => { modelled.push(session) } })
     assert.deepEqual(modelled, [{ id: '2026-09-17T20-00-01-000Z', prompt: 'Read the docs', model: 'opus', mark: true }])
     // Started from another branch: it reaches the spawned run.
     const based: unknown[] = []
-    const onBranch = await detachRun(repo, { prompt: 'Do task one', base: 'agent-plan', now: () => new Date(NOW.getTime() + 2000) }, { spawn: async (_repo, run) => { based.push(run) } })
+    const onBranch = await detachSession(repo, { prompt: 'Do task one', base: 'agent-plan', now: () => new Date(NOW.getTime() + 2000) }, { spawn: async (_repo, session) => { based.push(session) } })
     assert.deepEqual(based, [{ id: onBranch.id, prompt: 'Do task one', mark: true, base: 'agent-plan' }])
   } finally {
     await removeRepo(repo)
@@ -53,9 +53,9 @@ test('run --detach spawns the run with its id, to write its own marker, and answ
 test('runs started within one millisecond are each a run of their own', async () => {
   const at = new Date('2026-09-18T20:00:00.000Z')
   const spawned: Array<{ id?: string; prompt: string }> = []
-  const start = (prompt: string) => detachRun('/repo', { prompt, now: () => at }, { spawn: async (_repo, run) => void spawned.push(run) })
+  const start = (prompt: string) => detachSession('/repo', { prompt, now: () => at }, { spawn: async (_repo, session) => void spawned.push(session) })
   await Promise.all(['one', 'two', 'three'].map(start))
-  assert.deepEqual(spawned.map(run => [run.id, run.prompt]), [['2026-09-18T20-00-00-000Z', 'one'], ['2026-09-18T20-00-00-001Z', 'two'], ['2026-09-18T20-00-00-002Z', 'three']])
+  assert.deepEqual(spawned.map(session => [session.id, session.prompt]), [['2026-09-18T20-00-00-000Z', 'one'], ['2026-09-18T20-00-00-001Z', 'two'], ['2026-09-18T20-00-00-002Z', 'three']])
 })
 
 test('run --detach --resume spawns the resume of a recorded run and answers its id at once; an unknown run is refused', async () => {
@@ -64,7 +64,7 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
     const id = '2026-09-17T20-00-00-000Z'
     await writeMarker(repo, markerCard({ id, startedAt: NOW.toISOString(), prompt: '/work-queue', driver: 'claude-code', mark: { host: 'this-box' } }))
     const spawned: unknown[] = []
-    const spawn = async (_repo: string, run: unknown): Promise<void> => { spawned.push(run) }
+    const spawn = async (_repo: string, session: unknown): Promise<void> => { spawned.push(session) }
     assert.deepEqual(await detachResume(repo, { id, answer: 'Yes' }, { spawn }), { id })
     assert.deepEqual(spawned, [{ id, answer: 'Yes' }])
     await assert.rejects(detachResume(repo, { id: 'no-such-run', text: 'go on' }, { spawn }), /no run no-such-run in this project/)
@@ -95,17 +95,17 @@ test('run --detach on Codex: the spawned run names Codex, no model unless one is
   const repo = await testRepo()
   try {
     const spawned: unknown[] = []
-    const started = await detachRun(repo, { prompt: '/work-queue', driver: 'codex', now: () => NOW }, { spawn: async (_repo, run) => { spawned.push(run) } })
+    const started = await detachSession(repo, { prompt: '/work-queue', driver: 'codex', now: () => NOW }, { spawn: async (_repo, session) => { spawned.push(session) } })
     assert.deepEqual(started, { id: '2026-09-17T20-00-00-000Z' })
     assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue', mark: true, driver: 'codex' }])
     const modelled: unknown[] = []
-    await detachRun(repo, { prompt: '/work-queue', driver: 'codex', model: 'gpt-5', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, run) => { modelled.push(run) } })
+    await detachSession(repo, { prompt: '/work-queue', driver: 'codex', model: 'gpt-5', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, session) => { modelled.push(session) } })
     assert.deepEqual(modelled, [{ id: '2026-09-17T20-00-01-000Z', prompt: '/work-queue', driver: 'codex', model: 'gpt-5', mark: true }], 'a model given by hand is passed on')
     const levelled: unknown[] = []
-    const withLevel = await detachRun(repo, { prompt: 'Fix the typo', publish: 'merge', now: () => new Date(NOW.getTime() + 3000) }, { spawn: async (_repo, run) => { levelled.push(run) } })
+    const withLevel = await detachSession(repo, { prompt: 'Fix the typo', publish: 'merge', now: () => new Date(NOW.getTime() + 3000) }, { spawn: async (_repo, session) => { levelled.push(session) } })
     assert.deepEqual(levelled, [{ id: withLevel.id, prompt: 'Fix the typo', mark: true, publish: 'merge' }], 'the publish level a person picked reaches the run')
     const handed: unknown[] = []
-    const withText = await detachRun(repo, { prompt: '/answer-comments', attached: 'Found:\n[1]', now: () => new Date(NOW.getTime() + 4000) }, { spawn: async (_repo, run) => { handed.push(run) } })
+    const withText = await detachSession(repo, { prompt: '/answer-comments', attached: 'Found:\n[1]', now: () => new Date(NOW.getTime() + 4000) }, { spawn: async (_repo, session) => { handed.push(session) } })
     assert.deepEqual(handed, [{ id: withText.id, prompt: '/answer-comments', mark: true, attached: 'Found:\n[1]' }], 'a text attached to the prompt reaches the run')
   } finally {
     await removeRepo(repo)
@@ -115,8 +115,8 @@ test('run --detach on Codex: the spawned run names Codex, no model unless one is
 test("a run's driver is its coding agent's own, built with the run's id in its environment and this computer's setup parts as they are", () => {
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
-  driverFor(codex, 'run-1', personal)
-  assert.equal(codex.built[0]?.env['AGENT_ID'], 'run-1')
+  driverFor(codex, 'session-1', personal)
+  assert.equal(codex.built[0]?.env['AGENT_ID'], 'session-1')
   assert.deepEqual(codex.built[0]?.personal, personal)
   assert.ok(codex.built[0]?.accounts, 'its turns go on its list of accounts')
   // A session that only names a run is for no run's agent.
@@ -124,7 +124,7 @@ test("a run's driver is its coding agent's own, built with the run's id in its e
   assert.equal(codex.built[1]?.env['AGENT_ID'], undefined)
   // An agent with no list of accounts runs on its own login.
   const own = testAgent('own')
-  driverFor(own, 'run-1', personal)
+  driverFor(own, 'session-1', personal)
   assert.equal(own.built[0]?.accounts, undefined)
 })
 
@@ -134,10 +134,10 @@ test("a run's agent gets none of the picks its process was started with: a dashb
   Object.assign(process.env, picks)
   try {
     const codex = testAgent('codex', { accounts: 'codex' })
-    driverFor(codex, 'run-1', { memory: true, connectors: true, skills: true })
+    driverFor(codex, 'session-1', { memory: true, connectors: true, skills: true })
     const env = codex.built[0]!.env
     assert.deepEqual(Object.keys(picks).filter(name => env[name] !== undefined), [])
-    assert.equal(env['AGENT_ID'], 'run-1', 'the run its claims name')
+    assert.equal(env['AGENT_ID'], 'session-1', 'the run its claims name')
     assert.equal(env['PATH'], process.env['PATH'], 'the rest of the environment as it is')
   } finally {
     for (const [name, value] of Object.entries(before)) {
@@ -178,7 +178,7 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
   const codex = testAgent('codex', { accounts: 'codex' })
   const claude = testAgent('claude-code', { accounts: 'claude' })
   const on = async (agent: ReturnType<typeof testAgent>, profiled?: string): Promise<string> => {
-    driverFor(agent, 'run-1', personal, undefined, undefined, profiled)
+    driverFor(agent, 'session-1', personal, undefined, undefined, profiled)
     return takes(agent)
   }
   const before = process.env[ACCOUNT_ENV]
@@ -225,21 +225,21 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       addAccount('Dani', 'x', accountsPath('claude'))
       // The computer's own account at GitHub is another one by the time the run resumes.
       const accounts = fakeAccounts({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
-      const through = testRun({ accounts })
+      const through = testSession({ accounts })
       const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
       assert.equal(first.status, 'done')
-      assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer')
-      assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
-      assert.equal((await findRun(repo, first.id))?.caller?.['projectSkills'], 'none')
+      assert.equal((await findSession(repo, first.id))?.caller?.['profile'], 'reviewer')
+      assert.deepEqual((await findSession(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
+      assert.equal((await findSession(repo, first.id))?.caller?.['projectSkills'], 'none')
       const asked: string[] = []
       const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
       assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this computer: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
-      assert.equal((await findRun(repo, first.id))?.caller?.['gitAccount'], 'octo-one')
-      assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer', 'the profile stays on the record')
-      assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], 'and so do the picks')
-      assert.equal((await findRun(repo, first.id))?.caller?.['projectSkills'], 'none')
+      assert.equal((await findSession(repo, first.id))?.caller?.['gitAccount'], 'octo-one')
+      assert.equal((await findSession(repo, first.id))?.caller?.['profile'], 'reviewer', 'the profile stays on the record')
+      assert.deepEqual((await findSession(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], 'and so do the picks')
+      assert.equal((await findSession(repo, first.id))?.caller?.['projectSkills'], 'none')
     } finally {
       if (homeBefore === undefined) delete process.env.XDG_CONFIG_HOME
       else process.env.XDG_CONFIG_HOME = homeBefore
@@ -259,8 +259,8 @@ test("on a computer shared by a team, a continued session has its person's role 
   process.env.XDG_CONFIG_HOME = home
   try {
     const seen: (TeamCaller | undefined)[] = []
-    const looking = { name: 'looking', sessions: { beforeAgent: (ctx: RunContext) => void seen.push(ctx.options.caller) } }
-    const through = testRun({ also: [looking] })
+    const looking = { name: 'looking', sessions: { beforeAgent: (ctx: SessionContext) => void seen.push(ctx.options.caller) } }
+    const through = testSession({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
     const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
@@ -271,7 +271,7 @@ test("on a computer shared by a team, a continued session has its person's role 
       await teamIs(now.owner)
       let driven: TeamCaller | undefined
       await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), ...through })
-      assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findRun(repo, first.id))!)?.startedFor], [now, now, now, now])
+      assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findSession(repo, first.id))!)?.startedFor], [now, now, now, now])
     }
   } finally {
     for (const [name, value] of [['XDG_CONFIG_HOME', before.home], [CALLER_ENV, before.caller]] as const) {
@@ -288,12 +288,12 @@ test("a run goes without the plugins its profile leaves out, where the session p
   const settings = settingsIn(localStore())
   try {
     // `looking` stands for any module whose control put a slice in the profile.
-    const quiet = { plugins: { without: ['logs'] }, looking: { note: 'quiet' } } as RunOptions
+    const quiet = { plugins: { without: ['logs'] }, looking: { note: 'quiet' } } as SessionOptions
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
-    const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(worktreePath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
-    const through = testRun({ also: [looking] })
+    const noteOf = (ctx: SessionContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
+    const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: SessionContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(worktreePath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
+    const through = testSession({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
@@ -312,9 +312,9 @@ test("a run goes without the plugins its profile leaves out, where the session p
         { without: ['logs'], logs: false, ask: true, note: 'quiet' },
       ],
     )
-    assert.equal((await findRun(repo, onProfile.id))?.caller?.['pluginsWithout'], undefined, "the profile's, not the session's: its record names no pick")
-    assert.deepEqual((await findRun(repo, none.id))?.caller?.['pluginsWithout'], [], 'the pick of none is on the record')
-    assert.deepEqual((await findRun(repo, ask.id))?.caller?.['pluginsWithout'], ['ask'])
+    assert.equal((await findSession(repo, onProfile.id))?.caller?.['pluginsWithout'], undefined, "the profile's, not the session's: its record names no pick")
+    assert.deepEqual((await findSession(repo, none.id))?.caller?.['pluginsWithout'], [], 'the pick of none is on the record')
+    assert.deepEqual((await findSession(repo, ask.id))?.caller?.['pluginsWithout'], ['ask'])
   } finally {
     await settings.set(PROFILES, [])
     await removeRepo(repo)
@@ -331,11 +331,11 @@ test("a run starts with its profile's context and repos, Default's for what its 
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
-    const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-1' }) }
-    const through = testRun({ also: [defineModule<SessionPlugin>({ name: 'scripted', sessions: { agents: [scripted] } })] })
+    const scripted: CodingAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-1' }) }
+    const through = testSession({ also: [defineModule<SessionPlugin>({ name: 'scripted', sessions: { agents: [scripted] } })] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)
-      const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}
+      const { context, repos } = runnerMark((await findSession(repo, id))!) ?? {}
       return [context, repos?.map(one => one.name) ?? []]
     }
     assert.deepEqual(await run({}), ['full', ['notes']])
@@ -437,10 +437,10 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
 test("a start whose command line the run refuses is refused at once, in the starter, and nothing is spawned", async () => {
   const repo = await testRepo()
   try {
-    await assert.rejects(startRun(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the run/)
+    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the run/)
     await assert.rejects(startResume(repo, { id: 'r1', text: 'and the docs', calledBy: 'rom' }), /--called-by names, with --row/)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined, 'no lock is left behind')
-    await assert.rejects(access(runStderrPath(repo, 'r1')), 'no process was spawned')
+    await assert.rejects(access(sessionStderrPath(repo, 'r1')), 'no process was spawned')
   } finally {
     await removeRepo(repo)
   }
@@ -450,8 +450,8 @@ test("a start whose run's process ended before it took the run is refused with w
   const repo = await testRepo()
   try {
     // A line every run takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
-    await assert.rejects(startRun(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the session's process ended before the session started: no distribution was handed down to this process/)
-    assert.equal(await findRun(repo, 'r1'), undefined)
+    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the session's process ended before the session started: no distribution was handed down to this process/)
+    assert.equal(await findSession(repo, 'r1'), undefined)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined)
   } finally {
     await removeRepo(repo)

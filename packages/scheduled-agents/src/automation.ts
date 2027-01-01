@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, realpath, rename, rmdir, unlink, writeFile } 
 import { dirname, join } from 'node:path'
 import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { excludeFromGit, type GitRunner } from '@openagt/git'
-import { MAX_NAME, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, STATE_DIR, isCommandName } from './names.js'
+import { MAX_NAME, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, STATE_DIR, isCommandName } from './names.js'
 import { createHash } from 'node:crypto'
 import { FOLDER_LITTER, HALF_SAVED, automationOf, automationSkill, frontMatterOf, wellFormed, type NewAutomation } from './automation-file.js'
 import type { PackagePlugins } from '@openagt/plugins'
@@ -44,7 +44,7 @@ export function automationProblem(automation: NewAutomation): AddRefusal | undef
   // A NUL character is no text: a file holds none of it for an agent.
   if (!automation.prompt.replaceAll('\0', '').trim()) return { ok: false, reason: 'no-prompt' }
   const text = automationSkill(automation)
-  const read = skillSchedule(automation.name, text, RUN_SKILLS_DIR)
+  const read = skillSchedule(automation.name, text, SESSION_SKILLS_DIR)
   const unreadable = read.unreadable[0]
   if (unreadable) return { ok: false, reason: 'bad-schedule', detail: unreadable.reason }
   const command = read.commands[0]
@@ -121,13 +121,13 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
     }
     return { ok: true, command: automation.name, file, startsFrom, onThisComputer: true }
   }
-  const folder = join(repo, RUN_SKILLS_DIR, automation.name)
-  await mkdir(join(repo, RUN_SKILLS_DIR), { recursive: true })
+  const folder = join(repo, SESSION_SKILLS_DIR, automation.name)
+  await mkdir(join(repo, SESSION_SKILLS_DIR), { recursive: true })
   try {
     // Never into a folder that is there: another save may have made it since the look above.
     await mkdir(folder)
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return { ok: false, reason: 'taken', folder: `${RUN_SKILLS_DIR}/${automation.name}` }
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return { ok: false, reason: 'taken', folder: `${SESSION_SKILLS_DIR}/${automation.name}` }
     throw err
   }
   try {
@@ -136,7 +136,7 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
     await rmdir(folder).catch(() => {})
     throw err
   }
-  return { ok: true, command: automation.name, file: `${RUN_SKILLS_DIR}/${automation.name}/${SKILL_FILE}`, startsFrom }
+  return { ok: true, command: automation.name, file: `${SESSION_SKILLS_DIR}/${automation.name}/${SKILL_FILE}`, startsFrom }
 }
 
 /** An automation where it is saved: what `show` answers, and what `edit` and `remove` act on. */
@@ -294,7 +294,7 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
     return { ok: true, command: name, file: found.file, onThisComputer: true }
   }
   // Git is asked about the file where it really is: the skills folder may be a link to another one.
-  const folder = join(await realpath(join(repo, RUN_SKILLS_DIR)), name)
+  const folder = join(await realpath(join(repo, SESSION_SKILLS_DIR)), name)
   await unlink(join(folder, SKILL_FILE))
   for (const left of [FOLDER_LITTER, HALF_SAVED]) await unlink(join(folder, left)).catch(() => {})
   await rmdir(folder).catch(() => {})
@@ -312,8 +312,8 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
  */
 export async function sharedInGit(repo: string, name: string, ref: string, git: GitRunner): Promise<{ untracked?: true; notOn?: string }> {
   // Git is asked about the file where it really is: the skills folder may be a link to another one.
-  const file = join(await realpath(join(repo, RUN_SKILLS_DIR)), name, SKILL_FILE)
+  const file = join(await realpath(join(repo, SESSION_SKILLS_DIR)), name, SKILL_FILE)
   const untracked = (await git(['ls-files', '--', file], repo).catch(() => 'unknown')).trim() === ''
-  const there = (await isOnCommit(repo, ref, `${RUN_SKILLS_DIR}/${name}/${SKILL_FILE}`, git)) ?? true
+  const there = (await isOnCommit(repo, ref, `${SESSION_SKILLS_DIR}/${name}/${SKILL_FILE}`, git)) ?? true
   return { ...(untracked ? { untracked: true as const } : {}), ...(there ? {} : { notOn: ref }) }
 }

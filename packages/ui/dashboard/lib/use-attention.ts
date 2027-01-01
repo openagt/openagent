@@ -1,4 +1,4 @@
-import type { RunPlugins } from '@openagt/plugins'
+import type { SessionPlugins } from '@openagt/plugins'
 import type { Attention } from '../../src/index.js'
 import { onAttention } from '../rpc/attention.js'
 import { usePolled } from './use-async.js'
@@ -13,7 +13,7 @@ const ATTENTION_MS = 15_000
  * browser per project, across reloads too, so a page opened again says it from its first frame. Asked again at once
  * when `again` changes: a fix just ran.
  */
-export function useAttention(projectId: string | null, options?: RunPlugins, again: unknown = 0): Attention[] | null {
+export function useAttention(projectId: string | null, options?: SessionPlugins, again: unknown = 0): Attention[] | null {
   const key = `${projectId ?? ''}\n${JSON.stringify(options ?? null)}`
   const read = usePolled<Attention[] | null>(
     async () => (await onAttention(projectId, options)).items,

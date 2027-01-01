@@ -70,15 +70,15 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
-  const [run] = await projectSessions(host).runs({ ids: [agentId] }).catch(() => [])
+  const [session] = await projectSessions(host).sessions({ ids: [agentId] }).catch(() => [])
   // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
   // source, and the run is not starting either: it just ended, and its record may not say so yet.
-  const reclaimed = run?.checkout !== undefined && !existsSync(run.checkout)
-  if (run?.checkout && !reclaimed) return { source: 'checkout', path: run.checkout }
+  const reclaimed = session?.checkout !== undefined && !existsSync(session.checkout)
+  if (session?.checkout && !reclaimed) return { source: 'checkout', path: session.checkout }
   // Nothing known of the run yet: it is starting. A run writes its record, then makes its checkout
   // from origin's default branch, seconds after the page that started it opened: those are its files.
-  if (!run) return starting(ask, root, git, undefined)
-  const branch = run.branch
+  if (!session) return starting(ask, root, git, undefined)
+  const branch = session.branch
 
   if (branch !== undefined) {
     for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
@@ -86,18 +86,18 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' |
       if (tip) return { source: 'branch', branch, ref: tip }
     }
   }
-  if (run.pr && branch !== undefined) {
-    const lookup = await gitAccountsOf(host.plugins).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
+  if (session.pr && branch !== undefined) {
+    const lookup = await gitAccountsOf(host.plugins).mergeCommit(root, branch, session.pr.number).catch((): MergeLookup => ({ pending: false }))
     if (lookup.pending) return { source: 'pending' }
     const ref = lookup.commit ? await commitOf(ask, lookup.commit) : undefined
-    if (ref) return { source: 'merge', number: run.pr.number, ref }
+    if (ref) return { source: 'merge', number: session.pr.number, ref }
   }
   // Landed: its branch went once its work was merged into its main agent's, and its record kept the last commit.
-  const kept = run.facts?.['git-branches']?.landed
+  const kept = session.facts?.['git-branches']?.landed
   const landed = kept !== undefined ? await commitOf(ask, kept) : undefined
   if (landed) return { source: 'landed', ref: landed }
   // Its branch is gone and nothing else holds its work: the one rule for a run that changed nothing.
-  if (changedNothing(run, thisHost)) {
+  if (changedNothing(session, thisHost)) {
     const main = await defaultBranch(ask)
     const ref = main && (await commitOf(ask, main))
     if (ref) return { source: 'unchanged', ref }
@@ -105,7 +105,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' |
   // Recorded running, with no checkout and no branch here yet: still starting, not gone. Here, its
   // checkout is being made from the branch its record names, or origin's default branch; elsewhere,
   // its branch is not here yet.
-  if (run.status === 'working') return run.computer === thisHost && !reclaimed ? starting(ask, root, git, run.base) : { source: 'pending' }
+  if (session.status === 'working') return session.computer === thisHost && !reclaimed ? starting(ask, root, git, session.base) : { source: 'pending' }
   return { source: 'gone' }
 }
 

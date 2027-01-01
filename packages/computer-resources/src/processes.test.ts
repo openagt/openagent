@@ -19,17 +19,17 @@ interface Fake {
 }
 
 /** A `/proc` whose processes the test `t` says, and the looks at it; `runs` says whose each pid is. */
-async function proc(t: TestContext, runs: Record<number, string>) {
+async function proc(t: TestContext, sessions: Record<number, string>) {
   const root = await mkdtemp(join(tmpdir(), 'proc-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const asked: number[] = []
   const look = processLooks(root, async pid => {
     asked.push(pid)
-    return runs[pid]
+    return sessions[pid]
   })
   let there: number[] = []
   return {
-    runs,
+    sessions,
     asked,
     async look(...processes: Fake[]) {
       for (const pid of there) await rm(join(root, String(pid)), { recursive: true })
@@ -76,9 +76,9 @@ test('whose a process is, is asked once; one just started with no mark once more
   assert.deepEqual(fake.asked, [10, 30, 30])
   // Seen between its start and becoming the program it was started for: its mark comes with the program.
   await fake.look({ pid: 10 }, { pid: 40, start: 9 })
-  fake.runs[40] = 'a'
+  fake.sessions[40] = 'a'
   assert.equal((await fake.look({ pid: 10, memory: 1 }, { pid: 40, start: 9, memory: 1 }))['a']?.memory, 2 * 1024)
-  fake.runs[10] = 'b'
+  fake.sessions[10] = 'b'
   assert.deepEqual(Object.keys(await fake.look({ pid: 10, start: 77 })), ['b'])
 })
 

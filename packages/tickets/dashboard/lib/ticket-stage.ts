@@ -1,4 +1,4 @@
-import { runSaid } from '@openagt/sessions/parts'
+import { sessionSaid } from '@openagt/sessions/parts'
 import { claimState, heldBack } from '../../src/module.js'
 import type { WorkspaceTicket } from './types.js'
 
@@ -32,5 +32,5 @@ export function claimWorking(ticket: Pick<WorkspaceTicket, 'holderStatus'>): boo
 
 /** How the run holding a claim stands, said after its name: "working", "waits on your answer", "session done". */
 export function claimStanding(holderStatus: string): string {
-  return claimState(holderStatus) === 'stale' ? `session ${holderStatus}` : runSaid(holderStatus)
+  return claimState(holderStatus) === 'stale' ? `session ${holderStatus}` : sessionSaid(holderStatus)
 }

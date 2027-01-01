@@ -65,16 +65,16 @@ test("a copy is read in its own folder, on the branch it is on now, from the com
     git(site, 'commit', '-q', '-m', 'init')
     git(site, 'checkout', '-q', '-b', 'agent-fix-footer')
     await mkdir(join(folder, 'notes'))
-    const run = ({ status: 'done', branch: 'agent-of-the-project', computer: hostname(), facts: { 'git-branches': { baseCommit: 'a'.repeat(40), landed: 'c'.repeat(40) } } })
-    assert.deepEqual(await workAt('/project', ID, run, 'site', { home }), { cwd: site, branch: 'agent-fix-footer', changedNothing: false, copy: true })
+    const session = ({ status: 'done', branch: 'agent-of-the-project', computer: hostname(), facts: { 'git-branches': { baseCommit: 'a'.repeat(40), landed: 'c'.repeat(40) } } })
+    assert.deepEqual(await workAt('/project', ID, session, 'site', { home }), { cwd: site, branch: 'agent-fix-footer', changedNothing: false, copy: true })
     // A copy that names the commit it was made at is measured from there.
     git(site, 'config', 'openagent.start', 'b'.repeat(40))
-    assert.equal((await workAt('/project', ID, run, 'site', { home }))?.from, 'b'.repeat(40))
-    assert.equal(await workAt('/project', ID, run, 'notes', { home }), undefined, 'a folder that is no repository')
-    assert.equal(await workAt('/project', ID, run, `../${ID}/site`, { home }), undefined, 'a path is no name')
-    assert.equal(await workAt('/project', ID, run, 'gone', { home }), undefined)
+    assert.equal((await workAt('/project', ID, session, 'site', { home }))?.from, 'b'.repeat(40))
+    assert.equal(await workAt('/project', ID, session, 'notes', { home }), undefined, 'a folder that is no repository')
+    assert.equal(await workAt('/project', ID, session, `../${ID}/site`, { home }), undefined, 'a path is no name')
+    assert.equal(await workAt('/project', ID, session, 'gone', { home }), undefined)
     // The project's own work is what the record says.
-    assert.deepEqual(await workAt('/project', ID, run, undefined, { home }), { cwd: '/project', branch: 'agent-of-the-project', from: 'a'.repeat(40), landed: 'c'.repeat(40), changedNothing: false })
+    assert.deepEqual(await workAt('/project', ID, session, undefined, { home }), { cwd: '/project', branch: 'agent-of-the-project', from: 'a'.repeat(40), landed: 'c'.repeat(40), changedNothing: false })
   } finally {
     await rm(home, { recursive: true, force: true })
   }

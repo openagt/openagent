@@ -35,7 +35,7 @@ afterEach(cleanup)
 // The page's Context, as App holds it: the test picks into it as the `#` picker does. Closed, the session's page is
 // gone and the shell's Context stays, as when New agent session shows the project's home.
 let context: ReturnType<typeof useContextSet>
-function Session({ id = 'run-1', open = true, live = false }: { id?: string; open?: boolean; live?: boolean }) {
+function Session({ id = 'session-1', open = true, live = false }: { id?: string; open?: boolean; live?: boolean }) {
   const contextSet = useContextSet()
   context = contextSet
   return open ? <AgentComposer projectId="p1" agentId={id} live={live} files={['README.md']} contextSet={contextSet} /> : null
@@ -51,7 +51,7 @@ test('a refused message comes back as the same draft, its picked file a chip aga
   act(() => context.add('README.md'))
   await waitFor(() => expect(filesSaid()).toBe('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at #README.md\n\nContext: README.md' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Typed while the message went.
   act(() => void box.editor.commands.insertContent('and then'))
   await act(async () => answer({ ok: false, error: 'resume refused' }))
@@ -71,7 +71,7 @@ test('a message refused once its session page closed waits in that session\'s dr
   await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
   page.rerender(<Session open={false} />)
   await act(async () => answer({ ok: false, error: 'resume refused' }))
-  expect(keptDraft('p1:run-1')).toBe('do not lose these words\n\nContext: README.md')
+  expect(keptDraft('p1:session-1')).toBe('do not lose these words\n\nContext: README.md')
   expect([...context.context]).toEqual([])
 })
 
@@ -83,15 +83,15 @@ test('a message refused once another session is shown is sent again from its own
   act(() => void box.editor.commands.insertContent('look at this'))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at this\n\nContext: README.md' }))
-  page.rerender(<Session id="run-2" />)
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at this\n\nContext: README.md' }))
+  page.rerender(<Session id="session-2" />)
   await act(async () => answer({ ok: false, error: 'resume refused' }))
-  page.rerender(<Session id="run-1" />)
+  page.rerender(<Session id="session-1" />)
   const again = (await screen.findByRole('textbox', { name: 'Message' })) as HTMLElement & { editor: Editor }
   await waitFor(() => expect(again.editor.storage.markdown.getMarkdown()).not.toBe(''))
   fireEvent.keyDown(again, { key: 'Enter' })
   await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-  expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'look at this\n\nContext: README.md' })
+  expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'look at this\n\nContext: README.md' })
 })
 
 test('a file picked while a message went keeps its Context once that message lands, and goes with the next one', async () => {
@@ -102,14 +102,14 @@ test('a file picked while a message went keeps its Context once that message lan
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'look at ' }, { type: 'token', attrs: { kind: 'file', label: '#README.md', text: '#README.md' } }]))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at #README.md\n\nContext: README.md' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Picked while the message went: a chip in the box, and the file in the Context.
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'then ' }, { type: 'token', attrs: { kind: 'file', label: '#src/b.ts', text: '#src/b.ts' } }]))
   act(() => context.add('src/b.ts'))
   await act(async () => answer({ ok: true }))
   expect(filesSaid()).toBe('src/b.ts')
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'then #src/b.ts\n\nContext: src/b.ts' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'then #src/b.ts\n\nContext: src/b.ts' }))
 })
 
 test('repicking the same file while sending keeps its Context', async () => {
@@ -152,7 +152,7 @@ test('a click on Queue sends a working agent the message for after its turn', as
   act(() => void box.editor.commands.insertContent('then the docs'))
   expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', expect.objectContaining({ agentId: 'run-1', text: 'then the docs', later: true })))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', expect.objectContaining({ agentId: 'session-1', text: 'then the docs', later: true })))
 })
 
 test('a message landing leaves the caret where it was put in the next one', async () => {

@@ -83,7 +83,7 @@ const SHOP_FILES: Record<string, string> = {
   ...Object.assign({}, ...SHOP_DESIGNS.map(designFiles)),
 }
 
-/** The seeded runs, by what each prompt scripts the fake agent to do (fake-run-bin.ts). */
+/** The seeded runs, by what each prompt scripts the fake agent to do (fake-session-bin.ts). */
 const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
   { prompt: 'commit a login page with session cookies', until: ['done'] },
   { prompt: 'ask which colour the login page should be', until: ['waiting'] },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DiffStat, useModuleHost } from '@openagt/ui/module'
-import type { UiRunProps } from '@openagt/sessions/parts'
+import type { UiSessionProps } from '@openagt/sessions/parts'
 import type { FileChange } from '../src/diff.js'
 import { readCounts } from './reads.js'
 
@@ -21,9 +21,9 @@ import { readCounts } from './reads.js'
 const lastCounts = new Map<string, FileChange[]>()
 const LAST_COUNTS_MAX = 100
 
-function keepCounts(run: string, changes: FileChange[]): void {
-  lastCounts.delete(run)
-  lastCounts.set(run, changes)
+function keepCounts(session: string, changes: FileChange[]): void {
+  lastCounts.delete(session)
+  lastCounts.set(session, changes)
   if (lastCounts.size > LAST_COUNTS_MAX) lastCounts.delete(lastCounts.keys().next().value!)
 }
 
@@ -33,14 +33,14 @@ export function forgetLastCounts(): void {
 }
 
 /** How many files the working run has touched, and how many lines, in the bar above the message box (#1023). */
-export function ChangesSummary({ projectId, agentId, working }: UiRunProps) {
+export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) {
   const host = useModuleHost()
   // The changes last read, with the run they are of: the page swaps runs without a remount, and
   // one run's count must never show as the next one's. Until this run's are read, what it was last
   // read to have.
-  const run = `${projectId}\0${agentId}`
-  const [read, setRead] = useState<{ run: string; changes: FileChange[] } | null>(null)
-  const changes = read?.run === run ? read.changes : (lastCounts.get(run) ?? [])
+  const session = `${projectId}\0${agentId}`
+  const [read, setRead] = useState<{ session: string; changes: FileChange[] } | null>(null)
+  const changes = read?.session === session ? read.changes : (lastCounts.get(session) ?? [])
   // Read every 8 seconds while the run works, and never after: a run with no checkout left has
   // nothing to read, and the count it ended with stays until the handoff takes over.
   const [tick, setTick] = useState(0)
@@ -55,8 +55,8 @@ export function ChangesSummary({ projectId, agentId, working }: UiRunProps) {
     readCounts(host, projectId, agentId).then(
       next => {
         if (!live) return
-        keepCounts(run, next)
-        setRead({ run, changes: next })
+        keepCounts(session, next)
+        setRead({ session, changes: next })
       },
       () => {}, // a failed read keeps the last count; the next tick usually succeeds
     )

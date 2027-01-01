@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { Linked, cn } from '@openagt/ui/module'
-import { ChatParts, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
+import { ChatParts, partPrs, type UiChatPartProps, RowsOfSession, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
 import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
 import { WorkRows } from './EarlierPrRows.js'
@@ -52,7 +52,7 @@ const LEAVE_MS = 150
 /** A label's look, as a pull request's (`PrLabels`). */
 const LABEL = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
-export function useNextStep(run: UiChatPartProps): {
+export function useNextStep(session: UiChatPartProps): {
   /** At the right of the row under the box. */
   label: ReactNode
   /** Inside the box, which it lies on: drawn always, since the step is read from its rows, and seen while it is open. */
@@ -63,7 +63,7 @@ export function useNextStep(run: UiChatPartProps): {
   const [rows, setRows] = useState<HTMLDivElement | null>(null)
   // The pull request whose label the pointer or the keyboard is on (or a tap was), by its address.
   const [aim, setAim] = useState<string | null>(null)
-  const prs = partPrs(run)
+  const prs = partPrs(session)
   // The ones with a label: of many, only open ones. With none, the step that waits is the label, as with no request.
   const { shown: labels } = labelledPrs(prs)
   const labelled = labels.map(pr => pr.url).join('\n')
@@ -91,8 +91,8 @@ export function useNextStep(run: UiChatPartProps): {
     return () => observer.disconnect()
   }, [read, rows])
   // What the last press said, while no step waits: once the run's request moves on it is old news.
-  const { said, forget } = usePressSaid(run.projectId, run.agentId)
-  const prState = run.pr?.state
+  const { said, forget } = usePressSaid(session.projectId, session.agentId)
+  const prState = session.pr?.state
   const prSeen = useRef(prState)
   useEffect(() => {
     if (prSeen.current !== prState) forget()
@@ -212,9 +212,9 @@ export function useNextStep(run: UiChatPartProps): {
         stay()
       }}
     >
-      <PrLabels prs={prs} run={run} />
+      <PrLabels prs={prs} session={session} />
       {/* Drawn while the session works, with no request yet: its git host's module reads its requests there, and so finds one it opens. */}
-      {(prs.length > 0 || run.working) && <ChatParts at="labels" run={run} />}
+      {(prs.length > 0 || session.working) && <ChatParts at="labels" session={session} />}
       {labels.length === 0 && now.count > 0 && (
         <button type="button" aria-label={`Next step: ${words}`} aria-expanded={oneStep ? undefined : shown} className={LABEL} onClick={pressStep}>
           {words}
@@ -243,9 +243,9 @@ export function useNextStep(run: UiChatPartProps): {
       )}
       <div ref={setRows} className="min-w-0 flex-1" hidden={saying}>
         <WorkRowPlace.Provider value="line">
-          <RowsOfRun run={run}>
-            <WorkRows run={run} />
-          </RowsOfRun>
+          <RowsOfSession session={session}>
+            <WorkRows session={session} />
+          </RowsOfSession>
         </WorkRowPlace.Provider>
       </div>
       {more > 0 && (

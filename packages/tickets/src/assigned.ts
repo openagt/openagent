@@ -3,7 +3,7 @@ import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
 import { type Plugins, type ProjectRef, projectId } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
-import { holdingRun } from './holding-run.js'
+import { holdingSession } from './holding-session.js'
 
 /** How {@link assignedAtWork} learns whether an agent is at work: a test gives its own. */
 export interface AssignedDeps {
@@ -24,7 +24,7 @@ export async function assignedAtWork(cwd: string, plugins: Plugins, git: GitRunn
   const assigned = await agentsAssigned(plugins, project)
   if (assigned.length === 0) return []
   const data = await dataDir(await dataScopeAt(dir, git))
-  const atWork = deps.atWork ?? (async (at: string, agent: string) => (await holdingRun(at, agent))?.ended === false)
+  const atWork = deps.atWork ?? (async (at: string, agent: string) => (await holdingSession(at, agent))?.ended === false)
   const found = await Promise.all(assigned.map(async ({ issue, agents }) => ({ issue, agents: (await Promise.all(agents.map(async agent => ((await atWork(data, agent)) ? [agent] : [])))).flat() })))
   return found.filter(({ agents }) => agents.length > 0)
 }

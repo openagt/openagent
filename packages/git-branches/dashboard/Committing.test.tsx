@@ -17,13 +17,13 @@ afterEach(() => {
 })
 
 test('says "Committing…" while the run works on the ask; nothing for a run working on anything else, or one that ended', async () => {
-  const { rerender } = renderWithHost(<Committing projectId="p" agentId="run1" working />, host)
+  const { rerender } = renderWithHost(<Committing projectId="p" agentId="session1" working />, host)
   await waitFor(() => expect(screen.getByText('Committing…')).toBeTruthy())
-  rerender(<Committing projectId="p" agentId="run1" working={false} />)
+  rerender(<Committing projectId="p" agentId="session1" working={false} />)
   expect(screen.queryByText('Committing…')).toBeNull()
   asked = false
   cleanup()
-  renderWithHost(<Committing projectId="p" agentId="run2" working />, host)
-  await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'committing', { agentId: 'run2' }))
+  renderWithHost(<Committing projectId="p" agentId="session2" working />, host)
+  await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'committing', { agentId: 'session2' }))
   expect(screen.queryByText('Committing…')).toBeNull()
 })

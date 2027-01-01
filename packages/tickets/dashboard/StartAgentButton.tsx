@@ -135,7 +135,7 @@ export function StartAgentButton({
   /** The menu entry's second line, for a click that starts several agents: that it sends one. */
   configureDescription?: string | undefined
   onStart: () => void
-  /** "Configure first, then run": open the project's launcher with the prompt in it (`ModuleHost.configureRun`). */
+  /** "Configure first, then run": open the project's launcher with the prompt in it (`ModuleHost.configureSession`). */
   onConfigure: () => void
   /**
    * The menu's other choices, above "Configure first, then run": what else the surface offers on

@@ -83,7 +83,7 @@ export interface Handoff {
 }
 
 /** What is read of a run to find its work: how it stands, the computer it ran on, its branch and its pull request, and what git-branches found out about it. */
-export interface WorkedRun {
+export interface WorkedSession {
   status: string
   computer?: string
   branch?: string
@@ -145,9 +145,9 @@ async function isRepository(dir: string): Promise<boolean> {
  * landed, so a branch it no longer has held nothing (#1850): its tool deletes a branch with its
  * checkout only when the branch holds nothing.
  */
-export function changedNothing(run: WorkedRun, here: string = hostname()): boolean {
-  const ended = run.status === 'done' || run.status === 'failed' || run.status === 'stopped'
-  return ended && run.computer === here && !run.pr && run.facts?.['git-branches']?.landed === undefined
+export function changedNothing(session: WorkedSession, here: string = hostname()): boolean {
+  const ended = session.status === 'done' || session.status === 'failed' || session.status === 'stopped'
+  return ended && session.computer === here && !session.pr && session.facts?.['git-branches']?.landed === undefined
 }
 
 /**
@@ -156,17 +156,17 @@ export function changedNothing(run: WorkedRun, here: string = hostname()): boole
  * the commit the copy was made at. What the run's record says is the project's own. Nothing for a
  * name that is no copy of this session's, or a copy on no branch.
  */
-export async function workAt(root: string, agentId: string, run: WorkedRun | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
-  const facts = run?.facts?.['git-branches']
+export async function workAt(root: string, agentId: string, session: WorkedSession | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+  const facts = session?.facts?.['git-branches']
   const setAside = facts?.setAside?.length ? { setAside: facts.setAside } : {}
   if (repo === undefined) {
     return {
       ...setAside,
       cwd: root,
-      ...(run?.branch !== undefined ? { branch: run.branch } : {}),
+      ...(session?.branch !== undefined ? { branch: session.branch } : {}),
       ...(facts?.baseCommit !== undefined ? { from: facts.baseCommit } : {}),
       ...(facts?.landed !== undefined ? { landed: facts.landed } : {}),
-      changedNothing: run !== undefined && changedNothing(run),
+      changedNothing: session !== undefined && changedNothing(session),
     }
   }
   if (!isCopyName(repo)) return undefined

@@ -22,7 +22,7 @@ async function withHosts(body: (asked: string[][], clock: { now: number }) => Pr
   const asked: string[][] = []
   const clock = { now: 1_000_000 }
   Object.assign(hostedWiring, {
-    hosts: async () => [{ host: 'github.com', logins: ['octo', 'octo-agent'], runs: 'octo' }],
+    hosts: async () => [{ host: 'github.com', logins: ['octo', 'octo-agent'], forSessions: 'octo' }],
     owners: async () => ['github.com/vikejs', 'gitlab.com/elsewhere'],
     teammatesOwners: async () => [],
     people: async () => [],
@@ -151,7 +151,7 @@ test('on a computer shared by a team, each person is shown what their accounts a
       assert.deepEqual(await readOwners(made), ['brillout'])
       assert.deepEqual(await shown(made), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
       // An account its owner shares: listed for him too.
-      writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: {}, shared: ['octo-agent'] } }))
+      writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ forSessions: {}, team: { owners: {}, shared: ['octo-agent'] } }))
       assert.deepEqual(await shown(rom), ['github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
       assert.equal((await readHosted(rom)).noAccount, undefined)
       // With no team, every row, as before.

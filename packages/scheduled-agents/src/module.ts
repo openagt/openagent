@@ -12,6 +12,6 @@ import { schedulersLifecycle } from './lifecycle.js'
  */
 export default defineModule<SkillsPlugin & UiPlugin>({
   name: 'scheduled-agents',
-  skills: { runSkills: ({ project }) => (project ? [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }] : []) },
+  skills: { sessionSkills: ({ project }) => (project ? [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }] : []) },
   ui: { lifecycle: schedulersLifecycle() },
 })

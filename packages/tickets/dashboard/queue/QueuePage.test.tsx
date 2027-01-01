@@ -144,12 +144,12 @@ describe('QueuePage', () => {
       show()
       await screen.findByText('Hot fix')
       fireEvent.click(screen.getByRole('button', { name: 'Start now: entry 2' }))
-      await waitFor(() => expect(host.startRun.mock.calls).toEqual([['p1', workOnEntryPrompt('Hot fix')]]))
+      await waitFor(() => expect(host.startSession.mock.calls).toEqual([['p1', workOnEntryPrompt('Hot fix')]]))
     })
 
     test('beside a free entry\'s "Start now", its menu sets a run up first or removes it; one an agent is on, only removes it', async () => {
       host = fakeHost({ p1: FULL })
-      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'session-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^An agent is on it/ })
       await openMenu(screen.getByRole('button', { name: 'More for entry 1' }))
@@ -159,7 +159,7 @@ describe('QueuePage', () => {
       await openMenu(screen.getByRole('button', { name: 'More for entry 2' }))
       expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Configure first, then run', 'Remove from the queue'])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Configure first, then run' }))
-      expect(host.configureRun).toHaveBeenCalledWith('p1', workOnEntryPrompt('Hot fix'))
+      expect(host.configureSession).toHaveBeenCalledWith('p1', workOnEntryPrompt('Hot fix'))
     })
 
     test('the batch starts one agent per entry from the top, as many as the count says, without leaving the page', async () => {
@@ -168,7 +168,7 @@ describe('QueuePage', () => {
       fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '2' } })
       fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
       await waitFor(() =>
-        expect(host.startRun.mock.calls).toEqual([
+        expect(host.startSession.mock.calls).toEqual([
           ['p1', workOnEntryPrompt('Hand-written on top'), { land: false }],
           ['p1', workOnEntryPrompt('Hot fix'), { land: false }],
         ]),
@@ -202,7 +202,7 @@ describe('QueuePage', () => {
     test('a start that is refused says why', async () => {
       show()
       await screen.findByText('Hot fix')
-      host.startRun.mockResolvedValueOnce({ ok: false, error: 'OpenAgent refused' })
+      host.startSession.mockResolvedValueOnce({ ok: false, error: 'OpenAgent refused' })
       fireEvent.click(screen.getByRole('button', { name: 'Start now: entry 1' }))
       expect((await screen.findByRole('alert')).textContent).toBe('OpenAgent refused')
     })
@@ -210,8 +210,8 @@ describe('QueuePage', () => {
     test('an entry a working agent was asked says so, and opens that agent; one that only waits does not', async () => {
       host = fakeHost({ p1: FULL })
       vi.mocked(readAgents).mockImplementation(async () => [
-        { id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hot fix') },
-        { id: 'run-6', status: 'done', startedAt: '2026-10-01T09:00:00.000Z', ask: workOnEntryPrompt('Later') },
+        { id: 'session-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hot fix') },
+        { id: 'session-6', status: 'done', startedAt: '2026-10-01T09:00:00.000Z', ask: workOnEntryPrompt('Later') },
       ])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       const on = await screen.findByRole('link', { name: /^An agent is on it · \d+d$/ })
@@ -220,19 +220,19 @@ describe('QueuePage', () => {
       expect(screen.getAllByRole('link', { name: /^An agent is on it/ })).toHaveLength(1)
       expect(on.closest('li')?.textContent).toContain('Hot fix')
       fireEvent.click(on)
-      expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
+      expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-7')
     })
 
     test('an agent waiting on the person\'s answer is on its entry too: the row offers no start, and the batch starts the entries nobody is on', async () => {
       host = fakeHost({ p1: FULL })
-      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'session-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()
       fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '2' } })
       fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
       await waitFor(() =>
-        expect(host.startRun.mock.calls).toEqual([
+        expect(host.startSession.mock.calls).toEqual([
           ['p1', workOnEntryPrompt('Hot fix'), { land: false }],
           ['p1', workOnEntryPrompt('Also urgent'), { land: false }],
         ]),
@@ -241,7 +241,7 @@ describe('QueuePage', () => {
 
     test('an entry an agent is on gets no second one: its row offers no start, and the batch starts the entries nobody is on', async () => {
       host = fakeHost({ p1: FULL })
-      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'session-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()
@@ -251,7 +251,7 @@ describe('QueuePage', () => {
       fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '2' } })
       fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
       await waitFor(() =>
-        expect(host.startRun.mock.calls).toEqual([
+        expect(host.startSession.mock.calls).toEqual([
           ['p1', workOnEntryPrompt('Hot fix'), { land: false }],
           ['p1', workOnEntryPrompt('Also urgent'), { land: false }],
         ]),
@@ -274,7 +274,7 @@ describe('QueuePage', () => {
         await openMenu(screen.getByRole('button', { name: 'More for entry 2' }))
         expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Start now', 'Configure first, then run', 'Remove from the queue'])
         fireEvent.click(screen.getByRole('menuitem', { name: 'Start now' }))
-        await waitFor(() => expect(host.startRun.mock.calls).toEqual([['p1', workOnEntryPrompt('Hot fix')]]))
+        await waitFor(() => expect(host.startSession.mock.calls).toEqual([['p1', workOnEntryPrompt('Hot fix')]]))
       } finally {
         wide()
       }
@@ -423,7 +423,7 @@ describe('QueuePage', () => {
       expect(openPage).toHaveBeenCalledWith('tickets', ['2026-08-01_login-page.md'], 'p1')
       // What an agent is started with is still the line as written.
       fireEvent.click(screen.getByRole('button', { name: 'Start now: entry 1' }))
-      await waitFor(() => expect(host.startRun.mock.calls).toEqual([['p1', workOnEntryPrompt(PLAN)]]))
+      await waitFor(() => expect(host.startSession.mock.calls).toEqual([['p1', workOnEntryPrompt(PLAN)]]))
       // The question names it as the row does, with the line as written; what is removed is that line: the queue knows no other name for it.
       await removeEntry(1)
       const dialog = await screen.findByRole('alertdialog')
@@ -444,7 +444,7 @@ describe('QueuePage', () => {
       expect((screen.getByRole('spinbutton', { name: 'How many agents to start' }) as HTMLInputElement).max).toBe('2')
       fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
       await waitFor(() =>
-        expect(host.startRun.mock.calls).toEqual([
+        expect(host.startSession.mock.calls).toEqual([
           ['p1', workOnEntryPrompt('Urgent'), { land: false }],
           ['p1', workOnEntryPrompt('Later'), { land: false }],
         ]),
@@ -459,7 +459,7 @@ describe('QueuePage', () => {
       await screen.findByRole('button', { name: 'Plan: Login page' })
       expect(screen.getByRole('button', { name: 'Start now: entry 1' })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Start 1 agent' }))
-      await waitFor(() => expect(host.startRun.mock.calls).toEqual([['p1', workOnEntryPrompt(review), { land: false }]]))
+      await waitFor(() => expect(host.startSession.mock.calls).toEqual([['p1', workOnEntryPrompt(review), { land: false }]]))
     })
 
     test('a queued link reads as its text; to a web address it opens there, into the project it opens the page that names its target', async () => {

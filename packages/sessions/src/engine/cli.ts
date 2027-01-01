@@ -4,14 +4,14 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
 import { folderPartFor } from './folder-part.js'
 import { CALLER_ENV, callerFromEnv } from '@openagt/team'
-import { LEAST_CONTEXT_CAP } from '../run-options.js'
+import { LEAST_CONTEXT_CAP } from '../session-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { DEFAULT_CONTEXT_CAP } from '../context-cap.js'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
-import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
-import type { RunRequest, RunResult } from './run.js'
-import { anyPick, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
+import { GIT_ACCOUNT_ENV, detachResume, detachSession, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
+import type { SessionRequest, SessionResult } from './session.js'
+import { anyPick, profileNamed, sessionProfile, sessionPicksNamed } from './profile.js'
 import { hasImage, hasFile } from '@openagt/agent-driver'
 import { DISTRIBUTION_ENV, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
 import { NO_PUBLISH } from './records.js'
@@ -148,7 +148,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {
       // The session's account, or its profile's: an account this computer cannot use stops the run here, naming it.
-      const login = gitAccount ?? (await profileLoginFor(plugins, repo, await runProfile(profile, plugins.settings, io.stderr)))
+      const login = gitAccount ?? (await profileLoginFor(plugins, repo, await sessionProfile(profile, plugins.settings, io.stderr)))
       const ready = await readyToRun(plugins, repo, driver, login !== undefined ? { login } : {})
       if (ready.problems.length > 0) throw new Refused({ ok: false, reason: 'not-ready', ...ready }, ready.problems.join(' '))
     }
@@ -175,7 +175,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       return answered(await resumeProject(repo, { ...resume, log: io.stderr }, { plugins }))
     }
     // What the run is asked, the same whether it goes on in this process or in one of its own.
-    const asked: RunRequest & { driver?: string } = {
+    const asked: SessionRequest & { driver?: string } = {
       // A new run's line has its prompt: it is read so.
       prompt: positionals[0]!,
       ...(values.model !== undefined ? { model: values.model } : {}),
@@ -200,7 +200,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(repos !== undefined ? { repos } : {}),
       ...(projects !== undefined ? { projects } : {}),
     }
-    if (values.detach) return { ok: true, detached: true, ...(await detachRun(repo, asked)) }
+    if (values.detach) return { ok: true, detached: true, ...(await detachSession(repo, asked)) }
     return answered(
       await runProject(repo, {
         ...asked,
@@ -226,7 +226,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 }
 
 /** A run's outcome as `run` answers it: ok when the run ended done, or waiting on a question. */
-function answered(outcome: RunResult): { ok: boolean } & RunResult {
+function answered(outcome: SessionResult): { ok: boolean } & SessionResult {
   return { ok: outcome.status === 'done' || outcome.status === 'waiting', ...outcome }
 }
 

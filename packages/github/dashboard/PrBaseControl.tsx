@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { GitPullRequestArrow } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, cn, nextRunAgain, useModuleHost, usePolled } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, cn, nextSessionAgain, useModuleHost, usePolled } from '@openagt/ui/module'
 import { SetupLine, SetupSaid, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { server } from './calls.js'
 
 // The branch a run's pull request goes into, a line of the gear's menu under the message box
@@ -14,7 +14,7 @@ import { server } from './calls.js'
 // draws nothing.
 
 /** The run options with github's pull request base set, or taken out. */
-function withPrBase(options: RunOptions, branch: string | undefined): RunOptions {
+function withPrBase(options: SessionOptions, branch: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { prBase: _old, ...github } = was ?? {}
   const kept = branch !== undefined ? { ...github, prBase: branch } : github
@@ -36,7 +36,7 @@ function Silent({ say }: Pick<UiComposerControlProps, 'say'>) {
 function LauncherPrBase({ projectId, options, onChange, busy, say }: UiComposerControlProps & { projectId: string }) {
   const host = useModuleHost()
   // Read again as git-branches' pick of where runs start is saved.
-  const target = usePolled(() => server(host).prTarget(projectId, {}), undefined, 60_000, [projectId], { remember: `github:pr-target:${projectId}` }, nextRunAgain).value
+  const target = usePolled(() => server(host).prTarget(projectId, {}), undefined, 60_000, [projectId], { remember: `github:pr-target:${projectId}` }, nextSessionAgain).value
   const [toMain, setToMain] = useState(false)
   const start = target?.start
   const shown = start !== undefined && target?.main !== undefined

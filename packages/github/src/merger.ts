@@ -48,7 +48,7 @@ export async function mergerOf(cwd: string, base: string | undefined, caller: Te
   const home = await homeUrlFor(cwd)
   if (home === undefined) return undefined
   const accounts = accountsFor(await githubAccounts(), caller).accounts.filter(account => account.ok)
-  const logins = [...accounts.filter(account => account.runs), ...accounts.filter(account => !account.runs)].map(account => account.login)
+  const logins = [...accounts.filter(account => account.forSessions), ...accounts.filter(account => !account.forSessions)].map(account => account.login)
   if (logins.length === 0) return undefined
   let repo = home.slice('https://github.com/'.length)
   let unknown = false

@@ -6,7 +6,7 @@ import type { GitRunner } from '@openagt/git'
 import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'
 import { lockOn, noteMerged } from './locks.js'
-import { holdingRun } from './holding-run.js'
+import { holdingSession } from './holding-session.js'
 import { closeTicket } from './close.js'
 
 // The tickets a pull request closes, closed the moment it merges (2026-12-03). A ticket whose
@@ -50,7 +50,7 @@ export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullReques
  * released ({@link noteMerged}). `openedBy` says whether a run opened `pr`, where its card does not
  * say it yet. Answers the files closed. Throws where the project's data cannot be written.
  */
-export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner, openedBy: (run: string) => Promise<boolean> = async () => false): Promise<string[]> {
+export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner, openedBy: (session: string) => Promise<boolean> = async () => false): Promise<string[]> {
   return commandWrite(cwd, async dir => {
     const fs = nodeDataFiles()
     const closed: string[] = []
@@ -68,10 +68,10 @@ export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git
 }
 
 /** Whether `holder` has no more work on a ticket `pr` closes: a session that ended, or that opened `pr`. */
-async function doneWith(dir: string, holder: string | undefined, pr: MergedPullRequest, openedBy: (run: string) => Promise<boolean>): Promise<boolean> {
-  const run = holder === undefined ? undefined : await holdingRun(dir, holder)
-  if (!run) return false
-  return run.ended || (run.pr !== undefined && sameAddress(run.pr) === sameAddress(pr.url)) || openedBy(holder!)
+async function doneWith(dir: string, holder: string | undefined, pr: MergedPullRequest, openedBy: (session: string) => Promise<boolean>): Promise<boolean> {
+  const session = holder === undefined ? undefined : await holdingSession(dir, holder)
+  if (!session) return false
+  return session.ended || (session.pr !== undefined && sameAddress(session.pr) === sameAddress(pr.url)) || openedBy(holder!)
 }
 
 /**
@@ -85,7 +85,7 @@ export async function closeLeftTickets(cwd: string, git: GitRunner): Promise<str
     for (const { file, lockedBy } of await readTickets(join(dir, TICKETS_DIR), nodeTicketsFs())) {
       if (lockedBy === undefined) continue
       const merged = (await lockOn(dir, file, fs))?.merged
-      if (merged === undefined || !(await holdingRun(dir, lockedBy))?.ended) continue
+      if (merged === undefined || !(await holdingSession(dir, lockedBy))?.ended) continue
       await closeTicket(dir, file, fs, { pr: { url: merged } })
       closed.push(file)
     }

@@ -23,7 +23,7 @@ import {
 } from '@openagt/ui/module'
 import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions/parts'
 import { inWords } from './in-words.js'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { SkillsOptions } from '@openagt/sessions'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
@@ -41,7 +41,7 @@ import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js
 // A session with no project, and a profile, which is for any project, name no skill of a project.
 
 /** Which of the project's own skills a run gets: every one when absent. */
-type ProjectPick = NonNullable<RunOptions['skills']>['project']
+type ProjectPick = NonNullable<SessionOptions['skills']>['project']
 
 /** Which of the installed skills a run gets or goes without, by name, over each one's default. */
 type InstalledPick = SkillsOptions['installed']
@@ -187,18 +187,18 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
   const editor = where === 'profile'
   const held = choices.project
   const kept = projectKept(held, picks.project)
-  const withPlugins = (without: string[]): RunOptions => {
+  const withPlugins = (without: string[]): SessionOptions => {
     const { plugins: _was, ...rest } = options
     return without.length === 0 && under.without === undefined ? rest : { ...rest, plugins: { ...options.plugins, without } }
   }
   // The skills slice with `field` set, or left out where it says nothing the run would not get otherwise.
-  const withSkills = <K extends keyof SkillsOptions>(field: K, value: SkillsOptions[K] | undefined): RunOptions => {
+  const withSkills = <K extends keyof SkillsOptions>(field: K, value: SkillsOptions[K] | undefined): SessionOptions => {
     const { skills: was, ...rest } = options
     const { [field]: _field, ...others } = was ?? {}
     const skills: SkillsOptions = value === undefined ? others : { ...others, [field]: value }
     return Object.keys(skills).length > 0 ? { ...rest, skills } : rest
   }
-  const withProject = (project: ProjectPick | undefined): RunOptions => {
+  const withProject = (project: ProjectPick | undefined): SessionOptions => {
     // Every one is what a run gets unless its profile names its own.
     const all = project === undefined || project === 'all'
     return withSkills('project', all && (under.project === undefined || under.project === 'all') ? undefined : all ? 'all' : project)

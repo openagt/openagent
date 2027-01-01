@@ -6,9 +6,9 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPlugins, type ProjectRef } from '@openagt/plugins'
 import type { PullRequest } from '@openagt/sessions'
-import type { RunOutcome } from '@openagt/sessions/plugin'
+import type { SessionOutcome } from '@openagt/sessions/plugin'
 import { memoryStore } from '@openagt/local-data/testing'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeSession } from '@openagt/sessions/testing'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
 // The plugin's two steps, as a run goes through them: the pull request noted as the run starts,
@@ -26,12 +26,12 @@ test('a plugin kept per computer, off until a person switches it on', async () =
 })
 
 /** A run through the plugin's steps, from the pull request it starts with to how it ends; what the command wrote. */
-async function run(end: { outcome: RunOutcome; before?: PullRequest; after?: PullRequest; command?: string; project?: false }): Promise<string> {
+async function run(end: { outcome: SessionOutcome; before?: PullRequest; after?: PullRequest; command?: string; project?: false }): Promise<string> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'notifications-command-')))
   const out = join(dir, 'out.txt')
   try {
     const project: ProjectRef = { id: 'p1', name: 'shop', dir }
-    const ctx = fakeRun({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
+    const ctx = fakeSession({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
     await ctx.settings.set(NOTIFY_COMMAND, end.command ?? `printf '%s|%s|%s|%s' "$PWD" "$STATUS" "$PR_URL" "$MESSAGE" > '${out}'`)
     const { start, end: notify } = notificationsCommand().sessions
     await start!(ctx)

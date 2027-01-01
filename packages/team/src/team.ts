@@ -1,6 +1,6 @@
 // Team mode (`ui`'s team/): one computer shared by a team, each person signed in with GitHub, as
 // themselves. A module learns who it acts for from the caller its function is handed
-// (`RpcComputerHost.caller`), and a run from the one it was started for (`RunOptions.caller`, kept
+// (`RpcComputerHost.caller`), and a run from the one it was started for (`SessionOptions.caller`, kept
 // on its record): none on a computer of one person, where everything is that person's.
 
 /** Who a call or a run is for, on a computer shared by a team. */

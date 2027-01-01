@@ -27,7 +27,7 @@ import { DIARY_ENV, bylineOf, replyToOf, writeComment, editComment, editedOf, wr
 import { picturesOf, withPictures } from './attach.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, sessionEnv, sessionsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
@@ -174,13 +174,13 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
  */
 async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string }> {
   const writes = await writing(writer, env)
-  const root = await runsProject(writes, env, cwd, git)
+  const root = await sessionProject(writes, env, cwd, git)
   if (root === undefined) {
-    const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.run)}` : undefined
+    const session = writes?.session !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.session)}` : undefined
     return { line: bylineOf(writes, session !== undefined ? { session } : {}) }
   }
   const project = sessionsPage(await dashboardUrl(env), root)
-  return { line: bylineOf(writes, writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}) }
+  return { line: bylineOf(writes, writes?.session !== undefined ? { session: `${project}/${encodeURIComponent(writes.session)}` } : {}) }
 }
 
 /**
@@ -189,7 +189,7 @@ async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd
  * first: a run works in its copies of the repos its project adds beside its own too, and a copy of
  * `vike-react` in a session of the project `vike` is no project's (#2657). Nothing out of a project.
  */
-async function runsProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<string | undefined> {
+async function sessionProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<string | undefined> {
   if (writes?.project !== undefined) return writes.project
   const diary = env[DIARY_ENV]
   const kept = diary !== undefined ? await projectRoot(dirname(diary), git).catch(() => undefined) : undefined
@@ -213,7 +213,7 @@ async function ofNoProject(env: NodeJS.ProcessEnv, cwd: string): Promise<boolean
  * from, a clone outside its session too, the request is the run's (#2664). Not a press of the
  * dashboard's (`writer`), which writes the request on the run's record itself, nor a person's.
  */
-async function noteOfRun(writer: Writer | undefined, env: NodeJS.ProcessEnv, request: { number: number; url: string }, branch: string): Promise<void> {
+async function noteOfSession(writer: Writer | undefined, env: NodeJS.ProcessEnv, request: { number: number; url: string }, branch: string): Promise<void> {
   const diary = env[DIARY_ENV]
   const note = writer === undefined && diary !== undefined ? openedNoteBeside(diary) : undefined
   if (note !== undefined) await noteOpened(note, request, branch).catch(() => {})
@@ -258,7 +258,7 @@ async function tellMerged(cwd: string, pullRequest: MergedPullRequest, { git, me
   const root = await projectRoot(cwd, git)
   const remote = await repositoryAddress(root, git)
   const project = { id: projectId(root), name: await projectNameOf(root, git), dir: root, ...(remote !== undefined ? { remote } : {}) }
-  return merged({ project, pullRequest, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === pullRequest.url) })
+  return merged({ project, pullRequest, openedBy: async session => (await readOpened(openedNoteIn(worktreePath(root, session), session))).some(pr => pr.url === pullRequest.url) })
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which say what it closes. Throws when GitHub cannot say. */
@@ -285,7 +285,7 @@ const LOGO = readFileSync(new URL('../assets/github.svg', import.meta.url), 'utf
 export interface GithubAccount {
   login: string
   /** The one OpenAgent's runs use. */
-  runs: boolean
+  forSessions: boolean
   /** Whether GitHub still takes its login. */
   ok: boolean
   /** Its token lacks the `workflow` scope (signed in before OpenAgent asked for it): the command that adds it, beside signing in again. */
@@ -328,7 +328,7 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
   await settleAdded(root, gh, cwd, undefined, picksPath(env)).catch(() => undefined)
   const state = await ghState(root, cwd, gh)
   const accounts = state.installed ? state.accounts : []
-  const runs = runsAccount(accounts, picksPath(env))
+  const forSessions = sessionsAccount(accounts, picksPath(env))
   const loggingIn = state.installed ? underWay() : undefined
   const install = installing()
   const installWith = state.installed ? undefined : installCommand(await hasBrew())
@@ -344,7 +344,7 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
     // One whose token lacks the workflow scope says how to add it.
     accounts: accounts.map(({ workflow, ...a }) => ({
       ...a,
-      runs: a.login === runs,
+      forSessions: a.login === forSessions,
       avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64`,
       ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
     })),
@@ -441,7 +441,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     })
     const changed = [...title.changed, ...body.changed]
     if (outcome.ok && !outcome.existing && changed.length > 0) stderr(`in a sentence, GitHub would close the issue whatever the sentence says, so "issue" was put before its number in: ${changed.join(', ')}. For the pull request to close an issue, its body needs a line of its own: Closes #<number>`)
-    if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfRun(writer, env, outcome.request, outcome.branch)
+    if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfSession(writer, env, outcome.request, outcome.branch)
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
     // Merged at once, its checks green already: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
     if (outcome.merge?.outcome === 'merged') {
@@ -568,7 +568,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const { values } = parseCommandArgs(args, { user: { type: 'string' } }, 0)
     // No account: a run never falls back on the person's own gh.
     const { login, dir } = await accountNamed(values.user, cwd, gh, env)
-    return { ok: true, login, env: runEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env) }
+    return { ok: true, login, env: sessionEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env) }
   },
 
   async repos(args, { cwd, gh, env }) {

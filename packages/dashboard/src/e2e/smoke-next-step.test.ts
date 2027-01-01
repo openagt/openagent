@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { writeRun } from '@openagt/sessions'
+import { writeSession } from '@openagt/sessions'
 import { worktreePath } from '@openagt/sessions/folder'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
@@ -45,9 +45,9 @@ test("a session's work with files left uncommitted: the repo's name, what its br
     // On a branch of its own, Commit picked: what this looks at is its checkout.
     await pickFinish(page, 'Commit')
     await start(page, 'commit the cart page')
-    const run = await runIn('commit the cart page', ['done'])
+    const session = await runIn('commit the cart page', ['done'])
     // A run left more than it committed: work on its branch, and files changed after that, named by long paths.
-    const checkout = worktreePath(demo().project.cwd, run.id)
+    const checkout = worktreePath(demo().project.cwd, session.id)
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: checkout })
     const files = ['packages/github/src/module.test.ts', 'packages/github/src/module.ts', 'packages/github/dashboard/handoff.tsx']
     for (const file of files) {
@@ -103,7 +103,7 @@ async function recordManyRequests(to: Demo): Promise<void> {
       pr: requests.at(-1),
       caller: { earlierPrs: requests.slice(0, -1) },
     }
-    const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], [{ kind: 'start', prompt: 'many requests' }, { kind: 'result', text: 'opened them' }, { kind: 'ended', status: 'done' }])
+    const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], [{ kind: 'start', prompt: 'many requests' }, { kind: 'result', text: 'opened them' }, { kind: 'ended', status: 'done' }])
     assert.ok(written.ok, 'the run is recorded')
   } finally {
     if (home === undefined) delete process.env.XDG_CONFIG_HOME
@@ -134,10 +134,10 @@ async function withStates(page: Page, open: readonly number[]): Promise<void> {
   const titleOf = (number: number) => `What #${number} changes, in a title too long for the panel`
   const mark = (value: unknown): void => {
     if (typeof value !== 'object' || value === null) return
-    const run = value as { pr?: { number: number }; earlierPrs?: { number: number }[] }
-    if (Array.isArray(run.earlierPrs)) {
-      for (const pr of run.earlierPrs) Object.assign(pr, { state: open.includes(pr.number) ? 'open' : 'merged', title: titleOf(pr.number) })
-      if (run.pr) Object.assign(run, { prState: open.includes(run.pr.number) ? 'open' : 'merged', prTitle: titleOf(run.pr.number) })
+    const session = value as { pr?: { number: number }; earlierPrs?: { number: number }[] }
+    if (Array.isArray(session.earlierPrs)) {
+      for (const pr of session.earlierPrs) Object.assign(pr, { state: open.includes(pr.number) ? 'open' : 'merged', title: titleOf(pr.number) })
+      if (session.pr) Object.assign(session, { prState: open.includes(session.pr.number) ? 'open' : 'merged', prTitle: titleOf(session.pr.number) })
     }
     Object.values(value).forEach(mark)
   }

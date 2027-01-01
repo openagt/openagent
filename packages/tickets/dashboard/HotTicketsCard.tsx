@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
 import { Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
 import { AddToQueue } from './queue/AddToQueue.js'
-import { runSaid, readAgents } from '@openagt/sessions/parts'
+import { sessionSaid, readAgents } from '@openagt/sessions/parts'
 import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
-import { holdingRun } from './lib/holding-run.js'
+import { holdingSession } from './lib/holding-session.js'
 import { listTickets } from './lib/list.js'
 import type { WorkspaceTicket } from './lib/types.js'
 import { releaseClaim } from './lib/release.js'
@@ -69,7 +69,7 @@ export function HotTicketsCard({ projects }: UiCardProps) {
             hot.push({
               project,
               lane,
-              ticket: withHolder(ticket, holdingRun(agent)),
+              ticket: withHolder(ticket, holdingSession(agent)),
               ...(agent ? { holder: { id: agent.id, status: agent.status } } : {}),
             })
           }
@@ -170,7 +170,7 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
 function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string } {
   const holder = hot.ticket.lockedByAgent?.name ?? hot.ticket.lockedBy
   const by = holder ? `, claimed by ${holder}` : ''
-  if (hot.lane === 'working') return { Icon: Bot, says: `Its session ${hot.holder?.status === 'waiting' ? runSaid('waiting') : `is ${runSaid('running')}`}${by}: open the session`, tone: 'text-success' }
+  if (hot.lane === 'working') return { Icon: Bot, says: `Its session ${hot.holder?.status === 'waiting' ? sessionSaid('waiting') : `is ${sessionSaid('running')}`}${by}: open the session`, tone: 'text-success' }
   if (hot.lane === 'stale') return { Icon: CirclePause, says: `${hot.holder ? (ENDED[hot.holder.status] ?? 'Session stopped') : 'No session works on it'}${by}`, tone: 'text-warning' }
   if (hot.lane === 'high-priority') return { Icon: ArrowUp, says: `Priority ${hot.ticket.priority ?? ''}`.trim(), tone: priorityTone(hot.ticket.priority) }
   return { Icon: Clock, says: `Waiting${hot.ticket.waiting ? ` on ${hot.ticket.waiting}` : ''}`, tone: 'text-muted-foreground' }

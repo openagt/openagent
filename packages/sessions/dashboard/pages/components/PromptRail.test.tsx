@@ -1,11 +1,11 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as rendered, screen, within } from '@testing-library/react'
 import { ModulesContext } from '@openagt/ui/module/testing'
 import { SAMPLE_CALLS, questionCard } from '../../test-utils.js'
-import { RunCalls } from './ToolCalls.js'
+import { SessionCalls } from './ToolCalls.js'
 
 // The jump list at the chat's left (#2503) in a session's chat: a dash per message the person sent,
 // and the card that says the message and the start of the agent's answer. Its pointer and scrolling
@@ -19,14 +19,14 @@ const render = (ui: ReactElement) =>
   rendered(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <ModulesContext.Provider value={questionCard().modules}>
-        <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider>
+        <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider>
       </ModulesContext.Provider>
     ),
   })
 
-const start = (prompt: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt } })
-const text = (said: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text: said } })
-const steered = (said: string): RunEvent => ({ kind: 'driver', event: { type: 'steered', text: said } })
+const start = (prompt: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt } })
+const text = (said: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text: said } })
+const steered = (said: string): SessionEvent => ({ kind: 'driver', event: { type: 'steered', text: said } })
 
 afterEach(cleanup)
 

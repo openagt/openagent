@@ -2,12 +2,12 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { pendingChoices } from './open-choices.js'
-import { eventsOf } from '../reads/run-events.js'
+import { eventsOf } from '../reads/session-events.js'
 import type { AnyDiaryLine } from '../record.js'
-import type { RunEvent } from './run-event.js'
+import type { SessionEvent } from './session-event.js'
 
-const ASK: RunEvent = { kind: 'choice', id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }
-const SAID: RunEvent = { kind: 'driver', event: { type: 'text', text: 'going on' } }
+const ASK: SessionEvent = { kind: 'choice', id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }
+const SAID: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'going on' } }
 
 test('a question stays open through the end of a run that ended waiting on it, whole', () => {
   const open = pendingChoices([SAID, ASK, { kind: 'usage', costUsd: 0.1 }, { kind: 'end', ok: false, waiting: true }])
@@ -16,7 +16,7 @@ test('a question stays open through the end of a run that ended waiting on it, w
 
 test('a question closes when the agent goes on, and a later one opens again', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: false, waiting: true }, SAID]), [])
-  assert.equal(pendingChoices([ASK, SAID, { ...ASK, title: 'And now?' } as RunEvent]).at(-1)?.title, 'And now?')
+  assert.equal(pendingChoices([ASK, SAID, { ...ASK, title: 'And now?' } as SessionEvent]).at(-1)?.title, 'And now?')
 })
 
 test('what the agent’s program loaded, said late, leaves the question open (#2820)', () => {
@@ -53,7 +53,7 @@ test("a session's second question has an id of its own: each question is the one
 
 test('an agent idle on a command in the background, its last message asking the person for something, asked no question', () => {
   // A session said "Needs answer" with no question: its summary named the sidebar's "Waiting on you", and a leftover command kept it running.
-  const said: RunEvent[] = [
+  const said: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'Fix the flaky test' } },
     { kind: 'driver', event: { type: 'text', text: "Done: the fix is in #2800. **Waiting on you**: once you approve, it merges. You'll need to sign in to GitHub first." } },
     { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', since: '2026-12-14T18:09:00.000Z', command: 'until gh pr checks 2800; do sleep 30; done' }] } },

@@ -1,4 +1,4 @@
-import type { RunContext, RunOutcome } from '../plugin.js'
+import type { SessionContext, SessionOutcome } from '../plugin.js'
 import { FOR_RESTART } from '@openagt/agent-driver'
 
 /** A step of a run: sessions' own, or a plugin's (`SessionPlugin`), with its package. */
@@ -6,7 +6,7 @@ export interface Step {
   /** What it does, in a few words, for the run's log and its errors: "make the checkout". */
   readonly name: string
   readonly plugin?: string
-  run(ctx: RunContext): void | Promise<void>
+  run(ctx: SessionContext): void | Promise<void>
 }
 
 /** A run's steps, each in the order it runs in. */
@@ -19,7 +19,7 @@ export interface Steps {
 
 /** How a run's pipeline went: the run's outcome, and every step that threw with what it threw. */
 export interface PipelineResult {
-  outcome: RunOutcome
+  outcome: SessionOutcome
   errors: { step: Step; error: unknown }[]
 }
 
@@ -35,9 +35,9 @@ export interface PipelineResult {
  *   record saved and its checkout reclaimed. What they throw is in `errors`, and does not change
  *   the outcome.
  */
-export async function runPipeline({ work, finish }: Steps, ctx: RunContext): Promise<PipelineResult> {
+export async function runPipeline({ work, finish }: Steps, ctx: SessionContext): Promise<PipelineResult> {
   const errors: PipelineResult['errors'] = []
-  let ended: RunOutcome | undefined
+  let ended: SessionOutcome | undefined
   for (const step of work) {
     if (ctx.signal.aborted) {
       ended = { status: ctx.signal.reason === FOR_RESTART ? 'paused' : 'stopped' }

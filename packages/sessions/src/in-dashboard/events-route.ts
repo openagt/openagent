@@ -1,9 +1,9 @@
 import { PROJECTS, type Settings } from '@openagt/plugins'
 import type { AppRoute } from '@openagt/ui/plugin'
-import { isRunId } from '../record.js'
+import { isSessionId } from '../record.js'
 import { pageStream } from '../log/stream.js'
 import { sessionsOf } from '../engine/sessions-of.js'
-import type { RunRef } from '../engine/host.js'
+import type { SessionRef } from '../engine/host.js'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
 
 /**
@@ -38,10 +38,10 @@ export const eventsRoute: AppRoute = {
       gone.abort()
     })
     try {
-      const run = await runAsked(asked, settings)
+      const session = await sessionAsked(asked, settings)
       // A page that holds lines of the session says from where: it is sent the ones from there on.
       const from = Number(asked.get('from') ?? Number.NaN)
-      if (run) for await (const event of pageStream(signal => sessionsOf(plugins).events(run, signal), gone.signal, Number.isInteger(from) && from >= 0 ? from : undefined)) res.write(`data: ${JSON.stringify(event)}\n\n`)
+      if (session) for await (const event of pageStream(signal => sessionsOf(plugins).events(session, signal), gone.signal, Number.isInteger(from) && from >= 0 ? from : undefined)) res.write(`data: ${JSON.stringify(event)}\n\n`)
       res.end()
     } catch {
       res.destroy()
@@ -50,9 +50,9 @@ export const eventsRoute: AppRoute = {
 }
 
 /** The session a page asks for: in the project `projectId`, on this computer's list, or in none where it names none. */
-async function runAsked(asked: URLSearchParams, settings: Settings): Promise<RunRef | undefined> {
+async function sessionAsked(asked: URLSearchParams, settings: Settings): Promise<SessionRef | undefined> {
   const id = asked.get('agentId')
-  if (id === null || !isRunId(id)) return undefined
+  if (id === null || !isSessionId(id)) return undefined
   const projectId = asked.get('projectId')
   if (projectId === null) return { id }
   const project = (await settings.get(PROJECTS)).find(record => record.id === projectId)

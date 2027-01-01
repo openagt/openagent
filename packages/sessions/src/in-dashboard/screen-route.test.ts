@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { test, type TestContext } from 'node:test'
 import { PROJECTS } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
-import type { RunRef } from '../engine/host.js'
+import type { SessionRef } from '../engine/host.js'
 import { pluginsWithSessions } from '../testing.js'
 import { fakeApp } from '@openagt/ui/testing'
 import { inDashboard } from './in-dashboard.js'
@@ -56,7 +56,7 @@ async function fakeScreen(t: TestContext) {
 }
 
 /** OpenAgent's `/_screen` route on a computer with the project `p`, finding a session's screen by `screenOf`. */
-async function openAgent(t: TestContext, screenOf: (run: RunRef) => Promise<string | undefined>, now?: () => number) {
+async function openAgent(t: TestContext, screenOf: (session: SessionRef) => Promise<string | undefined>, now?: () => number) {
   const settings = memorySettings()
   await settings.set(PROJECTS, [{ id: 'p', path: '/work/p', addedAt: '2026-01-01T00:00:00.000Z' }])
   const app = fakeApp({ settings, plugins: pluginsWithSessions({ screen: screenOf }) })
@@ -158,9 +158,9 @@ test('only a screen on this computer\'s own loopback is called, at its own two p
 
 test("where a session's screen answers is asked of this computer's sessions, in its project, or in none; a project that is not listed has none", async t => {
   const screen = await fakeScreen(t)
-  const asked: RunRef[] = []
-  const { url } = await openAgent(t, async run => (asked.push(run), screen.screen))
-  const input = async (project: string, run: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=${project}&run=${run}`, { method: 'POST', body: '{}' })).status
+  const asked: SessionRef[] = []
+  const { url } = await openAgent(t, async session => (asked.push(session), screen.screen))
+  const input = async (project: string, session: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=${project}&run=${session}`, { method: 'POST', body: '{}' })).status
   assert.equal(await input('p', 'r1'), 204)
   assert.equal(await input('session', 'r2'), 204)
   assert.equal(await input('no-such-project', 'r3'), 404)
@@ -173,7 +173,7 @@ test("where a session's screen answers is asked once in a while, not at every cl
   let clock = 0
   let there = true
   const { url } = await openAgent(t, async ({ id }) => (asked.push(id), there ? screen.screen : undefined), () => clock)
-  const click = async (run: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=p&run=${run}`, { method: 'POST', body: '{}' })).status
+  const click = async (session: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=p&run=${session}`, { method: 'POST', body: '{}' })).status
   assert.deepEqual(await Promise.all([click('r'), click('r')]), [204, 204])
   await click('r')
   await click('other')

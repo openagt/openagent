@@ -2,8 +2,8 @@ import { hostname } from 'node:os'
 import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, promptLines, takeInbox, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/agent-driver'
 import type { AnyDiaryLine } from '../record.js'
-import { listRuns } from '../record-store.js'
-import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
+import { listSessions } from '../record-store.js'
+import { lockHolder, sessionsAlive, waitingPath } from './session-lock.js'
 import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
@@ -113,12 +113,12 @@ export interface PauseDeps {
  * Pause every run at work in `dirs` (the projects' folders and the sessions home) and wait, up to
  * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid, by a signal. One still at work past the wait is left as it is.
  */
-export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): Promise<number[]> {
+export async function pauseSessions(dirs: readonly string[], deps: PauseDeps = {}): Promise<number[]> {
   const isAlive = deps.isAlive ?? isPidAlive
   const kill = deps.kill ?? ((pid, signal) => process.kill(pid, signal))
   const told: number[] = []
   for (const dir of dirs) {
-    for (const id of await runsAlive(dir, isAlive).catch((): string[] => [])) {
+    for (const id of await sessionsAlive(dir, isAlive).catch((): string[] => [])) {
       const pid = await lockHolder(dir, id, isAlive)
       if (pid === undefined || pid === process.pid) continue
       try {
@@ -144,13 +144,13 @@ export async function resumePaused(dirs: readonly string[], deps: { resume?: typ
   const here = deps.host ?? hostname()
   const resumed: string[] = []
   for (const dir of dirs) {
-    for (const run of await listRuns(dir).catch(() => [])) {
-      if (run.status !== 'paused' || runnerMark(run)?.host !== here) continue
+    for (const session of await listSessions(dir).catch(() => [])) {
+      if (session.status !== 'paused' || runnerMark(session)?.host !== here) continue
       try {
-        await resume(dir, { id: run.id, inbox: true })
-        resumed.push(run.id)
+        await resume(dir, { id: session.id, inbox: true })
+        resumed.push(session.id)
       } catch (err) {
-        deps.log?.(`[openagent] the paused run ${run.id} could not go on: ${err instanceof Error ? err.message : String(err)}`)
+        deps.log?.(`[openagent] the paused run ${session.id} could not go on: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
   }

@@ -13,7 +13,7 @@ vi.mock('@openagt/ui/module', async original => ({
 const { WaitingOnHuman } = await import('./WaitingOnHuman.js')
 
 const project = (id: string) => ({ id, name: id, remote: 'github.com/me/project' })
-const question = (projectId: string, run: string, words = 'Which way?'): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'run', run, id: `${run}:q`, words: 'Needs answer', title: `Run ${run}`, detail: words, mark: 'question', projectId, projectName: projectId })
+const question = (projectId: string, session: string, words = 'Which way?'): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Run ${session}`, detail: words, mark: 'question', projectId, projectName: projectId })
 const request = (projectId: string, number: number): WaitingItem => ({
   kind: 'waiting',
   module: 'github',

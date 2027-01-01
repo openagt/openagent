@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'
 import { schedulerAutomation, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
@@ -11,7 +11,7 @@ const PR = 'https://github.com/openagt/openagent/pull/2589'
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 const RESUMED = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 
 /** A module that shows `reply`'s and `triage`'s prompts as cards, noting what it was given: each line, a comment of its writer's. */
 function reader(given: UiPrompt[]): PromptCards {

@@ -148,7 +148,7 @@ export interface DiffOptions {
 
 /**
  * The diff for one changed file in the checkout at `cwd`, or, given a `range`, between two
- * commits of the repository at `cwd` (a run's committed change, `run.ts`).
+ * commits of the repository at `cwd` (a run's committed change, `session.ts`).
  *
  * Tracked files diff against `HEAD`, not the index, so a change the agent staged still shows;
  * that also matches `git status --porcelain`, which is what dotted the file in the first place.

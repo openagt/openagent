@@ -6,7 +6,7 @@ import { probeCli, type AgentAccount, type AgentLogins, type DriverRateWindow } 
 import { accountFolder, codexAccountsDir, codexWho, loginCodex, readCodexUsage, type CodexLogin, type CodexLoginOptions, type CodexWho } from './codex-accounts.js'
 import { personalCodexHome } from './codex-home.js'
 
-// Codex's accounts (`RunAgent.accounts`, the list `codex`): the person's own login, in their own
+// Codex's accounts (`CodingAgent.accounts`, the list `codex`): the person's own login, in their own
 // Codex home, and the ones added beside it, each in a folder of its own where Codex renews it
 // (`codex-accounts.ts`). Taking one off the list takes its folder, its login in it, off this
 // computer. Every login says how full it is now, read from its home.

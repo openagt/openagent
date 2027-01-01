@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
-import { writeRun } from '@openagt/sessions'
+import { writeSession } from '@openagt/sessions'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
-import { checkPath, hasDied, runHome, runScheduler } from './scheduler.js'
+import { checkPath, hasDied, sessionHome, runScheduler } from './scheduler.js'
 import { DEFAULT_STATE, readState, switcherOf, updateState, withSwitchedOn, type KeptState, type State } from './state.js'
 import { removeRepo, testRepo, writeSkill } from './testing.js'
 
@@ -119,13 +119,13 @@ test("a run an automation's check names goes on where it was started: the projec
     await mkdir(home, { recursive: true })
     const own = '2026-12-04T20-00-00-000Z'
     const session = '2026-12-04T20-44-14-819Z'
-    await writeRun(repo, { id: own, startedAt: '2026-12-04T20:00:00.000Z', status: 'done' }, [])
-    await writeRun(home, { id: session, startedAt: '2026-12-04T20:44:14.819Z', status: 'done' }, [])
+    await writeSession(repo, { id: own, startedAt: '2026-12-04T20:00:00.000Z', status: 'done' }, [])
+    await writeSession(home, { id: session, startedAt: '2026-12-04T20:44:14.819Z', status: 'done' }, [])
     const elsewhere = '2026-12-13T12-30-59-325Z'
-    await writeRun(other, { id: elsewhere, startedAt: '2026-12-13T12:30:59.325Z', status: 'done', caller: { runner: { repos: [{ name: 'repo', from: repo }] } } }, [], { projects: async () => [repo, other] })
-    assert.equal(await runHome(repo, own), repo)
-    assert.equal(await runHome(repo, session), home)
-    assert.equal(await runHome(repo, elsewhere), other, 'its own project, where its record and its lock are')
+    await writeSession(other, { id: elsewhere, startedAt: '2026-12-13T12:30:59.325Z', status: 'done', caller: { runner: { repos: [{ name: 'repo', from: repo }] } } }, [], { projects: async () => [repo, other] })
+    assert.equal(await sessionHome(repo, own), repo)
+    assert.equal(await sessionHome(repo, session), home)
+    assert.equal(await sessionHome(repo, elsewhere), other, 'its own project, where its record and its lock are')
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before

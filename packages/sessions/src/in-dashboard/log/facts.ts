@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../log/run-event.js'
+import type { SessionEvent } from '../../log/session-event.js'
 
 // What a session's log says of it beside its rows (#431): the errors it hit, and its agent session.
 // Read off the events alone, so a session that works and one that ended say the same.
@@ -21,7 +21,7 @@ export interface AgentError {
  * A fold over the log rather than state of its own: an error is an event that happened, so the
  * list only ever grows, and reopening a finished agent shows exactly what it showed while it ran.
  */
-export function agentErrors(events: readonly RunEvent[]): AgentError[] {
+export function agentErrors(events: readonly SessionEvent[]): AgentError[] {
   const errors: AgentError[] = []
   for (const event of events) {
     if (event.kind === 'error') {
@@ -54,7 +54,7 @@ export interface SessionInfo {
  * event, then the id and any deep link from the latest `coding-agent-session`. Null before the
  * session opens. The link is what the old dashboard surfaced as "open session".
  */
-export function sessionInfo(events: readonly RunEvent[]): SessionInfo | null {
+export function sessionInfo(events: readonly SessionEvent[]): SessionInfo | null {
   let info: SessionInfo | null = null
   for (const event of events) {
     if (event.kind === 'session') {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { AUTOMATIC_ACCOUNT, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type RunOptions } from '../src/run-options.js'
+import { AUTOMATIC_ACCOUNT, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type SessionOptions } from '../src/session-options.js'
 import type { AgentDefaults } from '../src/in-force.js'
 import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
@@ -26,7 +26,7 @@ import {
 } from '@openagt/ui/module'
 import { effortLabel, SetupGroup, SetupLine, SetupLoading, SetupRow, SetupSaid, type UiComposerControlProps, type UiSaidEntry } from '@openagt/sessions/parts'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
-import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
+import { accountUse, firstAccount, sessionAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { CapItems, FULL_WINDOW, fullWindowWords } from './pages/components/ContextCaps.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
@@ -52,12 +52,12 @@ import type { AgentOffered } from '../src/in-dashboard/server.js'
 const NOT_PICKED = 'Not picked'
 
 /** agent-driver's slice of the options. */
-function sliceOf(options: RunOptions): AgentDriverOptions {
+function sliceOf(options: SessionOptions): AgentDriverOptions {
   return options['agent-driver'] ?? {}
 }
 
 /** agent-driver's slice of a profile's options. */
-function profileSliceOf(options: RunOptions): ProfileAgentOptions {
+function profileSliceOf(options: SessionOptions): ProfileAgentOptions {
   return options['agent-driver'] ?? {}
 }
 
@@ -71,10 +71,10 @@ const changed = <T,>(change: Change<T>): T => Object.fromEntries(Object.entries(
 const accountPicked = (pressed: string, under: string | undefined): string | undefined => (pressed === AUTOMATIC_ACCOUNT && !under ? undefined : pressed)
 
 /** Whether none of the accounts a run can take is the one picked, so a session starts on the one that resets first. */
-const isAutomatic = (view: AccountsView, picked: string | undefined): boolean => !runAccounts(view).some(account => account.id === picked)
+const isAutomatic = (view: AccountsView, picked: string | undefined): boolean => !sessionAccounts(view).some(account => account.id === picked)
 
 /** The options with agent-driver's slice changed, a run's or a profile's, an empty one left out. */
-function withSlice(options: RunOptions, slice: Change<AgentDriverOptions & ProfileAgentOptions>): RunOptions {
+function withSlice(options: SessionOptions, slice: Change<AgentDriverOptions & ProfileAgentOptions>): SessionOptions {
   const { 'agent-driver': _was, ...rest } = options
   const kept = changed<AgentDriverOptions>(slice)
   return Object.keys(kept).length > 0 ? { ...rest, 'agent-driver': kept } : rest
@@ -270,7 +270,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
       <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
       {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017). */}
       {/* A session on an account this computer does not have (it ran elsewhere) says it, as one with no other to go to. */}
-      {view !== undefined && runAccounts(view).length > 1 && runAccounts(view).some(one => one.id === (on ?? shown)) ? (
+      {view !== undefined && sessionAccounts(view).length > 1 && sessionAccounts(view).some(one => one.id === (on ?? shown)) ? (
         <AgentAccountsRow view={view} value={shown} busy={busy} {...(slice.account !== was.account ? { note: FROM_NEXT } : {})} onPick={picked => onChange(withSlice(options, { ...slice, account: picked }))} onRecheck={recheck} />
       ) : (
         account !== undefined && (

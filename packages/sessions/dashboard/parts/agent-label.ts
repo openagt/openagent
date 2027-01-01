@@ -1,5 +1,5 @@
 import type { AgentMeta } from '../../src/rows/row.js'
-import { runName } from './run-name.js'
+import { sessionName } from './session-name.js'
 import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 
 // What to call a session in a list, and when a list should wait for that name rather than show the
@@ -16,10 +16,10 @@ import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 //
 // The fallbacks in order: the branch the agent named its work with (#326/#1725), then when nothing
 // describes the agent, the time it started. A date is a poor name but a real one, and it belongs
-// on the line that identifies the row. All but the date are `runName`, the rule "Waiting on human"
+// on the line that identifies the row. All but the date are `sessionName`, the rule "Waiting on human"
 // names its runs by too, so a run goes by one name everywhere.
 export function agentLabel(agent: Pick<AgentMeta, 'id' | 'title' | 'intent' | 'branch' | 'startedAt'>): string {
-  return runName(agent) ?? formatDateTimeShort(agent.startedAt)
+  return sessionName(agent) ?? formatDateTimeShort(agent.startedAt)
 }
 
 /**

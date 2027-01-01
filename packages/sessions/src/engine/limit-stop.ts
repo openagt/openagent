@@ -4,7 +4,7 @@ import type { AgentAccount, AgentLogins } from '@openagt/agent-driver'
 import type { AnyDiaryLine } from '../record.js'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
 import { codingAgent } from '../agents.js'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { diaryEnd } from './diary-end.js'
 
 // A run its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
@@ -77,7 +77,7 @@ export interface LimitStopDeps {
 
 /** The run `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its coding agent, one of `plugins`'. */
 export async function limitStopOf(plugins: PackagePlugins, root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
-  const card = await findRun(root, id).catch(() => undefined)
+  const card = await findSession(root, id).catch(() => undefined)
   if (card?.status !== 'failed') return undefined
   const lines = await diaryEnd(root, id)
   const stop = lines === undefined ? undefined : limitStopIn(lines)

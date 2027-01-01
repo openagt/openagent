@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunEvent } from '../log/run-event.js'
+import type { SessionEvent } from '../log/session-event.js'
 import { partialReader, tailEvents, tailAgentEvents, type TailTarget } from './events-tail.js'
 
-const line = (message: string): string => JSON.stringify({ kind: 'log', message } satisfies RunEvent) + '\n'
+const line = (message: string): string => JSON.stringify({ kind: 'log', message } satisfies SessionEvent) + '\n'
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
 async function tmpWorkspace(): Promise<string> {
@@ -19,7 +19,7 @@ test('tailEvents seeds with what is already logged, then follows appends', async
   const path = join(cwd, 'events.jsonl')
   await writeFile(path, line('first'))
   const seen: string[] = []
-  const stop = tailEvents<RunEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
+  const stop = tailEvents<SessionEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
   try {
     await sleep(150)
     assert.deepEqual(seen, ['first'])
@@ -44,7 +44,7 @@ test('tailEvents resets when a fresh run rewrites the log to the same length (#5
   assert.equal(Buffer.byteLength(line('old-run')), Buffer.byteLength(line('new-run')))
   await writeFile(path, line('old-run'))
   const seen: string[] = []
-  const stop = tailEvents<RunEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
+  const stop = tailEvents<SessionEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
   try {
     await sleep(150)
     assert.deepEqual(seen, ['old-run'])
@@ -63,7 +63,7 @@ test('tailEvents stops pulling once stopped, and skips malformed lines', async (
   const path = join(cwd, 'events.jsonl')
   await writeFile(path, line('kept') + 'not json at all\n')
   const seen: string[] = []
-  const stop = tailEvents<RunEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
+  const stop = tailEvents<SessionEvent>(path, e => void (e.kind === 'log' && seen.push(e.message)))
   try {
     await sleep(150)
     assert.deepEqual(seen, ['kept']) // the malformed line never breaks the stream
@@ -81,7 +81,7 @@ test('tailEvents reports the replay boundary after the backlog, before any follo
   const path = join(cwd, 'events.jsonl')
   await writeFile(path, line('first') + line('second'))
   const order: string[] = []
-  const stop = tailEvents<RunEvent>(
+  const stop = tailEvents<SessionEvent>(
     path,
     e => void (e.kind === 'log' && order.push(e.message)),
     () => order.push('<sync>'),
@@ -103,7 +103,7 @@ test('tailEvents reports the replay boundary even when the log does not exist ye
   const cwd = await tmpWorkspace()
   const path = join(cwd, 'events.jsonl')
   const order: string[] = []
-  const stop = tailEvents<RunEvent>(
+  const stop = tailEvents<SessionEvent>(
     path,
     e => void (e.kind === 'log' && order.push(e.message)),
     () => order.push('<sync>'),
@@ -125,9 +125,9 @@ test('tailEvents reports the replay boundary even when the log does not exist ye
 // the finished lines past the count it already delivered — once, with no replay.
 
 /** A finished run's lines, as the runs provider answers them: the diary file's lines, in order. */
-async function finished(path: string): Promise<{ finished: RunEvent[] }> {
+async function finished(path: string): Promise<{ finished: SessionEvent[] }> {
   const { readFile } = await import('node:fs/promises')
-  return { finished: (await readFile(path, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l) as RunEvent) }
+  return { finished: (await readFile(path, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l) as SessionEvent) }
 }
 
 test('tailAgentEvents follows the diary into the finished run: missed lines arrive exactly once', async () => {
@@ -138,7 +138,7 @@ test('tailAgentEvents follows the diary into the finished run: missed lines arri
   const seen: string[] = []
   let sync = 0
   const { rename } = await import('node:fs/promises')
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async () => ((await import('node:fs')).existsSync(live) ? { file: live } : finished(archive)),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -169,7 +169,7 @@ test('tailAgentEvents does not replay a fully-consumed diary once the run is fin
   await writeFile(live, line('one') + line('two'))
   const seen: string[] = []
   const { copyFile, rm: rmFile } = await import('node:fs/promises')
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async () => ((await import('node:fs')).existsSync(live) ? { file: live } : finished(archive)),
     e => void (e.kind === 'log' && seen.push(e.message)),
   )
@@ -194,7 +194,7 @@ test('tailAgentEvents still follows a diary that moves to another file, carrying
   const seen: string[] = []
   const { rename } = await import('node:fs/promises')
   const { existsSync } = await import('node:fs')
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async () => ({ file: existsSync(first) ? first : second }),
     e => void (e.kind === 'log' && seen.push(e.message)),
   )
@@ -220,7 +220,7 @@ test('tailAgentEvents stays put while the resolver has no better answer', async 
   const seen: string[] = []
   const { copyFile, rm: rmFile } = await import('node:fs/promises')
   let archiveVisible = false
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     // The window where the live file is gone but the finished run is not readable yet: the
     // resolver answers undefined (a deleted session resolves like this forever), and the tail
     // must idle rather than hop somewhere wrong — then catch up once the finished run appears.
@@ -250,7 +250,7 @@ test('tailAgentEvents finds a diary it never saw in its checkout: a short run, s
   const seen: string[] = []
   let sync = 0
   const { existsSync } = await import('node:fs')
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async () => (existsSync(recorded) ? finished(recorded) : { file: checkout }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -274,7 +274,7 @@ test('tailAgentEvents on a diary that is nowhere yet: the file once it has a hom
   const seen: string[] = []
   let sync = 0
   let home = false
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async () => (home ? { file: live } : { pending: true }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -303,8 +303,8 @@ test('tailAgentEvents on a diary that is nowhere yet: the file once it has a hom
 test('tailAgentEvents on a run already finished: every line, then the replay marker, and nothing follows', async () => {
   const seen: string[] = []
   let sync = 0
-  const stop = tailAgentEvents<RunEvent>(
-    async () => ({ finished: [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as RunEvent[] }),
+  const stop = tailAgentEvents<SessionEvent>(
+    async () => ({ finished: [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as SessionEvent[] }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
   )
@@ -323,7 +323,7 @@ test('tailAgentEvents reads the message or the thought being written beside the 
   const live = join(cwd, 'r1.live')
   await writeFile(diary, line('one'))
   const partials: Array<{ text: string; thought?: true }> = []
-  const stop = tailAgentEvents<RunEvent>(async () => ({ file: diary }), () => {}, undefined, partialReader(partial => partials.push(partial)))
+  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), () => {}, undefined, partialReader(partial => partials.push(partial)))
   try {
     await sleep(200)
     assert.deepEqual(partials, [])
@@ -349,11 +349,11 @@ test('tailAgentEvents reads the message or the thought being written beside the 
 test('tailAgentEvents keeps asking after a run finished: a resume is followed from its first new line, and its end too', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
-  const leg1 = [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as RunEvent[]
-  let answer: TailTarget<RunEvent> = { finished: leg1 }
+  const leg1 = [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as SessionEvent[]
+  let answer: TailTarget<SessionEvent> = { finished: leg1 }
   const asks: (boolean | undefined)[] = []
   const seen: string[] = []
-  const stop = tailAgentEvents<RunEvent>(
+  const stop = tailAgentEvents<SessionEvent>(
     async opts => {
       asks.push(opts?.cached)
       return answer
@@ -372,7 +372,7 @@ test('tailAgentEvents keeps asking after a run finished: a resume is followed fr
     await sleep(1400)
     assert.deepEqual(seen, ['one', 'two', 'three', 'four'])
     // Ended again: recorded, the checkout reclaimed.
-    answer = { finished: [...leg1, { kind: 'log', message: 'three' }, { kind: 'log', message: 'four' }, { kind: 'log', message: 'five' }] as RunEvent[] }
+    answer = { finished: [...leg1, { kind: 'log', message: 'three' }, { kind: 'log', message: 'four' }, { kind: 'log', message: 'five' }] as SessionEvent[] }
     await rm(diary)
     await sleep(1400)
     assert.deepEqual(seen, ['one', 'two', 'three', 'four', 'five'])
@@ -389,7 +389,7 @@ test('tailAgentEvents on a diary rewritten in place: a run continued in the chec
   const diary = join(cwd, 'r1.jsonl')
   await writeFile(diary, line('one') + line('two'))
   const seen: string[] = []
-  const stop = tailAgentEvents<RunEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && seen.push(e.message)))
+  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && seen.push(e.message)))
   try {
     await sleep(200)
     assert.deepEqual(seen, ['one', 'two'])
@@ -414,8 +414,8 @@ test('tailAgentEvents on a diary rewritten in place: a run continued in the chec
 test('tailAgentEvents on a diary that is nowhere yet and turns up finished: its lines, then the replay marker', async () => {
   const order: string[] = []
   let finished = false
-  const stop = tailAgentEvents<RunEvent>(
-    async () => (finished ? { finished: [{ kind: 'log', message: 'one' }] as RunEvent[] } : { pending: true }),
+  const stop = tailAgentEvents<SessionEvent>(
+    async () => (finished ? { finished: [{ kind: 'log', message: 'one' }] as SessionEvent[] } : { pending: true }),
     e => void (e.kind === 'log' && order.push(e.message)),
     () => order.push('boundary'),
   )
@@ -438,7 +438,7 @@ test('tailAgentEvents on a diary that is there and still empty: the replay marke
   const order: string[] = []
   // The file exists before anything is in it: what a writer leaves between creating it and writing.
   await writeFile(diary, '')
-  const stop = tailAgentEvents<RunEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
+  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
   try {
     await sleep(1400)
     assert.deepEqual(order, [], 'no boundary over a file that holds nothing: it would say an empty replay')
@@ -455,7 +455,7 @@ test('tailAgentEvents on a checkout whose diary is not written yet: the replay m
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const order: string[] = []
-  const stop = tailAgentEvents<RunEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
+  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
   try {
     await sleep(300)
     assert.deepEqual(order, [], 'no boundary over a file that is not there: it would say an empty replay')

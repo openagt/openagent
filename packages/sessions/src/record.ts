@@ -6,7 +6,7 @@
  * Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
  * (`@openagt/local-data` knows where that is, in the person's own folder).
  */
-export const RUNS_DIR = 'agents'
+export const SESSIONS_DIR = 'agents'
 
 /**
  * Where a project's data keeps the records of the runs of elsewhere that had a copy of it: a
@@ -32,7 +32,7 @@ export type CardStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' |
  * process, a resume, a tool landing a subagent's work — and those versions differ. A read that
  * kept only the fields it knew would have each of them quietly strip what the others wrote.
  */
-export interface RunCard {
+export interface SessionCard {
   /** The run's name, file-safe; the writer's ids sort by time, so the id order is the time order. */
   id: string
   /** ISO timestamp. */
@@ -84,10 +84,10 @@ export interface RunCard {
 }
 
 /** A card as a list of runs says it: with the person it is kept under, by their email, the folder its files are in. */
-export type ListedRun = RunCard & { person: string }
+export type ListedSession = SessionCard & { person: string }
 
 /** What is patched onto a card from outside the run's process: two late facts, once that is gone, and the name a person gives the run, at any time. */
-export type RunPatch = Partial<Pick<RunCard, 'branch' | 'pr'>> & {
+export type SessionPatch = Partial<Pick<SessionCard, 'branch' | 'pr'>> & {
   /** The name a person gave the run: the card keeps it as its title, marked `renamed`. */
   name?: string
   /**
@@ -132,32 +132,32 @@ function isStatus(value: unknown): value is CardStatus {
  * the branch and a path segment in every read, so this is the one thing that must hold: nothing
  * an id can climb out of a directory with.
  */
-export function isRunId(id: unknown): id is string {
+export function isSessionId(id: unknown): id is string {
   return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id)
 }
 
 /** The card's file name under a person's directory. */
-export function runCardFile(id: string): string {
+export function sessionCardFile(id: string): string {
   return `${id}.json`
 }
 
 /** The diary's file name under a person's directory. */
-export function runDiaryFile(id: string): string {
+export function sessionDiaryFile(id: string): string {
   return `${id}.jsonl`
 }
 
 /** The id a card file is named after, or `undefined` for a file that is not one. */
-export function runIdOfFile(name: string): string | undefined {
+export function sessionIdOfFile(name: string): string | undefined {
   const id = /^(.+)\.json$/.exec(name)?.[1]
-  return id !== undefined && isRunId(id) ? id : undefined
+  return id !== undefined && isSessionId(id) ? id : undefined
 }
 
 /** The id of a run started at `startedAt`, an ISO time: safe as a file's name, and in the order of time as text is sorted. */
-export function runIdFrom(startedAt: string): string {
+export function sessionIdFrom(startedAt: string): string {
   return startedAt.replace(/[:.]/g, '-')
 }
 
-/** When a run started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. NaN for an id {@link runIdFrom} did not make. */
+/** When a run started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. NaN for an id {@link sessionIdFrom} did not make. */
 export function startOfId(id: string): number {
   const at = /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(id)
   return at ? Date.parse(`${at[1]}:${at[2]}:${at[3]}.${at[4]}Z`) : NaN
@@ -199,7 +199,7 @@ const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStarte
  * A field of the package's own that is there in the wrong shape is dropped, and dropped for good:
  * it is the package's to hold, so a bad one is not carried through as a writer's.
  */
-export function parseRunCard(json: string): RunCard | undefined {
+export function parseSessionCard(json: string): SessionCard | undefined {
   let raw: unknown
   try {
     raw = JSON.parse(json)
@@ -208,8 +208,8 @@ export function parseRunCard(json: string): RunCard | undefined {
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const r = raw as Record<string, unknown>
-  if (typeof r['id'] !== 'string' || !isRunId(r['id']) || typeof r['startedAt'] !== 'string' || !isStatus(r['status'])) return undefined
-  const card: RunCard = { id: r['id'], startedAt: r['startedAt'], status: r['status'] }
+  if (typeof r['id'] !== 'string' || !isSessionId(r['id']) || typeof r['startedAt'] !== 'string' || !isStatus(r['status'])) return undefined
+  const card: SessionCard = { id: r['id'], startedAt: r['startedAt'], status: r['status'] }
   for (const key of ['endedAt', 'turnStartedAt', 'promptedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'backgroundSince', 'projectDir'] as const) {
     if (typeof r[key] === 'string') card[key] = r[key]
   }
@@ -231,7 +231,7 @@ export function parseRunCard(json: string): RunCard | undefined {
  * A card as it is written: the package's fields first, then the writer's own, `caller` last,
  * pretty, one trailing newline.
  */
-export function formatRunCard(card: RunCard): string {
+export function formatSessionCard(card: SessionCard): string {
   const { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, renamed, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
   const ordered = { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, renamed, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
@@ -292,7 +292,7 @@ export function newestFirst<T extends { id: string }>(cards: readonly T[]): T[] 
  * The card as the command prints it: everything on it but `caller`, the writer's own bookkeeping.
  * A field a writer put beside the package's own is part of the record and is printed with them.
  */
-export function publicCard(card: RunCard): Omit<RunCard, 'caller'> {
+export function publicCard(card: SessionCard): Omit<SessionCard, 'caller'> {
   const { caller: _caller, ...own } = card
   return own
 }

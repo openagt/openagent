@@ -39,7 +39,7 @@ export function workOnTicketPrompt(file: string): string {
 }
 
 /** The longest a run's name is: as long as a name a small model gives a run may be, about what a list row shows. */
-export const RUN_NAME_MAX = 60
+export const SESSION_NAME_MAX = 60
 
 /** A clause's end in a title: a comma, a semicolon, a colon, a dash between words, or a bracket. */
 const CLAUSE_END = /\s*(?:[,;:(—–]|\s-\s)/g
@@ -52,13 +52,13 @@ const CLAUSE_END = /\s*(?:[,;:(—–]|\s-\s)/g
  * behind, and nothing shows them" is "Sessions leave processes and files behind"), or, with no such
  * clause of three words or more, after its last word that fits, with an ellipsis.
  */
-export function ticketRunName(title: string): string {
+export function ticketSessionName(title: string): string {
   const whole = title.replace(/\s+/g, ' ').trim().replace(/\.$/, '')
-  if (whole.length <= RUN_NAME_MAX) return whole
-  const clause = [...whole.matchAll(CLAUSE_END)].map(end => end.index).filter(at => at <= RUN_NAME_MAX).at(-1)
+  if (whole.length <= SESSION_NAME_MAX) return whole
+  const clause = [...whole.matchAll(CLAUSE_END)].map(end => end.index).filter(at => at <= SESSION_NAME_MAX).at(-1)
   if (clause !== undefined && whole.slice(0, clause).split(' ').length >= 3) return whole.slice(0, clause)
-  const space = whole.lastIndexOf(' ', RUN_NAME_MAX - 1)
-  return `${whole.slice(0, space > 0 ? space : RUN_NAME_MAX - 1)}…`
+  const space = whole.lastIndexOf(' ', SESSION_NAME_MAX - 1)
+  return `${whole.slice(0, space > 0 ? space : SESSION_NAME_MAX - 1)}…`
 }
 
 /** A ticket's text below its `# ` title, which its page shows apart, as it shows the keys above the title; all of it when it has no title. */
@@ -139,14 +139,14 @@ export function holderAgent<A extends AgentLike>(agents: readonly A[], lockedBy:
 }
 
 /** The run behind a claim, as a page names it: its id and, once the run has one, its name. */
-export interface HoldingRun {
+export interface HoldingSession {
   id: string
   name?: string
 }
 
 /** The ticket with the run its claim names ({@link holderAgent}), when that run is one of the project's; else as it is. */
-export function withHolder<T extends object>(ticket: T, run: HoldingRun | undefined): T & { lockedByAgent?: HoldingRun } {
-  return run ? { ...ticket, lockedByAgent: run } : ticket
+export function withHolder<T extends object>(ticket: T, session: HoldingSession | undefined): T & { lockedByAgent?: HoldingSession } {
+  return session ? { ...ticket, lockedByAgent: session } : ticket
 }
 
 /** How a claim stands, told by the run holding it: see {@link claimState}. */

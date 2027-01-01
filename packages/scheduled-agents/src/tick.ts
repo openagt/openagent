@@ -1,11 +1,11 @@
 import type { DriverReadiness, AgentAccount, UsageWindow } from '@openagt/agent-driver'
-import { freesIn, isLimited, markerCard, runnerMark, type RunCard, type RunnerMark } from '@openagt/sessions'
+import { freesIn, isLimited, markerCard, runnerMark, type SessionCard, type RunnerMark } from '@openagt/sessions'
 import type { Publish } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 import type { DataWrite } from '@openagt/local-data'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
-import type { LastRun } from './records.js'
+import type { LastSession } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, commandPrompt, skillFile, type Schedule, type Automation } from './schedule.js'
@@ -42,9 +42,9 @@ export interface TickDeps {
   stillOn: (command: string) => Promise<boolean>
   /** When the command last started, ISO; nothing when it never did. */
   lastStart: (command: string) => Promise<string | undefined>
-  inFlight: (command: string) => Promise<RunCard[]>
+  inFlight: (command: string) => Promise<SessionCard[]>
   /** A run's record, for a run an automation resumes; nothing for a run this project has no record of. */
-  findRun: (id: string) => Promise<RunCard | undefined>
+  findSession: (id: string) => Promise<SessionCard | undefined>
   /** Whether a process of the run holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
   /** Whether a coding agent's CLI can start a session: a missing or signed-out one starts nothing. */
@@ -56,7 +56,7 @@ export interface TickDeps {
   /** Where the plugins that limit automations (`automationLimit`) let a run go; none: wherever runs go. */
   limit?: (args: Omit<AutomationLimitArgs, 'settings' | 'dir'>) => Promise<AutomationRoom>
   mint: () => string
-  writeMarker: (card: RunCard) => Promise<DataWrite>
+  writeMarker: (card: SessionCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
   /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. `caller`'s, for a run started for a teammate. */
   picked: (agent: AgentName, caller?: TeamCaller) => Promise<{ model?: string; effort?: string }>
@@ -75,13 +75,13 @@ export interface TickDeps {
   /** The person a run is for, with their role on the team as it stands now, not as the run's record has it. */
   roleNow?: (caller: TeamCaller) => Promise<TeamCaller>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and `items` what it works on, either of which it is named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `startedBy` the same when it is an agent's account, `caller` the teammate the run is for, when those words are a teammate's. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; startedBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
+  spawn: (session: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; startedBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /**
    * Continue an ended run in its own process, with the text it is told and the automation that resumes it, and the plugin whose
    * skill gives the automation, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
    * person's, on the account picked for it; resolves once it is spawned.
    */
-  resume: (run: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }) => Promise<void>
+  resume: (session: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
   stopped?: () => boolean
   log?: (line: string) => void
@@ -117,7 +117,7 @@ export async function glance(deps: TickDeps, due: (command: Automation) => boole
 }
 
 /** What starting a command by hand answered: the run it started or resumed, or the decisions that started none, in the tick's own words. */
-export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: false; outcome: string }
+export type StartedNow = { ok: true; session: LastSession; resumed?: true } | { ok: false; outcome: string }
 
 /**
  * Start one run of a command now, because a person asked: whatever its switch on this computer,
@@ -137,7 +137,7 @@ export async function startNow(deps: TickDeps, command: Automation, clock: () =>
   const decided = await decide(deps, command, noReadings(), { late: () => clock() > giveUpAt })
   // An automation with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
-  return first?.started ? { ok: true, run: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
+  return first?.started ? { ok: true, session: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
 }
 
 /** What a tick reads once and holds for every command it decides: each reading spawns the agent's CLI. */
@@ -156,7 +156,7 @@ const noReadings = (): Readings => ({ readiness: {}, accounts: {}, usage: {} })
 /** One line of what was decided for a command, and the run it started or resumed, as the command's last run. */
 interface Decided {
   outcome: string
-  started?: LastRun
+  started?: LastSession
 }
 
 /**
@@ -175,7 +175,7 @@ async function decide(deps: TickDeps, command: Automation, held: Readings, byHan
 
 /** One command decided, as the lines a tick records of it: each outcome, with the run it started or resumed. */
 async function decisions(deps: TickDeps, command: Automation, held: Readings): Promise<TickDecision[]> {
-  return (await decide(deps, command, held)).map(({ outcome, started }) => ({ command: command.name, outcome, ...(started ? { run: started.id } : {}) }))
+  return (await decide(deps, command, held)).map(({ outcome, started }) => ({ command: command.name, outcome, ...(started ? { session: started.id } : {}) }))
 }
 
 /** Whether a command is due now, and what its check found when it has one: what a start and a resume both go on from. */
@@ -330,19 +330,19 @@ async function eachNamed(deps: TickDeps, command: Automation, asked: Asked, held
   const running = (await deps.inFlight(command.name)).map(describe)
   const resumed: string[] = []
   const decided: Decided[] = []
-  for (const { run, text, by } of named.resumes) {
-    const why = await whyNot(run)
+  for (const { session, text, by } of named.resumes) {
+    const why = await whyNot(session)
     if (typeof why === 'string') {
-      decided.push({ outcome: `run ${run} not resumed: ${why}` })
+      decided.push({ outcome: `run ${session} not resumed: ${why}` })
       continue
     }
     try {
-      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(by !== undefined ? { calledBy: by } : {}), ...(why.account !== undefined ? { account: why.account } : {}) })
-      running.push(run)
-      resumed.push(run)
-      decided.push({ outcome: `resumed ${run}`, started: { id: run, at: now.toISOString() } })
+      await deps.resume({ id: session, text: resumeText(command, text, found!.lastRun), row: command.name, ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(by !== undefined ? { calledBy: by } : {}), ...(why.account !== undefined ? { account: why.account } : {}) })
+      running.push(session)
+      resumed.push(session)
+      decided.push({ outcome: `resumed ${session}`, started: { id: session, at: now.toISOString() } })
     } catch (err) {
-      decided.push({ outcome: `run ${run} not resumed: ${err instanceof Error ? err.message : String(err)}` })
+      decided.push({ outcome: `run ${session} not resumed: ${err instanceof Error ? err.message : String(err)}` })
     }
   }
   for (const item of named.starts) {
@@ -352,13 +352,13 @@ async function eachNamed(deps: TickDeps, command: Automation, asked: Asked, held
   return decided
 
   /** Why the run cannot be resumed now, or the account it goes on with. */
-  async function whyNot(run: string): Promise<string | { account?: string }> {
-    const card = await deps.findRun(run)
+  async function whyNot(session: string): Promise<string | { account?: string }> {
+    const card = await deps.findSession(session)
     if (!card) return 'the session was not found'
     const mark = runnerMark(card)
     if (!mark) return 'OpenAgent did not start the session'
     if (mark.host !== deps.host) return `the session is on another computer, ${mark.host}`
-    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(run))) return 'the session is still running'
+    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(session))) return 'the session is still running'
     const agent = card.driver ?? DEFAULT_AGENT
     if (!isAgent(agent)) return `the session runs on ${agent}, which OpenAgent cannot start`
     if (!ableAgents(command).includes(agent)) return notACommandOf(command, agent)
@@ -443,7 +443,7 @@ function age(ms: number): string {
   return `${Math.floor(hours / 24)}d`
 }
 
-function describe(card: RunCard): string {
+function describe(card: SessionCard): string {
   const host = runnerMark(card)?.host
   return host ? `${card.id} on ${host}` : card.id
 }

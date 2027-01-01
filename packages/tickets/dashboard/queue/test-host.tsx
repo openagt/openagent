@@ -24,11 +24,11 @@ export function fakeHost(queues: Record<string, PlacedEntry[]> = {}, taker?: Tak
   vi.mocked(readAgents).mockReset().mockImplementation(async () => [])
   const entries = answeringCalls(Object.fromEntries(Object.entries(queues).map(([projectId, placed]) => [projectId, { queueEntries: placed }])))
   const answer = answering('queue', commands)
-  let runs = 0
+  let sessions = 0
   const call = async (projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'queueEntries') return entries(projectId, name, input)
     if (name !== 'queueTaker' || taker === undefined) return { ok: false, error: `no answer for ${projectId}: ${name}` }
     return taker === 'pending' ? new Promise(() => {}) : { ok: true, output: taker }
   }
-  return hostFor('@openagt/tickets', { act: answer, call, startRun: async () => ({ ok: true as const, agentId: `run-${++runs}` }) })
+  return hostFor('@openagt/tickets', { act: answer, call, startSession: async () => ({ ok: true as const, agentId: `run-${++sessions}` }) })
 }

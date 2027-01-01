@@ -1,20 +1,20 @@
 import { nodeGitRunner, worktreeBranch, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { agentBranchName, worksInFolder, worktreePath, type GitBranchesFacts } from '@openagt/sessions/folder'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { pathWithCommands } from './command-link.js'
-import { copiesLine, copyRepos, makeCheckout, projectsToAdd, release } from './in-run.js'
+import { copiesLine, copyRepos, makeCheckout, projectsToAdd, release } from './session-steps.js'
 import { discardWorktree } from './reclaim.js'
 import { addSessionRepos, checkedRepos, foundCopies, moreRepos, sessionRepos } from './session-folder.js'
 import { OWN_SKILL } from './skill-links.js'
 
 /** The agent is told `line` with its first prompt. */
-function tell(ctx: RunContext, line: string | undefined): void {
+function tell(ctx: SessionContext, line: string | undefined): void {
   if (line !== undefined) ctx.context.push({ text: line })
 }
 
 /** What was found out, over what was known. */
-function found(ctx: RunContext, facts: GitBranchesFacts | undefined): void {
+function found(ctx: SessionContext, facts: GitBranchesFacts | undefined): void {
   if (facts !== undefined) ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], ...facts }
 }
 

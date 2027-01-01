@@ -131,7 +131,7 @@ async function owedLine(path: string, url: string): Promise<OwedLine> {
 /** The run's owed list, as its environment names it: none outside a run OpenAgent started with the plugin on. */
 function owedFile(env: NodeJS.ProcessEnv): string {
   const path = env[OWED_ENV]
-  if (path === undefined || path === '') throw new Refused({ ok: false, reason: 'not-in-a-run' }, `owed runs in a session OpenAgent started with GitHub replies on: ${OWED_ENV} names no list`)
+  if (path === undefined || path === '') throw new Refused({ ok: false, reason: 'not-in-a-session' }, `owed runs in a session OpenAgent started with GitHub replies on: ${OWED_ENV} names no list`)
   return path
 }
 

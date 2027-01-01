@@ -1,7 +1,7 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/command'
-import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '../run-options.js'
+import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '../session-options.js'
 import type { SessionProject } from '../folder/branches-options.js'
 import { isAgentImage, isFileName } from '@openagt/agent-driver'
 import { byOf } from '../by.js'
@@ -12,7 +12,7 @@ import { isPublish, PUBLISH_LEVELS, type Publish } from '../on-git-host.js'
  * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does
  * anything (#2758: a watcher spawned runs with `--called-by` and no `--row`, which every run
  * refused at once, and nothing said so but the run's stderr). Its own command reads it here, and
- * so does whoever spawns it ({@link spawnRun}): a line it would refuse is refused in the spawner,
+ * so does whoever spawns it ({@link spawnSession}): a line it would refuse is refused in the spawner,
  * before any process.
  */
 

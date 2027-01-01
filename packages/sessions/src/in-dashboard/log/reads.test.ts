@@ -4,11 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { RunSummary } from '../../run-summary.js'
-import type { RunEvent } from '../../log/run-event.js'
-import type { RunRef } from '../../engine/host.js'
+import type { SessionSummary } from '../../session-summary.js'
+import type { SessionEvent } from '../../log/session-event.js'
+import type { SessionRef } from '../../engine/host.js'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '../../testing.js'
+import { sessionSummary } from '../../testing.js'
 import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder } from './reads.js'
 
 // What the pages read of a session, off sessions that live in memory. A long session read off its
@@ -18,12 +18,12 @@ const HERE = '2026-11-19T11-00-00-000Z'
 const GONE = '2020-01-01T00-00-00-000Z'
 
 /** Sessions with the ones given, each with its log: one that is not there is listed nowhere and has no line. */
-function sessionsWith(...given: { summary: Partial<RunSummary> & { id: string }; log?: RunEvent[] }[]) {
-  const asked: RunRef[] = []
+function sessionsWith(...given: { summary: Partial<SessionSummary> & { id: string }; log?: SessionEvent[] }[]) {
+  const asked: SessionRef[] = []
   return {
     asked,
-    list: async (_project: RunRef['project'], wanted: { ids?: string[] } = {}) => given.filter(({ summary }) => !wanted.ids || wanted.ids.includes(summary.id)).map(({ summary }) => runSummary(summary)),
-    log: async (run: RunRef) => (asked.push(run), given.find(({ summary }) => summary.id === run.id)?.log ?? []),
+    list: async (_project: SessionRef['project'], wanted: { ids?: string[] } = {}) => given.filter(({ summary }) => !wanted.ids || wanted.ids.includes(summary.id)).map(({ summary }) => sessionSummary(summary)),
+    log: async (session: SessionRef) => (asked.push(session), given.find(({ summary }) => summary.id === session.id)?.log ?? []),
     kept: async (name: string) => (name === 'a.md' ? '# Deploy' : undefined),
   }
 }
@@ -31,7 +31,7 @@ function sessionsWith(...given: { summary: Partial<RunSummary> & { id: string };
 test("a session's menu is told what its row in a list is not: its agent session, how to pick it back up, and whether it kept a folder of its own; nothing for a session that is not there", async () => {
   const folder = await mkdtemp(join(tmpdir(), 'sessions-reads-'))
   try {
-    const log: RunEvent[] = [
+    const log: SessionEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false },
       { kind: 'coding-agent-session', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' },
     ]
@@ -60,7 +60,7 @@ test("a session's folder is where its work is while that is there; none for one 
 })
 
 test('what sessions are doing is read of the ones at work alone, each with its coding agent; one that did nothing yet has no entry', async () => {
-  const step: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Read', detail: 'a.ts' } }
+  const step: SessionEvent = { kind: 'driver', event: { type: 'action', label: 'Read', detail: 'a.ts' } }
   const [working, idle, over] = ['2026-11-19T11-00-01-000Z', '2026-11-19T11-00-02-000Z', '2026-11-19T11-00-03-000Z'] as const
   const sessions = sessionsWith(
     { summary: { id: working, status: 'working', agent: { id: 'codex' } }, log: [step] },
@@ -68,7 +68,7 @@ test('what sessions are doing is read of the ones at work alone, each with its c
     { summary: { id: over, status: 'done' }, log: [step] },
   )
   assert.deepEqual(await doingNow(sessions, rpcHost(), [working, idle, over, GONE]), { [working]: { doing: 'Read a.ts', step: { label: 'Read', detail: 'a.ts' }, tool: 'Read', calls: 1, driver: 'codex' } })
-  assert.deepEqual(sessions.asked.map(run => run.id), [working, idle])
+  assert.deepEqual(sessions.asked.map(session => session.id), [working, idle])
 })
 
 test('an id that names no session is asked of nobody: it reads as a session with no line and no text', async () => {

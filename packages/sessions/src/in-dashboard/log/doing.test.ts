@@ -1,7 +1,7 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { eventsOf } from '../../reads/run-events.js'
+import { eventsOf } from '../../reads/session-events.js'
 import type { AnyDiaryLine } from '../../record.js'
 import { doingOf } from './doing.js'
 

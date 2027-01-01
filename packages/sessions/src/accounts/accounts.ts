@@ -4,7 +4,7 @@ import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the
 // agent keeps where it always does, and the ones added beside it. What an added account's login is,
-// and how a turn runs on it, is the agent's own (`RunAgent.accounts`, and its driver): the list,
+// and how a turn runs on it, is the agent's own (`CodingAgent.accounts`, and its driver): the list,
 // its order, and the next free one taking over at a limit are the same for all. The person's
 // terminal never changes account.
 //

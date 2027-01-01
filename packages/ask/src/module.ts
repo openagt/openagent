@@ -1,7 +1,7 @@
 import { defineModule } from '@openagt/plugins'
 import type { AppAttention, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
-import { metaOf, runName, sessionsOf } from '@openagt/sessions'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import { metaOf, sessionName, sessionsOf } from '@openagt/sessions'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { parseQuestion } from './question.js'
 
@@ -29,7 +29,7 @@ export const PERSON_ANSWERS =
   'A person reads this session and answers your questions, unless your task says nobody will answer you. Your own program may say it runs non-interactively: that is how OpenAgent runs it, and does not mean nobody answers. When you need them to do something (sign in, approve, enter a code), ask it as a question, never only in a message: a message tells them nothing waits on them.'
 
 /** The run asks the person: a turn that ends on a question, its agent's tool's or the block's, ends the run waiting. Its agent is told a person answers. */
-function asks(ctx: RunContext): void {
+function asks(ctx: SessionContext): void {
   ctx.asking = { questionIn: parseQuestion }
   ctx.context.push({ text: PERSON_ANSWERS })
 }
@@ -42,23 +42,23 @@ function asks(ctx: RunContext): void {
 const needsAnswer: AppAttention = async ({ project, waiting }, { plugins }) => {
   if (!waiting) return []
   const sessions = sessionsOf(plugins)
-  const runs = (await sessions.list(project)).map(metaOf).filter(run => run.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  const asking = (await sessions.list(project)).map(metaOf).filter(session => session.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   const items = await Promise.all(
-    runs.map(async (run): Promise<AttentionItem[]> => {
-      const question = (await sessions.questions({ id: run.id, ...(project ? { project } : {}) }).catch(() => [])).at(-1)
+    asking.map(async (session): Promise<AttentionItem[]> => {
+      const question = (await sessions.questions({ id: session.id, ...(project ? { project } : {}) }).catch(() => [])).at(-1)
       if (!question) return []
       return [
         {
           kind: 'waiting',
-          scope: 'run',
-          run: run.id,
+          scope: 'session',
+          session: session.id,
           // A question's id is the time it was asked, which another run's question can share.
-          id: `${run.id}:${question.id}`,
+          id: `${session.id}:${question.id}`,
           words: NEEDS_ANSWER,
-          title: runName({ title: run.title, prompt: run.intent }, run.branch) ?? run.id,
+          title: sessionName({ title: session.title, prompt: session.intent }, session.branch) ?? session.id,
           detail: question.title,
           mark: 'question',
-          since: run.updatedAt,
+          since: session.updatedAt,
         },
       ]
     }),
@@ -71,5 +71,5 @@ export default defineModule<SessionPlugin & SkillsPlugin & UiPlugin>({
   plugin: { scope: 'project', label: 'Ask', about: 'An agent asks you a question in the chat and waits for your answer.' },
   sessions: { beforeAgent: asks },
   ui: { attention: needsAnswer },
-  skills: { runSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }]) },
+  skills: { sessionSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }]) },
 })

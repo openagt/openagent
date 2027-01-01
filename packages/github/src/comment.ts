@@ -54,7 +54,7 @@ export interface Writer {
   driver?: string | undefined
   model?: string | undefined
   effort?: string | undefined
-  run?: string | undefined
+  session?: string | undefined
   started?: StartedBy | undefined
   project?: string | undefined
 }
@@ -111,7 +111,7 @@ export async function writerOf(diary: string | undefined): Promise<Writer | unde
     startedIn(diary),
   ])
   const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
-  return { driver: said('driver'), model: said('model'), effort: said('effort'), run: said('id'), started }
+  return { driver: said('driver'), model: said('model'), effort: said('effort'), session: said('id'), started }
 }
 
 /**

@@ -21,7 +21,7 @@ export function agentOf(agents: readonly AgentOffered[] | undefined, id: string 
 }
 
 /** How the calls of a run on the agent its record names read in the chat; none until OpenAgent has answered, or for an agent that words none. */
-export function useRunCalls(id: string | undefined): AgentCalls | undefined {
+export function useSessionCalls(id: string | undefined): AgentCalls | undefined {
   return agentOf(useAgents(), id)?.calls
 }
 
@@ -88,6 +88,6 @@ export function useCodingAgents(): CodingAgent[] {
 }
 
 /** Whether each run started on this computer is named as it starts (a setting of the sessions package's): a list holds a new run's place for its name. */
-export function useNamesRuns(): boolean {
+export function useNamesSessions(): boolean {
   return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'names-runs', stored: true })
 }

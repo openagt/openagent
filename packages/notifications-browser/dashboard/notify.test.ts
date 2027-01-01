@@ -40,7 +40,7 @@ const unread = <T,>(): ProjectionRead<T> => ({ items: [], whole: [] })
 
 describe('what waits on the person (#627)', () => {
   const item = (n: number, url: string, projectId = 'p'): WaitingItem => ({ projectId, projectName: projectId, kind: 'waiting', module: 'github', scope: 'project', id: url, words: 'Needs merge', title: `pr ${n}`, detail: `#${n}`, mark: 'pull-request', fix: { label: `Open PR #${n}`, href: url } })
-  const awaiting = (questionId: string, question: string, run = 'r1'): WaitingItem => ({ projectId: 'p', projectName: 'p', kind: 'waiting', module: 'ask', scope: 'run', run, id: `${run}:${questionId}`, words: 'Needs answer', title: 'Auth', detail: question, mark: 'question' })
+  const awaiting = (questionId: string, question: string, session = 'r1'): WaitingItem => ({ projectId: 'p', projectName: 'p', kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:${questionId}`, words: 'Needs answer', title: 'Auth', detail: question, mark: 'question' })
 
   const render = (enabled: boolean) =>
     renderHook(({ items }) => useNewItemNotifications(items, enabled, WAITING, openAgent), {

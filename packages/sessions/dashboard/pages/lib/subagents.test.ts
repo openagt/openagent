@@ -1,17 +1,17 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { describe, expect, test } from 'vitest'
 import { arrange, callRow, callSubagents, subagentRows, subagentStarts, subagentWait, subagentEvents, subagentSteps, type SubagentRow } from './subagents.js'
 
 describe('subagentSteps', () => {
-  const at = (time: string): RunEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as RunEvent
-  const turn = (time: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: 'go on' }, at: `2026-10-01T10:${time}.000Z` })
-  const isTurn = (e: RunEvent) => e.kind === 'driver' && e.event.type === 'start'
+  const at = (time: string): SessionEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as SessionEvent
+  const turn = (time: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: 'go on' }, at: `2026-10-01T10:${time}.000Z` })
+  const isTurn = (e: SessionEvent) => e.kind === 'driver' && e.event.type === 'start'
   /** A subagent of the coding agent's own, started at `startedAt`, and ended at `endedAt` when given. */
   const row = (id: string, startedAt: string, endedAt?: string) => callRow({ id, status: endedAt ? 'ended' : 'working', calls: 0, startedAt, ...(endedAt ? { endedAt } : {}) }, true, startedAt)
   const placed = (groups: Map<number, SubagentRow[]>) => [...groups].map(([index, rows]) => [index, rows.map(row => row.key)])
 
   test('a subagent goes before the first event written after it started; one started after the last event goes at the end', () => {
-    const events = [turn('00:00'), at('02:00'), turn('02:30'), { kind: 'log', message: 'no time' } as RunEvent, turn('04:00')]
+    const events = [turn('00:00'), at('02:00'), turn('02:30'), { kind: 'log', message: 'no time' } as SessionEvent, turn('04:00')]
     const groups = subagentSteps(events, [row('d', '2026-10-01T10:09:00.000Z'), row('a', '2026-10-01T10:01:00.000Z'), row('c', '2026-10-01T10:03:00.000Z')], isTurn)
     expect(placed(groups)).toEqual([
       [1, ['call:a']],
@@ -30,9 +30,9 @@ describe('subagentSteps', () => {
   })
 
   test('one started after the agent said something is a group of its own, after those words', () => {
-    const said = (time: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text: 'Both are running.' }, at: `2026-10-01T10:${time}.000Z` })
+    const said = (time: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text: 'Both are running.' }, at: `2026-10-01T10:${time}.000Z` })
     const events = [turn('00:00'), at('01:10'), said('01:40'), at('02:40'), said('03:00')]
-    const parts = (e: RunEvent) => isTurn(e) || (e.kind === 'driver' && e.event.type === 'text')
+    const parts = (e: SessionEvent) => isTurn(e) || (e.kind === 'driver' && e.event.type === 'text')
     const groups = subagentSteps(events, [row('a', '2026-10-01T10:01:05.000Z'), row('b', '2026-10-01T10:01:30.000Z'), row('c', '2026-10-01T10:02:30.000Z')], parts)
     expect(placed(groups)).toEqual([
       [1, ['call:a', 'call:b']],
@@ -48,7 +48,7 @@ describe('subagentSteps', () => {
 })
 
 describe('callSubagents and subagentEvents', () => {
-  const ev = (event: Extract<RunEvent, { kind: 'driver' }>['event'], at: string): RunEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
+  const ev = (event: Extract<SessionEvent, { kind: 'driver' }>['event'], at: string): SessionEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
   const call = ev({ type: 'action', label: 'Agent', id: 'toolu_a' }, '00:10')
   const started = ev({ type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages' }, '00:10')
   const named = ev({ type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages', model: 'claude-haiku-5-5' }, '00:11')
@@ -65,7 +65,7 @@ describe('callSubagents and subagentEvents', () => {
   })
 
   test("one still working when its run's process ended is over, stopped, also once a message continues the run; a new prompt alone ends none", () => {
-    const end: RunEvent = { kind: 'end', ok: false, stopped: true, at: '2026-10-01T10:00:30.000Z' }
+    const end: SessionEvent = { kind: 'end', ok: false, stopped: true, at: '2026-10-01T10:00:30.000Z' }
     const continued = ev({ type: 'start', prompt: 'And the footer too.' }, '01:00')
     expect(callSubagents([call, started, read, end, continued])[0]).toMatchObject({ status: 'stopped', endedAt: '2026-10-01T10:00:30.000Z' })
     expect(subagentRows([call, started, read, end, continued], true)[0]).toMatchObject({ status: 'stopped', working: false })
@@ -86,7 +86,7 @@ describe('callSubagents and subagentEvents', () => {
 
 
 describe('subagentWait', () => {
-  const ev = (event: Extract<RunEvent, { kind: 'driver' }>['event'], at: string): RunEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
+  const ev = (event: Extract<SessionEvent, { kind: 'driver' }>['event'], at: string): SessionEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
   const prompt = ev({ type: 'start', prompt: 'two subagents, then a story' }, '00:00')
   const said = ev({ type: 'text', text: 'I\'ll start both.' }, '00:02')
   const callA = ev({ type: 'action', label: 'Agent', id: 'a' }, '00:03')

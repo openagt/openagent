@@ -1,4 +1,4 @@
-import { inFolder, type DriverReadyOptions, type RunAgent } from '@openagt/agent-driver'
+import { inFolder, type DriverReadyOptions, type CodingAgent } from '@openagt/agent-driver'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
@@ -11,7 +11,7 @@ import { claudeLogins } from './logins.js'
  * tool. The person's Claude accounts are the list `claude` ({@link claudeLogins}). `checks` is how its
  * CLI is asked, swapped in tests.
  */
-export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRoot'> = {}): RunAgent {
+export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRoot'> = {}): CodingAgent {
   return {
     id: 'claude-code',
     label: 'Claude Code',

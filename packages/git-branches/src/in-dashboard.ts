@@ -9,12 +9,12 @@ import { agentIdFromWorktreeDir, worktreeDirEntries, sessionFolder } from '@open
 import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
 import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
-import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, sessionName, type SessionOptions, type SessionSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { branchesOnOrigin } from './origin-branches.js'
 import { gitAccountsOf } from '@openagt/git/plugin'
-import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
+import { unpublishedItems, unpublishedSessions, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
 import { keptRead, type Kept } from './kept-read.js'
 
 /**
@@ -61,7 +61,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
       fix: { label: 'Pull', action: 'update-folder' },
     })
   }
-  const picked: RunOptions | undefined = args.options
+  const picked: SessionOptions | undefined = args.options
   const options = picked?.['git-branches']
   const pick = options?.base === undefined && options?.branch === undefined ? (await app.settings.get(START_FROM).catch(() => ({}) as Record<string, never>))[project.id] : undefined
   if (pick?.kind === 'published' && origin) {
@@ -70,7 +70,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
     onOrigin.set(project.dir, read)
     const branches = await read.branches
     if (branches && !branches.includes(pick.branch)) {
-      items.push({ kind: 'setup', scope: 'run', id: 'start-branch-gone', words: `The branch ${pick.branch} is no longer on origin.`, detail: 'Pick another branch to start from.' })
+      items.push({ kind: 'setup', scope: 'session', id: 'start-branch-gone', words: `The branch ${pick.branch} is no longer on origin.`, detail: 'Pick another branch to start from.' })
     }
   }
   return items
@@ -92,15 +92,15 @@ const left = new Map<string, Kept<AttentionItem[]>>()
  * (`keptRead`). A read that failed throws, so the project is not read whole, and is not kept.
  */
 async function workLeft(project: ProjectRef | undefined, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
-  const runs = await sessionsOf(app.plugins).list(project)
-  return keptRead(left, project?.dir ?? '', await workStamp(project, runs), LEFT_KEPT_MS, () => readWorkLeft(project, runs, git))
+  const sessions = await sessionsOf(app.plugins).list(project)
+  return keptRead(left, project?.dir ?? '', await workStamp(project, sessions), LEFT_KEPT_MS, () => readWorkLeft(project, sessions, git))
 }
 
-async function readWorkLeft(project: ProjectRef | undefined, runs: RunSummary[], git: GitRunner): Promise<AttentionItem[]> {
-  const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from, checkout => uncommittedLeft(checkout, runs, git))) : new Map<string, Unpublished>()
+async function readWorkLeft(project: ProjectRef | undefined, sessions: SessionSummary[], git: GitRunner): Promise<AttentionItem[]> {
+  const own = project ? await unpublishedSessions(sessions, (branches, from) => readBranchesAhead(project.dir, branches, git, from, checkout => uncommittedLeft(checkout, sessions, git))) : new Map<string, Unpublished>()
   // A session's mark counts its copies of other repositories too.
-  const all = await withCopies(own, runs, runId => sessionCopies(runId), (runId, repo) => copyWork(project?.dir ?? '', runId, repo, git))
-  return unpublishedItems(runs, all)
+  const all = await withCopies(own, sessions, sessionId => sessionCopies(sessionId), (sessionId, repo) => copyWork(project?.dir ?? '', sessionId, repo, git))
+  return unpublishedItems(sessions, all)
 }
 
 /** How many files each run's checkout left uncommitted, by its folder. */
@@ -113,13 +113,13 @@ const uncommittedRead = new Map<string, Kept<number>>()
  * a `git status` in each, at every ref written anywhere in the repository, held every page for
  * seconds: each git started holds OpenAgent while it forks.
  */
-async function uncommittedLeft(checkout: string, runs: readonly RunSummary[], git: GitRunner): Promise<number> {
+async function uncommittedLeft(checkout: string, sessions: readonly SessionSummary[], git: GitRunner): Promise<number> {
   const read = (): Promise<number> => uncommittedNow(checkout, git)
   const stamp = await checkoutStamp(checkout)
   if (stamp === undefined) return read()
   const id = agentIdFromWorktreeDir(basename(checkout))
-  const run = runs.find(one => one.id === id)
-  return keptRead(uncommittedRead, checkout, `${JSON.stringify([run?.status, run?.promptedAt, run?.endedAt])}\n${stamp}`, CHECKOUT_KEPT_MS, read, () => inTurn(read))
+  const session = sessions.find(one => one.id === id)
+  return keptRead(uncommittedRead, checkout, `${JSON.stringify([session?.status, session?.promptedAt, session?.endedAt])}\n${stamp}`, CHECKOUT_KEPT_MS, read, () => inTurn(read))
 }
 
 /** The last read made behind an answer: the next one starts after it. */
@@ -143,10 +143,10 @@ const copiesRead = new Map<string, Kept<CopyWork | undefined>>()
 const CHECKOUT_KEPT_MS = 5 * 60_000
 
 /** What a session's copy of a repo holds (`readHandoff`), read again only once its repository changed (`keptRead`). */
-async function copyWork(root: string, runId: string, repo: string, git: GitRunner): Promise<CopyWork | undefined> {
-  const folder = join(sessionFolder(sessionsHome(), runId), repo)
+async function copyWork(root: string, sessionId: string, repo: string, git: GitRunner): Promise<CopyWork | undefined> {
+  const folder = join(sessionFolder(sessionsHome(), sessionId), repo)
   const read = async (): Promise<CopyWork | undefined> => {
-    const at = await workAt(root, runId, undefined, repo, { git })
+    const at = await workAt(root, sessionId, undefined, repo, { git })
     return at ? ((await readHandoff(at, git)) ?? undefined) : undefined
   }
   const stamp = await repositoryStamp(folder)
@@ -159,12 +159,12 @@ async function copyWork(root: string, runId: string, repo: string, git: GitRunne
  * remotes), and the checkout of each run that is not working, the project's and each copy of a
  * repo a session has: its HEAD and its index.
  */
-async function workStamp(project: ProjectRef | undefined, runs: readonly RunSummary[]): Promise<string> {
-  const said = runs.map(run => [run.id, run.status, run.branch, run.startedAt, run.endedAt, run.pr, run.copyPrs, run.options?.['git-branches'], run.facts?.['git-branches']?.baseCommit, run.facts?.['git-branches']?.setAside, runName(run)])
-  const finished = new Set(runs.flatMap(run => (run.status === 'working' ? [] : [run.id])))
+async function workStamp(project: ProjectRef | undefined, sessions: readonly SessionSummary[]): Promise<string> {
+  const said = sessions.map(session => [session.id, session.status, session.branch, session.startedAt, session.endedAt, session.pr, session.copyPrs, session.options?.['git-branches'], session.facts?.['git-branches']?.baseCommit, session.facts?.['git-branches']?.setAside, sessionName(session)])
+  const finished = new Set(sessions.flatMap(session => (session.status === 'working' ? [] : [session.id])))
   const checkouts = project ? (await worktreeDirEntries(project.dir)).filter(entry => finished.has(entry.agentId)).map(entry => entry.path) : []
   const copies = await Promise.all(
-    runs.filter(run => finished.has(run.id) && (run.options?.['git-branches']?.repos?.length ?? 0) > 0).map(async run => (await sessionCopies(run.id).catch(() => [])).map(repo => join(sessionFolder(sessionsHome(), run.id), repo))),
+    sessions.filter(session => finished.has(session.id) && (session.options?.['git-branches']?.repos?.length ?? 0) > 0).map(async session => (await sessionCopies(session.id).catch(() => [])).map(repo => join(sessionFolder(sessionsHome(), session.id), repo))),
   )
   const repos = [...(project ? [project.dir] : []), ...copies.flat()]
   // The refs are the project's, stamped once with it: a checkout's own stamp leaves them out.

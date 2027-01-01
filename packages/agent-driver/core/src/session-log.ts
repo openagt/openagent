@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { writeFileWhole } from './write-whole.js'
 import type { BackgroundTask, DriverEvent, LogCard, LogEndStatus, Sender, SessionLog, SessionLogOptions, WrittenCard } from './agent.js'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
-import { RunImages } from './run-images.js'
+import { SessionImages } from './session-images.js'
 
 /**
  * The session's log: two files at a directory the caller gives, written as the agent works, in
@@ -25,7 +25,7 @@ import { RunImages } from './run-images.js'
  * names the diary ({@link DIARY_ENV}), so a command it runs may append whole lines of its own
  * kinds there too, with an `at` of their own to be shown with a time.
  *
- * The images of the run's (`run-images.ts`) are kept on this computer as the lines are written: an
+ * The images of the run's (`session-images.ts`) are kept on this computer as the lines are written: an
  * `output` line names those its call gave back or made, and a `said` line the image files its
  * message names, each as `images`, by its name in the image store and its path.
  *
@@ -78,7 +78,7 @@ export class FileSessionLog implements SessionLog {
     private readonly continued = false,
     private readonly clock: () => string = () => new Date().toISOString(),
     /** Keeps the run's images: none, and the lines name none. */
-    private readonly images?: RunImages,
+    private readonly images?: SessionImages,
   ) {
     this.card = { ...card, startedAt: card.startedAt ?? this.clock(), status: 'running' }
   }
@@ -342,7 +342,7 @@ export function diaryLine(event: DriverEvent): { kind: string } & Record<string,
  */
 export function attachLog<O extends { onEvent?: (event: DriverEvent) => void; log?: SessionLogOptions; cwd?: string }>(opts: O): { opts: O; log?: SessionLog } {
   if (!opts.log) return { opts }
-  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true, undefined, new RunImages(opts.cwd))
+  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true, undefined, new SessionImages(opts.cwd))
   void log.open()
   const onEvent = opts.onEvent
   return {

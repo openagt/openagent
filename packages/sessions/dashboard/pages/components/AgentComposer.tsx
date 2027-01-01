@@ -13,7 +13,7 @@ import { projectSessions } from '../../parts/server.js'
 import { isPublishPick, type PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
 import { worksInFolder } from '@openagt/sessions/browser'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 
 /** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
 export type NotSent = 'stopped' | 'failed'
@@ -112,7 +112,7 @@ export function AgentComposer({
   /** What stands right on the box: the messages queued for after the turn. */
   overBox?: ReactNode
   /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
-  options?: RunOptions | undefined
+  options?: SessionOptions | undefined
   codingAccount?: string | undefined
   /** The messages the person sent in the session, oldest first: ↑ and ↓ bring them back into the empty box. */
   sent?: readonly string[] | undefined

@@ -38,10 +38,10 @@ async function repoAhead(): Promise<{ dir: string; repo: string; pushed: string;
 test("a copy starts from origin's default branch as origin has it: not from the branch the folder is on, and with none of its commits that were never pushed", async () => {
   const at = await repoAhead()
   try {
-    const { path, made } = await openSessionFolder(join(at.dir, 'home'), 'run1', [{ name: 'app', from: at.repo }], git)
+    const { path, made } = await openSessionFolder(join(at.dir, 'home'), 'session1', [{ name: 'app', from: at.repo }], git)
     const copy = join(path, 'app')
     assert.deepEqual(made, [{ name: 'app', from: at.repo }])
-    assert.equal((await git(['branch', '--show-current'], copy)).trim(), 'agent-run1')
+    assert.equal((await git(['branch', '--show-current'], copy)).trim(), 'agent-session1')
     assert.equal(await headOf(copy), at.pushed, "origin's main, not the folder's side branch")
     assert.equal(await exists(join(copy, 'mine.md')), false, 'the commit never pushed is not in the copy')
     assert.equal((await git(['rev-list', '--count', 'origin/main..HEAD'], copy)).trim(), '0', 'a pull request of it would carry nothing yet')
@@ -59,11 +59,11 @@ test("a copy picked to start from one of origin's branches starts there; a branc
     await git(['checkout', '-q', '-b', 'dev', 'main'], at.repo)
     const dev = await commit(at.repo, 'dev.md', 'dev work')
     await git(['push', '-q', 'origin', 'dev'], at.repo)
-    const { path } = await openSessionFolder(join(at.dir, 'home'), 'run7', [{ name: 'app', from: at.repo, base: 'dev' }], git)
+    const { path } = await openSessionFolder(join(at.dir, 'home'), 'session7', [{ name: 'app', from: at.repo, base: 'dev' }], git)
     const copy = join(path, 'app')
     assert.equal(await headOf(copy), dev, "origin's dev")
-    assert.equal((await git(['branch', '--show-current'], copy)).trim(), 'agent-run7')
-    await assert.rejects(openSessionFolder(join(at.dir, 'home'), 'run8', [{ name: 'app', from: at.repo, base: 'gone' }], git), /origin has no branch gone/)
+    assert.equal((await git(['branch', '--show-current'], copy)).trim(), 'agent-session7')
+    await assert.rejects(openSessionFolder(join(at.dir, 'home'), 'session8', [{ name: 'app', from: at.repo, base: 'gone' }], git), /origin has no branch gone/)
     await assert.rejects(checkedRepos([{ name: 'app', from: at.repo, base: '--upload-pack=x' }], git), /not a branch name/)
   } finally {
     await rm(at.dir, { recursive: true, force: true })
@@ -74,10 +74,10 @@ test('a repo with no origin, or whose origin does not answer, is copied as its f
   const at = await repoAhead()
   try {
     await git(['remote', 'set-url', 'origin', join(at.dir, 'gone.git')], at.repo)
-    const unreachable = await openSessionFolder(join(at.dir, 'home'), 'run2', [{ name: 'app', from: at.repo }], git)
+    const unreachable = await openSessionFolder(join(at.dir, 'home'), 'session2', [{ name: 'app', from: at.repo }], git)
     assert.equal(await headOf(join(unreachable.path, 'app')), at.local)
     await git(['remote', 'remove', 'origin'], at.repo)
-    const none = await openSessionFolder(join(at.dir, 'home'), 'run3', [{ name: 'app', from: at.repo }], git)
+    const none = await openSessionFolder(join(at.dir, 'home'), 'session3', [{ name: 'app', from: at.repo }], git)
     assert.equal(await headOf(join(none.path, 'app')), at.local)
     assert.equal((await git(['remote'], join(none.path, 'app'))).trim(), '', 'and has no origin')
   } finally {
@@ -89,15 +89,15 @@ test("a copy names the folder it was copied from; with no remote, its branch's s
   const at = await repoAhead()
   try {
     await git(['remote', 'remove', 'origin'], at.repo)
-    const { path } = await openSessionFolder(join(at.dir, 'home'), 'run1', [{ name: 'app', from: at.repo }], git)
+    const { path } = await openSessionFolder(join(at.dir, 'home'), 'session1', [{ name: 'app', from: at.repo }], git)
     const copy = join(path, 'app')
     assert.equal(await copiedFrom(copy, git), at.repo)
     assert.equal(await copiedFrom(at.repo, git), undefined, 'a folder that is no copy names none')
     await commit(copy, 'work.md', 'the agent')
-    const [state] = await readBranchStates(copy, ['agent-run1'], git)
+    const [state] = await readBranchStates(copy, ['agent-session1'], git)
     assert.deepEqual(state?.copiedFrom, { path: at.repo, hasBranch: false })
-    await git(['fetch', '-q', copy, 'agent-run1:agent-run1'], at.repo)
-    const [brought] = await readBranchStates(copy, ['agent-run1'], git)
+    await git(['fetch', '-q', copy, 'agent-session1:agent-session1'], at.repo)
+    const [brought] = await readBranchStates(copy, ['agent-session1'], git)
     assert.deepEqual(brought?.copiedFrom, { path: at.repo, hasBranch: true })
     const [gone] = await readBranchStates(copy, ['agent-gone'], git)
     assert.equal(gone?.copiedFrom, undefined, 'a branch that is gone has nothing to bring')
@@ -109,8 +109,8 @@ test("a copy names the folder it was copied from; with no remote, its branch's s
 test("a copy with a remote goes back by a pull request: its branch's state names no folder", async () => {
   const at = await repoAhead()
   try {
-    const { path } = await openSessionFolder(join(at.dir, 'home'), 'run1', [{ name: 'app', from: at.repo }], git)
-    const [state] = await readBranchStates(join(path, 'app'), ['agent-run1'], git)
+    const { path } = await openSessionFolder(join(at.dir, 'home'), 'session1', [{ name: 'app', from: at.repo }], git)
+    const [state] = await readBranchStates(join(path, 'app'), ['agent-session1'], git)
     assert.equal(state?.hasRemote, true)
     assert.equal(state?.copiedFrom, undefined)
   } finally {
@@ -123,19 +123,19 @@ test('a session already going is given more repos: each a copy beside the ones i
   const twin = await repoAhead()
   try {
     const home = join(at.dir, 'home')
-    const first = await addSessionRepos(home, 'run4', [], [at.repo], git)
+    const first = await addSessionRepos(home, 'session4', [], [at.repo], git)
     assert.deepEqual(first.made, [{ name: 'app', from: at.repo }])
     // Another folder named app, given later: a name of its own; the one it has adds nothing.
-    const more = await addSessionRepos(home, 'run4', first.repos, [at.repo, twin.repo], git)
+    const more = await addSessionRepos(home, 'session4', first.repos, [at.repo, twin.repo], git)
     assert.deepEqual(more.made, [{ name: 'app-2', from: twin.repo }])
     assert.deepEqual(more.repos, [{ name: 'app', from: at.repo }, { name: 'app-2', from: twin.repo }])
-    const copy = join(home, 'run4', 'app-2')
+    const copy = join(home, 'session4', 'app-2')
     assert.equal(await headOf(copy), twin.pushed, "made as at a session's start: from origin's main")
-    const again = await addSessionRepos(home, 'run4', more.repos, [twin.repo], git)
+    const again = await addSessionRepos(home, 'session4', more.repos, [twin.repo], git)
     assert.deepEqual(again.made, [])
     // A folder of the session's that is no repo of it keeps its name: the new copy takes another.
-    await git(['clone', '-q', at.repo, join(home, 'run5', 'app')], at.dir)
-    const beside = await addSessionRepos(home, 'run5', [], [at.repo], git)
+    await git(['clone', '-q', at.repo, join(home, 'session5', 'app')], at.dir)
+    const beside = await addSessionRepos(home, 'session5', [], [at.repo], git)
     assert.deepEqual(beside.made, [{ name: 'app-2', from: at.repo }])
   } finally {
     await rm(at.dir, { recursive: true, force: true })
@@ -149,14 +149,14 @@ test("the copies made while a run went on are found by the folder they name; one
     const home = join(at.dir, 'home')
     // A folder on a branch with commits never pushed gives its copy that branch too, which is work the clean-up keeps: on main here.
     await git(['checkout', '-q', 'main'], at.repo)
-    const { repos } = await addSessionRepos(home, 'run6', [], [at.repo], git)
-    await git(['clone', '-q', at.repo, join(home, 'run6', 'cloned')], at.dir)
-    assert.deepEqual(await foundCopies(home, 'run6', [], git), repos)
-    assert.deepEqual(await foundCopies(home, 'run6', repos, git), [], 'the ones it has are not found again')
+    const { repos } = await addSessionRepos(home, 'session6', [], [at.repo], git)
+    await git(['clone', '-q', at.repo, join(home, 'session6', 'cloned')], at.dir)
+    assert.deepEqual(await foundCopies(home, 'session6', [], git), repos)
+    assert.deepEqual(await foundCopies(home, 'session6', repos, git), [], 'the ones it has are not found again')
     assert.deepEqual(await foundCopies(home, 'none', [], git), [], 'a session with no folder has none')
     // Its end drops every untouched copy its folder holds, the one added on the way too; a clone that names no start stays.
-    assert.deepEqual(await dropUntouchedCopies(home, 'run6', git), ['app'])
-    assert.equal(await exists(join(home, 'run6', 'cloned')), true)
+    assert.deepEqual(await dropUntouchedCopies(home, 'session6', git), ['app'])
+    assert.equal(await exists(join(home, 'session6', 'cloned')), true)
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }
@@ -167,11 +167,11 @@ test("a copy whose only work is a new file is kept, also for a person whose git 
   try {
     const home = join(at.dir, 'home')
     await git(['checkout', '-q', 'main'], at.repo)
-    await addSessionRepos(home, 'run7', [], [at.repo], git)
-    const copy = join(home, 'run7', 'app')
+    await addSessionRepos(home, 'session7', [], [at.repo], git)
+    const copy = join(home, 'session7', 'app')
     await git(['config', 'status.showUntrackedFiles', 'no'], copy)
     await writeFile(join(copy, 'draft.md'), 'not added to git yet\n')
-    assert.deepEqual(await dropUntouchedCopies(home, 'run7', git), [])
+    assert.deepEqual(await dropUntouchedCopies(home, 'session7', git), [])
     assert.equal(await exists(join(copy, 'draft.md')), true)
   } finally {
     await rm(at.dir, { recursive: true, force: true })
@@ -187,16 +187,16 @@ test('a copy whose only work is in its stash, or in a commit on no branch, is ke
       await addSessionRepos(home, id, [], [at.repo], git)
       return join(home, id, 'app')
     }
-    await writeFile(join(await copyOf('run8'), 'README.md'), 'put aside\n')
-    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'stash', '-q'], join(home, 'run8', 'app'))
-    const detached = await copyOf('run9')
+    await writeFile(join(await copyOf('session8'), 'README.md'), 'put aside\n')
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'stash', '-q'], join(home, 'session8', 'app'))
+    const detached = await copyOf('session9')
     await git(['switch', '-q', '--detach'], detached)
     const own = await commit(detached, 'mine.md', 'on no branch')
-    await copyOf('run10')
-    assert.deepEqual(await dropUntouchedCopies(home, 'run8', git), [])
-    assert.deepEqual(await dropUntouchedCopies(home, 'run9', git), [])
+    await copyOf('session10')
+    assert.deepEqual(await dropUntouchedCopies(home, 'session8', git), [])
+    assert.deepEqual(await dropUntouchedCopies(home, 'session9', git), [])
     assert.equal(await headOf(detached), own)
-    assert.deepEqual(await dropUntouchedCopies(home, 'run10', git), ['app'])
+    assert.deepEqual(await dropUntouchedCopies(home, 'session10', git), ['app'])
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }

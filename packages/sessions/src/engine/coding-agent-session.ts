@@ -3,19 +3,19 @@ import type { SessionRepo } from '../folder/branches-options.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { byField, byOf, isOpenAgent, type By } from '../by.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, pickedFrom, type AgentPick } from './given.js'
-import { waitingPath } from './run-lock.js'
+import { waitingPath } from './session-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
-import type { ContextPick } from '../run-options.js'
+import type { ContextPick } from '../session-options.js'
 import { capWords, contextCapOf } from '../context-cap.js'
 import { errorMessage } from '@openagt/git'
-import type { RunAsking, RunOutcome, SessionFolder } from '../plugin.js'
+import type { SessionAsking, SessionOutcome, SessionFolder } from '../plugin.js'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange } from './records.js'
 import type { Publish } from '../on-git-host.js'
-import { namesNoWork, itemsToName, nameRun, type NamedFrom } from './title.js'
+import { namesNoWork, itemsToName, nameFor, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
 
@@ -33,7 +33,7 @@ import { fromLine } from './who.js'
  *
  * What reaches the agent from outside comes through the session's inbox: a message written while a
  * turn runs reaches the agent at its next step, and a line still waiting when a turn ends becomes
- * the next turn. A run that asks the person (`RunContext.asking`, ask's) reads the question a turn's
+ * the next turn. A run that asks the person (`SessionContext.asking`, ask's) reads the question a turn's
  * message ends on as its module writes one; when the last turn ended on a question, the agent's
  * tool's or its message's, and nothing waited, the run ends `waiting`, and the answer continues
  * it. A run that does not ask just ends, as done: the person replies with a message.
@@ -60,7 +60,7 @@ export const STOPPED_DETAIL = 'stopped by a signal to its process'
 export const PAUSED_DETAIL = 'paused while OpenAgent restarted: it goes on by itself once OpenAgent is back'
 
 /** What a run's end says beside its status: why it failed, that a signal stopped it, or that it waits for OpenAgent to be back. */
-export function detailOf(outcome: RunOutcome): string | undefined {
+export function detailOf(outcome: SessionOutcome): string | undefined {
   return outcome.status === 'failed' ? outcome.error : outcome.status === 'stopped' ? STOPPED_DETAIL : outcome.status === 'paused' ? PAUSED_DETAIL : undefined
 }
 
@@ -68,7 +68,7 @@ const COMMIT_OPENING = 'When you finish, if you changed any file, commit your wo
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
 /**
- * Commit, in the project's own folder (`RunMark.inFolder`), where the person's uncommitted changes are
+ * Commit, in the project's own folder (`SessionMark.inFolder`), where the person's uncommitted changes are
  * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). The
  * dashboard hands such a run no level, every one taking a branch of its own there; one that is
  * handed Commit all the same never commits the person's changes.
@@ -119,7 +119,7 @@ export const NO_LEVEL_LINE = 'The earlier sentence on how far to take your work 
  * has to publish, as in a session with no project, or stand beside its checkout of a project.
  */
 export interface Copies {
-  /** Each copy's folder; more are added while the run goes on ({@link runRepos}). */
+  /** Each copy's folder; more are added while the run goes on ({@link sessionRepos}). */
   folders: string[]
   alone: boolean
   /** Whether the agent may bring in projects of the person's itself (`branches add`): each copy it adds is published as far. */
@@ -200,19 +200,19 @@ function queued(line: PromptLine): Queued {
  * The agent's session in `workspace`, the run's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
- * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
+ * person, when it does. `given` is what the steps before had to tell the agent (`SessionContext.context`),
  * handed over with the first prompt this process sends, after the text the run was given to attach:
  * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
  * run has, which its publish sentence names; `folder` what copies more while it goes on.
  */
-export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies, folder?: SessionFolder): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: SessionAsking, given: readonly ToldPart[] = [], copies?: Copies, folder?: SessionFolder): Promise<SessionOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeCodingAgentSessionId = leg.earlier?.codingAgentSessionId
   const inbox = inboxPath(own)
   // What the conversation this leg goes on with was told already, kept as each message goes: each part goes once.
   const told = Told.from(leg.earlier?.diary ?? [], resumeCodingAgentSessionId)
-  let end: RunOutcome = { status: 'done' }
+  let end: SessionOutcome = { status: 'done' }
   let codingAgentSession: CodingAgentSession | undefined
   try {
     codingAgentSession = await leg.driver.start({
@@ -232,7 +232,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
   }
   if (codingAgentSession?.log) leg.live = codingAgentSession.log
   const naming = nameSession(leg, codingAgentSession, stopped)
-  const repos = runRepos(leg, codingAgentSession, copies, folder)
+  const repos = sessionRepos(leg, codingAgentSession, copies, folder)
   const level = publishLevel(leg, codingAgentSession, copies, repos, told)
   const context = sessionContext(leg, codingAgentSession)
   const agent = sessionAgent(leg, codingAgentSession)
@@ -401,7 +401,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
  * was never named, so the run kept its command ("/work-queue · Needs merge").
  */
 function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
-  const unnamed = process.env.OPENAGENT_NAME_RUN !== '0' && session !== undefined && leg.card.title === undefined
+  const unnamed = process.env.OPENAGENT_NAME_SESSION !== '0' && session !== undefined && leg.card.title === undefined
   const mayName = unnamed && leg.earlier === undefined
   // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = namesNoWork(leg.card.intent ?? leg.prompt)
@@ -429,7 +429,7 @@ function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped:
   if (asking) void session?.log?.patch({ caller: { naming: true } })
   // The name asked as the run starts; none when it was not asked, or the ask gave none.
   const atStart: Promise<string | undefined> = asking
-    ? (asked?.title ?? nameRun(leg.driver, { ...(handed ?? { prompt: leg.prompt }), signal: stopped })).catch(() => undefined)
+    ? (asked?.title ?? nameFor(leg.driver, { ...(handed ?? { prompt: leg.prompt }), signal: stopped })).catch(() => undefined)
     : Promise.resolve(undefined)
   return {
     done: asking ? atStart.then(titled).then(() => session?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
@@ -453,7 +453,7 @@ function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped:
       if (stopped.aborted) onStop()
       else stopped.addEventListener('abort', onStop, { once: true })
       try {
-        await titled(await nameRun(leg.driver, { prompt: report, from: 'report', signal: cut.signal, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
+        await titled(await nameFor(leg.driver, { prompt: report, from: 'report', signal: cut.signal, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
       } finally {
         stopped.removeEventListener('abort', onStop)
       }
@@ -471,7 +471,7 @@ function publishLevel(
   leg: Leg,
   session: CodingAgentSession | undefined,
   copies: Copies | undefined,
-  repos: RunRepos,
+  repos: SessionRepos,
   told: Told,
 ): { added(): { added?: string }; take(word: string | undefined): Promise<void>; onInboxLine(line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> } {
   // Said as things stand when it is sent: a message may have changed the level, or given the session more copies. Only
@@ -616,15 +616,15 @@ function sessionAgent(leg: Leg, session: CodingAgentSession | undefined): { chan
   }
 }
 
-/** The session's repos as its process goes on ({@link runRepos}). */
-interface RunRepos {
+/** The session's repos as its process goes on ({@link sessionRepos}). */
+interface SessionRepos {
   /** Copy the repos in these folders into the session: the line telling the agent where they are, or why they are not. */
   add(folders: readonly string[]): Promise<string | undefined>
   /** Take in the copies the agent added itself since. */
   found(): Promise<void>
   /**
    * Take each in as the agent adds it, until the answer is called: the session is its project's
-   * from then on, in its lists and its records (`writeRun`'s copies), while its turn goes on.
+   * from then on, in its lists and its records (`writeSession`'s copies), while its turn goes on.
    */
   watch(): () => void
 }
@@ -635,7 +635,7 @@ interface RunRepos {
  * the record says so at once; its folder joins the copies the publish sentence names, and a resume
  * starts with it.
  */
-function runRepos(leg: Leg, session: CodingAgentSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): RunRepos {
+function sessionRepos(leg: Leg, session: CodingAgentSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): SessionRepos {
   const home = sessionsHome()
   let looking = Promise.resolve()
   const keep = async (repos: SessionRepo[]): Promise<void> => {

@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { agentErrors, type AgentError } from '../../../src/in-dashboard/log/facts.js'
 import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'
@@ -7,7 +7,7 @@ import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'
 // How many errors the agent reported, said in the session's header (#1500): the run page's action
 // bar, which stays put while the log scrolls. The errors themselves stay in the log, at the point in
 // the run where they happened; this is only the count, and its hover says every headline.
-export function AgentErrorCount({ events }: { events: RunEvent[] }) {
+export function AgentErrorCount({ events }: { events: SessionEvent[] }) {
   const errors = errorsToCount(events)
   if (errors.length === 0) return null
   return (
@@ -37,7 +37,7 @@ export function AgentErrorCount({ events }: { events: RunEvent[] }) {
  * on its "failed" (in the feed's end line), and the error that ended it said again as "1 error" was
  * the same fact twice. An error the turn went on from, or that its failure does not name, still counts.
  */
-function errorsToCount(events: readonly RunEvent[]): AgentError[] {
+function errorsToCount(events: readonly SessionEvent[]): AgentError[] {
   const turn = currentAgentEvents(events)
   const errors = agentErrors(turn)
   const outcome = agentOutcome(turn)

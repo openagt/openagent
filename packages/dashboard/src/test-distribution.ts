@@ -21,7 +21,7 @@ const TEST: DashboardDistribution = DISTRIBUTION.map(item =>
           open: plugins =>
             openSessions({
               plugins,
-              spawnRun: async () => {
+              spawnSession: async () => {
                 throw new Error('not wired in this test')
               },
               spawnResume: async (repo, run) => appendFile(join(repo, RESUMED_FILE), `${run.id}|${run.text ?? ''}|${run.answer ?? ''}|${run.inbox ? 'inbox' : ''}\n`),

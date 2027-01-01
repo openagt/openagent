@@ -19,8 +19,8 @@ beforeEach(() => {
   queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
 })
 
-// The panel reaches the dashboard through the host: a run started with `startRun` (which lands
-// on the run itself), a launcher opened with `configureRun`, and the last-update stamp read with
+// The panel reaches the dashboard through the host: a run started with `startSession` (which lands
+// on the run itself), a launcher opened with `configureSession`, and the last-update stamp read with
 // the server part's `meta`.
 let meta: Record<string, unknown> = {}
 let host: FakeHost
@@ -29,7 +29,7 @@ const render = (ui: ReactElement, mounted?: MountedModules) => {
   return renderWithHost(ui, host, mounted)
 }
 /** The starts the host was asked for: `[projectId, prompt]` each. */
-const started = () => host.startRun.mock.calls.map(([projectId, prompt]) => [projectId, prompt])
+const started = () => host.startSession.mock.calls.map(([projectId, prompt]) => [projectId, prompt])
 
 const ticket = (over: Partial<WorkspaceTicket> = {}): WorkspaceTicket => ({
   file: '2026-07-20_do-the-thing.md',
@@ -69,10 +69,10 @@ function Rows({ tickets, layout, hiddenByFilter, isSelected, onToggleSelect, onO
         onOpen={onOpen}
         onStart={async (row, prompt, failure) => {
           setStarting({ projectId: row.projectId, prompt })
-          await run(() => host.startRun(row.projectId, prompt), failure)
+          await run(() => host.startSession(row.projectId, prompt), failure)
           setStarting(null)
         }}
-        onConfigure={(row, prompt) => host.configureRun(row.projectId, prompt)}
+        onConfigure={(row, prompt) => host.configureSession(row.projectId, prompt)}
         onTopic={onTopic}
         onClaimed={onClaimed}
       />
@@ -123,7 +123,7 @@ describe('the tickets list', () => {
 
   test("while a ticket's start is out, its own button spins, not another row's", async () => {
     render(<Rows tickets={[ticket(), ticket({ file: 'b.md', title: 'Other' })]} />)
-    host.startRun.mockImplementation(() => new Promise(() => {}))
+    host.startSession.mockImplementation(() => new Promise(() => {}))
     const [start, other] = await screen.findAllByRole('button', { name: 'Plan' })
     fireEvent.click(start!)
     await waitFor(() => expect(start!.querySelector('.animate-spin')).not.toBeNull())
@@ -162,21 +162,21 @@ describe('the tickets list', () => {
   })
 
   test("a claim says how it stands, beside its run's own mark: working, moving and in colour; waiting on human, pulsing in its own colour; the run ended; any other holder by name, its mark still", async () => {
-    const run = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus })
-    render(<Rows tickets={[run('running')]} />)
+    const session = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus })
+    render(<Rows tickets={[session('running')]} />)
     const working = (await screen.findByText('Working')).closest('[title]')!
     expect(working.getAttribute('title')).toBe('Claimed by login-page')
     expect(working.querySelector('svg')?.getAttribute('class')).toContain('text-info')
     expect(working.querySelector('[class*="animate-around"]')).not.toBeNull()
     expect(working.className).toContain('text-info')
     cleanup()
-    render(<Rows tickets={[run('waiting')]} />)
+    render(<Rows tickets={[session('waiting')]} />)
     const asking = (await screen.findByText('Waits on your answer')).closest('[title]')!
     expect(asking.querySelector('svg')?.getAttribute('class')).toContain('text-warning')
     expect(asking.querySelector('[class*="animate-pulse"]')).not.toBeNull()
     expect(asking.className).not.toContain('text-info')
     cleanup()
-    render(<Rows tickets={[run('done')]} />)
+    render(<Rows tickets={[session('done')]} />)
     const ended = (await screen.findByText('Session done')).closest('[title]')!
     expect(ended.querySelector('[class*="animate"]')).toBeNull()
     expect(ended.querySelector('svg')?.getAttribute('class')).not.toContain('text-info')
@@ -302,7 +302,7 @@ describe('the tickets list', () => {
     await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: planTicketPrompt('2026-07-20_do-the-thing.md') }] }))
     // The row says it is queued, and starts nothing.
     expect(await screen.findByText('Queued')).toBeTruthy()
-    expect(host.startRun).not.toHaveBeenCalled()
+    expect(host.startSession).not.toHaveBeenCalled()
     cleanup()
     addToQueue.mockClear()
     render(<Rows tickets={[ticket({ planned: true })]} />)
@@ -354,15 +354,15 @@ describe('the tickets list', () => {
   test("Start work's Configure first opens the launcher with the ticket's own prompt", async () => {
     render(<Rows tickets={[ticket({ planned: true })]} />)
     await configureFirst('Other ways to work on Do the thing')
-    await waitFor(() => expect(host.configureRun).toHaveBeenCalledWith('p1', workOnTicketPrompt('2026-07-20_do-the-thing.md')))
-    expect(host.startRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(host.configureSession).toHaveBeenCalledWith('p1', workOnTicketPrompt('2026-07-20_do-the-thing.md')))
+    expect(host.startSession).not.toHaveBeenCalled()
   })
 
   test("Plan now's Configure first carries the plan ask, not the work ask", async () => {
     render(<Rows tickets={[ticket({ planned: false })]} />)
     await configureFirst('Other ways to plan Do the thing')
-    await waitFor(() => expect(host.configureRun).toHaveBeenCalledWith('p1', planTicketPrompt('2026-07-20_do-the-thing.md')))
-    expect(host.startRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(host.configureSession).toHaveBeenCalledWith('p1', planTicketPrompt('2026-07-20_do-the-thing.md')))
+    expect(host.startSession).not.toHaveBeenCalled()
   })
 
   test('an empty tickets/ says so where its rows would stand, and what fills it', async () => {
@@ -387,7 +387,7 @@ describe("a project's own presses", () => {
 
   test('a refused update says why (#1169)', async () => {
     render(<ProjectTicketsPresses projectId="p1" />)
-    host.startRun.mockResolvedValue({ ok: false, error: 'a session is already active' })
+    host.startSession.mockResolvedValue({ ok: false, error: 'a session is already active' })
     fireEvent.click(await screen.findByRole('button', { name: 'Update tickets' }))
     expect(await screen.findByText(/already active/i)).toBeTruthy()
   })
@@ -466,7 +466,7 @@ describe('the tickets board', () => {
     }
     fireEvent.drop(column('Waiting'), { dataTransfer: dataTransfer() })
     fireEvent.dragEnd(card('Planned one'))
-    expect(host.startRun).not.toHaveBeenCalled()
+    expect(host.startSession).not.toHaveBeenCalled()
     // Into Claimed it is taken, and the agent starts.
     fireEvent.dragStart(card('Planned one'), { dataTransfer: dataTransfer() })
     expect(within(column('Claimed')).getByText('Drop to start an agent on it')).toBeTruthy()

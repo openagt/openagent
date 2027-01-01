@@ -111,7 +111,7 @@ export function QueueCard({ projects }: UiCardProps) {
                                       busy={inFlight}
                                       starting={starts.starting(project.id, entry)}
                                       onStart={() => void starts.startEntry(project.id, entry)}
-                                      onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(entry))}
+                                      onConfigure={() => host.configureSession(project.id, workOnEntryPrompt(entry))}
                                       className="text-muted-foreground hover:text-foreground"
                                     />
                                   </span>
@@ -161,7 +161,7 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
         busy={starts.inFlight}
         starting={starts.fanningOut(project.id)}
         onStart={() => void starts.fanOutProject(project.id, free)}
-        onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
+        onConfigure={() => host.configureSession(project.id, workOnEntryPrompt(free[0]!))}
         configureDescription="Opens a new session with the top entry's prompt filled in: one agent only. It starts when you send it."
       />
     </>

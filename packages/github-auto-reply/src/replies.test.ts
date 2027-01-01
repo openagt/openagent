@@ -5,10 +5,10 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeRun, type RunCard } from '@openagt/sessions'
+import { writeSession, type SessionCard } from '@openagt/sessions'
 import { nodeGitRunner } from '@openagt/git'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, sessionOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this computer's agents: which run a
@@ -21,12 +21,12 @@ const AFTER = '2026-10-19T11:00:00Z'
 const SINCE = '2026-10-19T10:30:00Z'
 
 /** A run's record on branch `b<n>`, the branch of pull request n in {@link pr}; none with no number. */
-function card(id: string, branch: number | undefined, over: Partial<RunCard> = {}, host = 'this-box'): RunCard {
+function card(id: string, branch: number | undefined, over: Partial<SessionCard> = {}, host = 'this-box'): SessionCard {
   return { id, startedAt: '2026-10-19T08:00:00.000Z', endedAt: ENDED, status: 'done', ...(branch !== undefined ? { branch: `b${branch}` } : {}), caller: { host, runner: { host } }, ...over }
 }
 
 /** A run's record started for the thread at `url`, as the runner writes it beside the host. */
-const forThread = (id: string, url: string, over: Partial<RunCard> = {}, host = 'this-box'): RunCard => card(id, undefined, { branch: `agent-${id}`, caller: { host, for: url, runner: { host, for: url } }, ...over }, host)
+const forThread = (id: string, url: string, over: Partial<SessionCard> = {}, host = 'this-box'): SessionCard => card(id, undefined, { branch: `agent-${id}`, caller: { host, for: url, runner: { host, for: url } }, ...over }, host)
 
 /** A pull request as GitHub answers it, with nothing on it unless said. */
 function pr(number: number, over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -54,7 +54,7 @@ const listReplies: typeof listRepliesOf = (repo, plugins, deps) => {
 }
 
 /** The run each answer continues, or what a new run is for. */
-const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
+const who = (answers: { session?: string; for?: string }[]): string[] => answers.map(a => a.session ?? `new: ${a.for}`)
 
 /** The words a run is given by an answer, by GitHub's ids: what reached it, 👀 or not. */
 const reached = (a: Answer): string[] => (a.keys ?? []).map(key => key.split('@')[0]!)
@@ -208,7 +208,7 @@ test("a conflict or a red check already there when the run ended wakes it once, 
   const [first, ...more] = look(BEFORE)
   assert.deepEqual(more, [])
   assert.equal(first!.text, ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- The check "test" failed (u-test).', '- It conflicts with main, which moved since.'].join('\n'))
-  const given: Given[] = [{ run: 'r1', since: ENDED, keys: first!.keys! }]
+  const given: Given[] = [{ session: 'r1', since: ENDED, keys: first!.keys! }]
   assert.deepEqual(look(BEFORE, given), [], 'given once, never again')
   assert.deepEqual(look(AFTER, given), [], 'main moving again is the same conflict')
   assert.deepEqual(look(AFTER, given, 'c2').map(a => a.text.split('\n').slice(1)), [['- It conflicts with main, which moved since.']], "the conflict of the pull request's next commit is new")
@@ -224,7 +224,7 @@ test("the base branch passing its checks after it moved since the pull request's
   // It was handed the red check as it failed, and said main was red too.
   const [handed] = look(BEFORE, 'FAILURE')
   assert.deepEqual(handed!.text.split('\n').slice(1), ['- The check "test" failed (u-test).'])
-  const given: Given[] = [{ run: 'r1', since: ENDED, keys: handed!.keys! }]
+  const given: Given[] = [{ session: 'r1', since: ENDED, keys: handed!.keys! }]
   assert.deepEqual(look(BEFORE, 'SUCCESS', given), [], 'main has not moved since the check failed')
   assert.deepEqual(look(AFTER, 'FAILURE', given), [], 'main moved, still red')
   assert.deepEqual(look(AFTER, 'PENDING', given), [], "main moved, its checks not done")
@@ -232,7 +232,7 @@ test("the base branch passing its checks after it moved since the pull request's
   const [green, ...more] = look(AFTER, 'SUCCESS', given)
   assert.deepEqual(more, [])
   assert.deepEqual(green!.text.split('\n').slice(1), [`- ${baseGreenLine('main')}`])
-  const again: Given[] = [{ run: 'r1', since: ENDED, keys: [...given[0]!.keys, ...green!.keys!] }]
+  const again: Given[] = [{ session: 'r1', since: ENDED, keys: [...given[0]!.keys, ...green!.keys!] }]
   assert.deepEqual(look('2026-10-19T12:00:00Z', 'SUCCESS', again), [], 'once for those red checks, however often main moves after')
 })
 
@@ -245,7 +245,7 @@ test('a failed run of a workflow wakes its pull request\'s run once, when the ru
   const [one, ...more] = look([...ended(), { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', createdAt: AFTER, targetUrl: 'u-old' }])
   assert.deepEqual(one?.text.split('\n').slice(1), ['- The check "ci/old" failed (u-old).', '- The checks "agent packages tests" (u-agent packages tests) and "build" (u-build) failed.'], 'one item for the whole run, as of its last red job')
   assert.deepEqual(more, [])
-  const given: Given[] = [{ run: 'r1', since: ENDED, keys: one!.keys! }]
+  const given: Given[] = [{ session: 'r1', since: ENDED, keys: one!.keys! }]
   assert.deepEqual(answersFor(parseThreads(answer([pr(1, { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [...ended(), { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', createdAt: AFTER, targetUrl: 'u-old' }] } } } }] } })])), [card('r1', 1)], 'this-box', undefined, given), [], 'given once, never again')
 })
 
@@ -290,7 +290,7 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '@brillout-agent remove tests', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
     const asked: [string, string | undefined][] = []
     const calledAs = async (writer: string, named?: string): Promise<string | undefined> => (asked.push([writer, named]), named)
-    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], people: async () => ['rom'], calledAs }), [
+    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], people: async () => ['rom'], calledAs }), [
       { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
@@ -335,7 +335,7 @@ test("a call inside code or a quote is no call, as GitHub makes no mention there
 })
 
 /** A run's record started for the thread at `url` as the GitHub account `login`. */
-const forThreadAs = (id: string, url: string, login: string, over: Partial<RunCard> = {}): RunCard => forThread(id, url, { caller: { host: 'this-box', for: url, gitAccount: login, runner: { host: 'this-box', for: url } }, ...over })
+const forThreadAs = (id: string, url: string, login: string, over: Partial<SessionCard> = {}): SessionCard => forThread(id, url, { caller: { host: 'this-box', for: url, gitAccount: login, runner: { host: 'this-box', for: url } }, ...over })
 
 test("a call goes to the thread's run of the account it names, else starts one as it, never to another account's run there; /agent goes to the thread's last run, whoever's; a call that works as another account than it names, to that one's (#2671)", () => {
   const url = 'https://github.com/o/r/issues/2671'
@@ -386,7 +386,7 @@ test("a run woken on a thread hears what the other agents wrote there since its 
   const call = said('suleimansh', '@suleimansh-agent what did brillout-agent answer?', 22, 'IC_call')
   assert.deepEqual(told(answersFor(read(...notes, call), [ended], 'this-box')), [
     {
-      run: 'rs',
+      session: 'rs',
       text: [
         `On issue #2725 (${url}), since your last turn began:`,
         `- @suleimansh commented (${url}#IC_call):`,
@@ -515,8 +515,8 @@ test("a run as another teammate's account, which a call named, is the caller's: 
     const asked: [string, string | undefined][] = []
     const calledAs = async (writer: string, named?: string): Promise<string | undefined> => (asked.push([writer, named]), named)
     const owedFor: [string, string | undefined][] = []
-    const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], calledAs, owedFor: (thread, account) => (owedFor.push([thread, account]), join(dir, 'owed-for.json')) })
+    const sessions = async () => [forThreadAs('rb', url, 'brillout-agent')]
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions, cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], calledAs, owedFor: (thread, account) => (owedFor.push([thread, account]), join(dir, 'owed-for.json')) })
     assert.deepEqual(told.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [[url, 'suleimansh-agent', 'brillout']])
     assert.deepEqual(asked, [['brillout', 'suleimansh-agent']], 'asked once, for the routing and the run')
     assert.deepEqual(owedFor, [[url, 'suleimansh-agent']])
@@ -531,7 +531,7 @@ test("a collaborator on no team starts a run that is theirs as its guest, as the
     const words = (number: number, by: string, body: string, association: string) => issue(number, { comments: { nodes: [comment(by, body, AFTER, association, `C-${number}`)] } })
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [words(1, 'passer-by', '/agent look', 'COLLABORATOR'), words(2, 'passer-by', '@suleimansh-agent look', 'COLLABORATOR'), words(3, 'brillout', '/agent look', 'MEMBER')])) : 'HTTP/2.0 200 OK\n\n[]')
     const calledAs = async (writer: string, named?: string): Promise<string | undefined> => named ?? (writer === 'brillout' ? 'brillout-agent' : undefined)
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['suleimansh', 'brillout'], runsAs: () => 'project-agent', calledAs })
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['suleimansh', 'brillout'], runsAs: () => 'project-agent', calledAs })
     assert.deepEqual(
       told.map(one => ('for' in one ? [Number(one.for.split('/').at(-1)), one.by, one.gitAccount, one.guest] : [])).sort(),
       [
@@ -576,7 +576,7 @@ test("a new run is not started for a call an agent elsewhere took already, an ag
       return JSON.stringify(answer([], [call(1), call(2)]))
     }
     let now = 1_000_000
-    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined, runsAs: () => 'octo-agent' })
+    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined, runsAs: () => 'octo-agent' })
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
     assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_1', 'I_2']).at(-1)])
     assert.deepEqual(ours, ['I_2'], 'its 👀 as it is told, as the account runs use')
@@ -608,8 +608,8 @@ test("words naming two agents, one of which has a run on the thread: that run's 
       return JSON.stringify(answer([], [issue(7, { comments: { nodes: [both] } })]))
     }
     let now = 1_000_000
-    const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
-    const look = (cache = 'look.json') => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs, cache: join(dir, cache), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
+    const sessions = async () => [forThreadAs('rb', url, 'brillout-agent')]
+    const look = (cache = 'look.json') => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions, cache: join(dir, cache), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
     assert.deepEqual(who(await look()), ['rb', `new: ${url}`], "brillout-agent's 👀 is its own run's, here or elsewhere")
     // suleimansh-agent's 👀 now: on a computer that told the call and waits for a run, it is that computer's own, and takes nothing.
     on = [...on, ['suleimansh-agent', '2026-10-19T11:00:35Z']]
@@ -640,7 +640,7 @@ test("the merge of the agent's own pull request wakes it once, to go on with wha
   const [woken] = answersFor(merged(), [ended], 'this-box')
   assert.equal(woken?.text, `On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom merged it.\n\n${MERGED_LINE}`)
   assert.deepEqual([woken?.by, woken?.seen, woken?.owed, woken?.keys], ['rom', [], undefined, ['merged #1']], 'for whoever merged it; nothing to put 👀 on, nor to answer')
-  assert.deepEqual(answersFor(merged(), [ended], 'this-box', undefined, [{ run: 'r1', since: BEFORE, keys: ['merged #1'] }]), [], 'once')
+  assert.deepEqual(answersFor(merged(), [ended], 'this-box', undefined, [{ session: 'r1', since: BEFORE, keys: ['merged #1'] }]), [], 'once')
   const { endedAt: _endedAt, ...going } = ended
   const working = { ...going, status: 'running' as const, turnStartedAt: AFTER }
   assert.deepEqual(answersFor(merged(), [working], 'this-box').map(a => [a.text.split(':\n')[0], a.hand]), [['New on your pull request #1 (https://github.com/o/r/pull/1), merged', true]])
@@ -667,13 +667,13 @@ test("a merge since the first look is told until its session takes it, then no m
       if (args[1] === 'graphql') return JSON.stringify(answer([], [], { prs: merges.map(([number, mergedAt]) => pr(number, { state: 'MERGED', mergedAt, mergedBy: { login: 'rom' }, autoMergeRequest: null })) }))
       return args[1] === '--include' ? 'HTTP/2.0 200 OK\n\n[]' : '[]'
     }
-    let runs = [card('r1', 1), card('r2', 2), card('r3', 3)]
-    const look = async (now: string) => who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => runs, cache: join(dir, 'look.json'), since: SINCE, now: () => Date.parse(now), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async () => undefined, assignedAgents: async () => [] }))
+    let sessions = [card('r1', 1), card('r2', 2), card('r3', 3)]
+    const look = async (now: string) => who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'look.json'), since: SINCE, now: () => Date.parse(now), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async () => undefined, assignedAgents: async () => [] }))
     assert.deepEqual(await look('2026-10-19T11:05:00Z'), [], 'merged before the first look')
     merges = [...merges, [2, '2026-10-19T11:06:00Z']]
     assert.deepEqual(await look('2026-10-19T11:07:00Z'), ['r2'])
     assert.deepEqual(await look('2026-10-19T11:08:00Z'), ['r2'], 'no session took it yet: told again')
-    runs = [runs[0]!, card('r2', 2, { turnStartedAt: '2026-10-19T11:09:00.000Z', endedAt: '2026-10-19T11:10:00.000Z' }), runs[2]!]
+    sessions = [sessions[0]!, card('r2', 2, { turnStartedAt: '2026-10-19T11:09:00.000Z', endedAt: '2026-10-19T11:10:00.000Z' }), sessions[2]!]
     assert.deepEqual(await look('2026-10-19T11:11:00Z'), [], 'it took it')
     merges = [...merges, [3, '2026-10-19T11:12:00Z']]
     assert.deepEqual(await look('2026-10-20T12:00:00Z'), [], 'the computer was away for over a day')
@@ -702,7 +702,7 @@ test("commits someone else pushed to the agent's own pull request wake it to rev
   const answers = answersFor(threads, [card('r1', 1), forThread('r2', 'https://github.com/o/r/pull/2', { branch: 'b2' })], 'this-box')
   assert.deepEqual(told(answers), [
     {
-      run: 'r1',
+      session: 'r1',
       text: [
         'On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:',
         '- @rom pushed aaa0002 "comment" (https://github.com/o/r/pull/1/commits/aaa0002)',
@@ -731,7 +731,7 @@ test('a run is told only what came after it ended, oldest first, under its threa
   )
   assert.deepEqual(told(answersFor(threads, [card('r1', 1), card('r2', 2), card('r9', 9)], 'this-box')), [
     {
-      run: 'r1',
+      session: 'r1',
       text: ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent First.', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Second.'].join('\n'),
       seen: ['C-rom', 'C-rom'],
       by: 'rom',
@@ -763,7 +763,7 @@ test("a run started for a thread is that thread's: an issue's call continues it,
       ['rq', 'On pull request #32 (https://github.com/o/r/pull/32), since your last turn began:'],
     ],
   )
-  assert.deepEqual(answersFor(threads, cards, 'this-box').find(a => 'run' in a && a.run === 'rq')?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', '/agent fix the test', '- @dani commented (https://github.com/o/r/pull/1#c-dani):', 'And the docs?', '', MAYBE_NOT_FOR_YOU], "a person's red check is none of the agent's; words there with no call may be")
+  assert.deepEqual(answersFor(threads, cards, 'this-box').find(a => 'session' in a && a.session === 'rq')?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', '/agent fix the test', '- @dani commented (https://github.com/o/r/pull/1#c-dani):', 'And the docs?', '', MAYBE_NOT_FOR_YOU], "a person's red check is none of the agent's; words there with no call may be")
   assert.deepEqual(answersFor(threads, cards, 'this-box')[1]?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', 'Why a new file?', '- The check "test" failed (u-test).'], 'on its own, a word with no call wakes it, with the red check')
 })
 
@@ -857,8 +857,8 @@ test("once the agent was called on a thread, every later word of a maintainer's 
     const thread = issue(3852, { state, comments: { nodes: [said('rom', 'Before anyone called it.', 37, 'IC_0'), call, ...more] } })
     return parseThreads(state === 'CLOSED' ? answer([], [], { issues: [thread] }) : answer([], [thread]), { agents, people })
   }
-  const working: RunCard = { id: 'r', startedAt: '2026-12-07T16:36:07.736Z', turnStartedAt: '2026-12-07T16:36:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
-  const given: Given[] = [{ run: 'r', since: working.turnStartedAt!, keys: [`IC_call@${at(38)}`] }]
+  const working: SessionCard = { id: 'r', startedAt: '2026-12-07T16:36:07.736Z', turnStartedAt: '2026-12-07T16:36:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
+  const given: Given[] = [{ session: 'r', since: working.turnStartedAt!, keys: [`IC_call@${at(38)}`] }]
   // nitedani is no teammate here: the run is on the issue, and hears them all the same (#2861, #3037).
   const followUps = [said('brillout', 'Without test', 40, 'IC_1'), said('nitedani', 'I would keep it.', 41, 'IC_2'), said('rom', 'Agreed, no test.', 42, 'IC_3')]
   for (const state of ['CLOSED', 'OPEN']) {
@@ -867,7 +867,7 @@ test("once the agent was called on a thread, every later word of a maintainer's 
     assert.deepEqual(
       { ...told([handed!])[0], reached: reached(handed!) },
       {
-        run: 'r',
+        session: 'r',
         text: `New on issue #3852 (${url})${state === 'OPEN' ? '' : ', closed'}:\n- @brillout commented (${url}#IC_1):\nWithout test\n- @nitedani commented (${url}#IC_2):\nI would keep it.\n- @rom commented (${url}#IC_3):\nAgreed, no test.\n\n${MAYBE_NOT_FOR_YOU}`,
         seen: ['IC_1', 'IC_2', 'IC_3'],
         hand: true,
@@ -878,7 +878,7 @@ test("once the agent was called on a thread, every later word of a maintainer's 
     assert.deepEqual(handed!.owed?.map(o => o.url), [`${url}#IC_1`, `${url}#IC_2`, `${url}#IC_3`], 'owed, with their 👀: whether to answer is the agent\'s, and one it leaves it clears (#2770)')
   }
   // It ended at 16:52 after answering: what is written next wakes it (#2692: the answer to its "Done in #55").
-  const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
+  const ended: SessionCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
   const after = [said('brillout', 'The output should be `1.2.3`, not `v1.2.3`.', 55, 'IC_4'), said('nitedani', 'Same here.', 56, 'IC_5'), said('rom', 'Thanks!', 57, 'IC_6')]
   const woken = answersFor(read('CLOSED', after), [ended], 'this-box', undefined, given, { people })
   assert.deepEqual(woken.map(a => [who([a])[0], reached(a), a.seen, a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [['r', ['IC_4', 'IC_5', 'IC_6'], ['IC_4', 'IC_5', 'IC_6'], true]])
@@ -896,11 +896,11 @@ test("on a new issue a run was started for, what whoever opened it writes next r
   const at = (minute: number) => `2026-12-08T16:${minute}:00Z`
   const said = (login: string, body: string, minute: number, id: string, association = 'MEMBER') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
   const read = (comments: Record<string, unknown>[], over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(77, { author: { login: 'dani' }, authorAssociation: 'MEMBER', createdAt: at(10), comments: { nodes: comments }, ...over })]), { agents: ['octo-agent'] })
-  const answered = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const answered = (over: Partial<SessionCard> = {}): SessionCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
   const question = { ...said('octo-agent', 'Which version?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' } }
   const reply = said('dani', '2.3, on Linux.', 20, 'IC_a')
   const woken = answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e', 'NONE')]), [answered()], 'this-box')
-  assert.deepEqual(told(woken), [{ run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_a'], by: 'dani' }])
+  assert.deepEqual(told(woken), [{ session: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_a'], by: 'dani' }])
   assert.deepEqual([reached(woken[0]!), woken[0]!.owed], [['IC_a'], [{ url: `${url}#IC_a`, said: '@dani on #77: 2.3, on Linux.', id: 'IC_a' }]])
   const working = answered({ status: 'running' })
   delete working.endedAt
@@ -923,9 +923,9 @@ test("on an issue, a maintainer's word that calls no run reaches the run that wo
       thread.kind === 'issue' && over.assignedAgents !== undefined ? { ...thread, assignedAgents: over.assignedAgents } : thread,
     )
   // A session Start work started on the issue's ticket: no thread is what it was started for.
-  const session = (id: string, over: Partial<RunCard> = {}): RunCard => ({ id, startedAt: at(1), turnStartedAt: at(1), endedAt: at(10), status: 'done', intent: 'Work on tickets/2026-12-18_x.md', branch: `agent-${id}`, caller: { host: 'this-box', runner: { host: 'this-box' } }, ...over })
+  const session = (id: string, over: Partial<SessionCard> = {}): SessionCard => ({ id, startedAt: at(1), turnStartedAt: at(1), endedAt: at(10), status: 'done', intent: 'Work on tickets/2026-12-18_x.md', branch: `agent-${id}`, caller: { host: 'this-box', runner: { host: 'this-box' } }, ...over })
   const answerRom = said('rom', 'The second one.', 20, 'IC_rom')
-  const woken = (id: string) => [{ run: id, text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }]
+  const woken = (id: string) => [{ session: id, text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }]
   // The project's plugins name it as working on the issue (Tickets: it claimed its ticket), by its id, or by its branch outside OpenAgent.
   assert.deepEqual(told(answersFor(read([answerRom], { assignedAgents: ['w'] }), [session('w')], 'this-box')), woken('w'))
   assert.deepEqual(told(answersFor(read([answerRom], { assignedAgents: ['agent-w'] }), [session('w')], 'this-box')), woken('w'), 'a claim by its branch')
@@ -964,16 +964,16 @@ test("the text of an issue as a person edited it reaches the session that works 
   const editor = (login: string, type = 'User') => ({ __typename: type, login })
   const edited = { createdAt: at(3, 32), lastEditedAt: at(5, 45), editor: editor('rom'), body: text }
   const read = (over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(3048, { ...edited, ...over })]), { agents: ['octo-agent'] })
-  const ended = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(4), turnStartedAt: at(4), endedAt: at(6, 31), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const ended = (over: Partial<SessionCard> = {}): SessionCard => ({ id: 'r', startedAt: at(4), turnStartedAt: at(4), endedAt: at(6, 31), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
   const working = ended({ status: 'running' })
   delete working.endedAt
   const [handed, ...more] = answersFor(read(), [working], 'this-box')
   assert.deepEqual(more, [])
-  assert.deepEqual(told([handed!]), [{ run: 'r', text: `New on issue #3048 (${url}):\n- @rom edited its text (${url}), which now reads:\n${text}\n\n${EDITED_TEXT}`, seen: ['I_3048'], by: 'rom', hand: true }])
+  assert.deepEqual(told([handed!]), [{ session: 'r', text: `New on issue #3048 (${url}):\n- @rom edited its text (${url}), which now reads:\n${text}\n\n${EDITED_TEXT}`, seen: ['I_3048'], by: 'rom', hand: true }])
   assert.deepEqual(handed!.owed, [{ url, said: `@rom edited the text of #3048: ${text}`, id: 'I_3048' }])
   assert.deepEqual(answersFor(read(), [ended()], 'this-box').map(a => [who([a])[0], a.text.split('\n')[0]]), [['r', `On issue #3048 (${url}), since your last turn began:`]], 'an ended session is woken')
   // Each edit once: the next one is new.
-  const given: Given[] = [{ run: 'r', since: handed!.since!, keys: handed!.keys! }]
+  const given: Given[] = [{ session: 'r', since: handed!.since!, keys: handed!.keys! }]
   assert.deepEqual(answersFor(read(), [ended()], 'this-box', undefined, given), [])
   assert.deepEqual(who(answersFor(read({ lastEditedAt: at(9) }), [ended()], 'this-box', undefined, given)), ['r'])
   // Made a moment before the session went on for something else, whose prompt did not have it.
@@ -1022,7 +1022,7 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
   const read = (output: unknown) => parseThreads(output, { agents: ['octo-agent'] }).map(thread => (thread.own !== undefined ? { ...thread, opener: 'o' } : thread))
   const opener = card('o', undefined, { branch: 'agent-o' })
   const mine = issue(7, { ...OPENED, comments: { nodes: [ROM] } })
-  assert.deepEqual(told(answersFor(read(answer([], [mine])), [opener], 'this-box')), [{ run: 'o', text: `On your issue #7 (https://github.com/o/r/issues/7), since your last turn began:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }])
+  assert.deepEqual(told(answersFor(read(answer([], [mine])), [opener], 'this-box')), [{ session: 'o', text: `On your issue #7 (https://github.com/o/r/issues/7), since your last turn began:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }])
   assert.deepEqual(who(answersFor(read(answer([], [], { issues: [{ ...mine, state: 'CLOSED' }] })), [opener], 'this-box')), ['o'], 'closed too')
   assert.deepEqual(who(answersFor(read(answer([], [], {}, [discussion([discussionComment('rom', 'Shorter please', AFTER, 'OWNER', 1)], OPENED)])), [opener], 'this-box')), ['o'], 'a discussion')
   // One session hears a word: the one that works on the issue, when there is one.
@@ -1068,7 +1068,7 @@ test("a look finds the session that opened an issue by its log, read once, and w
     const look = (cache: string, log: string, now = '2026-10-19T11:20:00Z') =>
       listReplies(dir, fakePlugins(), {
         gh, host: 'this-box', since: SINCE, now: () => Date.parse(now), cache: join(dir, cache), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', assignedAgents: async () => [],
-        runs: async () => [card('o', undefined, { branch: 'agent-o' })], dashboard: async () => 'https://box.example', owed: run => join(dir, `${run}.json`), owedFor: () => join(dir, 'for.json'),
+        sessions: async () => [card('o', undefined, { branch: 'agent-o' })], dashboard: async () => 'https://box.example', owed: session => join(dir, `${session}.json`), owedFor: () => join(dir, 'for.json'),
         diary: async () => (read++, [{ kind: 'output', id: 't', text: log, at: '2026-10-19T09:00:03Z' }]),
       })
     assert.deepEqual(who(await look('a.json', url)), ['o'])
@@ -1090,14 +1090,14 @@ test("words of a caller go to their call's run, and a maintainer who called none
   const said = (login: string, body: string, minute: number, id: string) => ({ ...comment(login, body, at(minute), 'OWNER', id), url: `${url}#${id}` })
   const threads = parseThreads(answer([], [issue(2861, { comments: { nodes: [said('brillout', '/agent what is it?', 5, 'IC_call'), said('brillout', 'More.', 20, 'IC_b'), said('rom', 'Mine.', 21, 'IC_r')] } })])).map(thread => ({ ...thread, assignedAgents: ['w'] }))
   // Brillout's call started r before w claimed the ticket and went on: w works on the issue now.
-  const called: RunCard = { id: 'r', startedAt: at(6), turnStartedAt: at(6), endedAt: at(8), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
-  const working: RunCard = { id: 'w', startedAt: at(9), turnStartedAt: at(9), status: 'running', branch: 'agent-w', caller: { host: 'this-box', runner: { host: 'this-box' } } }
+  const called: SessionCard = { id: 'r', startedAt: at(6), turnStartedAt: at(6), endedAt: at(8), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
+  const working: SessionCard = { id: 'w', startedAt: at(9), turnStartedAt: at(9), status: 'running', branch: 'agent-w', caller: { host: 'this-box', runner: { host: 'this-box' } } }
   assert.deepEqual(
     answersFor(threads, [called, working], 'this-box').map(a => [who([a])[0], reached(a)]),
     [['w', ['IC_b', 'IC_r']]],
     "the call went to the issue's last run, as a call naming none does, and so do brillout's next words; rom's too. The call came before w's turn began: w has it",
   )
-  const ended: RunCard = { ...working, status: 'done', endedAt: at(10) }
+  const ended: SessionCard = { ...working, status: 'done', endedAt: at(10) }
   assert.deepEqual(answersFor(threads, [called, { ...ended, endedAt: at(4) }], 'this-box').map(a => [who([a])[0], reached(a)]), [['r', ['IC_b', 'IC_r']]], 'the run that ended last')
 })
 
@@ -1114,18 +1114,18 @@ test("a look hands a maintainer's word on an issue to the session the project's 
     }
     const session = card('w', undefined, { branch: 'agent-w', intent: 'Work on tickets/2026-12-18_x.md' })
     const assignedAgents = async () => [{ issue: url, agents: ['w'] }, { issue: 'https://github.com/o/r/issues/1', agents: ['someone-else'] }]
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [session], cache, assignedAgents, agents: () => [], people: async () => [] })
-    assert.deepEqual(told, [{ run: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [session], cache, assignedAgents, agents: () => [], people: async () => [] })
+    assert.deepEqual(told, [{ session: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
 test('the run that wrote a comment, as its first line links its session; none for a comment that links none', () => {
-  assert.deepEqual(runOfComment('🤖 *automated* · [Agent session](https://box.ts.net/openagent/2026-12-18T16-30-31-067Z)\n\nHi\n\n<!-- openagent -->'), { run: '2026-12-18T16-30-31-067Z' })
-  assert.deepEqual(runOfComment("<img> · [Ticket](https://box.ts.net/openagent/tickets/a.md) · [@brillout's session](https://box.ts.net/session/r%201)\n\nHi"), { run: 'r 1' })
-  assert.deepEqual(runOfComment('🤖 *automated* · Agent session\n\nHi'), {})
-  assert.deepEqual(runOfComment('Hi\n\n[Agent session](https://box.ts.net/openagent/w)'), {}, 'only the first line says who wrote it')
+  assert.deepEqual(sessionOfComment('🤖 *automated* · [Agent session](https://box.ts.net/openagent/2026-12-18T16-30-31-067Z)\n\nHi\n\n<!-- openagent -->'), { session: '2026-12-18T16-30-31-067Z' })
+  assert.deepEqual(sessionOfComment("<img> · [Ticket](https://box.ts.net/openagent/tickets/a.md) · [@brillout's session](https://box.ts.net/session/r%201)\n\nHi"), { session: 'r 1' })
+  assert.deepEqual(sessionOfComment('🤖 *automated* · Agent session\n\nHi'), {})
+  assert.deepEqual(sessionOfComment('Hi\n\n[Agent session](https://box.ts.net/openagent/w)'), {}, 'only the first line says who wrote it')
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {
@@ -1155,10 +1155,10 @@ test("a session in the project's own folder is never woken nor handed to from Gi
     const inFolder = { options: { 'git-branches': { worksIn: 'folder' } } }
     const ended = card('r1', undefined, { pr: { number: 1, url: 'https://github.com/o/r/pull/1' }, caller: { host: 'this-box', runner: { host: 'this-box' }, ...inFolder } })
     const { endedAt: _ended, ...going } = card('r2', undefined)
-    const working: RunCard = { ...going, status: 'running', caller: { host: 'this-box', runner: { host: 'this-box' }, workspace: dir, ...inFolder } }
+    const working: SessionCard = { ...going, status: 'running', caller: { host: 'this-box', runner: { host: 'this-box' }, workspace: dir, ...inFolder } }
     const read: string[] = []
     const handed: string[] = []
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [ended, working], worked: async card => (read.push(card.id), ['b1']), hand: async run => (handed.push(run.id), true), cache: join(dir, 'look.json'), since: SINCE, agents: () => [], people: async () => [], calledAs: async () => undefined })
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [ended, working], worked: async card => (read.push(card.id), ['b1']), hand: async session => (handed.push(session.id), true), cache: join(dir, 'look.json'), since: SINCE, agents: () => [], people: async () => [], calledAs: async () => undefined })
     assert.deepEqual(who(told), ['new: https://github.com/o/r/pull/1'])
     assert.deepEqual([read, handed], [[], []])
   } finally {
@@ -1176,8 +1176,8 @@ test('a look asks first whether anything changed, then reads every issue and pul
       if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return '{}'
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
-    const replies = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?`, by: 'rom' }], 'the run and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
+    const replies = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [card('r1', 1), card('r2', 2)], cache })
+    assert.deepEqual(replies, [{ session: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?`, by: 'rom' }], 'the run and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -1190,11 +1190,11 @@ test('a look asks first whether anything changed, then reads every issue and pul
     assert.deepEqual(repliesArgs().slice(0, 6), ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}'])
 
     calls.length = 0
-    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
+    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
     assert.deepEqual(calls, [])
     // With a time, a look is made with no run at all: a thread may call the agent.
-    assert.deepEqual(who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
-    await assert.rejects(listReplies(dir, fakePlugins(), { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', runs: async () => [card('r1', 1)], cache }), /not logged in/)
+    assert.deepEqual(who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
+    await assert.rejects(listReplies(dir, fakePlugins(), { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', sessions: async () => [card('r1', 1)], cache }), /not logged in/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -1217,9 +1217,9 @@ test("a 👀 is put as what came is told, as its run's account, never the accoun
     const reacted: { as: string | undefined; args: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
     const ended = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
-    let runs = [ended]
+    let sessions = [ended]
     let now = Date.parse('2026-10-19T12:00:00Z')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache, now: () => now })
 
     const first = await look()
     assert.deepEqual(who(first), ['r1'])
@@ -1238,27 +1238,27 @@ test("a 👀 is put as what came is told, as its run's account, never the accoun
     assert.deepEqual(reacted, [])
     // Now it goes on: the next look hands nothing, and puts nothing.
     now += 15_000
-    runs = [{ ...ended, status: 'running' }]
+    sessions = [{ ...ended, status: 'running' }]
     assert.deepEqual(await look(), [])
     assert.deepEqual(reacted, [])
 
     // One with no account of its own puts it as the account runs use.
     const quick = join(dir, 'quick.json')
-    runs = [card('r1', 1)]
-    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    sessions = [card('r1', 1)]
+    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: quick, now: () => now })
     assert.deepEqual(reacted, [{ as: undefined, args: seenArgs(['PRRC_1']) }])
 
     // A new word on a thread whose earlier one waits for a run: the new one gets its 👀 as it is told, the one that waits has it already.
     const held = join(dir, 'held.json')
-    runs = [ended]
-    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: held, now: () => now })
+    sessions = [ended]
+    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: held, now: () => now })
     now += 15_000
-    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: held, now: () => now })
+    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: held, now: () => now })
     reacted.length = 0
     review = 'PRRC_2'
     etag = 'e2'
     now += 15_000
-    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: held, now: () => now })
+    await listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: held, now: () => now })
     assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_2']) }])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -1271,7 +1271,7 @@ test("a look takes the fork this computer pushes to from origin's push address",
     const gh: GhRunner = async args =>
       args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([pr(9, { isCrossRepository: true, headRepository: { nameWithOwner: 'agent/r' }, comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\n\n[]'
     const git = async (args: string[]) => (args.includes('--push') ? 'https://github.com/agent/r.git\n' : 'https://github.com/o/r.git\n')
-    assert.deepEqual(who(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => [card('r9', 9)], cache: join(dir, 'replies.json') })), ['r9'])
+    assert.deepEqual(who(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => [card('r9', 9)], cache: join(dir, 'replies.json') })), ['r9'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -1292,9 +1292,9 @@ test("on a computer shared by a team, a new run is whoever called first's and wo
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
     const accounts: Record<string, string | undefined> = { brillout: 'brillout-agent', dani: 'dani-agent' }
     const asked: string[] = []
-    let runs: RunCard[] = []
+    let sessions: SessionCard[] = []
     const cache = join(dir, 'look.json')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, people: async () => ['brillout', 'dani', 'jo'], calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache, since: SINCE, people: async () => ['brillout', 'dani', 'jo'], calledAs: async writer => (asked.push(writer), accounts[writer]) })
     const first = await look()
     assert.deepEqual(asked, ['dani', 'jo'], 'the first call’s writer: dani on #5, before brillout')
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [['https://github.com/o/r/issues/5', 'dani-agent', 'dani'], ['https://github.com/o/r/issues/6', undefined, 'jo']])
@@ -1302,7 +1302,7 @@ test("on a computer shared by a team, a new run is whoever called first's and wo
     assert.deepEqual(reacted, [{ as: 'dani-agent', args: seenArgs(['C-1', 'C-2']) }, { as: undefined, args: seenArgs(['C-3']) }], "each call's 👀 as it is told, as the account its run will work as: #6's, with none, as the account runs use")
     // The scheduler started the run for #5, and none for #6: each keeps its 👀, put once.
     const url = 'https://github.com/o/r/issues/5'
-    runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Dani-Agent', runner: { host: 'this-box', for: url } } })]
+    sessions = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Dani-Agent', runner: { host: 'this-box', for: url } } })]
     reacted.length = 0
     await look()
     assert.deepEqual(reacted, [])
@@ -1319,7 +1319,7 @@ test("outside Team mode a new run works as the account runs use: the check names
   const dir = await mkdtemp(join(tmpdir(), 'replies-solo-'))
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
-    const look = (people: string[]) => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache: join(dir, `look-${people.length}.json`), since: SINCE, people: async () => people, calledAs: async () => undefined })
+    const look = (people: string[]) => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, `look-${people.length}.json`), since: SINCE, people: async () => people, calledAs: async () => undefined })
     const told = { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom' }
     assert.deepEqual(await look(['rom']), [told])
     assert.deepEqual(await look(['suleimansh', 'other']), [{ ...told, guest: true }])
@@ -1343,7 +1343,7 @@ test('when nothing changed, a look reads nothing more, but for the whole read ev
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
-    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
+    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [card('r1', 1)], cache, now: () => now })
     await look()
     assert.equal(calls.at(-1)?.[1], 'graphql', 'the first look reads it all')
     changed = () => false
@@ -1392,7 +1392,7 @@ test('a read asks for ten more open issues, and open pull requests, than the rea
       read.data.repository['pullRequests']!.totalCount = 1
       return JSON.stringify(read)
     }
-    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache: join(dir, 'replies.json') })
+    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [card('r1', 1)], cache: join(dir, 'replies.json') })
     await look()
     await look()
     assert.deepEqual(asked, [['issues=50', 'prs=50'], ['issues=12', 'prs=11']])
@@ -1457,7 +1457,7 @@ test("on the agent's own pull request, every maintainer's comment, review and li
   )
   assert.deepEqual(told(answersFor(threads, [card('r1', 3820)], 'this-box')), [
     {
-      run: 'r1',
+      session: 'r1',
       text: [
         'On your pull request #3820 (https://github.com/o/r/pull/3820), since your last turn began:',
         '- @rom reviewed (u-review):\nMostly good.',
@@ -1483,7 +1483,7 @@ test("a session with no project that worked on a copy of the project is the run 
   const session = card('s1', undefined, { caller: { host: 'this-box', runner: { host: 'this-box' }, copyPrs: [{ repo: 'r', number: 3827, url: 'https://github.com/o/r/pull/3827' }] } })
   assert.deepEqual(told(answersFor(threads, [session], 'this-box')), [
     {
-      run: 's1',
+      session: 's1',
       text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
       seen: ['IC_1'],
       by: 'rom',
@@ -1493,7 +1493,7 @@ test("a session with no project that worked on a copy of the project is the run 
 
 /** The run r1, of suleimansh-agent, on its own pull request #2802, and on the issue #2597 it commented on; what it is told for `bodies`, suleimansh's and brillout's account. */
 const PERSONS = { agents: ['suleimansh-agent'], people: ['suleimansh', 'brillout'] }
-const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<RunCard> = {}, login = 'suleimansh-agent', given: Given[] = []) => {
+const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<SessionCard> = {}, login = 'suleimansh-agent', given: Given[] = []) => {
   const words = bodies.map((body, i) => comment('brillout', body, AFTER, 'MEMBER', `IC_${i + 1}`))
   const its = { ...comment('suleimansh-agent', '[Agent session](https://x/openagent/r1)\n\nHere is a mock.\n\n<!-- openagent -->', BEFORE, 'COLLABORATOR', 'IC_mock') }
   const read = kind === 'issue' ? answer([], [issue(2597, { comments: { nodes: [its, ...words] } })]) : answer([pr(2802, { comments: { nodes: words } })])
@@ -1503,7 +1503,7 @@ const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<R
 test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, owed nothing; they get their 👀 all the same (#2597, #2803, #2932)", () => {
   const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
   for (const kind of ['issue', 'pull request'] as const) {
-    assert.deepEqual(told(onIts(kind, [body])), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
+    assert.deepEqual(told(onIts(kind, [body])), [{ session: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
     const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
     assert.deepEqual(more, [])
     assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
@@ -1519,7 +1519,7 @@ test('words written to a person come as context with what wakes the run next: al
     assert.ok(woken!.text.endsWith(ADDRESSED_TO_OTHERS))
     assert.equal(woken!.text.includes(MAYBE_NOT_FOR_YOU), kind === 'issue')
     assert.deepEqual([woken!.seen, woken!.owed?.map(o => o.id), reached(woken!)], [['IC_1', 'IC_2'], ['IC_2'], ['IC_1', 'IC_2']])
-    assert.deepEqual(onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'], {}, 'suleimansh-agent', [{ run: 'r1', since: woken!.since!, keys: woken!.keys! }]), [], 'each once')
+    assert.deepEqual(onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'], {}, 'suleimansh-agent', [{ session: 'r1', since: woken!.since!, keys: woken!.keys! }]), [], 'each once')
   }
 })
 
@@ -1540,9 +1540,9 @@ test("words written to a person on an ended run's thread get its account's 👀 
     const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(2932, { comments: { nodes: words } })])))
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const runs = [card('r1', 2932, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })]
+    const sessions = [card('r1', 2932, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })]
     let clock = Date.parse(AFTER) + 60_000
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), now: () => clock, people: async () => PERSONS.people, agents: () => PERSONS.agents, runsAs: () => undefined })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'replies.json'), now: () => clock, people: async () => PERSONS.people, agents: () => PERSONS.agents, runsAs: () => undefined })
     assert.deepEqual(await look(), [], 'it wakes no run')
     assert.deepEqual(reacted, [{ as: 'suleimansh-agent', ids: ['IC_1'] }])
     assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [], 'owed nothing')
@@ -1583,10 +1583,10 @@ test("a word that lands on the run's own pull request while its turn works wakes
     ]),
   )
   // It began at 14:00, and its last turn worked from 15:12 to 15:20.
-  const turn = (startedAt: string, endedAt: string): RunCard => card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: startedAt, endedAt })
+  const turn = (startedAt: string, endedAt: string): SessionCard => card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: startedAt, endedAt })
   assert.deepEqual(told(answersFor(threads, [turn('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')], 'this-box')), [
     {
-      run: 'r1',
+      session: 'r1',
       text: ["On your pull request #3841 (https://github.com/o/r/pull/3841), since your last turn began:", "- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r1):\nWhy? Let's remove?"].join('\n'),
       seen: ['PRRC_1'],
       by: 'brillout',
@@ -1611,16 +1611,16 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     }
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const queued: { run: string; message: { text: string; id: string; later?: true }; now: boolean }[] = []
+    const queued: { session: string; message: { text: string; id: string; later?: true }; now: boolean }[] = []
     let takes = true
-    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }, now: boolean) => (takes && queued.push({ run: run.id, message, now }), takes)
+    const hand = async (session: SessionCard, message: { text: string; id: string; later?: true }, now: boolean) => (takes && queued.push({ session: session.id, message, now }), takes)
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
     // Its turn began at 15:12 and works on.
-    const working = (turnStartedAt: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
-    const ended = (turnStartedAt: string, endedAt: string): RunCard => ({ ...working(turnStartedAt), status: 'done', endedAt })
-    let runs = [working('2026-12-06T15:12:00.000Z')]
+    const working = (turnStartedAt: string): SessionCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
+    const ended = (turnStartedAt: string, endedAt: string): SessionCard => ({ ...working(turnStartedAt), status: 'done', endedAt })
+    let sessions = [working('2026-12-06T15:12:00.000Z')]
     let clock = Date.parse('2026-12-06T15:18:40Z')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache, hand, now: () => clock })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache, hand, now: () => clock })
     const texts = () => queued.map(q => q.message.text)
     const PR = 'New on your pull request #3841 (https://github.com/o/r/pull/3841):'
     const url = (id: string) => `https://github.com/o/r/pull/3841#discussion_${id}`
@@ -1633,7 +1633,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     red = '2026-12-06T15:15:00Z'
     assert.deepEqual(await look(), [], 'the scheduler is told nothing: the run has it')
     assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`].join('\n')])
-    assert.equal(queued[0]!.run, 'r1')
+    assert.equal(queued[0]!.session, 'r1')
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
     assert.equal(queued[0]!.now, true, 'read now, whatever command the agent waits on: its writer waits for the 🚀 (#3056)')
     assert.match(queued[0]!.message.id, /^github-/)
@@ -1660,7 +1660,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     // The agent answered both in their threads, as its account: both are cleared. Its turn ended at 15:20 with all of it
     // given and answered: nothing is handed, the red check it may have chosen to leave neither.
     said.push(agentReply('a1', 'Removed.', '2026-12-06T15:19:30Z', 'r1'), agentReply('a2', 'Renamed.', '2026-12-06T15:19:40Z', 'r2'))
-    runs = [ended('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')]
+    sessions = [ended('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')]
     clock = Date.parse('2026-12-06T15:20:30Z')
     assert.deepEqual(await look(), [])
     assert.deepEqual(await owed(), ['r1 done', 'r2 done'])
@@ -1673,7 +1673,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.deepEqual(who(await look()), ['r1'])
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3'], 'owed as it is handed: the run may answer it before a look sees it took it (ticket-platform#18)')
     said.push(lineComment('r4', 'One more.', '2026-12-06T15:25:30Z'))
-    runs = [working('2026-12-06T15:25:40.000Z')]
+    sessions = [working('2026-12-06T15:25:40.000Z')]
     clock = Date.parse('2026-12-06T15:25:50Z')
     assert.deepEqual(await look(), [])
     assert.deepEqual(texts().slice(3), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
@@ -1686,7 +1686,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     clock = Date.parse('2026-12-06T15:27:02Z')
     assert.deepEqual(await look(), [])
     takes = true
-    runs = [ended('2026-12-06T15:25:40.000Z', '2026-12-06T15:27:05.000Z')]
+    sessions = [ended('2026-12-06T15:25:40.000Z', '2026-12-06T15:27:05.000Z')]
     clock = Date.parse('2026-12-06T15:27:10Z')
     assert.deepEqual((await look()).map(a => a.text), [
       [
@@ -1701,17 +1701,17 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
 
     // It goes on with them: the new one is owed, the two it was woken for are marked so. It ends again with all three
     // open: it is woken for the new one alone, never twice for a comment.
-    runs = [working('2026-12-06T15:27:20.000Z')]
+    sessions = [working('2026-12-06T15:27:20.000Z')]
     clock = Date.parse('2026-12-06T15:27:30Z')
     assert.deepEqual(await look(), [])
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5'])
-    runs = [ended('2026-12-06T15:27:20.000Z', '2026-12-06T15:30:00.000Z')]
+    sessions = [ended('2026-12-06T15:27:20.000Z', '2026-12-06T15:30:00.000Z')]
     clock = Date.parse('2026-12-06T15:30:10Z')
     assert.deepEqual((await look()).map(a => a.text), [['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`].join('\n')])
-    runs = [working('2026-12-06T15:30:20.000Z')]
+    sessions = [working('2026-12-06T15:30:20.000Z')]
     clock = Date.parse('2026-12-06T15:30:30Z')
     await look()
-    runs = [ended('2026-12-06T15:30:20.000Z', '2026-12-06T15:31:00.000Z')]
+    sessions = [ended('2026-12-06T15:30:20.000Z', '2026-12-06T15:31:00.000Z')]
     clock = Date.parse('2026-12-06T15:31:10Z')
     assert.deepEqual(await look(), [], 'each open comment woke it once: it is only shown on its page now')
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5 woken'])
@@ -1729,14 +1729,14 @@ test("a wake whose leg failed before the agent did anything (Claude Code refused
     const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(3841, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-22T17:16:00Z', url: 'u-r', comments: { nodes: said } }] } })])))
     const actAs = async (): Promise<GhRunner> => async () => '{}'
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
-    const leg = (turnStartedAt: string, endedAt: string | undefined, status: RunCard['status']): RunCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
+    const leg = (turnStartedAt: string, endedAt: string | undefined, status: SessionCard['status']): SessionCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
     // The run was handed the comment while it worked, and ended without answering it.
     await updateOwed(owedPath(dir, 'r1'), () => [{ url, said: '@brillout on #3841, src/a.ts line 3: Why?', id: 'r1', handed: '2026-12-22T17:18:16.000Z' }])
-    let runs = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
+    let sessions = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
     let didSomething = false
     const asked: string[] = []
     let clock = Date.parse('2026-12-22T17:23:00Z')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async (_run, since) => (asked.push(since), didSomething) })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async (_run, since) => (asked.push(since), didSomething) })
     const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => [line.woken ?? null, line.missed ?? 0])
     const reminded = (told: Told[]) => told.filter(one => one.text.includes('you were handed these and have not cleared them') && one.text.includes(url)).length
     // A first look reads it all; the next wakes the run for the comment.
@@ -1744,11 +1744,11 @@ test("a wake whose leg failed before the agent did anything (Claude Code refused
     clock = Date.parse('2026-12-22T17:23:40Z')
     assert.equal(reminded(await look()), 1)
     /** The run takes the wake at `start`, and its leg ends `status` at `end`: the look after it says what is owed. */
-    const wokenLeg = async (start: string, end: string, status: RunCard['status']): Promise<Told[]> => {
-      runs = [leg(start, undefined, 'running')]
+    const wokenLeg = async (start: string, end: string, status: SessionCard['status']): Promise<Told[]> => {
+      sessions = [leg(start, undefined, 'running')]
       clock = Date.parse(start) + 5_000
       await look()
-      runs = [leg(start, end, status)]
+      sessions = [leg(start, end, status)]
       clock = Date.parse(end) + 10_000
       return look()
     }
@@ -1775,18 +1775,18 @@ test("a wake whose leg reached the agent is spent, even when the leg failed (#30
     const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(3841, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-22T17:16:00Z', url: 'u-r', comments: { nodes: said } }] } })])))
     const actAs = async (): Promise<GhRunner> => async () => '{}'
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
-    const leg = (turnStartedAt: string, endedAt: string | undefined, status: RunCard['status']): RunCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
+    const leg = (turnStartedAt: string, endedAt: string | undefined, status: SessionCard['status']): SessionCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
     await updateOwed(owedPath(dir, 'r1'), () => [{ url, said: '@brillout on #3841, src/a.ts line 3: Why?', id: 'r1', handed: '2026-12-22T17:18:16.000Z' }])
-    let runs = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
+    let sessions = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
     let clock = Date.parse('2026-12-22T17:23:00Z')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async () => true })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async () => true })
     await look()
     clock = Date.parse('2026-12-22T17:23:40Z')
     assert.equal((await look()).length, 1)
-    runs = [leg('2026-12-22T17:23:44.000Z', undefined, 'running')]
+    sessions = [leg('2026-12-22T17:23:44.000Z', undefined, 'running')]
     clock = Date.parse('2026-12-22T17:23:50Z')
     await look()
-    runs = [leg('2026-12-22T17:23:44.000Z', '2026-12-22T17:30:00.000Z', 'failed')]
+    sessions = [leg('2026-12-22T17:23:44.000Z', '2026-12-22T17:30:00.000Z', 'failed')]
     clock = Date.parse('2026-12-22T17:30:10Z')
     assert.deepEqual(await look(), [])
     assert.deepEqual((await readOwed(owedPath(dir, 'r1'))).map(line => [line.woken, line.missed]), [['2026-12-22T17:23:40.000Z', undefined]])
@@ -1806,12 +1806,12 @@ test("the words of its caller that do not call it get the 👀 of the run's acco
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
     const queued: string[] = []
-    const hand = async (_run: RunCard, message: { text: string }) => (queued.push(message.text), true)
+    const hand = async (_run: SessionCard, message: { text: string }) => (queued.push(message.text), true)
     const caller = { host: 'this-box', for: url, gitAccount: 'octo-agent', runner: { host: 'this-box', for: url } }
-    const working: RunCard = { id: 'r1', startedAt: '2026-12-10T10:00:30.000Z', turnStartedAt: '2026-12-10T10:00:30.000Z', status: 'running', branch: 'agent-r1', caller }
-    let runs = [working]
+    const working: SessionCard = { id: 'r1', startedAt: '2026-12-10T10:00:30.000Z', turnStartedAt: '2026-12-10T10:00:30.000Z', status: 'running', branch: 'agent-r1', caller }
+    let sessions = [working]
     let clock = Date.parse('2026-12-10T10:05:10Z')
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), hand, now: () => clock, people: async () => [], agents: () => [], runsAs: () => undefined })
+    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'replies.json'), hand, now: () => clock, people: async () => [], agents: () => [], runsAs: () => undefined })
     const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => `${line.url.split('#')[1]}${line.done ? ` done by ${line.done.how.split('#')[1] ?? line.done.how}` : ''}`)
 
     assert.deepEqual(await look(), [])
@@ -1822,7 +1822,7 @@ test("the words of its caller that do not call it get the 👀 of the run's acco
 
     // Ended, it is woken for the next, owed as it is told, its 👀 then too.
     words.push(said('Never mind.', '2026-12-10T10:20:00Z', 'IC_3'))
-    runs = [{ ...working, status: 'done', endedAt: '2026-12-10T10:10:00.000Z' }]
+    sessions = [{ ...working, status: 'done', endedAt: '2026-12-10T10:10:00.000Z' }]
     clock = Date.parse('2026-12-10T10:20:10Z')
     assert.deepEqual(who(await look()), ['r1'])
     assert.deepEqual(reacted.at(-1), { as: 'octo-agent', ids: ['IC_3'] }, 'its 👀 as it is told')
@@ -1831,7 +1831,7 @@ test("the words of its caller that do not call it get the 👀 of the run's acco
     // It answered the first, quoting it, and left the second, clearing it: the look clears the first by its reply.
     await updateOwed(owedPath(dir, 'r1'), lines => clear(lines, `${url}#IC_3`, '2026-12-10T10:24:00.000Z', 'not for me'))
     words.push({ ...comment('octo-agent', '> And the docs?\n\nAdded them.\n\n<!-- openagent -->', '2026-12-10T10:25:00Z', 'NONE', 'IC_4'), url: `${url}#IC_4` })
-    runs = [{ ...working, status: 'done', turnStartedAt: '2026-12-10T10:20:20.000Z', endedAt: '2026-12-10T10:26:00.000Z' }]
+    sessions = [{ ...working, status: 'done', turnStartedAt: '2026-12-10T10:20:20.000Z', endedAt: '2026-12-10T10:26:00.000Z' }]
     clock = Date.parse('2026-12-10T10:30:00Z')
     await look()
     assert.equal(reacted.length, 2, 'taken by the turn it woke: its 👀 was put already')
@@ -1842,11 +1842,11 @@ test("the words of its caller that do not call it get the 👀 of the run's acco
 })
 test('a working run of another computer is left to it; one of this computer is handed only what came since its turn began, when nothing was given it yet', () => {
   const threads = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', 'Before.', '2026-12-06T15:00:00Z', 'OWNER', 'IC_0'), comment('rom', 'During.', '2026-12-06T15:18:00Z', 'OWNER', 'IC_1')] } })]))
-  const going = (host: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
+  const going = (host: string): SessionCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
   assert.deepEqual(answersFor(threads, [going('other-box')], 'this-box'), [])
   assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [
     {
-      run: 'r1',
+      session: 'r1',
       text: 'New on your pull request #1 (https://github.com/o/r/pull/1):\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\nDuring.',
       seen: ['IC_1'],
       owed: [{ url: 'https://github.com/o/r/pull/1#c-rom', said: '@rom on #1: During.', id: 'IC_1' }],
@@ -1856,8 +1856,8 @@ test('a working run of another computer is left to it; one of this computer is h
       hand: true,
     },
   ])
-  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
-  assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
+  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ session: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
+  assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ session: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
 
 test("a pull request from the fork of the account its run worked as is that run's, though this computer's clone pushes to the project itself: the run's checkout pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
@@ -1867,17 +1867,17 @@ test("a pull request from the fork of the account its run worked as is that run'
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([fromFork(17, 'suleimansh-agent'), fromFork(18, 'someone')])) : 'HTTP/2.0 200 OK\n\n[]')
     // The project's clone reads and pushes the project; only the session's own checkout pushes to the fork.
     const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
-    const session = (gitAccount?: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T17:23:34.960Z', status: 'running', branch: 'agent-x', caller: { host: 'this-box', ...(gitAccount !== undefined ? { gitAccount } : {}), runner: { host: 'this-box' } } })
-    const queued: { run: string; text: string }[] = []
-    const hand = async (run: RunCard, message: { text: string }) => (queued.push({ run: run.id, text: message.text }), true)
-    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => [session('suleimansh-agent')], cache: join(dir, 'a.json'), hand }), [])
+    const session = (gitAccount?: string): SessionCard => ({ id: 'r1', startedAt: '2026-12-06T17:23:34.960Z', status: 'running', branch: 'agent-x', caller: { host: 'this-box', ...(gitAccount !== undefined ? { gitAccount } : {}), runner: { host: 'this-box' } } })
+    const queued: { session: string; text: string }[] = []
+    const hand = async (session: SessionCard, message: { text: string }) => (queued.push({ session: session.id, text: message.text }), true)
+    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => [session('suleimansh-agent')], cache: join(dir, 'a.json'), hand }), [])
     assert.deepEqual(
-      queued.map(q => `${q.run}: ${q.text.split('\n')[0]}`),
+      queued.map(q => `${q.session}: ${q.text.split('\n')[0]}`),
       ['r1: New on your pull request #17 (https://github.com/o/r/pull/17):'],
       "#17 is the session's own: its comment is handed to it; #18, on another account's fork, is not",
     )
     queued.length = 0
-    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => [session()], cache: join(dir, 'b.json'), hand }), [])
+    assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => [session()], cache: join(dir, 'b.json'), hand }), [])
     assert.deepEqual(queued, [], 'a run that names no account of its own has no fork of its own')
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -1949,15 +1949,15 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read
     const asked = (at: string, n: number) => ({ ...comment('suleimansh', 'Owed test comment: please answer this with the single word received.', at, 'OWNER', `IC_${n}`), url: `${prUrl}#issuecomment-${n}` })
     const received = (at: string) => ({ ...comment('suleimansh-agent', 'received\n\n<!-- openagent -->', at, 'NONE', 'IC_9'), url: `${prUrl}#issuecomment-9` })
     // The record of a first leg while it works: the marker written as it started, which names no branch. Its live card does.
-    const marker: RunCard = { id: 'r1', startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
-    const working = async (_dir: string, card: RunCard): Promise<RunCard> => (card.status === 'running' ? { ...card, branch: 'agent-r1', turnStartedAt: card.turnStartedAt ?? card.startedAt } : card)
-    const ended = (endedAt: string, turnStartedAt = marker.startedAt): RunCard => ({ ...marker, status: 'done', branch: 'agent-r1', turnStartedAt, endedAt })
+    const marker: SessionCard = { id: 'r1', startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
+    const working = async (_dir: string, card: SessionCard): Promise<SessionCard> => (card.status === 'running' ? { ...card, branch: 'agent-r1', turnStartedAt: card.turnStartedAt ?? card.startedAt } : card)
+    const ended = (endedAt: string, turnStartedAt = marker.startedAt): SessionCard => ({ ...marker, status: 'done', branch: 'agent-r1', turnStartedAt, endedAt })
     const handed: string[] = []
-    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text), true)
-    let runs: RunCard[] = [marker]
+    const hand = async (_run: SessionCard, message: { text: string }) => (handed.push(message.text), true)
+    let sessions: SessionCard[] = [marker]
     let clock = 0
     const look = (cache: string) => {
-      const at = (iso: string) => ((clock = Date.parse(iso)), listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => clock, working }))
+      const at = (iso: string) => ((clock = Date.parse(iso)), listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => sessions, cache: join(dir, cache), hand, now: () => clock, working }))
       return at
     }
     const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => `${line.url.split('#')[1]}${line.done ? ' done' : ''}${line.woken ? ' woken' : ''}`)
@@ -1971,7 +1971,7 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read
 
     // 3a. Its turn ends at 18:31:20 with the line open. The look right after the one that handed it wakes nothing: the
     // agent may be answering; the next one does, once.
-    runs = [ended('2026-12-06T18:31:20.000Z')]
+    sessions = [ended('2026-12-06T18:31:20.000Z')]
     assert.deepEqual(await first('2026-12-06T18:31:25Z'), [], 'handed by the last look: not yet')
     assert.deepEqual((await first('2026-12-06T18:31:40Z')).map(a => a.text.split('\n')[0]), ['On GitHub, you were handed these and have not cleared them:'])
 
@@ -1980,7 +1980,7 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read
     said.length = 0
     await rm(owedPath(dir, 'r1'))
     said.push(asked('2026-12-06T18:36:00Z', 2))
-    runs = [ended('2026-12-06T18:35:42.000Z')]
+    sessions = [ended('2026-12-06T18:35:42.000Z')]
     const second = look('second.json')
     assert.deepEqual(who(await second('2026-12-06T18:36:33Z')), ['r1'])
     assert.deepEqual(await owed(), ['issuecomment-2'])
@@ -1990,10 +1990,10 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read
 
     // 3b. It went on, answered with a plain "received" at 18:36:43 and ended without clearing it: no rule reads that
     // reply as the answer, but its account wrote there since the comment came, so it is not woken for it.
-    runs = [{ ...marker, turnStartedAt: '2026-12-06T18:36:35.000Z' }]
+    sessions = [{ ...marker, turnStartedAt: '2026-12-06T18:36:35.000Z' }]
     assert.deepEqual(await second('2026-12-06T18:36:40Z'), [])
     said.push(received('2026-12-06T18:36:43Z'))
-    runs = [ended('2026-12-06T18:36:50.000Z', '2026-12-06T18:36:35.000Z')]
+    sessions = [ended('2026-12-06T18:36:50.000Z', '2026-12-06T18:36:35.000Z')]
     assert.deepEqual(await second('2026-12-06T18:36:55Z'), [])
     assert.deepEqual(await second('2026-12-06T18:37:10Z'), [], 'nor later')
     assert.deepEqual(await owed(), ['issuecomment-2'], 'still open on its page: the agent clears it')
@@ -2014,14 +2014,14 @@ test("ticket-platform#19: a working run whose agent renamed its branch and opene
     const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
     const id = '2026-12-06T19-00-57-263Z'
     // While it works: its record the marker, no branch; its live card the branch it was born on and its checkout.
-    const marker: RunCard = { id, startedAt: '2026-12-06T19:00:57.533Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
-    const working = async (_dir: string, card: RunCard): Promise<RunCard> => (card.status === 'running' ? { ...card, branch: `agent-${id}`, turnStartedAt: card.startedAt, caller: { ...card.caller, workspace: `/projects/tp/.branches/agent-${id}` } } : card)
+    const marker: SessionCard = { id, startedAt: '2026-12-06T19:00:57.533Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
+    const working = async (_dir: string, card: SessionCard): Promise<SessionCard> => (card.status === 'running' ? { ...card, branch: `agent-${id}`, turnStartedAt: card.startedAt, caller: { ...card.caller, workspace: `/projects/tp/.branches/agent-${id}` } } : card)
     // Its reflog: the agent renamed its branch at 19:01:04, then checked main out a moment.
     const asks: string[] = []
-    const worked = async (card: RunCard, folder: string | undefined) => (asks.push(`${folder} since ${card.startedAt}`), [`agent-${id}`, 'agent-mid-turn-test', 'main'])
+    const worked = async (card: SessionCard, folder: string | undefined) => (asks.push(`${folder} since ${card.startedAt}`), [`agent-${id}`, 'agent-mid-turn-test', 'main'])
     const handed: string[] = []
-    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
-    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working, worked })
+    const hand = async (_run: SessionCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
+    const look = (cache: string, sessions: SessionCard[], at: string) => listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => sessions, cache: join(dir, cache), hand, now: () => Date.parse(at), working, worked })
 
     // #19 from its fork, on the branch it renamed to, opened at 19:01:10; asked at 19:01:40. A person's request from
     // main, and one of its account's from main opened before it started: not its.
@@ -2039,7 +2039,7 @@ test("ticket-platform#19: a working run whose agent renamed its branch and opene
     // Ended, its record names the request it opened: one on a branch it left (#22, before it renamed again) is its own too.
     handed.length = 0
     prs = [request(22, { ...fromFork, headRefName: 'agent-first-try' }, [asked(22, '2026-12-06T19:08:00Z')])]
-    const ended: RunCard = { ...marker, status: 'done', branch: 'agent-mid-turn-test', endedAt: '2026-12-06T19:07:20.242Z', turnStartedAt: '2026-12-06T19:07:12.315Z', pr: { number: 19, url: `${repo}/pull/19` }, caller: { ...marker.caller, earlierPrs: [{ number: 22, url: `${repo}/pull/22` }] } }
+    const ended: SessionCard = { ...marker, status: 'done', branch: 'agent-mid-turn-test', endedAt: '2026-12-06T19:07:20.242Z', turnStartedAt: '2026-12-06T19:07:12.315Z', pr: { number: 19, url: `${repo}/pull/19` }, caller: { ...marker.caller, earlierPrs: [{ number: 22, url: `${repo}/pull/22` }] } }
     assert.deepEqual(who(await look('b.json', [ended], '2026-12-06T19:08:30Z')), [id])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -2058,13 +2058,13 @@ test("vikejs/vike#3858: a working session with no project, whose agent made a se
     const git = async () => 'https://github.com/vikejs/vike.git\n'
     const id = '2026-12-08T06-57-33-642Z'
     // A session with no project: no checkout of the project, its record the request of its copy's branch.
-    const session: RunCard = { id, startedAt: '2026-12-08T06:57:33.642Z', turnStartedAt: '2026-12-08T07:50:00.000Z', status: 'running', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }] } }
+    const session: SessionCard = { id, startedAt: '2026-12-08T06:57:33.642Z', turnStartedAt: '2026-12-08T07:50:00.000Z', status: 'running', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }] } }
     // Its copy's branches: its own, and the one of the checkout it made in it.
     const asks: string[] = []
-    const worked = async (card: RunCard, folder: string | undefined) => (asks.push(`${card.id} ${folder}`), ['agent-2026-12-08T06-57-33-642Z', 'agent-previous-page-context-hydration', 'main'])
+    const worked = async (card: SessionCard, folder: string | undefined) => (asks.push(`${card.id} ${folder}`), ['agent-2026-12-08T06-57-33-642Z', 'agent-previous-page-context-hydration', 'main'])
     const handed: string[] = []
-    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
-    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working: async (_dir, card) => card, worked })
+    const hand = async (_run: SessionCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
+    const look = (cache: string, sessions: SessionCard[], at: string) => listReplies(dir, fakePlugins(), { gh, git, host: 'this-box', sessions: async () => sessions, cache: join(dir, cache), hand, now: () => Date.parse(at), working: async (_dir, card) => card, worked })
 
     const fromFork = { isCrossRepository: true, headRefName: 'agent-previous-page-context-hydration', headRepository: { nameWithOwner: 'brillout-agent/vike' }, author: { login: 'brillout-agent' }, createdAt: '2026-12-08T08:00:00Z' }
     prs = [
@@ -2079,7 +2079,7 @@ test("vikejs/vike#3858: a working session with no project, whose agent made a se
     // Ended, its record names both of its copy's requests: a comment on #3858 wakes it.
     handed.length = 0
     prs = [request(3858, fromFork, [asked(3858, '2026-12-08T09:00:00Z')])]
-    const ended: RunCard = { ...session, status: 'done', endedAt: '2026-12-08T08:40:00.000Z', turnStartedAt: '2026-12-08T08:35:00.000Z', caller: { ...session.caller, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }, { repo: 'vike', number: 3858, url: `${repo}/pull/3858`, branch: 'agent-previous-page-context-hydration' }] } }
+    const ended: SessionCard = { ...session, status: 'done', endedAt: '2026-12-08T08:40:00.000Z', turnStartedAt: '2026-12-08T08:35:00.000Z', caller: { ...session.caller, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }, { repo: 'vike', number: 3858, url: `${repo}/pull/3858`, branch: 'agent-previous-page-context-hydration' }] } }
     assert.deepEqual(who(await look('b.json', [ended], '2026-12-08T09:01:00Z')), [id])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -2128,7 +2128,7 @@ test("a maintainer's call in a discussion, a reply under a comment, starts a run
   // Once started, the run is the discussion's: the caller's next words reach it while it works; the asker's do not.
   const working = (({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const, turnStartedAt: SINCE }))(forThread('rd', 'https://github.com/o/r/discussions/3869'))
   const later = parseThreads(answer([], [], {}, [discussion([{ ...VIKE_3869[0]!, replies: { nodes: [...(VIKE_3869[0]!['replies'] as { nodes: unknown[] }).nodes, discussionComment('brillout', 'Keep it short.', '2026-10-19T11:05:00Z', 'MEMBER', 4), discussionComment('fdumay', 'Thanks!', '2026-10-19T11:06:00Z', 'NONE', 5)] } }])]), { agents: ['brillout-agent'] })
-  assert.deepEqual(answersFor(later, [working], 'this-box', SINCE, [{ run: 'rd', since: SINCE, keys: ['DC_3@' + AFTER] }]).map(a => a.text), ['New on discussion #3869 (https://github.com/o/r/discussions/3869):\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-4):\nKeep it short.\n\n' + MAYBE_NOT_FOR_YOU])
+  assert.deepEqual(answersFor(later, [working], 'this-box', SINCE, [{ session: 'rd', since: SINCE, keys: ['DC_3@' + AFTER] }]).map(a => a.text), ['New on discussion #3869 (https://github.com/o/r/discussions/3869):\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-4):\nKeep it short.\n\n' + MAYBE_NOT_FOR_YOU])
 
   // The agent's reply in the thread of the comment it was called in answers the call; one in another thread does not.
   const call = read!.calls[0]!
@@ -2166,7 +2166,7 @@ test("a look lists the discussions changed last, and reads one whole only when i
       return JSON.stringify({ data: { repository: { discussion: discussion(pages[page]!, { updatedAt, comments: { pageInfo: { hasNextPage: page === 0, endCursor: 'c1' }, nodes: pages[page] } }) } } })
     }
     let now = 1_000_000
-    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) })
+    const look = () => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) })
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/discussions/3869'])
     assert.deepEqual(calls.filter(c => c.includes('number=3869')).map(c => c.slice(0, -1)), [discussionArgs(3869).slice(0, -1), discussionArgs(3869, 'c1').slice(0, -1)], 'read whole, page after page')
 
@@ -2217,7 +2217,7 @@ test("a comment on a discussion is read at the next look, though nothing else ch
     const look = async (after: number) => {
       now += after
       calls = []
-      return who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) }))
+      return who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) }))
     }
     const graphql = () => calls.filter(args => args[1] === 'graphql')
     assert.deepEqual(await look(0), [])
@@ -2257,8 +2257,8 @@ test("#2770: a run of another project that opened a pull request from its clone 
     }
     const id = '2026-12-13T12-30-59-325Z'
     const pr59 = 'https://github.com/o/r/pull/59'
-    const run: RunCard = { id, startedAt: '2026-12-13T12:30:59.325Z', endedAt: '2026-12-13T13:10:00.000Z', status: 'done', branch: 'agent-update-universal-middleware', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'release-me', number: 59, url: pr59, branch: 'agent-multi-package-scope' }] } }
-    assert.equal((await writeRun(app, run, [], { projects: async () => [app, lib] })).ok, true)
+    const session: SessionCard = { id, startedAt: '2026-12-13T12:30:59.325Z', endedAt: '2026-12-13T13:10:00.000Z', status: 'done', branch: 'agent-update-universal-middleware', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'release-me', number: 59, url: pr59, branch: 'agent-multi-package-scope' }] } }
+    assert.equal((await writeSession(app, session, [], { projects: async () => [app, lib] })).ok, true)
     const line = { ...comment('brillout', 'Wrong place', '2026-12-13T13:23:00Z', 'OWNER', 'PRRC_1'), path: 'src/index.ts', line: 1, url: `${pr59}#discussion_r1` }
     const review = { id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-13T13:23:00Z', url: 'u-r', comments: { nodes: [line] } }
     let etag = 0

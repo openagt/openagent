@@ -1,9 +1,9 @@
 import { PROFILES } from './profiles-setting.js'
-import type { AgentPicks, ProfileAgentOptions } from './run-options.js'
+import type { AgentPicks, ProfileAgentOptions } from './session-options.js'
 import type { Profile } from './profiles.js'
 import type { Settings } from '@openagt/plugins'
 import { profileOptions } from './profile-options.js'
-import type { RunAgent } from '@openagt/agent-driver'
+import type { CodingAgent } from '@openagt/agent-driver'
 
 // What the person's profiles say of their coding agents, as this package and a scheduler read it.
 // The Default profile's is what every session starts with where it picks nothing (#3072).
@@ -19,7 +19,7 @@ export async function defaultsFor(settings: Pick<Settings, 'get'>, driver: strin
 }
 
 /** The account the Default profile starts sessions on, by the list it is on (`claude`, `codex`), of each of `agents` it picks one for. */
-export async function defaultFirst(settings: Pick<Settings, 'get'>, agents: readonly Pick<RunAgent, 'id' | 'accounts'>[]): Promise<Record<string, string>> {
+export async function defaultFirst(settings: Pick<Settings, 'get'>, agents: readonly Pick<CodingAgent, 'id' | 'accounts'>[]): Promise<Record<string, string>> {
   const picks = (await profileAgent(settings)).agents ?? {}
   return Object.fromEntries(
     agents.flatMap(({ id, accounts }) => {
@@ -30,7 +30,7 @@ export async function defaultFirst(settings: Pick<Settings, 'get'>, agents: read
 }
 
 /** The person's profiles after the account `name` of the coding agent `agent` was renamed `to`: the ones that name it still do. */
-export async function renameInProfiles(settings: Settings, agent: Pick<RunAgent, 'id' | 'accounts'>, name: string, to: string): Promise<void> {
+export async function renameInProfiles(settings: Settings, agent: Pick<CodingAgent, 'id' | 'accounts'>, name: string, to: string): Promise<void> {
   const list = agent.accounts?.list as 'claude' | 'codex' | undefined
   if (list === undefined) return
   const saved = await settings.get(PROFILES)

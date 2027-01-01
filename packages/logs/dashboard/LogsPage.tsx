@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
 import { ButtonLink, ClockedPersonMark, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, useIsMobile, useModuleHost, useSessionsAt } from '@openagt/ui/module'
-import { RunMark, runLineTone, runState, useCodingAgents, runWord, usePinnedRuns, type CodingAgent, runName } from '@openagt/sessions/parts'
+import { SessionMark, sessionLineTone, sessionState, useCodingAgents, sessionWord, usePinnedSessions, type CodingAgent, sessionName } from '@openagt/sessions/parts'
 import { useEndReached } from './log-shown.js'
-import { sortRuns } from './recents-sort.js'
+import { sortSessions } from './recents-sort.js'
 import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessionList, type ListedSession, type SessionPerson, type SessionRow } from './sessions.js'
 
 /** How many sessions the page draws at first; as many again as it has each time its end is reached, so a long list, or a rare state's, is there in a few reads. */
@@ -17,12 +17,12 @@ const chipOf = ({ state }: Standing): string => (state === 'unlanded' ? 'waiting
 
 /** A chip's word for a state: what waits on the person is "Waiting"; any other the state's own word. */
 function chipWord(state: string): string {
-  const word = state === 'waiting' ? 'waiting' : runWord(state)
+  const word = state === 'waiting' ? 'waiting' : sessionWord(state)
   return word[0]!.toUpperCase() + word.slice(1)
 }
 
-/** How a row stands: by the rule of every list of runs ({@link runState}), given what waits on the person for its run. */
-type Standing = ReturnType<typeof runState>
+/** How a row stands: by the rule of every list of runs ({@link sessionState}), given what waits on the person for its run. */
+type Standing = ReturnType<typeof sessionState>
 
 /** The runs in order, cut into the days of their last prompts, each day with what its runs cost together. */
 export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
@@ -96,13 +96,13 @@ export function LogsPage() {
   const [shown, setShown] = useState(PAGE)
   const { sessions, state, reach } = useSessionList('page', shown)
   const needs = useNeeds()
-  const rows: Row[] = sortRuns(sessions, 'prompted').map(session => {
+  const rows: Row[] = sortSessions(sessions, 'prompted').map(session => {
     const need = needs.get(sessionKey(session.projectId, session.agent.id))
-    return { ...session, need, standing: runState(session.agent, need) }
+    return { ...session, need, standing: sessionState(session.agent, need) }
   })
   const projectsOf = useProjectsOf()
   const personOf = useSessionPeople(sessions, 'logs:people')
-  const pins = usePinnedRuns()
+  const pins = usePinnedSessions()
 
   // Which status the list shows: every one, until a chip picks one, kept in the query (`?status=waiting`) as a list's view
   // is, not in the path, which names a page below this one: a reload or Back from a run shows the list the person left.
@@ -168,20 +168,20 @@ export function LogsPage() {
                     {rows.map(row => {
                       const { projectId, agent, standing, need } = row
                       const projects = projectsOf(row).map(project => project.label)
-                      const name = runName(agent) ?? agent.id
+                      const name = sessionName(agent) ?? agent.id
                       const { prs } = agent
                       const page = { href: host.agentHref(projectId, agent.id), open: () => host.openAgent(projectId, agent.id) }
                       return (
                         <PanelRow
                           key={sessionKey(projectId, agent.id)}
-                          state={<RunMark status={standing.state} />}
+                          state={<SessionMark status={standing.state} />}
                           // As every list names a run; a run with none of its names goes by its id. What it was asked under the pointer.
                           title={name}
                           titleHint={agent.intent?.trim() || undefined}
                           href={page.href}
                           onClick={page.open}
                           meta={[
-                            <span className={runLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
+                            <span className={sessionLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
                             // On a phone the time stands in the line, so the name has the row's width and the row keeps its two lines.
                             phone && <span title={formatDateTime(agent.promptedAt)}>{clock(agent.promptedAt)}</span>,
                             // What its work still needs before it leaves this computer.
@@ -209,7 +209,7 @@ export function LogsPage() {
                           ]}
                           columns={
                             <>
-                              {columns.who && <RunPerson agent={agent} person={personOf(row)} />}
+                              {columns.who && <SessionWho agent={agent} person={personOf(row)} />}
                               {columns.agent && <span className="w-36 truncate max-lg:sr-only">{agentSaid(agent, agents)}</span>}
                               {columns.prs > 0 && (
                                 <span className="flex shrink-0 justify-end gap-2 whitespace-nowrap max-md:sr-only" style={{ width: `${columns.prs * 3}rem` }}>
@@ -256,7 +256,7 @@ export function LogsPage() {
 }
 
 /** Whose run it is, with a small clock where an agent's account started it; the scheduler's clock for one it started on its own. A very old run names nobody: no mark, and the columns after it stay in line with the others. */
-function RunPerson({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
+function SessionWho({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
   if (agent.scheduled !== undefined)
     return (
       <span role="img" aria-label={`Scheduler · /${agent.scheduled}`} title={`Scheduler · /${agent.scheduled}`} className="flex shrink-0">

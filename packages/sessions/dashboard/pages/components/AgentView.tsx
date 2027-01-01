@@ -3,10 +3,10 @@ import { ImageFiles, IssueLinks, needState, useLoaded, useOptionsAt, useProjects
 import { ChatNote, ChatPane, useMountedModules, type StartPicks } from '@openagt/ui/module/sessions'
 import { isPrompt, NO_WINDOW, pendingChoices } from '../../../src/browser.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
-import type { ContextPick, RunOptions } from '../../../src/run-options.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
+import type { ContextPick, SessionOptions } from '../../../src/session-options.js'
 import type { AgentMeta } from '../../../src/rows/row.js'
-import { agentOf, cappedWindow, modelContextWindow, runState, useAgents, runPrs, OpenChanges } from '@openagt/sessions/parts'
+import { agentOf, cappedWindow, modelContextWindow, sessionState, useAgents, sessionPrs, OpenChanges } from '@openagt/sessions/parts'
 import { inFilesPane } from '../lib/file-edits.js'
 import { worksInFolder } from '@openagt/sessions/browser'
 import type { AgentCalls } from '@openagt/agent-driver/browser'
@@ -19,7 +19,7 @@ import { QueuedBar } from './QueuedBar.js'
 import { backgroundFinished, backgroundSince, backgroundWait, usageLimitNow } from '../lib/session-log.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
-import { CallRun, Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
+import { CallSession, Checkout, OpenChange, OpenFile, SessionCalls } from './ToolCalls.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
 import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
 import { usePaneOpeners } from '../lib/reveal.js'
@@ -78,7 +78,7 @@ export function AgentView({
   /** Which run this is (#749). */
   agentId: string
   /** The live channel's events for this agent — all there is while it runs. */
-  events: RunEvent[]
+  events: SessionEvent[]
   /** Those events are the end of the run's log (`src/log/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
   before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
   /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
@@ -172,7 +172,7 @@ export function AgentView({
   // Nor over lines that start after the log's first: the prompt is before them.
   const standsIn = standIn !== undefined && standIn !== '' && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(isPrompt)
   const startedAt = card?.startedAt
-  const chat = useMemo<RunEvent[]>(
+  const chat = useMemo<SessionEvent[]>(
     () => (standsIn ? [{ kind: 'driver', event: { type: 'start', prompt: standIn }, ...(startedAt !== undefined ? { at: startedAt } : {}) }, ...shown] : shown),
     [standsIn, standIn, startedAt, shown],
   )
@@ -241,13 +241,13 @@ export function AgentView({
   const idleSince = useMemo(() => (feedLive ? (backgroundSince(shown) ?? (backgroundWait(shown) !== undefined ? card?.backgroundSince : undefined)) : undefined), [feedLive, shown, card?.backgroundSince])
   const since = shownSending === undefined ? idleSince : undefined
   // What its work waits on the person for, as every list says it. A question is the chat's own to say, which knows of an answer first.
-  const need = useWaiting().all.items.find(item => item.scope === 'run' && item.run === agentId && item.projectId === projectId && needState(item) === 'unlanded')
+  const need = useWaiting().all.items.find(item => item.scope === 'session' && item.session === agentId && item.projectId === projectId && needState(item) === 'unlanded')
   // The rest by the one rule for how a run stands, so the bar never says other than its row.
-  const stands = standing !== undefined ? runState({ status: standing, saving: card?.saving, backgroundSince: since, prs: card && runPrs(card) }, need) : undefined
+  const stands = standing !== undefined ? sessionState({ status: standing, saving: card?.saving, backgroundSince: since, prs: card && sessionPrs(card) }, need) : undefined
   // What the modules' parts of the page are told: whether the run works, as its feed shows it (a
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
-  const run = useMemo(
+  const session = useMemo(
     () => {
       // The ones it opened before the one its record names now, each once and each a row of its own, oldest first.
       const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
@@ -271,7 +271,7 @@ export function AgentView({
   )
   const openChanges = useOpenChanges()
   // The session's options as the record keeps them, the launcher's until it is there; and what its next message goes with.
-  const options: RunOptions | undefined = card ? card.options : picks?.options
+  const options: SessionOptions | undefined = card ? card.options : picks?.options
   const [next, setNext] = useNextOptions(projectId, agentId)
   // A message box under the chat: until the run's record or its feed says whether it works there is none, nor for a run another computer started.
   const hasBox = !(live === null && !feedLive) && elsewhere === undefined
@@ -302,13 +302,13 @@ export function AgentView({
       finished={finished}
       subagents={subagents}
       onOpenSubagent={onOpenSubagent}
-      run={run}
+      session={session}
     />
     </OpenChanges.Provider>
   )
   const { column } = useActivityPlace()
   // The step that waits, at the box: its label under the box, its card on it (NextStep).
-  const step = useNextStep(run)
+  const step = useNextStep(session)
 
   return (
     <ChatPane
@@ -337,7 +337,7 @@ export function AgentView({
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
           {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
-          <LimitNotice {...run} />
+          <LimitNotice {...session} />
           {lost && <LostStreamNotice />}
         </>
       }
@@ -409,7 +409,7 @@ export function AgentView({
         // Keyed by the run, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
-        <RunChat projectId={projectId} agentId={agentId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
+        <SessionChat projectId={projectId} agentId={agentId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
         <AgentFeed
           key={agentId}
           events={chat}
@@ -441,7 +441,7 @@ export function AgentView({
           onOpenSubagent={onOpenSubagent}
           onOpenScreen={onOpenScreen}
         />
-        </RunChat>
+        </SessionChat>
       )}
     </ChatPane>
   )
@@ -451,7 +451,7 @@ export function AgentView({
  * What the rows of a run's chat are given of the run: where `#12` leads (`issueLinks`), what opens a file a step or an
  * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
  */
-function RunChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
+function SessionChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
   projectId: string
   agentId: string
   working: boolean
@@ -469,13 +469,13 @@ function RunChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFil
         <ImageFiles.Provider value={imageFiles}>
           <OpenChange.Provider value={onOpenChange}>
             <Checkout.Provider value={checkout}>
-              <RunCalls.Provider value={calls}>
-                <CallRun.Provider value={useMemo(() => ({ projectId, agentId, working }), [projectId, agentId, working])}>
+              <SessionCalls.Provider value={calls}>
+                <CallSession.Provider value={useMemo(() => ({ projectId, agentId, working }), [projectId, agentId, working])}>
                   <CallDetailsOf projectId={projectId} agentId={agentId}>
                     {children}
                   </CallDetailsOf>
-                </CallRun.Provider>
-              </RunCalls.Provider>
+                </CallSession.Provider>
+              </SessionCalls.Provider>
             </Checkout.Provider>
           </OpenChange.Provider>
         </ImageFiles.Provider>
@@ -498,6 +498,6 @@ function useIssueLinks(projectId: string): ((number: number) => string | undefin
 }
 
 /** The options with how much conversation the session holds set to `pick`. */
-function withContext(options: RunOptions, pick: ContextPick): RunOptions {
+function withContext(options: SessionOptions, pick: ContextPick): SessionOptions {
   return { ...options, 'agent-driver': { ...options['agent-driver'], context: pick } }
 }

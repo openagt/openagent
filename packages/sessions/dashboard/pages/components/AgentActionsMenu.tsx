@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@openagt/ui/module'
 import { sessionInfo } from '../../../src/in-dashboard/log/facts.js'
 import { RevealedTitle, useSessionMenu } from '@openagt/sessions/parts'
@@ -24,7 +24,7 @@ export function AgentActionsMenu({
 }: {
   projectId: string
   agentId: string
-  events: RunEvent[]
+  events: SessionEvent[]
   /** The run works, as its page knows it: before its feed shows the leg a message continued it with, too. */
   live?: boolean
   /** The session's name: what the session's menu reads. Not known yet, a grey bar holds its place. */

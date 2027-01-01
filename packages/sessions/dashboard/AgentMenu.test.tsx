@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { AgentDriverOptions, ProfileAgentOptions, RunOptions } from '../src/run-options.js'
+import type { AgentDriverOptions, ProfileAgentOptions, SessionOptions } from '../src/session-options.js'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { SetupRows, type UiComposerControlProps, type UiComposerIn } from '@openagt/sessions/parts'
@@ -63,8 +63,8 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; /** What the session's profile has, Default's in a profile's editor. */ defaults?: RunOptions | undefined; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
-  const [options, setOptions] = useState<RunOptions>(start)
+function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: SessionOptions; /** What the session's profile has, Default's in a profile's editor. */ defaults?: SessionOptions | undefined; seen?: (options: SessionOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
+  const [options, setOptions] = useState<SessionOptions>(start)
   const control = (
     <AgentControl
       in={box}
@@ -86,10 +86,10 @@ function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccou
 }
 
 /** A profile's options of the coding agents, as the box hands them to its controls. */
-const profile = (slice: ProfileAgentOptions): RunOptions => ({ 'agent-driver': slice })
+const profile = (slice: ProfileAgentOptions): SessionOptions => ({ 'agent-driver': slice })
 
 /** A profile whose sessions start on one coding agent, at a model and an effort. */
-const on = ({ driver, model, effort, context }: { driver: string } & Pick<AgentDriverOptions, 'model' | 'effort' | 'context'>): RunOptions =>
+const on = ({ driver, model, effort, context }: { driver: string } & Pick<AgentDriverOptions, 'model' | 'effort' | 'context'>): SessionOptions =>
   profile({ driver, ...(context !== undefined ? { context } : {}), agents: { [driver]: { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) } } })
 
 /** The control while what its session's profile has is still being read. */
@@ -557,7 +557,7 @@ describe('the control under the message box', () => {
     const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + hour }, { name: 'Rom', own: false, limitedUntil: Date.now() + 5 * hour, refused: 'Your plan has ended' }] } })
     const seen = vi.fn()
     const say = vi.fn()
-    const start: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
+    const start: SessionOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
     renderWithHost(<Box box="session" codingAccount="This computer" seen={seen} say={say} start={start} />, host)
     await waitFor(() => expect(pickedIn('Account')).toBe('Ada, 78% left'))
     expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada, 78% left', 'Dani, limited', 'Rom, refused'])

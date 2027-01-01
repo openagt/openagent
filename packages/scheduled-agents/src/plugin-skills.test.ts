@@ -8,10 +8,10 @@ import { pathToFileURL } from 'node:url'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createPlugins, defineModule } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
-import type { RunSkill, SkillsPlugin } from '@openagt/skills/plugin'
+import type { SessionSkill, SkillsPlugin } from '@openagt/skills/plugin'
 import { pluginSkills } from './plugin-skills.js'
 
-const plugin = (name: string, runSkills: () => RunSkill[]) => ({ module: defineModule<SkillsPlugin>({ name, skills: { runSkills } }) })
+const plugin = (name: string, sessionSkills: () => SessionSkill[]) => ({ module: defineModule<SkillsPlugin>({ name, skills: { sessionSkills } }) })
 
 test("the plugins' skills are read as a run's process reads them: none without a plugin, and what could not be read is said", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-skills-'))

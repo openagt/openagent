@@ -20,7 +20,7 @@ export interface ActiveAgent {
   codingAccount?: string
   /** What the user asked to build (the agent's `scope` event). */
   intent?: string
-  /** The run's short name, the branch it works on and when it started: what every list names a run by (`runName`). */
+  /** The run's short name, the branch it works on and when it started: what every list names a run by (`sessionName`). */
   title?: string
   /** Whether that name is being asked for ({@link AgentMeta.naming}). */
   naming?: true

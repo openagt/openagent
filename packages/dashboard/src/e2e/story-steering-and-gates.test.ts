@@ -27,7 +27,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     await world.waitAgent(project, agentId, 'waiting')
     assert.notEqual(await world.folder(project, agentId), null, 'a waiting run keeps its checkout')
     const waiting = await waitFor(
-      async () => (await rpc.onWaiting()).items.find(item => item.words === 'Needs answer' && item.run === agentId),
+      async () => (await rpc.onWaiting()).items.find(item => item.words === 'Needs answer' && item.session === agentId),
       'Waiting on human to list the waiting run',
     )
     assert.equal(waiting.projectId, project.id)
@@ -53,7 +53,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('The user chose: Right')), 'the resumed turn carried the answer')
 
     // Answered means gone from "Waiting on human", and the question no longer open to a second answer.
-    assert.equal((await rpc.onWaiting()).items.some(item => item.words === 'Needs answer' && item.run === agentId), false)
+    assert.equal((await rpc.onWaiting()).items.some(item => item.words === 'Needs answer' && item.session === agentId), false)
     assert.deepEqual(await answer(right.id), { ok: false, error: 'This question is no longer open.' })
   } finally {
     await world.close()
@@ -120,12 +120,12 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
 
     // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.
     await rpc.pinSession(agentId, true)
-    assert.deepEqual((await rpc.onPreferences()).pinnedRuns, [agentId])
+    assert.deepEqual((await rpc.onPreferences()).pinnedSessions, [agentId])
     const deleted = await world.sessions(project.id, 'remove', { agentId })
     assert.equal(deleted.ok, true, `delete failed: ${'error' in deleted ? deleted.error : ''}`)
     assert.equal((await world.agents(project)).some(r => r.id === agentId), false)
     await rpc.unpinDeleted(agentId)
-    assert.equal((await rpc.onPreferences()).pinnedRuns, undefined)
+    assert.equal((await rpc.onPreferences()).pinnedSessions, undefined)
   } finally {
     await world.close()
   }

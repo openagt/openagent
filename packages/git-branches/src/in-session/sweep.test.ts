@@ -5,7 +5,7 @@ import { withCheckouts } from './support.js'
 import { test } from 'node:test'
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { findRun, type RunCard, restartedPrompt, hideLiveDir, liveDir, readLiveCard, markerCard, writeMarker, acquireRunLock, runStderrPath, waitingPath, PAUSED_DETAIL, EMPTY_KEPT_MS, sweep, git, readUntimedDiary, removeRepo, testRepo } from '@openagt/sessions/testing/run'
+import { findSession, type SessionCard, restartedPrompt, hideLiveDir, liveDir, readLiveCard, markerCard, writeMarker, acquireSessionLock, sessionStderrPath, waitingPath, PAUSED_DETAIL, EMPTY_KEPT_MS, sweep, git, readUntimedDiary, removeRepo, testRepo } from '@openagt/sessions/testing/session'
 import { appendInbox, logCardFile, logDiaryFile, takeInbox } from '@openagt/agent-driver'
 import { createCheckout } from '../checkout.js'
 
@@ -14,7 +14,7 @@ import { createCheckout } from '../checkout.js'
 
 /** A run's lock as its process leaves it while it lives. */
 function hold(repo: string, id: string, pid: number): Promise<void> {
-  return acquireRunLock(repo, id, { pid, isAlive: () => true })
+  return acquireSessionLock(repo, id, { pid, isAlive: () => true })
 }
 
 const NOW = new Date('2026-09-16T14:30:00.000Z')
@@ -23,11 +23,11 @@ const NOW = new Date('2026-09-16T14:30:00.000Z')
 const KEPT_OUT = new Date(NOW.getTime() + EMPTY_KEPT_MS)
 
 /** A checkout with a live card and diary, as a run's session leaves them while it works. */
-async function liveRun(repo: string, id: string, host: string, pid: number, status: RunCard['status'] = 'running', base?: string): Promise<RunCard> {
+async function liveSession(repo: string, id: string, host: string, pid: number, status: SessionCard['status'] = 'running', base?: string): Promise<SessionCard> {
   const checkout = await createCheckout(repo, { agentId: id, ...(base !== undefined ? { base } : {}) })
   const started = base !== undefined ? { base, baseCommit: (await git(['rev-parse', 'HEAD'], checkout.path)).trim() } : {}
   const mark = { host, pid, ...started }
-  const card: RunCard = { id, startedAt: '2026-09-16T14:01:00.000Z', status, intent: '/work-queue', driver: 'fake', model: 'opus', branch: checkout.branch, caller: { runner: mark, pid, host, kind: 'prompt' } }
+  const card: SessionCard = { id, startedAt: '2026-09-16T14:01:00.000Z', status, intent: '/work-queue', driver: 'fake', model: 'opus', branch: checkout.branch, caller: { runner: mark, pid, host, kind: 'prompt' } }
   if (status !== 'running') card.endedAt = '2026-09-16T14:20:00.000Z'
   const dir = liveDir(checkout.path)
   await mkdir(dir, { recursive: true })
@@ -47,16 +47,16 @@ async function liveRun(repo: string, id: string, host: string, pid: number, stat
 test('a running checkout under a dead pid on this computer is ended, recorded failed with what it said, and kept for its next message, then reclaimed', async () => {
   const repo = await testRepo()
   try {
-    await liveRun(repo, 'dead', 'this-box', 999_999)
-    await liveRun(repo, 'alive', 'this-box', 1)
+    await liveSession(repo, 'dead', 'this-box', 999_999)
+    await liveSession(repo, 'alive', 'this-box', 1)
     await hold(repo, 'alive', 1)
-    await liveRun(repo, 'elsewhere', 'other-box', 999_999)
+    await liveSession(repo, 'elsewhere', 'other-box', 999_999)
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result.recorded, [{ id: 'dead', status: 'failed' }])
     assert.deepEqual(result.kept, [{ id: 'dead', reason: 'next-message' }], 'it committed nothing: a message goes on in its checkout')
     assert.deepEqual((await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => new Date(KEPT_OUT.getTime() + 60_000) })).reclaimed, ['dead'])
     assert.equal(await stat(worktreePath(repo, 'dead')).then(() => true, () => false), false)
-    const card = await findRun(repo, 'dead')
+    const card = await findSession(repo, 'dead')
     assert.equal(card?.status, 'failed')
     assert.equal(card?.endedAt, NOW.toISOString())
     const diary = await readUntimedDiary(repo, 'dead')
@@ -64,7 +64,7 @@ test('a running checkout under a dead pid on this computer is ended, recorded fa
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'failed', detail: "the session's process ended unexpectedly" })
     assert.equal((await readLiveCard(worktreePath(repo, 'alive'), 'alive'))?.status, 'running')
     assert.equal((await readLiveCard(worktreePath(repo, 'elsewhere'), 'elsewhere'))?.status, 'running')
-    assert.equal((await findRun(repo, 'elsewhere'))?.status, 'running')
+    assert.equal((await findSession(repo, 'elsewhere'))?.status, 'running')
   } finally {
     await removeRepo(repo)
   }
@@ -77,7 +77,7 @@ test('a run at work when the computer went down goes on by itself once it is up,
   const repo = await testRepo()
   try {
     const booted = new Date('2026-09-16T14:20:00.000Z')
-    for (const id of ['down', 'after']) await liveRun(repo, id, 'this-box', 999_999)
+    for (const id of ['down', 'after']) await liveSession(repo, id, 'this-box', 999_999)
     // The run that died on its own began its leg after the boot.
     const card = join(liveDir(worktreePath(repo, 'after')), logCardFile('after'))
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), turnStartedAt: '2026-09-16T14:25:00.000Z' }))
@@ -94,7 +94,7 @@ test('a run at work when the computer went down goes on by itself once it is up,
     const asked: unknown[] = []
     // Sent since its process died: its record said it worked, so nothing took it.
     await appendInbox(waitingPath(repo, 'after'), { kind: 'message', text: 'go on' })
-    const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
+    const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, session: { id: string; inbox?: true }) => (asked.push([dir, session]), { id: session.id }) }
     const result = await sweep(repo, deps)
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
     assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: "the session's process ended unexpectedly" })
@@ -113,16 +113,16 @@ test('a run at work when the computer went down goes on by itself once it is up,
 test('a run that ended but whose process died before the record: recorded as it ended, reclaimed once it had no message for a while; a waiting run is recorded and kept', async () => {
   const repo = await testRepo()
   try {
-    await liveRun(repo, 'ended', 'this-box', 999_999, 'done')
-    await liveRun(repo, 'asked', 'this-box', 999_999, 'waiting')
+    await liveSession(repo, 'ended', 'this-box', 999_999, 'done')
+    await liveSession(repo, 'asked', 'this-box', 999_999, 'waiting')
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'asked', status: 'waiting' }, { id: 'ended', status: 'done' }])
-    assert.equal((await findRun(repo, 'ended'))?.status, 'done')
+    assert.equal((await findSession(repo, 'ended'))?.status, 'done')
     assert.deepEqual(result.reclaimed, ['ended'])
-    assert.equal((await findRun(repo, 'ended'))?.branch, undefined, 'its branch held nothing and went with the checkout: the record names none')
-    assert.equal((await findRun(repo, 'asked'))?.branch, 'agent-asked', 'a kept checkout keeps its branch on the record')
+    assert.equal((await findSession(repo, 'ended'))?.branch, undefined, 'its branch held nothing and went with the checkout: the record names none')
+    assert.equal((await findSession(repo, 'asked'))?.branch, 'agent-asked', 'a kept checkout keeps its branch on the record')
     assert.deepEqual(result.kept, [{ id: 'asked', reason: 'waiting' }])
-    assert.equal((await findRun(repo, 'asked'))?.status, 'waiting')
+    assert.equal((await findSession(repo, 'asked'))?.status, 'waiting')
     assert.equal(await stat(worktreePath(repo, 'asked')).then(() => true, () => false), true, 'the answer resumes the run there')
     // The next tick finds the waiting run as it left it: kept, and its record, which says so already, is not written again.
     const again = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
@@ -142,10 +142,10 @@ test("a run started from another run's branch that committed nothing: its branch
     await git(['commit', '-q', '-m', 'Plan'], repo)
     await git(['push', '-q', 'origin', 'agent-plan'], repo)
     await git(['checkout', '-q', 'main'], repo)
-    await liveRun(repo, 'sub', 'this-box', 999_999, 'done', 'agent-plan')
+    await liveSession(repo, 'sub', 'this-box', 999_999, 'done', 'agent-plan')
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(result.reclaimed, ['sub'])
-    assert.equal((await findRun(repo, 'sub'))?.branch, undefined, 'the record names no branch')
+    assert.equal((await findSession(repo, 'sub'))?.branch, undefined, 'the record names no branch')
     assert.equal((await git(['ls-remote', '--heads', 'origin', 'agent-sub'], repo)).trim(), '', 'and nothing was pushed')
   } finally {
     await removeRepo(repo)
@@ -158,13 +158,13 @@ test('a marker of this computer with no checkout behind it: failed with the stde
     const mark = { host: 'this-box', pid: 999_999 }
     await writeMarker(repo, markerCard({ id: 'crashed', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
-    await writeFile(runStderrPath(repo, 'crashed'), 'node: cannot find module agent-driver\n')
+    await writeFile(sessionStderrPath(repo, 'crashed'), 'node: cannot find module agent-driver\n')
     await writeMarker(repo, markerCard({ id: 'vanished', startedAt: '2026-09-16T14:02:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await writeMarker(repo, markerCard({ id: 'theirs', startedAt: '2026-09-16T14:03:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark: { ...mark, host: 'other-box' } }))
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW })
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'crashed', status: 'failed' }, { id: 'vanished', status: 'stopped' }])
     assert.match((await readUntimedDiary(repo, 'crashed'))[0]!['detail'] as string, /cannot find module agent-driver/)
-    assert.equal((await findRun(repo, 'theirs'))?.status, 'running', "another computer's marker is that computer's")
+    assert.equal((await findSession(repo, 'theirs'))?.status, 'running', "another computer's marker is that computer's")
   } finally {
     await removeRepo(repo)
   }
@@ -179,7 +179,7 @@ test('a marker whose lock a live process holds and whose checkout is not there y
     await hold(repo, 'booting', 1)
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result.recorded, [])
-    assert.equal((await findRun(repo, 'booting'))?.status, 'running')
+    assert.equal((await findSession(repo, 'booting'))?.status, 'running')
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), '')
   } finally {
     await removeRepo(repo)
@@ -190,13 +190,13 @@ test('a run being resumed holds its lock: its kept checkout still saying waiting
   const repo = await testRepo()
   try {
     // The resume has written the record running and holds the lock; its session has not reopened the live card yet.
-    await liveRun(repo, 'resuming', 'this-box', 999_999, 'waiting')
+    await liveSession(repo, 'resuming', 'this-box', 999_999, 'waiting')
     await hold(repo, 'resuming', 1)
     const mark = { host: 'this-box', pid: 1 }
     await writeMarker(repo, markerCard({ id: 'resuming', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result, { recorded: [], reclaimed: [], kept: [] })
-    assert.equal((await findRun(repo, 'resuming'))?.status, 'running')
+    assert.equal((await findSession(repo, 'resuming'))?.status, 'running')
   } finally {
     await removeRepo(repo)
   }
@@ -206,7 +206,7 @@ test('a run being resumed holds its lock: its kept checkout still saying waiting
 test('an ended run that committed nothing keeps its checkout, with the files git ignores, for its next message: until it has had none for a week', async () => {
   const repo = await testRepo()
   try {
-    await liveRun(repo, 'quiet', 'this-box', 999_999, 'done')
+    await liveSession(repo, 'quiet', 'this-box', 999_999, 'done')
     const checkout = worktreePath(repo, 'quiet')
     // What it installed, which git ignores.
     await mkdir(join(checkout, 'node_modules'))
@@ -217,11 +217,11 @@ test('an ended run that committed nothing keeps its checkout, with the files git
     const lately = await sweep(repo, { ...deps, now: () => new Date(ended + EMPTY_KEPT_MS - 60_000) })
     assert.deepEqual(lately.kept, [{ id: 'quiet', reason: 'next-message' }])
     assert.equal((await stat(join(checkout, 'node_modules', 'dep.js'))).isFile(), true)
-    assert.equal((await findRun(repo, 'quiet'))?.branch, 'agent-quiet', 'its branch stays on the record')
+    assert.equal((await findSession(repo, 'quiet'))?.branch, 'agent-quiet', 'its branch stays on the record')
     const after = await sweep(repo, { ...deps, now: () => new Date(ended + EMPTY_KEPT_MS) })
     assert.deepEqual(after.reclaimed, ['quiet'])
     assert.equal(await stat(checkout).then(() => true, () => false), false)
-    assert.equal((await findRun(repo, 'quiet'))?.branch, undefined, 'and its empty branch went with it')
+    assert.equal((await findSession(repo, 'quiet'))?.branch, undefined, 'and its empty branch went with it')
   } finally {
     await removeRepo(repo)
   }
@@ -230,7 +230,7 @@ test('an ended run that committed nothing keeps its checkout, with the files git
 test('an ended run whose branch holds work not merged keeps its checkout, until its pull request merged at that commit (#2416)', async () => {
   const repo = await testRepo()
   try {
-    const card = await liveRun(repo, 'worked', 'this-box', 999_999, 'done')
+    const card = await liveSession(repo, 'worked', 'this-box', 999_999, 'done')
     const checkout = worktreePath(repo, 'worked')
     await writeFile(join(checkout, 'work.txt'), 'work\n')
     await git(['add', 'work.txt'], checkout)

@@ -24,13 +24,13 @@ export const INERT_HOST_SERVICES: HostServices = {
   backToPage() {},
   openSettings() {},
   settingsHref: settingsPath,
-  async startRun() {
+  async startSession() {
     return { ok: false, error: 'no dashboard to start a run from' }
   },
-  async stopRun() {
+  async stopSession() {
     return { ok: false, error: 'no dashboard to stop a run from' }
   },
-  configureRun() {},
+  configureSession() {},
   openPane() {},
 }
 

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import type { GitAccess, GitPlugin, RunAccount } from '@openagt/git/plugin'
+import type { GitAccess, GitPlugin, SessionAccount } from '@openagt/git/plugin'
 import { callerNow } from '@openagt/team'
 import { remoteHostOf, nodeGitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
@@ -7,10 +7,10 @@ import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { mergeLookup, onPrMoved } from './pulls.js'
 import { ownedRequests } from './session-requests.js'
-import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
+import { HOST, accountLogins, accountsRoot, readFacts, sessionEnv } from './accounts.js'
 import { teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
-import { isOnGithub, pushTargetAs, type GithubRunDeps } from './in-run.js'
+import { isOnGithub, pushTargetAs, type GithubSessionDeps } from './session-steps.js'
 import { inDashboard, type DashboardDeps } from './in-dashboard.js'
 import { inSession } from './in-session.js'
 import type { UiPlugin } from '@openagt/ui/plugin'
@@ -30,11 +30,11 @@ import { accountNamed, tokenOf } from './working-account.js'
  */
 
 /** What the module works with; the real one when absent. */
-export interface GithubDeps extends GithubRunDeps, DashboardDeps {
+export interface GithubDeps extends GithubSessionDeps, DashboardDeps {
   /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
   reach?: () => Promise<GitAccess | undefined>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
-  runAs?: (dir: string, login: string | undefined) => Promise<RunAccount | { ok: false; error: string }>
+  runAs?: (dir: string, login: string | undefined) => Promise<SessionAccount | { ok: false; error: string }>
   /** The GitHub accounts behind these commit emails of the repository at `dir`. */
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
 }
@@ -49,7 +49,7 @@ const githubPeople = keptPeople(async (dir, emails) => {
 export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugin & SessionPlugin & SkillsPlugin & UiPlugin {
   const onGithub = deps.onGithub ?? isOnGithub
   const forkFor = deps.pushTarget ?? pushTargetAs
-  const reach = deps.reach ?? runsAccountAccess
+  const reach = deps.reach ?? sessionsAccountAccess
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
   return defineModule<GitPlugin & SessionPlugin & SkillsPlugin & UiPlugin>({
@@ -75,7 +75,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
     ui: inDashboard(deps),
     skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
-      runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
+      sessionSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
     },
   })
 }
@@ -83,7 +83,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
 export default githubModule()
 
 /** What `github env` gives a run in `dir` to work as `login`, else as the account runs use: in this process, as an agent would run it. */
-async function accountEnv(dir: string, login: string | undefined): Promise<RunAccount | { ok: false; error: string }> {
+async function accountEnv(dir: string, login: string | undefined): Promise<SessionAccount | { ok: false; error: string }> {
   const said = await cliAnswer(['env', ...(login !== undefined ? ['--user', login] : [])], dir)
   if (!said.ok) return said
   const { env, login: named } = (said.output ?? {}) as { env?: Record<string, string>; login?: string }
@@ -95,7 +95,7 @@ async function accountEnv(dir: string, login: string | undefined): Promise<RunAc
  * person's own login; no commit is made with it, so no name on commits. None when OpenAgent has no
  * account there, or its token cannot be read: the work is then refused by git, not done as someone else.
  */
-async function runsAccountAccess(): Promise<GitAccess | undefined> {
+async function sessionsAccountAccess(): Promise<GitAccess | undefined> {
   const gh = nodeGhRunner()
   const home = homedir()
   // On a computer shared by a team, git reaches GitHub as an account of the person's, or a shared one; with none, as nobody: public repositories only.
@@ -104,7 +104,7 @@ async function runsAccountAccess(): Promise<GitAccess | undefined> {
   if (caller && login === undefined) return undefined
   try {
     const account = await accountNamed(login, home, gh, process.env)
-    return { env: runEnv(await tokenOf(account.login, account.dir, home, gh), account.dir, readFacts(account.dir), process.env) }
+    return { env: sessionEnv(await tokenOf(account.login, account.dir, home, gh), account.dir, readFacts(account.dir), process.env) }
   } catch {
     return undefined
   }

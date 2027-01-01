@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import type { GitPlugin } from '@openagt/git/plugin'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import { readAgentFileContent, readAgentTree, resolveAgentFiles } from './tree.js'
 
 const SETTINGS = memorySettings()
@@ -20,9 +20,9 @@ let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** What a test says of a run: its summary, with what its record keeps of its branch beside it, on this computer unless it names another. */
-type Said = Partial<Omit<RunSummary, 'pr'>> & { pr?: { number: number }; baseCommit?: string; landed?: string }
-const run = ({ pr, baseCommit, landed, ...said }: Said): RunSummary =>
-  runSummary({
+type Said = Partial<Omit<SessionSummary, 'pr'>> & { pr?: { number: number }; baseCommit?: string; landed?: string }
+const session = ({ pr, baseCommit, landed, ...said }: Said): SessionSummary =>
+  sessionSummary({
     ...said,
     // A record keeps its request's address beside its number.
     ...(pr ? { pr: { ...pr, url: `https://github.com/o/r/pull/${pr.number}` } } : {}),
@@ -31,14 +31,14 @@ const run = ({ pr, baseCommit, landed, ...said }: Said): RunSummary =>
 
 /** The host for a run that has a checkout at `path`. */
 const inCheckout = (path: string): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run({ checkout: path })] }) })
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ checkout: path })] }) })
 
 /** A pull request on a run's branch, as the git host answers it. */
 type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
 /** The host for a run with no checkout, the given record, and the given pull requests on its branch. */
 function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
-  return rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [run(agent)] }, { git: { accounts: {
+  return rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [session(agent)] }, { git: { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
         if (prs.pending && prs.value === undefined) return { pending: true }
         const pr = prs.value?.find(pr => pr.number === number)
@@ -48,7 +48,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
 }
 
 /** Where the run with no checkout that `host` describes has its files. */
-const resolve = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-computer')
+const resolve = (host: RpcHost) => resolveAgentFiles(host, 'session-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
 function commit(cwd: string, message: string, write: Record<string, string>, remove: string[] = []): string {
@@ -76,7 +76,7 @@ test('a live checkout lists every file that is there on disk, committed or not, 
   await writeFile(join(path, 'e.txt'), 'new\n')
   await unlink(join(path, 'src/d.txt'))
 
-  const at = await resolveAgentFiles(inCheckout(path), 'run-live')
+  const at = await resolveAgentFiles(inCheckout(path), 'session-live')
   assert.deepEqual(at, { source: 'checkout', path })
   assert.deepEqual(await readAgentTree(root, at), { source: 'checkout', files: ['a.txt', 'b.txt', 'e.txt'] })
   assert.equal((await readAgentFileContent(root, at, 'a.txt'))?.text, 'a2', 'the checkout’s copy, not the project’s')
@@ -198,7 +198,7 @@ test('a run starting here, in a project with a remote, reads origin’s default 
   git(project, 'checkout', '-q', '-b', 'my-feature')
   commit(project, 'unpushed', { 'secret.txt': 's\n' })
   const host: RpcHost = rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [] }) })
-  assert.deepEqual(await resolveAgentFiles(host, 'run-x', undefined, 'this-computer'), { source: 'starting', ref: shared })
+  assert.deepEqual(await resolveAgentFiles(host, 'session-x', undefined, 'this-computer'), { source: 'starting', ref: shared })
 })
 
 test('a run starting here whose record names the branch it starts from reads that branch, commits that are not pushed included; a branch that is not here is pending', async () => {
@@ -213,8 +213,8 @@ test('a run starting here whose record names the branch it starts from reads tha
   git(project, 'checkout', '-q', '-b', 'my-feature')
   const unpushed = commit(project, 'unpushed', { 'mine.txt': 'm\n' })
   const recorded = (record: Said): RpcHost =>
-  rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [run(record)] }) })
-  const from = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-computer')
+  rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [session(record)] }) })
+  const from = (host: RpcHost) => resolveAgentFiles(host, 'session-x', undefined, 'this-computer')
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer', base: 'my-feature' })), { source: 'starting', ref: unpushed })
   assert.deepEqual((await readAgentTree(project, { source: 'starting', ref: unpushed })), { source: 'starting', files: ['a.txt', 'mine.txt'] })
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer' })), { source: 'starting', ref: shared }, 'no branch named: origin’s default branch, as before')
@@ -225,7 +225,7 @@ test('a run starting here whose record names the branch it starts from reads tha
 test('a checkout reclaimed since it was listed is no source: its branch is read, else pending, never an empty tree or a start', async () => {
   const gone = join(dir, 'reclaimed-checkout')
   const withGone = (record: Said): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run({ checkout: gone, ...record })] }) })
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ checkout: gone, ...record })] }) })
   assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-computer' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
   commit(root, 'on main after', { 'after.txt': 'x\n' })

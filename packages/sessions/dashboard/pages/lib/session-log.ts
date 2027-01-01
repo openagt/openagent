@@ -1,4 +1,4 @@
-import type { ChoiceRequest, RunEvent } from '../../../src/log/run-event.js'
+import type { ChoiceRequest, SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { answeredQuestion, splitParts, type BackgroundTask, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
 import { byField, isPrompt, pendingChoices, type By } from '../../../src/browser.js'
@@ -16,7 +16,7 @@ import { isStopAct, sentBy } from './who-acted.js'
 
 // The conversation text — the user's prompt and the agent's reply. Both are rendered as Markdown:
 // the agent writes in Markdown, and a prompt may too.
-export function messageText(e: RunEvent): string | null {
+export function messageText(e: SessionEvent): string | null {
   if (e.kind !== 'driver') return null
   // The prompt OpenAgent resumes a run with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
   if (e.event.type === 'start') return isOpenAgentsPrompt(e.event.prompt) ? null : e.event.prompt
@@ -25,18 +25,18 @@ export function messageText(e: RunEvent): string | null {
 }
 
 /** Grouping key for a run of same-kind rows: the user's prompt stands apart from the agent's work. */
-export function rowGroup(e: RunEvent): string {
+export function rowGroup(e: SessionEvent): string {
   if (e.kind === 'driver') return e.event.type === 'start' || e.event.type === 'steered' ? 'you' : 'agent'
   return e.kind
 }
 
 /** The images and files a message of the person's went with, by their names: a prompt's, or one's the agent read as it worked. */
-export function attachmentsSent(e: RunEvent): string[] | undefined {
+export function attachmentsSent(e: SessionEvent): string[] | undefined {
   return e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined
 }
 
 /** A message the person sent while the agent worked, as it landed between two of its steps: theirs, in the turn. */
-export function steeredText(e: RunEvent): string | undefined {
+export function steeredText(e: SessionEvent): string | undefined {
   return e.kind === 'driver' && e.event.type === 'steered' ? e.event.text : undefined
 }
 
@@ -46,7 +46,7 @@ export function steeredText(e: RunEvent): string | undefined {
  * the user asked for that, and neither is a run *waiting* on the question it ended on (#1774): both
  * stay neutral rather than being coloured like a fault.
  */
-export function isFailure(e: RunEvent): boolean {
+export function isFailure(e: SessionEvent): boolean {
   if (e.kind === 'driver') return e.event.type === 'error'
   // An error the agent reported itself (#1500) is a failure like any other: the log already has
   // one red lane, and a second vocabulary for the same thing would only make both quieter.
@@ -61,7 +61,7 @@ export function isFailure(e: RunEvent): boolean {
  * already, where its own line will stand: first in a run with no prompt yet, else last. `cut`: the
  * events are not the log from its first line (`EventList`'s `before`).
  */
-export function inTurns(events: RunEvent[], sent: RunEvent | undefined, cut = false): RunEvent[] {
+export function inTurns(events: SessionEvent[], sent: SessionEvent | undefined, cut = false): SessionEvent[] {
   // Lines that start after the log's first are no run's opening: what stands before their first prompt is the end of the turn before it.
   const at = cut ? 0 : events.findIndex(isPrompt)
   if (at < 0) return sent === undefined ? events : [sent, ...events]
@@ -70,11 +70,11 @@ export function inTurns(events: RunEvent[], sent: RunEvent | undefined, cut = fa
 }
 
 /** The one gate every question of a run's diary is to the chat. */
-const RUN_GATE = 'question'
+const SESSION_GATE = 'question'
 
 /** The gate a question is to the chat: its own id, or, for a question of the run's diary (whose id is its line's time), the run's one gate. */
 export function chatGate(choice: { id: string; at?: string | undefined }): string {
-  return choice.id === choice.at ? RUN_GATE : choice.id
+  return choice.id === choice.at ? SESSION_GATE : choice.id
 }
 
 /** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
@@ -92,15 +92,15 @@ export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string
  * a control nobody reads must not look answerable. Earlier firings' "✓ chose" lines stay put:
  * they are the only record of a superseded decision.
  */
-export function foldChoiceRows(events: RunEvent[]): {
-  rows: Map<RunEvent, ChoiceRow>
-  hidden: Set<RunEvent>
-  asked: Map<RunEvent, ChoiceRequest>
+export function foldChoiceRows(events: SessionEvent[]): {
+  rows: Map<SessionEvent, ChoiceRow>
+  hidden: Set<SessionEvent>
+  asked: Map<SessionEvent, ChoiceRequest>
 } {
-  const rows = new Map<RunEvent, ChoiceRow>()
-  const hidden = new Set<RunEvent>()
-  const lastFiring = new Map<string, { e: RunEvent; at: number }>()
-  const lastResolved = new Map<string, { e: Extract<RunEvent, { kind: 'choice-resolved' }>; at: number }>()
+  const rows = new Map<SessionEvent, ChoiceRow>()
+  const hidden = new Set<SessionEvent>()
+  const lastFiring = new Map<string, { e: SessionEvent; at: number }>()
+  const lastResolved = new Map<string, { e: Extract<SessionEvent, { kind: 'choice-resolved' }>; at: number }>()
   events.forEach((e, at) => {
     if (e.kind === 'choice') lastFiring.set(chatGate(e), { e, at })
     else if (e.kind === 'choice-resolved') lastResolved.set(e.id, { e, at })
@@ -108,7 +108,7 @@ export function foldChoiceRows(events: RunEvent[]): {
   // A question answered in its card: every firing of it, not only the last. A run's questions are
   // one gate here, so an earlier question is an earlier firing.
   const answered = new Set(events.flatMap(e => (isPrompt(e) ? [answeredQuestion(e.event.prompt)?.question] : [])))
-  const asked = new Map<RunEvent, ChoiceRequest>()
+  const asked = new Map<SessionEvent, ChoiceRequest>()
   const askedLast = new Map<string, ChoiceRequest>()
   for (const e of events) {
     if (e.kind === 'choice') {
@@ -146,7 +146,7 @@ export function foldChoiceRows(events: RunEvent[]): {
  * once the agent's process is done, about a second later; till then its block is left out as it is
  * once the question came. A turn that ended without one shows its block as written: nothing came of it.
  */
-export function replyBeforeEnd(events: readonly RunEvent[]): RunEvent | undefined {
+export function replyBeforeEnd(events: readonly SessionEvent[]): SessionEvent | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (e.kind === 'choice' || e.kind === 'end' || isPrompt(e)) return undefined
@@ -166,7 +166,7 @@ export function replyBeforeEnd(events: readonly RunEvent[]): RunEvent | undefine
  * the turn above it did not finish, and nothing else in the chat says so. A failed end is a row
  * where it happened: it says why the agent is not going on, and why the next prompt was needed.
  */
-export function quietEnds(events: readonly RunEvent[]): Set<RunEvent> {
+export function quietEnds(events: readonly SessionEvent[]): Set<SessionEvent> {
   return new Set(events.filter(e => e.kind === 'end' && (e.ok || e.waiting)))
 }
 
@@ -174,9 +174,9 @@ export function quietEnds(events: readonly RunEvent[]): Set<RunEvent> {
  * The replies a question follows: the agent's last message before each question it stopped on.
  * It is what the question is about (a plan to approve), so it is shown whole, not folded.
  */
-export function askedReplies(events: readonly RunEvent[]): Set<RunEvent> {
-  const asked = new Set<RunEvent>()
-  let reply: RunEvent | undefined
+export function askedReplies(events: readonly SessionEvent[]): Set<SessionEvent> {
+  const asked = new Set<SessionEvent>()
+  let reply: SessionEvent | undefined
   for (const e of events) {
     if (isPrompt(e)) reply = undefined
     else if (e.kind === 'driver' && e.event.type === 'text') reply = e
@@ -186,12 +186,12 @@ export function askedReplies(events: readonly RunEvent[]): Set<RunEvent> {
 }
 
 /** The images the run's log kept with an agent's message. */
-export function replyImages(e: RunEvent): KeptImage[] | undefined {
+export function replyImages(e: SessionEvent): KeptImage[] | undefined {
   return e.kind === 'driver' && e.event.type === 'text' ? e.event.images : undefined
 }
 
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
-function subagentTasks(events: readonly RunEvent[]): Set<string> {
+function subagentTasks(events: readonly SessionEvent[]): Set<string> {
   return new Set(events.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
 }
 
@@ -200,7 +200,7 @@ function subagentTasks(events: readonly RunEvent[]): Set<string> {
  * agent went idle, until it said none, the agent awake again. Nothing once a new prompt begins.
  * A subagent is in that set too, as a task of its own: its row says it, so it is left out here.
  */
-export function backgroundWait(events: readonly RunEvent[]): BackgroundTask[] | undefined {
+export function backgroundWait(events: readonly SessionEvent[]): BackgroundTask[] | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (isPrompt(e)) return undefined
@@ -218,7 +218,7 @@ export function backgroundWait(events: readonly RunEvent[]): BackgroundTask[] | 
  * the first of the sets its driver said as it went idle and since, until it woke, its subagents
  * aside (they are its work). Nothing while it works, or with no time said.
  */
-export function backgroundSince(events: readonly RunEvent[]): string | undefined {
+export function backgroundSince(events: readonly SessionEvent[]): string | undefined {
   const subagents = subagentTasks(events)
   let since: string | undefined
   for (let at = events.length - 1; at >= 0; at--) {
@@ -236,7 +236,7 @@ export function backgroundSince(events: readonly RunEvent[]): string | undefined
  * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
  * more. None once the agent is awake again: the set is said only while it waits.
  */
-export function backgroundFinished(events: readonly RunEvent[]): number {
+export function backgroundFinished(events: readonly SessionEvent[]): number {
   const seen = new Set<string>()
   let last: Set<string> | undefined
   for (let at = events.length - 1; at >= 0; at--) {
@@ -256,13 +256,13 @@ export function backgroundFinished(events: readonly RunEvent[]): number {
 }
 
 /** A tool call or a thought of the coding agent: a step between two of its messages. */
-function stepOf(e: RunEvent): ToolStep | undefined {
+function stepOf(e: SessionEvent): ToolStep | undefined {
   if (e.kind !== 'driver') return undefined
   return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
 /** What a tool call gave back: no row and no step of its own, a part of its call. */
-function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
+function outputOf(e: SessionEvent): (CallOutput & { id: string }) | undefined {
   return e.kind === 'driver' && e.event.type === 'output' ? e.event : undefined
 }
 
@@ -273,7 +273,7 @@ function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
  * paired with what it gave back: it is going on only while it is the last event. A call that `parts`
  * the steps (a subagent's) ends the message's calls: its own row says it.
  */
-function unanswered(events: readonly RunEvent[], parts: (e: RunEvent) => boolean): RunEvent[] {
+function unanswered(events: readonly SessionEvent[], parts: (e: SessionEvent) => boolean): SessionEvent[] {
   let end = events.length
   while (end > 0 && outputOf(events[end - 1]!) !== undefined) end--
   let start = end
@@ -299,18 +299,18 @@ function unanswered(events: readonly RunEvent[], parts: (e: RunEvent) => boolean
  * stands there) ends the run before it and is no row: the steps after it are a run of their own.
  */
 export function foldSteps(
-  events: readonly RunEvent[],
+  events: readonly SessionEvent[],
   live = false,
   thoughts = false,
-  parts: (e: RunEvent) => boolean = () => false,
-): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: ToolStep } {
+  parts: (e: SessionEvent) => boolean = () => false,
+): { rows: SessionEvent[]; steps: Map<SessionEvent, ToolStep[]>; current?: ToolStep } {
   const last = events[events.length - 1]
   if (live && last !== undefined && stepOf(last)?.type === 'thought') return { ...foldSteps(events.slice(0, -1), false, thoughts, parts), current: stepOf(last)! }
   const waiting = live ? unanswered(events, parts) : []
   if (waiting.length > 0) return { ...foldSteps(events.filter(e => !waiting.includes(e)), false, thoughts, parts), current: stepOf(waiting[0]!)! }
-  const rows: RunEvent[] = []
-  const steps = new Map<RunEvent, ToolStep[]>()
-  let run: { head: RunEvent; steps: ToolStep[] } | undefined
+  const rows: SessionEvent[] = []
+  const steps = new Map<SessionEvent, ToolStep[]>()
+  let run: { head: SessionEvent; steps: ToolStep[] } | undefined
   const calls = new Map<string, Extract<ToolStep, { type: 'action' }>>()
   // The call the agent was in, until it says or thinks something after it: a stop then is of that call.
   let inCall: Extract<ToolStep, { type: 'action' }> | undefined
@@ -360,7 +360,7 @@ export function foldSteps(
  * a name goes — the top bar and the rail — and a line announcing it read as a step the agent took.
  * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
  */
-export function shownAsRow(e: RunEvent): boolean {
+export function shownAsRow(e: SessionEvent): boolean {
   if (e.kind === 'coding-agent-session' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
   if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued' || e.event.type === 'loaded')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
@@ -373,8 +373,8 @@ export function shownAsRow(e: RunEvent): boolean {
  * almost reached" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
  * panel's ({@link usageLimitNow}).
  */
-export function usageLimitChanges(events: readonly RunEvent[]): Set<RunEvent> {
-  const shown = new Set<RunEvent>()
+export function usageLimitChanges(events: readonly SessionEvent[]): Set<SessionEvent> {
+  const shown = new Set<SessionEvent>()
   let last: string | undefined
   for (const e of events) {
     if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
@@ -386,7 +386,7 @@ export function usageLimitChanges(events: readonly RunEvent[]): Set<RunEvent> {
 }
 
 /** The usage limit as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
-export function usageLimitNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
+export function usageLimitNow(events: readonly SessionEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
@@ -401,7 +401,7 @@ export function usageLimitNow(events: readonly RunEvent[]): { window: string; st
  * The Stop pressed on the turn going on: the log says it the moment it is pressed, before the
  * agent has heard it, for everyone who has the session open. Who pressed it, when the log says.
  */
-export function stopPressed(events: readonly RunEvent[]): { by?: By } | undefined {
+export function stopPressed(events: readonly SessionEvent[]): { by?: By } | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (isPrompt(e) || e.kind === 'end') return undefined
@@ -415,7 +415,7 @@ export function stopPressed(events: readonly RunEvent[]): { by?: By } | undefine
  * the background: it waits (`idle`), with no moving row, until a subagent's message wakes it (`wokeAt`), and the line
  * under its prompt counts again from then. A new prompt starts a turn of its own, counted from that prompt.
  */
-export function turnWake(events: readonly RunEvent[]): { idle: boolean; wokeAt?: string } {
+export function turnWake(events: readonly SessionEvent[]): { idle: boolean; wokeAt?: string } {
   let overAt = -1
   let wokeAt: string | undefined
   events.forEach((e, at) => {
@@ -440,11 +440,11 @@ export function turnWake(events: readonly RunEvent[]): { idle: boolean; wokeAt?:
  * question goes on the same turn, as it does there. The last turn has none until it has `ended` on the page: the
  * agent has not finished saying it.
  */
-export function replyFooters(rows: readonly RunEvent[], textOf: (e: RunEvent) => string | null, choiceOf: (e: RunEvent) => ChoiceRow | undefined, ended: boolean): Map<RunEvent, string> {
-  const footers = new Map<RunEvent, string>()
+export function replyFooters(rows: readonly SessionEvent[], textOf: (e: SessionEvent) => string | null, choiceOf: (e: SessionEvent) => ChoiceRow | undefined, ended: boolean): Map<SessionEvent, string> {
+  const footers = new Map<SessionEvent, string>()
   // The turn's last row so far, and its question's title for a turn that said nothing else. Its words are joined once,
   // as the turn ends: joined at each message, a turn of thousands of them took the page seconds (#2990).
-  let last: { row: RunEvent; title?: string } | undefined
+  let last: { row: SessionEvent; title?: string } | undefined
   let turnWords: string[] = []
   const footer = (): void => {
     if (last) footers.set(last.row, turnWords.length > 0 ? turnWords.join('\n\n') : (last.title ?? ''))
@@ -471,7 +471,7 @@ export function replyFooters(rows: readonly RunEvent[], textOf: (e: RunEvent) =>
  * before the lines the chat holds (`before`), known by the ids their rows will have once they are read, then the
  * chat's `rows`, by their ids (`idOf`).
  */
-export function railRows(before: LogWindow['sent'], rows: readonly RunEvent[], textOf: (e: RunEvent) => string | null, idOf: (e: RunEvent) => string): RailRow[] {
+export function railRows(before: LogWindow['sent'], rows: readonly SessionEvent[], textOf: (e: SessionEvent) => string | null, idOf: (e: SessionEvent) => string): RailRow[] {
   return [
     ...before.flatMap((one): RailRow[] => {
       const own = isOwnMessage(one.text, one.turn !== undefined)

@@ -5,11 +5,11 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import * as server from './server.js'
 
 const SETTINGS = memorySettings()
@@ -19,10 +19,10 @@ let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** The host for the project at `root` whose runs are known so. */
-const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])) }) })
+const host = (sessions: Record<string, Partial<SessionSummary>> = {}): RpcHost =>
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (sessions[id] ? [sessionSummary({ id, ...sessions[id] })] : [])) }) })
 /** A call of function `name`, with an input as a page may send it: anything. */
-const read = (name: 'project' | 'run' | 'diff' | 'counts' | 'commits' | 'commit', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)
+const read = (name: 'project' | 'session' | 'diff' | 'counts' | 'commits' | 'commit', input: Record<string, unknown>, sessions?: Record<string, Partial<SessionSummary>>) => server[name](host(sessions), input as never)
 
 before(async () => {
   dir = await realpath(await mkdtemp(join(tmpdir(), 'changes-server-')))
@@ -54,15 +54,15 @@ test('a working run’s counts are its own checkout’s; a run with none never s
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const runs = { 'run-x': { checkout }, 'run-ended': {} }
-  assert.deepEqual(((await read('counts', { agentId: 'run-x' }, runs)) as { path: string }[]).map(c => c.path), ['b.txt'])
-  assert.deepEqual(await read('counts', { agentId: 'run-ended' }, runs), [])
-  assert.deepEqual(await read('counts', {}, runs), [])
+  const sessions = { 'session-x': { checkout }, 'session-ended': {} }
+  assert.deepEqual(((await read('counts', { agentId: 'session-x' }, sessions)) as { path: string }[]).map(c => c.path), ['b.txt'])
+  assert.deepEqual(await read('counts', { agentId: 'session-ended' }, sessions), [])
+  assert.deepEqual(await read('counts', {}, sessions), [])
 })
 
 test('a run the host does not know yet is starting, nothing changed; a read naming no run is gone', async () => {
-  assert.deepEqual(await read('run', { agentId: 'run-unknown' }), { source: 'starting', changes: {}, from: 'main' })
-  assert.deepEqual(await read('run', {}), { source: 'gone' })
+  assert.deepEqual(await read('session', { agentId: 'session-unknown' }), { source: 'starting', changes: {}, from: 'main' })
+  assert.deepEqual(await read('session', {}), { source: 'gone' })
 })
 
 test('a run’s commits and one commit’s changes and diff are read for the run; with no run, or a commit that is not the run’s, nothing is', async () => {
@@ -72,20 +72,20 @@ test('a run’s commits and one commit’s changes and diff are read for the run
   git(checkout, 'add', '-A')
   git(checkout, 'commit', '-q', '-m', 'Add c')
   const sha = git(checkout, 'rev-parse', 'HEAD')
-  const runs = { 'run-c': { checkout } }
-  assert.deepEqual(((await read('commits', { agentId: 'run-c' }, runs)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
-  assert.deepEqual(await read('commits', {}, runs), [])
-  assert.deepEqual(await read('commit', { agentId: 'run-c', commit: sha }, runs), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
-  assert.equal(await read('commit', { agentId: 'run-c', commit: git(root, 'rev-parse', 'main') }, runs), null)
-  assert.equal(await read('commit', { commit: sha }, runs), null)
+  const sessions = { 'session-c': { checkout } }
+  assert.deepEqual(((await read('commits', { agentId: 'session-c' }, sessions)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
+  assert.deepEqual(await read('commits', {}, sessions), [])
+  assert.deepEqual(await read('commit', { agentId: 'session-c', commit: sha }, sessions), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
+  assert.equal(await read('commit', { agentId: 'session-c', commit: git(root, 'rev-parse', 'main') }, sessions), null)
+  assert.equal(await read('commit', { commit: sha }, sessions), null)
   // A later commit changes the file again: the first commit's diff is still its own, not the run's whole change.
   await writeFile(join(checkout, 'c.txt'), 'c\nmore\n')
   git(checkout, 'commit', '-q', '-am', 'More c')
-  const inCommit = ((await read('diff', { agentId: 'run-c', path: 'c.txt', commit: sha }, runs)) as { patch: string }).patch
+  const inCommit = ((await read('diff', { agentId: 'session-c', path: 'c.txt', commit: sha }, sessions)) as { patch: string }).patch
   assert.match(inCommit, /\+c/)
   assert.doesNotMatch(inCommit, /\+more/)
-  assert.match(((await read('diff', { agentId: 'run-c', path: 'c.txt' }, runs)) as { patch: string }).patch, /\+more/)
-  assert.equal(await read('diff', { agentId: 'run-c', path: 'a.txt', commit: sha }, runs), null)
+  assert.match(((await read('diff', { agentId: 'session-c', path: 'c.txt' }, sessions)) as { patch: string }).patch, /\+more/)
+  assert.equal(await read('diff', { agentId: 'session-c', path: 'a.txt', commit: sha }, sessions), null)
 })
 
 test('a run’s read names the branch it is measured from and its own; a diff asked for whole shows every line', async () => {
@@ -95,14 +95,14 @@ test('a run’s read names the branch it is measured from and its own; a diff as
   git(checkout, 'add', '-A')
   git(checkout, 'commit', '-q', '-m', 'Many lines')
   await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => (i === 10 ? 'changed' : `line ${i}`)).join('\n') + '\n')
-  const runs = { 'run-n': { checkout, branch: 'agent-names' } }
-  const answer = (await read('run', { agentId: 'run-n' }, runs)) as { from?: string; to?: string }
+  const sessions = { 'session-n': { checkout, branch: 'agent-names' } }
+  const answer = (await read('session', { agentId: 'session-n' }, sessions)) as { from?: string; to?: string }
   assert.deepEqual([answer.from, answer.to], ['main', 'agent-names'])
-  const near = ((await read('diff', { agentId: 'run-n', path: 'many.txt' }, runs)) as { patch: string }).patch
-  const whole = ((await read('diff', { agentId: 'run-n', path: 'many.txt', whole: true }, runs)) as { patch: string }).patch
+  const near = ((await read('diff', { agentId: 'session-n', path: 'many.txt' }, sessions)) as { patch: string }).patch
+  const whole = ((await read('diff', { agentId: 'session-n', path: 'many.txt', whole: true }, sessions)) as { patch: string }).patch
   assert.doesNotMatch(near, /line 0\n/)
   assert.match(whole, /line 0\n/)
-  assert.equal(((await read('diff', { agentId: 'run-n', path: 'many.txt' }, runs)) as { lines?: number }).lines, 20, 'the file’s own length, so the pane knows lines are left under the change')
+  assert.equal(((await read('diff', { agentId: 'session-n', path: 'many.txt' }, sessions)) as { lines?: number }).lines, 20, 'the file’s own length, so the pane knows lines are left under the change')
 })
 
 test('a new folder on disk is listed file by file, with its lines', async () => {
@@ -111,8 +111,8 @@ test('a new folder on disk is listed file by file, with its lines', async () => 
   await mkdir(join(checkout, 'feature'))
   await writeFile(join(checkout, 'feature', 'a.ts'), 'a\n')
   await writeFile(join(checkout, 'feature', 'b.ts'), 'b\nb\n')
-  const runs = { 'run-f': { checkout } }
-  const answer = (await read('run', { agentId: 'run-f' }, runs)) as { changes: Record<string, unknown> }
+  const sessions = { 'session-f': { checkout } }
+  const answer = (await read('session', { agentId: 'session-f' }, sessions)) as { changes: Record<string, unknown> }
   assert.deepEqual(answer.changes, {
     'feature/a.ts': { status: 'untracked', committed: false, added: 1, removed: 0 },
     'feature/b.ts': { status: 'untracked', committed: false, added: 2, removed: 0 },

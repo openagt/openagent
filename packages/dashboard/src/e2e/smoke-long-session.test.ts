@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { writeRun } from '@openagt/sessions'
+import { writeSession } from '@openagt/sessions'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'
@@ -13,7 +13,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 const { demo, flow } = smoke()
 
-const RUN = '2026-07-19T10-00-00-000Z'
+const SESSION = '2026-07-19T10-00-00-000Z'
 const TURNS = 12
 const STEPS = 40
 
@@ -32,14 +32,14 @@ function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
 const LINKED_ANSWER = 'answer 1: opened https://github.com/acme/shop/pull/2511, see [the guide](https://example.com/docs/guides/long-sessions/the-jump-list)'
 
 /** Record a run of twelve such turns, ended, in the demo's project: 1,476 lines. */
-async function recordLongRun(to: Demo): Promise<void> {
+async function recordLongSession(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
   process.env.XDG_CONFIG_HOME = join(to.home, '.config')
   try {
     const diary = [...Array.from({ length: TURNS }, (_, n) => turn(n + 1)).flat(), { kind: 'ended', status: 'done' }]
-    const card = { id: RUN, startedAt: '2026-07-19T10:00:00.000Z', endedAt: '2026-07-19T12:00:00.000Z', status: 'done', intent: 'prompt 1', title: 'A long session' }
-    const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], diary)
+    const card = { id: SESSION, startedAt: '2026-07-19T10:00:00.000Z', endedAt: '2026-07-19T12:00:00.000Z', status: 'done', intent: 'prompt 1', title: 'A long session' }
+    const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], diary)
     assert.ok(written.ok, 'the long run is recorded')
   } finally {
     if (home === undefined) delete process.env.XDG_CONFIG_HOME
@@ -112,12 +112,12 @@ async function wheelUpTo(page: Page, px: number): Promise<void> {
 }
 
 test("a long session opens on its last turn, reads the turns before on a scroll up with the reader's place kept, and a command's output when its row is opened", needsChrome, async () => {
-  await recordLongRun(demo())
+  await recordLongSession(demo())
   await flow('long-session', async page => {
     // What the page is sent of the run before anything is opened or scrolled.
     const sent: string[] = []
     page.on('response', response => {
-      if (/\/_rpc\/%40openagt%2Fsessions\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(RUN))) void response.text().then(body => sent.push(body), () => {})
+      if (/\/_rpc\/%40openagt%2Fsessions\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(SESSION))) void response.text().then(body => sent.push(body), () => {})
     })
     // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands; the first waits until
     // what stands on the page before it is read, however slow the computer.
@@ -132,7 +132,7 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     const turnsOpen = (on: boolean) => page.request.post(`${demo().url}/_rpc/patchPreferences`, { data: [{ turnsOpen: on }] })
     assert.ok((await turnsOpen(true)).ok())
     try {
-    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.goto(`${demo().url}/${demo().project.id}/${SESSION}`)
 
     // Open: the last answer is there, the chat stands at its end, and the first turns are not on the page.
     await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
@@ -194,7 +194,7 @@ test('a long session whose page draws its messages late, the plugins that draw t
       await new Promise(resolve => setTimeout(resolve, 2500))
       await route.continue()
     })
-    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.goto(`${demo().url}/${demo().project.id}/${SESSION}`)
     await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
     await page.waitForTimeout(500)
     const opened = await chat(page)
@@ -210,7 +210,7 @@ test('the jump list of a long session names its every message from the start, an
     try {
     // Wide enough that the chat leaves room at its left, where the list stands.
     await page.setViewportSize({ width: 1600, height: 800 })
-    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.goto(`${demo().url}/${demo().project.id}/${SESSION}`)
     await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
     await page.waitForTimeout(500)
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the first turn is not read yet')
@@ -275,7 +275,7 @@ test("↑ in a long session's box brings back its every message from the start, 
     const turnsOpen = (on: boolean) => page.request.post(`${demo().url}/_rpc/patchPreferences`, { data: [{ turnsOpen: on }] })
     assert.ok((await turnsOpen(true)).ok())
     try {
-    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.goto(`${demo().url}/${demo().project.id}/${SESSION}`)
     await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the first turn is not read yet')
 

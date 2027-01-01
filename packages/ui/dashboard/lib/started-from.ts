@@ -1,4 +1,4 @@
-import type { RunPlugins } from '@openagt/plugins'
+import type { SessionPlugins } from '@openagt/plugins'
 
 /**
  * What the launcher said about a run it just started, for its page until the run's record says it:
@@ -6,14 +6,14 @@ import type { RunPlugins } from '@openagt/plugins'
  */
 export interface StartPicks {
   /** What the modules' controls picked for the run: `@openagt/sessions`'s, handed back to its page as they are. */
-  options?: RunPlugins
+  options?: SessionPlugins
   publish?: string
   /** The images and files the prompt went with, by the names the dashboard kept them under (`attachments.ts`). */
   attachments?: string[]
 }
 
 /** The run this browser tab started last: what the dashboard says of it until the run's own record does. */
-export interface StartedRun {
+export interface LastStarted {
   /** Bumped at each start but a continuation: the Sessions rail's "starting…" row comes up at each. */
   tick: number
   /** What the run was asked. */
@@ -30,7 +30,7 @@ export interface StartedRun {
   listed?: true
 }
 
-export const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: null, at: 0 }
+export const NO_SESSION_STARTED: LastStarted = { tick: 0, intent: '', id: null, projectId: null, at: 0 }
 
 /** A session started: in which project, with what prompt, under which id, and with what picks. */
 export type OnStarted = (projectId: string, intent: string, agentId: string, picks?: StartPicks) => void

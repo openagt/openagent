@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { restartedPrompt, restartOf } from './log/go-on.js'
 import { runCodingAgentTurn, type AgentCliParser, type SpawnLike, type SpawnedProcess, takeInbox, FOR_RESTART } from '@openagt/agent-driver'
 import { parkForRestart } from './engine/restart.js'
-import { waitingPath } from './engine/run-lock.js'
+import { waitingPath } from './engine/session-lock.js'
 
 // What a restart cut off (#2452): the commands the agent was running as OpenAgent paused it, read
 // off its CLI as the pause came, end its turn with it, and the line that resumes the run names them.
@@ -74,8 +74,8 @@ test("the person's Stop cuts nothing off: what runs in the background goes on", 
 test('the line that resumes a paused run names what the restart cut off, and reads back as OpenAgent’s', async () => {
   const repo = await mkdtemp(join(tmpdir(), 'restart-cut-off-'))
   try {
-    await parkForRestart(repo, 'run-1', [{ kind: 'message', text: 'Also update the docs.' }], ['pnpm test:changed'])
-    const [restarted, message] = await takeInbox(waitingPath(repo, 'run-1'))
+    await parkForRestart(repo, 'session-1', [{ kind: 'message', text: 'Also update the docs.' }], ['pnpm test:changed'])
+    const [restarted, message] = await takeInbox(waitingPath(repo, 'session-1'))
     const text = restarted?.kind === 'message' ? restarted.text : ''
     assert.equal(text, restartedPrompt(['pnpm test:changed']))
     assert.ok(text.startsWith(`${restartedPrompt([])}\n\n`))
@@ -84,8 +84,8 @@ test('the line that resumes a paused run names what the restart cut off, and rea
     assert.deepEqual(message, { kind: 'message', text: 'Also update the docs.' })
 
     // Nothing running: the line alone.
-    await parkForRestart(repo, 'run-2', [])
-    const [alone] = await takeInbox(waitingPath(repo, 'run-2'))
+    await parkForRestart(repo, 'session-2', [])
+    const [alone] = await takeInbox(waitingPath(repo, 'session-2'))
     assert.deepEqual(alone, { kind: 'message', text: restartedPrompt([]), by: { openagent: 'restart' } })
     assert.deepEqual(restartOf(restartedPrompt([])), { updated: false, cutOff: [] })
     assert.equal(restartOf('Fix the parser.'), undefined)

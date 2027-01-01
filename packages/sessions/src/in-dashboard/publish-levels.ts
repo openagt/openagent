@@ -5,7 +5,7 @@ import type { WorksIn } from '../folder/branches-options.js'
  * "When it finishes": how far a session takes its work when its agent finishes, node-free so the
  * page and the server part share one copy. How far a project lets a session go is `engine/host.ts`'s
  * to say.
- * The levels are the session's options' (`RunOptions.publish`); the Auto menu draws the ones the modules
+ * The levels are the session's options' (`SessionOptions.publish`); the Auto menu draws the ones the modules
  * offer (`composer.auto`) after "Off", the pick that hands the session no level: nothing is added to
  * the person's message then, and whether the agent commits is its own, by the skills in its
  * checkout. Until a person picks, a session on a branch of its own commits its work and pushes nothing:

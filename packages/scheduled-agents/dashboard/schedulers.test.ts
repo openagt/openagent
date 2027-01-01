@@ -28,8 +28,8 @@ describe('a scheduler row, from what status printed', () => {
   })
 
   test('a command switched on carries when and who switched it on, as far as the state says it; one switched off carries neither', () => {
-    const row = schedulerRow(GEMSTACK, { ...STATUS, switchedBy: { 'post-merge-cleanup': { login: 'rom', agent: 'run-7', extra: 1 }, 'work-queue': { login: 'rom' } } })
-    expect(row.commands.map(c => [c.command, c.switchedOn])).toEqual([['post-merge-cleanup', { at: '2026-10-03T08:00:00.000Z', by: { login: 'rom', agent: 'run-7' } }], ['work-queue', undefined]])
+    const row = schedulerRow(GEMSTACK, { ...STATUS, switchedBy: { 'post-merge-cleanup': { login: 'rom', agent: 'session-7', extra: 1 }, 'work-queue': { login: 'rom' } } })
+    expect(row.commands.map(c => [c.command, c.switchedOn])).toEqual([['post-merge-cleanup', { at: '2026-10-03T08:00:00.000Z', by: { login: 'rom', agent: 'session-7' } }], ['work-queue', undefined]])
   })
 
   test("an automation carries the pace a person set for it on this computer", () => {
@@ -70,15 +70,15 @@ describe('a scheduler row, from what status printed', () => {
   test("a command the tick lists with its last run carries that run's id, its start and whether it failed; anything else said there is no run", () => {
     const at = '2026-10-03T09:00:00.000Z'
     const schedule = [
-      { command: 'work-queue', when: 'npx queue', lastRun: { id: 'r1', at, failed: true } },
-      { command: 'triage', every: '6h', lastRun: { id: 'r2', at, failed: 'yes' } },
-      { command: 'plan', every: '6h', lastRun: { id: '', at } },
-      { command: 'tidy', every: '1d', lastRun: { id: 'r4', at: 'yesterday' } },
+      { command: 'work-queue', when: 'npx queue', lastSession: { id: 'r1', at, failed: true } },
+      { command: 'triage', every: '6h', lastSession: { id: 'r2', at, failed: 'yes' } },
+      { command: 'plan', every: '6h', lastSession: { id: '', at } },
+      { command: 'tidy', every: '1d', lastSession: { id: 'r4', at: 'yesterday' } },
       { command: 'sweep', every: '1d', lastRun: 'r5' },
       { command: 'never', every: '1d' },
     ]
     const row = schedulerRow(GEMSTACK, { on: true, running: true, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [] }, schedule })
-    expect(row.commands.map(c => [c.command, c.lastRun])).toEqual([
+    expect(row.commands.map(c => [c.command, c.lastSession])).toEqual([
       ['work-queue', { id: 'r1', at, failed: true }],
       ['triage', { id: 'r2', at }],
       ['plan', undefined],
@@ -111,7 +111,7 @@ describe('a scheduler row, from what status printed', () => {
         decisions: [
           { command: 'triage', outcome: 'unreadable schedule: unknown key evry' },
           { command: 'plan', outcome: 'unlisted automation: a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want' },
-          { command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' },
+          { command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', session: '2026-10-03T10-00-00-000Z' },
         ],
       },
       schedule: [{ command: 'plan', every: '1d' }],
@@ -133,7 +133,7 @@ describe('a scheduler row, from what status printed', () => {
       'Could not read the schedule of triage: unknown key evry',
       'The automation plan is not listed: a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want',
     ])
-    expect(row.commands[0]!.decision).toEqual({ command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' })
+    expect(row.commands[0]!.decision).toEqual({ command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', session: '2026-10-03T10-00-00-000Z' })
   })
 
   test('an answer with no schedule lists no command; a field that is not what the command promises reads as absent', () => {
@@ -352,9 +352,9 @@ describe('in words', () => {
     expect(said('not due')).toBe('Nothing waiting now')
     // A wait that is not over is said as the time left, counted from the row's last start as of now.
     const twoHoursAgo = { id: 'r', at: new Date(Date.now() - 2 * 3_600_000).toISOString() }
-    expect(said('not due (last start 2h ago, every 6h)', { every: '6h', lastRun: twoHoursAgo })).toBe('Next start in 4h')
-    expect(said('not due (last start 2h ago, every 6h)', { every: '6h', when: 'npx x', lastRun: twoHoursAgo })).toBe('Next start in 4h, if there is work')
-    expect(said('not due (last start less than a minute ago, every 15m)', { every: '15m', lastRun: { id: 'r', at: new Date().toISOString() } })).toBe('Next start in 15 min')
+    expect(said('not due (last start 2h ago, every 6h)', { every: '6h', lastSession: twoHoursAgo })).toBe('Next start in 4h')
+    expect(said('not due (last start 2h ago, every 6h)', { every: '6h', when: 'npx x', lastSession: twoHoursAgo })).toBe('Next start in 4h, if there is work')
+    expect(said('not due (last start less than a minute ago, every 15m)', { every: '15m', lastSession: { id: 'r', at: new Date().toISOString() } })).toBe('Next start in 15 min')
     expect(said('cap reached (1 in flight: 2026-10-03T10-00-00-000Z on other-box)')).toBe('One is already running')
     expect(said('cap reached (3 in flight: a on x, b on y, c on z)')).toBe('3 are already running')
     // The usage limit holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
@@ -411,44 +411,44 @@ describe('when a row that is on starts next', () => {
   const timed = { command: 'report', on: true, publish: 'pr', ...MADE, every: '1d' } as const
 
   test('a row with a shell line, its wait not over: how long is left, and that it still needs work', () => {
-    expect(nextStart({ ...work, lastRun: ago(3 * HOUR) }, now)).toBe('Next start in 3h, if there is work')
-    expect(nextStart({ ...work, lastRun: ago(5 * HOUR + 48 * 60_000) }, now)).toBe('Next start in 12 min, if there is work')
-    expect(nextStart({ ...work, every: '7d', lastRun: ago(24 * HOUR) }, now)).toBe('Next start in 6 days, if there is work')
+    expect(nextStart({ ...work, lastSession: ago(3 * HOUR) }, now)).toBe('Next start in 3h, if there is work')
+    expect(nextStart({ ...work, lastSession: ago(5 * HOUR + 48 * 60_000) }, now)).toBe('Next start in 12 min, if there is work')
+    expect(nextStart({ ...work, every: '7d', lastSession: ago(24 * HOUR) }, now)).toBe('Next start in 6 days, if there is work')
   })
 
   test('a row whose last session was deleted waits all the same: the scheduler keeps when it started it', () => {
     const row = schedulerRow(GEMSTACK, { on: true, running: true, starts: { plan: ago(3 * HOUR).at }, schedule: [{ command: 'plan', every: '6h', when: 'npx x' }] })
     expect(row.commands[0]!.startedAt).toBe(ago(3 * HOUR).at)
     expect(nextStart({ ...work, startedAt: ago(3 * HOUR).at }, now)).toBe('Next start in 3h, if there is work')
-    expect(nextStart({ ...work, lastRun: ago(HOUR), startedAt: ago(3 * HOUR).at }, now)).toBe('Next start in 5h, if there is work')
+    expect(nextStart({ ...work, lastSession: ago(HOUR), startedAt: ago(3 * HOUR).at }, now)).toBe('Next start in 5h, if there is work')
   })
 
   test('a row with a shell line, its wait over or never started: it starts when there is work, which the scheduler asks every minute', () => {
-    expect(nextStart({ ...work, lastRun: ago(7 * HOUR) }, now)).toBe('Starts when there is work')
+    expect(nextStart({ ...work, lastSession: ago(7 * HOUR) }, now)).toBe('Starts when there is work')
     expect(nextStart(work, now)).toBe('Starts when there is work')
   })
 
   test('"No limit" picked here, or a skill that names no interval: it starts when there is work, whenever it last started', () => {
-    expect(nextStart({ ...work, pace: { work: true }, lastRun: ago(60_000) }, now)).toBe('Starts when there is work')
+    expect(nextStart({ ...work, pace: { work: true }, lastSession: ago(60_000) }, now)).toBe('Starts when there is work')
     const { every: _every, ...unpaced } = work
-    expect(nextStart({ ...unpaced, lastRun: ago(60_000) }, now)).toBe('Starts when there is work')
+    expect(nextStart({ ...unpaced, lastSession: ago(60_000) }, now)).toBe('Starts when there is work')
   })
 
   test('a row that runs by time alone says no "if there is work": the time left, then the scheduler\'s next look', () => {
-    expect(nextStart({ ...timed, lastRun: ago(HOUR) }, now)).toBe('Next start in 23h')
-    expect(nextStart({ ...timed, lastRun: ago(25 * HOUR) }, now)).toBe('Starts within a minute')
+    expect(nextStart({ ...timed, lastSession: ago(HOUR) }, now)).toBe('Next start in 23h')
+    expect(nextStart({ ...timed, lastSession: ago(25 * HOUR) }, now)).toBe('Starts within a minute')
     expect(nextStart(timed, now)).toBe('Starts within a minute')
   })
 
   test('a pace set on this computer stands in for the skill\'s; with a time of day the next start is that time, as a day and an hour', () => {
-    expect(nextStart({ ...work, pace: { every: '1h', since: '' }, lastRun: ago(3 * HOUR) }, now)).toBe('Starts when there is work')
+    expect(nextStart({ ...work, pace: { every: '1h', since: '' }, lastSession: ago(3 * HOUR) }, now)).toBe('Starts when there is work')
     const since = new Date(2026, 9, 1, 9, 0).toISOString()
-    expect(nextStart({ ...work, pace: { every: '1d', at: '10:00', since }, lastRun: { id: 'r', at: new Date(2026, 9, 8, 10, 5).toISOString() } }, now)).toBe('Next start tomorrow 10:00, if there is work')
-    expect(nextStart({ ...timed, pace: { every: '2d', at: '10:00', since }, lastRun: { id: 'r', at: new Date(2026, 9, 8, 10, 5).toISOString() } }, now)).toBe('Next start Saturday 10:00')
+    expect(nextStart({ ...work, pace: { every: '1d', at: '10:00', since }, lastSession: { id: 'r', at: new Date(2026, 9, 8, 10, 5).toISOString() } }, now)).toBe('Next start tomorrow 10:00, if there is work')
+    expect(nextStart({ ...timed, pace: { every: '2d', at: '10:00', since }, lastSession: { id: 'r', at: new Date(2026, 9, 8, 10, 5).toISOString() } }, now)).toBe('Next start Saturday 10:00')
   })
 
   test("the line a row says: what the last look said of its pace or its work is said by the pace as of now; a reason only the tool knows is said in its place", () => {
-    const row = { ...work, lastRun: ago(3 * HOUR) }
+    const row = { ...work, lastSession: ago(3 * HOUR) }
     const said = (outcome?: string): string => startsNext({ ...row, ...(outcome !== undefined ? { decision: { command: 'plan', outcome } } : {}) }, now)
     expect(said()).toBe('Next start in 3h, if there is work')
     expect(said('not due (last start 3h ago, every 6h)')).toBe('Next start in 3h, if there is work')

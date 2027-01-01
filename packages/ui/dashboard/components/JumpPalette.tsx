@@ -89,10 +89,10 @@ export function openJump(): void {
   for (const open of openers) open()
 }
 
-const runKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
+const sessionKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
 
 /** What tells a result from the others: the place it opens. A session's is its run's key, by which what waits on the person and the runs last opened are known too. */
-const resultKey = ({ projectId, opens }: UiJumpResult): string => ('session' in opens ? runKey(projectId, opens.session) : [`page:${projectId}`, opens.page, ...(opens.path ?? [])].join('/'))
+const resultKey = ({ projectId, opens }: UiJumpResult): string => ('session' in opens ? sessionKey(projectId, opens.session) : [`page:${projectId}`, opens.page, ...(opens.path ?? [])].join('/'))
 
 /** One of the modules' `jump.places`. */
 type Finder = MountedOption<'jump.places'>
@@ -162,7 +162,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const hereKey = here.projectId !== null && here.agentId !== null ? runKey(here.projectId, here.agentId) : null
+  const hereKey = here.projectId !== null && here.agentId !== null ? sessionKey(here.projectId, here.agentId) : null
   useEffect(() => {
     if (hereKey !== null) keepOpened(hereKey)
   }, [hereKey])
@@ -280,12 +280,12 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     })
     const known = new Map(found.flatMap(({ icon, results }) => results.map(result => [resultKey(result), { result, icon }] as const)))
     const waitingRows = waiting.flatMap((item): Place[] => {
-      if (item.run === undefined) return []
-      const key = runKey(item.projectId, item.run)
+      if (item.session === undefined) return []
+      const key = sessionKey(item.projectId, item.session)
       const own = known.get(key)
       const name = item.title ?? item.words
       // One no module lists is known by what waits on it alone.
-      const row = resultPlace(own?.result ?? { projectId: item.projectId, name, opens: { session: item.run } }, own?.icon ?? Blocks, item)
+      const row = resultPlace(own?.result ?? { projectId: item.projectId, name, opens: { session: item.session } }, own?.icon ?? Blocks, item)
       return [{
         ...row,
         name,

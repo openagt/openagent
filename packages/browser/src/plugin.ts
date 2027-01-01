@@ -8,5 +8,5 @@ import type { SkillsPlugin } from '@openagt/skills/plugin'
 export default defineModule<SkillsPlugin>({
   name: 'browser',
   plugin: { scope: 'project', label: 'Browser', about: 'Lets agents use a browser, which you can watch live.' },
-  skills: { runSkills: () => [{ name: 'browser', dir: new URL('../', import.meta.url), command: 'browser' }] },
+  skills: { sessionSkills: () => [{ name: 'browser', dir: new URL('../', import.meta.url), command: 'browser' }] },
 })

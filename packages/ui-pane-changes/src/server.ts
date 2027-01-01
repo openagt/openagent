@@ -4,11 +4,11 @@ import { read, type RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { CONTEXT_LINES } from './context-lines.js'
 import { WHOLE_FILE, readFileChanges, readFileDiff, type FileChange, type FileDiff } from './diff.js'
-import { checkoutBranch, defaultBranchName, pendingChanges, readAgentChanges, resolveCopyWork, readAgentCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, type AgentChanges, type AgentCommit, type FileMark } from './run.js'
+import { checkoutBranch, defaultBranchName, pendingChanges, readAgentChanges, resolveCopyWork, readAgentCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, type AgentChanges, type AgentCommit, type FileMark } from './session.js'
 
 // The Changes module's server part: the functions its browser part calls (`@openagt/ui/rpc`),
 // all reads. One about a run takes the run's id (`agentId`) and reads wherever the run's work is
-// now (`run.ts`); one without it is about the project's own folder. What a caller sends is checked
+// now (`session.ts`); one without it is about the project's own folder. What a caller sends is checked
 // here, whatever its type says: it comes from a page. A read about a run may name one of its
 // copies of other repositories (`repo`): it reads that copy's folder instead (`resolveCopyWork`).
 
@@ -21,7 +21,7 @@ const workOf = (host: RpcHost, agentId: string, repo: unknown) => {
 }
 
 /** What a run changed, and the branches it is between: the one it is measured from, and its own. */
-export type RunChanges = AgentChanges & { from?: string; to?: string }
+export type SessionChanges = AgentChanges & { from?: string; to?: string }
 
 /** What is changed in the project's own folder and not committed. */
 export const project = read(async (host: RpcHost, _input: object): Promise<Record<string, FileMark>> => pendingChanges(host.root))
@@ -31,7 +31,7 @@ export const project = read(async (host: RpcHost, _input: object): Promise<Recor
  * says it started from, else the default branch; and the one its record names, else the one its
  * checkout has out.
  */
-export const run = read(async (host: RpcHost, input: { agentId: string; repo?: string }): Promise<RunChanges> => {
+export const session = read(async (host: RpcHost, input: { agentId: string; repo?: string }): Promise<SessionChanges> => {
   const agentId = text(input.agentId)
   if (agentId === undefined) return { source: 'gone' }
   try {
@@ -44,7 +44,7 @@ export const run = read(async (host: RpcHost, input: { agentId: string; repo?: s
       const [from, to] = await Promise.all([defaultBranchName(at.path), checkoutBranch(at.path)])
       return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
     }
-    const [found, at] = await Promise.all([projectSessions(host).runs({ ids: [agentId] }).then(([run]) => run, () => undefined), resolveAgentWork(host, agentId)])
+    const [found, at] = await Promise.all([projectSessions(host).sessions({ ids: [agentId] }).then(([session]) => session, () => undefined), resolveAgentWork(host, agentId)])
     const changes = await readAgentChanges(host.root, at)
     if (!('changes' in changes)) return changes
     // The project's own folder is shown against its last commit, so between no two branches.
@@ -87,7 +87,7 @@ export const diff = read(async (host: RpcHost, input: { path: string; agentId?: 
  */
 export const counts = read(async (host: RpcHost, input: { agentId: string }): Promise<FileChange[]> => {
   const agentId = text(input.agentId)
-  const checkout = agentId !== undefined ? (await projectSessions(host).runs({ ids: [agentId] }).catch(() => []))[0]?.checkout : undefined
+  const checkout = agentId !== undefined ? (await projectSessions(host).sessions({ ids: [agentId] }).catch(() => []))[0]?.checkout : undefined
   if (!checkout) return []
   return readFileChanges(checkout, await readFileStatuses(checkout)).catch(() => [])
 })

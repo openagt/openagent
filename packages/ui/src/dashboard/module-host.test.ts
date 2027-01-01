@@ -41,7 +41,7 @@ export const plain = async () => 'not wrapped'
 export default { echo }`,
     )
     const host = serverHost('/p', SETTINGS, PROJECT)
-    assert.deepEqual(await callModuleFunction(file, 'echo', host, { agentId: 'run-a', path: 'x' }), { ok: true, output: { root: '/p', input: { agentId: 'run-a', path: 'x' } } })
+    assert.deepEqual(await callModuleFunction(file, 'echo', host, { agentId: 'session-a', path: 'x' }), { ok: true, output: { root: '/p', input: { agentId: 'session-a', path: 'x' } } })
     assert.deepEqual(await callModuleFunction(file, 'claim', host, { id: 't1' }), { ok: true, output: { claimed: 't1' } })
     assert.deepEqual(await callModuleFunction(file, 'nothing', host, {}), { ok: true, output: null })
     assert.deepEqual(await callModuleFunction(file, 'throws', host, {}), { ok: false, error: 'broken read' })

@@ -1,5 +1,5 @@
 // The world behind the backend E2E story tests (see README.md): the dashboard's calls,
-// without its server (`@openagt/ui/testing`), against throwaway state, on the scripted host (`fake-runs.ts`),
+// without its server (`@openagt/ui/testing`), against throwaway state, on the scripted host (`fake-sessions.ts`),
 // so a Start goes the whole production way (the RPC, the sessions, a detached run writing the files
 // the dashboard reads) offline.
 import { mkdtempSync } from 'node:fs'
@@ -8,12 +8,12 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown, projectId } from '@openagt/plugins'
-import { type AgentMeta, type AgentStatus, type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
+import { type AgentMeta, type AgentStatus, type SessionEvent, type LogWindow, findSession } from '@openagt/sessions'
 import type { ActivityRead, Done, ModuleAgent, SessionStart, SessionStarted } from '@openagt/sessions/server'
 import { worktreePath } from '@openagt/sessions/folder'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
-import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
+import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-sessions.js'
 
 export { git } from './fixture.js'
 
@@ -34,7 +34,7 @@ export interface StoryProject {
 /** A live tail of one agent's event log: the same source the session's page follows. */
 export interface AgentTail {
   /** Every event seen so far, in arrival order. Poll with {@link waitFor}. */
-  events: RunEvent[]
+  events: SessionEvent[]
   stop(): void
 }
 
@@ -67,7 +67,7 @@ export interface StoryWorld {
   /** What started or ended lately in every project. */
   activity(): Promise<ActivityRead>
   /** A session as its page shows it; none for one that is not there. */
-  run(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
+  session(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
   /** Poll {@link run} until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /**
@@ -87,7 +87,7 @@ export interface StoryWorld {
   /** Follow an agent's event log live (replays what is already on disk first). */
   tailAgent(project: StoryProject, agentId: string): Promise<AgentTail>
   /** A run's events, as its page opens on them. */
-  log(project: StoryProject, agentId: string): Promise<RunEvent[]>
+  log(project: StoryProject, agentId: string): Promise<SessionEvent[]>
   /** The folder a run's work is in while it is there, or null. */
   folder(project: StoryProject, agentId: string): Promise<string | null>
   close(): Promise<void>
@@ -182,7 +182,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       return called.output as ActivityRead
     },
 
-    async run(project, agentId) {
+    async session(project, agentId) {
       const read = await world.sessions<AgentMeta | null>(project.id, 'session', { agentId })
       if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
       return read ?? undefined
@@ -193,7 +193,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       let last: AgentMeta | undefined
       return waitFor(
         async () => {
-          last = await world.run(project, agentId)
+          last = await world.session(project, agentId)
           return last && wanted.includes(last.status) ? last : undefined
         },
         `run ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
@@ -213,14 +213,14 @@ export async function makeWorld(): Promise<StoryWorld> {
 
     async waitRecorded(project, agentId, timeoutMs = 30_000) {
       await waitFor(
-        async () => ((await findRun(project.cwd, agentId).catch(() => undefined)) ? true : undefined),
+        async () => ((await findSession(project.cwd, agentId).catch(() => undefined)) ? true : undefined),
         `run ${agentId} to be recorded`,
         timeoutMs,
       )
     },
 
     async tailAgent(project, agentId) {
-      const events: RunEvent[] = []
+      const events: SessionEvent[] = []
       // The stream a session's page follows: across the
       // run's records and the reclaim of its checkout, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
@@ -250,7 +250,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       // A run is its own process and outlives the story: one still working is stopped the way
       // the Stop button stops it, and waited out, so no git of its own runs under the `rm` below.
       for (const { project, agentId } of started) {
-        const working = async () => (await world.run(project, agentId))?.status === 'running'
+        const working = async () => (await world.session(project, agentId))?.status === 'running'
         if (!(await working())) continue
         await world.sessions(project.id, 'stop', { agentId })
         await waitFor(

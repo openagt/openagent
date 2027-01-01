@@ -1,14 +1,14 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
-import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
+import type { Question, CodingAgent, ToldPart } from '@openagt/agent-driver'
 import type { GitBranchesFacts, SessionProject, SessionRepo } from './folder/branches-options.js'
 import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { Publish } from './on-git-host.js'
 import type { OwnedRequest } from './pull-request.js'
-import type { RunFacts } from './run-summary.js'
-import type { RunOptions } from './run-options.js'
+import type { SessionFacts } from './session-summary.js'
+import type { SessionOptions } from './session-options.js'
 
 /**
  * What a plugin gives sessions, and what it does in every one it is on for (#3220): `defineModule<SessionPlugin>({ ..., sessions: { beforeAgent } })`.
@@ -21,7 +21,7 @@ export interface SessionPlugin {
      * Coding agents a session can be on, beside Claude Code and Codex, which sessions brings itself. A session
      * that names none is on the distribution's first; a second agent of an id is left out.
      */
-    agents?: readonly RunAgent[]
+    agents?: readonly CodingAgent[]
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
     /**
@@ -37,22 +37,22 @@ export interface SessionPlugin {
       onMoved(listener: () => void): () => void
     }
     /** Why no session starts on these options, in words for the person; none where one can. Asked of every module before anything of the session is made or spent. */
-    refuse?(options: RunOptions): string | undefined
+    refuse?(options: SessionOptions): string | undefined
     /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
-    start?(ctx: RunContext): void | Promise<void>
+    start?(ctx: SessionContext): void | Promise<void>
     /**
      * The folder the session works in is made next, and it works as its account by now: what is copied into that
-     * folder ({@link RunContext.repos}), and what may be later ({@link RunContext.projects}), is said here.
+     * folder ({@link SessionContext.repos}), and what may be later ({@link SessionContext.projects}), is said here.
      */
-    beforeFolder?(ctx: RunContext): void | Promise<void>
+    beforeFolder?(ctx: SessionContext): void | Promise<void>
     /** The folder the session works in is made, or was kept from before: what the agent finds in it beside its files is put there now, such as its skills. */
-    afterFolder?(ctx: RunContext): void | Promise<void>
+    afterFolder?(ctx: SessionContext): void | Promise<void>
     /** The agent starts next. The folder it works in is ready. */
-    beforeAgent?(ctx: RunContext): void | Promise<void>
+    beforeAgent?(ctx: SessionContext): void | Promise<void>
     /** The agent is done, however it ended, and the session's checkout is still there: what it finds out about the session (`facts`) goes on its record. */
-    afterAgent?(ctx: RunContext): void | Promise<void>
+    afterAgent?(ctx: SessionContext): void | Promise<void>
     /** The session is over, however it ended. Its record is saved, and its checkout reclaimed. */
-    end?(ctx: RunContext): void | Promise<void>
+    end?(ctx: SessionContext): void | Promise<void>
     /**
      * `project` was removed with what OpenAgent left in its folder, and its sessions' folders are gone: what
      * the module left in the project for them (`afterFolder`) goes too. Every module is asked, on there or not.
@@ -95,7 +95,7 @@ export interface SessionFolder {
    * the checkout is made; the facts. For a session that works in the project's own folder, or has no project, it makes
    * the copies alone, and sessions says where it works.
    */
-  make(ctx: RunContext): Promise<void>
+  make(ctx: SessionContext): Promise<void>
   /** The repos in `folders`, each named beside the ones `session` has, none copied yet: the new ones alone. Throws for a folder that is no repository, saying which. */
   nameRepos(folders: readonly string[], session?: SessionCopies): Promise<SessionRepo[]>
   /** A message gives a session that goes on the repos in `folders`: each copied now. All it has by then, and what its agent is told of the new ones. */
@@ -112,7 +112,7 @@ export interface SessionFolder {
  * What a run's steps share, from the first to the last: what one step sets, the next reads (the
  * skills step links into the worktree the workspace step made).
  */
-export interface RunContext {
+export interface SessionContext {
   readonly id: string
   /** The project the run is in; none for a session with no project. */
   readonly project?: ProjectRef
@@ -120,11 +120,11 @@ export interface RunContext {
   readonly prompt: string
   /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
   readonly for?: string
-  readonly options: RunOptions
+  readonly options: SessionOptions
   /** The coding agent it is on: its id, and whether it has a tool of its own to ask the person with. */
   readonly agent: { readonly id: string; readonly ownQuestionTool?: boolean }
   /** What a resume brings; none on the run's first start. */
-  readonly resume?: RunInput
+  readonly resume?: SessionInput
   /** The folder the agent works in, once the run's checkout is made. */
   workspace?: string
   /** Folders of repos copied into the session's folder beside the ones its options pick, such as the ones its project adds: said before the folder is made (`beforeFolder`). */
@@ -140,17 +140,17 @@ export interface RunContext {
    */
   readonly env: Record<string, string>
   /** What each module found out about the run (github's pull request, git-branches' branch): kept on its record. */
-  readonly facts: RunFacts
+  readonly facts: SessionFacts
   /**
    * How the run asks the person, set before the agent starts by the module that asks (ask): a turn
    * that ends on a question then ends the run `waiting`, its question waiting for the answer that
    * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
    */
-  asking?: RunAsking
+  asking?: SessionAsking
   /** When the agent started, in this process, ISO: what it opened at a git host was opened since. None when it never did. */
   agentStarted?: string
   /** How the run ended: set by the agent's turns, read by the finishing steps. */
-  outcome?: RunOutcome
+  outcome?: SessionOutcome
   /** Aborted when the run is asked to stop. */
   readonly signal: AbortSignal
   readonly settings: Settings
@@ -158,8 +158,8 @@ export interface RunContext {
   readonly plugins: Plugins
 }
 
-/** How a run asks the person: what the module that asks set on its context (`RunContext.asking`). */
-export interface RunAsking {
+/** How a run asks the person: what the module that asks set on its context (`SessionContext.asking`). */
+export interface SessionAsking {
   /**
    * The question a turn's last message ends on, written the module's way (ask's `await-choices`
    * block); none for a message that asks nothing. A question the agent asked with a tool of its
@@ -173,10 +173,10 @@ export interface RunAsking {
  * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
  * in the checkout it keeps.
  */
-export type RunOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
+export type SessionOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
 
 /** What a run resumes with: a message, or the answer to the question it stopped on. */
-export interface RunInput {
+export interface SessionInput {
   text?: string
   answer?: string
   /** Who said it: a person, or OpenAgent itself ({@link InboxLine}'s `by`). */

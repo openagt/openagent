@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
-import { RunMark, useCodingAgents } from '@openagt/sessions/parts'
+import { SessionMark, useCodingAgents } from '@openagt/sessions/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
@@ -298,7 +298,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                   <div className="flex items-start gap-3">
                                     <span className="flex h-5 w-4 shrink-0 items-center">
                                       {/* Its last run's state; an empty outline for one that never ran (a state the run words do not name), as its line says. */}
-                                      <RunMark status={scheduled.lastRun === undefined ? 'never ran' : scheduled.lastRun.failed ? 'failed' : scheduled.lastRun.running ? 'running' : 'done'} />
+                                      <SessionMark status={scheduled.lastSession === undefined ? 'never ran' : scheduled.lastSession.failed ? 'failed' : scheduled.lastSession.running ? 'running' : 'done'} />
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate leading-5 max-md:line-clamp-2 max-md:whitespace-normal">
@@ -584,7 +584,7 @@ function PartOf({ host, project, plugin }: { host: ModuleHost; project: UiProjec
 }
 
 function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; project: UiProject; scheduled: AutomationStatus; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined }) {
-  const last = scheduled.lastRun
+  const last = scheduled.lastSession
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
   const decision = idle ? `Does not start: ${stopped.charAt(0).toLowerCase()}${stopped.slice(1)}` : decided(scheduled)
   // Switched on, and still not starting: its reason is said as a stopped scheduler's is.

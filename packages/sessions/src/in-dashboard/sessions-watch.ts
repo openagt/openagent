@@ -30,9 +30,9 @@ const CONTEXT_STEP = 5_000
  * updates after each model call). A session's card is written at every step it takes, with a later time
  * and a higher cost, and none of that is a change a person waits on.
  */
-function shownOf(run: AgentMeta): string {
-  const context = run.contextTokens !== undefined ? Math.floor(run.contextTokens / CONTEXT_STEP) : undefined
-  return JSON.stringify([run.id, run.status, run.title, run.naming, run.branch, run.pr?.number, run.promptedAt, run.endedAt, context])
+function shownOf(session: AgentMeta): string {
+  const context = session.contextTokens !== undefined ? Math.floor(session.contextTokens / CONTEXT_STEP) : undefined
+  return JSON.stringify([session.id, session.status, session.title, session.naming, session.branch, session.pr?.number, session.promptedAt, session.endedAt, context])
 }
 
 /** One project's sessions, or the ones with no project, while they are watched. */
@@ -124,14 +124,14 @@ export class SessionsWatch {
 
   private async look(app: WatchedApp, id: string, one: Watched): Promise<void> {
     one.looking = true
-    const runs = await sessionsOf(app.plugins).list(one.project).catch(() => undefined)
+    const sessions = await sessionsOf(app.plugins).list(one.project).catch(() => undefined)
     one.looking = false
     if (this.watched.get(id) !== one) return
     this.lookIn(app, id, one, this.pace.lookEveryMs ?? LOOK_EVERY_MS)
-    if (runs === undefined) return
-    const shown = runs.map(metaOf).map(shownOf).join('\n')
+    if (sessions === undefined) return
+    const shown = sessions.map(metaOf).map(shownOf).join('\n')
     const before = one.shown
     one.shown = shown
-    if (before !== undefined && before !== shown) app.changed({ kind: 'runs', projectId: id })
+    if (before !== undefined && before !== shown) app.changed({ kind: 'sessions', projectId: id })
   }
 }

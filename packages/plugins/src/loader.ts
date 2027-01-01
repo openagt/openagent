@@ -37,7 +37,7 @@ export interface PluginsOptions {
 }
 
 /** A session's options, as far as they say which plugins it has: what {@link Plugins.on} is asked with. */
-export interface RunPlugins {
+export interface SessionPlugins {
   plugins?: PluginsOptions
 }
 
@@ -76,7 +76,7 @@ export interface Plugins {
    * A package calls the functions they give it by naming their type, `on<SessionPlugin>()`: a module
    * that gives it none has none of its keys.
    */
-  on<Gives = unknown>(project?: ProjectRef, options?: RunPlugins): Promise<(ModuleDefinition & Partial<Gives>)[]>
+  on<Gives = unknown>(project?: ProjectRef, options?: SessionPlugins): Promise<(ModuleDefinition & Partial<Gives>)[]>
   /**
    * Save a plugin's Enabled row: for one kept per project, in `project`, else in every project
    * that has no row of its own. A project switched to what every project has follows it again. The
@@ -121,7 +121,7 @@ export function createPlugins(entries: readonly DistributionEntry[], opts: LoadO
       return false
     }
   }
-  const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunPlugins): Promise<boolean> =>
+  const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: SessionPlugins): Promise<boolean> =>
     !module.plugin || (!options?.plugins?.without?.includes(module.name) && (options?.plugins?.with?.includes(module.name) === true || (await enabled(module.name, project, rows))))
 
   return {
@@ -131,7 +131,7 @@ export function createPlugins(entries: readonly DistributionEntry[], opts: LoadO
     ofPackage: name => byPackage.get(name),
     packageOf: name => entries.find(entry => entry.module.name === name)?.package,
     enabled,
-    async on<Gives>(project?: ProjectRef, options?: RunPlugins) {
+    async on<Gives>(project?: ProjectRef, options?: SessionPlugins) {
       const rows = settingsIn(readingOnce(store))
       const flags = await Promise.all(modules.map(module => isOn(module, rows, project, options)))
       return modules.filter((_, i) => flags[i]) as (ModuleDefinition & Partial<Gives>)[]

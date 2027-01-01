@@ -8,12 +8,12 @@ afterEach(cleanup)
 
 // What waits on the person, as the modules say it (`ui.attention`'s `waiting` items), in the project p1.
 const item = (over: Partial<WaitingItem>): WaitingItem => ({ kind: 'waiting', module: 'github', scope: 'project', words: 'Needs merge', projectId: 'p1', projectName: 'test-project', title: 't', ...over })
-const asks = (run: string, title: string, question: string, over: Partial<WaitingItem> = {}) => item({ module: 'ask', scope: 'run', run, id: `${run}:q`, words: 'Needs answer', title, detail: question, mark: 'question', ...over })
-const uncommitted = (run: string, title = 't', files?: number) => item({ module: 'git-branches', scope: 'run', run, id: `uncommitted:${run}`, words: 'Needs commit', title, ...(files ? { detail: files === 1 ? '1 file' : `${files} files` } : {}), mark: 'changes' })
-const unpushed = (run: string, title: string, commits: number) =>
-  item({ module: 'git-branches', scope: 'run', run, id: `unpushed:${run}`, words: 'Needs push', title, detail: commits === 1 ? '1 commit' : `${commits} commits`, mark: 'branch' })
-const request = (number: number, title: string, url: string, run?: string) =>
-  item({ module: 'github', ...(run ? { scope: 'run' as const, run } : {}), id: url, words: 'Needs merge', title, detail: `#${number}`, mark: 'pull-request', fix: { label: `Open PR #${number}`, href: url } })
+const asks = (session: string, title: string, question: string, over: Partial<WaitingItem> = {}) => item({ module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title, detail: question, mark: 'question', ...over })
+const uncommitted = (session: string, title = 't', files?: number) => item({ module: 'git-branches', scope: 'session', session, id: `uncommitted:${session}`, words: 'Needs commit', title, ...(files ? { detail: files === 1 ? '1 file' : `${files} files` } : {}), mark: 'changes' })
+const unpushed = (session: string, title: string, commits: number) =>
+  item({ module: 'git-branches', scope: 'session', session, id: `unpushed:${session}`, words: 'Needs push', title, detail: commits === 1 ? '1 commit' : `${commits} commits`, mark: 'branch' })
+const request = (number: number, title: string, url: string, session?: string) =>
+  item({ module: 'github', ...(session ? { scope: 'session' as const, session } : {}), id: url, words: 'Needs merge', title, detail: `#${number}`, mark: 'pull-request', fix: { label: `Open PR #${number}`, href: url } })
 
 /** The list as the card draws it, its presses the host's. */
 const list = (items: readonly WaitingItem[], host = fakeHost('@openagt/ui-card-waiting')) => renderWithHost(<WaitingList items={items} />, host)

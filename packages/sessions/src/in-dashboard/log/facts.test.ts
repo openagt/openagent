@@ -2,10 +2,10 @@ import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { sessionInfo, agentErrors } from './facts.js'
-import type { RunEvent } from '../../log/run-event.js'
+import type { SessionEvent } from '../../log/session-event.js'
 
 test('sessionInfo merges the opening session with the latest coding-agent-session link (#431)', () => {
-  const events: RunEvent[] = [
+  const events: SessionEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo', fake: false },
     { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1', codingAgentSessionLink: 'https://claude.ai/code/sess-1' },
   ]
@@ -16,19 +16,19 @@ test('sessionInfo merges the opening session with the latest coding-agent-sessio
 })
 
 test('sessionInfo keeps the workspace the run used, so a removed worktree is still nameable (#1195)', () => {
-  const events: RunEvent[] = [
-    { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/run-1', fake: false },
+  const events: SessionEvent[] = [
+    { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
     { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
   ]
   // The later coding-agent-session must not drop it: the id arrives after the workspace, and it is the
   // pair together that reopens the session in a terminal.
-  assert.equal(sessionInfo(events)?.workspace, '/repo/.openagent/worktrees/run-1')
+  assert.equal(sessionInfo(events)?.workspace, '/repo/.openagent/worktrees/session-1')
   assert.equal(sessionInfo(events)?.codingAgentSessionId, 'sess-1')
 })
 
 test('agentErrors folds the errors the agent reported, oldest first (#1500)', () => {
   assert.deepEqual(agentErrors([]), [])
-  const events: RunEvent[] = [
+  const events: SessionEvent[] = [
     { kind: 'error', headline: 'gh is not signed in', detail: 'ran `gh auth status`' },
     { kind: 'branch', branch: 'agent-update-tickets' },
     { kind: 'error', headline: 'tickets/meta.json has no lastImportedAt' },
@@ -40,7 +40,7 @@ test('agentErrors folds the errors the agent reported, oldest first (#1500)', ()
 })
 
 test('agentErrors also counts the error lines the run\'s tool writes in the diary: first line the headline, the rest the detail', () => {
-  const events: RunEvent[] = [
+  const events: SessionEvent[] = [
     { kind: 'driver', event: { type: 'text', text: 'working' } },
     { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1\nstderr: not signed in\n' } },
     { kind: 'error', headline: 'gh is not signed in' },

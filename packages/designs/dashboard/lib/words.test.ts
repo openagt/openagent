@@ -30,7 +30,7 @@ describe('a design in words', () => {
     expect(routeOf(null, [])).toEqual({ view: 'list' })
     expect(routeOf('p', ['2026-12-11_cart'])).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart' })
     expect(routeOf('p', designPath('2026-12-11_cart'))).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart' })
-    expect(routeOf('p', ['session', 'run-1', '2026-12-11_cart'])).toEqual({ view: 'unknown' })
+    expect(routeOf('p', ['session', 'session-1', '2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf(null, ['2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf('p', ['nope'])).toEqual({ view: 'unknown' })
     // A design open on one of its comments.
@@ -46,11 +46,11 @@ describe('a design in words', () => {
       projectId: 'p',
       projectName: 'shop',
     })
-    const designs = [listed('2026-12-01_a', 'Checkout', 'picked', { picked: undefined }), listed('2026-12-02_b', 'Cart', 'open', { asked: 'octo', session: 'run-1' }), listed('2026-12-03_c', 'Orders', 'built')]
+    const designs = [listed('2026-12-01_a', 'Checkout', 'picked', { picked: undefined }), listed('2026-12-02_b', 'Cart', 'open', { asked: 'octo', session: 'session-1' }), listed('2026-12-03_c', 'Orders', 'built')]
     expect(statusCounts(designs)).toEqual({ open: 1, picked: 1, built: 1 })
     expect(filterDesigns(designs, 'open', '', {}).map(d => d.folder)).toEqual(['2026-12-02_b'])
     expect(filterDesigns(designs, null, 'OCTO', {}).map(d => d.folder)).toEqual(['2026-12-02_b'])
-    expect(filterDesigns(designs, null, 'polish', { 'run-1': 'Polish the cart' }).map(d => d.folder)).toEqual(['2026-12-02_b'])
+    expect(filterDesigns(designs, null, 'polish', { 'session-1': 'Polish the cart' }).map(d => d.folder)).toEqual(['2026-12-02_b'])
     expect(filterDesigns(designs, 'built', 'cart', {})).toEqual([])
   })
 

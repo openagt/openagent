@@ -34,7 +34,7 @@ export interface Waiting extends Attention {
  * whole backlog announce itself as new the moment it came back. The lists ignore this; the
  * notification watcher is the caller that cannot.
  */
-export async function buildWaiting(projects: ProjectSummary[], app: Pick<App, 'attention' | 'runs'>): Promise<ProjectionRead<Waiting>> {
+export async function buildWaiting(projects: ProjectSummary[], app: Pick<App, 'attention' | 'sessions'>): Promise<ProjectionRead<Waiting>> {
   // Every project at once, and each one's sources at once: what a module reads may be a git host's,
   // and asking them one project after the other kept the list waiting seconds.
   const read = await Promise.all([...projects, undefined].map(project => waitingIn(project, app)))
@@ -46,11 +46,11 @@ export async function buildWaiting(projects: ProjectSummary[], app: Pick<App, 'a
   // the repository's records, so each finds the run. Collapse by identity, keeping the first (newest-sorted).
   const seen = new Set<string>()
   // An item named by an address (a pull request's) is one thing in every project it is listed in.
-  const identity = (item: Waiting) => (item.id !== undefined && /^https?:\/\//.test(item.id) ? `${item.module}:${item.id}` : item.scope === 'run' ? `${item.module}:run:${item.run ?? ''}:${item.id ?? ''}` : waitingKey(item))
+  const identity = (item: Waiting) => (item.id !== undefined && /^https?:\/\//.test(item.id) ? `${item.module}:${item.id}` : item.scope === 'session' ? `${item.module}:run:${item.session ?? ''}:${item.id ?? ''}` : waitingKey(item))
   // Said by a run (a session's copy's request) and by its own project with none, the run's is kept: its row opens the session.
-  const ofRuns = new Set(items.flatMap(item => (item.scope === 'run' ? [identity(item)] : [])))
-  const unique = items.filter(item => !(item.scope !== 'run' && ofRuns.has(identity(item))) && (seen.has(identity(item)) ? false : (seen.add(identity(item)), true)))
-  return { items: oneStepPerRun(unique), whole }
+  const ofSessions = new Set(items.flatMap(item => (item.scope === 'session' ? [identity(item)] : [])))
+  const unique = items.filter(item => !(item.scope !== 'session' && ofSessions.has(identity(item))) && (seen.has(identity(item)) ? false : (seen.add(identity(item)), true)))
+  return { items: oneStepPerSession(unique), whole }
 }
 
 /** A run's steps, the first one first: its question answered, its files committed, its work published, its pull request merged. */
@@ -63,36 +63,36 @@ const STEP_ORDER: readonly (Waiting['mark'] | undefined)[] = ['question', 'chang
  * of. An item of a step this list does not know comes after every known one. The order stays the
  * list's.
  */
-function oneStepPerRun(items: Waiting[]): Waiting[] {
+function oneStepPerSession(items: Waiting[]): Waiting[] {
   const rank = (item: Waiting) => {
     const at = STEP_ORDER.indexOf(item.mark)
     return at === -1 ? STEP_ORDER.length : at
   }
   const next = new Map<string, Waiting>()
   for (const item of items) {
-    if (item.scope !== 'run' || item.run === undefined) continue
-    const kept = next.get(item.run)
-    if (kept === undefined || rank(item) < rank(kept)) next.set(item.run, item)
+    if (item.scope !== 'session' || item.session === undefined) continue
+    const kept = next.get(item.session)
+    if (kept === undefined || rank(item) < rank(kept)) next.set(item.session, item)
   }
-  return items.filter(item => item.scope !== 'run' || item.run === undefined || next.get(item.run) === item)
+  return items.filter(item => item.scope !== 'session' || item.session === undefined || next.get(item.session) === item)
 }
 
 /**
  * One project's items, or with none those of the runs with no project, and whether every module
  * answered: only then is it read whole.
  */
-async function waitingIn(project: ProjectSummary | undefined, app: Pick<App, 'attention' | 'runs'>): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
+async function waitingIn(project: ProjectSummary | undefined, app: Pick<App, 'attention' | 'sessions'>): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
   const at = { projectId: project?.id ?? SESSIONS_ID, projectName: project?.name ?? '' }
   try {
     const ref: ProjectRef | undefined = project && (await projectRefAt(project.id, project.path))
-    const [said, { runs, whole }] = await Promise.all([app.attention({ ...(ref ? { project: ref } : {}), waiting: true }), app.runs(ref)])
+    const [said, { sessions, whole }] = await Promise.all([app.attention({ ...(ref ? { project: ref } : {}), waiting: true }), app.sessions(ref)])
     const items = said.items.flatMap((item): Waiting[] => {
       if (!isWaiting(item)) return []
-      const run = item.scope === 'run' && item.run !== undefined ? runs.get(item.run) : undefined
+      const session = item.scope === 'session' && item.session !== undefined ? sessions.get(item.session) : undefined
       // A run waits on the person only once its agent has stopped. One that committed, pushed or opened its pull
       // request mid-turn and goes on is the agent's still, and is listed under Working.
-      if (run?.working) return []
-      return [{ ...item, ...at, ...(run?.whose !== undefined ? { words: `${run.whose} · ${item.words}` } : {}), ...(run?.under && run.under.length > 0 ? { under: run.under } : {}) }]
+      if (session?.working) return []
+      return [{ ...item, ...at, ...(session?.whose !== undefined ? { words: `${session.whose} · ${item.words}` } : {}), ...(session?.under && session.under.length > 0 ? { under: session.under } : {}) }]
     })
     return { id: at.projectId, items, whole: said.whole && whole }
   } catch {

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles } from './Panes.js'
 import { Button, capitalized, StatePill } from '@openagt/ui/module'
 import { ShowSidebarButton, TopBar, useNow } from '@openagt/ui/module/sessions'
-import { inBackground, runCell } from '@openagt/sessions/parts'
+import { inBackground, sessionCell } from '@openagt/sessions/parts'
 
 // One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and
 // its state in a word on the state's soft fill; and at the end the count of what it could not get
@@ -38,7 +38,7 @@ export function AgentActionBar({
   projectId: string
   /** Which run Stop addresses (#749). */
   agentId: string
-  events: RunEvent[]
+  events: SessionEvent[]
   /** The run works, as its page knows it: its menu offers Stop. */
   live?: boolean
   /** The session's name: it leads the bar, and is the button of the session's menu. */
@@ -66,7 +66,7 @@ export function AgentActionBar({
    * and a fact still on screen from the run before read as this one's.
    */
   ready?: boolean
-  /** How the run stands, as every list says it (`runState`), once it is known. */
+  /** How the run stands, as every list says it (`sessionState`), once it is known. */
   stands?: { state: string; word: string } | undefined
   /** In the background, since when its agent's turn ended on the commands it waits on there: the pill counts it, "In background · 19m". */
   since?: string | undefined
@@ -105,7 +105,7 @@ export function AgentActionBar({
             and is told as it changes, so a person who waits on the agent hears it end or ask. */}
         {stands !== undefined && (
           <span role="status" aria-label="State" className="flex shrink-0 max-md:sr-only">
-            <StatePill state={runCell(stands.state)}>
+            <StatePill state={sessionCell(stands.state)}>
               {/* How long it has waited there counts on: never told. */}
               {since !== undefined ? <span aria-live="off"><WaitedWords since={since} /></span> : capitalized(stands.word)}
             </StatePill>

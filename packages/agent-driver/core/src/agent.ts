@@ -70,7 +70,7 @@ export interface Driver {
   /**
    * Ask the agent which models it offers, in the order it lists them: the same list its own model
    * picker shows the person, for their login. Account-wide like {@link readAccountUsage}, and costs no
-   * prompt. On accounts ({@link RunAgentOptions.accounts}), asked on the one a run takes first. Rejects,
+   * prompt. On accounts ({@link CodingAgentOptions.accounts}), asked on the one a run takes first. Rejects,
    * with the reason in words, when the agent could not say, and with the error's `code` `ENOENT` where
    * its program is not on this computer.
    *
@@ -90,7 +90,7 @@ export interface AgentSaved {
  * and whether one can start here. The run engine names no agent: it takes the one a run's options
  * or record name from the modules of its distribution.
  */
-export interface RunAgent {
+export interface CodingAgent {
   /** What a run's options and record name it by: `claude-code`, `codex`. */
   readonly id: string
   /** Its name for a person: `Claude Code`. */
@@ -123,9 +123,9 @@ export interface RunAgent {
    */
   saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
   /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or signed out. */
-  ready(opts: RunAgentReadyOptions): Promise<DriverReadiness>
+  ready(opts: CodingAgentReadyOptions): Promise<DriverReadiness>
   /** The driver one run's sessions start on, unrestricted: nobody is there to approve what its agent does in the run's checkout. */
-  driver(opts: RunAgentOptions): Driver
+  driver(opts: CodingAgentOptions): Driver
   /**
    * The command that picks one of its sessions back up in a person's terminal (`claude --resume
    * <id>`): `cwd` is the folder the session ran in, which may be gone by then. None: its sessions
@@ -135,7 +135,7 @@ export interface RunAgent {
 }
 
 /** What a coding agent's readiness is asked with. */
-export interface RunAgentReadyOptions {
+export interface CodingAgentReadyOptions {
   /** The parts of the person's own setup its runs keep here: one it cannot keep out is a warning. */
   personal: PersonalSetup
   /** An account was added to its list: runs use it where the agent's own login is out. */
@@ -143,7 +143,7 @@ export interface RunAgentReadyOptions {
 }
 
 /** What one run's driver is built with. */
-export interface RunAgentOptions {
+export interface CodingAgentOptions {
   /** The environment the agent runs in: the run's process's, with the run's id. */
   env: NodeJS.ProcessEnv
   /** The parts of the person's own setup the run keeps. */
@@ -1092,7 +1092,7 @@ export interface AccountRotation {
   turn(env: NodeJS.ProcessEnv, on: RotatedTurn): Promise<DriverTurn>
 }
 
-// What only a coding agent knows of its accounts, given with it (`RunAgent.accounts`, #2394): its
+// What only a coding agent knows of its accounts, given with it (`CodingAgent.accounts`, #2394): its
 // own login, how a new one is signed in, its logout, how full an account is now, and what it keeps
 // of an added account beside the list. The list, its order and the next free account taking over
 // at a limit are the sessions package's, the same for every agent.

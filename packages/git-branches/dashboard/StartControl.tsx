@@ -28,7 +28,7 @@ import {
   TooltipTrigger,
   cn,
   isUnreachable,
-  tellNextRunPicked,
+  tellNextSessionPicked,
   useAction,
   useLoaded,
   useModuleHost,
@@ -108,7 +108,7 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
     const next: StartFrom | undefined = value === 'main' ? undefined : value === 'local' ? { kind: 'local' } : { kind: 'published', branch: value.slice('published:'.length) }
     const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the change.')
     if (!ok) return
-    tellNextRunPicked()
+    tellNextSessionPicked()
     setAsked(n => n + 1)
   }
   const pickCopy = (repo: SessionRepo, base: string | undefined) => {
@@ -249,7 +249,7 @@ function StartFromMenu({ projectId, busy }: { projectId: string; busy: boolean }
   const pick = async (next: StartFrom | undefined) => {
     const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the change.')
     if (!ok) return
-    tellNextRunPicked()
+    tellNextSessionPicked()
     setAsked(n => n + 1)
   }
   return <Menu projectId={projectId} places={places} busy={busy} error={saving.error} onPick={next => void pick(next)} />

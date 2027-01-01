@@ -1,7 +1,7 @@
 import { defineModule, PROJECTS } from '@openagt/plugins'
 import { findBeside } from './beside.js'
 import { givenFolder } from './add.js'
-import { listedProjects, repositoryHere } from './in-run.js'
+import { listedProjects, repositoryHere } from './in-session.js'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { noProjectYet } from './attention.js'

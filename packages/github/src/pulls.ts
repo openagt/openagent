@@ -837,13 +837,13 @@ export async function cachedOpenPrs(cwd: string, read: (cwd: string) => Promise<
 }
 
 /** How long after its run ended a request its record names, which no read here has yet, is read by its branch. */
-const RUN_REQUEST_RECENT_MS = 10 * 60_000
+const SESSION_REQUEST_RECENT_MS = 10 * 60_000
 
 /** How soon a run's request its branch's read did not have yet is asked again: GitHub lists a new one a few seconds after it is opened. */
-const RUN_REQUEST_AGAIN_MS = 5_000
+const SESSION_REQUEST_AGAIN_MS = 5_000
 
 /** When each run's request no read had yet was last asked by its branch, by its address. */
-const runRequestAsked = new Map<string, number>()
+const sessionRequestAsked = new Map<string, number>()
 
 /**
  * The open requests the project's runs' records name that its listing of open ones (`listed`) does
@@ -851,20 +851,20 @@ const runRequestAsked = new Map<string, number>()
  * its page reads it by its branch, at once, while the listing is read again only once it is 20 s
  * old, and GitHub lists a new request a few seconds late. So "Waiting on human" says it the moment
  * the session's page does. A request no read has yet, of a run working or ended in the last
- * {@link RUN_REQUEST_RECENT_MS}, is read by its branch now.
+ * {@link SESSION_REQUEST_RECENT_MS}, is read by its branch now.
  */
-export async function runRequestsOpen(cwd: string, runs: readonly SessionWithRequests[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
+export async function sessionRequestsOpen(cwd: string, sessions: readonly SessionWithRequests[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
   const have = new Set(listed.map(pr => pr.url))
-  const recent = (run: SessionWithRequests) => run.status === 'working' || (run.endedAt !== undefined && now - Date.parse(run.endedAt) < RUN_REQUEST_RECENT_MS)
+  const recent = (session: SessionWithRequests) => session.status === 'working' || (session.endedAt !== undefined && now - Date.parse(session.endedAt) < SESSION_REQUEST_RECENT_MS)
   const found = await Promise.all(
-    runs.map(async (run): Promise<OpenPr[]> => {
-      const url = run.pr?.url
+    sessions.map(async (session): Promise<OpenPr[]> => {
+      const url = session.pr?.url
       if (url === undefined || have.has(url)) return []
-      const asked = runRequestAsked.get(url)
-      if (!newest.has(url) && run.branch !== undefined && recent(run) && (asked === undefined || now - asked >= RUN_REQUEST_AGAIN_MS)) {
-        runRequestAsked.set(url, now)
-        forgetBranchPrs(cwd, run.branch)
-        await cachedPrsForBranch(cwd, run.branch, gitHost, { wait: true }).catch(() => undefined)
+      const asked = sessionRequestAsked.get(url)
+      if (!newest.has(url) && session.branch !== undefined && recent(session) && (asked === undefined || now - asked >= SESSION_REQUEST_AGAIN_MS)) {
+        sessionRequestAsked.set(url, now)
+        forgetBranchPrs(cwd, session.branch)
+        await cachedPrsForBranch(cwd, session.branch, gitHost, { wait: true }).catch(() => undefined)
       }
       const known = newest.get(url)?.request
       return known?.state === 'open' ? [openPrOf(known)] : []

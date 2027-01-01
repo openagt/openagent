@@ -1,6 +1,6 @@
 import { readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { homeUrlFor } from './home.js'
 import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
@@ -85,21 +85,21 @@ export interface PrDeps {
  * its own name may carry a request under the name it pushes to ({@link requestCarrying}). None for
  * a run with neither a branch nor a landed commit.
  */
-export async function readRunPr(root: string, agentId: string, run: RunSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
-  const at = await workAt(root, agentId, run, repo)
+export async function readSessionPr(root: string, agentId: string, session: SessionSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
+  const at = await workAt(root, agentId, session, repo)
   if (!at) return undefined
   const handoff = await (deps.branch ?? readHandoff)(at).catch(() => undefined)
   if (!handoff) return undefined
   const onGithub = await (deps.onGithub ?? (async cwd => (await homeUrlFor(cwd).catch(() => undefined)) !== undefined))(at.cwd)
   const branch = at.branch
-  const asked = onGithub && branch !== undefined ? await requestsOf(at.cwd, branch, run?.endedAt, deps) : []
+  const asked = onGithub && branch !== undefined ? await requestsOf(at.cwd, branch, session?.endedAt, deps) : []
   const listed = asked ?? []
   // A copy's request is on no record: the one its branch has is the copy's.
-  const recorded = repo === undefined ? run?.pr : undefined
+  const recorded = repo === undefined ? session?.pr : undefined
   const live = recorded ? (listed.find(pr => pr.number === recorded.number) ?? (onGithub ? await requestElsewhere(at.cwd, recorded.url, deps.gitHost ?? projectGitHost) : undefined)) : undefined
-  const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, run?.endedAt, deps) : undefined
-  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, run?.startedAt) ?? carried)
-  const latest = pickAgentPr(listed, run?.startedAt, 'latest') ?? pr
+  const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, session?.endedAt, deps) : undefined
+  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, session?.startedAt) ?? carried)
+  const latest = pickAgentPr(listed, session?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
 }
@@ -135,8 +135,8 @@ export interface EarlierPrRead {
  * said so while GitHub's lists lag (`holdRequest`). None for a number that is not one of them; its
  * state unknown where GitHub has not listed it.
  */
-export async function readEarlierPr(root: string, run: RunSummary | undefined, number: number, gitHost: GitHostFor = projectGitHost, copy?: { repo: string; cwd: string }): Promise<EarlierPrRead | undefined> {
-  const named = copy !== undefined ? run?.copyPrs?.find(pr => pr.repo === copy.repo && pr.number === number) : run?.earlierPrs?.find(pr => pr.number === number && pr.url !== run.pr?.url)
+export async function readEarlierPr(root: string, session: SessionSummary | undefined, number: number, gitHost: GitHostFor = projectGitHost, copy?: { repo: string; cwd: string }): Promise<EarlierPrRead | undefined> {
+  const named = copy !== undefined ? session?.copyPrs?.find(pr => pr.repo === copy.repo && pr.number === number) : session?.earlierPrs?.find(pr => pr.number === number && pr.url !== session.pr?.url)
   if (!named) return undefined
   const cwd = copy?.cwd ?? root
   // Its read names its branch: what the request is read again by.

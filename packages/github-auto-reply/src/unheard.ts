@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import { workedIn, type AnyDiaryLine, type RunCard } from '@openagt/sessions'
+import { workedIn, type AnyDiaryLine, type SessionCard } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, REPLY, agentSigned, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
@@ -139,8 +139,8 @@ interface KeptAccount {
 }
 
 /** A run of this computer with where it is kept: its project's folder, or the sessions home. */
-export interface PlacedRun {
-  card: RunCard
+export interface PlacedSession {
+  card: SessionCard
   home: string
 }
 
@@ -157,11 +157,11 @@ export interface UnheardDeps {
   /** The account the call of `writer` naming `named` works as, on a team the caller's to call; none when it is not theirs. */
   calledAs: (writer: string, named: string) => Promise<string | undefined>
   /** Every run of this computer, of every project and none, as its record stands. */
-  runs: () => Promise<PlacedRun[]>
+  sessions: () => Promise<PlacedSession[]>
   /** The account runs use, which a run whose record names none worked as. */
   runsAs?: () => string | undefined | Promise<string | undefined>
   /** A run's log as it stands, every line. */
-  diary: (run: PlacedRun) => Promise<readonly AnyDiaryLine[]>
+  diary: (session: PlacedSession) => Promise<readonly AnyDiaryLine[]>
   /** Where this computer's dashboard is, as a link to one of its sessions opens. */
   dashboard: () => Promise<string>
   /** This computer's name, as a run's record names where it ran. */
@@ -171,11 +171,11 @@ export interface UnheardDeps {
   /** Start the session: resolves once its run took it, throws when it did not. */
   start: (start: UnheardStart) => Promise<void>
   /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
-  hand: (run: PlacedRun, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
+  hand: (session: PlacedSession, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
   /** Resume an ended run where it is kept with `text`, for `by`: whether its run took it (a run still held by a process does not); throws when its process refused it. */
-  resume: (run: PlacedRun, text: string, by: string | undefined) => Promise<boolean>
+  resume: (session: PlacedSession, text: string, by: string | undefined) => Promise<boolean>
   /** Where a run keeps what it owes; and where what a run started for a thread, as an account, will owe waits. */
-  owed: (run: PlacedRun) => string
+  owed: (session: PlacedSession) => string
   owedFor: (thread: string, account: string) => string
   /** Where the watcher keeps what it heard. */
   keptAt: string
@@ -233,13 +233,13 @@ const wordLine = (word: Word, heard: Heard): string => {
 const said = (word: Word, heard: Heard): string => `@${word.by} on ${heard.repo}#${heard.number}${word.line !== undefined ? `, ${onLine(word)}` : ''}: ${word.body.replace(/\s+/g, ' ').trim()}`
 
 /** The pull requests a run's record names as its own: the one it opened, the ones before it, its copies'. */
-const prsOf = (card: RunCard): string[] => {
+const prsOf = (card: SessionCard): string[] => {
   const urls = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [])
   return [...(card.pr !== undefined ? [card.pr.url] : []), ...urls(card.caller?.['earlierPrs']), ...urls(card.caller?.['copyPrs'])].map(url => url.toLowerCase())
 }
 
 /** Whether a run was started for the thread at `url`, or its pull request is it. */
-const isFor = (card: RunCard, url: string): boolean => (typeof card.caller?.['for'] === 'string' && card.caller['for'].toLowerCase() === url.toLowerCase()) || prsOf(card).includes(url.toLowerCase())
+const isFor = (card: SessionCard, url: string): boolean => (typeof card.caller?.['for'] === 'string' && card.caller['for'].toLowerCase() === url.toLowerCase()) || prsOf(card).includes(url.toLowerCase())
 
 const sameLogin = (a: unknown, b: unknown): boolean => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
 
@@ -433,12 +433,12 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
   const listed = await threadsSince(gh, since, covered)
   const wanted = new Map<string, Subject & { updatedAt?: string }>([...listed].filter(([key, { updatedAt }]) => updatedAt === undefined || was.threads[key] !== updatedAt))
   for (const row of inbox.unsettled()) {
-    const subject = row.run === undefined ? subjectAt(row.on) : undefined
+    const subject = row.session === undefined ? subjectAt(row.on) : undefined
     if (subject !== undefined && !wanted.has(keyOf(subject))) wanted.set(keyOf(subject), listed.get(keyOf(subject)) ?? subject)
   }
   const threads = Object.fromEntries([...listed].flatMap(([key]) => (was.threads[key] !== undefined ? [[key, was.threads[key]]] : [])))
   const context = { ...was.context }
-  const cards = wanted.size > 0 ? await deps.runs() : []
+  const cards = wanted.size > 0 ? await deps.sessions() : []
   const unread: { on: string; why: string }[] = []
   for (const [key, subject] of wanted) {
     const read = await readAs(gh, account, subject, since).catch((err: unknown) => {
@@ -451,11 +451,11 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     if (unread.some(({ on }) => subjectAt(on)?.repo === subject.repo && subjectAt(on)?.number === subject.number)) continue
     if (subject.updatedAt !== undefined) threads[key] = subject.updatedAt
     const all = read !== undefined ? wordsOf(read, account, people, since) : []
-    for (const row of inbox.unsettled()) if (row.run === undefined && subjectAt(row.on) !== undefined && keyOf(subjectAt(row.on)!) === key && !all.some(word => word.id === row.key)) inbox.drop(row.key)
+    for (const row of inbox.unsettled()) if (row.session === undefined && subjectAt(row.on) !== undefined && keyOf(subjectAt(row.on)!) === key && !all.some(word => word.id === row.key)) inbox.drop(row.key)
     if (read === undefined) continue
     const { on } = read
     for (const word of all) inbox.add(word.id, { id: word.id, at: word.at, url: word.url, by: word.by, on: on.url }, now)
-    const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.run === undefined))
+    const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.session === undefined))
     if (words.length === 0) continue
     const heard = await sessionOf(read, account, cards, deps).then(
       found => hear(account, gh, on, words, context[on.url] ?? [], found, deps, log, eyes),
@@ -471,7 +471,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     for (const word of words) {
       if (nobodys.has(word)) inbox.leave(word.id, nobodys.get(word)!, log)
       else if (heard.left.includes(word)) inbox.hold(word.id, heard.why ?? 'No session has it')
-      else if (heard.run !== undefined) inbox.give([word.id], heard.run)
+      else if (heard.session !== undefined) inbox.give([word.id], heard.session)
       else inbox.leave(word.id, heard.none ?? 'it is written to a person', log)
     }
   }
@@ -488,7 +488,7 @@ interface HeardAs {
   left: Word[]
   kept: Word[]
   why?: string
-  run?: string
+  session?: string
   none?: string
   nobodys?: [Word, string][]
 }
@@ -528,7 +528,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
   if (session === undefined) {
     const started = await startFor(account, gh, on, its, { prompt: unheardPrompt(on, its[0]!.by, account, lost), attached: lines.join('\n') }, deps, log, eyes)
     if (started.left.length > 0) return { ...started, left: words, kept: before }
-    if (started.run !== undefined) await eyes.put(words.map(word => word.id))
+    if (started.session !== undefined) await eyes.put(words.map(word => word.id))
     return { ...started, kept: [] }
   }
   const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...lines].join('\n')
@@ -543,11 +543,10 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
   // Only now, the session has them: the 👀 says so, on every word, those kept before have theirs. Each is owed, but those
   // written to a person. Whether to answer is the agent's (#2770).
   await eyes.put(words.map(word => word.id))
-  const run = session.card.id
-  if (its.length === 0) return { left: [], kept: [], run }
+  if (its.length === 0) return { left: [], kept: [], session: session.card.id }
   const handed = new Date().toISOString()
   await updateOwed(deps.owed(session), lines => owe(lines, its.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
-  return { left: [], kept: [], run }
+  return { left: [], kept: [], session: session.card.id }
 }
 
 /**
@@ -555,7 +554,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
  * from its start. Answers the words left with no session, for the next look, and why: none once its run took them, or
  * when another computer holding the account has.
  */
-async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[], ask: Pick<UnheardStart, 'prompt' | 'attached'>, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<Pick<HeardAs, 'left' | 'why' | 'run' | 'none'>> {
+async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[], ask: Pick<UnheardStart, 'prompt' | 'attached'>, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<Pick<HeardAs, 'left' | 'why' | 'session' | 'none'>> {
   const ids = words.map(word => word.id)
   const taken = await gh(eyesArgs(ids), homedir()).then(answered => takenElsewhere(JSON.parse(answered) as unknown), (): string[] => [])
   if (ids.some(id => taken.includes(`${id} ${account.toLowerCase()}`))) return { left: [], none: 'an agent of another computer took it' }
@@ -576,7 +575,7 @@ async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[],
     await deps.start({ for: on.url, account, by, ...ask })
     if (put) eyes.had(ids)
     else await eyes.put(ids)
-    return { left: [], run: `for ${on.url}` }
+    return { left: [], session: `for ${on.url}` }
   } catch (err) {
     // Heard only once a run took them: their 👀 and what it would owe go, and the next look tries again.
     const why = err instanceof Error ? err.message : String(err)
@@ -589,13 +588,13 @@ async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[],
 
 /** Whose a thread is: its session here, or `lost`, one the account opened, or wrote on and still open, whose session is neither here nor on another computer; else why no session is to hear it. */
 interface Found {
-  session?: PlacedRun
+  session?: PlacedSession
   lost?: Lost
   why?: string
 }
 
 /** The runs of this computer among `cards` that work as `account`. */
-async function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun[]> {
+async function ofAccount(account: string, cards: readonly PlacedSession[], deps: UnheardDeps): Promise<PlacedSession[]> {
   const runsAs = await deps.runsAs?.()
   // A session in a project's own folder is never woken nor handed to from GitHub (#2963), as `replies.ts` has it: the thread gets a session of its own.
   return cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account) && workedIn(card) !== 'folder')
@@ -609,14 +608,14 @@ async function ofAccount(account: string, cards: readonly PlacedRun[], deps: Unh
  * that is still open (#3037), unless one of those links opens on another computer's dashboard: the
  * session is that computer's.
  */
-async function sessionOf({ on, own, opened, over }: Read, account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<Found> {
+async function sessionOf({ on, own, opened, over }: Read, account: string, cards: readonly PlacedSession[], deps: UnheardDeps): Promise<Found> {
   const mine = await ofAccount(account, cards, deps)
-  const newest = (of: PlacedRun[]): PlacedRun | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
+  const newest = (of: PlacedSession[]): PlacedSession | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
   const its = newest(mine.filter(({ card }) => isFor(card, on.url)))
   if (its !== undefined) return { session: its }
   const texts = await own()
   const links = texts.flatMap(({ body }) => sessionsLinked(body))
-  const session = newest(mine.filter(({ card }) => links.some(link => link.run === card.id))) ?? (opened !== undefined ? await openerOf(opened.addresses, opened.at, mine, deps.diary) : undefined)
+  const session = newest(mine.filter(({ card }) => links.some(link => link.session === card.id))) ?? (opened !== undefined ? await openerOf(opened.addresses, opened.at, mine, deps.diary) : undefined)
   if (session !== undefined) return { session }
   if (opened === undefined && texts.length === 0) return { why: `@${account} wrote nothing there, and it does not call it` }
   if (!allHere(links, await deps.dashboard())) return { why: 'a session of another computer has the thread' }

@@ -12,6 +12,6 @@ const EVERY_MS = 15_000
  */
 export function ReadPrs({ projectId, agentId }: UiChatPartProps) {
   const host = useModuleHost()
-  usePolled(() => server(host).runPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId])
+  usePolled(() => server(host).sessionPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId])
   return null
 }

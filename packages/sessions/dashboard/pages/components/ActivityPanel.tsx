@@ -41,7 +41,7 @@ export function ActivityPanel({
   finished = 0,
   subagents,
   onOpenSubagent,
-  run,
+  session,
   className,
 }: {
   /** The computer the session runs on. */
@@ -64,7 +64,7 @@ export function ActivityPanel({
   subagents: readonly WorkingSubagent[]
   onOpenSubagent?: ((key: string) => void) | undefined
   /** The session's run, as the modules' parts of its page are told it. */
-  run: UiChatPartProps
+  session: UiChatPartProps
   className?: string
 }) {
   const now = useNow(background.length > 0 || subagents.length > 0)
@@ -81,7 +81,7 @@ export function ActivityPanel({
             {project.address ? repoPath(project.address) : project.name}
           </EnvironmentRow>
         )}
-        <ChatParts at="environment" run={run} />
+        <ChatParts at="environment" session={session} />
         {branch && (
           <EnvironmentRow icon={GitBranch} title={`Branch\n${branch}`}>
             {branch}
@@ -107,7 +107,7 @@ export function ActivityPanel({
             <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
           {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. While it works, the reading follows it. */}
-          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : run.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
+          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : session.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
           {/* A pick made for the next message: the session holds the one its record keeps until then. */}
           {contextChoice?.pending !== undefined && contextChoice.pending !== contextChoice.pick && (
             <p className="text-xs text-muted-foreground">{`${pickWords(contextChoice.pending, contextChoice.window)} from your next message`}</p>
@@ -129,7 +129,7 @@ export function ActivityPanel({
               end={
                 <>
                   {one.since !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(one.since))}</span>}
-                  {one.task !== undefined && <StopTask projectId={run.projectId} agentId={run.agentId} task={one.task} name={one.name} />}
+                  {one.task !== undefined && <StopTask projectId={session.projectId} agentId={session.agentId} task={one.task} name={one.name} />}
                 </>
               }
             >
@@ -148,7 +148,7 @@ export function ActivityPanel({
                 end={
                   <>
                     <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
-                    <StopTask projectId={run.projectId} agentId={run.agentId} task={task.id} name={name} />
+                    <StopTask projectId={session.projectId} agentId={session.agentId} task={task.id} name={name} />
                   </>
                 }
               >
@@ -159,9 +159,9 @@ export function ActivityPanel({
           {finished > 0 && <p className="text-xs text-muted-foreground">{`${finished} finished`}</p>}
         </Part>
       )}
-      <ChatParts at="activity" run={run} />
+      <ChatParts at="activity" session={session} />
       <Part name="Changes">
-        <ChangesRows run={run} />
+        <ChangesRows session={session} />
         {/* No row says anything, and none is still to be read: the session has no work to hand off. */}
         <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row],[data-work-unread]))>&]:block">No changes yet.</p>
         <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Loading changes…</p>

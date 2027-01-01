@@ -19,10 +19,10 @@ import {
   type ModuleHost,
   type UiCardProps,
 } from '@openagt/ui/module'
-import { ActivityPart, EnvironmentRow, runSaid, type UiRunProps } from '@openagt/sessions/parts'
+import { ActivityPart, EnvironmentRow, sessionSaid, type UiSessionProps } from '@openagt/sessions/parts'
 import { StopTask } from './pages/components/StopTask.js'
-import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
-import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'
+import type { LeftProcess, LeftSession } from '../src/engine/left-running.js'
+import { isOld, keptSessions, openAddress, portsSaid, shortCommand } from './left-running.js'
 import { server } from './reads.js'
 
 // What sessions leave running on this computer (#2608), shown rather than killed: a server started
@@ -36,17 +36,17 @@ import { server } from './reads.js'
 /** How often what is left running is looked at again: a look at `/proc`, a few ms. */
 const EVERY_MS = 10_000
 
-const NONE: LeftRun[] = []
+const NONE: LeftSession[] = []
 
 /**
  * What the sessions left running, or with `agentId` that session's alone, looked at again every
- * {@link EVERY_MS}. What was shown stays until a read says it is gone ({@link keptRuns}): a read
+ * {@link EVERY_MS}. What was shown stays until a read says it is gone ({@link keptSessions}): a read
  * still under way or failed changes nothing, and one that could not read a session keeps its rows.
  */
 function useLeftRunning(host: ModuleHost, agentId?: string) {
-  const shown = useRef<LeftRun[]>(NONE)
-  const polled = usePolled<LeftRun[]>(
-    async () => keptRuns(shown.current, await server(host).leftRunning(agentId !== undefined ? { agentId } : {})),
+  const shown = useRef<LeftSession[]>(NONE)
+  const polled = usePolled<LeftSession[]>(
+    async () => keptSessions(shown.current, await server(host).leftRunning(agentId !== undefined ? { agentId } : {})),
     NONE,
     EVERY_MS,
     [agentId],
@@ -129,10 +129,10 @@ function ProcessDetails({ left }: { left: LeftProcess }) {
 
 
 /** A session's Activity part: the processes it left running, each with Open and Stop. Nothing when it left none. */
-export function LeftPart({ agentId }: UiRunProps) {
+export function LeftPart({ agentId }: UiSessionProps) {
   const host = useModuleHost()
   const { value, reload } = useLeftRunning(host, agentId)
-  const processes = value.find(run => run.runId === agentId)?.processes ?? []
+  const processes = value.find(session => session.sessionId === agentId)?.processes ?? []
   if (processes.length === 0) return null
   return (
     <ActivityPart name="Left running">
@@ -159,18 +159,18 @@ export function LeftPart({ agentId }: UiRunProps) {
 }
 
 /** The project a session's page is in, for its link: its project's, the sessions' for one with no project. */
-function pageProject(run: LeftRun): string {
-  return run.projectId ?? NO_PROJECT
+function pageProject(session: LeftSession): string {
+  return session.projectId ?? NO_PROJECT
 }
 
 /**
  * The sessions whose rows the card shows: on the Overview of every project, all of them, those with
  * no project too; with a project picked, that project's.
  */
-function shownRuns(runs: readonly LeftRun[], projects: UiCardProps['projects'], registered: number): LeftRun[] {
-  if (projects.length >= registered) return [...runs]
+function shownSessions(sessions: readonly LeftSession[], projects: UiCardProps['projects'], registered: number): LeftSession[] {
+  if (projects.length >= registered) return [...sessions]
   const shown = new Set(projects.map(project => project.id))
-  return runs.filter(run => run.projectId !== undefined && shown.has(run.projectId))
+  return sessions.filter(session => session.projectId !== undefined && shown.has(session.projectId))
 }
 
 /** "Old": muted, with a word saying so. Never stopped for it. */
@@ -187,50 +187,50 @@ export function LeftRunningCard({ projects }: UiCardProps) {
   const host = useModuleHost()
   const registered = useProjects().length
   const { value, reload } = useLeftRunning(host)
-  const runs = shownRuns(value, projects, registered)
-  if (runs.length === 0) return null
+  const sessions = shownSessions(value, projects, registered)
+  if (sessions.length === 0) return null
   const now = Date.now()
-  const count = runs.reduce((sum, run) => sum + run.processes.length + run.waiting.length, 0)
+  const count = sessions.reduce((sum, session) => sum + session.processes.length + session.waiting.length, 0)
   return (
     <PanelGroup bare title="Left running" count={count}>
       <PartDescription>Commands and servers that sessions left running. Stop the ones you no longer need.</PartDescription>
       <Panel>
-        {runs.flatMap(run => {
-          const projectId = pageProject(run)
-          const session = run.title ?? 'A session'
-          const href = host.agentHref(projectId, run.runId)
-          const onClick = () => host.openAgent(projectId, run.runId)
-          const ended = run.endedAt !== undefined ? `ended ${formatAge(run.endedAt)}` : run.status === 'running' ? runSaid(run.status) : undefined
+        {sessions.flatMap(session => {
+          const projectId = pageProject(session)
+          const name = session.title ?? 'A session'
+          const href = host.agentHref(projectId, session.sessionId)
+          const onClick = () => host.openAgent(projectId, session.sessionId)
+          const ended = session.endedAt !== undefined ? `ended ${formatAge(session.endedAt)}` : session.status === 'running' ? sessionSaid(session.status) : undefined
           return [
-            ...run.waiting.map(task => (
+            ...session.waiting.map(task => (
               <PanelRow
-                key={`${run.runId}:task:${task.id}`}
+                key={`${session.sessionId}:task:${task.id}`}
                 state={<SquareTerminal className="size-4 text-muted-foreground" aria-hidden />}
                 title={task.command !== undefined ? shortCommand(task.command) : (task.description ?? 'A background task')}
                 {...(task.command !== undefined ? { details: <HoverDetails command={task.command} details={[task.description !== undefined && { name: 'For', value: task.description }]} /> } : {})}
-                meta={[session, 'its agent waits on it', `since ${formatAge(task.since)}`]}
+                meta={[name, 'its agent waits on it', `since ${formatAge(task.since)}`]}
                 href={href}
                 onClick={onClick}
-                actions={<StopTask projectId={projectId} agentId={run.runId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />}
+                actions={<StopTask projectId={projectId} agentId={session.sessionId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />}
               />
             )),
-            ...run.processes.map(left => {
-              const old = isOld(run, left.startedAt, now)
+            ...session.processes.map(left => {
+              const old = isOld(session, left.startedAt, now)
               return (
                 <PanelRow
-                  key={`${run.runId}:${left.pid}:${left.startTicks}`}
+                  key={`${session.sessionId}:${left.pid}:${left.startTicks}`}
                   className={cn(old && 'text-muted-foreground')}
                   state={left.ports.length > 0 ? <Globe className="size-4 text-muted-foreground" aria-hidden /> : <SquareTerminal className="size-4 text-muted-foreground" aria-hidden />}
                   title={<span className="font-mono text-xs">{shortCommand(left.command)}</span>}
                   details={<ProcessDetails left={left} />}
-                  meta={[session, portsSaid(left), `started ${formatAge(left.startedAt)}`, ended]}
+                  meta={[name, portsSaid(left), `started ${formatAge(left.startedAt)}`, ended]}
                   {...(old ? { before: <OldMark /> } : {})}
                   href={href}
                   onClick={onClick}
                   actions={
                     <>
                       <OpenLeft left={left} />
-                      <StopLeft agentId={run.runId} left={left} onStopped={() => void reload()} />
+                      <StopLeft agentId={session.sessionId} left={left} onStopped={() => void reload()} />
                     </>
                   }
                 />

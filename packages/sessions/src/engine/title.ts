@@ -269,7 +269,7 @@ export async function startNaming(driver: Driver, signal?: AbortSignal): Promise
  * Never throws and never takes long: an agent that cannot say, is not signed in, or is slow leaves
  * the run with the person's own words, which is what every run had before.
  */
-export async function nameRun(
+export async function nameFor(
   driver: Driver,
   opts: { prompt: string; from?: NamedFrom; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<string | undefined> {
@@ -320,13 +320,13 @@ export interface AskedName {
 
 /**
  * Ask for the run's name: the one its starter is getting it ({@link NAME_FILE_ENV}), or, without
- * one or when the starter could not get one, of the coding agent here ({@link nameRun}).
+ * one or when the starter could not get one, of the coding agent here ({@link nameFor}).
  */
 export function askName(driver: Driver, prompt: string): AskedName {
   const stop = new AbortController()
   const file = process.env[NAME_FILE_ENV]
   delete process.env[NAME_FILE_ENV]
-  const asked = () => nameRun(driver, { prompt, signal: stop.signal })
+  const asked = () => nameFor(driver, { prompt, signal: stop.signal })
   const title = file === undefined ? asked() : givenName(file, stop.signal).then(given => (given === 'ask' ? asked() : given))
   return { title, stop }
 }
@@ -364,7 +364,7 @@ export type StartName = Promise<string | undefined> | false
  * or by asking itself. `env` is the process's; `started` is called once it is spawned.
  */
 export function nameHandOver(title: StartName | undefined): { env: Record<string, string>; started: () => void } {
-  if (title === false) return { env: { OPENAGENT_NAME_RUN: '0' }, started: () => {} }
+  if (title === false) return { env: { OPENAGENT_NAME_SESSION: '0' }, started: () => {} }
   if (title === undefined) return { env: {}, started: () => {} }
   const file = join(tmpdir(), `openagent-name-${randomUUID()}.json`)
   return { env: { [NAME_FILE_ENV]: file }, started: () => void title.then(name => handName(file, name), () => handName(file, undefined)) }

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND } from './command.js'
 import { newsOf, runCommandFor } from './notify.js'
 
@@ -14,7 +14,7 @@ export { NOTIFY_COMMAND } from './command.js'
  */
 export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleDefinition & SessionPlugin {
   // The pull request each leg of a run started with: one it has at its end is news only when it is another.
-  const atStart = new WeakMap<RunContext, string | undefined>()
+  const atStart = new WeakMap<SessionContext, string | undefined>()
   return defineModule<SessionPlugin>({
     name: 'notifications-command',
     plugin: { scope: 'computer', label: 'Notification command', about: 'Runs your own command when an agent asks you a question or opens a pull request.' },

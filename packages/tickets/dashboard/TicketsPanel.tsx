@@ -96,14 +96,14 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   const queued = useQueuedAsk(projectId, ticket)
   const said = claimSaid(ticket)
   // A claim by one of the project's runs opens that run (#1748), a link to it; any other narrows the list to claimed (#1144).
-  const run = ticket.lockedByAgent
+  const session = ticket.lockedByAgent
   const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
-  const stagePress = ticket.locked && run ? (
+  const stagePress = ticket.locked && session ? (
     <a
-      href={host.agentHref(projectId, run.id)}
+      href={host.agentHref(projectId, session.id)}
       aria-label={claimLabel}
       title={`Claimed by ${holder}: open the session`}
-      onClick={inPlace(() => host.openAgent(projectId, run.id))}
+      onClick={inPlace(() => host.openAgent(projectId, session.id))}
       className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}
     >
       {stage}
@@ -248,7 +248,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
   const [starting, setStarting] = useState(false)
   const update = async () => {
     setStarting(true)
-    await run(() => host.startRun(projectId, UPDATE_TICKETS_PROMPT), 'Could not start an agent.')
+    await run(() => host.startSession(projectId, UPDATE_TICKETS_PROMPT), 'Could not start an agent.')
     setStarting(false)
   }
   return (
@@ -268,7 +268,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
         variant="secondary"
         busy={busy || starting}
         onStart={() => void update()}
-        onConfigure={() => host.configureRun(projectId, UPDATE_TICKETS_PROMPT)}
+        onConfigure={() => host.configureSession(projectId, UPDATE_TICKETS_PROMPT)}
         lastImportedAt={meta?.lastImportedAt}
       />
       <ButtonLink variant={primary ? 'default' : 'secondary'} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ProjectionRead, Waiting } from '../../src/index.js'
 import { onWaiting } from '../rpc/reads.js'
-import { runsAgain, useRunsPace } from '../lib/runs-changed.js'
+import { sessionsAgain, useSessionsPace } from '../lib/sessions-changed.js'
 import { usePolled } from '../lib/use-async.js'
-import { stillListed, waitingOn, withoutItems, withoutRuns } from '../lib/use-waiting.js'
+import { stillListed, waitingOn, withoutItems, withoutSessions } from '../lib/use-waiting.js'
 
 /** Stable initial for the poll of what waits on the person, so it does not churn on every render. */
 const EMPTY_WAITING: ProjectionRead<Waiting> = { items: [], whole: [] }
@@ -25,17 +25,17 @@ export function useWaitingShown({ scope, column, deleted }: { scope: string | nu
   const { value: waitingPolled, state: waitingState } = usePolled<ProjectionRead<Waiting>>(
     onWaiting,
     EMPTY_WAITING,
-    useRunsPace(5000),
+    useSessionsPace(5000),
     [],
     { remember: 'waiting', stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   // What waited on the sessions a message or an answer sent from this page goes on with: it goes the
   // moment it is sent. A read lists it for seconds more, until the run's own process is up and its
   // record says it works. Kept out until a read no longer lists it: the run may wait on it again.
   const [wentOn, setWentOn] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => setWentOn(over => stillListed(over, waitingPolled)), [waitingPolled])
-  const waitingRead = useMemo(() => withoutItems(withoutRuns(waitingPolled, deleted), wentOn), [waitingPolled, deleted, wentOn])
+  const waitingRead = useMemo(() => withoutItems(withoutSessions(waitingPolled, deleted), wentOn), [waitingPolled, deleted, wentOn])
   /** Run `id` goes on: what waited on it waits on the person no more. */
   const goneOn = (id: string) => {
     const waited = waitingOn(waitingPolled, id)

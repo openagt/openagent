@@ -101,15 +101,15 @@ describe('the presses', () => {
 
   test('each press asks the server part its step, of the run or of the copy it is on', async () => {
     const { host, asked } = pressing()
-    const run = { projectId: 'p1', agentId: 'r1' }
-    const copy = { ...run, repo: 'app' }
-    await action('commit').run!(host, run)
-    await action('merge').run!(host, run)
+    const session = { projectId: 'p1', agentId: 'r1' }
+    const copy = { ...session, repo: 'app' }
+    await action('commit').run!(host, session)
+    await action('merge').run!(host, session)
     await action('merge').run!(host, copy)
     await action('only-add').run!(host, copy)
     await action('push').run!(host, copy)
-    await action('discard').run!(host, run)
-    await action('set-aside').run!(host, run)
+    await action('discard').run!(host, session)
+    await action('set-aside').run!(host, session)
     await action('set-aside').run!(host, copy)
     expect(asked).toEqual([
       ['commit', { agentId: 'r1' }],

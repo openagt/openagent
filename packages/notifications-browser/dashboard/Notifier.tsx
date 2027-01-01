@@ -1,6 +1,6 @@
 import { readActivity, type ActivityItem } from '@openagt/sessions/parts'
 import { useMemo } from 'react'
-import { runsAgain, useModuleHost, usePolled, useProjectLabel, useWaiting, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
+import { sessionsAgain, useModuleHost, usePolled, useProjectLabel, useWaiting, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
 import { useKinds } from './kinds.js'
 import { ACTIVITY, WAITING, useNewItemNotifications } from './notify.js'
 
@@ -23,7 +23,7 @@ export function Notifier() {
   useNewItemNotifications(useLabelled(waiting.state === 'fresh' ? waiting.all : NOTHING_WAITING), kinds?.waiting === true, WAITING, host.openAgent)
   // Read only while it is told of: nothing else here shows it.
   const activityOn = kinds?.activity === true
-  const { value: activity } = usePolled<ProjectionRead<ActivityItem>>(activityOn ? () => readActivity() : null, NO_ACTIVITY, 15_000, [activityOn, host], undefined, runsAgain(undefined))
+  const { value: activity } = usePolled<ProjectionRead<ActivityItem>>(activityOn ? () => readActivity() : null, NO_ACTIVITY, 15_000, [activityOn, host], undefined, sessionsAgain(undefined))
   useNewItemNotifications(useLabelled(activity), activityOn, ACTIVITY, host.openAgent)
   return null
 }

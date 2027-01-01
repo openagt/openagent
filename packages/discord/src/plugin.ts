@@ -8,5 +8,5 @@ import type { SkillsPlugin } from '@openagt/skills/plugin'
 export default defineModule<SkillsPlugin>({
   name: 'discord',
   plugin: { scope: 'project', label: 'Discord', about: 'Agents post to a Discord channel.' },
-  skills: { runSkills: () => [{ name: 'discord', dir: new URL('../', import.meta.url), command: 'discord' }] },
+  skills: { sessionSkills: () => [{ name: 'discord', dir: new URL('../', import.meta.url), command: 'discord' }] },
 })

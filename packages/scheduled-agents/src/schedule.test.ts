@@ -9,7 +9,7 @@ import { parseInterval } from './pace.js'
 import { agentsByComputer } from './room.js'
 import { ableAgents, commandPrompt, homeAgent, promptCommand, readSchedule, skillFile, skillSchedule, skillText } from './schedule.js'
 import { FOUND_OPENING_OWN, ownAttached } from './check.js'
-import { AGENTS as AGENT_NAMES, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, OWN_AUTOMATIONS_DIR, RUN_SKILLS_DIR, isAgent } from './names.js'
+import { AGENTS as AGENT_NAMES, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, OWN_AUTOMATIONS_DIR, SESSION_SKILLS_DIR, isAgent } from './names.js'
 
 const CLAUDE = '.claude/skills'
 const AGENTS = '.agents/skills'
@@ -80,7 +80,7 @@ test("an automation may name the coding agent and the model its skill is made fo
   // A skill's file, in the folder it was read from or in an agent's own.
   assert.equal(skillFile({ name: 'triage quick', dir: CLAUDE }), '.claude/skills/triage/SKILL.md')
   assert.equal(skillFile({ name: 'triage quick', dir: CLAUDE }, AGENT_SKILLS_DIR.codex), '.agents/skills/triage/SKILL.md')
-  assert.deepEqual([AGENT_SKILLS_DIR['claude-code'], AGENT_SKILLS_DIR.codex, RUN_SKILLS_DIR, DEFAULT_AGENT, AGENT_LABELS['claude-code'], AGENT_LABELS.codex], [CLAUDE, AGENTS, CLAUDE, 'claude-code', 'Claude Code', 'Codex'])
+  assert.deepEqual([AGENT_SKILLS_DIR['claude-code'], AGENT_SKILLS_DIR.codex, SESSION_SKILLS_DIR, DEFAULT_AGENT, AGENT_LABELS['claude-code'], AGENT_LABELS.codex], [CLAUDE, AGENTS, CLAUDE, 'claude-code', 'Claude Code', 'Codex'])
   assert.deepEqual([isAgent('codex'), isAgent('claude-code'), isAgent('claude'), isAgent(undefined), [...AGENT_NAMES]], [true, true, false, false, ['claude-code', 'codex']])
 })
 

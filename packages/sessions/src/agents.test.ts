@@ -3,14 +3,14 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createPlugins, defineModule, type DistributionEntry } from '@openagt/plugins'
-import type { RunAgent } from '@openagt/agent-driver'
+import type { CodingAgent } from '@openagt/agent-driver'
 import { codingAgent, codingAgents } from './agents.js'
 import { sessionsWith } from './engine/module.js'
 import type { SessionPlugin } from './plugin.js'
 
 // The coding agents a run can be on: those its distribution's modules bring, by their ids.
 
-const agent = (id: string): RunAgent => ({
+const agent = (id: string): CodingAgent => ({
   id,
   label: id,
   ready: async () => ({ problems: [], warnings: [] }),
@@ -19,7 +19,7 @@ const agent = (id: string): RunAgent => ({
   },
 })
 
-const giving = (name: string, ...agents: RunAgent[]) => ({ module: defineModule<SessionPlugin>({ name, sessions: { agents } }) })
+const giving = (name: string, ...agents: CodingAgent[]) => ({ module: defineModule<SessionPlugin>({ name, sessions: { agents } }) })
 const pluginsOf = (...entries: DistributionEntry[]) => createPlugins(entries, { store: memoryStore() })
 
 test("a run named no coding agent is on its distribution's first; one named, on that one; one the distribution has not is refused, naming the ones it has", async () => {

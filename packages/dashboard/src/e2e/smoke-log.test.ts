@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { writeRun } from '@openagt/sessions'
+import { writeSession } from '@openagt/sessions'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'
@@ -12,21 +12,21 @@ import { needsChrome, smoke } from './smoke.js'
 
 const { demo, flow, start, runIn } = smoke()
 
-const RUNS = 90
+const SESSIONS = 90
 
 /** The run prompted again after every other one had started. */
 const AGAIN = 60
 
 /** Record that many ended runs in the demo's project, a minute apart: `Run 0` the newest, and one of the older ones ({@link AGAIN}) prompted last. */
-async function recordRuns(to: Demo): Promise<void> {
+async function recordSessions(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
   process.env.XDG_CONFIG_HOME = join(to.home, '.config')
   try {
-    for (let at = 0; at < RUNS; at++) {
+    for (let at = 0; at < SESSIONS; at++) {
       const startedAt = new Date(Date.UTC(2026, 6, 19, 10) - at * 60_000).toISOString()
       const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, promptedAt: at === AGAIN ? '2026-07-19T11:00:00.000Z' : startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Run ${at}` }
-      const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], [{ kind: 'ended', status: 'done' }])
+      const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], [{ kind: 'ended', status: 'done' }])
       assert.ok(written.ok, `run ${at} is recorded`)
     }
   } finally {
@@ -52,17 +52,17 @@ async function scrollToEnd(page: Page): Promise<void> {
 
 test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scrolled to its end: one project's, and every project's", needsChrome, async () => {
   await flow('log-by-pages', async page => {
-    await recordRuns(demo())
+    await recordSessions(demo())
     await page.reload()
     await shows(page, 25)
-    for (const count of [50, 75, RUNS]) {
+    for (const count of [50, 75, SESSIONS]) {
       await scrollToEnd(page)
       await shows(page, count)
     }
     // Every project's, which the server sends no more of than are shown, and a page.
     await page.goto(demo().url)
     await shows(page, 25)
-    for (const count of [50, 75, RUNS]) {
+    for (const count of [50, 75, SESSIONS]) {
       await scrollToEnd(page)
       await shows(page, count)
     }
@@ -75,13 +75,13 @@ test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scro
 
 /** The addresses of the runs a list links to, once it is scrolled until it has `count` of them; no more come after. */
 async function linked(page: Page, list: string, count: number): Promise<string[]> {
-  const runs = () => page.evaluate<string[]>(`[...new Set([...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('href')).filter(href => /T\\d\\d-\\d\\d-\\d\\d-\\d{3}Z(\\?all)?$/.test(href)))].sort()`)
-  for (let tries = 0; tries < 300 && (await runs()).length < count; tries++) {
+  const sessions = () => page.evaluate<string[]>(`[...new Set([...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('href')).filter(href => /T\\d\\d-\\d\\d-\\d\\d-\\d{3}Z(\\?all)?$/.test(href)))].sort()`)
+  for (let tries = 0; tries < 300 && (await sessions()).length < count; tries++) {
     await page.evaluate(`document.querySelector('${list} [data-log-end]')?.scrollIntoView()`)
     await page.waitForTimeout(100)
   }
   await page.waitForTimeout(300)
-  return runs()
+  return sessions()
 }
 
 test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and every project\'s; one that asks a question stays in its place in both, marked, and the Overview lists it', needsChrome, async () => {
@@ -91,9 +91,9 @@ test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and eve
     await runIn(prompt, ['waiting'])
     for (const [address, all] of [[`${demo().url}/${demo().project.id}/logs`, false], [`${demo().url}/logs`, true]] as const) {
       await page.goto(address)
-      const inLog = await linked(page, '[data-rail-part="log"]', RUNS + 1)
-      assert.equal(inLog.length, RUNS + 1, 'the Log has every run')
-      assert.deepEqual(await linked(page, 'main', RUNS + 1), inLog, all ? "every project's" : "the project's")
+      const inLog = await linked(page, '[data-rail-part="log"]', SESSIONS + 1)
+      assert.equal(inLog.length, SESSIONS + 1, 'the Log has every run')
+      assert.deepEqual(await linked(page, 'main', SESSIONS + 1), inLog, all ? "every project's" : "the project's")
       // The run just started, then the old one prompted again, then the newest of the others.
       for (const list of ['[data-rail-part="log"]', 'main']) {
         const names = await page.evaluate<string[]>(`[...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('aria-label') ?? link.textContent)`)

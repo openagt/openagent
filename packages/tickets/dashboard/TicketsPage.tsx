@@ -1,10 +1,10 @@
 import { readAgents } from '@openagt/sessions/parts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Button, Empty, Page, PanelShape, Section, Slot, cn, runsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { Button, Empty, Page, PanelShape, Section, Slot, cn, sessionsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { AddToQueue, useAddToQueue, type ProjectLinks, type QueueStand } from './queue/AddToQueue.js'
 import { heldBack, holderAgent, planLink, ticketLink, withHolder, type TicketAsLink } from '../src/module.js'
-import { holdingRun } from './lib/holding-run.js'
+import { holdingSession } from './lib/holding-session.js'
 import type { ProjectTickets, WorkspaceTicket } from './lib/types.js'
 import { listTickets } from './lib/list.js'
 import {
@@ -50,7 +50,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
           if ('error' in listed) return { projectId: project.id, projectName: project.name, tickets: [], error: listed.error }
           const tickets = listed.tickets.map(ticket => {
             const holder = holderAgent(agents, ticket.lockedBy)
-            return { ...withHolder(ticket, holdingRun(holder)), ...(holder ? { holderStatus: holder.status } : {}) }
+            return { ...withHolder(ticket, holdingSession(holder)), ...(holder ? { holderStatus: holder.status } : {}) }
           })
           return { projectId: project.id, projectName: project.name, tickets }
         }),
@@ -60,7 +60,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
     [key],
     // Kept for the next visit: the page opens with the last list, faded until it is read again.
     { remember: `tickets:page:${key}`, stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   const [view, setViewState] = useState<TicketsView>(initialView)
   // A view change is an adjust, not a navigation: Back steps over filters, and the address stays shareable.
@@ -124,10 +124,10 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
     onOpen: row => host.openPage('tickets', [row.ticket.file], row.projectId),
     onStart: async (row, prompt, failure, title) => {
       setStarting({ projectId: row.projectId, prompt })
-      await run(() => (title !== undefined ? host.startRun(row.projectId, prompt, { title }) : host.startRun(row.projectId, prompt)), failure)
+      await run(() => (title !== undefined ? host.startSession(row.projectId, prompt, { title }) : host.startSession(row.projectId, prompt)), failure)
       setStarting(null)
     },
-    onConfigure: (row, prompt) => host.configureRun(row.projectId, prompt),
+    onConfigure: (row, prompt) => host.configureSession(row.projectId, prompt),
     // Added to what is filtered, so a second topic widens the list; lowercased, the one casing the filters hold.
     onTopic: raw => {
       const topic = raw.toLowerCase()

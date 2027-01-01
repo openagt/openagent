@@ -12,7 +12,7 @@ import { isAgentBranch, changedInFolder, worksInFolder } from '@openagt/sessions
 import { isAbsolute, join } from 'node:path'
 import { bringBranch } from './bring.js'
 import { checkoutRoot, errorMessage, gitReason, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
-import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
+import { projectSessions, isSessionId, type SessionSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -39,23 +39,23 @@ async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: str
 }
 
 /** One run of the project, as its host lists it; none for an id that names no run. */
-async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undefined> {
-  return (await projectSessions(host).runs({ ids: [agentId] }))[0]
+async function sessionOf(host: RpcHost, agentId: string): Promise<SessionSummary | undefined> {
+  return (await projectSessions(host).sessions({ ids: [agentId] }))[0]
 }
 
 /** The ended run a press acts on, as its host lists it; why the press is refused otherwise: no run by that id, or one still writing its branch. */
-async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunSummary | undefined } | { refused: Pressed }> {
-  if (!isRunId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
-  const run = await runOf(host, agentId)
-  return run?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { run }
+async function endedSession(host: RpcHost, agentId: unknown): Promise<{ session: SessionSummary | undefined } | { refused: Pressed }> {
+  if (!isSessionId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
+  const session = await sessionOf(host, agentId)
+  return session?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { session }
 }
 
 /** What the bar says of a run's work, and of a copy's (`repo`, by its name in the session's folder): what its branch holds. */
 export const handoff = read(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Handoff | null> => {
-  if (!isRunId(agentId)) return null
-  const run = await runOf(host, agentId)
-  if (repo === undefined && worksInFolder(run?.options)) return readFolderHandoff(host.root, agentId).catch(() => null)
-  const at = await workAt(host.root, agentId, run, repo)
+  if (!isSessionId(agentId)) return null
+  const session = await sessionOf(host, agentId)
+  if (repo === undefined && worksInFolder(session?.options)) return readFolderHandoff(host.root, agentId).catch(() => null)
+  const at = await workAt(host.root, agentId, session, repo)
   return (at && (await readHandoff(at).catch(() => undefined))) ?? null
 })
 
@@ -75,9 +75,9 @@ export interface Worktree {
  * answered with that folder. Nothing for a run its host does not know.
  */
 export const worktree = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Worktree | null> => {
-  if (!isRunId(agentId)) return null
-  const run = await runOf(host, agentId)
-  const path = run?.checkout
+  if (!isSessionId(agentId)) return null
+  const session = await sessionOf(host, agentId)
+  const path = session?.checkout
   // Read only while the checkout's own `.git` is there: without it git reads the project's
   // checkout the run's folder sits in, and answered with the person's branch as the run's.
   const linked = path !== undefined && (await stat(join(path, '.git')).then(() => true, () => false))
@@ -85,19 +85,19 @@ export const worktree = read(async (host: RpcHost, { agentId }: { agentId: strin
   if (path === undefined || !status) {
     // With no checkout the record is the only witness. So it is for a checkout git cannot read: the
     // run's clean-up is removing it, and an answer without its branch put the row away until the next read.
-    if (!run) return null
-    return run.branch !== undefined ? { branch: run.branch } : {}
+    if (!session) return null
+    return session.branch !== undefined ? { branch: session.branch } : {}
   }
   // In the project's own folder, what is uncommitted is the person's too: dirty is what the run changed there.
-  const dirty = worksInFolder(run?.options) ? (await changedInFolder(host.root, agentId).catch(() => [])).length > 0 : status.dirty
+  const dirty = worksInFolder(session?.options) ? (await changedInFolder(host.root, agentId).catch(() => [])).length > 0 : status.dirty
   return { checkout: { path, dirty }, branch: status.branch }
 })
 
 /** The names of the session's copies of repos, in its folder: each has a row of its own in the panel above the box. */
-export const copies = read(async (_host: RpcHost, { agentId }: { agentId: string }): Promise<string[]> => (isRunId(agentId) ? sessionCopies(agentId) : []))
+export const copies = read(async (_host: RpcHost, { agentId }: { agentId: string }): Promise<string[]> => (isSessionId(agentId) ? sessionCopies(agentId) : []))
 
 /** The session's copies of repos with the address each is a copy of: the Activity panel's Environment lists them. */
-export const repos = read(async (_host: RpcHost, { agentId }: { agentId: string }): Promise<CopyRepo[]> => (isRunId(agentId) ? reposOfCopies(agentId) : []))
+export const repos = read(async (_host: RpcHost, { agentId }: { agentId: string }): Promise<CopyRepo[]> => (isSessionId(agentId) ? reposOfCopies(agentId) : []))
 
 /** What the Commit press says to the run: it commits its own work, in its own words. */
 export const COMMIT_ASK = 'Commit your work.'
@@ -112,9 +112,9 @@ const commitAsked = new Map<string, number>()
 const COMMIT_STARTING_MS = 30_000
 
 /** Whether the run was asked to commit and has not begun on it: a second press, here or in another tab, asks nothing more. */
-function commitWaits(agentId: string, run: RunSummary | undefined): boolean {
+function commitWaits(agentId: string, session: SessionSummary | undefined): boolean {
   const asked = commitAsked.get(agentId)
-  return asked !== undefined && Date.now() - asked < COMMIT_STARTING_MS && Date.parse(run?.promptedAt ?? '') < asked
+  return asked !== undefined && Date.now() - asked < COMMIT_STARTING_MS && Date.parse(session?.promptedAt ?? '') < asked
 }
 
 /**
@@ -122,12 +122,12 @@ function commitWaits(agentId: string, run: RunSummary | undefined): boolean {
  * what it changed and writes the message, and nothing is committed on its behalf.
  */
 export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
-  if (!isRunId(agentId)) return { ok: false, error: 'Unknown session.' }
+  if (!isSessionId(agentId)) return { ok: false, error: 'Unknown session.' }
   try {
-    const run = await runOf(host, agentId)
-    if (commitWaits(agentId, run)) return { ok: true }
+    const session = await sessionOf(host, agentId)
+    if (commitWaits(agentId, session)) return { ok: true }
     commitAsked.set(agentId, Date.now())
-    await projectSessions(host).say(agentId, { kind: 'message', text: worksInFolder(run?.options) ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
+    await projectSessions(host).say(agentId, { kind: 'message', text: worksInFolder(session?.options) ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
     return { ok: true }
   } catch (err) {
     commitAsked.delete(agentId)
@@ -140,10 +140,10 @@ export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }
  * The ask is forgotten once the run is seen not working: what its branch holds then says the rest.
  */
 export const committing = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<boolean> => {
-  if (!isRunId(agentId) || !commitAsked.has(agentId)) return false
-  const run = await runOf(host, agentId)
-  if (run?.status === 'working') return true
-  if (!commitWaits(agentId, run)) commitAsked.delete(agentId)
+  if (!isSessionId(agentId) || !commitAsked.has(agentId)) return false
+  const session = await sessionOf(host, agentId)
+  if (session?.status === 'working') return true
+  if (!commitWaits(agentId, session)) commitAsked.delete(agentId)
   return false
 })
 
@@ -153,9 +153,9 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
  * module answering for origin's git host pushes it where its account pushes (`AccountAccess.push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
 export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
-  const at = await workAt(host.root, agentId, ended.run, repo)
+  const at = await workAt(host.root, agentId, ended.session, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session has no branch to push.' }
   const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
   if (!git) return { ok: false, error: 'OpenAgent could not use any account to push this branch. Add one in Settings › Accounts or, if there is one, check your connection and try again.' }
@@ -173,9 +173,9 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
  * changed is still read.
  */
 export const merge = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
-  const branch = ended.run?.branch
+  const branch = ended.session?.branch
   if (branch === undefined) return { ok: false, error: 'This session has no branch to merge.' }
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
@@ -184,7 +184,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   // The run's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
   if (!merged.deleted && isAgentBranch(branch)) {
     const git = nodeGitRunner()
-    const reclaimed = await reclaimAgent(host.root, agentId, git, ended.run?.facts?.['git-branches']?.baseCommit).catch(() => undefined)
+    const reclaimed = await reclaimAgent(host.root, agentId, git, ended.session?.facts?.['git-branches']?.baseCommit).catch(() => undefined)
     if (reclaimed?.ok && (reclaimed.branchesDeleted?.includes(branch) || (await deleteBranch(host.root, branch, git)))) merged.deleted = true
   }
   if (!merged.deleted) return { ok: true, said }
@@ -204,7 +204,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
  * then holds the work, so its row reads it as merged.
  */
 export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge }: { agentId: string; repo: string; merge?: boolean }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, undefined, repo)
   if (at?.branch === undefined) return { ok: false, error: "The session's copy of this repo is on no branch." }
@@ -219,9 +219,9 @@ export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge 
  * are among the person's own.
  */
 export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
-  if (repo === undefined && worksInFolder(ended.run?.options)) return { ok: false, error: "This session works in the project's folder, where your own changes are too: discard them there yourself." }
+  if (repo === undefined && worksInFolder(ended.session?.options)) return { ok: false, error: "This session works in the project's folder, where your own changes are too: discard them there yourself." }
   const checkout = repo === undefined ? await checkoutDir(host.root, agentId) : (await workAt(host.root, agentId, undefined, repo))?.cwd
   if (checkout === undefined) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
   const git = nodeGitRunner()
@@ -244,12 +244,12 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
  * the branch since is new work, and waits again.
  */
 export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
-  const at = await workAt(host.root, agentId, ended.run, repo)
+  const at = await workAt(host.root, agentId, ended.session, repo)
   const tip = (at && (await readHandoff(at).catch(() => undefined)))?.commits[0]?.sha
   if (tip === undefined) return { ok: false, error: 'This session has no commits to discard.' }
-  const kept = ended.run?.facts?.['git-branches']?.setAside ?? []
+  const kept = ended.session?.facts?.['git-branches']?.setAside ?? []
   try {
     if (!kept.includes(tip)) await projectSessions(host).record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
     return noted(host, agentId, repo !== undefined ? `${repo}'s work discarded, its branch kept` : 'Work discarded, its branch kept', { ok: true, said: 'Discarded. The branch is kept.' })
@@ -260,7 +260,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
 
 /** The checkout a finished run kept, for Remove worktree: whether there is one, and its size on disk. A working run's is in use, and offers none. */
 export const checkout = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<{ kept: boolean; sizeBytes?: number }> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return { kept: false }
   const dir = await checkoutDir(host.root, agentId)
   if (dir === undefined || !(await isWorktreeRoot(dir))) return { kept: false }
@@ -274,9 +274,9 @@ export const checkout = read(async (host: RpcHost, { agentId }: { agentId: strin
  * only when it holds nothing of its own. Refused while the run works: Stop ends a run.
  */
 export const removeCheckout = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
-  const ended = await endedRun(host, agentId)
+  const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
-  const removed = await reclaimAgent(host.root, agentId, nodeGitRunner(), ended.run?.facts?.['git-branches']?.baseCommit).catch((err: unknown) => ({ ok: false as const, reason: 'failed' as const, detail: errorMessage(err) }))
+  const removed = await reclaimAgent(host.root, agentId, nodeGitRunner(), ended.session?.facts?.['git-branches']?.baseCommit).catch((err: unknown) => ({ ok: false as const, reason: 'failed' as const, detail: errorMessage(err) }))
   if (removed.ok) return noted(host, agentId, 'Worktree removed', { ok: true, said: 'Removed the worktree.' })
   return { ok: false, error: `Could not remove the worktree: ${'detail' in removed ? removed.detail : reclaimRefusalLine(agentId, removed)}` }
 })
@@ -366,11 +366,11 @@ export const pickStart = act(async (host: RpcHost, { pick }: { pick?: StartFrom 
  * works on now, which its agent renames.
  */
 export const startedFrom = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<{ from?: string; on?: string }> => {
-  if (!isRunId(agentId)) return {}
-  const run = await runOf(host, agentId)
-  const on = run?.branch !== undefined ? { on: run.branch } : {}
-  if (run?.base !== undefined) return { from: run.base.replace(/^origin\//, '').replace(/^refs\/heads\//, ''), ...on }
-  if (run?.facts?.['git-branches']?.baseCommit === undefined) return on
+  if (!isSessionId(agentId)) return {}
+  const session = await sessionOf(host, agentId)
+  const on = session?.branch !== undefined ? { on: session.branch } : {}
+  if (session?.base !== undefined) return { from: session.base.replace(/^origin\//, '').replace(/^refs\/heads\//, ''), ...on }
+  if (session?.facts?.['git-branches']?.baseCommit === undefined) return on
   const main = (await originDefaultBranch(host.root).catch(() => undefined))?.slice('origin/'.length)
   return { ...(main !== undefined ? { from: main } : {}), ...on }
 })

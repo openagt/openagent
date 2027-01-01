@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import type { AnyDiaryLine } from '../record.js'
-import { writeRun } from '../record-store.js'
+import { writeSession } from '../record-store.js'
 import type { SessionPlugin } from '../plugin.js'
-import { testAgent, testLogins } from './run-test-support.js'
+import { testAgent, testLogins } from './session-test-support.js'
 import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
 
 // A session its coding agent's usage limit stopped: read from the end of its diary, with when the
@@ -75,16 +75,16 @@ test("a recorded run its limit stopped is read from its record's diary; another 
     const card = { id: ID, startedAt: '2026-12-03T02:38:28.716Z', driver: 'claude-code' }
     // A long session: the turn's end is all that is read of it.
     const long: AnyDiaryLine[] = Array.from({ length: 4_000 }, (_, n) => ({ kind: 'output', id: `t${n}`, text: 'x'.repeat(200) }))
-    await writeRun(root, { ...card, status: 'failed' }, [...long, ...stopped])
+    await writeSession(root, { ...card, status: 'failed' }, [...long, ...stopped])
     const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [{ ...testAgent('claude-code'), accounts: { ...testLogins('claude'), service: 'Claude' } }] } })
     const deps = { now: () => RESETS - 60_000, env: accounts.env }
     assert.deepEqual(await limitStopOf(plugins, root, ID, deps), { window: 'five_hour', resetsAt: RESETS, agent: 'Claude', roomOn: 'Work' })
 
     const other = '2026-12-03T02-40-00-000Z'
-    await writeRun(root, { ...card, id: other, status: 'failed' }, [{ kind: 'start', prompt: 'x' }, { kind: 'ended', status: 'failed', detail: 'claude-code exited (1)' }])
+    await writeSession(root, { ...card, id: other, status: 'failed' }, [{ kind: 'start', prompt: 'x' }, { kind: 'ended', status: 'failed', detail: 'claude-code exited (1)' }])
     assert.equal(await limitStopOf(plugins, root, other, deps), undefined, 'a failure of another kind')
     const done = '2026-12-03T02-41-00-000Z'
-    await writeRun(root, { ...card, id: done, status: 'done' }, stopped)
+    await writeSession(root, { ...card, id: done, status: 'done' }, stopped)
     assert.equal(await limitStopOf(plugins, root, done, deps), undefined, 'a run that went on and finished')
   } finally {
     await rm(root, { recursive: true, force: true })

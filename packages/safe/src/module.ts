@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { defineModule } from '@openagt/plugins'
 import type { AttentionItem, UiPlugin } from '@openagt/ui/plugin'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { VM_ADDRESS } from './address.js'
 import { readSafety, safetyPath, type Safety } from './safety.js'
 
@@ -36,7 +36,7 @@ export default module
 /** What an agent in the VM is told: the person's browser reaches what it runs at the VM's address, never at `localhost`, which is their own computer's. */
 export const VM_LINKS = `You run in a virtual machine. The person opens what you run here at http://${VM_ADDRESS}:<port>, not at localhost. When you give the address of a server you run, give it with ${VM_ADDRESS}.`
 
-function sayVmAddress(ctx: RunContext): void {
+function sayVmAddress(ctx: SessionContext): void {
   if (readSafety().vm === 'inside') ctx.context.push({ text: VM_LINKS })
 }
 

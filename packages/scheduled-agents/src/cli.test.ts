@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { recordRun } from '@openagt/sessions'
+import { recordSession } from '@openagt/sessions'
 import { AGENT_ID_ENV } from '@openagt/sessions/folder'
 import { CALLER_ENV, callerEnv } from '@openagt/team'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
@@ -174,7 +174,7 @@ test("a command that comes and goes with its plugin is not switched off by itsel
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-with-plugin-'))
   try {
     await writeFile(join(dir, 'SKILL.md'), '---\nname: reply\nschedule:\n  with-plugin: true\n  every: 1d\n---\nDo the job.\n')
-    const plugins = fakePlugins({ skills: { runSkills: () => [{ name: 'reply', dir }] } })
+    const plugins = fakePlugins({ skills: { sessionSkills: () => [{ name: 'reply', dir }] } })
     const errors: string[] = []
     const ran = (...argv: string[]) => runCli(argv, { cwd: repo, stdout: () => {}, stderr: line => errors.push(line) }, undefined, async () => ({ plugins, settings }))
     assert.equal(await ran('switch', 'reply', 'on'), 0)
@@ -195,9 +195,9 @@ test('who switched a command on is kept with its switch: the teammate it was run
     delete process.env[AGENT_ID_ENV]
     delete process.env[CALLER_ENV]
     await run(repo, 'switch', 'triage quick', 'on')
-    Object.assign(process.env, callerEnv({ login: 'rom', name: 'Rom', owner: false, owners: ['suleimansh'] }), { [AGENT_ID_ENV]: 'run-7' })
+    Object.assign(process.env, callerEnv({ login: 'rom', name: 'Rom', owner: false, owners: ['suleimansh'] }), { [AGENT_ID_ENV]: 'session-7' })
     await run(repo, 'switch', 'triage deep', 'on')
-    assert.deepEqual((await readState(repo, settings)).switchedBy, { 'triage quick': {}, 'triage deep': { login: 'rom', name: 'Rom', agent: 'run-7' } })
+    assert.deepEqual((await readState(repo, settings)).switchedBy, { 'triage quick': {}, 'triage deep': { login: 'rom', name: 'Rom', agent: 'session-7' } })
     // Switched on again by someone else, it stays the first one's.
     delete process.env[AGENT_ID_ENV]
     await run(repo, 'switch', 'triage quick', 'on')
@@ -778,11 +778,11 @@ test("status lists the schedule as the project's files say it at that moment, wi
 
     // The last run of each command is read off the run records, with no tick: a skill's command counts every computer's runs, an automation kept here this computer's.
     const at = '2026-10-09T10:00:00.000Z'
-    await recordRun(repo, { id: 'r1', startedAt: at, status: 'failed', intent: 'tidy', caller: { runner: { host: hostname() } } }, [])
-    await recordRun(repo, { id: 'r2', startedAt: at, status: 'done', intent: '/triage', caller: { runner: { host: 'another-box' } } }, [])
-    await recordRun(repo, { id: 'r0', startedAt: at, status: 'done', intent: '/gone', caller: { runner: { host: hostname() } } }, [])
+    await recordSession(repo, { id: 'r1', startedAt: at, status: 'failed', intent: 'tidy', caller: { runner: { host: hostname() } } }, [])
+    await recordSession(repo, { id: 'r2', startedAt: at, status: 'done', intent: '/triage', caller: { runner: { host: 'another-box' } } }, [])
+    await recordSession(repo, { id: 'r0', startedAt: at, status: 'done', intent: '/gone', caller: { runner: { host: hostname() } } }, [])
     const ran = await status()
-    assert.deepEqual(ran.schedule.map(c => [c['command'], c['every'], c['lastRun']]), [['answer-comments', '15m', undefined], ['triage', '6h', { id: 'r2', at }], ['tidy', '2d', { id: 'r1', at, failed: true }]])
+    assert.deepEqual(ran.schedule.map(c => [c['command'], c['every'], c['lastSession']]), [['answer-comments', '15m', undefined], ['triage', '6h', { id: 'r2', at }], ['tidy', '2d', { id: 'r1', at, failed: true }]])
     assert.equal((await readState(repo, settings)).lastTick, undefined)
     // Removed: gone at once, whatever the last tick's record still says.
     assert.equal((await run(repo, 'remove', 'answer-comments')).code, 0)

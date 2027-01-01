@@ -267,7 +267,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   const lastTree = useRef<{ agentId: string; tree: AgentTree } | null>(null)
   if (agentId && answer && 'files' in answer) lastTree.current = { agentId, tree: answer }
   const last = lastTree.current
-  const runTree = answer?.source === 'pending' && last !== null && last.agentId === agentId ? last.tree : answer
+  const sessionTree = answer?.source === 'pending' && last !== null && last.agentId === agentId ? last.tree : answer
   // The agent did something: its files may have changed, so they are read again now rather than on
   // the next poll. A burst of events is one read, a moment after the last.
   useEffect(() => {
@@ -282,7 +282,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     const timer = setInterval(reloadTree, 2_000)
     return () => clearInterval(timer)
   }, [pending, reloadTree])
-  const own = agentId ? (runTree && 'files' in runTree ? runTree.files : EMPTY_FILES) : projectFiles
+  const own = agentId ? (sessionTree && 'files' in sessionTree ? sessionTree.files : EMPTY_FILES) : projectFiles
   // The run's copies of other repositories: with any, the tree has a folder per repo, the project's
   // first, named as its folder is, then the copies by name, as Claude Code's tree has a top folder per repo.
   const { value: copiesRead } = usePolled<CopiesRead | null>(agentId ? () => readCopies(host, projectId, agentId) : null, null, 15_000, [projectId, agentId], agentId ? { remember: `files:copies:${projectId}:${agentId}` } : undefined)
@@ -348,10 +348,10 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     if (copiesRead === null) return waiting
     if (files.length === 0) return line('This session has no repo.')
   }
-  if (agentId && !copiesOnly && (treeState === 'unknown' || runTree?.source === 'pending')) return waiting
+  if (agentId && !copiesOnly && (treeState === 'unknown' || sessionTree?.source === 'pending')) return waiting
   // No checkout, no branch and no merge commit on this computer: say so rather than show the
   // project's own files, which reads as "these are the run's".
-  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
+  if (agentId && !copiesOnly && sessionTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
   if (!agentId && projectState === 'unknown') return waiting
   if (files.length === 0) return line('No files here.')
 
@@ -366,7 +366,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
               files={files}
               first={repos?.project}
               last={repos?.scratch && { name: repos.scratch.name, note: repos.scratch.bytes !== undefined ? formatBytes(repos.scratch.bytes) : undefined, title: 'The session’s temporary files (its TMPDIR)' }}
-              caption={runTree ? sourceCaption(runTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
+              caption={sessionTree ? sourceCaption(sessionTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
           </div>
         )}
         {narrow && tree ? null : active !== undefined ? (

@@ -13,7 +13,7 @@ export const readProject = (host: ModuleHost, projectId: string) => server(host)
 const ofRepo = (repo: string | undefined) => (repo !== undefined ? { repo } : {})
 
 /** What a run changed, wherever its work is now; or what its copy `repo` holds. */
-export const readRun = (host: ModuleHost, projectId: string, agentId: string, repo?: string) => server(host).run(projectId, { agentId, ...ofRepo(repo) })
+export const readSession = (host: ModuleHost, projectId: string, agentId: string, repo?: string) => server(host).session(projectId, { agentId, ...ofRepo(repo) })
 
 /** The run's copies of other repositories, by name. */
 export const readRepos = (host: ModuleHost, projectId: string, agentId: string) => server(host).repos(projectId, { agentId })

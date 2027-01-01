@@ -15,7 +15,7 @@
 // module's own place: a comment on a design, in its thread) has what the agent said last behind
 // its line too: the message's own row shows the answer, and the chat does not say it twice.
 
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { isPrompt } from '../../../src/browser.js'
 
 /** What the chat knows of a row, for folding its turn. */
@@ -87,12 +87,12 @@ export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow
   return folds
 }
 
-const isEnd = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'result'
-const isSteer = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'steered'
+const isEnd = (e: SessionEvent): boolean => e.kind === 'driver' && e.event.type === 'result'
+const isSteer = (e: SessionEvent): boolean => e.kind === 'driver' && e.event.type === 'steered'
 
 /** Which part of its turn each event is in, and the part the log's last turn is in now (`live`). */
-export function turnParts(events: readonly RunEvent[]): { partOf: Map<RunEvent, number>; live: number } {
-  const partOf = new Map<RunEvent, number>()
+export function turnParts(events: readonly SessionEvent[]): { partOf: Map<SessionEvent, number>; live: number } {
+  const partOf = new Map<SessionEvent, number>()
   let part = 0
   for (const e of events) {
     if (isPrompt(e)) part = 0
@@ -104,13 +104,13 @@ export function turnParts(events: readonly RunEvent[]): { partOf: Map<RunEvent, 
 }
 
 /** The agent doing something: what tells a part it was woken for from the spend counted after its end. */
-const isWork = (e: RunEvent): boolean => e.kind === 'driver' && (e.event.type === 'text' || e.event.type === 'action' || e.event.type === 'thought')
+const isWork = (e: SessionEvent): boolean => e.kind === 'driver' && (e.event.type === 'text' || e.event.type === 'action' || e.event.type === 'thought')
 
 /** The events of the parts the person, or OpenAgent to start again, stopped: every event since the prompt, the steer or the end before the stop. */
-export function stoppedWork(events: readonly RunEvent[]): Set<RunEvent> {
-  const stopped = new Set<RunEvent>()
-  let part: RunEvent[] = []
-  let ended: RunEvent[] = []
+export function stoppedWork(events: readonly SessionEvent[]): Set<SessionEvent> {
+  const stopped = new Set<SessionEvent>()
+  let part: SessionEvent[] = []
+  let ended: SessionEvent[] = []
   for (const e of events) {
     if (e.kind === 'end') {
       // The turn's own end (`result`) comes before the run's: the part it closed is the one stopped.
@@ -136,9 +136,9 @@ export function stoppedWork(events: readonly RunEvent[]): Set<RunEvent> {
  * events before the first prompt): from the prompt, or from when it was woken, to the part's end.
  * The time it stood idle between two parts is no one's work.
  */
-export function turnWork(events: readonly RunEvent[]): Map<RunEvent | undefined, number[]> {
-  const work = new Map<RunEvent | undefined, number[]>()
-  let prompt: RunEvent | undefined
+export function turnWork(events: readonly SessionEvent[]): Map<SessionEvent | undefined, number[]> {
+  const work = new Map<SessionEvent | undefined, number[]>()
+  let prompt: SessionEvent | undefined
   let part = 0
   let from: number | undefined
   let last: number | undefined
@@ -185,7 +185,7 @@ const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', '
  * prompt is settling its turn (`result`), or the run's end. Until then the turn is shown whole,
  * whatever else says the agent stopped (a list of runs read late, a message on its way that the run already took).
  */
-export function lastTurnEnded(events: readonly RunEvent[]): boolean {
+export function lastTurnEnded(events: readonly SessionEvent[]): boolean {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (e.kind === 'end') return true

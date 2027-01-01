@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { launchChrome } from './chrome.js'
 import { runCli, stateFile } from './cli.js'
-import { AFTER_RUN_MS, shortAddress } from './host.js'
+import { AFTER_SESSION_MS, shortAddress } from './host.js'
 import type { CdpSession } from './cdp.js'
 import { absoluteUrl, press } from './page.js'
 import { inputCalls } from './screen.js'
@@ -217,7 +217,7 @@ test('the browser outlives its run, for the person, and the diary says how long 
     const kept = async () => (await lines(diary)).find(line => line['kind'] === 'screen' && line['until'] !== undefined)
     assert.ok(await until(async () => (await kept()) !== undefined), 'the run ending, the browser says it stays for the person')
     const stays = Date.parse(String((await kept())!['until']) ) - Date.now()
-    assert.ok(stays > AFTER_RUN_MS - 60_000 && stays <= AFTER_RUN_MS, `it stays about as long as it says, not ${stays}ms`)
+    assert.ok(stays > AFTER_SESSION_MS - 60_000 && stays <= AFTER_SESSION_MS, `it stays about as long as it says, not ${stays}ms`)
     assert.equal((await cli('read')).code, 0, 'the run ending does not take the page from the person')
     // Closed by hand, the diary says so, so nobody is shown a browser that is gone.
     assert.equal((await cli('close')).code, 0)

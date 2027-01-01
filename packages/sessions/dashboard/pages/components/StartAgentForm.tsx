@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 import { Button, capitalized, cn, InlineMarkdown, useIsMobile, useLoaded, usePreferences, type ProjectSummary } from '@openagt/ui/module'
-import { attentionKey, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, type Attention, type StartPicks } from '@openagt/ui/module/sessions'
+import { attentionKey, keepDraft, keepDraftAttachments, SessionSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, type Attention, type StartPicks } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions/parts'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 import { projectSessions } from '../../parts/server.js'
@@ -92,7 +92,7 @@ export function StartAgentForm({
   const noProject = projectId === SESSIONS_ID
   // What was picked for this session alone, and what its profile starts it with where nothing was.
   const [{ options, publish }, setPicks] = useLauncherPicks(projectId)
-  const setOptions = useCallback((next: RunOptions) => setPicks({ options: next }), [setPicks])
+  const setOptions = useCallback((next: SessionOptions) => setPicks({ options: next }), [setPicks])
   const defaults = useSessionDefaults(options.profiles?.profile)
   // What the box holds, so another project picked takes the prompt along to its page.
   const typed = useRef('')
@@ -114,7 +114,7 @@ export function StartAgentForm({
   // The project's own folder is the first pick of "When it finishes" where the session can have it: a project's,
   // with nothing picked that takes a branch of its own (`why`). While that is read, as it is most often.
   const folderOffered = !noProject && worksIn !== null && worksIn?.why === undefined
-  const asked: RunOptions = place === 'folder' ? { ...options, 'git-branches': { ...options['git-branches'], worksIn: place } } : options
+  const asked: SessionOptions = place === 'folder' ? { ...options, 'git-branches': { ...options['git-branches'], worksIn: place } } : options
   const placed = worksIn !== undefined
   const attention = useAttention(projectId, placed ? asked : undefined, fixed)
   // A project with no remote can publish nothing: its picks stop at the commit.
@@ -136,10 +136,10 @@ export function StartAgentForm({
   // fixed: the check says what is still in the way. Not as the modules' word first comes
   // in, which only found what stops it: the check was asked twice on every load. Nor before what the
   // session starts with is read, for the same reason: another default is another run to check.
-  const runItems = (attention ?? []).filter(item => item.scope === 'run').length
+  const sessionItems = (attention ?? []).filter(item => item.scope === 'session').length
   // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
-  const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
-  const fixes = useTimesFewer(runItems)
+  const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'session' && item.problem !== undefined ? [item.problem] : [])))
+  const fixes = useTimesFewer(sessionItems)
   const readiness = useLoaded(defaults && placed ? () => projectSessions.startCheck(projectId, { options: asked }) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
@@ -235,14 +235,14 @@ export function StartAgentForm({
             {error && !readiness?.problems.length && <Refusal {...said(capitalized(error))} />}
             {/* What the check says its agent's own fix is for, a module's item about the run says, with its press. */}
             {readiness?.problems
-              .filter(problem => !(problem === readiness.fix?.problem && runItems > 0) && !answered.has(problem))
+              .filter(problem => !(problem === readiness.fix?.problem && sessionItems > 0) && !answered.has(problem))
               .map(problem => (
                 <Refusal key={problem} {...said(problem)} />
               ))}
             {onOverview && !preferences.onboardingDismissed ? (
               <OverviewSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             ) : (
-              <RunSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+              <SessionSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             )}
             {/* Two sessions in one folder edit the same files, as two of the person's own would: said, never decided for them. */}
             {place === 'folder' && worksIn?.others !== undefined && (
@@ -283,7 +283,7 @@ function OverviewSetupSteps({ items, ...line }: { items: readonly Attention[]; p
   const steps = new Set((card ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'computer' ? [attentionKey(item)] : [])))
   // Until the card has read its steps, as it draws none, one that may be among them waits too, rather than come and go.
   const shown = items.filter(item => item.step === undefined || (card !== null && !steps.has(attentionKey({ ...item, id: item.step }))))
-  return <RunSetupSteps items={shown} {...line} />
+  return <SessionSetupSteps items={shown} {...line} />
 }
 
 /**

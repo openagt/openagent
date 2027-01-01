@@ -1,5 +1,5 @@
-import type { RunQuestion } from '../run-summary.js'
-import type { ChoiceRequest, RunEvent } from './run-event.js'
+import type { SessionQuestion } from '../session-summary.js'
+import type { ChoiceRequest, SessionEvent } from './session-event.js'
 
 /** The `choice` event carries the full request; strip the `kind` discriminant. */
 type ChoiceEvent = { kind: 'choice' } & ChoiceRequest
@@ -16,7 +16,7 @@ type ChoiceEvent = { kind: 'choice' } & ChoiceRequest
  * checkout kept, and the answer resumes it. A run that died holding a question ends otherwise,
  * and its question goes with it (#1359): nobody would read the pick.
  */
-export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
+export function pendingChoices(events: readonly SessionEvent[]): ChoiceRequest[] {
   const open = new Map<string, ChoiceRequest>()
   for (const event of events) {
     if (event.kind === 'choice-resolved') open.delete(event.id)
@@ -33,8 +33,8 @@ export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
   return [...open.values()]
 }
 
-/** An open question as a module is told it ({@link RunQuestion}): the choice, with the questions asked with it. */
-export function runQuestion({ options, next, ...choice }: ChoiceRequest): RunQuestion {
+/** An open question as a module is told it ({@link SessionQuestion}): the choice, with the questions asked with it. */
+export function sessionQuestion({ options, next, ...choice }: ChoiceRequest): SessionQuestion {
   return { ...choice, options: [...options], ...(next !== undefined ? { next: next.map(asked => ({ ...asked, options: [...asked.options] })) } : {}) }
 }
 

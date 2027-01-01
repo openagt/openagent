@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process'
-import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/agent-driver'
+import type { DriverFix, DriverReadiness, CodingAgent } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
 import { OWN_SETUP } from '../engine/config.js'
 import { hasAddedAccount } from '../accounts/accounts.js'
 
-// Whether each coding agent can run on this computer (`RunAgent.ready`): installed, signed in,
+// Whether each coding agent can run on this computer (`CodingAgent.ready`): installed, signed in,
 // and what a press does about what is missing. An agent whose program is missing is installed by
 // the command its package declared, never one a page sent, run here to its end while the page
 // follows it; an agent with no account gets one in the accounts' own window.
@@ -54,7 +54,7 @@ const installs = new Map<string, { fixing?: 'install'; failed?: string }>()
 const kept = new Map<string, { at: number; ready: Promise<DriverReadiness> }>()
 
 /** What `agent` says would stop a run on it here: asked now, or less than a few seconds ago. */
-function readinessOf(agent: RunAgent): Promise<DriverReadiness> {
+function readinessOf(agent: CodingAgent): Promise<DriverReadiness> {
   const now = setupWiring.now()
   const was = kept.get(agent.id)
   if (was && now - was.at < KEPT_MS && now >= was.at) return was.ready
@@ -65,7 +65,7 @@ function readinessOf(agent: RunAgent): Promise<DriverReadiness> {
 }
 
 /** The state of one coding agent. */
-export async function agentState(agent: RunAgent): Promise<AgentState> {
+export async function agentState(agent: CodingAgent): Promise<AgentState> {
   const ready = await readinessOf(agent)
   const press = installs.get(agent.id)
   return {

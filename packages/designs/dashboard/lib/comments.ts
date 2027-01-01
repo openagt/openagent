@@ -30,7 +30,7 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     if (result.sent !== undefined) sent = { ...sent, session: result.sent }
     else if (result.unsent !== undefined) sent = { ...sent, warning: `Saved, but not sent to the agent: ${result.unsent}` }
     else if (result.start !== undefined) {
-      const started = await host.startRun(projectId, result.start.prompt, { land: false, title: result.start.title })
+      const started = await host.startSession(projectId, result.start.prompt, { land: false, title: result.start.title })
       if (started.ok) {
         const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.agentId })
         sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.agentId }

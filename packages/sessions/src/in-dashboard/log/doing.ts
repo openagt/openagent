@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../log/run-event.js'
+import type { SessionEvent } from '../../log/session-event.js'
 
 /** How long a line saying what a session is doing may be. */
 const DOING_MAX = 140
@@ -21,7 +21,7 @@ export interface AgentDoing {
 }
 
 /** What a run's events say it is doing; none when they say no step and no word. */
-export function doingOf(events: readonly RunEvent[]): AgentDoing | undefined {
+export function doingOf(events: readonly SessionEvent[]): AgentDoing | undefined {
   let doing: string | undefined
   let step: AgentDoing['step']
   let tool: string | undefined

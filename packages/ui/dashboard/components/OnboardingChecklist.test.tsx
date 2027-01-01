@@ -129,7 +129,7 @@ describe('the first steps on the Overview', () => {
   })
 
   test("only what this computer needs set up is a step: not what a project or a run needs, nor what waits on the person", async () => {
-    onAttention.mockResolvedValue({ items: [CONNECT_GITHUB, { ...NO_TICKETS, scope: 'project', words: 'A project' }, { ...NO_TICKETS, scope: 'run', words: 'A run' }, { ...NO_TICKETS, kind: 'waiting', words: 'Waiting' }] })
+    onAttention.mockResolvedValue({ items: [CONNECT_GITHUB, { ...NO_TICKETS, scope: 'project', words: 'A project' }, { ...NO_TICKETS, scope: 'session', words: 'A run' }, { ...NO_TICKETS, kind: 'waiting', words: 'Waiting' }] })
     steps()
     await waitFor(() => expect(row('Connect GitHub')).toBeTruthy())
     expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect GitHub'])

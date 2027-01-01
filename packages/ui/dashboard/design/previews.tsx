@@ -58,7 +58,7 @@ function Jump() {
   useEffect(openJump, [])
   return (
     <JumpPalette
-      waiting={[{ projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'run', run: 'r1', words: 'Needs answer', title: 'Ask which colour the login page should be', mark: 'question' }]}
+      waiting={[{ projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'session', session: 'r1', words: 'Needs answer', title: 'Ask which colour the login page should be', mark: 'question' }]}
       pages={[{ segment: 'tickets', label: 'Tickets' }, { segment: 'agents', label: 'Agents' }]}
       projects={['shop', 'blog', 'shop-admin'].map((name, at) => ({ id: name, path: `/${name}`, addedAt: `2026-0${at + 1}-01T00:00:00.000Z`, name }))}
       scope={null}
@@ -450,10 +450,10 @@ function Overlays() {
 
 // ---------------------------------------------------------------- data display
 
-const RUNS = ['Add a login page', 'Fix the flaky upload test']
+const SESSIONS = ['Add a login page', 'Fix the flaky upload test']
 
 function Slots() {
-  const runs = (names: string[]) => (
+  const sessions = (names: string[]) => (
     <Panel aria-label="Runs">
       {names.map(name => (
         <PanelRow key={name} title={name} fact="4h ago" />
@@ -464,17 +464,17 @@ function Slots() {
     <div className="space-y-8">
       <Section title="Waiting">
         <Slot of={{ state: 'unknown', value: [] }} shape={<RowShapes />}>
-          {runs}
+          {sessions}
         </Slot>
       </Section>
       <Section title="Answered" count="2">
-        <Slot of={{ state: 'fresh', value: RUNS }} shape={<RowShapes />}>
-          {runs}
+        <Slot of={{ state: 'fresh', value: SESSIONS }} shape={<RowShapes />}>
+          {sessions}
         </Slot>
       </Section>
       <Section title="Asked again, and failed" count="2">
-        <Slot of={{ state: 'fresh', value: RUNS, failing: true }} shape={<RowShapes />}>
-          {runs}
+        <Slot of={{ state: 'fresh', value: SESSIONS, failing: true }} shape={<RowShapes />}>
+          {sessions}
         </Slot>
       </Section>
     </div>

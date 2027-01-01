@@ -20,7 +20,7 @@ const ago = (ms: number): string => new Date(Date.now() - ms).toISOString()
 const HOUR = 3_600_000
 
 /** The fixture's two rows, the first with a start an hour ago: `post-merge-cleanup` is on and runs once a day, `work-queue` is off. */
-const RAN = { ...STATUS, schedule: [{ ...STATUS.schedule[0], lastRun: { id: '2026-10-03T10-00-00-000Z', at: ago(HOUR) } }, STATUS.schedule[1]] }
+const RAN = { ...STATUS, schedule: [{ ...STATUS.schedule[0], lastSession: { id: '2026-10-03T10-00-00-000Z', at: ago(HOUR) } }, STATUS.schedule[1]] }
 const project = (name: string): HTMLElement => screen.getByRole('listitem', { name })
 
 afterEach(cleanup)
@@ -61,7 +61,7 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('Run now on a row starts one run of it at once (`scheduler now`), and the row says what it started, or why nothing did', async () => {
-    let now: { ok: true; output: unknown } | { ok: false; error: string } = { ok: true, output: { run: '2026-10-25T10-00-00-000Z' } }
+    let now: { ok: true; output: unknown } | { ok: false; error: string } = { ok: true, output: { session: '2026-10-25T10-00-00-000Z' } }
     const { host, runCommand } = hostAnswering((_projectId, args) => (args[0] === 'now' ? now : { ok: true, output: RAN }))
     show(host, [GEMSTACK])
     const row = await screen.findByRole('button', { name: 'Run /post-merge-cleanup now' })
@@ -79,7 +79,7 @@ describe('the Automations card of the Overview', () => {
 
   test('a row with a shell line says its next start as its Edit panel would: the wait left, if there is work; then that it starts when there is work', async () => {
     const queue = { command: 'work-queue', every: '6h', when: 'npx queue', waitsFor: 'when the queue holds a task', ...ON_CLAUDE }
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, switches: { 'work-queue': '2026-10-03T08:00:00.000Z', 'plan-tickets': '2026-10-03T08:00:00.000Z' }, lastTick: { at: STATUS.lastTick.at, decisions: [] }, schedule: [{ ...queue, lastRun: { id: 'r1', at: ago(3 * HOUR) } }, { ...queue, command: 'plan-tickets', lastRun: { id: 'r2', at: ago(9 * HOUR) } }] } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, switches: { 'work-queue': '2026-10-03T08:00:00.000Z', 'plan-tickets': '2026-10-03T08:00:00.000Z' }, lastTick: { at: STATUS.lastTick.at, decisions: [] }, schedule: [{ ...queue, lastSession: { id: 'r1', at: ago(3 * HOUR) } }, { ...queue, command: 'plan-tickets', lastSession: { id: 'r2', at: ago(9 * HOUR) } }] } }))
     show(host, [GEMSTACK])
     expect(await screen.findByText('Next start in 3h, if there is work')).toBeTruthy()
     expect(screen.getByText('Starts when there is work')).toBeTruthy()

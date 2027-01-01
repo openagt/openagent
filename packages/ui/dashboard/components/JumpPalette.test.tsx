@@ -21,7 +21,7 @@ const asked = (prompt: string): Partial<UiJumpResult> => ({ also: [prompt], text
 const SHOP = { id: 'shop', path: '/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
 const BLOG = { id: 'blog', path: '/blog', addedAt: '2026-01-01T00:00:00.000Z', name: 'blog' }
 
-const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'run', run: 'r-ask', words: 'Needs answer', title: 'Pick a colour', mark: 'question' }
+const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'session', session: 'r-ask', words: 'Needs answer', title: 'Pick a colour', mark: 'question' }
 
 /** Every run there is, the last prompted first. */
 const SESSIONS = [
@@ -144,7 +144,7 @@ describe('the jump', () => {
   })
 
   test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
-    const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
+    const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', session: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })
     await openedJump()
     await screen.findByRole('listbox')
@@ -253,7 +253,7 @@ describe('the jump', () => {
   })
 
   test('a run waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
-    const merge: Waiting = { ...WAITING, module: 'github', run: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
+    const merge: Waiting = { ...WAITING, module: 'github', session: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
     draw({ waiting: [WAITING, merge] })
     await openedJump()
     const list = await screen.findByRole('listbox')
@@ -462,8 +462,8 @@ describe('the jump', () => {
   test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
     let answer: (sessions: UiJumpResult[]) => void = () => {}
     // Five recent ones, and a sixth, read as the page came up.
-    const runs = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
-    everySession = async () => runs
+    const found = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
+    everySession = async () => found
     draw({ waiting: [] })
     await act(async () => {})
     everySession = () => new Promise(resolve => (answer = resolve))
@@ -471,7 +471,7 @@ describe('the jump', () => {
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'post' } })
     expect(shown()).toEqual({ Sessions: ['An old post'] })
-    await act(async () => answer([session('blog', 'r-new', 'Post about posts'), ...runs]))
+    await act(async () => answer([session('blog', 'r-new', 'Post about posts'), ...found]))
     // Read while "post" stood: under it, though it matches better.
     expect(shown()).toEqual({ Sessions: ['An old post', 'Post about posts'] })
     fireEvent.change(input, { target: { value: 'post ' } })
@@ -642,7 +642,7 @@ describe('the jump', () => {
   })
 
   test('a session at work is marked so though its work waits to be merged; one that ended is marked as it waits', async () => {
-    const merge = (run: string, title: string): Waiting => ({ ...WAITING, module: 'github', run, words: 'Needs merge', title, mark: 'pull-request' })
+    const merge = (session: string, title: string): Waiting => ({ ...WAITING, module: 'github', session, words: 'Needs merge', title, mark: 'pull-request' })
     everySession = async () => [session('shop', 'r-on', 'Goes on', { state: { mark: 'working', word: 'working' } }), session('shop', 'r-over', 'Is over')]
     draw({ waiting: [merge('r-on', 'Goes on'), merge('r-over', 'Is over')] })
     await openedJump()

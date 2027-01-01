@@ -1,7 +1,7 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { formatRunEvent } from './event-line.js'
+import { formatSessionEvent } from './event-line.js'
 import { pickedIds } from '../../browser.js'
 
 test('pickedIds normalizes a single id or a subset to a list (#332)', () => {
@@ -11,8 +11,8 @@ test('pickedIds normalizes a single id or a subset to a list (#332)', () => {
   assert.deepEqual(pickedIds(''), [])
 })
 
-test('formatRunEvent renders a multi-select choice as a checklist (#332)', () => {
-  const line = formatRunEvent({
+test('formatSessionEvent renders a multi-select choice as a checklist (#332)', () => {
+  const line = formatSessionEvent({
     kind: 'choice',
     id: 'ms',
     title: 'Pick problems to deep-dive',
@@ -25,16 +25,16 @@ test('formatRunEvent renders a multi-select choice as a checklist (#332)', () =>
   assert.equal(line, '? Pick problems to deep-dive\n    [x] auth flow\n    [ ] routing')
 })
 
-test('formatRunEvent shows what a tool call did beside its name, and a thought as its own line', () => {
-  assert.equal(formatRunEvent({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'git status --short' } }), '    · Bash  git status --short')
-  assert.equal(formatRunEvent({ kind: 'driver', event: { type: 'action', label: 'Bash' } }), '    · Bash')
-  assert.equal(formatRunEvent({ kind: 'driver', event: { type: 'output', id: 't1', text: '12 passed\nall good' } }), '      → 12 passed all good')
-  assert.equal(formatRunEvent({ kind: 'driver', event: { type: 'output', id: 't1', text: 'boom', failed: true } }), '      ✗ boom')
-  assert.equal(formatRunEvent({ kind: 'driver', event: { type: 'thought', text: 'The test\nfails first.' } }), '    💭 The test fails first.')
+test('formatSessionEvent shows what a tool call did beside its name, and a thought as its own line', () => {
+  assert.equal(formatSessionEvent({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'git status --short' } }), '    · Bash  git status --short')
+  assert.equal(formatSessionEvent({ kind: 'driver', event: { type: 'action', label: 'Bash' } }), '    · Bash')
+  assert.equal(formatSessionEvent({ kind: 'driver', event: { type: 'output', id: 't1', text: '12 passed\nall good' } }), '      → 12 passed all good')
+  assert.equal(formatSessionEvent({ kind: 'driver', event: { type: 'output', id: 't1', text: 'boom', failed: true } }), '      ✗ boom')
+  assert.equal(formatSessionEvent({ kind: 'driver', event: { type: 'thought', text: 'The test\nfails first.' } }), '    💭 The test fails first.')
 })
 
-test('formatRunEvent renders a single-select choice with the recommended mark (#304)', () => {
-  const line = formatRunEvent({
+test('formatSessionEvent renders a single-select choice with the recommended mark (#304)', () => {
+  const line = formatSessionEvent({
     kind: 'choice',
     id: 'plan',
     title: 'Approve this plan?',
@@ -47,54 +47,54 @@ test('formatRunEvent renders a single-select choice with the recommended mark (#
   assert.equal(line, '? Approve this plan?\n    ● Proceed: Vike\n    ○ Use Next.js instead')
 })
 
-test('formatRunEvent renders a resolved subset, and (none) when empty (#332)', () => {
+test('formatSessionEvent renders a resolved subset, and (none) when empty (#332)', () => {
   assert.equal(
-    formatRunEvent({ kind: 'choice-resolved', id: 'ms', picked: ['p0', 'p2'], by: 'user' }),
+    formatSessionEvent({ kind: 'choice-resolved', id: 'ms', picked: ['p0', 'p2'], by: 'user' }),
     '  ✓ chose p0, p2 (user)',
   )
   assert.equal(
-    formatRunEvent({ kind: 'choice-resolved', id: 'ms', picked: [], by: 'auto' }),
+    formatSessionEvent({ kind: 'choice-resolved', id: 'ms', picked: [], by: 'auto' }),
     '  ✓ chose (none) (auto)',
   )
   assert.equal(
-    formatRunEvent({ kind: 'choice-resolved', id: 'plan', picked: 'proceed', by: 'user' }),
+    formatSessionEvent({ kind: 'choice-resolved', id: 'plan', picked: 'proceed', by: 'user' }),
     '  ✓ chose proceed (user)',
   )
 })
 
-test('formatRunEvent renders a coding-agent-session line', () => {
-  assert.equal(formatRunEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123' }), '  coding agent session abc123')
+test('formatSessionEvent renders a coding-agent-session line', () => {
+  assert.equal(formatSessionEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123' }), '  coding agent session abc123')
   assert.equal(
-    formatRunEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123', codingAgentSessionLink: 'https://x.dev/s/abc123' }),
+    formatSessionEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123', codingAgentSessionLink: 'https://x.dev/s/abc123' }),
     '  coding agent session abc123 — https://x.dev/s/abc123',
   )
 })
 
-test('formatRunEvent shows a preview of the driver prompt, not just "prompt sent" (#476)', () => {
+test('formatSessionEvent shows a preview of the driver prompt, not just "prompt sent" (#476)', () => {
   assert.equal(
-    formatRunEvent({ kind: 'driver', event: { type: 'start', prompt: 'Build this app end to end' } }),
+    formatSessionEvent({ kind: 'driver', event: { type: 'start', prompt: 'Build this app end to end' } }),
     '  › prompt: Build this app end to end',
   )
   // Long prompts are truncated for the one-line feed (the dashboard shows the full text).
   const long = 'x'.repeat(300)
-  const line = formatRunEvent({ kind: 'driver', event: { type: 'start', prompt: long } })!
+  const line = formatSessionEvent({ kind: 'driver', event: { type: 'start', prompt: long } })!
   assert.ok(line.startsWith('  › prompt: '))
   assert.ok(line.length < 160 && line.endsWith('…'))
 })
 
-test('formatRunEvent distinguishes finished / stopped / failed (#218)', () => {
-  assert.equal(formatRunEvent({ kind: 'end', ok: true }), '✓ finished')
-  assert.equal(formatRunEvent({ kind: 'end', ok: false, stopped: true }), '■ stopped')
-  assert.equal(formatRunEvent({ kind: 'end', ok: false, detail: 'boom' }), '✗ failed: boom')
+test('formatSessionEvent distinguishes finished / stopped / failed (#218)', () => {
+  assert.equal(formatSessionEvent({ kind: 'end', ok: true }), '✓ finished')
+  assert.equal(formatSessionEvent({ kind: 'end', ok: false, stopped: true }), '■ stopped')
+  assert.equal(formatSessionEvent({ kind: 'end', ok: false, detail: 'boom' }), '✗ failed: boom')
 })
 
-test('formatRunEvent renders a usage spend line: the price of one turn (#322)', () => {
-  assert.equal(formatRunEvent({ kind: 'usage', costUsd: 0.04 }), '  spend: $0.0400')
+test('formatSessionEvent renders a usage spend line: the price of one turn (#322)', () => {
+  assert.equal(formatSessionEvent({ kind: 'usage', costUsd: 0.04 }), '  spend: $0.0400')
 })
 
 test('formats the rate-limit line by how much the usage limit actually matters (#517)', () => {
   const at = Date.UTC(2026, 6, 15, 4, 30)
-  const line = (status: string) => formatRunEvent({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } })!
+  const line = (status: string) => formatSessionEvent({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } })!
   assert.match(line('allowed'), /^\s+· usage limit allowed \(five_hour\)/)
   assert.match(line('allowed_warning'), /^\s+! usage limit almost reached \(five_hour\)/)
   assert.match(line('rejected'), /^\s+✗ usage limit reached \(five_hour\)/)

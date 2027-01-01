@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAsked, type SessionsDeps } from './sessions.js'
 
 // The sessions a list shows, given each project's sessions and their pull requests.
@@ -10,12 +10,12 @@ import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAske
 const SHOP: ProjectRef = { id: 'shop-1', name: 'shop', dir: '/w/shop' }
 const BLOG: ProjectRef = { id: 'blog-1', name: 'blog', dir: '/w/blog' }
 
-const session = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt, prompt: `do ${id}`, ...over })
+const session = (id: string, startedAt: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt, prompt: `do ${id}`, ...over })
 /** `count` sessions, a minute apart, the first the oldest: `r0`, `r1`, … */
 const many = (count: number) => Array.from({ length: count }, (_, at) => session(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
 
 /** Reads the sessions of `shop`, of `blog` and those with no project. */
-function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[] }, over: Partial<SessionsDeps> = {}): SessionsDeps {
+function deps(of: { shop?: SessionSummary[]; blog?: SessionSummary[]; none?: SessionSummary[] }, over: Partial<SessionsDeps> = {}): SessionsDeps {
   return {
     projects: async () => [SHOP, BLOG],
     sessions: async project => (project === undefined ? of.none : project.id === SHOP.id ? of.shop : of.blog) ?? [],
@@ -29,7 +29,7 @@ const read = async (asked: SessionsAsked, project: ProjectRef | undefined, from:
   return { ids: sessions.map(({ agent }) => agent.id), whole, sessions }
 }
 
-const copyOf = (project: ProjectRef) => ({ options: { 'git-branches': { repos: [{ name: project.name, from: project.dir }] } } }) as Partial<RunSummary>
+const copyOf = (project: ProjectRef) => ({ options: { 'git-branches': { repos: [{ name: project.name, from: project.dir }] } } }) as Partial<SessionSummary>
 
 test('everywhere: every project\'s sessions and those with none, the last prompted first, each with its project', async () => {
   const { sessions, whole } = await read({ everywhere: true, limit: 10 }, undefined, deps({
@@ -53,7 +53,7 @@ test('one project: its own, and the sessions with no project that have a copy of
 test('cut at the limit, it says older ones are left; one at work, one that waits on an answer and the ones to keep come however old', async () => {
   const cut = await read({ limit: 50 }, SHOP, deps({ shop: many(1000) }))
   assert.deepEqual([cut.ids.length, cut.ids[0], cut.whole], [50, 'r999', false])
-  const old = (id: string, over: Partial<RunSummary>) => session(id, '2025-12-31T00:00:00Z', over)
+  const old = (id: string, over: Partial<SessionSummary>) => session(id, '2025-12-31T00:00:00Z', over)
   const over = await read({ limit: 30, kept: ['r3', 'r39', 'gone'] }, SHOP, deps({ shop: [...many(40), old('works', { status: 'working' }), old('asks', { status: 'waiting' }), old('ended', {})] }))
   assert.deepEqual([over.ids.length, over.ids.slice(30)], [33, ['r3', 'works', 'asks']])
 })

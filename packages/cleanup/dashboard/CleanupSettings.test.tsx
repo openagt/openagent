@@ -149,9 +149,9 @@ describe('Settings › Cleanup', () => {
     expect(time.parentElement!.textContent).toBe('Uses the delete options above. Last cleanup: 3h ago')
     cleanup()
     forgetRemembered()
-    read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
+    read = { ...read, last: { at, error: 'Could not clean the session session-1: EACCES: not allowed' } }
     render()
-    expect(await screen.findByText('Could not clean the session run-1: EACCES: not allowed')).toBeTruthy()
+    expect(await screen.findByText('Could not clean the session session-1: EACCES: not allowed')).toBeTruthy()
   })
 
   test('a teammate who may not change it reads why, and nothing can be pressed', async () => {

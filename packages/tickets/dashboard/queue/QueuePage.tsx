@@ -28,7 +28,7 @@ import {
   rpcClient,
   useFileNames,
   useIsMobile,
-  runsAgain,
+  sessionsAgain,
   useModuleHost,
   useOpenAgentDown,
   usePolled,
@@ -122,7 +122,7 @@ export function QueuePage({ projects }: UiPageProps) {
     [key],
     // Kept for the next visit: the page opens with the last list, faded until it is read again.
     { remember: `queue:page:${key}`, stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   const takers = useTakers(projects)
   const names = useFileNames(
@@ -226,7 +226,7 @@ function BatchStart({ read, primary, fill = false, names, starts }: { read: Proj
       busy={starts.inFlight}
       starting={starts.fanningOut(project.id)}
       onStart={() => void starts.fanOutProject(project.id, free)}
-      onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
+      onConfigure={() => host.configureSession(project.id, workOnEntryPrompt(free[0]!))}
       configureDescription="Opens a new session with the top entry's prompt filled in: one agent only. It starts when you send it."
       fill={fill}
       // On a phone each half reaches a finger's 44, 6 past its top and bottom, as the stepper's steps do.
@@ -416,7 +416,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
                     Start now
                   </DropdownMenuItem>
                 )}
-                {free && <DropdownMenuItem onClick={() => host.configureRun(project.id, workOnEntryPrompt(entry))}>Configure first, then run</DropdownMenuItem>}
+                {free && <DropdownMenuItem onClick={() => host.configureSession(project.id, workOnEntryPrompt(entry))}>Configure first, then run</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => setRemoving(true)}>Remove from the queue</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

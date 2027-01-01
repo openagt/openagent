@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Refused } from '@openagt/command'
 import { errorMessage } from '@openagt/git'
 import type { GhRunner } from './gh.js'
-import { HOST, accountDir, accountsRoot, asAccount, isAccountDir, keepVerified, listedAccounts, picksPath, readFacts, runEnv, runsAccount, verifiedToken, whoAmI, type AccountFacts } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, isAccountDir, keepVerified, listedAccounts, picksPath, readFacts, sessionEnv, sessionsAccount, verifiedToken, whoAmI, type AccountFacts } from './accounts.js'
 
 /**
  * The account a command works as: one of OpenAgent's own, never the person's `gh`. Inside a run,
@@ -22,7 +22,7 @@ export async function workingGh({ gh, cwd, env }: { gh: GhRunner; cwd: string; e
   const root = accountsRoot(env)
   const given = env['GH_CONFIG_DIR']
   if (given !== undefined && isAccountDir(root, given)) return asAccount(gh, given)
-  const login = runsAccount(await listedAccounts(root, cwd, gh), picksPath(env))
+  const login = sessionsAccount(await listedAccounts(root, cwd, gh), picksPath(env))
   if (login === undefined) throw noAccount()
   return ghOf(login, { gh, cwd, env })
 }
@@ -38,7 +38,7 @@ export async function ghAs(login: string, { gh, cwd, env }: { gh: GhRunner; cwd:
 
 async function ghOf(login: string, { gh, cwd, env }: { gh: GhRunner; cwd: string; env: NodeJS.ProcessEnv }): Promise<GhRunner> {
   const dir = accountDir(accountsRoot(env), login)
-  const working = runEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env)
+  const working = sessionEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env)
   return (args, at, more, input) => gh(args, at, { ...working, ...more }, input)
 }
 
@@ -49,7 +49,7 @@ export async function accountNamed(user: string | undefined, cwd: string, gh: Gh
   if (user !== undefined && !accounts.some(a => a.login === user)) {
     throw new Refused({ ok: false, reason: 'no-account', login: user }, `OpenAgent has no GitHub account ${user} on this computer: add it in OpenAgent's Settings › Accounts`)
   }
-  const login = user ?? runsAccount(accounts, picksPath(env))
+  const login = user ?? sessionsAccount(accounts, picksPath(env))
   if (login === undefined) throw noAccount()
   return { login, dir: accountDir(root, login) }
 }
@@ -64,7 +64,7 @@ export async function accountToken(cwd: string, user: string | undefined, gh: Gh
   return { login, token: await tokenOf(login, dir, cwd, gh) }
 }
 
-/** Why a command finds no account to work as, OpenAgent having none: the line a run's check says (`runAccountMissing` says it with its press). */
+/** Why a command finds no account to work as, OpenAgent having none: the line a run's check says (`sessionAccountMissing` says it with its press). */
 export const NO_ACCOUNT = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
 
 function noAccount(): Refused {

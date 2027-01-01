@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import type { UiChatPartProps, UiRunProps } from '@openagt/sessions/parts'
+import type { UiChatPartProps, UiSessionProps } from '@openagt/sessions/parts'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
 import type { Handoff } from '../src/handoff.js'
 import type { Worktree } from './calls.js'
@@ -39,14 +39,14 @@ const reads = (name: string) => call.mock.calls.filter(([, called]) => called ==
 /** A module's next step for the run's work (`chat.handoff`), offered whenever it is asked. */
 const step: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'step', label: 'Next step', run: async () => ({ ok: true }), package: '@me/steps', module: 'steps', projects: ['p1'] }
 /** Another module's words in the row while the run works (`chat.part` at `summary`). */
-const Summary = ({ agentId, working }: UiRunProps) => <span>summary {agentId} {String(working)}</span>
+const Summary = ({ agentId, working }: UiSessionProps) => <span>summary {agentId} {String(working)}</span>
 const summary = (projects: string[]): MountedView<'chat.part'> => ({ place: 'chat.part', at: 'summary', id: 'changes', View: Summary, package: '@me/changes', projects })
 const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.part': [summary(['p1'])] } })
 
 const ENDED = { working: false, ended: true, saving: false }
 const WORKING = { working: true, ended: false, saving: false }
 // Each test's own run: what was read of one run's branch answers every place that asks within a second.
-let runs = 0
+let sessions = 0
 let id = ''
 const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
 const draw = (over: Partial<UiChatPartProps> = {}) => renderWithHost(<ProjectRow {...props(over)} />, host, modules)
@@ -54,7 +54,7 @@ const row = () => screen.queryByRole('group', { name: /: its work$/ })
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
 
 beforeEach(() => {
-  id = `run-${++runs}`
+  id = `run-${++sessions}`
   worktree = { branch: 'agent-x' }
   handoff = null
 })
@@ -201,7 +201,7 @@ describe('once the agent has ended', () => {
   test('a run whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
     for (const state of ['merged', 'closed'] as const) {
       handoff = { ...PUSHED, merged: state === 'merged' }
-      id = `run-${++runs}`
+      id = `run-${++sessions}`
       draw({ pr: { number: 3, url: 'https://x/pull/3', state } })
       await waitFor(() => expect(row()).toBeTruthy())
       cleanup()
@@ -276,7 +276,7 @@ describe('once the agent has ended', () => {
   test('work landed with no pull request, or a branch merged with none, has no row: there is no step left and no request to name', async () => {
     for (const handoffNow of [{ ...PUSHED, hasRemote: false, pushed: false, landed: true }, { ...PUSHED, merged: true }]) {
       handoff = handoffNow
-      id = `run-${++runs}`
+      id = `run-${++sessions}`
       draw()
       await waitFor(() => expect(reads('handoff')).toHaveLength(1))
       await settle()

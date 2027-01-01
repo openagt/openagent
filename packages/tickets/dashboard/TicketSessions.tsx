@@ -1,8 +1,8 @@
 import { formatAge } from '@openagt/ui/module'
 import { List, Row } from './ui/list.js'
-import { RunMark, runSaid, runState, type ModuleAgent } from '@openagt/sessions/parts'
+import { SessionMark, sessionSaid, sessionState, type ModuleAgent } from '@openagt/sessions/parts'
 import { holderAgent, planAgentFor, workAgentFor } from '../src/module.js'
-import { holdingRun } from './lib/holding-run.js'
+import { holdingSession } from './lib/holding-session.js'
 
 /** One kind of session on a ticket: the one that wrote its plan, or the one that worked it. */
 export interface TicketSession {
@@ -37,8 +37,8 @@ export function TicketSessions({ sessions, planned, hrefOf, onOpen }: { sessions
         return (
           <Row
             key={kind}
-            leading={<RunMark status={runState(agent).state} />}
-            title={<span title={`${did}: ${runSaid(agent.status)}`}>{holdingRun(agent)?.name ?? agent.id}</span>}
+            leading={<SessionMark status={sessionState(agent).state} />}
+            title={<span title={`${did}: ${sessionSaid(agent.status)}`}>{holdingSession(agent)?.name ?? agent.id}</span>}
             meta={<span className="tabular-nums">{formatAge(agent.endedAt ?? agent.startedAt).replace(/ ago$/, '')}</span>}
             href={hrefOf(agent.id)}
             onClick={() => onOpen(agent.id)}

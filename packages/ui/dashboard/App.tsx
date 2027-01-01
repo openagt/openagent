@@ -74,8 +74,8 @@ export function App() {
   const settings = useShellSettings(address, projects)
   const { settingsShown, settingsProps, showSettings, closeSettings } = settings
   const { sidebarHidden, peek, setPeek, peeking, peekScope, column, elsewhere, columnGo, columnHref, keepOpen } = useColumn(address, settings)
-  const { session, sessionShown, agentStart, startedSession, newAsked, deletedRuns, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject } = useShellSessions(address, shell)
-  const { waiting, waitingShown, columnWaiting, goneOn } = useWaitingShown({ scope, column, deleted: deletedRuns })
+  const { session, sessionShown, agentStart, startedSession, newAsked, deletedSessions, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject } = useShellSessions(address, shell)
+  const { waiting, waitingShown, columnWaiting, goneOn } = useWaitingShown({ scope, column, deleted: deletedSessions })
   const sessionContinued: typeof continued = (inProject, id, intent) => {
     continued(inProject, id, intent)
     goneOn(id)
@@ -192,7 +192,7 @@ export function App() {
           onScope={selectScope}
           onProjectAdded={openProject}
           homeHref={columnHref({ projectId: null, agentId: null })}
-          gone={deletedRuns}
+          gone={deletedSessions}
           onDeleted={sessionDeleted}
           selectedAgentId={elsewhere ? null : agentId}
           // A row of the column's list opens in that project, whichever page is showing.

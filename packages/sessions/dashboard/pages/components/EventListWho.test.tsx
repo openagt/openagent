@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as renderOf, screen, within } from '@testing-library/react'
@@ -28,10 +28,10 @@ const Reading = ({ children }: { children: ReactNode }) => <ModulesContext.Provi
 const render = (ui: ReactElement) => renderOf(ui, { wrapper: Reading })
 
 // Who did what on a session shared by a team, as its chat says it.
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', avatar: 'https://avatars.example.com/s' }
 const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/r' }
-const events: RunEvent[] = [
+const events: SessionEvent[] = [
   driver({ type: 'start', prompt: 'Fix the rounding', by: suleiman }),
   driver({ type: 'text', text: 'Looking.' }),
   driver({ type: 'steered', text: 'Keep the currency symbol.', id: 'm1', by: rom }),
@@ -88,7 +88,7 @@ test("a Stop nobody's press is logged for (a signal) is a rule across the chat, 
 })
 
 test("an answer someone else gave names them over it, as their message does", () => {
-  const answer = (by: typeof rom): RunEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), driver({ type: 'start', prompt: continuationPrompt('Which way?', 'Left'), by })]
+  const answer = (by: typeof rom): SessionEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), driver({ type: 'start', prompt: continuationPrompt('Which way?', 'Left'), by })]
   const { rerender } = render(<EventList events={answer(rom)} person="suleimansh" stick={false} />)
   expect(screen.getByRole('group', { name: 'Answer from Rom' }).parentElement!.textContent).toBe('RomWhich way?Left')
   rerender(<EventList events={answer(suleiman)} person="suleimansh" stick={false} />)
@@ -242,7 +242,7 @@ test("a Stop's bubble has the time it was pressed under it; a stop that is nobod
     cleanup()
     return tip
   }
-  const stopped = (by: typeof suleiman): RunEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by, at: pressed }, { kind: 'end', ok: false, stopped: true, at: ended }]
+  const stopped = (by: typeof suleiman): SessionEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by, at: pressed }, { kind: 'end', ok: false, stopped: true, at: ended }]
   // Its end can come long after the press: the time is the press's.
   render(<EventList events={stopped(rom)} person="suleimansh" stick={false} />)
   const time = screen.getByRole('group', { name: 'Done by Rom' }).parentElement!.querySelector('time')!

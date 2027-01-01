@@ -23,7 +23,7 @@ import {
   type ProjectSummary,
 } from '@openagt/ui/module'
 import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { folderName, nameRepos } from '../src/repo-names.js'
 import type { SessionRepo } from '@openagt/sessions/folder'
 
@@ -391,7 +391,7 @@ export function reposIn({ options, defaults }: Pick<UiComposerControlProps, 'opt
 }
 
 /** The run options with these repos picked: the slice keeps its other picks, and goes when it holds none. None at all is a pick over the ones in `defaults`. */
-export function withRepos(options: RunOptions, repos: readonly SessionRepo[], defaults?: RunOptions): RunOptions {
+export function withRepos(options: SessionOptions, repos: readonly SessionRepo[], defaults?: SessionOptions): SessionOptions {
   const { 'git-branches': slice, ...others } = options
   const { repos: _was, ...rest } = slice ?? {}
   const kept = { ...rest, ...(repos.length > 0 || (defaults?.['git-branches']?.repos ?? []).length > 0 ? { repos: [...repos] } : {}) }

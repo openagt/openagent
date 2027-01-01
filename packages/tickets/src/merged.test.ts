@@ -80,7 +80,7 @@ async function held(holder: string, card?: object) {
   return {
     root,
     record,
-    merge: (openedBy?: (run: string) => Promise<boolean>) => closeMergedTickets(root, { ...PR, body: `Closes tickets/${HELD}` }, git, openedBy),
+    merge: (openedBy?: (session: string) => Promise<boolean>) => closeMergedTickets(root, { ...PR, body: `Closes tickets/${HELD}` }, git, openedBy),
     /** Whether the ticket closed, with its claim, naming the pull request. */
     closed: async () => {
       const text = await readFile(join(tickets, 'closed', HELD), 'utf8').catch(() => undefined)
@@ -116,7 +116,7 @@ test('a ticket held by the session that opened the pull request closes while it 
   try {
     assert.deepEqual(await recorded.merge(), [HELD])
     assert.equal(await recorded.closed(), true)
-    assert.deepEqual(await noted.merge(async run => run === SESSION), [HELD])
+    assert.deepEqual(await noted.merge(async session => session === SESSION), [HELD])
     assert.equal(await noted.closed(), true)
   } finally {
     await recorded.cleanup()

@@ -1,5 +1,5 @@
 import type { Publish } from './on-git-host.js'
-import type { ProfileAgentOptions, RunOptions } from './run-options.js'
+import type { ProfileAgentOptions, SessionOptions } from './session-options.js'
 
 // The agent profiles: what one is, and which one a session is on. Node-free: the dashboard's page shows them.
 
@@ -8,7 +8,7 @@ import type { ProfileAgentOptions, RunOptions } from './run-options.js'
  * `publish` may be `nothing`, "Off" said as such: with none set, a session started from the
  * dashboard commits.
  */
-export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 'caller' | 'agent-driver'> & { 'agent-driver'?: ProfileAgentOptions; publish?: Publish | 'nothing' }
+export type ProfileOptions = Omit<SessionOptions, 'host' | 'publish' | 'profiles' | 'caller' | 'agent-driver'> & { 'agent-driver'?: ProfileAgentOptions; publish?: Publish | 'nothing' }
 
 /**
  * An agent profile, a profile for short (#2394): a name and a saved set of run options, made once

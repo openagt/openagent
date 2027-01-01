@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const question = (run: string): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'run', run, id: `${run}:q`, words: 'Needs answer', title: `Run ${run}`, detail: 'Which way?', mark: 'question', projectId: 'p', projectName: 'p' })
+const question = (session: string): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Run ${session}`, detail: 'Which way?', mark: 'question', projectId: 'p', projectName: 'p' })
 
 /** The kinds as the package's server part answers them, from `kinds`. */
 const callComputer = vi.fn(async (name: string): Promise<ModuleCallResult> => (name === 'kinds' ? { ok: true, output: kinds } : { ok: false, error: `no ${name} here` }))

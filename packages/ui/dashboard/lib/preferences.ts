@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import type { Preferences } from '../../src/index.js'
-import { onPreferences, patchPreferences, pinSession } from '../rpc/preferences.js'
+import { onPreferences, patchPreferences, pinSession as sendPin } from '../rpc/preferences.js'
 
 // The dashboard's Global options (#410), owned by OpenAgent and persisted in the same
 // `openagent.json` as the project list — no more localStorage. Loaded once over its RPC
@@ -85,9 +85,9 @@ export function updatePreferences(patch: Partial<Preferences>): Promise<{ ok: bo
  * Pin a session, or take its pin off. Shown at once on this tab's copy of the pins; what is sent is
  * the one pin, never the list, since this tab's copy may lack what another tab pinned since.
  */
-export function pinRun(id: string, pinned: boolean): void {
-  const others = (cache?.pinnedRuns ?? []).filter(run => run !== id)
-  void write({ pinnedRuns: pinned ? [...others, id] : others }, pinSession(id, pinned))
+export function pinSession(id: string, pinned: boolean): void {
+  const others = (cache?.pinnedSessions ?? []).filter(session => session !== id)
+  void write({ pinnedSessions: pinned ? [...others, id] : others }, sendPin(id, pinned))
 }
 
 /** Show `patch` at once, and adopt what OpenAgent answers it stored for it; answers whether it did. */

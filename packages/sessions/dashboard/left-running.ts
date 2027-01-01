@@ -1,4 +1,4 @@
-import type { LeftProcess, LeftRead, LeftRun } from '../src/engine/left-running.js'
+import type { LeftProcess, LeftRead, LeftSession } from '../src/engine/left-running.js'
 
 // What the dashboard makes of what sessions left running (#2608): what stays on screen from one
 // read to the next, where a port opens from the browser, and when something left is old.
@@ -29,8 +29,8 @@ export function openAddress(left: Pick<LeftProcess, 'ports' | 'ownNetwork'>, loc
 }
 
 /** Whether something left running is old: it started over {@link OLD_MS} ago, or its session ended that long ago. */
-export function isOld(run: Pick<LeftRun, 'endedAt'>, startedAt: string, now: number): boolean {
-  return now - Date.parse(startedAt) > OLD_MS || (run.endedAt !== undefined && now - Date.parse(run.endedAt) > OLD_MS)
+export function isOld(session: Pick<LeftSession, 'endedAt'>, startedAt: string, now: number): boolean {
+  return now - Date.parse(startedAt) > OLD_MS || (session.endedAt !== undefined && now - Date.parse(session.endedAt) > OLD_MS)
 }
 
 /** Its ports as a few words: `port 8765`, `ports 3000, 3001`. */
@@ -65,9 +65,9 @@ export function shortCommand(command: string): string {
  * record is written), as it was shown. A session goes only once a read says so: it read the
  * session and found nothing left, or no process the session started runs any more.
  */
-export function keptRuns(shown: readonly LeftRun[], read: LeftRead): LeftRun[] {
-  const listed = new Set(read.runs.map(run => run.runId))
+export function keptSessions(shown: readonly LeftSession[], read: LeftRead): LeftSession[] {
+  const listed = new Set(read.sessions.map(session => session.sessionId))
   const unread = new Set(read.unread)
-  const kept = shown.filter(run => !listed.has(run.runId) && unread.has(run.runId))
-  return [...read.runs, ...kept].sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0))
+  const kept = shown.filter(session => !listed.has(session.sessionId) && unread.has(session.sessionId))
+  return [...read.sessions, ...kept].sort((a, b) => (a.sessionId < b.sessionId ? 1 : a.sessionId > b.sessionId ? -1 : 0))
 }

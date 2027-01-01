@@ -16,10 +16,10 @@ import {
   type ReadState,
 } from '@openagt/ui/module'
 import type { AgentDoing } from '../src/in-dashboard/log/doing.js'
-import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered, runName } from '@openagt/sessions/parts'
+import { awaitingName, SessionMark, useAgents, useNamesSessions, type AgentOffered, sessionName } from '@openagt/sessions/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'
 import { useAtWork, type ActiveAgent } from './use-at-work.js'
-import { useRunsDoing } from './use-doing.js'
+import { useSessionsDoing } from './use-doing.js'
 
 // The Overview's At work card (#1139): the sessions working right now, a row each, the whole row a
 // link straight into that session. A row names the run as the sidebar does; under it where it runs
@@ -33,15 +33,15 @@ export function AtWork() {
   const { active, state } = useAtWork()
   // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
   const working = active.filter(agent => scope === null || agent.projectId === scope || agent.under?.some(project => project.id === scope))
-  const doing = useRunsDoing(working)
-  return <AtWorkPanel working={working} state={state} namesRuns={useNamesRuns()} doing={doing} codingAgents={useAgents()} projectsNamed={scope === null} />
+  const doing = useSessionsDoing(working)
+  return <AtWorkPanel working={working} state={state} namesSessions={useNamesSessions()} doing={doing} codingAgents={useAgents()} projectsNamed={scope === null} />
 }
 
 /** The same, given what works and what each is doing. */
 export function AtWorkPanel({
   working,
   state,
-  namesRuns,
+  namesSessions,
   doing = {},
   codingAgents,
   projectsNamed = true,
@@ -51,7 +51,7 @@ export function AtWorkPanel({
   /** What is known of the agents: until they are read the part waits, not saying that none is at work. */
   state: ReadState
   /** Whether runs are given a short name, which a row waits for as the sidebar's does. */
-  namesRuns: boolean
+  namesSessions: boolean
   /** What each is doing now, by `${projectId}/${agentId}`: a run with no entry says nothing of it. */
   doing?: Record<string, AgentDoing>
   /** The coding agents, whose words for their calls say a run's step; none read yet, a step is said in the tool's own name. */
@@ -68,10 +68,10 @@ export function AtWorkPanel({
           <Panel {...(working.length > 0 ? { className: 'content-start' } : {})}>
             {working.length === 0 && <PanelNote icon={Moon}>No agent is at work.</PanelNote>}
             {working.map(agent => (
-              <RunRow
+              <SessionRow
                 key={`${agent.projectId}:${agent.agentId}`}
                 agent={agent}
-                naming={awaitingName(agent, namesRuns)}
+                naming={awaitingName(agent, namesSessions)}
                 doing={doingWords(doing[`${agent.projectId}/${agent.agentId}`], codingAgents)}
                 projectNamed={projectsNamed}
               />
@@ -84,7 +84,7 @@ export function AtWorkPanel({
 }
 
 /** One run at work: its mark, its name, where it runs and the step it is at, and how long it has worked. */
-function RunRow({ agent, naming, doing, projectNamed }: {
+function SessionRow({ agent, naming, doing, projectNamed }: {
   agent: ActiveAgent
   /** The name is still being made: the row holds its place, as the sidebar's does. */
   naming: boolean
@@ -97,7 +97,7 @@ function RunRow({ agent, naming, doing, projectNamed }: {
   return (
     // The run's mark is the hexagon, 14 in the row's 16 place (rulings-5: at least 12 of ink).
     <PanelRow
-      state={<RunMark status="running" />}
+      state={<SessionMark status="running" />}
       title={
         naming ? (
           <>
@@ -143,7 +143,7 @@ function doingWords(doing: AgentDoing | undefined, agents: readonly AgentOffered
   return goingOnWords(agents?.find(agent => agent.id === doing.driver)?.calls, doing.step)
 }
 
-// A working session's one-liner: what the sidebar shows for it (`runName`); its project is the last resort.
+// A working session's one-liner: what the sidebar shows for it (`sessionName`); its project is the last resort.
 function activeLabel(a: ActiveAgent): string {
-  return runName(a) ?? (a.scope?.trim() || a.projectName)
+  return sessionName(a) ?? (a.scope?.trim() || a.projectName)
 }

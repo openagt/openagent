@@ -49,8 +49,8 @@ test('a changed SVG with no size of its own and a changed PNG each show their Be
     // On a branch of its own, Commit picked: what this looks at is its checkout.
     await pickFinish(page, 'Commit')
     await start(page, 'commit the new colours')
-    const run = await runIn('commit the new colours', ['done'])
-    put(worktreePath(demo().project.cwd, run.id), 'after')
+    const session = await runIn('commit the new colours', ['done'])
+    put(worktreePath(demo().project.cwd, session.id), 'after')
     await page.reload()
     await page.locator('[aria-label="shop: its changes"] >> visible=true').first().click()
     for (const file of ['favicon.svg', 'banner.png']) {

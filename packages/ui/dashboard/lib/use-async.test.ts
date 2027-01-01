@@ -381,8 +381,8 @@ describe('asking no more than needed', () => {
       return () => told.delete(read)
     }
     const tell = (change: number): void => act(() => told.forEach(read => read(change)))
-    const tile = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'runs:p1' }, again))
-    const card = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'runs:p1' }, again))
+    const tile = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'sessions:p1' }, again))
+    const card = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'sessions:p1' }, again))
     await settle()
     expect(load).toHaveBeenCalledTimes(1)
     tell(1)

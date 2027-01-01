@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
-import { formatRunEvent } from '../../../src/in-dashboard/log/event-line.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
+import { formatSessionEvent } from '../../../src/in-dashboard/log/event-line.js'
 import { formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
 import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 
@@ -57,7 +57,7 @@ describe('the chat says a row in its own words', () => {
 
   test("the usage limit reads in words, and comes back on the reader's own clock", () => {
     const at = Date.UTC(2026, 9, 16, 18, 30)
-    const usageLimit = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
+    const usageLimit = (status: string): SessionEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as SessionEvent
     expect(rowWords(usageLimit('rejected'))).toEqual({ said: 'The five-hour usage limit was reached. It resets', thing: formatResetMoment(at) })
     expect(rowWords(usageLimit('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached. It resets')
     // A usage limit that is fine is no row, as it is no line in the terminal either.
@@ -65,7 +65,7 @@ describe('the chat says a row in its own words', () => {
   })
 
   test('nothing the chat names keeps a glyph or an indent of the terminal', () => {
-    const rows: RunEvent[] = [
+    const rows: SessionEvent[] = [
       { kind: 'end', ok: false, stopped: true },
       { kind: 'end', ok: false, detail: 'boom' },
       { kind: 'error', headline: 'no' },
@@ -82,7 +82,7 @@ describe('the chat says a row in its own words', () => {
       expect(whole, e.kind).not.toMatch(/[◆■✗▶?✓›‹·💭~!]/)
       expect(words!.said.startsWith(' '), e.kind).toBe(false)
       // The terminal still has its own line for every one of them.
-      expect(formatRunEvent(e), e.kind).toBeTruthy()
+      expect(formatSessionEvent(e), e.kind).toBeTruthy()
     }
   })
 

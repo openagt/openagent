@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunCard } from '@openagt/sessions'
+import type { SessionCard } from '@openagt/sessions'
 import type { GhRunner } from '@openagt/github'
 import { Inbox, type KeptInbox, type Row } from './inbox.js'
 import { MAYBE_NOT_FOR_YOU, listReplies, type Told } from './replies.js'
@@ -15,7 +15,7 @@ import { readOwed } from './owed.js'
 // read of the open threads leaves out; what is neither is tried again, and said. A fake GitHub with one thread, asked as the
 // scheduler's row asks it.
 
-const RUN = '2026-12-20T07-00-00-000Z'
+const SESSION = '2026-12-20T07-00-00-000Z'
 const HERE = 'https://box.example'
 const [ON, OPENED, WROTE, FIRST_LOOK, SAID] = ['2026-12-20T06:00:00Z', '2026-12-20T08:00:00Z', '2026-12-20T08:30:00Z', '2026-12-20T10:00:00Z', '2026-12-20T10:01:00Z']
 
@@ -43,7 +43,7 @@ const eyesGroup = (eyed: boolean): Json[] => [{ content: 'EYES', createdAt: eyed
 const PLACE = { issue: 'issues', 'pull request': 'pull', discussion: 'discussions' }
 const addressOf = (kind: Kind): string => `https://github.com/o/r/${PLACE[kind]}/7`
 
-async function fixture(world: World, session?: Partial<RunCard>, over: { log?: string } = {}) {
+async function fixture(world: World, session?: Partial<SessionCard>, over: { log?: string } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missed-'))
   await mkdir(join(dir, '.git'))
   const cache = join(dir, '.git', 'openagent', 'replies.json')
@@ -58,11 +58,11 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
   let same = false
   const handed: string[] = []
   let now = Date.parse(FIRST_LOOK)
-  let runs: RunCard[] = session === undefined ? [] : [{ id: RUN, startedAt: '2026-12-20T07:00:00.000Z', turnStartedAt: '2026-12-20T07:00:00.000Z', endedAt: '2026-12-20T09:00:00.000Z', status: 'done', branch: 'agent-s', caller: { host: 'this-box', gitAccount: 'octo-agent' }, ...session }]
+  let sessions: SessionCard[] = session === undefined ? [] : [{ id: SESSION, startedAt: '2026-12-20T07:00:00.000Z', turnStartedAt: '2026-12-20T07:00:00.000Z', endedAt: '2026-12-20T09:00:00.000Z', status: 'done', branch: 'agent-s', caller: { host: 'this-box', gitAccount: 'octo-agent' }, ...session }]
   const words = (login: string, id: string, body: string, at: string, edited?: string): Json => ({ id, author: { login }, authorAssociation: 'MEMBER', body, createdAt: at, lastEditedAt: edited ?? null, url: `${url}#${id}`, reactionGroups: eyesGroup(eyes.has(id)) })
   const said = () => world.words.filter(word => Date.parse(word.at ?? SAID) <= now)
   const all = (): Json[] => [
-    ...(world.agentWrote !== undefined ? [words('octo-agent', 'agent', `<img alt="Claude Code"> · [@rom's session](${world.agentWrote}/r/${RUN})\n\nHi.\n\n<!-- openagent -->`, WROTE)] : []),
+    ...(world.agentWrote !== undefined ? [words('octo-agent', 'agent', `<img alt="Claude Code"> · [@rom's session](${world.agentWrote}/r/${SESSION})\n\nHi.\n\n<!-- openagent -->`, WROTE)] : []),
     ...said().filter(word => !/^(PRR|PRRC)_/.test(word.id)).map(word => words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID, word.edited)),
   ]
   /** The reviews `query` asks for, the last ones, each with its first line comments: `PRRC_<review>_<n>` is a line comment of the review `<review>`. */
@@ -120,10 +120,10 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
   const look = (at: string): Promise<Told[]> => {
     now = Date.parse(at)
     return listReplies(dir, fakePlugins(), {
-      gh, host: 'this-box', since: ON, now: () => now, cache, runs: async () => runs, working: async (_dir, card) => card, worked: async () => [], assignedAgents: async () => [],
+      gh, host: 'this-box', since: ON, now: () => now, cache, sessions: async () => sessions, working: async (_dir, card) => card, worked: async () => [], assignedAgents: async () => [],
       agents: () => ['octo-agent', 'other-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', dashboard: async () => HERE,
       diary: async () => [{ kind: 'output', id: 't', text: over.log ?? url, at: '2026-12-20T08:00:03Z' }],
-      owed: run => join(dir, `${run}.json`), owedFor: () => join(dir, 'for.json'), acted: async () => true,
+      owed: session => join(dir, `${session}.json`), owedFor: () => join(dir, 'for.json'), acted: async () => true,
       hand: async (_run, message) => !holds && (handed.push(message.text), true),
       log: line => void lines.push(line),
     })
@@ -131,11 +131,11 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
   const rows = async (): Promise<Row[]> => (JSON.parse(await readFile(cache, 'utf8')) as { inbox: KeptInbox }).inbox.rows
   /** The comments still to be settled that wait for nothing: by id, why, and whether they are missed. */
   const stuck = async (): Promise<[string, string | undefined, boolean][]> => new Inbox({ floor: 0, rows: await rows() }).unsettled().filter(row => !row.waits).map(row => [row.id, row.why, row.late === true])
-  return { look, rows, stuck, handed, unchanged: (no: boolean) => void (same = no), hold: (no: boolean) => void (holds = no), hide: (no: boolean) => void (world.hidden = no), eyes, lines, reacted, url, dir, refuse: (no: boolean) => void (refuses = no), fail: (no: boolean) => void (down = no), break: (no: boolean) => void (unreadable = no), setRuns: (next: RunCard[]) => void (runs = next), runs: () => runs, done: () => rm(dir, { recursive: true, force: true }) }
+  return { look, rows, stuck, handed, unchanged: (no: boolean) => void (same = no), hold: (no: boolean) => void (holds = no), hide: (no: boolean) => void (world.hidden = no), eyes, lines, reacted, url, dir, refuse: (no: boolean) => void (refuses = no), fail: (no: boolean) => void (down = no), break: (no: boolean) => void (unreadable = no), setSessions: (next: SessionCard[]) => void (sessions = next), sessions: () => sessions, done: () => rm(dir, { recursive: true, force: true }) }
 }
 
 /** What became of it, of what a look told the scheduler and the 👀 it put. */
-const outcome = (told: Told[], eyed: boolean): string => (told.length > 0 ? told.map(one => ('run' in one ? 'session' : 'new')).join('+') : eyed ? '👀' : 'nothing')
+const outcome = (told: Told[], eyed: boolean): string => (told.length > 0 ? told.map(one => ('session' in one ? 'session' : 'new')).join('+') : eyed ? '👀' : 'nothing')
 
 const CALL = '@octo-agent do it'
 const TALK = 'Do the second one.'
@@ -203,7 +203,7 @@ test("#2925: a follow-up on an issue closed 12 minutes before, which the agent h
     await f.look(FIRST_LOOK)
     const [told, ...more] = await f.look('2026-12-20T10:01:15Z')
     assert.deepEqual(more, [])
-    assert.ok(told !== undefined && 'run' in told && told.run === RUN)
+    assert.ok(told !== undefined && 'session' in told && told.session === SESSION)
     assert.ok(told.text.startsWith(`On issue #7 (${f.url}), closed, since your last turn began:\n- @suleimansh commented (${f.url}#W):\nFollow-up in #2912`) && told.text.endsWith(MAYBE_NOT_FOR_YOU))
     assert.deepEqual(f.reacted, ['W'])
   } finally {
@@ -239,7 +239,7 @@ test('a 👀 GitHub refuses is put again, with nothing handed twice; refused for
     assert.deepEqual(await never.stuck(), [['W', undefined, false]])
     await look(20, '2026-12-20T10:02:15Z')
     assert.deepEqual([never.handed.length, await never.stuck()], [1, [['W', undefined, true]]])
-    assert.deepEqual(never.lines.filter(line => line.includes('MISSED')), [`[github-auto-reply] MISSED: ${never.url}#W by @rom: Session ${RUN} has it, but GitHub refused its 👀`])
+    assert.deepEqual(never.lines.filter(line => line.includes('MISSED')), [`[github-auto-reply] MISSED: ${never.url}#W by @rom: Session ${SESSION} has it, but GitHub refused its 👀`])
     assert.ok(never.lines.length < 14, 'less and less often')
     never.refuse(false)
     await look(8, '2026-12-20T10:08:00Z')
@@ -254,8 +254,8 @@ test("a comment written a moment before a session went on for something else, wh
   try {
     await f.look(FIRST_LOOK)
     // The person sent it a message two seconds after the comment.
-    const { endedAt: _endedAt, ...run } = f.runs()[0]!
-    f.setRuns([{ ...run, status: 'running', turnStartedAt: '2026-12-20T10:01:02.000Z' }])
+    const { endedAt: _endedAt, ...session } = f.sessions()[0]!
+    f.setSessions([{ ...session, status: 'running', turnStartedAt: '2026-12-20T10:01:02.000Z' }])
     await f.look('2026-12-20T10:01:15Z')
     assert.equal(f.handed.length, 1)
     assert.match(f.handed[0]!, /Do the second one\./)
@@ -285,7 +285,7 @@ test("what a caller says before the session their call starts is at work goes wi
     assert.deepEqual(f.reacted, ['C', 'W'])
     assert.deepEqual((await readOwed(join(f.dir, 'for.json'))).map(line => line.id), ['C', 'W'])
     // The session has both once it starts: neither is handed to it again.
-    f.setRuns([{ id: 'started', startedAt: '2026-12-20T10:02:00.000Z', turnStartedAt: '2026-12-20T10:02:00.000Z', endedAt: '2026-12-20T10:03:00.000Z', status: 'done', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }])
+    f.setSessions([{ id: 'started', startedAt: '2026-12-20T10:02:00.000Z', turnStartedAt: '2026-12-20T10:02:00.000Z', endedAt: '2026-12-20T10:03:00.000Z', status: 'done', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }])
     assert.deepEqual(await f.look('2026-12-20T10:03:15Z'), [])
   } finally {
     await f.done()
@@ -314,7 +314,7 @@ test("words a working session could not be handed, as it ended just then, are ha
     await f.look('2026-12-20T10:01:15Z')
     f.unchanged(true)
     f.hold(false)
-    f.setRuns([{ ...f.runs()[0]!, status: 'done', endedAt: '2026-12-20T10:01:15.500Z' }])
+    f.setSessions([{ ...f.sessions()[0]!, status: 'done', endedAt: '2026-12-20T10:01:15.500Z' }])
     assert.equal((await f.look('2026-12-20T10:01:30Z')).length, 1)
     assert.deepEqual(f.reacted, ['W'])
   } finally {
@@ -325,10 +325,10 @@ test("words a working session could not be handed, as it ended just then, are ha
 test("on a pull request, a session that only wrote there hears it when no session made it: never in place of the one that did", async () => {
   const f = await fixture({ kind: 'pull request', agentWrote: HERE, words: [{ id: 'W', body: TALK }] }, {})
   try {
-    const maker: RunCard = { id: 'maker', startedAt: '2026-12-20T07:30:00.000Z', turnStartedAt: '2026-12-20T07:30:00.000Z', endedAt: '2026-12-20T08:10:00.000Z', status: 'done', branch: 'elsewhere', caller: { host: 'this-box', gitAccount: 'octo-agent' } }
-    f.setRuns([...f.runs(), maker])
+    const maker: SessionCard = { id: 'maker', startedAt: '2026-12-20T07:30:00.000Z', turnStartedAt: '2026-12-20T07:30:00.000Z', endedAt: '2026-12-20T08:10:00.000Z', status: 'done', branch: 'elsewhere', caller: { host: 'this-box', gitAccount: 'octo-agent' } }
+    f.setSessions([...f.sessions(), maker])
     await f.look(FIRST_LOOK)
-    assert.deepEqual((await f.look('2026-12-20T10:01:30Z')).map(told => ('run' in told ? told.run : '')), ['maker'])
+    assert.deepEqual((await f.look('2026-12-20T10:01:30Z')).map(told => ('session' in told ? told.session : '')), ['maker'])
   } finally {
     await f.done()
   }
@@ -340,11 +340,11 @@ test("words no session can be handed are tried again at each look, missed after 
     await f.look(FIRST_LOOK)
     f.hold(true)
     await f.look('2026-12-20T10:01:15Z')
-    assert.deepEqual(await f.stuck(), [['W', `Session ${RUN} could not be handed it`, false]])
+    assert.deepEqual(await f.stuck(), [['W', `Session ${SESSION} could not be handed it`, false]])
     f.unchanged(true)
     for (const at of ['2026-12-20T10:01:45Z', '2026-12-20T10:02:15Z', '2026-12-20T10:02:45Z']) await f.look(at)
-    assert.deepEqual(await f.stuck(), [['W', `Session ${RUN} could not be handed it`, true]])
-    assert.deepEqual(f.lines, [`[github-auto-reply] MISSED: ${f.url}#W by @rom: Session ${RUN} could not be handed it`])
+    assert.deepEqual(await f.stuck(), [['W', `Session ${SESSION} could not be handed it`, true]])
+    assert.deepEqual(f.lines, [`[github-auto-reply] MISSED: ${f.url}#W by @rom: Session ${SESSION} could not be handed it`])
     f.hold(false)
     await f.look('2026-12-20T10:03:00Z')
     assert.deepEqual([f.handed.length, f.reacted, await f.stuck()], [1, ['W'], []])
@@ -362,7 +362,7 @@ test("a thread that cannot be read alone, and a list GitHub does not answer, lea
     await f.look('2026-12-20T10:02:30Z')
     assert.deepEqual(await f.stuck(), [[f.url, 'It could not be read: gh: HTTP 502', true]])
     f.break(false)
-    assert.deepEqual((await f.look('2026-12-20T10:02:45Z')).map(told => 'run' in told && told.run), [RUN])
+    assert.deepEqual((await f.look('2026-12-20T10:02:45Z')).map(told => 'session' in told && told.session), [SESSION])
     assert.deepEqual([f.reacted, await f.stuck()], [['W'], []])
   } finally {
     await f.done()
@@ -411,7 +411,7 @@ test("a comment, a review and a line comment the read leaves out are read all th
 test('what is for no agent is said in the log once, with why: from before the agent was there, over a day old; what was there at the first look is past', async () => {
   const f = await fixture({ kind: 'issue', agentWrote: HERE, words: [{ id: 'OLD', body: 'Before the agent.', at: '2026-12-20T08:10:00Z' }, { id: 'W', body: TALK }] }, {})
   try {
-    f.setRuns([])
+    f.setSessions([])
     await f.look('2026-12-20T08:00:30Z')
     await f.look('2026-12-20T08:20:00Z')
     await f.look('2026-12-20T08:26:00Z')
@@ -458,10 +458,10 @@ test("a call that waits for the session the scheduler starts is not missed, howe
     assert.equal((await f.look('2026-12-20T10:01:15Z')).length, 2)
     await f.look('2026-12-20T12:00:00Z')
     assert.deepEqual([await f.stuck(), f.lines], [[], []])
-    f.setRuns([{ id: 'one', startedAt: '2026-12-20T12:00:05.000Z', turnStartedAt: '2026-12-20T12:00:05.000Z', endedAt: '2026-12-20T12:01:00.000Z', status: 'done', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }])
+    f.setSessions([{ id: 'one', startedAt: '2026-12-20T12:00:05.000Z', turnStartedAt: '2026-12-20T12:00:05.000Z', endedAt: '2026-12-20T12:01:00.000Z', status: 'done', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }])
     const told = await f.look('2026-12-20T12:02:00Z')
-    assert.deepEqual(told.map(one => ('for' in one ? one.gitAccount : one.run)), ['other-agent'])
-    assert.deepEqual((await f.rows()).map(row => [row.id, row.run]), [['C', 'one'], ['C', undefined]])
+    assert.deepEqual(told.map(one => ('for' in one ? one.gitAccount : one.session)), ['other-agent'])
+    assert.deepEqual((await f.rows()).map(row => [row.id, row.session]), [['C', 'one'], ['C', undefined]])
   } finally {
     await f.done()
   }
@@ -476,14 +476,14 @@ test("comments that wait for an ended session reach one all the same when their 
     assert.equal((await f.look('2026-12-20T10:01:15Z')).length, 1)
     world.words.push({ id: 'C', body: '@other-agent please do item 1', at: '2026-12-20T10:05:00Z' })
     const told = await f.look('2026-12-20T10:05:15Z')
-    assert.deepEqual(told.map(one => [('run' in one ? one.run : 'new'), one.text.includes(TALK)]), [[RUN, true], ['new', false]])
+    assert.deepEqual(told.map(one => [('session' in one ? one.session : 'new'), one.text.includes(TALK)]), [[SESSION, true], ['new', false]])
     // Another session works there now, and began after the comment: it stays the first's, and only one of them gets it.
-    const [first] = f.runs()
-    f.setRuns([first!, { id: 'later', startedAt: '2026-12-20T10:06:00.000Z', turnStartedAt: '2026-12-20T10:06:00.000Z', status: 'running', caller: { host: 'this-box', for: f.url, gitAccount: 'other-agent' } }])
-    assert.deepEqual((await f.look('2026-12-20T10:06:15Z')).map(one => 'run' in one && one.run), [RUN])
+    const [first] = f.sessions()
+    f.setSessions([first!, { id: 'later', startedAt: '2026-12-20T10:06:00.000Z', turnStartedAt: '2026-12-20T10:06:00.000Z', status: 'running', caller: { host: 'this-box', for: f.url, gitAccount: 'other-agent' } }])
+    assert.deepEqual((await f.look('2026-12-20T10:06:15Z')).map(one => 'session' in one && one.session), [SESSION])
     assert.doesNotMatch(f.handed.join('\n'), /Do the second one\./)
     // The first is deleted: whichever hears the thread is handed what it never got.
-    f.setRuns([f.runs()[1]!])
+    f.setSessions([f.sessions()[1]!])
     await f.look('2026-12-20T10:07:30Z')
     assert.match(f.handed.join('\n'), /Do the second one\./)
     assert.deepEqual(await f.stuck(), [])
@@ -502,7 +502,7 @@ test('a comment edited while it waits for its session is that one comment, as it
     world.words[0]!.body = 'Do the third one.'
     const told = await f.look('2026-12-20T10:01:30Z')
     assert.deepEqual(told.map(one => [one.text.includes('third'), one.text.includes('second')]), [[true, false]])
-    f.setRuns([{ ...f.runs()[0]!, status: 'done', turnStartedAt: '2026-12-20T10:01:35.000Z', endedAt: '2026-12-20T10:01:50.000Z' }])
+    f.setSessions([{ ...f.sessions()[0]!, status: 'done', turnStartedAt: '2026-12-20T10:01:35.000Z', endedAt: '2026-12-20T10:01:50.000Z' }])
     await f.look('2026-12-20T10:03:00Z')
     assert.deepEqual([await f.stuck(), f.lines], [[], []])
   } finally {

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import type { RunPr } from '@openagt/sessions/parts'
+import type { SessionPr } from '@openagt/sessions/parts'
 import { labelledPrs } from './labelled-prs.js'
 
 // Which of a session's pull requests are labelled under its message box (#3368: 33 of them took four lines).
 
-const pr = (number: number, state?: RunPr['state'], more: Partial<RunPr> = {}): RunPr => ({ number, url: `https://x/pull/${number}`, state, ...more })
-const labelled = (prs: RunPr[]) => {
+const pr = (number: number, state?: SessionPr['state'], more: Partial<SessionPr> = {}): SessionPr => ({ number, url: `https://x/pull/${number}`, state, ...more })
+const labelled = (prs: SessionPr[]) => {
   const { shown, more } = labelledPrs(prs)
   return [shown.map(one => one.number), more]
 }

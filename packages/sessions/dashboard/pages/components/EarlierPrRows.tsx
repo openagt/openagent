@@ -13,11 +13,11 @@ import { ChatParts, HandoffOffers, WorkRow, type UiChatPartProps } from '@openag
 type EarlierPr = NonNullable<UiChatPartProps['earlierPrs']>[number]
 
 /** The rows of a session's work: its earlier pull requests', then the modules' (`chat.part` at `work`). */
-export function WorkRows({ run }: { run: UiChatPartProps }) {
+export function WorkRows({ session }: { session: UiChatPartProps }) {
   return (
     <>
-      <EarlierPrRows {...run} />
-      <ChatParts at="work" run={run} />
+      <EarlierPrRows {...session} />
+      <ChatParts at="work" session={session} />
     </>
   )
 }

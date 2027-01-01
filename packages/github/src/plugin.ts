@@ -14,7 +14,7 @@ export interface PullRequestMergedArgs {
   project: ProjectRef
   pullRequest: MergedPullRequest
   /** Whether run `run` opened it, where the run's own record does not say it yet: github knows it from what the run noted. */
-  openedBy(run: string): Promise<boolean>
+  openedBy(session: string): Promise<boolean>
 }
 
 /** What a plugin does as a pull request merged: closes what it closes. Answers what it closed, each by its name (a ticket by its file). */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { useLoaded } from '@openagt/ui/module'
 import { reachingBack } from '../../../src/browser.js'
@@ -29,9 +29,9 @@ export function useAgentFeed(
   replayed: boolean,
 ): {
   /** The archived log, once read: `null` while the agent works, and until the read has answered. */
-  archived: RunEvent[] | null
+  archived: SessionEvent[] | null
   /** The events the page shows. */
-  shown: RunEvent[]
+  shown: SessionEvent[]
   /** Those events by their place in the run's log, with what the page reads of the ones before them. */
   window: LogWindow
   /** The shown log's current leg has not ended. */

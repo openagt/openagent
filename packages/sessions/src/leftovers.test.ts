@@ -5,12 +5,12 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { leftOf, listeningIn, runOfProcess, scanProcesses, stopProcesses, type SeenProcess } from './leftovers.js'
+import { leftOf, listeningIn, sessionOfProcess, scanProcesses, stopProcesses, type SeenProcess } from './leftovers.js'
 
 // What sessions leave running, as `/proc` shows it: a fake `/proc` of a few processes, and one real
 // `sleep` carrying a run's mark, found and stopped.
 
-const RUN = '2026-12-08T10-00-00-000Z'
+const SESSION = '2026-12-08T10-00-00-000Z'
 const BOOT_S = 1_765_000_000
 
 interface FakeProcess {
@@ -58,29 +58,29 @@ async function fakeProc(processes: FakeProcess[]): Promise<string> {
 
 test("a run's processes are found by its mark, with their command, folder, start and the ports they listen on; another's are not its", async () => {
   const root = await fakeProc([
-    { pid: 500, ppid: 1, startTicks: 1000, env: { AGENT_ID: RUN, HOME: '/home/me' }, cmd: ['python3', '-m', 'http.server', '8765'], cwd: '/work/shop', sockets: ['777', '778'], tcp: tcpRow('00000000:223D', '0A', '777') + tcpRow('0100007F:1F90', '01', '778') },
+    { pid: 500, ppid: 1, startTicks: 1000, env: { AGENT_ID: SESSION, HOME: '/home/me' }, cmd: ['python3', '-m', 'http.server', '8765'], cwd: '/work/shop', sockets: ['777', '778'], tcp: tcpRow('00000000:223D', '0A', '777') + tcpRow('0100007F:1F90', '01', '778') },
     { pid: 600, ppid: 1, startTicks: 2000, env: { HOME: '/home/me' } },
     { pid: 700, ppid: 1, startTicks: 3000, env: { AGENT_ID: 'not an id' } },
   ])
   try {
     const seen = await scanProcesses({ root, ticksPerSecond: 100 })
     const server = seen.find(one => one.pid === 500)!
-    assert.equal(server.runId, RUN)
+    assert.equal(server.sessionId, SESSION)
     assert.equal(server.command, 'python3 -m http.server 8765')
     assert.equal(server.cwd, '/work/shop')
     assert.equal(server.startedAt, new Date(BOOT_S * 1000 + 10_000).toISOString())
     // The established socket on 8080 is no listener.
     assert.deepEqual(server.ports, [{ address: '0.0.0.0', port: 8765 }])
     assert.equal(server.ownNetwork, false)
-    assert.equal(seen.find(one => one.pid === 600)!.runId, undefined)
-    assert.equal(seen.find(one => one.pid === 700)!.runId, undefined)
+    assert.equal(seen.find(one => one.pid === 600)!.sessionId, undefined)
+    assert.equal(seen.find(one => one.pid === 700)!.sessionId, undefined)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
 })
 
 test('a process in a network of its own (netns-run) says so, its ports read from its own table', async () => {
-  const root = await fakeProc([{ pid: 500, ppid: 1, startTicks: 10, env: { AGENT_ID: RUN }, sockets: ['9'], tcp: tcpRow('00000000:0BB8', '0A', '9'), net: 'net:[4026532000]' }])
+  const root = await fakeProc([{ pid: 500, ppid: 1, startTicks: 10, env: { AGENT_ID: SESSION }, sockets: ['9'], tcp: tcpRow('00000000:0BB8', '0A', '9'), net: 'net:[4026532000]' }])
   try {
     const [one] = await scanProcesses({ root, ticksPerSecond: 100 })
     assert.equal(one!.ownNetwork, true)
@@ -100,31 +100,31 @@ test('the IPv6 table reads its addresses as people write them', () => {
 })
 
 /** A process as the scan sees it. */
-function seen(pid: number, ppid: number, runId?: string, more: Partial<SeenProcess> = {}): SeenProcess {
-  return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-08T10:00:00.000Z', command: `cmd ${pid}`, ...(runId !== undefined ? { runId } : {}), ports: [], ownNetwork: false, ...more }
+function seen(pid: number, ppid: number, sessionId?: string, more: Partial<SeenProcess> = {}): SeenProcess {
+  return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-08T10:00:00.000Z', command: `cmd ${pid}`, ...(sessionId !== undefined ? { sessionId } : {}), ports: [], ownNetwork: false, ...more }
 }
 
 test('while its run works, what runs under its own process is the run at work; what left that tree is left running', () => {
-  const processes = [seen(100, 1, RUN), seen(101, 100, RUN), seen(102, 101, RUN), seen(200, 1, RUN), seen(201, 200, RUN), seen(300, 1)]
-  assert.deepEqual(leftOf(processes, { id: RUN, pid: 100 }).map(one => one.pid), [200, 201])
+  const processes = [seen(100, 1, SESSION), seen(101, 100, SESSION), seen(102, 101, SESSION), seen(200, 1, SESSION), seen(201, 200, SESSION), seen(300, 1)]
+  assert.deepEqual(leftOf(processes, { id: SESSION, pid: 100 }).map(one => one.pid), [200, 201])
 })
 
 test("once its run's process is gone, or its pid is another process's, everything the run marked is left running", () => {
-  const processes = [seen(101, 1, RUN), seen(200, 1, RUN)]
-  assert.deepEqual(leftOf(processes, { id: RUN, pid: 100 }).map(one => one.pid), [101, 200])
+  const processes = [seen(101, 1, SESSION), seen(200, 1, SESSION)]
+  assert.deepEqual(leftOf(processes, { id: SESSION, pid: 100 }).map(one => one.pid), [101, 200])
   // The card's pid now another run's process: its children are not this run's at work.
-  const reused = [seen(100, 1, '2026-12-09T00-00-00-000Z'), seen(101, 100, RUN)]
-  assert.deepEqual(leftOf(reused, { id: RUN, pid: 100, working: true }).map(one => one.pid), [101])
+  const reused = [seen(100, 1, '2026-12-09T00-00-00-000Z'), seen(101, 100, SESSION)]
+  assert.deepEqual(leftOf(reused, { id: SESSION, pid: 100, working: true }).map(one => one.pid), [101])
   // An unmarked one, the card's while it works: a run started by hand, whose agent alone is marked.
-  const byHand = [seen(100, 1), seen(101, 100, RUN)]
-  assert.deepEqual(leftOf(byHand, { id: RUN, pid: 100, working: true }).map(one => one.pid), [])
-  assert.deepEqual(leftOf(byHand, { id: RUN, pid: 100 }).map(one => one.pid), [101])
+  const byHand = [seen(100, 1), seen(101, 100, SESSION)]
+  assert.deepEqual(leftOf(byHand, { id: SESSION, pid: 100, working: true }).map(one => one.pid), [])
+  assert.deepEqual(leftOf(byHand, { id: SESSION, pid: 100 }).map(one => one.pid), [101])
 })
 
 test('a stop tells a group whose every member is left over as one, else each process; SIGKILL follows for one still there', async () => {
-  const leader = seen(200, 1, RUN)
-  const child = seen(201, 200, RUN, { pgid: 200 })
-  const lone = seen(300, 1, RUN, { pgid: 290 })
+  const leader = seen(200, 1, SESSION)
+  const child = seen(201, 200, SESSION, { pgid: 200 })
+  const lone = seen(300, 1, SESSION, { pgid: 290 })
   const stranger = seen(290, 1, undefined)
   const all = [leader, child, lone, stranger]
   const signals: [number, string][] = []
@@ -140,7 +140,7 @@ test('a stop tells a group whose every member is left over as one, else each pro
 
 test('a stop never signals init, nor a group by a pid of 1 or below', async () => {
   const signals: number[] = []
-  const odd = [seen(1, 0, RUN), seen(0, 0, RUN)]
+  const odd = [seen(1, 0, SESSION), seen(0, 0, SESSION)]
   await stopProcesses(odd, async () => odd, odd, { kill: pid => void signals.push(pid), wait: async () => {} })
   assert.deepEqual(signals, [])
 })
@@ -152,15 +152,15 @@ test('a real process carrying a run mark is found, and a stop ends it', async ()
   const ended = new Promise<void>(done => sleep.on('exit', () => done()))
   try {
     await new Promise(done => sleep.on('spawn', done))
-    const mine = async () => (await scanProcesses()).filter(one => one.runId === id)
+    const mine = async () => (await scanProcesses()).filter(one => one.sessionId === id)
     const found = await mine()
     assert.deepEqual(found.map(one => one.pid), [sleep.pid])
     assert.equal(found[0]!.command, 'sleep 60')
-    assert.equal(await runOfProcess(sleep.pid!), id)
+    assert.equal(await sessionOfProcess(sleep.pid!), id)
     await stopProcesses(found, mine, found, { graceMs: 50 })
     await ended
     assert.deepEqual(await mine(), [])
-    assert.equal(await runOfProcess(sleep.pid!), undefined, 'it is gone')
+    assert.equal(await sessionOfProcess(sleep.pid!), undefined, 'it is gone')
   } finally {
     sleep.kill('SIGKILL')
   }

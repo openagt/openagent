@@ -89,13 +89,13 @@ test("the project's read of what waits asks for every request its sessions name"
   const attention = inDashboard({
     onGithub: async () => true,
     openRequests: async () => [],
-    runRequests: async () => [],
+    sessionRequests: async () => [],
     requestStates: async () => undefined,
     requestChecks: async () => undefined,
     agentLogins: async () => [],
     namedRequests: async urls => void named.push([...urls]),
   }).attention as (args: unknown, app: unknown) => Promise<unknown>
-  const runs = [{ id: 'a', status: 'done', pr: { number: 12, url: url(12) }, earlierPrs: [{ number: 13, url: url(13) }] }, { id: 'b', status: 'done' }]
-  await attention({ project: { id: 'named', name: 'named', dir: cwd } }, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs as never }) }))
+  const sessions = [{ id: 'a', status: 'done', pr: { number: 12, url: url(12) }, earlierPrs: [{ number: 13, url: url(13) }] }, { id: 'b', status: 'done' }]
+  await attention({ project: { id: 'named', name: 'named', dir: cwd } }, fakeApp({ plugins: pluginsWithSessions({ list: async () => sessions as never }) }))
   assert.deepEqual(named, [[url(12), url(13)]])
 })

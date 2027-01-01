@@ -11,7 +11,7 @@ import type { ProjectRef } from '@openagt/plugins'
 /** How many recent agents per project to consider. Bounds the finished-set — older agents rolled off
  * long ago and were already baselined, so they never fire. A running agent is always newest (live
  * meta is prepended), so it is always in range. */
-const RECENT_RUNS = 20
+const RECENT_SESSIONS = 20
 
 /**
  * One agent lifecycle event worth a passing mention. Two kinds: an agent `started` (entered
@@ -82,7 +82,7 @@ export async function buildActivity(
     const read = await readAgents(project).catch(() => undefined)
     if (!read) continue
     whole.push(project.id)
-    for (const agent of read.slice(0, RECENT_RUNS)) items.push(activityFor(project, agent))
+    for (const agent of read.slice(0, RECENT_SESSIONS)) items.push(activityFor(project, agent))
   }
   items.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
   return { items, whole }

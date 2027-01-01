@@ -247,12 +247,12 @@ describe('the Automations page: its rows', () => {
         ],
       },
       schedule: [
-        { command: 'post-merge-cleanup', every: '1d', lastRun: { id: 'r1', at: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
+        { command: 'post-merge-cleanup', every: '1d', lastSession: { id: 'r1', at: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
         { command: 'update-tickets', every: '15m', when: 'gh issue list' },
         { command: 'triage', every: '6h' },
         { command: 'plan-tickets', every: '2d' },
         { command: 'check-links', when: 'gh api' },
-        { command: 'work-queue', when: 'npx queue', lastRun: { id: '2026-10-03T09-00-00-000Z', at: '2026-10-03T09:00:00.000Z', failed: true } },
+        { command: 'work-queue', when: 'npx queue', lastSession: { id: '2026-10-03T09-00-00-000Z', at: '2026-10-03T09:00:00.000Z', failed: true } },
       ],
     }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
@@ -286,7 +286,7 @@ describe('the Automations page: its rows', () => {
 
   test('a row whose run is still going says so, switched on or off, and opens that run', async () => {
     const going = { id: 'r9', at: new Date(Date.now() - 9000).toISOString(), running: true }
-    const status = { ...STATUS, schedule: STATUS.schedule.map(c => ({ ...c, lastRun: going })) }
+    const status = { ...STATUS, schedule: STATUS.schedule.map(c => ({ ...c, lastSession: going })) }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -386,7 +386,7 @@ describe('the Automations page: its rows', () => {
 
   test('"Run now" runs `now` for its row, switched on or off, and the row says it started a run, which "Open it" opens; an answer that names no run still says it started', async () => {
     const answers: ModuleCommandResult[] = [
-      { ok: true, output: { ok: true, command: 'work-queue', run: '2026-10-09T18-50-37-688Z' } },
+      { ok: true, output: { ok: true, command: 'work-queue', session: '2026-10-09T18-50-37-688Z' } },
       { ok: true, output: { ok: true } },
     ]
     const { host, runCommand, call } = scheduler((_, args) => (args[0] === 'now' ? answers.shift()! : { ok: true, output: { ok: true } }))
@@ -465,7 +465,7 @@ describe('the Automations page: its rows', () => {
       { ok: false, error: 'check failed: gh: not found' },
       { ok: false, error: 'scheduler took too long' },
       { ok: false, error: 'not ready: `claude` is not signed in. Run `claude /login`, then start again.' },
-      { ok: true, output: { ok: true, run: 'r1' } },
+      { ok: true, output: { ok: true, session: 'r1' } },
     ]
     const { host } = scheduler((_, args) => (args[0] === 'now' ? answers.shift()! : { ok: true, output: { ok: true } }))
     show(host)
@@ -549,7 +549,7 @@ describe('the Automations page: its rows', () => {
     const status = {
       ...STATUS,
       switches: Object.fromEntries(commands.map(command => [command, at])),
-      switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'run-7' }, tidy: {}, gone: { login: 'x' } },
+      switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'session-7' }, tidy: {}, gone: { login: 'x' } },
       schedule: commands.map(command => ({ command, every: '1d', ...ON_CLAUDE })),
     }
     const { host } = hostAnswering(() => ({ ok: true, output: status }))
@@ -557,9 +557,9 @@ describe('the Automations page: its rows', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/post-merge-cleanup')).getByText('Switched on by Rom')).toBeTruthy()
     const agent = within(row('/work-queue')).getByRole('link', { name: 'Switched on by rom’s agent' })
-    expect(agent.getAttribute('href')).toBe('/p1/run-7')
+    expect(agent.getAttribute('href')).toBe('/p1/session-7')
     fireEvent.click(agent)
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
+    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-7')
     expect(within(row('/tidy')).getByText('Switched on by you')).toBeTruthy()
     expect(within(row('/old')).queryByText(/^Switched on/)).toBeNull()
   })
@@ -2138,7 +2138,7 @@ describe('one panel or form at a time', () => {
     await waitFor(() => expect(saves(runCommand)).toContainEqual(['switch', 'post-merge-cleanup', 'off']))
     // The row being started is held until its answer is in.
     expect(disabled(within(row('/work-queue')).getByRole('button', { name: 'Run /work-queue now', hidden: true }))).toBe(true)
-    started({ ok: true, output: { ok: true, run: 'r1' } })
+    started({ ok: true, output: { ok: true, session: 'r1' } })
     await within(row('/work-queue')).findByText('Started a session.')
   })
 })
@@ -2667,7 +2667,7 @@ describe('a row with each', () => {
   })
 
   test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {
-    const decisions = [{ command: 'reply', outcome: 'run on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', run: 'on-opus' }]
+    const decisions = [{ command: 'reply', outcome: 'run on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
     const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], able: ['claude-code', 'codex'] }], lastTick: { at: STATUS.lastTick.at, decisions } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2711,8 +2711,8 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('Waits: Current week is 99% used')).toBeTruthy()
     cleanup()
-    for (const [answer, said] of [[{ run: 'r1', resumed: true }, 'Resumed a session. Open it'], [{ run: 'r2' }, 'Started a session. Open it']] as const) {
-      const { host, runCommand } = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'resumed r1', run: 'r1' }] } }, args => (args[0] === 'now' ? { ok: true, output: { ok: true, command: 'reply', ...answer } } : { ok: true, output: { ok: true } }))
+    for (const [answer, said] of [[{ session: 'r1', resumed: true }, 'Resumed a session. Open it'], [{ session: 'r2' }, 'Started a session. Open it']] as const) {
+      const { host, runCommand } = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'resumed r1', session: 'r1' }] } }, args => (args[0] === 'now' ? { ok: true, output: { ok: true, command: 'reply', ...answer } } : { ok: true, output: { ok: true } }))
       show(host)
       await screen.findByRole('region', { name: 'gemstack' })
       expect(within(row('/reply')).queryByText(/resumed/i)).toBeNull()
@@ -2720,7 +2720,7 @@ describe('a row with each', () => {
       const status = await within(row('/reply')).findByRole('status')
       expect(status.textContent).toBe(said)
       fireEvent.click(within(status).getByRole('link', { name: 'Open it' }))
-      expect(host.openAgent).toHaveBeenCalledWith('p1', answer.run)
+      expect(host.openAgent).toHaveBeenCalledWith('p1', answer.session)
       expect(saves(runCommand)).toEqual([['now', 'reply']])
       cleanup()
     }

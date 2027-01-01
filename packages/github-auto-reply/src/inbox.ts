@@ -51,7 +51,7 @@ export interface Row extends Word {
   /** When it came in. */
   came: number
   /** The session that has it. */
-  run?: string
+  session?: string
   /** Why it is for no agent. */
   none?: string
   /** It was there at the first look, which judged it with no inbox. */
@@ -77,7 +77,7 @@ export interface KeptInbox {
 }
 
 /** Whether nothing is left to do for a row. */
-const left = (row: Row): boolean => row.past === true || row.none !== undefined || (row.run !== undefined && row.eyes === true)
+const left = (row: Row): boolean => row.past === true || row.none !== undefined || (row.session !== undefined && row.eyes === true)
 
 export class Inbox {
   readonly floor: number
@@ -108,7 +108,7 @@ export class Inbox {
   state(key: string): 'due' | 'open' | 'settled' | undefined {
     const row = this.rows.get(key)
     if (row === undefined) return undefined
-    if (row.past || row.run !== undefined) return 'settled'
+    if (row.past || row.session !== undefined) return 'settled'
     return row.none === undefined && row.why !== undefined ? 'due' : 'open'
   }
 
@@ -118,11 +118,11 @@ export class Inbox {
   }
 
   /** The session `run` has the comments of `keys`: those of them that are no row are answered. */
-  give(keys: readonly string[], run: string): string[] {
+  give(keys: readonly string[], session: string): string[] {
     return keys.filter(key => {
       const row = this.rows.get(key)
       if (row === undefined) return true
-      row.run = run
+      row.session = session
       delete row.none
       delete row.why
       delete row.waits
@@ -226,7 +226,7 @@ export class Inbox {
 
   /** Whether a comment no session has, that should have one, came in so lately that the next look tries it, changed or not. */
   eager(now: number): boolean {
-    return this.unsettled().some(row => row.run === undefined && row.why !== undefined && !row.waits && now - row.came < EAGER_MS)
+    return this.unsettled().some(row => row.session === undefined && row.why !== undefined && !row.waits && now - row.came < EAGER_MS)
   }
 
   /** The inbox as the next look finds it: what is late is said in the log, once, and what left it a day ago is gone. */
@@ -236,7 +236,7 @@ export class Inbox {
     for (const row of rows) {
       if (left(row) || row.waits) delete row.late
       else if (!row.late && now - row.came >= LATE_MS) {
-        const why = row.run !== undefined ? `Session ${row.run} has it, but GitHub refused its 👀` : (row.why ?? 'Nothing was decided of it')
+        const why = row.session !== undefined ? `Session ${row.session} has it, but GitHub refused its 👀` : (row.why ?? 'Nothing was decided of it')
         log(`[github-auto-reply] MISSED: ${row.url ?? row.on} by @${row.by ?? 'someone'}: ${why}`)
         row.late = true
       }

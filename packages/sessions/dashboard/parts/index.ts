@@ -8,15 +8,15 @@ export { useCodingAgentAccounts, type CodingAgentAccount } from './accounts.js'
 export { agentLabel, awaitingName } from './agent-label.js'
 export { BoxMenu, useBoxMenu } from './BoxMenu.js'
 export { ComposerControls, type ControlBox } from './ComposerControls.js'
-export { ChatParts, RowsOfRun } from './ChatParts.js'
+export { ChatParts, RowsOfSession } from './ChatParts.js'
 export { ActivityPart, EnvironmentRow, repoPath } from './EnvironmentRow.js'
 export { HandoffOffers, usePressSaid } from './HandoffOffers.js'
 export { AutoMenu, autoPickIn, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 export { agentLogKey, readAgentLogAhead } from './agent-log.js'
-export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesRuns, useRunCalls, type AgentOffered, type CodingAgent } from './agents.js'
+export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesSessions, useSessionCalls, type AgentOffered, type CodingAgent } from './agents.js'
 export { effortLabel } from './effort.js'
 export { readActivity, readAgents, type ActivityItem, type ActivityRead, type ModuleAgent, type ModuleAgentsWanted } from './lists.js'
-export { usePinnedRuns } from './pinned-runs.js'
+export { usePinnedSessions } from './pinned-sessions.js'
 export type {
   UiCallProps,
   UiChatPartAt,
@@ -35,18 +35,18 @@ export type {
   UiPromptCardPlace,
   UiPromptCards,
   UiPromptSaveProps,
-  UiRunProps,
+  UiSessionProps,
   UiSaidEntry,
 } from './places.js'
-export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
+export { PR_MARKS, partPrs, prStateOf, sessionPrs, type SessionPr } from './pr-marks.js'
 export { RevealedTitle } from './RevealedTitle.js'
-export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord, STATE_GROUPS, stateGroupOf } from './run-words.js'
-export { runName } from './run-name.js'
-export { RunMark } from './RunMark.js'
+export { inBackground, sessionCell, sessionLineTone, sessionSaid, sessionState, sessionTone, sessionWord, STATE_GROUPS, stateGroupOf } from './session-words.js'
+export { sessionName } from './session-name.js'
+export { SessionMark } from './SessionMark.js'
 export { sendToScreen, watchScreen } from './screen.js'
 export { readSessionMenuAhead } from './session-menu-facts.js'
 export { SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves, type SessionSetup } from './SessionSetup.js'
 export { SessionRowMenu, useSessionMenu, type MenuAt } from './SessionMenu.js'
-export { readSessionAhead, useRun } from './use-run.js'
+export { readSessionAhead, useSession } from './use-session.js'
 export { useStop } from './use-stop.js'
 export { OpenChanges, WorkRow, WorkRowPlace } from './WorkRow.js'

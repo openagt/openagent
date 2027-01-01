@@ -12,15 +12,15 @@ describe('the fix of "Populate the tickets"', () => {
   test("starts the update in the item's project", async () => {
     const host = fakeHost()
     expect(await fix.run!(host, { item: populateId('shop-1') })).toEqual({ ok: true })
-    expect(host.startRun.mock.calls).toEqual([['shop-1', UPDATE_TICKETS_PROMPT]])
+    expect(host.startSession.mock.calls).toEqual([['shop-1', UPDATE_TICKETS_PROMPT]])
   })
 
   test('a refused start says why; an item that names no project starts nothing', async () => {
     const host = fakeHost()
-    host.startRun.mockResolvedValueOnce({ ok: false, error: 'a session is already active' })
+    host.startSession.mockResolvedValueOnce({ ok: false, error: 'a session is already active' })
     expect(await fix.run!(host, { item: populateId('shop-1') })).toEqual({ ok: false, error: 'a session is already active' })
     expect(await fix.run!(host, { item: 'other' })).toEqual({ ok: false, error: 'No project to update the tickets of.' })
-    expect(host.startRun).toHaveBeenCalledOnce()
+    expect(host.startSession).toHaveBeenCalledOnce()
   })
 })
 

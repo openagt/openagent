@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { useAction } from '@openagt/ui/module'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '@openagt/ui/module/sessions'
 import { isPrompt } from '../../../src/browser.js'
@@ -36,7 +36,7 @@ function onVisibilityChange(changed: () => void): () => void {
 export function useMessagesOnTheirWay(
   projectId: string,
   agentId: string,
-  shown: readonly RunEvent[],
+  shown: readonly SessionEvent[],
   /** How many prompts the run's log holds before the lines shown. */
   turnsBefore: number,
   /** The run is known to have ended: the list of runs says so and its feed is in. */
@@ -69,11 +69,11 @@ export function useMessagesOnTheirWay(
   // The message just sent to an ended run, shown at the end of the feed until its own prompt line
   // arrives: the continuation writes that line only once its coding agent answers, seconds later.
   // Kept per run in this browser, as the waiting ones are, so a reload shows it too.
-  const [sent, setSent] = useState(() => ({ run: agentId, message: keptSending<Sending>(agentId) }))
-  const sending = sent.run === agentId ? sent.message : keptSending<Sending>(agentId)
-  const setSending = useCallback((message: Sending | null) => setSent({ run: agentId, message }), [agentId])
+  const [sent, setSent] = useState(() => ({ session: agentId, message: keptSending<Sending>(agentId) }))
+  const sending = sent.session === agentId ? sent.message : keptSending<Sending>(agentId)
+  const setSending = useCallback((message: Sending | null) => setSent({ session: agentId, message }), [agentId])
   useEffect(() => {
-    if (sent.run === agentId) keepSending(agentId, sent.message)
+    if (sent.session === agentId) keepSending(agentId, sent.message)
   }, [sent, agentId])
   // Counted in the whole log: the lines shown are its end, and more of it is shown on a scroll up.
   const prompts = turnsBefore + shown.filter(isPrompt).length
@@ -92,16 +92,16 @@ export function useMessagesOnTheirWay(
   // to the box: one the person stopped, or one that went on and ended again without it. Kept per run in
   // this browser, so a visit or a reload shows them too, until the run's events say they are read,
   // and each tab open on the run takes the list another tab keeps, so a send there adds to it.
-  const [kept, setKept] = useState(() => ({ run: agentId, messages: keptWaiting<Queued>(agentId) }))
-  const queued = kept.run === agentId ? kept.messages : keptWaiting<Queued>(agentId)
+  const [kept, setKept] = useState(() => ({ session: agentId, messages: keptWaiting<Queued>(agentId) }))
+  const queued = kept.session === agentId ? kept.messages : keptWaiting<Queued>(agentId)
   const setQueued = useCallback(
-    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ run: agentId, messages: next(was.run === agentId ? was.messages : keptWaiting<Queued>(agentId)) })),
+    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ session: agentId, messages: next(was.session === agentId ? was.messages : keptWaiting<Queued>(agentId)) })),
     [agentId],
   )
   useEffect(() => {
-    if (kept.run === agentId) keepWaiting(agentId, kept.messages)
+    if (kept.session === agentId) keepWaiting(agentId, kept.messages)
   }, [kept, agentId])
-  useEffect(() => onKeptWaiting<Queued>(agentId, messages => setKept({ run: agentId, messages })), [agentId])
+  useEffect(() => onKeptWaiting<Queued>(agentId, messages => setKept({ session: agentId, messages })), [agentId])
   const isRead = useMemo(() => {
     const steered = new Set(shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'steered' && e.event.id !== undefined ? [e.event.id] : [])))
     const starts = shown.filter(isPrompt).map(e => e.event.prompt)

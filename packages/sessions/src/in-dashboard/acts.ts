@@ -2,14 +2,14 @@ import { hostname } from 'node:os'
 import { type InboxLine } from '@openagt/agent-driver'
 import { personOf } from '@openagt/team'
 import { worksInFolder } from '../folder/branches-options.js'
-import { startedElsewhere, type LocalSessions, type RunRef } from '../engine/host.js'
+import { startedElsewhere, type LocalSessions, type SessionRef } from '../engine/host.js'
 import { byField } from '../by.js'
-import type { RunOptions } from '../run-options.js'
-import { asRunName } from '../run-name.js'
+import type { SessionOptions } from '../session-options.js'
+import { asSessionName } from '../session-name.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { isPublishPick, pickedAct, takesBranch, type PublishPick } from './publish-levels.js'
 import { refOf } from './ref-of.js'
-import { isRunOptions } from './start.js'
+import { isSessionOptions } from './start.js'
 
 // What a person does to a session on its page: Stop it, say something to it, take that back or hurry
 // it, stop one task of it, rename it, delete it. Each goes to this computer's sessions (`engine/host.ts`), and
@@ -24,7 +24,7 @@ type ActHost = Pick<RpcHost, 'project' | 'caller'>
 const UNKNOWN: Done = { ok: false, error: 'unknown session' }
 
 /** Do `act` to the session `agentId` of the call's project: done, or why not. */
-async function done(host: ActHost, agentId: string, act: (session: RunRef) => Promise<void>): Promise<Done> {
+async function done(host: ActHost, agentId: string, act: (session: SessionRef) => Promise<void>): Promise<Done> {
   const ref = await refOf(host, agentId)
   if (!ref) return UNKNOWN
   try {
@@ -70,7 +70,7 @@ export interface SessionMessage {
   /** How far the session takes its work from these words on, when the person changed its "When it finishes". */
   publish?: PublishPick
   /** The session's options, when its box's controls changed one for these words on (a repo to copy into its folder, say). */
-  options?: RunOptions
+  options?: SessionOptions
 }
 
 /**
@@ -87,7 +87,7 @@ export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'not
   // Where a session works is its start's: none moves into the project's folder, nor out of it.
   if (publish !== undefined && (!isPublishPick(publish) || publish === 'folder')) return { ok: false, error: 'unknown publish level' }
   // The session's options whole, as its box holds them: a level it was started with (`publish`) goes too.
-  if (options !== undefined && !isRunOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
+  if (options !== undefined && !isSessionOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
   return done(host, agentId, async session => {
     if (publish !== undefined) {
       const [known] = await sessions.list(session.project, { ids: [agentId] }).catch(() => [])
@@ -145,7 +145,7 @@ export function stopSessionTask(sessions: Pick<LocalSessions, 'steer'>, host: Ac
 
 /** Rename a session (#3444): every list and page calls it by this name from then on, one that works too. */
 export function renameSession(sessions: Pick<LocalSessions, 'rename'>, host: ActHost, { agentId, name }: { agentId: string; name: string }): Promise<Done> {
-  const given = typeof name === 'string' ? asRunName(name) : ''
+  const given = typeof name === 'string' ? asSessionName(name) : ''
   if (given === '') return Promise.resolve({ ok: false, error: 'Enter a name for the session.' })
   return done(host, agentId, session => sessions.rename(session, given))
 }

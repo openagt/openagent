@@ -32,7 +32,7 @@ export function useShellServices({ route, addresses, adjust, go, hrefOf, pageRou
       ),
     openSettings: (entry, item) => showSettings(entry, item),
     settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
-    startRun: async (inProject, prompt, opts) => {
+    startSession: async (inProject, prompt, opts) => {
       if (!sessionsModule) return NO_SESSIONS
       // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
       const result = await sessionsModule.start(inProject, { prompt, ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { ownBranch: true } : {}) })
@@ -41,11 +41,11 @@ export function useShellServices({ route, addresses, adjust, go, hrefOf, pageRou
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
       return result
     },
-    stopRun: async (inProject, id) => (sessionsModule ? sessionsModule.stop(inProject, id) : NO_SESSIONS),
+    stopSession: async (inProject, id) => (sessionsModule ? sessionsModule.stop(inProject, id) : NO_SESSIONS),
     openPane: (inProject, id, pane) => sessionsModule?.openPane(inProject, id, pane),
     // The launcher rehydrates a stashed draft once as it mounts (#1066): the same carry every
     // "Configure first, then run" uses.
-    configureRun: (inProject, prompt) => {
+    configureSession: (inProject, prompt) => {
       stashPendingDraft(prompt)
       go({ projectId: inProject, agentId: null })
     },

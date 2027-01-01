@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/sessions'
+import type { SessionEvent } from '@openagt/sessions'
 import { needsChrome, smoke } from './smoke.js'
 
 // A file that is no image, picked with the message box's +, in a real browser (smoke.ts): the page
@@ -22,8 +22,8 @@ test('a PDF picked with the + is a tile in the box, goes with the Start, and its
     await box.getByRole('link', { name: 'Download spec.pdf' }).waitFor()
     assert.ok(await box.getByText(`${SPEC.length} B`).isVisible(), 'its size is said')
     await start(page, 'read the spec')
-    const run = await runIn('read the spec', ['done'])
-    const log = await demo().callPart<{ events: RunEvent[] }>('@openagt/sessions', 'log', demo().project.id, { agentId: run.id })
+    const session = await runIn('read the spec', ['done'])
+    const log = await demo().callPart<{ events: SessionEvent[] }>('@openagt/sessions', 'log', demo().project.id, { agentId: session.id })
     assert.ok('events' in log)
     const files = log.events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? (e.event.files ?? []) : []))
     assert.equal(files.length, 1)

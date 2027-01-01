@@ -173,7 +173,7 @@ export function useAccounts(host: ModuleHost, list: string | undefined, on = tru
 }
 
 /** The accounts a run can take: the person's own is left out when the agent has no such login and another account is there. */
-export function runAccounts(view: AccountsView): AccountRow[] {
+export function sessionAccounts(view: AccountsView): AccountRow[] {
   const there = view.accounts.filter(account => !account.signedOut)
   return there.length > 0 ? there : view.accounts
 }
@@ -202,7 +202,7 @@ export function accountUse(account: AccountRow): AccountUse {
  * or there is one.
  */
 export function takenAccount(view: AccountsView): AccountRow | undefined {
-  const accounts = runAccounts(view)
+  const accounts = sessionAccounts(view)
   return accounts.find(account => account.state === 'next') ?? accounts[0]
 }
 

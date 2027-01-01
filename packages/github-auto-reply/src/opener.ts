@@ -1,4 +1,4 @@
-import type { AnyDiaryLine, RunCard } from '@openagt/sessions'
+import type { AnyDiaryLine, SessionCard } from '@openagt/sessions'
 import { sameLogin } from '@openagt/team'
 import { reportedBy } from './reported-by.js'
 
@@ -19,8 +19,8 @@ export const openedBy = (account: string, opener: string | undefined, text: stri
 const SESSION = /\]\(([^)\s]*\/(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z))\)/g
 
 /** The runs a comment or a pull request of OpenAgent's names as the one that wrote it: its first line links its session's page (`github comment`, `github open`). */
-export function sessionsLinked(body: string): { run: string; url: string }[] {
-  return [...(body.split('\n')[0] ?? '').matchAll(SESSION)].map(found => ({ run: found[2]!, url: found[1]! }))
+export function sessionsLinked(body: string): { session: string; url: string }[] {
+  return [...(body.split('\n')[0] ?? '').matchAll(SESSION)].map(found => ({ session: found[2]!, url: found[1]! }))
 }
 
 /** Whether every one of `links` opens on the dashboard at `dashboard`, this computer's: none is another computer's session, which hears the thread there. */
@@ -32,11 +32,11 @@ export const allHere = (links: readonly { url: string }[], dashboard: string): b
  * named its address first, right after. What a run was told does not count: a person may give any
  * session the address.
  */
-export async function openerOf<R extends { card: RunCard }>(addresses: readonly string[], openedAt: string, runs: readonly R[], diary: (run: R) => Promise<readonly AnyDiaryLine[]>): Promise<R | undefined> {
+export async function openerOf<R extends { card: SessionCard }>(addresses: readonly string[], openedAt: string, sessions: readonly R[], diary: (session: R) => Promise<readonly AnyDiaryLine[]>): Promise<R | undefined> {
   const opened = Date.parse(openedAt)
-  const atWork = runs.filter(({ card }) => Date.parse(card.startedAt) <= opened + CLOCKS_MS && (card.status === 'running' || card.endedAt === undefined || Date.parse(card.endedAt) >= opened - CLOCKS_MS))
-  const named = await Promise.all(atWork.map(async run => ({ run, at: namedAt(await diary(run).catch(() => []), addresses) })))
-  return named.filter(({ at }) => at <= opened + NAMED_WITHIN_MS).sort((a, b) => a.at - b.at)[0]?.run
+  const atWork = sessions.filter(({ card }) => Date.parse(card.startedAt) <= opened + CLOCKS_MS && (card.status === 'running' || card.endedAt === undefined || Date.parse(card.endedAt) >= opened - CLOCKS_MS))
+  const named = await Promise.all(atWork.map(async session => ({ session, at: namedAt(await diary(session).catch(() => []), addresses) })))
+  return named.filter(({ at }) => at <= opened + NAMED_WITHIN_MS).sort((a, b) => a.at - b.at)[0]?.session
 }
 
 /** The lines of a run's log that are its agent's: what it wrote, what it called, and what the call gave back. */

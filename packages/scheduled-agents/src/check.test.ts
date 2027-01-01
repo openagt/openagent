@@ -76,16 +76,16 @@ test('due is a check whose JSON is not empty; a non-JSON answer is due by its te
 })
 
 test('the items an automation with each printed: each run with its words, a run named twice once with both; each new run with what it is for and its branch, named twice once with both; nothing for no work; why for anything else', () => {
-  assert.deepEqual(eachItems('[{"run":"r1","text":" one "},{"run":"r2","text":"two"},{"run":"r1","text":"three"}]\n'), { resumes: [{ run: 'r1', text: 'one\n\nthree' }, { run: 'r2', text: 'two' }], starts: [] })
+  assert.deepEqual(eachItems('[{"run":"r1","text":" one "},{"run":"r2","text":"two"},{"run":"r1","text":"three"}]\n'), { resumes: [{ session: 'r1', text: 'one\n\nthree' }, { session: 'r2', text: 'two' }], starts: [] })
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a"},{"for":"pr 6","text":"b","branch":" fix "},{"for":"issue 5","text":"c"},{"run":"r1","text":"d"}]'), {
-    resumes: [{ run: 'r1', text: 'd' }],
+    resumes: [{ session: 'r1', text: 'd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nc' }, { for: 'pr 6', text: 'b', branch: 'fix' }],
   })
   // The first branch named holds, a later item's for the same thing too.
   assert.deepEqual(eachItems('[{"for":"pr 6","text":"a"},{"for":"pr 6","text":"b","branch":"fix"},{"for":"pr 6","text":"c","branch":"other"}]'), { resumes: [], starts: [{ for: 'pr 6', text: 'a\n\nb\n\nc', branch: 'fix' }] })
   // Whose words a run to resume is: kept while every one of an item named twice is the same person's.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"run":"r1","text":"c","by":"rom"},{"run":"r1","text":"d","by":"dani"}]'), {
-    resumes: [{ run: 'r1', text: 'c\n\nd' }],
+    resumes: [{ session: 'r1', text: 'c\n\nd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }],
   })
   // A new run two people called for at once is the first's, as their guest when they are one.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { loadingLines } from '@openagt/sessions/parts/testing'
@@ -194,7 +194,7 @@ describe("the session's repos", () => {
 })
 
 describe('the control', () => {
-  const props = (box: 'launcher' | 'session' | 'profile', options: RunOptions, onChange = vi.fn(), defaults: RunOptions = {}) => ({ in: box, projectId: 'p', options, defaults, onChange, busy: false, say: () => {} })
+  const props = (box: 'launcher' | 'session' | 'profile', options: SessionOptions, onChange = vi.fn(), defaults: SessionOptions = {}) => ({ in: box, projectId: 'p', options, defaults, onChange, busy: false, say: () => {} })
 
   test("the launcher's pick is written to git-branches' slice, its other picks kept, and the slice goes when it holds nothing", async () => {
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/notes', name: 'notes' }], ...READ })

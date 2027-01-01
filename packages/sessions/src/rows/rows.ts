@@ -1,6 +1,6 @@
 import type { Plugins, ProjectRef } from '@openagt/plugins'
 import { sessionsOf } from '../engine/sessions-of.js'
-import { isRunId } from '../record.js'
+import { isSessionId } from '../record.js'
 import { requestsReadBy } from '../requests.js'
 import { markOtherHost, requestsKnown, withPrStates } from './marks.js'
 import { projectsUnder, withProjectsUnder } from './projects-under.js'
@@ -31,7 +31,7 @@ export async function sessionRows(from: RowsOf, project: ProjectRef | undefined)
 
 /** One session of a project, or of the sessions with no project; none for one that is not there, or an id no session has. */
 export async function sessionRow(from: RowsOf, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
-  const read = isRunId(id) ? await readRow(sessionsOf(from.plugins), project, id) : undefined
+  const read = isSessionId(id) ? await readRow(sessionsOf(from.plugins), project, id) : undefined
   if (!read) return undefined
   const [row] = marked(from, [read])
   if (project) return row

@@ -4,7 +4,7 @@
 import type { ComponentType } from 'react'
 import type { WorksIn } from '@openagt/sessions/folder'
 import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState } from '../../src/pull-request.js'
-import type { RunOptions } from '../../src/run-options.js'
+import type { SessionOptions } from '../../src/session-options.js'
 import type { ModuleHost, UiActionResult, UiIcon, UiProject } from '@openagt/ui/module'
 
 declare module '@openagt/ui/module' {
@@ -92,7 +92,7 @@ declare module '@openagt/ui/module' {
   interface OptionPlaces {
     /**
      * The Auto menu's levels: how far a run takes its work (the sentence each adds to the prompt is
-     * sessions', `PUBLISH_LINES`). The option's id is the level it picks (`RunOptions.publish`); a project is offered
+     * sessions', `PUBLISH_LINES`). The option's id is the level it picks (`SessionOptions.publish`); a project is offered
      * it where `offered` says so (a pull request where the project is on the module's git host), and a session with no project
      * (`project` none) where its copies of repos may be.
      */
@@ -163,7 +163,7 @@ export interface UiPaneProps {
 }
 
 /** What a part of a run's page is given: the run, and whether its agent is working. */
-export interface UiRunProps {
+export interface UiSessionProps {
   projectId: string
   agentId: string
   /** The run's agent is still working: a run that ended, or stopped on a question, is not. */
@@ -175,7 +175,7 @@ export interface UiRunProps {
  * row ran, and whether the row is of the turn going on. A finished turn folded behind its line has
  * its card under its answer, given all its steps.
  */
-export interface UiCallProps extends UiRunProps {
+export interface UiCallProps extends UiSessionProps {
   /** Each step of the row that gave back, in the order made: when it was made, and when it gave back (ISO 8601). */
   calls: readonly { at: string; ended: string }[]
   /** The row is of the turn the agent works on now, not of one before: what it made is new to the person, to show beside the chat (`ModuleHost.openPane`). */
@@ -185,7 +185,7 @@ export interface UiCallProps extends UiRunProps {
 }
 
 /** What a module's own drawing of a message of a run's chat is given (`chat.message`): the run, the message as it was sent, and when. */
-export interface UiMessageProps extends UiRunProps {
+export interface UiMessageProps extends UiSessionProps {
   /** The message's text, as the agent read it. */
   text: string
   /** When it was sent. */
@@ -230,7 +230,7 @@ export type UiChatPartAt =
   | 'activity'
 
 /** What a module's part of a run's page is given, wherever on the page it is: the run, where it stands as its page knows it, and what the shell knows of it. */
-export interface UiChatPartProps extends UiRunProps {
+export interface UiChatPartProps extends UiSessionProps {
   /**
    * The run works, or is about to (a message was just sent to it): what its work holds is still
    * being written. Neither this nor {@link ended}: not known yet.
@@ -259,7 +259,7 @@ export interface UiChatPartProps extends UiRunProps {
  * run whose request it is, whether its agent works, and the request, with its checks as its git host
  * module last read them.
  */
-export interface UiPrChecksProps extends UiRunProps {
+export interface UiPrChecksProps extends UiSessionProps {
   pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 }
 
@@ -401,19 +401,19 @@ export interface UiComposerControlProps {
    * The options picked: the next run's in the launcher, for that run alone, the session's as its
    * next message goes with them, the profile's in its editor.
    */
-  options: RunOptions
+  options: SessionOptions
   /**
    * What holds where `options` says nothing, so what the control shows as picked: in the launcher
    * and in a session the options of the profile it is on, in a profile's editor Default's (none in
    * Default's own). Absent until they are read.
    */
-  defaults?: RunOptions
+  defaults?: SessionOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
-  recorded?: RunOptions
+  recorded?: SessionOptions
   /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project). */
   worksIn?: WorksIn
   /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
-  onChange(options: RunOptions): void
+  onChange(options: SessionOptions): void
   /** A start or a send is under way: the control takes no pick. */
   busy: boolean
   /** In the launcher: move it to another project, or to no project (`undefined`), what is typed in the box taken along. */

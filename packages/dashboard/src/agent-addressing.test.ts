@@ -10,7 +10,7 @@ import { nodeGitRunner } from '@openagt/git'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import { OPENAGENT_DIR } from '@openagt/plugins'
 import type { ModuleAgent } from '@openagt/sessions/server'
-import { INBOX_FILE, waitingPath, writeRun, type AgentMeta } from '@openagt/sessions'
+import { INBOX_FILE, waitingPath, writeSession, type AgentMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
 // #749, #1774: what is addressed at a RUN has to resolve the run's own checkout, not the project:
@@ -33,8 +33,8 @@ async function press(projectId: string, pkg: string, name: string, input: unknow
 }
 
 /** The answer ask's card sends to a run's question. */
-const answer = (run: { projectId: string; agentId: string }, question: string, picked: string | string[]): Promise<Done> =>
-  press(run.projectId, '@openagt/ask', 'answer', { agentId: run.agentId, question, picked })
+const answer = (session: { projectId: string; agentId: string }, question: string, picked: string | string[]): Promise<Done> =>
+  press(session.projectId, '@openagt/ask', 'answer', { agentId: session.agentId, question, picked })
 
 /** The Stop button, and a message sent from the page's box: sessions' own server part. */
 const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions', 'stop', { agentId })
@@ -46,7 +46,7 @@ async function listed(projectId: string): Promise<ModuleAgent[]> {
 }
 
 /** A session as its page reads it. */
-async function session(projectId: string, agentId: string): Promise<AgentMeta | null> {
+async function readSession(projectId: string, agentId: string): Promise<AgentMeta | null> {
   const called = await calls.callModule(projectId, '@openagt/sessions', 'session', { agentId })
   if (!called.ok) throw new Error(called.error)
   return called.output as AgentMeta | null
@@ -57,7 +57,7 @@ const message = (projectId: string, text: string, agentId?: string): Promise<Don
 /** A project with one run in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
 async function projectWithWorktreeAgent(
   owner: { pid: number; host: string } = { pid: 0, host: 'elsewhere' },
-  run: { status?: string; diary?: unknown[]; record?: boolean } = {},
+  session: { status?: string; diary?: unknown[]; record?: boolean } = {},
 ): Promise<{
   dir: string
   projectId: string
@@ -80,15 +80,15 @@ async function projectWithWorktreeAgent(
   const worktree = worktreePath(dir, agentId)
   await mkdir(join(worktree, OPENAGENT_DIR), { recursive: true })
   // The run's card is what readLiveMetas discovers, and its id is what the caller addresses.
-  const card = { id: agentId, startedAt: '2026-07-19T10:00:00.000Z', status: run.status ?? 'running', caller: owner }
+  const card = { id: agentId, startedAt: '2026-07-19T10:00:00.000Z', status: session.status ?? 'running', caller: owner }
   await writeFile(join(worktree, OPENAGENT_DIR, `${agentId}.json`), JSON.stringify(card))
-  await writeFile(join(worktree, OPENAGENT_DIR, `${agentId}.jsonl`), (run.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
+  await writeFile(join(worktree, OPENAGENT_DIR, `${agentId}.jsonl`), (session.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
 
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
   // Its record, as its tool keeps it, in the project's data under this config home: what a resume is refused without.
-  if (run.record !== false) assert.ok((await writeRun(dir, card as Parameters<typeof writeRun>[1], [])).ok, 'the record landed')
+  if (session.record !== false) assert.ok((await writeSession(dir, card as Parameters<typeof writeSession>[1], [])).ok, 'the record landed')
   const id = await listProject(dir)
 
   return {
@@ -292,12 +292,12 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
     const prompt = 'Make the list smaller. '.repeat(40)
     const options = { 'git-branches': { base: 'dev' } }
     await writeFile(join(recorded, `${id}.json`), JSON.stringify({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } }))
-    const run = await session(ctx.projectId, id)
-    assert.equal(run?.intent, prompt)
-    assert.equal(run?.base, 'dev')
-    assert.deepEqual(run?.options, options)
-    assert.equal(await session(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
-    assert.equal(await session(ctx.projectId, '../card'), null)
+    const session = await readSession(ctx.projectId, id)
+    assert.equal(session?.intent, prompt)
+    assert.equal(session?.base, 'dev')
+    assert.deepEqual(session?.options, options)
+    assert.equal(await readSession(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
+    assert.equal(await readSession(ctx.projectId, '../card'), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })
@@ -324,7 +324,7 @@ test("work a run left uncommitted is what waits on the person, as the module tha
     const card = join(worktreePath(ctx.dir, ctx.agentId), OPENAGENT_DIR, `${ctx.agentId}.json`)
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), branch: agentBranchName(ctx.agentId) }))
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), 'draft.md'), 'not committed\n')
-    const items = (await calls.onWaiting()).items.filter(item => item.run === ctx.agentId)
+    const items = (await calls.onWaiting()).items.filter(item => item.session === ctx.agentId)
     assert.deepEqual(items.map(item => [item.module, item.id, item.words]), [['git-branches', `uncommitted:${ctx.agentId}`, 'Needs commit']])
   } finally {
     ctx.restore()

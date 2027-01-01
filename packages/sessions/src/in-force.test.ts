@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import type { AgentSaved, DriverModel } from '@openagt/agent-driver'
 import { inForce } from './in-force.js'
 import { agentDefaults, startsOn } from './starts-on.js'
-import { testAgent } from './engine/run-test-support.js'
+import { testAgent } from './engine/session-test-support.js'
 
 // What a run is on where nothing is picked, and what a pick leaves to it.
 

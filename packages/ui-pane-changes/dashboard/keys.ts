@@ -6,7 +6,7 @@
 export const projectKey = (projectId: string) => `changes:project:${projectId}`
 
 /** What a run changed. */
-export const runKey = (projectId: string, agentId: string, repo = '') => `changes:run:${projectId}:${agentId}:${repo}`
+export const sessionKey = (projectId: string, agentId: string, repo = '') => `changes:run:${projectId}:${agentId}:${repo}`
 
 /** A run's commits. */
 export const commitsKey = (projectId: string, agentId: string, repo = '') => `changes:commits:${projectId}:${agentId}:${repo}`

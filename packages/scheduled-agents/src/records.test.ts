@@ -1,8 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { markerCard, recordRun, writeMarker, listRuns } from '@openagt/sessions'
-import { commandOf, inFlight, lastRuns, lastStart } from './records.js'
+import { markerCard, recordSession, writeMarker, listSessions } from '@openagt/sessions'
+import { commandOf, inFlight, lastSessions, lastStart } from './records.js'
 import { parseInterval } from './pace.js'
 import type { Schedule } from './schedule.js'
 import { removeRepo, testRepo } from './testing.js'
@@ -20,13 +20,13 @@ test("a run whose prompt is the name of an automation kept on this computer coun
   try {
     const schedule: Schedule = { commands: [{ name: 'answer-comments', text: 'Answer each new comment below, in two lines.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
     await writeMarker(repo, markerCard({ id: 'o1', startedAt: '2026-09-16T14:01:00.000Z', prompt: 'answer-comments', driver: 'claude-code', model: 'opus', mark }))
-    await recordRun(repo, { id: 'o0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: 'answer-comments', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'o0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: 'answer-comments', caller: { runner: { host: 'this-box' } } }, [])
     // A plain prompt that happens to be the automation's text, one that starts with its name, and the name typed as a command, are other runs.
-    await recordRun(repo, { id: 'x0', startedAt: '2026-09-16T15:00:00.000Z', status: 'done', intent: 'Answer each new comment below, in two lines.', caller: { runner: { host: 'this-box' } } }, [])
-    await recordRun(repo, { id: 'x1', startedAt: '2026-09-16T15:10:00.000Z', status: 'running', intent: 'answer-comments is broken, fix it', caller: { runner: { host: 'this-box' } } }, [])
-    await recordRun(repo, { id: 'x2', startedAt: '2026-09-16T15:20:00.000Z', status: 'running', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'x0', startedAt: '2026-09-16T15:00:00.000Z', status: 'done', intent: 'Answer each new comment below, in two lines.', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'x1', startedAt: '2026-09-16T15:10:00.000Z', status: 'running', intent: 'answer-comments is broken, fix it', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'x2', startedAt: '2026-09-16T15:20:00.000Z', status: 'running', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
     // A teammate keeps an automation of the same name on their computer: theirs.
-    await recordRun(repo, { id: 't0', startedAt: '2026-09-16T16:00:00.000Z', status: 'running', intent: 'answer-comments', caller: { runner: { host: 'their-box' } } }, [])
+    await recordSession(repo, { id: 't0', startedAt: '2026-09-16T16:00:00.000Z', status: 'running', intent: 'answer-comments', caller: { runner: { host: 'their-box' } } }, [])
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'this-box'), '2026-09-16T14:01:00.000Z')
     assert.deepEqual((await inFlight(repo, 'answer-comments', schedule, 'this-box')).map(c => c.id), ['o1'])
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'their-box'), '2026-09-16T16:00:00.000Z')
@@ -41,7 +41,7 @@ test("each command's last run, with its id and its start: the latest run of a co
   const repo = await testRepo()
   try {
     const schedule: Schedule = { commands: [...skills('work-queue', 'update-tickets', 'triage', 'plan-tickets', 'never-ran').commands, { name: 'tidy', text: 'Tidy up.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
-    const run = (id: string, startedAt: string, status: 'done' | 'failed' | 'stopped' | 'waiting' | 'running', intent: string, host = 'this-box') => recordRun(repo, { id, startedAt, status, intent, caller: { runner: { host } } }, [])
+    const run = (id: string, startedAt: string, status: 'done' | 'failed' | 'stopped' | 'waiting' | 'running', intent: string, host = 'this-box') => recordSession(repo, { id, startedAt, status, intent, caller: { runner: { host } } }, [])
     // Failed last, after a good one: said, with the failed run's id.
     await run('q1', '2026-09-16T09:00:00.000Z', 'done', '/work-queue')
     await run('q2', '2026-09-16T10:00:00.000Z', 'failed', '/work-queue')
@@ -60,9 +60,9 @@ test("each command's last run, with its id and its start: the latest run of a co
     await run('q3', 'later', 'done', '/work-queue')
     const at = '2026-09-16T10:00:00.000Z'
     const shared = { 'work-queue': { id: 'q2', at, failed: true }, 'update-tickets': { id: 'u2', at }, triage: { id: 't2', at, running: true }, 'plan-tickets': { id: 'p2', at } }
-    assert.deepEqual(await lastRuns(repo, schedule, 'this-box'), { ...shared, tidy: { id: 'o1', at: '2026-09-16T09:00:00.000Z', failed: true } })
-    assert.deepEqual(await lastRuns(repo, schedule, 'their-box'), { ...shared, tidy: { id: 'o2', at } })
-    assert.deepEqual(await lastRuns(repo, NONE, 'this-box'), {})
+    assert.deepEqual(await lastSessions(repo, schedule, 'this-box'), { ...shared, tidy: { id: 'o1', at: '2026-09-16T09:00:00.000Z', failed: true } })
+    assert.deepEqual(await lastSessions(repo, schedule, 'their-box'), { ...shared, tidy: { id: 'o2', at } })
+    assert.deepEqual(await lastSessions(repo, NONE, 'this-box'), {})
   } finally {
     await removeRepo(repo)
   }
@@ -71,8 +71,8 @@ test("each command's last run, with its id and its start: the latest run of a co
 test('a record whose start is not a time is not counted as a start: a record written by hand cannot stop the tick', async () => {
   const repo = await testRepo()
   try {
-    await recordRun(repo, { id: 'b0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
-    await recordRun(repo, { id: 'b1', startedAt: 'yesterday', status: 'done', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'b0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'b1', startedAt: 'yesterday', status: 'done', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
     assert.equal(await lastStart(repo, 'answer-comments', skills('answer-comments'), 'this-box'), '2026-09-16T09:00:00.000Z')
   } finally {
     await removeRepo(repo)
@@ -83,9 +83,9 @@ test("the last start of a skill's command is its newest card on any computer, wh
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
-    await recordRun(repo, { id: 'a0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: '/work-queue', caller: { runner: { host: 'other-box' } } }, [])
-    await recordRun(repo, { id: 'a2', startedAt: '2026-09-16T14:02:00.000Z', status: 'failed', intent: '/work-queue', caller: { runner: { host: 'other-box' } } }, [])
-    await recordRun(repo, { id: 'd1', startedAt: '2026-09-16T15:00:00.000Z', status: 'running', intent: 'a dashboard run' }, [])
+    await recordSession(repo, { id: 'a0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: '/work-queue', caller: { runner: { host: 'other-box' } } }, [])
+    await recordSession(repo, { id: 'a2', startedAt: '2026-09-16T14:02:00.000Z', status: 'failed', intent: '/work-queue', caller: { runner: { host: 'other-box' } } }, [])
+    await recordSession(repo, { id: 'd1', startedAt: '2026-09-16T15:00:00.000Z', status: 'running', intent: 'a dashboard run' }, [])
     assert.equal(await lastStart(repo, 'work-queue', skills('work-queue', 'triage-quick'), 'this-box'), '2026-09-16T14:02:00.000Z')
     assert.equal(await lastStart(repo, 'triage-quick', skills('work-queue', 'triage-quick'), 'this-box'), undefined)
   } finally {
@@ -99,12 +99,12 @@ test("in flight counts the running cards of one skill's command, whatever the co
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
     await writeMarker(repo, markerCard({ id: 'a2', startedAt: '2026-09-16T14:02:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark: { ...mark, host: 'other-box' } }))
     await writeMarker(repo, markerCard({ id: 'b1', startedAt: '2026-09-16T14:03:00.000Z', prompt: '/triage', driver: 'claude-code', model: 'opus', mark }))
-    await recordRun(repo, { ...markerCard({ id: 'a3', startedAt: '2026-09-16T14:04:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }), status: 'paused' }, [])
-    await recordRun(repo, { id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: 'a dashboard run' }, [])
+    await recordSession(repo, { ...markerCard({ id: 'a3', startedAt: '2026-09-16T14:04:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }), status: 'paused' }, [])
+    await recordSession(repo, { id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: 'a dashboard run' }, [])
     const schedule = skills('work-queue', 'triage')
     assert.deepEqual((await inFlight(repo, 'work-queue', schedule, 'this-box')).map(c => c.id).sort(), ['a1', 'a2', 'a3'])
     assert.deepEqual((await inFlight(repo, 'triage', schedule, 'this-box')).map(c => c.id), ['b1'])
-    assert.equal((await listRuns(repo)).length, 5)
+    assert.equal((await listSessions(repo)).length, 5)
   } finally {
     await removeRepo(repo)
   }
@@ -132,14 +132,14 @@ test('a run an automation resumed counts for that automation from its resume on,
   try {
     const schedule = skills('work-queue', 'reply')
     const resumed = (by: string, at: string, host = 'this-box') => ({ runner: { host, resumed: { by, at } } })
-    await recordRun(repo, { id: 'w1', startedAt: '2026-09-16T09:00:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T12:00:00.000Z') }, [])
-    await recordRun(repo, { id: 'w2', startedAt: '2026-09-16T10:00:00.000Z', status: 'failed', intent: '/work-queue', caller: resumed('reply', '2026-09-16T11:00:00.000Z') }, [])
+    await recordSession(repo, { id: 'w1', startedAt: '2026-09-16T09:00:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T12:00:00.000Z') }, [])
+    await recordSession(repo, { id: 'w2', startedAt: '2026-09-16T10:00:00.000Z', status: 'failed', intent: '/work-queue', caller: resumed('reply', '2026-09-16T11:00:00.000Z') }, [])
     // Resumed on another computer, and resumed by hand since (no automation on its mark): neither is this automation's.
-    await recordRun(repo, { id: 'w3', startedAt: '2026-09-16T10:30:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T13:00:00.000Z', 'their-box') }, [])
-    await recordRun(repo, { id: 'w4', startedAt: '2026-09-16T10:40:00.000Z', status: 'running', intent: '/work-queue', caller: { runner: { host: 'this-box' } } }, [])
+    await recordSession(repo, { id: 'w3', startedAt: '2026-09-16T10:30:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T13:00:00.000Z', 'their-box') }, [])
+    await recordSession(repo, { id: 'w4', startedAt: '2026-09-16T10:40:00.000Z', status: 'running', intent: '/work-queue', caller: { runner: { host: 'this-box' } } }, [])
     assert.deepEqual((await inFlight(repo, 'reply', schedule, 'this-box')).map(c => c.id), ['w1'])
     assert.equal(await lastStart(repo, 'reply', schedule, 'this-box'), '2026-09-16T12:00:00.000Z')
-    const last = await lastRuns(repo, schedule, 'this-box')
+    const last = await lastSessions(repo, schedule, 'this-box')
     assert.deepEqual(last['reply'], { id: 'w1', at: '2026-09-16T12:00:00.000Z', running: true })
     // The command it was started for keeps counting it, by its own start.
     assert.deepEqual(last['work-queue'], { id: 'w4', at: '2026-09-16T10:40:00.000Z', running: true })

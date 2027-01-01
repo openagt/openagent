@@ -1,12 +1,12 @@
 import { hostname } from 'node:os'
 import { isPidAlive, type Driver, type InboxLine, type PromptLine, type SessionLog } from '@openagt/agent-driver'
 import type { By } from '../by.js'
-import type { AnyDiaryLine, RunCard } from '../record.js'
+import type { AnyDiaryLine, SessionCard } from '../record.js'
 import type { AgentPick } from './given.js'
 import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { Plugins } from '@openagt/plugins'
-import type { RunContext } from '../plugin.js'
+import type { SessionContext } from '../plugin.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
 
@@ -15,7 +15,7 @@ import type { AskedName } from './title.js'
  * continued one: the coding agent, and every dependency a test may stand in for, the real one when
  * absent.
  */
-export interface RunDeps {
+export interface SessionDeps {
   driver: Driver
   /** The modules of the run's distribution, and their settings: the skills they give it, and what they do in it (`SessionPlugin`). */
   plugins: Plugins
@@ -30,20 +30,20 @@ export interface RunDeps {
   log?: (line: string) => void
 }
 
-/** What a run's process works with: {@link RunDeps} as given, else the real ones. */
-export interface RunProcess {
+/** What a run's process works with: {@link SessionDeps} as given, else the real ones. */
+export interface SessionProcess {
   host: string
   pid: number
   isAlive: (pid: number) => boolean
   git: GitRunner
-  /** What {@link RunDeps} stands in for, handed to the packages that do a part of the run: each works with its own when absent. */
-  standIns: Pick<RunDeps, 'git'>
+  /** What {@link SessionDeps} stands in for, handed to the packages that do a part of the run: each works with its own when absent. */
+  standIns: Pick<SessionDeps, 'git'>
   clock: () => string
   logs: RecordDeps
   log: (line: string) => void
 }
 
-export function runProcess(deps: RunDeps): RunProcess {
+export function sessionProcess(deps: SessionDeps): SessionProcess {
   const now = deps.now ?? (() => new Date())
   return {
     host: deps.host ?? hostname(),
@@ -72,7 +72,7 @@ export interface EarlierLeg {
 export interface Leg {
   readonly repo: string
   readonly id: string
-  readonly here: RunProcess
+  readonly here: SessionProcess
   readonly driver: Driver
   /** The model the session's turns run on, and how hard it thinks: the run's, until a message picks others (`session.ts`); each the coding agent's own default when absent. */
   model?: string | undefined
@@ -103,7 +103,7 @@ export interface Leg {
   readonly marked?: true
   /** The run's own marker being written, when it writes one, from once the run works as its accounts: the record waits on it, so it lands after. */
   marking?: Promise<void>
-  /** Puts this process's environment back as it was before the run's (`RunContext.env`) went into it, once the leg ends. */
+  /** Puts this process's environment back as it was before the run's (`SessionContext.env`) went into it, once the leg ends. */
   leaveEnvironment?: () => void
   /** The run's name, asked for as the run began; stopped when the run is. */
   readonly named?: AskedName
@@ -119,9 +119,9 @@ export interface Leg {
    * The run's card: the marker's for a fresh run, the record's for a continued one, until the
    * agent's turns open the run's live record from it.
    */
-  card: RunCard
+  card: SessionCard
   /** The live record the agent's session keeps; none until its agent has started. */
   live?: SessionLog
   /** The record as this leg wrote it. */
-  recorded?: { card: RunCard; diary: AnyDiaryLine[] }
+  recorded?: { card: SessionCard; diary: AnyDiaryLine[] }
 }

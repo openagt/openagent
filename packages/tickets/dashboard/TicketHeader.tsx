@@ -96,7 +96,7 @@ export function TicketHeader({
   const [starting, setStarting] = useState<string | null>(null)
   const start = async (prompt: string, failure: string, title?: string) => {
     setStarting(prompt)
-    await run(() => (title !== undefined ? host.startRun(projectId, prompt, { title }) : host.startRun(projectId, prompt)), failure)
+    await run(() => (title !== undefined ? host.startSession(projectId, prompt, { title }) : host.startSession(projectId, prompt)), failure)
     setStarting(null)
   }
   // The other tab is a page of the same ticket: a return from it goes where this one came from.
@@ -144,7 +144,7 @@ export function TicketHeader({
               busy={busy}
               starting={starting}
               onStart={(prompt, failure, title) => void start(prompt, failure, title)}
-              onConfigure={prompt => host.configureRun(projectId, prompt)}
+              onConfigure={prompt => host.configureSession(projectId, prompt)}
             />
           )}
           {claimed && (

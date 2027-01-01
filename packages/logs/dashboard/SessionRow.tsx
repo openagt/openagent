@@ -18,7 +18,7 @@ import {
   type WaitingItem,
 } from '@openagt/ui/module'
 import type { AgentStatus } from '@openagt/sessions'
-import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt, PR_MARKS, type RunPr } from '@openagt/sessions/parts'
+import { RevealedTitle, SessionMark, agentOf, sessionState, useAgents, type MenuAt, PR_MARKS, type SessionPr } from '@openagt/sessions/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 
@@ -47,7 +47,7 @@ export type Showing = { person: boolean; agent: boolean }
  * 2026-11-24), so two merged requests are one mark and not two. A request whose state is not known
  * has no mark (`PR_MARKS`).
  */
-function PrMarks({ prs }: { prs: readonly RunPr[] }) {
+function PrMarks({ prs }: { prs: readonly SessionPr[] }) {
   const states = [...new Set(prs.flatMap(pr => (pr.state ? [pr.state] : [])))]
   return states.map(state => {
     const { Icon, tone } = PR_MARKS[state]
@@ -166,7 +166,7 @@ function DrawnRow({
   /** The computer whose OpenAgent started the run, when that is another computer (#1648): a glyph names it. */
   startedOn?: string | undefined
   /** The run's pull requests, each with how it stands when the git host said: glyphs before the age. */
-  prs?: readonly RunPr[]
+  prs?: readonly SessionPr[]
   /** What waits on the person for it, the Overview's "Waiting on human" item of it: the row waits, in its words. */
   need?: WaitingItem | undefined
   /** Whose run it is, by the email its record is kept under. */
@@ -189,9 +189,9 @@ function DrawnRow({
   // A name that comes to a row that waited for it comes in as a new session's does.
   const waitedForName = useRef(false)
   if (naming) waitedForName.current = true
-  // The mark: the state's hexagon, by the rule every row of a run reads (`runState`, the Logs page's
+  // The mark: the state's hexagon, by the rule every row of a run reads (`sessionState`, the Logs page's
   // too), and the word that names it. What merged is said by its requests' own marks, beside it.
-  const { state: marked, word } = runState({ status, saving, backgroundSince, prs }, need, now)
+  const { state: marked, word } = sessionState({ status, saving, backgroundSince, prs }, need, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the computer, in the words and icon of "Waiting on human", gray (his pick).
@@ -234,7 +234,7 @@ function DrawnRow({
       {/* The mark stands where a status word would, and carries that word for a reader who
           cannot see a colour. */}
       <span data-glide-new className="flex size-4 shrink-0 items-center justify-center">
-        <RunMark status={marked} label={word} />
+        <SessionMark status={marked} label={word} />
       </span>
       <span className="rail-title min-w-0 flex-1 truncate text-sm font-normal">
         {/* Nothing yet, and something coming: a bar where the name goes, rather than a blank row or
@@ -328,7 +328,7 @@ function DrawnRow({
               {titleText}
             </span>
             <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <RunMark status={marked} />
+              <SessionMark status={marked} />
               {capitalized(word)} · {subtitle}
             </span>
             {/* What it needs is about, whole: the question, the request to merge. Work left on this computer is a chip below. */}

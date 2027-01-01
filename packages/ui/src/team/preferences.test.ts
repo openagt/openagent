@@ -38,7 +38,7 @@ test('each person has their own pins, and a deleted session goes from everyoneâ€
   const dir = mkdtempSync(join(tmpdir(), 'team-pins-'))
   try {
     const store = teamPreferencesStore({ XDG_CONFIG_HOME: dir })
-    const pins = async (who: TeamCaller) => (await asCaller(who, () => store.read())).pinnedRuns
+    const pins = async (who: TeamCaller) => (await asCaller(who, () => store.read())).pinnedSessions
     // No teammate has a file yet.
     await asCaller(OWNER, () => store.unpinDeleted('gone'))
     await asCaller(OWNER, () => store.pin('a', true))

@@ -1,6 +1,6 @@
 import type { Settings } from '@openagt/plugins'
 import { defaultLogin } from '@openagt/sessions'
-import { accountLogins, accountsRoot, calledAs, runsAccountDir } from '@openagt/github'
+import { accountLogins, accountsRoot, calledAs, sessionsAccountDir } from '@openagt/github'
 
 // Which of OpenAgent's GitHub accounts answers on this computer, by its people's own word: the
 // account each one's Default profile names, read from this OpenAgent's settings.
@@ -13,5 +13,5 @@ export async function calledHere(settings: Settings, writer: string, named?: str
 /** The account a run that names none works as: the Default profile's while this computer has it, else the account runs use. */
 export async function runsHere(settings: Settings): Promise<string | undefined> {
   const picked = await defaultLogin(settings)
-  return picked !== undefined && accountLogins(accountsRoot()).includes(picked) ? picked : runsAccountDir()?.login
+  return picked !== undefined && accountLogins(accountsRoot()).includes(picked) ? picked : sessionsAccountDir()?.login
 }
