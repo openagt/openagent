@@ -204,7 +204,7 @@ test("show: what a contributor's fork answered is kept, so the page's reads do n
     assert.equal((await read()).pushed, false)
     assert.equal(asked, 2)
 
-    // Pushed from this machine: what was kept from before is asked again.
+    // Pushed from this computer: what was kept from before is asked again.
     await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
     forgetAddressTips()
     assert.equal((await read()).pushed, true)
@@ -321,7 +321,7 @@ test('show --from: a branch started from another branch is measured from the com
     assert.equal(await runCli(['show', '--from', start, 'agent-s1'], { cwd: repo, stdout: line => printed.push(line), stderr: () => {} }, git), 0)
     assert.deepEqual(JSON.parse(printed.join('\n'))[0].files.map((f: { path: string }) => f.path), ['part.md'])
 
-    // A commit this machine does not have is no base: the default branch is.
+    // A commit this computer does not have is no base: the default branch is.
     const [unknown] = await readBranchStates(repo, ['agent-s1'], git, '0'.repeat(40))
     assert.equal(unknown!.base, 'origin/main')
     assert.equal(unknown!.files.length, 2)

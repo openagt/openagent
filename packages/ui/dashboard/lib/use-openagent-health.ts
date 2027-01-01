@@ -10,15 +10,15 @@ const ASK_AGAIN_MS = 1000
 /** A probe not answered by then counts as not answered: longer than the longest read that waits for a change (25 s), which the browser may queue the probe behind. */
 const LONGER_THAN_A_WAITING_READ_MS = 30_000
 
-// Is the daemon answering (#948)? A dead daemon is otherwise invisible: the live channel's
+// Is OpenAgent answering (#948)? A stopped OpenAgent is otherwise invisible: the live channel's
 // transport retries silently without a channel-level verdict until a server answers, and the
 // polled reads keep their last value on failure — so every surface just froze, indistinguishable
 // from a quiet agent. One cheap read on a fixed cadence turns "unreachable" into a fact the
 // shell can say out loud. Recovery needs no action here: the channels reconcile and the polls
-// resume on their own once the daemon answers again. The first probe is one cadence after the page
-// opened, which asks the daemon plenty on its own then; a tab not shown asks nothing.
-export function useDaemonHealth(): Daemon {
-  const [daemon, setDaemon] = useState<Daemon>('answering')
+// resume on their own once OpenAgent answers again. The first probe is one cadence after the page
+// opened, which asks OpenAgent plenty on its own then; a tab not shown asks nothing.
+export function useOpenAgentHealth(): Health {
+  const [health, setHealth] = useState<Health>('answering')
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -37,18 +37,18 @@ export function useDaemonHealth(): Daemon {
       // would only cost it a read. A page with nothing on its way probes as before.
       if (!refusedOnce && heardSoFar() > heardAtLast) {
         heardAtLast = heardSoFar()
-        setDaemon('answering')
+        setHealth('answering')
         timer = setTimeout(probe, PROBE_MS)
         return
       }
       const ask = new AbortController()
       asking = ask
-      const settle = (answered: Daemon) => {
+      const settle = (answered: Health) => {
         if (asking !== ask) return
         asking = undefined
         clearTimeout(timer)
         if (answered === 'answering') refusedOnce = false
-        setDaemon(answered)
+        setHealth(answered)
         heardAtLast = heardSoFar()
         timer = setTimeout(probe, PROBE_MS)
       }
@@ -78,7 +78,7 @@ export function useDaemonHealth(): Daemon {
     }
   }, [])
 
-  return daemon
+  return health
 }
 
 /**
@@ -86,7 +86,7 @@ export function useDaemonHealth(): Daemon {
  * this device has no network (`offline`); or a probe failed at once, and the page cannot tell which
  * of `stopped` and `offline` it is (`unreachable`).
  */
-export type Daemon = 'answering' | 'silent' | 'stopped' | 'offline' | 'unreachable'
+export type Health = 'answering' | 'silent' | 'stopped' | 'offline' | 'unreachable'
 
 /**
  * Why a probe failed at once. The browser throws the same error for an address nothing serves as for
@@ -94,7 +94,7 @@ export type Daemon = 'answering' | 'silent' | 'stopped' | 'offline' | 'unreachab
  * Tailscale disconnected (#3046). So OpenAgent is said to have stopped only where the network is
  * known to be up: a gateway answered in its place, or the page is at this computer's own address.
  */
-function whyRefused(err: unknown): Daemon {
+function whyRefused(err: unknown): Health {
   if ((err instanceof Unreachable && err.byGateway) || isLoopbackHost(location.hostname)) return 'stopped'
   return isOffline() ? 'offline' : 'unreachable'
 }
@@ -104,5 +104,5 @@ function isOffline(): boolean {
   return !navigator.onLine && !isLoopbackHost(location.hostname)
 }
 
-/** OpenAgent is not answering ({@link useDaemonHealth}): what would ask it, Start, Send, Stop, an answer and a run's next step, is off until it does. */
-export const DaemonDown = createContext(false)
+/** OpenAgent is not answering ({@link useOpenAgentHealth}): what would ask it, Start, Send, Stop, an answer and a run's next step, is off until it does. */
+export const OpenAgentDownContext = createContext(false)

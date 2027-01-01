@@ -115,7 +115,7 @@ test('a scheduler ending clears its own pid only: a pid another scheduler wrote 
   assert.deepEqual(withoutPid({ ...DEFAULT_STATE, on: true }, 100), { ...DEFAULT_STATE, on: true })
 })
 
-test("a run of a scheduled command opens its pull request until a person picks merge on this machine; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
+test("a run of a scheduled command opens its pull request until a person picks merge on this computer; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
   assert.equal(publishInForce(DEFAULT_STATE, { name: 'post-merge-cleanup' }), 'pr')
 
   const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'merge'), 'publishes', 'triage quick', 'merge')
@@ -143,7 +143,7 @@ test("a pace is kept only where a person set one: taking it back leaves no trace
   assert.equal(withPick(one, 'paces', 'triage quick', undefined), one)
 })
 
-test("the cap in force is this machine's number of agents at once, else the skill's; it is kept only where a person set one", () => {
+test("the cap in force is this computer's number of agents at once, else the skill's; it is kept only where a person set one", () => {
   const skill = { name: 'work-queue', cap: 1 }
   assert.equal(capInForce(DEFAULT_STATE, skill), 1)
   assert.equal(capInForce(DEFAULT_STATE, { name: 'plan-tickets', cap: 2 }), 2)
@@ -163,7 +163,7 @@ test("the cap in force is this machine's number of agents at once, else the skil
   assert.equal(withPick(mine, 'agents', 'plan-tickets', undefined), mine)
 })
 
-test("the coding agent a run is on is this machine's pick, else the one the command is made for; its model is this machine's pick, else its skill's on the agent the skill is made for; none else, where the run starts on the person's own pick", () => {
+test("the coding agent a run is on is this computer's pick, else the one the command is made for; its model is this computer's pick, else its skill's on the agent the skill is made for; none else, where the run starts on the person's own pick", () => {
   const CLAUDE = '.claude/skills'
   const CODEX = '.agents/skills'
   const both = { name: 'update-tickets', dirs: [CLAUDE, CODEX] }
@@ -178,10 +178,10 @@ test("the coding agent a run is on is this machine's pick, else the one the comm
   assert.deepEqual([agentInForce(state, forCodex), modelInForce(state, forCodex, 'codex'), modelInForce(state, { ...forCodex, model: 'gpt-5.5' }, 'codex')], ['codex', undefined, 'gpt-5.5'])
   // A person switched that row to Claude Code here: the skill's model was for Codex, so none.
   assert.equal(modelInForce({ ...state, runsOn: { 'update-tickets': 'claude-code' } }, { ...forCodex, model: 'gpt-5.5' }, 'claude-code'), undefined)
-  // A skill only in Codex's folder is made for Codex; an automation kept on this machine for Claude Code.
+  // A skill only in Codex's folder is made for Codex; an automation kept on this computer for Claude Code.
   assert.equal(agentInForce(state, { name: 'review', dirs: [CODEX] }), 'codex')
   assert.equal(agentInForce(state, { name: 'tidy', dirs: ['.scheduler/automations'], text: 'Tidy up.' }), 'claude-code')
-  // This machine's picks win over what the skill says. The state is a file a person may edit: a word that names no agent, or an empty model, is no pick.
+  // This computer's picks win over what the skill says. The state is a file a person may edit: a word that names no agent, or an empty model, is no pick.
   const picked = { ...state, runsOn: { 'update-tickets': 'codex' as const }, models: { 'update-tickets': { agent: 'codex' as const, model: 'gpt-5.5' } } }
   assert.deepEqual([agentInForce(picked, cheap), modelInForce(picked, cheap, 'codex')], ['codex', 'gpt-5.5'])
   assert.equal(modelInForce({ ...state, models: { 'update-tickets': { agent: 'claude-code', model: 'sonnet' } } }, cheap, 'claude-code'), 'sonnet')
@@ -222,7 +222,7 @@ test('nothing left of one command: its switch, publish pick, pace, number of age
 
 test("a command removed since the last tick is taken off that tick's record, the schedule it read and what it decided, and nothing else of the state changes", () => {
   const at = '2026-10-09T07:00:00.000Z'
-  const lastTick = { at, note: 'off', decisions: [{ command: 'tidy', outcome: 'not due' }, { command: 'work-queue', outcome: 'started r1', run: 'r1' }], schedule: [row('tidy', { every: '1d', onThisMachine: true as const, editable: true as const }), row('work-queue', { when: 'npx queue' })] }
+  const lastTick = { at, note: 'off', decisions: [{ command: 'tidy', outcome: 'not due' }, { command: 'work-queue', outcome: 'started r1', run: 'r1' }], schedule: [row('tidy', { every: '1d', onThisComputer: true as const, editable: true as const }), row('work-queue', { when: 'npx queue' })] }
   const state = { ...DEFAULT_STATE, switches: { tidy: at }, lastTick }
   assert.deepEqual(withoutListed(state, 'tidy'), { ...DEFAULT_STATE, switches: { tidy: at }, lastTick: { at, note: 'off', decisions: [{ command: 'work-queue', outcome: 'started r1', run: 'r1' }], schedule: [row('work-queue', { when: 'npx queue' })] } })
   // A line that says an automation of that name is not listed goes too: its file is gone.
@@ -232,9 +232,9 @@ test("a command removed since the last tick is taken off that tick's record, the
   assert.equal(withoutListed(DEFAULT_STATE, 'tidy'), DEFAULT_STATE)
 })
 
-test("what an automation kept on this machine was given goes when it goes, and when a skill has its name too: the names given up, and the state with nothing left under a name, a skill's commands with a word included", () => {
+test("what an automation kept on this computer was given goes when it goes, and when a skill has its name too: the names given up, and the state with nothing left under a name, a skill's commands with a word included", () => {
   const at = '2026-10-09T07:00:00.000Z'
-  const lastTick = { at, decisions: [], schedule: [row('answer-comments', { onThisMachine: true as const }), row('watch-competitor', { onThisMachine: true as const }), row('work-queue')] }
+  const lastTick = { at, decisions: [], schedule: [row('answer-comments', { onThisComputer: true as const }), row('watch-competitor', { onThisComputer: true as const }), row('work-queue')] }
   const kept = { name: 'watch-competitor', text: 'Look.' }
   // Its file was removed, or renamed: the last tick listed it, this one does not.
   assert.deepEqual(namesGivenUp(lastTick, { commands: [kept, { name: 'work-queue' }] }), ['answer-comments'])

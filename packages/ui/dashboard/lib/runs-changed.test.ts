@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 
-/** The page's one stream to the daemon, as a test drives it. */
+/** The page's one stream to OpenAgent, as a test drives it. */
 class FakeStream {
   static made: FakeStream[] = []
   onopen: (() => void) | null = null
@@ -107,7 +107,7 @@ test('a stream the browser gave up on, as a gateway answered while OpenAgent res
   }
 })
 
-test('a read of the runs polls slowly only while the daemon tells of every change', async () => {
+test('a read of the runs polls slowly only while OpenAgent tells of every change', async () => {
   const { onRunsChanged, useRunsPace, TOLD_EVERY_MS } = await import('./runs-changed.js')
   const { result } = renderHook(() => useRunsPace(2000))
   expect(result.current).toBe(2000)

@@ -10,7 +10,7 @@ import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './w
  * one — a scheduler at a run's end and in its sweep, a dashboard's Remove button, the CLI.
  *
  * **One rule: only what is committed may go.** The checkout is removed only once its branch holds
- * everything in it: a clean tree. The branch stays on this machine, so nothing the agent made
+ * everything in it: a clean tree. The branch stays on this computer, so nothing the agent made
  * goes with the checkout. Nothing is committed on the agent's behalf (#1638): a checkout holding
  * uncommitted work is kept, until a person commits or deletes it. And nothing is pushed:
  * publishing a branch is a person's call, never a cleanup's.
@@ -158,7 +158,7 @@ async function dropCheckoutScratch(repo: string, path: string): Promise<void> {
 
 /**
  * Whether a branch holds nothing of its own (#1650). Either answer is enough: it has no commit
- * past the commit it was made at, when the caller names that commit and this machine has it; or
+ * past the commit it was made at, when the caller names that commit and this computer has it; or
  * origin's default branch already has everything on it, read from the local remote-tracking ref
  * and never fetched. The first is the only one a project with no remote can give, and the only
  * one for a branch made from another branch nobody published. The second is the only one for a
@@ -171,7 +171,7 @@ async function dropCheckoutScratch(repo: string, path: string): Promise<void> {
 async function branchHoldsNothing(repo: string, branch: string, from: string | undefined, git: GitRunner): Promise<boolean> {
   const tip = `refs/heads/${branch}`
   if (from !== undefined) {
-    // The commit itself, never the caller's words handed on to git; one this machine lacks proves nothing.
+    // The commit itself, never the caller's words handed on to git; one this computer lacks proves nothing.
     const start = await git(['rev-parse', '--verify', '--quiet', '--end-of-options', `${from}^{commit}`], repo).then(out => out.trim(), () => '')
     if (start !== '' && (await isAncestor(repo, tip, start, git))) return true
   }
@@ -181,7 +181,7 @@ async function branchHoldsNothing(repo: string, branch: string, from: string | u
 
 /**
  * Whether a branch's work is merged where git cannot tell by origin's default branch: the project's
- * own default branch holds it (merged on this machine, in a project with no remote), or the caller
+ * own default branch holds it (merged on this computer, in a project with no remote), or the caller
  * says its pull request was merged at the branch's last commit. Work committed after that merge is
  * not merged.
  */

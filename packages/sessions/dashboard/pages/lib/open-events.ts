@@ -5,7 +5,7 @@ import type { PageFeedEvent } from '../../../src/log/stream.js'
 /**
  * A live feed of one session's events: `listen` per event, and `onClose` telling a clean end (the
  * server is done: a session that is not here) apart from a dropped one (retry with backoff). That
- * distinction is the whole reason the feed can say "the daemon is not answering" instead of looking
+ * distinction is the whole reason the feed can say "OpenAgent is not answering" instead of looking
  * like a quiet agent.
  */
 export interface EventChannel {

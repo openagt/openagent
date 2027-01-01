@@ -18,7 +18,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, comment
 import { calledHere, runsHere } from './accounts-here.js'
 
 /**
- * What came on the project's open issues and pull requests for this machine's agents (#2042), and
+ * What came on the project's open issues and pull requests for this computer's agents (#2042), and
  * the calls on the ones closed last, and on its discussions (#2631): the check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
@@ -42,7 +42,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * called on or on a new issue it answered: they may be people talking to each other (#2692), or
  * whoever opened the issue to themselves (#2588), so whether to answer them is the agent's call,
  * but the 👀 says an agent has them (#2770: "The 👀 should always be real feedback"); one it leaves,
- * it clears. What is written on a repository no project of this machine reads is heard by the
+ * it clears. What is written on a repository no project of this computer reads is heard by the
  * accounts' notifications instead (`unheard.ts`, #2758, #2770).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
@@ -57,7 +57,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * under the thread's address until it takes them (`owedForPath`).
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
- * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
+ * on with it at once: its row's cap is held by another run, the usage limit is reached, the coding agent is
  * not ready. Its 👀 stays: while something handed is not taken, every look hands it again, until
  * it is, so it is read in the end (taking it back while it waits made it flicker): as it was told,
  * when nothing changed on GitHub since, else read anew, with no second 👀.
@@ -71,7 +71,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * account's; `/agent` names none, and goes to the thread's last run, whoever's. A run is one started for it, or, on a pull request, one
  * whose branch is the request's, as the run's record keeps it, whoever opened the request, the
  * run's agent with any tool or a person, and whether the run could tell its pull request or not.
- * The request's branch is on the project's repository, on the fork this machine pushes to, or on
+ * The request's branch is on the project's repository, on the fork this computer pushes to, or on
  * the fork of the account the run worked as (an account that cannot write to the project pushes
  * to its fork: a session pushes there from its own checkout, its project's clone none the wiser);
  * any other fork's is someone else's. A
@@ -82,8 +82,8 @@ import { calledHere, runsHere } from './accounts-here.js'
  * is woken where it is: the sessions home, or its own project. While a run works, a request is its own too when its account opened it since it started
  * from a branch it worked on: one its checkout had out, one it made beside it (`branches create`),
  * or any branch of its copies (vikejs/vike#3858), as its page tells them.
- * Only a thread whose run is this machine's: only this machine holds that run's conversation, and
- * a thread another machine's run works on is that run's, for the calls of its account.
+ * Only a thread whose run is this computer's: only this computer holds that run's conversation, and
+ * a thread another computer's run works on is that run's, for the calls of its account.
  *
  * Each thing is a run's once ({@link Given}): the look keeps, in its cache, what it handed each
  * working run and what each ended run took of what it handed, from the time its window began. New,
@@ -97,15 +97,15 @@ import { calledHere, runsHere } from './accounts-here.js'
  * saw as it began, or left. One whose record is from before the runner kept that time counts from
  * its start while it works, from its end once it ended, as one whose agent never started does. The
  * cache lost, a run counts from its last turn's start again. For a thread no run is on, new is
- * after the row was switched on on this machine (`--since`): a call made before starts nothing.
+ * after the row was switched on on this computer (`--since`): a call made before starts nothing.
  * Without `--since`, no run is started. Nor for a call an agent elsewhere took already, the 👀 of
- * an agent's account other than its writer on it since it was written (#2665: a machine started a run
+ * an agent's account other than its writer on it since it was written (#2665: a computer started a run
  * 35s after another put its 👀), or of the account it names for a call naming one; a person's own 👀
  * takes nothing (#3323): asked in one call, only when a run would start, and kept in the cache.
  *
  * A run started for a thread is whoever called's, the first of them when several called the same
  * agent there at once: its record, its picture, its accounts at the coding agent and its picks are
- * theirs, whichever agent account it works as. On a machine shared by a team (Team mode), it works
+ * theirs, whichever agent account it works as. On a computer shared by a team (Team mode), it works
  * as the account the call named when it is a teammate's (brillout's `@suleimansh-agent` works as
  * suleimansh-agent, in brillout's session); else as the agent account of its caller: the one they added in Settings › Accounts, the one they picked for their runs
  * when they added several; else as the project's agent, the account runs use. Someone who is none
@@ -138,7 +138,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   their 👀 and are owed as a call is, and the run is told it may leave one not for it, clearing it
  *   with no reply (#2770: whether to answer is the agent's call). Its text as a person edited it, calling nobody, counts
  *   as a comment of theirs (#3049, {@link hearText});
- * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
+ * - on the agent's own pull request, one whose branch a run of this computer made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
  *   agent's own. Also a check that turned red, with no word, nobody writes one: a workflow's run once
@@ -170,7 +170,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`, #3035), else to the last one started for it, else
  *   to one that wrote there. With none found, a new run takes over a thread one of OpenAgent's accounts
  *   opened, or wrote on and still open: a closed one it only wrote on starts none ("done", written as
- *   someone closes an issue, asks nothing). Not when a session of another machine is linked there, which
+ *   someone closes an issue, asks nothing). Not when a session of another computer is linked there, which
  *   hears it, nor for words over a day old ({@link LOST_MS}). A run that only opened an issue does not
  *   work on it.
  * Every comment is a row of the inbox (`inbox.ts`, #3044) before any of this is decided, and stays there until a run has it and
@@ -211,7 +211,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * writer took it as missed). Conflicts and a red check of no workflow have none either, so the whole
  * read is made every {@link WHOLE_READ_EVERY_MS} anyway. That read has the newest threads, and the last comments of each: with it
  * GitHub is asked for all that changed since the last one (`listed.ts`), and a thread or a comment it left out is read alone
- * ({@link readAlone}), however long the machine was away. What the questions last answered, when the last whole read was
+ * ({@link readAlone}), however long the computer was away. What the questions last answered, when the last whole read was
  * and how many open threads it found, what was handed and what each run was given, and what counts
  * of each discussion, are a cache in the clone's own `.git` folder, the inbox with them.
  */
@@ -239,7 +239,7 @@ const CHANGED = {
 
 /**
  * How old words that call nobody may be to start a run on a thread whose own is not found, to reach the last run of a thread
- * that is not its own nor its open issue: older ones, from before a machine
+ * that is not its own nor its open issue: older ones, from before a computer
  * was away or this rule was there, reach none.
  */
 export const LOST_MS = 24 * 60 * 60_000
@@ -257,7 +257,7 @@ interface Looked {
   discussions?: KeptDiscussion[]
   /** The repository has Discussions on, as the last whole read found it: else no look asks which changed last. */
   discussionsOn?: true
-  /** The 👀 someone else put on a call before a run of this machine was started for it ({@link takenElsewhere}), as `<id> <login>`: a call the account its run would work as took is never asked again. */
+  /** The 👀 someone else put on a call before a run of this computer was started for it ({@link takenElsewhere}), as `<id> <login>`: a call the account its run would work as took is never asked again. */
   elsewhere?: string[]
   /** The run that opened each thread an account of OpenAgent's opened, by its log ({@link placed}), by the thread's address: none, `''`. */
   openers?: Record<string, string>
@@ -583,7 +583,7 @@ export interface Thread {
   title: string
   /** A thread no longer open, and how, or a discussion marked answered: its words are read, and what agents wrote there; no red check, conflict or commit. */
   closed?: 'closed' | 'merged' | 'answered'
-  /** A pull request's branch on the project's repository or on the fork this machine pushes to; none for an issue, and none for another fork's: its branch of a run's branch name is someone else's. */
+  /** A pull request's branch on the project's repository or on the fork this computer pushes to; none for an issue, and none for another fork's: its branch of a run's branch name is someone else's. */
   branch?: string
   /** Whether the pull request comes from another fork. */
   fork?: true
@@ -618,7 +618,7 @@ export interface Thread {
   opener?: string
   /**
    * One of OpenAgent's accounts, `account`, opened it, or wrote there last at `wrote` on one still open, and no run on it is
-   * found, here or on another machine: what is said there starts one.
+   * found, here or on another computer: what is said there starts one.
    */
   lost?: { account: string; wrote?: string }
 }
@@ -733,7 +733,7 @@ function threadWords(thread: Node & { number: number }, agents: readonly string[
  * The issues and pull requests GitHub answered, each with what came on it: of a closed or merged
  * one, its words and what agents wrote there, no red check, conflict or commit. One it answered in
  * a shape not known is left out.
- * `fork` is the repository this machine pushes to, when not the project's own; `agents`, OpenAgent's
+ * `fork` is the repository this computer pushes to, when not the project's own; `agents`, OpenAgent's
  * GitHub accounts, by login; `people`, the logins of this OpenAgent's people ({@link callable}).
  */
 export function parseThreads(output: unknown, { fork, agents = [], people = [] }: { fork?: string; agents?: readonly string[]; people?: readonly string[] } = {}): Thread[] {
@@ -974,7 +974,7 @@ export const REVIEW_LINE = [
 /**
  * What a run started for an outsider's pull request is told after its calls: it reads and reviews
  * it, and runs none of its code until whoever called it says it may. Its code is someone else's, who
- * cannot write to the project: its tests, its build and its scripts may do anything on this machine.
+ * cannot write to the project: its tests, its build and its scripts may do anything on this computer.
  */
 export const outsiderLine = (opener: string | undefined, caller: string | undefined): string =>
   `This pull request is ${opener !== undefined ? `@${opener}'s` : "someone's"}, who cannot write to the project: read it and review it, but run none of its code (its tests, its build, its scripts, nor anything else it adds or changes) until ${caller !== undefined ? `@${caller}` : 'whoever called you'} says you may. Ask them on the pull request, and wait for their answer.`
@@ -993,7 +993,7 @@ export const discussionLine = (number: number): string =>
 
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
- * branch it works on, and the GitHub account it works as, on a machine shared by a team or when the
+ * branch it works on, and the GitHub account it works as, on a computer shared by a team or when the
  * call named it, with the words; and whose words they are (`by`), when they are one person's: the
  * run's log says the scheduler went on with it, or started it, for them, and a new run is theirs,
  * as their guest when they are none of this OpenAgent's people (`guest`).
@@ -1032,7 +1032,7 @@ const keyOf = (came: Came): string => came.key ?? wordOf(came)
 /** What words are one by, whoever they call: GitHub's id of them and when they were written, or last edited. */
 const wordOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
 
-/** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when its last turn began and when it ended, its machine, the GitHub account it worked as. */
+/** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when its last turn began and when it ended, its computer, the GitHub account it worked as. */
 export interface Ran {
   id: string
   branch?: string
@@ -1134,8 +1134,8 @@ function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ra
 /**
  * `threads`, those with a maintainer's words each placed: one of OpenAgent's accounts, `agents`, opened it, and the run of
  * `cards` that did, by its log, is told, else that it is `lost`; or one of them wrote on it, it is open, and no run on it is
- * found: `lost` too. A pull request a run made is that run's, and a thread that links another machine's session is that
- * machine's. `known` is what the looks before found, by the thread's address: once a thread is {@link SETTLED_MS} old, a log
+ * found: `lost` too. A pull request a run made is that run's, and a thread that links another computer's session is that
+ * computer's. `known` is what the looks before found, by the thread's address: once a thread is {@link SETTLED_MS} old, a log
  * says for good whether its run opened it, so it is read once. And what is known now.
  */
 async function placed(
@@ -1267,12 +1267,12 @@ function notesOf(replies: readonly Reply[], as: string | undefined, since: strin
 
 /**
  * For each thread with something new: each of its runs that something is for, when that run is
- * this machine's, and the words it is told, handed to it at once when it works; or what a new run
+ * this computer's, and the words it is told, handed to it at once when it works; or what a new run
  * is for, with the calls made there since `since`. A call goes to the thread's run of the account
  * it names, as that call works (`accounts.resolve`: on a team, the caller's own when they named one
  * that is no teammate's, else the project's agent), or starts one as that account: never to another
  * account's run there (#2671: brillout's `@suleimansh-agent` went to brillout-agent's run). A call
- * that names none (`/agent`) goes to the thread's last run, whoever's. A run another machine works on is left to it, and the calls for it. New, for a run,
+ * that names none (`/agent`) goes to the thread's last run, whoever's. A run another computer works on is left to it, and the calls for it. New, for a run,
  * is what came since its window began and it was not given (`given`); with nothing given, since its
  * last turn began, as its record says, for one recorded before the runner kept that time since its
  * start while it works and since its end once it ended. On a thread the agent opened whose run is not found
@@ -1293,7 +1293,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
   const answers: Answer[] = []
   for (const thread of threads) {
     const its = runsOn(thread, threads, runs)
-    // An edit of its text over a day old is left, whoever's the thread: from before edits were heard, or while the machine was away.
+    // An edit of its text over a day old is left, whoever's the thread: from before edits were heard, or while the computer was away.
     const talk = thread.talk.filter(word => !word.edit || lostSince === undefined || Date.parse(word.at) > Date.parse(lostSince))
     const last = latestOf(its)
     /** The account a call names, as it works: none for `/agent`. */
@@ -1327,7 +1327,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     // on it, whatever started it; else the one that opened the thread (#3035), else its last. A pull request's own run hears
     // them as its own.
     const hears = own ? undefined : ((thread.kind === 'issue' ? latestOf(workersOn(thread, threads, runs)) : undefined) ?? its.find(r => r.id === thread.opener) ?? last)
-    /** Too old to reach it, on a thread that is neither its own nor its open issue: said before it was heard there, or while the machine was away. */
+    /** Too old to reach it, on a thread that is neither its own nor its open issue: said before it was heard there, or while the computer was away. */
     const tooOld = (word: Came): boolean => lostSince !== undefined && thread.own === undefined && (thread.kind !== 'issue' || isOver(thread)) && Date.parse(word.at) <= Date.parse(lostSince)
     /** The run a comment waits for since an earlier look: its, whatever is read of the thread now. */
     const waitsFor = (c: Came): Ran | undefined => {
@@ -1758,7 +1758,7 @@ export function eyesArgs(ids: string[]): string[] {
  * The 👀 of GitHub's answer to {@link eyesArgs} that someone other than their writer put on words
  * since they were written or last edited, each as `<id> <login>`, by GitHub's id of the words and
  * the login, lower-cased, of whoever put it: an agent took them, as a run of OpenAgent's puts its 👀
- * as it takes a call (#2665: a machine started a run for a call
+ * as it takes a call (#2665: a computer started a run for a call
  * 35s after another had put its 👀 on it).
  */
 export function takenElsewhere(output: unknown): string[] {
@@ -1782,7 +1782,7 @@ export function takenElsewhere(output: unknown): string[] {
  * any agent's account (`isAgentLogin`) but their writer for a call that names none: a person's 👀 says no agent took it (#3323). A call naming two agents is a call of each:
  * one's 👀, its run here or elsewhere, takes nothing from the other. Asked in one call, of the
  * words not known taken yet (`known`); left when GitHub cannot say: better two answers than none.
- * A 👀 this machine put as it told a call that waits for a run (`ours`, as `<id> <login>`, or `<id>`
+ * A 👀 this computer put as it told a call that waits for a run (`ours`, as `<id> <login>`, or `<id>`
  * alone when it cannot tell whose account put it) is its own, and takes nothing.
  * And the 👀 known now, on the words still called.
  */
@@ -1870,7 +1870,7 @@ async function assignedAgentsOf(plugins: Plugins, repo: string, git: GitRunner):
 }
 
 /**
- * What came on the project's open issues and pull requests for this machine's agents, and the calls
+ * What came on the project's open issues and pull requests for this computer's agents, and the calls
  * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
  * since then too. What it tells the scheduler gets its 👀 as it is first told, each as its run's
  * account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs use), and
@@ -1917,7 +1917,7 @@ export async function listReplies(
     assignedAgents?: () => Promise<AssignedAgents[]>
     /** A run's log as it stands, every line. */
     diary?: (run: RunCard) => Promise<readonly AnyDiaryLine[]>
-    /** Where this machine's dashboard is, as a link to one of its sessions opens. */
+    /** Where this computer's dashboard is, as a link to one of its sessions opens. */
     dashboard?: () => Promise<string>
     log?: (line: string) => void
   } = {},
@@ -1931,7 +1931,7 @@ export async function listReplies(
   // A working run's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
   // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19), or
   // make a second checkout in its copy of the project and open one from there (vikejs/vike#3858): a working run of
-  // this machine is read with every branch it worked on since it started, as its page reads it.
+  // this computer is read with every branch it worked on since it started, as its page reads it.
   // A session that works in the project's own folder is none of this: it is started, and goes on, only as the person
   // at the dashboard asks, never woken nor handed to by what comes on GitHub, and the branches that folder was on are theirs.
   const readRuns: ReadRun[] = await Promise.all(
@@ -1959,7 +1959,7 @@ export async function listReplies(
     const handed = new Date(at).toISOString()
     await updateOwed(owedOf(run), lines => owe(lines, owed.map(line => ({ ...line, handed }))).map(line => (wake.includes(line.url) ? { ...line, woken: handed } : line)))
   }
-  // What was handed and is taken now is the run's, its 👀 put as it was told. What no run took (its row's cap is held, the quota is out)
+  // What was handed and is taken now is the run's, its 👀 put as it was told. What no run took (its row's cap is held, the usage limit is reached)
   // keeps its 👀, and is read again below, and handed again, until a run takes it.
   // What was given a run no record names any more is forgotten.
   // A run started for a thread has what it was started for; what came there meanwhile is read at once.
@@ -2002,7 +2002,7 @@ export async function listReplies(
     if (asked.etag !== undefined) etags[what] = asked.etag
     changed ||= asked.changed
   }
-  // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the quota is out) is told again as it was.
+  // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the usage limit is reached) is told again as it was.
   if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS && !(looked.discussionsOn && (await discussionChanged(gh, repo, looked.discussions?.[0])))) {
     if (looked.handed !== undefined || looked.given !== undefined || looked.inbox !== undefined) await keep(etags)
     return waiting.map(handed => handed.told)
@@ -2050,7 +2050,7 @@ export async function listReplies(
   const runsAs = await (deps.runsAs ?? (() => runsHere(plugins.settings)))()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
-  // A merge from before the first look, or over a day old, as while the machine was away, wakes nobody.
+  // A merge from before the first look, or over a day old, as while the computer was away, wakes nobody.
   const mergesFrom = looked.mergesFrom ?? now
   const heard = parsed.map(({ merged, ...thread }): Thread => (merged !== undefined && Date.parse(merged.at) > Math.max(mergesFrom, now - LOST_MS) ? { ...thread, merged } : thread))
   const { threads, openers } = await placed(heard, cards, looked.openers ?? {}, placing)
@@ -2113,13 +2113,13 @@ export async function listReplies(
     await see(answer.seen, answer.as)
     await oweTo(answer.run, answer.owed ?? [], now)
   }
-  // A thread no run of this machine is on, whose call an agent elsewhere took already, its 👀 on it, is that agent's (#2665).
+  // A thread no run of this computer is on, whose call an agent elsewhere took already, its 👀 on it, is that agent's (#2665).
   // A call naming an agent is taken by that agent's 👀 alone: a call naming two is two calls, and one's run takes nothing from the other.
   const accountOfNew = (answer: Answer): string | undefined => (answer.named === undefined ? undefined : (resolved.get(`${(answer.by ?? 'ghost').toLowerCase()} ${answer.named.toLowerCase()}`) ?? answer.named))
-  // The 👀 this machine put on the calls told before that wait for a run are its own: they take nothing.
+  // The 👀 this computer put on the calls told before that wait for a run are its own: they take nothing.
   const ours = waiting.filter(handed => handed.for !== undefined).flatMap(handed => handed.seen.map(id => ((handed.as ?? runsAs) !== undefined ? `${id} ${(handed.as ?? runsAs)!.toLowerCase()}` : id)))
   const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo, accountOfNew, ours)
-  // What is told the scheduler waits for the session it starts or wakes; what another machine took is its; and what went to nobody
+  // What is told the scheduler waits for the session it starts or wakes; what another computer took is its; and what went to nobody
   // is for no agent, and why, or a failure, tried again at the next look.
   const decided = new Set(all.filter(answer => answer.eyesOnly || answer.hand).flatMap(answer => answer.keys ?? []))
   for (const answer of found.filter(answer => !answer.hand)) {
@@ -2136,7 +2136,7 @@ export async function listReplies(
     if (none !== undefined) inbox.leave(key, none, log)
     else inbox.hold(key, why!)
   }
-  // What this machine's runs owe: what their account answered since is cleared; a run that ended with a comment open is woken for it, once.
+  // What this computer's runs owe: what their account answered since is cleared; a run that ended with a comment open is woken for it, once.
   const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk].map(came => ({ came, thread })))
   const replies = threads.flatMap(thread => thread.replies)
   for (const card of mine) {
@@ -2249,7 +2249,7 @@ export function answeredBy(line: Pick<OwedLine, 'url'>, comment: Pick<Came, 'at'
 }
 
 /**
- * Each new run as the account of the person who called, on a machine shared by a team, or as the
+ * Each new run as the account of the person who called, on a computer shared by a team, or as the
  * account their call named (on a team, a teammate's), its 👀 put as that account too; else as the
  * project's agent, the account runs use. Whoever called is the run's guest when they are none of
  * this OpenAgent's `people`: a collaborator on no team, or anyone but this computer's person off one.

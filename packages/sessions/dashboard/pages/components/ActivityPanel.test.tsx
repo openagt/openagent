@@ -151,10 +151,10 @@ describe("a session's Activity panel", () => {
 
 describe("a session's usage limit in its Activity panel", () => {
   test('the figure as the newest reading says it, and when it resets: the chat says it only as it changes', () => {
-    render(<ActivityPanel {...base} quota={{ window: 'seven_day', status: 'allowed_warning', percentUsed: 61, resetsAt: Date.UTC(2026, 11, 8, 17) }} />)
+    render(<ActivityPanel {...base} usageLimit={{ window: 'seven_day', status: 'allowed_warning', percentUsed: 61, resetsAt: Date.UTC(2026, 11, 8, 17) }} />)
     expect(part('Usage limit').textContent).toMatch(/^Usage limitThe weekly limit is almost reached: 39% left\.Resets /)
     cleanup()
     render(<ActivityPanel {...base} />)
-    expect(screen.queryByRole('region', { name: 'Quota' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Usage limit' })).toBeNull()
   })
 })

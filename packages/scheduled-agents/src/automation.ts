@@ -18,7 +18,7 @@ import { isOnCommit, startRef } from './start-point.js'
  * Shared with the project, it is a file in the person's checkout, in the folder the coding agent
  * that runs scheduled commands reads. Like any skill a person writes there, it is no command to a
  * run until it is on the commit a run's checkout starts from: the person commits it and brings it
- * there. Kept on this machine alone, it is the same file in the tool's own folder, and a run is
+ * there. Kept on this computer alone, it is the same file in the tool's own folder, and a run is
  * handed its text with a prompt that is the automation's name.
  *
  * Saved, it can be shown, saved again with other words under the same name, and removed: only
@@ -54,7 +54,7 @@ export function automationProblem(automation: NewAutomation): AddRefusal | undef
   return undefined
 }
 
-/** Why an automation's prompt is too long to keep on this machine, or nothing: its text travels to each run as one command-line argument, so a longer one could be saved and never listed. */
+/** Why an automation's prompt is too long to keep on this computer, or nothing: its text travels to each run as one command-line argument, so a longer one could be saved and never listed. */
 function tooLongHere(automation: NewAutomation): AddRefusal | undefined {
   const length = automation.prompt.trim().length
   return length > OWN_TEXT_MAX ? { ok: false, reason: 'long-prompt', detail: `the prompt is ${length} characters, and one kept on this computer has ${OWN_TEXT_MAX} at most` } : undefined
@@ -68,8 +68,8 @@ export interface Written {
   file: string
   /** What a run's checkout starts from, as git names it: where a shared automation's file has to get to before its command can start. */
   startsFrom: string
-  /** Whether it is kept on this machine alone: it needs no commit, and its command can start at once. */
-  onThisMachine?: true
+  /** Whether it is kept on this computer alone: it needs no commit, and its command can start at once. */
+  onThisComputer?: true
   /** What the file says now, as {@link SavedAutomation.version} names it, when it was written anew: what the next save from the same place is held against. */
   version?: string
 }
@@ -80,19 +80,19 @@ function versionOf(text: string): string {
 }
 
 /**
- * Save an automation, shared with the project or kept on this machine alone.
+ * Save an automation, shared with the project or kept on this computer alone.
  *
  * Shared, it is a skill file of the project, which the person commits; like any skill, its command
  * starts no run before the file is on the commit a run's checkout starts from. Kept on this
- * machine, it is one file in the tool's own folder, hidden from git like the state: nobody else
+ * computer, it is one file in the tool's own folder, hidden from git like the state: nobody else
  * gets the row, nothing is to commit, and a run of it is handed its text.
  *
  * Refused when it cannot be read back as written, and when its name is taken, whatever its
  * capitals: by a skill in any folder a coding agent reads skills from, or by an automation kept on
- * this machine. An automation never replaces either, and on a disk that ignores capitals `Foo` and
+ * this computer. An automation never replaces either, and on a disk that ignores capitals `Foo` and
  * `foo` are one name. A write that fails leaves no empty folder behind, shared or kept here.
  */
-export async function addAutomation(repo: string, automation: NewAutomation, git: GitRunner, opts: { onThisMachine?: boolean; write?: typeof writeFile } = {}): Promise<Written | AddRefusal> {
+export async function addAutomation(repo: string, automation: NewAutomation, git: GitRunner, opts: { onThisComputer?: boolean; write?: typeof writeFile } = {}): Promise<Written | AddRefusal> {
   const write = opts.write ?? writeFile
   const problem = automationProblem(automation)
   if (problem) return problem
@@ -103,7 +103,7 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
   const kept = (await readdir(join(repo, OWN_AUTOMATIONS_DIR)).catch((): string[] => [])).find(file => file.toLowerCase() === `${automation.name}.md`)
   if (kept !== undefined) return { ok: false, reason: 'taken', folder: `${OWN_AUTOMATIONS_DIR}/${kept}` }
   const startsFrom = await startRef(repo, git)
-  if (opts.onThisMachine) {
+  if (opts.onThisComputer) {
     const tooLong = tooLongHere(automation)
     if (tooLong) return tooLong
     const file = `${OWN_AUTOMATIONS_DIR}/${automation.name}.md`
@@ -119,7 +119,7 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
       await rmdir(join(repo, OWN_AUTOMATIONS_DIR)).catch(() => {})
       throw err
     }
-    return { ok: true, command: automation.name, file, startsFrom, onThisMachine: true }
+    return { ok: true, command: automation.name, file, startsFrom, onThisComputer: true }
   }
   const folder = join(repo, RUN_SKILLS_DIR, automation.name)
   await mkdir(join(repo, RUN_SKILLS_DIR), { recursive: true })
@@ -144,8 +144,8 @@ export interface SavedAutomation {
   automation: NewAutomation
   /** Its file, from the repository root. */
   file: string
-  /** Whether it is kept on this machine alone. */
-  onThisMachine?: true
+  /** Whether it is kept on this computer alone. */
+  onThisComputer?: true
   /** A name for what its file says now: a save may be held against it, so it does not write over a change made since. */
   version: string
 }
@@ -181,18 +181,18 @@ export async function savedAutomation(repo: string, plugins: PackagePlugins, nam
   // The schedule says the file is the tool's to rewrite; what it holds is read from it now.
   const text = command.editable ? await readFile(join(repo, file), 'utf8').catch(() => '') : ''
   const automation = command.editable ? automationOf(name, text) : undefined
-  if (automation) return { automation, file, version: versionOf(text), ...(kept ? { onThisMachine: true as const } : {}) }
+  if (automation) return { automation, file, version: versionOf(text), ...(kept ? { onThisComputer: true as const } : {}) }
   return none(kept ? `${file} is a link, or was changed by hand since it was saved: edit or delete the file itself` : `${dirname(file)} is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself`)
 }
 
-/** An automation as `show` says it: what its file says, the file, its version, and whether it is kept on this machine alone. */
-export type ShownAutomation = NewAutomation & { file: string; version: string; onThisMachine?: true }
+/** An automation as `show` says it: what its file says, the file, its version, and whether it is kept on this computer alone. */
+export type ShownAutomation = NewAutomation & { file: string; version: string; onThisComputer?: true }
 
 /** The automation of that name as `show` says it, or why the tool leaves what has the name alone ({@link savedAutomation}). */
 export async function shownAutomation(repo: string, plugins: PackagePlugins, name: string): Promise<ShownAutomation | NotAnAutomation> {
   const found = await savedAutomation(repo, plugins, name)
   if ('reason' in found) return found
-  return { ...found.automation, file: found.file, version: found.version, ...(found.onThisMachine ? { onThisMachine: true as const } : {}) }
+  return { ...found.automation, file: found.file, version: found.version, ...(found.onThisComputer ? { onThisComputer: true as const } : {}) }
 }
 
 /** Why an automation was not saved, shown or removed, as one line for a person. */
@@ -221,7 +221,7 @@ export interface AutomationChange {
  * A shared one is a file of the project: the change is the person's to commit, and a run reads
  * the prompt from the commit its checkout starts from, so it is told the new words only once the
  * change is there, while the tick reads the new pace and the new check from the person's checkout
- * at once. One kept on this machine has only its file: the next tick reads all of it.
+ * at once. One kept on this computer has only its file: the next tick reads all of it.
  *
  * Refused for a name that is no automation the tool wrote ({@link savedAutomation}), and for what
  * could not be saved new either ({@link automationProblem}, the length of a text kept here). With
@@ -239,7 +239,7 @@ export async function editAutomation(repo: string, plugins: PackagePlugins, name
   const automation: NewAutomation = { name, prompt: change.prompt ?? was.prompt, ...(every !== undefined ? { every } : {}), ...(when !== undefined ? { when } : {}), ...(waitsFor !== undefined ? { waitsFor } : {}) }
   const problem = automationProblem(automation)
   if (problem) return problem
-  const tooLong = found.onThisMachine ? tooLongHere(automation) : undefined
+  const tooLong = found.onThisComputer ? tooLongHere(automation) : undefined
   if (tooLong) return tooLong
   // Written beside the file and moved over it: a write that fails midway leaves the automation as it was, not a cut file.
   const path = join(repo, found.file)
@@ -251,14 +251,14 @@ export async function editAutomation(repo: string, plugins: PackagePlugins, name
     await unlink(`${path}.new`).catch(() => {})
     throw err
   }
-  return { ok: true, command: name, file: found.file, startsFrom: await startRef(repo, git), version: versionOf(text), ...(found.onThisMachine ? { onThisMachine: true as const } : {}) }
+  return { ok: true, command: name, file: found.file, startsFrom: await startRef(repo, git), version: versionOf(text), ...(found.onThisComputer ? { onThisComputer: true as const } : {}) }
 }
 
 /** What removing an automation did, and what whoever asked needs to say about it. */
 export type Removed = { ok: true; command: string; /** The file that was deleted, from the repository root. */ file: string } & (
   | {
-      /** Kept on this machine alone: it was in no git, and nothing of it is left anywhere. */
-      onThisMachine: true
+      /** Kept on this computer alone: it was in no git, and nothing of it is left anywhere. */
+      onThisComputer: true
     }
   | {
       /**
@@ -279,7 +279,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
  * manager left beside it. Nothing is committed, and nothing git holds is changed: the deletion of
  * a shared one is a change of the person's where the file is in a commit, and everyone else keeps
  * the command until the deletion reaches them. What was never committed, a shared one's file or
- * its last changes, and all of one kept on this machine, cannot be brought back. The records of
+ * its last changes, and all of one kept on this computer, cannot be brought back. The records of
  * its past runs stay.
  *
  * Refused for a name that is no automation the tool wrote ({@link savedAutomation}).
@@ -287,11 +287,11 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
 export async function removeAutomation(repo: string, plugins: PackagePlugins, name: string, git: GitRunner): Promise<Removed | NotAnAutomation> {
   const found = await savedAutomation(repo, plugins, name)
   if ('reason' in found) return found
-  if (found.onThisMachine) {
+  if (found.onThisComputer) {
     await unlink(join(repo, found.file))
     // The folder made for the first automation goes with the last one.
     await rmdir(join(repo, OWN_AUTOMATIONS_DIR)).catch(() => {})
-    return { ok: true, command: name, file: found.file, onThisMachine: true }
+    return { ok: true, command: name, file: found.file, onThisComputer: true }
   }
   // Git is asked about the file where it really is: the skills folder may be a link to another one.
   const folder = join(await realpath(join(repo, RUN_SKILLS_DIR)), name)

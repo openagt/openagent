@@ -455,7 +455,7 @@ describe('the control under the message box', () => {
 
   test("the launcher's line comes in whole: the account with the model from the first word, not added seconds later while how full each account is still being read", async () => {
     const { host: base } = hostFor()
-    // How full each account is takes seconds to read, each account's quota asked: here it never answers.
+    // How full each account is takes seconds to read, each account's usage asked: here it never answers.
     const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'usage' ? new Promise(() => {}) : base.callComputer(name, input)))
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })

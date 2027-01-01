@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { CHANGE_BACK_MS, READ_MOST_MS, isUnreachable, knowModuleReads, rpc } from './rpc.js'
 
-// What reaches the daemon for an optional argument left out. JSON writes a trailing `undefined` as
+// What reaches OpenAgent for an optional argument left out. JSON writes a trailing `undefined` as
 // `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
 
 afterEach(() => {
@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-/** The argument list the daemon would parse, for one call. */
+/** The argument list OpenAgent would parse, for one call. */
 async function sent(call: () => Promise<unknown>): Promise<unknown> {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ret: null })))
   vi.stubGlobal('fetch', fetchMock)

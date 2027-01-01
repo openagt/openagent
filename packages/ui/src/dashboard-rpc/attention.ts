@@ -15,7 +15,7 @@ import { keptRead } from '../dashboard/kept-reads.js'
  * for the run options picked in its launcher. A project not known here is asked about as none.
  */
 export function onAttention(_ctx: DashboardContext, projectId: string | null, options?: RunPlugins): Promise<AttentionRead> {
-  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a machine shared by a team.
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a computer shared by a team.
   return keptRead(`onAttention:${callerNow()?.login ?? ''}:${JSON.stringify([projectId, options ?? null])}`, () => readAttention(projectId, options))
 }
 

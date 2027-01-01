@@ -11,7 +11,7 @@ import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
-// What came on the project's open issues and pull requests for this machine's agents: which run a
+// What came on the project's open issues and pull requests for this computer's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
 
 const ENDED = '2026-10-19T10:00:00.250Z'
@@ -62,7 +62,7 @@ const reached = (a: Answer): string[] => (a.keys ?? []).map(key => key.split('@'
 /** The answers as they are told, without what the look keeps of them (what each gives its run, and from when, and the comments it will owe). */
 const told = (answers: Answer[]) => answers.map(({ keys: _keys, since: _since, owed: _owed, ...a }) => a)
 
-test("a pull request is the run's that last worked on its branch, when that run is this machine's and has ended; one a run still works on, on any machine, is left to it", () => {
+test("a pull request is the run's that last worked on its branch, when that run is this computer's and has ended; one a run still works on, on any computer, is left to it", () => {
   const threads = parseThreads(answer([1, 2, 3].map(n => pr(n, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } }))))
   const cards = [
     card('r1', 1),
@@ -89,7 +89,7 @@ test("a pull request is the run's whose branch it is: one the run's record never
   )
 })
 
-test("a pull request from the fork this machine pushes to is the run's whose branch it is, its red check too; another fork's of the same branch name is not", () => {
+test("a pull request from the fork this computer pushes to is the run's whose branch it is, its red check too; another fork's of the same branch name is not", () => {
   const prs = [
     pr(8, { headRefName: 'agent-footer', isCrossRepository: true, headRepository: { nameWithOwner: 'dani/r' }, comments: { nodes: [comment('rom', '/agent From a fork.', AFTER)] } }),
     pr(9, { headRefName: 'agent-footer', isCrossRepository: true, headRepository: { nameWithOwner: 'Agent/R' }, ...RED_CHECK }),
@@ -364,7 +364,7 @@ test("a call goes to the thread's run of the account it names, else starts one a
   assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE, [], { runsAs: 'suleimansh-agent' })), ['rp'])
   assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE, [], { runsAs: 'brillout-agent' })), [`new: ${url}`])
   assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE)), ['rp'], 'not known: any')
-  // Another machine's run of the account named keeps it; another account's elsewhere keeps nothing from this one.
+  // Another computer's run of the account named keeps it; another account's elsewhere keeps nothing from this one.
   const elsewhere = (login: string) => forThreadAs('re', url, login, { status: 'running', caller: { host: 'other-box', for: url, gitAccount: login, runner: { host: 'other-box', for: url } } })
   assert.deepEqual(answersFor(read(ping), [elsewhere('suleimansh-agent')], 'this-box', SINCE), [])
   assert.deepEqual(who(answersFor(read(ping), [elsewhere('brillout-agent')], 'this-box', SINCE)), [`new: ${url}`])
@@ -545,7 +545,7 @@ test("a collaborator on no team starts a run that is theirs as its guest, as the
   }
 })
 
-test("a new run is not started for a call an agent elsewhere took already, an agent account's 👀 on it since it was written; whoever wrote it, a person's 👀 (#3323), a 👀 from before an edit, or this machine's own 👀 on a call it told and that waits for a run, takes nothing; known taken, it is not asked again (#2665)", async () => {
+test("a new run is not started for a call an agent elsewhere took already, an agent account's 👀 on it since it was written; whoever wrote it, a person's 👀 (#3323), a 👀 from before an edit, or this computer's own 👀 on a call it told and that waits for a run, takes nothing; known taken, it is not asked again (#2665)", async () => {
   const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
   const words = (id: string, over: Record<string, unknown>) => ({ id, author: { login: 'brillout' }, createdAt: AFTER, lastEditedAt: null, ...over })
   assert.deepEqual(
@@ -580,7 +580,7 @@ test("a new run is not started for a call an agent elsewhere took already, an ag
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
     assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_1', 'I_2']).at(-1)])
     assert.deepEqual(ours, ['I_2'], 'its 👀 as it is told, as the account runs use')
-    // No run took it: its 👀 stays, and is this machine's own, which takes nothing.
+    // No run took it: its 👀 stays, and is this computer's own, which takes nothing.
     now += WHOLE_READ_EVERY_MS
     asked.length = 0
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
@@ -593,7 +593,7 @@ test("a new run is not started for a call an agent elsewhere took already, an ag
   }
 })
 
-test("words naming two agents, one of which has a run on the thread: that run's 👀 takes nothing from the other's new run; the other's own 👀 elsewhere does, and is not asked again, but on the machine that told the call and waits for a run, whose own it is", async () => {
+test("words naming two agents, one of which has a run on the thread: that run's 👀 takes nothing from the other's new run; the other's own 👀 elsewhere does, and is not asked again, but on the computer that told the call and waits for a run, whose own it is", async () => {
   const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
   const dir = await mkdtemp(join(tmpdir(), 'replies-two-named-'))
   try {
@@ -611,12 +611,12 @@ test("words naming two agents, one of which has a run on the thread: that run's 
     const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
     const look = (cache = 'look.json') => listReplies(dir, fakePlugins(), { gh, host: 'this-box', runs, cache: join(dir, cache), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
     assert.deepEqual(who(await look()), ['rb', `new: ${url}`], "brillout-agent's 👀 is its own run's, here or elsewhere")
-    // suleimansh-agent's 👀 now: on a machine that told the call and waits for a run, it is that machine's own, and takes nothing.
+    // suleimansh-agent's 👀 now: on a computer that told the call and waits for a run, it is that computer's own, and takes nothing.
     on = [...on, ['suleimansh-agent', '2026-10-19T11:00:35Z']]
     const started = async (cache?: string) => (await look(cache)).flatMap(one => ('for' in one ? [one.for] : []))
     now += WHOLE_READ_EVERY_MS
     assert.deepEqual(await started(), [url])
-    // On a machine that never told it, an agent elsewhere took its call: no run starts there, and it is known, never asked again.
+    // On a computer that never told it, an agent elsewhere took its call: no run starts there, and it is known, never asked again.
     assert.deepEqual(await started('elsewhere.json'), [])
     now += WHOLE_READ_EVERY_MS
     asked.length = 0
@@ -779,7 +779,7 @@ test("a thread no run was ever on, where a maintainer called the agent since the
       [issue(5, { body: '/agent add a README', createdAt: AFTER }), issue(6, { body: '/agent another', createdAt: AFTER })],
     ),
   )
-  // Issue 6 has a run still at work, on another machine: it is that run's.
+  // Issue 6 has a run still at work, on another computer: it is that run's.
   const cards = [(({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const }))(forThread('r6', 'https://github.com/o/r/issues/6', {}, 'other-box'))]
   const answers = answersFor(threads, cards, 'this-box', SINCE)
   // The run each starts owes the calls it is started for.
@@ -792,7 +792,7 @@ test("a thread no run was ever on, where a maintainer called the agent since the
   assert.deepEqual(answersFor(threads, cards, 'this-box'), [], 'no time: no new run')
 })
 
-test("a thread whose run is another machine's is left to it, a call there too; one that ended here is continued, never started again", () => {
+test("a thread whose run is another computer's is left to it, a call there too; one that ended here is continued, never started again", () => {
   const threads = parseThreads(answer([], [issue(5, { comments: { nodes: [comment('rom', '/agent go on', AFTER)] } })]))
   assert.deepEqual(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5', {}, 'other-box')], 'this-box', SINCE), [])
   assert.deepEqual(who(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5')], 'this-box', SINCE)), ['r5'])
@@ -1051,7 +1051,7 @@ test("what a maintainer says on a thread the agent opened whose session is not f
   assert.deepEqual(answersFor(closed, [took], 'this-box', SINCE).map(a => [who([a])[0], reached(a)]), [['t', ['IC_next']]])
 })
 
-test("a look finds the session that opened an issue by its log, read once, and with none found starts one, unless another machine's session is linked there", async () => {
+test("a look finds the session that opened an issue by its log, read once, and with none found starts one, unless another computer's session is linked there", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-opener-'))
   try {
     const url = 'https://github.com/o/r/issues/7'
@@ -1078,7 +1078,7 @@ test("a look finds the session that opened an issue by its log, read once, and w
     assert.deepEqual((await look('b.json', `${url}0`)).map(told => [who([told])[0], 'for' in told ? told.gitAccount : undefined]), [[`new: ${url}`, 'octo-agent']], 'no log names it')
     assert.deepEqual(await look('c.json', '', '2026-10-21T11:20:00Z'), [], 'words over a day old start none')
     comments = [elsewhere, ROM]
-    assert.deepEqual(await look('d.json', ''), [], "another machine's")
+    assert.deepEqual(await look('d.json', ''), [], "another computer's")
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -1265,7 +1265,7 @@ test("a 👀 is put as what came is told, as its run's account, never the accoun
   }
 })
 
-test("a look takes the fork this machine pushes to from origin's push address", async () => {
+test("a look takes the fork this computer pushes to from origin's push address", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-fork-'))
   try {
     const gh: GhRunner = async args =>
@@ -1277,7 +1277,7 @@ test("a look takes the fork this machine pushes to from origin's push address", 
   }
 })
 
-test("on a machine shared by a team, a new run is whoever called first's and works as their agent account, its 👀 put as that account as it is told; a writer with no account, as the project's agent", async () => {
+test("on a computer shared by a team, a new run is whoever called first's and works as their agent account, its 👀 put as that account as it is told; a writer with no account, as the project's agent", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
   try {
     const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
@@ -1473,7 +1473,7 @@ test("on the agent's own pull request, every maintainer's comment, review and li
 })
 
 test("a session with no project that worked on a copy of the project is the run of the pull request its record names as its copy's: every maintainer's word on it wakes it, as on a run's own (vikejs/vike#3827)", () => {
-  // From the fork this machine's agent pushed to by a remote of its own: no branch of the project's, a fork's.
+  // From the fork this computer's agent pushed to by a remote of its own: no branch of the project's, a fork's.
   const threads = parseThreads(
     answer([
       pr(3827, { isCrossRepository: true, headRepository: { nameWithOwner: 'brillout-agent/r' }, comments: { nodes: [comment('rom', 'Please also handle the server side.', AFTER, 'MEMBER', 'IC_1')] } }),
@@ -1840,7 +1840,7 @@ test("the words of its caller that do not call it get the 👀 of the run's acco
     await rm(dir, { recursive: true, force: true })
   }
 })
-test('a working run of another machine is left to it; one of this machine is handed only what came since its turn began, when nothing was given it yet', () => {
+test('a working run of another computer is left to it; one of this computer is handed only what came since its turn began, when nothing was given it yet', () => {
   const threads = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', 'Before.', '2026-12-06T15:00:00Z', 'OWNER', 'IC_0'), comment('rom', 'During.', '2026-12-06T15:18:00Z', 'OWNER', 'IC_1')] } })]))
   const going = (host: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
   assert.deepEqual(answersFor(threads, [going('other-box')], 'this-box'), [])
@@ -1860,7 +1860,7 @@ test('a working run of another machine is left to it; one of this machine is han
   assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
 
-test("a pull request from the fork of the account its run worked as is that run's, though this machine's clone pushes to the project itself: the run's checkout pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
+test("a pull request from the fork of the account its run worked as is that run's, though this computer's clone pushes to the project itself: the run's checkout pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-account-fork-'))
   try {
     const fromFork = (number: number, owner: string) => pr(number, { isCrossRepository: true, headRefName: 'agent-x', headRepository: { nameWithOwner: `${owner}/ticket-platform` }, comments: { nodes: [comment('suleimansh', 'Queue test comment: please answer this with the single word received.', '2026-12-06T17:24:02Z', 'OWNER', `IC_${number}`)] } })

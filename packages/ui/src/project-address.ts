@@ -4,7 +4,7 @@
 // A project's address is its folder's name: the id with its `-<hash>` off. The id itself is the
 // address only where the name cannot be one: a project before it in the registry has the same
 // folder name, or the name is a page's word. Only the address is a name: the id stays what
-// preferences, records and other machines know the project by, and it still opens the project.
+// preferences, records and other computers know the project by, and it still opens the project.
 //
 // Pure and browser-safe: the dashboard imports it, and so does the server.
 

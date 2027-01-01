@@ -131,7 +131,7 @@ export function planBody(plan: string): string {
 /**
  * The agent a claim names, when the lock's holder is one of the project's runs: a lock names an
  * agent id — the same id the run's checkout is named with — so a claim a run made resolves to the
- * run's page and its session name; any other holder (another machine's, a branch name) is shown
+ * run's page and its session name; any other holder (another computer's, a branch name) is shown
  * as written by the caller.
  */
 export function holderAgent<A extends AgentLike>(agents: readonly A[], lockedBy: string | undefined): A | undefined {

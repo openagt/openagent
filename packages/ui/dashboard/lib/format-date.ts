@@ -165,7 +165,7 @@ function timeOfDay(date: Date): string {
 }
 
 /**
- * A quota reset, as the week it sits under already places it: "Tue 8:59pm" (#960 Edit), not a
+ * A usage limit reset, as the week it sits under already places it: "Tue 8:59pm" (#960 Edit), not a
  * date — the bar above says which day of the week it is; naming the date again would be the
  * calendar repeating itself. Pair with {@link formatResetTooltip} for the exact moment.
  */
@@ -184,7 +184,7 @@ export function formatResetTooltip(at: number): string {
   return `Usage resets on ${formatResetMoment(at)} (${zone})`
 }
 
-/** A quota reset with no week around it to place it, as a chat's row says it: "Jul 28, 8:59pm". */
+/** A usage limit reset with no week around it to place it, as a chat's row says it: "Jul 28, 8:59pm". */
 export function formatResetMoment(at: number): string {
   const date = new Date(at)
   return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${timeOfDay(date)}`

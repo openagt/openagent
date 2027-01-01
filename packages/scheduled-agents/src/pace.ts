@@ -1,13 +1,13 @@
 /**
  * A scheduled command's pace (#2022): how often at most it starts. A skill gives a starting pace;
- * each person may set another for their own machine, kept in the tool's state. No node imports:
+ * each person may set another for their own computer, kept in the tool's state. No node imports:
  * the dashboard part reads the same rules.
  *
  * A pace is an interval, a number and a unit: minutes, hours, days, weeks or months. A week is 7
  * days and a month 30. The interval is the least time since the command last started, on any
- * machine. A pace in days, weeks or months may also name a time of day, like a calendar event:
+ * computer. A pace in days, weeks or months may also name a time of day, like a calendar event:
  * the command is then due from that time on, on a day at least that many days after the day it
- * last started. The time is the machine's own local time.
+ * last started. The time is the computer's own local time.
  */
 
 /** An interval's unit, as written: `m`, `h`, `d`, `w`, `mo`. */
@@ -63,7 +63,7 @@ export function sinceNow(pick: PacePick | undefined, now: Date): PacePick | unde
 }
 
 /**
- * A person's pick of a pace for one scheduled command, on their machine: `work` for "whenever
+ * A person's pick of a pace for one scheduled command, on their computer: `work` for "whenever
  * there is work", which takes the interval away and leaves the check alone to say when; else an
  * interval, with a time of day when it has one and when the pick was made, or the command last
  * switched on with it.
@@ -78,7 +78,7 @@ export interface Pace {
 }
 
 /**
- * The pace in force for a command: this machine's pick, else the skill's. A pick that cannot be
+ * The pace in force for a command: this computer's pick, else the skill's. A pick that cannot be
  * read (a state file edited by hand) is no pick. "Whenever there is work" holds only while the
  * command has a check: without one nothing would say when, so the skill's pace stands.
  */
@@ -103,7 +103,7 @@ export function paceInForce(pick: PacePick | undefined, skill: { every?: Interva
  * looks, once, since the start that follows moves the next day on. Never earlier than the first
  * such time after the pick was made, or after the command was last switched on with it: setting
  * "every day at 10:00" at 11:00, or ticking its switch at 11:00, starts nothing until tomorrow's
- * 10:00, like a calendar event. Days are the machine's own local days.
+ * 10:00, like a calendar event. Days are the computer's own local days.
  */
 export function dueFrom(pace: Pace, lastStart: Date | undefined, now: Date): Date {
   if (!pace.at) return lastStart ? new Date(lastStart.getTime() + pace.every.ms) : new Date(0)

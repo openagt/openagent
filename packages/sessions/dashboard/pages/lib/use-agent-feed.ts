@@ -114,7 +114,7 @@ export function useAgentFeed(
   const active = isAgentActive(shown)
   // A continued run's next leg writes nothing until its coding agent answers (agent-driver's `continuingTurn`):
   // an end among the lines the feed had when this page saw the list of runs say it works, its replay
-  // in, is the leg before's. Told by the lines' order, never their times: those are the daemon's
+  // in, is the leg before's. Told by the lines' order, never their times: those are OpenAgent's
   // clock, and this browser's may be another device's.
   const [workingFrom, setWorkingFrom] = useState<{ agentId: string; lines: number } | null>(null)
   if (!working && workingFrom !== null) setWorkingFrom(null)

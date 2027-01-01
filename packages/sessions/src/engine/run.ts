@@ -143,7 +143,7 @@ export interface RunCommandOptions extends RunRequest, RunDeps, OnProfile {
   pluginsWithout?: string[]
   projectSkills?: ProjectSkillsPick
   installedSkills?: InstalledSkillsPick
-  /** On a machine shared by a team, who the run is for, kept on its mark: every leg takes their logins, and the shared ones. */
+  /** On a computer shared by a team, who the run is for, kept on its mark: every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
 }
 
@@ -230,7 +230,7 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   answer?: string
   /** How far the run takes its work from here on: a level, or `null` for none; the level its record names when absent. */
   publish?: Publish | null
-  /** On a machine shared by a team, whom the run is for, in their role as it stands now; as its record has them when absent. */
+  /** On a computer shared by a team, whom the run is for, in their role as it stands now; as its record has them when absent. */
   startedFor?: TeamCaller
   /** The scheduler's row that resumes the run, kept on its mark with the time: it counts the run as its own from then on. */
   row?: string

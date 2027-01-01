@@ -46,7 +46,7 @@ vi.mock('./lib/rpc.js', () => ({
 // Settings and a project's launcher read a dozen things of their own; these tests are about the
 // shell around them, so each is a line naming itself.
 vi.mock('./components/SettingsPage.js', async () => {
-  const { DaemonDown } = await import('./lib/use-daemon-health.js')
+  const { OpenAgentDownContext } = await import('./lib/use-openagent-health.js')
   const { projectsChanged } = await import('./lib/shell-projects.js')
   type Props = { entry: string; openItem?: string | undefined; scope: string | null; onEntry: (id: string) => void; onClose: () => void }
   function StandIn({ entry, openItem, scope, onEntry, onClose }: Props) {
@@ -57,7 +57,7 @@ vi.mock('./components/SettingsPage.js', async () => {
       createElement('p', null, `the settings page on '${entry}'`),
       createElement('p', null, `its project: ${scope ?? 'every project'}`),
       createElement('p', null, `its item: ${openItem ?? 'none'}`),
-      createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
+      createElement('p', null, `its saves: ${useContext(OpenAgentDownContext) ? 'off' : 'on'}`),
       createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
       createElement('button', { onClick: onClose }, 'shut the dialog'),
       openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
@@ -851,7 +851,7 @@ describe('module cards on the Overview (#1818)', () => {
     cleanup()
     // The Overview, on a wide screen: the page scrolls, and bounces, as the browser's own; the
     // sidebar is fixed to the window, so the bounce does not carry it, and starts under the
-    // daemon's banner while that shows.
+    // OpenAgent's banner while that shows.
     window.history.replaceState(null, '', '/')
     render(<App />)
     await waitFor(() => expect(document.documentElement.dataset['pinned']).toBeUndefined())

@@ -32,21 +32,21 @@ function scheduler(saved: (projectId: string, args: string[]) => ModuleCommandRe
   return hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: STATUS } : saved(projectId, args)))
 }
 
-/** {@link STATUS} with two rows made with "New automation", both as the tool wrote them: one shared with the project, one kept on this machine. */
+/** {@link STATUS} with two rows made with "New automation", both as the tool wrote them: one shared with the project, one kept on this computer. */
 const MINE = {
   ...STATUS,
   schedule: [
     ...STATUS.schedule,
     { command: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true },
-    { command: 'tidy', every: '1d', description: 'Tidy up.', onThisMachine: true, editable: true },
+    { command: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true },
   ],
 }
 
 /** What `show` answers for the shared one. */
 const SHOWN = { name: 'answer-comments', prompt: 'Answer each new comment below.', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', file: '.claude/skills/answer-comments/SKILL.md' }
 
-/** What `show` answers for the one kept on this machine. */
-const KEPT = { name: 'tidy', prompt: 'Tidy up.', every: '1d', file: '.scheduler/automations/tidy.md', onThisMachine: true }
+/** What `show` answers for the one kept on this computer. */
+const KEPT = { name: 'tidy', prompt: 'Tidy up.', every: '1d', file: '.scheduler/automations/tidy.md', onThisComputer: true }
 
 /** A host whose `status` answers {@link MINE}, whose `show` answers the automation asked for, and whose saves are answered by `saved`. */
 function mine(saved: (projectId: string, args: string[]) => ModuleCommandResult = () => ({ ok: true, output: { ok: true } }), status: () => unknown = () => MINE) {
@@ -202,7 +202,7 @@ describe('the Automations page: its rows', () => {
     expect(await inForce('/answer-comments')).toContain('The prompt and the schedule are saved in .claude/skills/answer-comments/SKILL.md, for you to commit.')
     expect(await inForce('tidy')).toContain('Saved on this computer only, in .scheduler/automations/tidy.md.')
     const kept = row('tidy')
-    // One kept on this machine is no command to type: no slash in its title, its buttons or its switch.
+    // One kept on this computer is no command to type: no slash in its title, its buttons or its switch.
     expect(within(kept).getByText('tidy')).toBeTruthy()
     expect(within(kept).queryByText('/tidy')).toBeNull()
     expect(within(kept).getByRole('button', { name: 'Run tidy now' })).toBeTruthy()
@@ -243,7 +243,7 @@ describe('the Automations page: its rows', () => {
           { command: 'triage', outcome: 'cap reached (1 in flight: r9 on other-box)' },
           { command: 'plan-tickets', outcome: 'not due (next start from 2099-01-03 10:00, every 2d at 10:00)' },
           { command: 'check-links', outcome: 'check failed: gh: not found' },
-          { command: 'work-queue', outcome: 'switched off on this machine' },
+          { command: 'work-queue', outcome: 'switched off on this computer' },
         ],
       },
       schedule: [
@@ -324,7 +324,7 @@ describe('the Automations page: its rows', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/answer-comments')).getByText('Cannot start yet: its skill is not committed').className).toMatch(/text-warning/)
     expect(disabled(within(row('/answer-comments')).getByRole('button', { name: 'Run /answer-comments now', hidden: true }))).toBe(true)
-    // One kept on this machine has nothing to commit.
+    // One kept on this computer has nothing to commit.
     expect(disabled(within(row('tidy')).getByRole('button', { name: 'Run tidy now', hidden: true }))).toBe(false)
   })
 
@@ -685,7 +685,7 @@ describe('the Automations page: its rows', () => {
     expect(within(within(screen.getByRole('region', { name: 'gemstack' })).getByRole('listitem', { name: '/work-queue' })).queryByText(/Does not start/)).toBeNull()
   })
 
-  test('"Run now" is held where the last look held every start back, a person\'s too, while the scheduler looks; not for the quota, which a run asked for now does not wait for', async () => {
+  test('"Run now" is held where the last look held every start back, a person\'s too, while the scheduler looks; not for the usage limit, which a run asked for now does not wait for', async () => {
     const shown = async (outcome: string, over: object = {}): Promise<HTMLElement> => {
       cleanup()
       const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, ...over, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
@@ -695,7 +695,7 @@ describe('the Automations page: its rows', () => {
     }
     expect(disabled(await shown('not ready: `claude` not found'))).toBe(true)
     expect(disabled(await shown("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there"))).toBe(true)
-    expect(disabled(await shown('quota: Current week is 99% used'))).toBe(false)
+    expect(disabled(await shown('usage limit: Current week is 99% used'))).toBe(false)
     expect(disabled(await shown('not due'))).toBe(false)
     // A stopped scheduler's last look is old: what it said may be fixed since.
     expect(disabled(await shown('not ready: `claude` not found', { running: false }))).toBe(false)
@@ -720,7 +720,7 @@ describe('the Automations page: its rows', () => {
     for (const [outcome, words] of [
       ['not on HEAD: .claude/skills/post-merge-cleanup/SKILL.md is not committed', 'Cannot start yet: its skill is not committed'],
       ['not ready: Claude Code is not logged in.', 'Not ready: Claude Code is not logged in.'],
-      ['quota: Current week is 99% used', 'Waits: Current week is 99% used'],
+      ['usage limit: Current week is 99% used', 'Waits: Current week is 99% used'],
     ] as const) {
       const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
       show(host)
@@ -1396,7 +1396,7 @@ describe('the Edit panel of a row a person made', () => {
     const statusReads = call.mock.calls.filter(([, name]) => name === 'status').length
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const saved = await screen.findByText(/^A new schedule applies now\./)
-    // Its interval went into its file with its words: no pick of this machine's stands in for it.
+    // Its interval went into its file with its words: no pick of this computer's stands in for it.
     expect(saves(runCommand)).toEqual([
       ['edit', 'answer-comments', '--prompt=- Answer in one line.', '--every=30m', '--when=gh api comments', '--waits-for=when someone commented'],
       ['set', 'answer-comments', '--agents=2', '--publish=merge'],
@@ -1418,7 +1418,7 @@ describe('the Edit panel of a row a person made', () => {
     const answers: ModuleCommandResult[] = [
       { ok: true, output: { ok: true } },
       { ok: false, error: 'it cannot run as written: it needs every or when, or both' },
-      { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisMachine: true } },
+      { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } },
     ]
     const { host, runCommand, call } = mine(() => answers.shift()!)
     show(host)
@@ -1428,7 +1428,7 @@ describe('the Edit panel of a row a person made', () => {
     // The same two choices as any row, its pull request opened until a person picks.
     expect([radioNames(publish(panel)), chosen(publish(panel))]).toEqual([[PR, MERGE], PR])
     expect(within(panel).getByText('Saved on this computer only, in .scheduler/automations/tidy.md.')).toBeTruthy()
-    // It counts this machine's runs alone.
+    // It counts this computer's runs alone.
     expect(within(panel).getByText('Counted from its last start.')).toBeTruthy()
     expect(within(panel).queryByText(/any computer that shares this repository/)).toBeNull()
     expect(waitsFor(panel)).toBe('Run every')
@@ -1516,7 +1516,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('an interval changed with a time of day is two saves: the interval into the file with `edit`, then the two on this computer with `set`; a pick alone writes no file', async () => {
-    const { host, runCommand } = mine(() => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisMachine: true } }))
+    const { host, runCommand } = mine(() => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     let panel = await edit('tidy')
@@ -1536,7 +1536,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('"No limit" waits for a shell line; picked, the automation is saved with no interval; with the line taken out again nothing says when, and Save waits; "Try it" tries the line as it stands, and saves nothing', async () => {
-    const { host, runCommand } = mine((_, args) => (args[0] === 'try' ? { ok: true, output: { ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[1]' } } : { ok: true, output: { ok: true, command: args[1], file: 'f', startsFrom: 'HEAD', onThisMachine: true } }))
+    const { host, runCommand } = mine((_, args) => (args[0] === 'try' ? { ok: true, output: { ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[1]' } } : { ok: true, output: { ok: true, command: args[1], file: 'f', startsFrom: 'HEAD', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     // No shell line: nothing could say when there is something new.
@@ -1583,7 +1583,7 @@ describe('the Edit panel of a row a person made', () => {
     const since = '2026-10-03T08:00:00.000Z'
     // A number of agents picked here that is the file's own is no pick to take back either.
     let picks: unknown = { paces: { tidy: { every: '1d', at: '10:00', since } }, agents: { tidy: 1 } }
-    const kept = (): ModuleCommandResult => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisMachine: true } })
+    const kept = (): ModuleCommandResult => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } })
     const { host, runCommand } = mine(kept, () => ({ ...MINE, ...(picks as object) }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1596,7 +1596,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
-    // The file already says every day: only this machine's pick goes.
+    // The file already says every day: only this computer's pick goes.
     expect(saves(runCommand)).toEqual([['set', 'tidy', '--pace=skill']])
 
     cleanup()
@@ -1613,7 +1613,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.change(within(second).getByLabelText('Prompt'), { target: { value: 'Tidy up, twice.' } })
     fireEvent.click(within(second).getByRole('button', { name: 'Save' }))
     await gone('tidy')
-    // The interval goes into the file with the words; this machine already holds it with its time.
+    // The interval goes into the file with the words; this computer already holds it with its time.
     expect(saves(again.runCommand)).toEqual([['edit', 'tidy', '--prompt=Tidy up, twice.', '--every=2d', '--when=', '--waits-for=']])
   })
 
@@ -1631,7 +1631,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(does).queryByRole('textbox')).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'Try it' })).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'Delete' })).toBeNull()
-    // Its picks are this machine's, and follow how it was saved: it is no skill.
+    // Its picks are this computer's, and follow how it was saved: it is no skill.
     expect(checked(radio(part(panel, 'When it runs'), 'As its file says'))).toBe(true)
     expect(checked(radio(part(panel, 'How many at once'), 'As its file says'))).toBe(true)
     // No pace and no number of a skill's to follow: the words are only the publish menu's first label.
@@ -1649,7 +1649,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('an automation kept on this computer whose file the tool no longer reads as its own opens without asking for it: its picks follow "As its file says", and it has no Delete', async () => {
-    const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'watch-competitor', every: '1h', description: 'Look for new threads.', onThisMachine: true }] }
+    const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'watch-competitor', every: '1h', description: 'Look for new threads.', onThisComputer: true }] }
     const { host, runCommand, call } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1767,7 +1767,7 @@ describe('the Edit panel of a row a person made', () => {
   test('removing an automation kept on this computer says first that it cannot be brought back; a removal that is refused says why in the question, and the row stays', async () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: '.scheduler/automations/tidy.md was changed by hand since it was saved: edit or delete the file itself' },
-      { ok: true, output: { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisMachine: true } },
+      { ok: true, output: { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true } },
     ]
     const { host, runCommand } = mine(() => answers.shift()!)
     show(host)
@@ -1839,10 +1839,10 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('a pick of "No limit" left on this computer for a row whose file has only a shell line goes once the person picks a pace: it would stand in for the pace in the file', async () => {
-    const watch = { command: 'watch', when: 'gh api threads', description: 'Look for new threads.', onThisMachine: true, editable: true }
+    const watch = { command: 'watch', when: 'gh api threads', description: 'Look for new threads.', onThisComputer: true, editable: true }
     const status = { ...STATUS, paces: { watch: { work: true } }, schedule: [...STATUS.schedule, watch] }
-    const shown = { ok: true, name: 'watch', prompt: 'Look for new threads.', when: 'gh api threads', file: '.scheduler/automations/watch.md', onThisMachine: true }
-    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : args[0] === 'show' ? { ok: true, output: shown } : { ok: true, output: { ok: true, command: 'watch', file: shown.file, startsFrom: 'HEAD', onThisMachine: true } }))
+    const shown = { ok: true, name: 'watch', prompt: 'Look for new threads.', when: 'gh api threads', file: '.scheduler/automations/watch.md', onThisComputer: true }
+    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : args[0] === 'show' ? { ok: true, output: shown } : { ok: true, output: { ok: true, command: 'watch', file: shown.file, startsFrom: 'HEAD', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('watch')
@@ -1858,14 +1858,14 @@ describe('the Edit panel of a row a person made', () => {
 })
 
 describe('what a row runs on', () => {
-  /** Rows for every case: Claude Code alone, a skill that names its own model, a skill in both folders that names Codex, and one kept on this machine. */
+  /** Rows for every case: Claude Code alone, a skill that names its own model, a skill in both folders that names Codex, and one kept on this computer. */
   const RUNS = {
     ...STATUS,
     schedule: [
       { command: 'post-merge-cleanup', every: '1d', ...ON_CLAUDE },
       { command: 'update-tickets', every: '15m', model: 'haiku', modelAgent: 'claude-code', ...ON_CLAUDE },
       { command: 'say-pear', every: '1d', agent: 'codex', able: ['claude-code', 'codex'] },
-      { command: 'tidy', every: '1d', onThisMachine: true, editable: true, ...ANY_AGENT },
+      { command: 'tidy', every: '1d', onThisComputer: true, editable: true, ...ANY_AGENT },
     ],
   }
   const runs = (over: object = {}, saved: () => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) =>
@@ -2017,7 +2017,7 @@ describe('what a row runs on', () => {
     await pick(menu(panel, 'Model'), 'GPT-5.5')
     expect(showing(menu(panel, 'Model'))).toBe('GPT-5.5')
     await pick(menu(panel, 'Agent'), 'Claude Code')
-    // The model picked was Codex's: Claude Code starts from the person's own pick, and its quota can be read.
+    // The model picked was Codex's: Claude Code starts from the person's own pick, and its usage can be read.
     expect(showing(menu(panel, 'Model'))).toBe('As your Default agent profile')
     expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'Opus 5.5', 'Haiku 5.5'])
     expect(within(panel).queryByText(/does not report what a session costs/)).toBeNull()
@@ -2044,7 +2044,7 @@ describe('what a row runs on', () => {
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('tidy')
-    // Kept on this machine, it is no skill: either agent can run it. Its model was picked by an id the agent does not list.
+    // Kept on this computer, it is no skill: either agent can run it. Its model was picked by an id the agent does not list.
     expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false]])
     expect(showing(menu(panel, 'Model'))).toBe('claude-opus-9')
     await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'Opus 5.5', 'Haiku 5.5', 'claude-opus-9']))
@@ -2450,7 +2450,7 @@ describe('the "New automation" form', () => {
   })
 
   test('"Who gets it": shared with the project by default; "Only on this computer" saves with --private, and the saved panel says nothing is to commit and the row can start at once', async () => {
-    const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? { ok: true, output: { ok: true, command: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisMachine: true } } : { ok: true, output: { ok: true } }))
+    const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? { ok: true, output: { ok: true, command: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisComputer: true } } : { ok: true, output: { ok: true } }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))
     const form = screen.getByRole('group', { name: 'New automation' })
@@ -2472,7 +2472,7 @@ describe('the "New automation" form', () => {
     fireEvent.change(within(form).getByLabelText('Prompt'), { target: { value: 'Look for new threads.' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     const panel = await screen.findByText('Nothing to commit: it is kept on this computer only.')
-    // No time of day was typed: one command, and nothing for this machine to keep beside the file.
+    // No time of day was typed: one command, and nothing for this computer to keep beside the file.
     expect(saves(runCommand)).toEqual([['add', 'watch-competitor', '--prompt=Look for new threads.', '--every=1d', '--private']])
     expect(panel.closest('[role="group"]')!.textContent).toContain('Saved watch-competitor as .scheduler/automations/watch-competitor.md.')
     expect(panel.closest('[role="group"]')!.textContent).not.toContain('until')
@@ -2545,7 +2545,7 @@ describe("the rows are the project's files as they stand", () => {
       if (args[0] === 'status') return { ok: true, output: edited ? { ...MINE, schedule: MINE.schedule.map(c => (c.command === 'tidy' ? { ...c, every: '2d', description: 'Tidy up, gently.' } : c)) } : MINE }
       if (args[0] === 'show') return { ok: true, output: KEPT }
       if (args[0] === 'edit') edited = true
-      return { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisMachine: true } }
+      return { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } }
     })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2706,8 +2706,8 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('One is already running')).toBeTruthy()
     cleanup()
-    const quota = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'no run for https://github.com/o/r/issues/5: quota: Current week is 99% used' }] } })
-    show(quota.host)
+    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'no run for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
+    show(usageLimit.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('Waits: Current week is 99% used')).toBeTruthy()
     cleanup()

@@ -16,7 +16,7 @@ import { inputCalls } from './screen.js'
 import { CONSOLE, FRAME, jpegSize, readConsoleLine, readState, STATE, streamReader, type ConsoleLine } from './stream.js'
 
 const chrome = resolveChromePath()
-const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
+const needsChrome = chrome ? {} : { skip: 'no Chrome on this computer' }
 
 const PAGES: Record<string, string> = {
   '/': `<!doctype html><title>Form</title>

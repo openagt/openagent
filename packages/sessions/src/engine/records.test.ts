@@ -20,7 +20,7 @@ test('a marker is a running card that the logs skill lists like any run', async 
     assert.equal(found?.status, 'running')
     assert.equal(found?.intent, '/work-queue')
     assert.deepEqual(runnerMark(found!), mark)
-    assert.equal(found?.caller?.['host'], mark.host, 'the machine, where a reader looks for it on a live card too')
+    assert.equal(found?.caller?.['host'], mark.host, 'the computer, where a reader looks for it on a live card too')
     assert.deepEqual(await readDiary(repo, card.id), [])
   } finally {
     await removeRepo(repo)

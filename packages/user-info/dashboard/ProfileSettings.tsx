@@ -22,7 +22,7 @@ export function ProfileSettings() {
   const savedName = useSaved()
   const savedPicture = useSaved()
   if (!person) return null
-  // On a machine shared by a team: who signed in, as GitHub says, refreshed at each sign-in. Nothing to type here.
+  // On a computer shared by a team: who signed in, as GitHub says, refreshed at each sign-in. Nothing to type here.
   if (person.team)
     return (
       <SettingsSection description="Your name and picture come from your GitHub account, and update each time you sign in.">

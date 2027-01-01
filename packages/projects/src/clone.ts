@@ -25,7 +25,7 @@ import type { GitAccess } from '@openagt/git/plugin'
 export interface CloneTarget {
   /** What git is given. */
   url: string
-  /** The repository's one name on every machine: see `addressOfRemote`. */
+  /** The repository's one name on every computer: see `addressOfRemote`. */
   address: string
   /**
    * The folders it may be cloned into, in `~/projects`, the first one free taken: its name, then

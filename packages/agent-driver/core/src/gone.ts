@@ -2,7 +2,7 @@ import type { DriverEvent, DriverTurn } from './agent.js'
 
 /**
  * A turn asked to continue a conversation its coding agent no longer has: deleted after the agent
- * keeps them (Claude Code, 30 days by default), never saved, or saved on another machine. Nothing
+ * keeps them (Claude Code, 30 days by default), never saved, or saved on another computer. Nothing
  * of the turn was said: the caller decides how to go on without it.
  */
 export class ConversationGoneError extends Error {

@@ -7,12 +7,12 @@ export const STATE_DIR = '.scheduler'
 export const STATE_FILE = 'state.json'
 
 /**
- * Under the state directory: the automations a person keeps on this machine alone, one file each
+ * Under the state directory: the automations a person keeps on this computer alone, one file each
  * (`<name>.md`), written like a skill's file. Never tracked, never in a run's checkout.
  */
 export const OWN_AUTOMATIONS_DIR = `${STATE_DIR}/automations`
 
-/** The longest text an automation kept on this machine may have, in characters: it travels to its run as one command-line argument. */
+/** The longest text an automation kept on this computer may have, in characters: it travels to its run as one command-line argument. */
 export const OWN_TEXT_MAX = 32_000
 
 /** Under the state directory: the scheduler's own log. */
@@ -47,7 +47,7 @@ export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How a run of a scheduled command ends on a machine where nobody picked: its pull request opened. */
+/** How a run of a scheduled command ends on a computer where nobody picked: its pull request opened. */
 export const DEFAULT_PUBLISH = 'pr'
 
 /** Runs of one command in flight at once, where neither its skill nor a person names a number. */
@@ -67,7 +67,7 @@ export function isAgents(value: unknown): value is number {
 /** The name a check reads the time of its command's last start under (`$LAST_RUN`). */
 export const LAST_RUN_ENV = 'LAST_RUN'
 
-/** Where a check finds when its command was switched on on this machine: a check that starts runs for what is new leaves what came before. */
+/** Where a check finds when its command was switched on on this computer: a check that starts runs for what is new leaves what came before. */
 export const SWITCHED_ON_ENV = 'SWITCHED_ON'
 
 /** Whether a value is a time as the tools write one: an ISO date and time a date reads (`2026-10-09T10:00:00.000Z`). What a switched-on command's switch holds, and a run record's start. */

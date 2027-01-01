@@ -16,7 +16,7 @@ import { AgentActionBar } from './AgentActionBar.js'
 import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer } from './AgentComposer.js'
 import { QueuedBar } from './QueuedBar.js'
-import { backgroundFinished, backgroundSince, backgroundWait, quotaNow } from '../lib/session-log.js'
+import { backgroundFinished, backgroundSince, backgroundWait, usageLimitNow } from '../lib/session-log.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
 import { CallRun, Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
@@ -85,7 +85,7 @@ export function AgentView({
   onOlder?: ((before: number) => void) | undefined
   /** That batch is being read. */
   loadingOlder?: boolean
-  /** Whether the agent is still running; `null` while the daemon's list of agents has not been read, so it is not known yet. */
+  /** Whether the agent is still running; `null` while OpenAgent's list of agents has not been read, so it is not known yet. */
   live: boolean | null
   /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
   card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under' | 'backgroundSince'>>) | undefined
@@ -260,8 +260,8 @@ export function AgentView({
   const listedProject = useProjects().find(one => one.id === projectId)
   const background = useMemo(() => (feedLive ? (backgroundWait(shown) ?? []) : []), [feedLive, shown])
   const finished = useMemo(() => (feedLive ? backgroundFinished(shown) : 0), [feedLive, shown])
-  // The quota as it stands: the chat says it once, as it changes, and the panel keeps the figure.
-  const quota = useMemo(() => quotaNow(linesRead), [linesRead])
+  // The usage limit as it stands: the chat says it once, as it changes, and the panel keeps the figure.
+  const usageLimit = useMemo(() => usageLimitNow(linesRead), [linesRead])
   const subagents = useMemo(
     () =>
       callSubagents(shown)
@@ -297,7 +297,7 @@ export function AgentView({
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
       contextChoice={contextChoice}
-      quota={quota}
+      usageLimit={usageLimit}
       background={background}
       finished={finished}
       subagents={subagents}

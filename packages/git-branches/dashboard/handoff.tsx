@@ -10,7 +10,7 @@ import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type 
 // Uncommitted work comes before every other step: a push would be refused while the checkout is
 // unclean, and a merge would leave the newest work behind. The work is named, and the agent is
 // asked to commit it: it knows what it changed and writes the message, and nothing is committed on
-// its behalf. A branch with no remote reaches the project's own folder by a merge on this machine,
+// its behalf. A branch with no remote reaches the project's own folder by a merge on this computer,
 // and a copy of a repo with no remote goes back to the folder it was copied from. A branch with a
 // remote is published, by a push: what goes further, a pull request, is the git host's module's,
 // whose press comes first where it has one, this one then under its arrow. A run that changed
@@ -28,7 +28,7 @@ export type StepId = 'commit' | 'discard' | 'merge' | 'only-add' | 'push' | 'set
 /** What each step offers now, for what the branch holds; a step left out is not offered. */
 export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Record<StepId, UiOffer>> {
   if (!handoff) return {}
-  // Merged into the project's main branch on this machine: the work is in, and its branch went with it.
+  // Merged into the project's main branch on this computer: the work is in, and its branch went with it.
   if (handoff.landed) return { merge: { noteOnly: true, note: 'Merged into the main branch.' } }
   const paths = handoff.pendingFiles ?? []
   // The project's own folder: the person's changes are there too, so none is said to be the session's, and nothing is offered to discard.

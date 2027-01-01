@@ -3,7 +3,7 @@
 // session's mark and record, its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, type RunnerMark } from './engine/records.js'
 export { projectOf, withPlugin } from './engine/run.js'
-export { machineBooted, sweep } from './engine/sweep.js'
+export { computerBooted, sweep } from './engine/sweep.js'
 export { listenForPause, parkForRestart, pausable } from './engine/restart.js'
 export { readyToRun, spawnRun, spawnResume, startRun, startResume, runArgs, resumeArgs, driverFor, type SpawnedRun, type SpawnedResume } from './engine/runner.js'
 export { readRunLine } from './engine/run-line.js'

@@ -1,17 +1,17 @@
 import type { LimaVm } from './lima.js'
 import { vmPlaces } from './places.js'
-import type { Machine } from './vm.js'
+import type { Computer } from './vm.js'
 
 // For the tests: a computer whose VM is a few variables.
 
 const size = { cpus: 2, memory: 4, disk: 20 }
 
 /** A computer whose VM is a few variables: what it was asked is written down in `did`. */
-export function fakeMachine(dir: string, overrides: Partial<Machine> = {}) {
+export function fakeComputer(dir: string, overrides: Partial<Computer> = {}) {
   const did: string[] = []
   let vm: LimaVm | undefined
   let runs = false
-  const machine: Machine = {
+  const computer: Computer = {
     platform: 'linux',
     places: vmPlaces({ XDG_CONFIG_HOME: dir }),
     service: {
@@ -43,5 +43,5 @@ export function fakeMachine(dir: string, overrides: Partial<Machine> = {}) {
     room: async () => ({ cpus: 8, memory: 16, freeDisk: 200 }),
     ...overrides,
   }
-  return { machine, did }
+  return { computer, did }
 }

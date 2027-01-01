@@ -14,14 +14,14 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
 
 /**
  * One tick (#1774): sweep, read the schedule, and for each command decide in
- * the cheapest order — can the coding agent run it, is it switched on on this machine, is it due by its pace (this machine's, else its skill's), is its check
+ * the cheapest order — can the coding agent run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
  * due, is its cap reached, is its skill where a run's checkout starts, can the coding agent start at all, is there an account with room — then mark and spawn one run. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A run its check started is handed
  * what the check printed, with its prompt. A row with `each` has a line for each item its check
  * prints: a run it resumes, or a new one it starts for what the item names.
  *
  * The limit is asked only when everything else says start: a module that limits unattended work
- * may read the agent's quota, which spawns its CLI.
+ * may read the agent's usage, which spawns its CLI.
  *
  * Two processes can start the same command (the scheduler, and a person's "Run now"). Each marks
  * before it spawns, then counts again: the marker that landed second past the cap is withdrawn, and
@@ -38,7 +38,7 @@ export interface TickDeps {
   atStart: (file: string) => Promise<StartPoint & { there: boolean }>
   /** Run a check, which reads `lastRun` as `$LAST_RUN` and `switchedOn` as `$SWITCHED_ON`. */
   check: (shell: string, lastRun: string, switchedOn: string) => Promise<CheckResult>
-  /** Whether the command is switched on on this machine as of now: a person may have switched it off, or removed it, since the tick read the state. */
+  /** Whether the command is switched on on this computer as of now: a person may have switched it off, or removed it, since the tick read the state. */
   stillOn: (command: string) => Promise<boolean>
   /** When the command last started, ISO; nothing when it never did. */
   lastStart: (command: string) => Promise<string | undefined>
@@ -67,9 +67,9 @@ export interface TickDeps {
    */
   startsOn: (agent: AgentName, named: { model?: string; effort?: string }) => Promise<{ model?: string; effort?: string }>
   /**
-   * Whose a run is that the words of `login`, on the git host, started: on a machine shared by a
+   * Whose a run is that the words of `login`, on the git host, started: on a computer shared by a
    * team, the teammate they are; the guest they are when the check says they are none of this
-   * OpenAgent's people (`guest`). None for this computer's own person, whose runs are the machine's.
+   * OpenAgent's people (`guest`). None for this computer's own person, whose runs are the computer's.
    */
   callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
   /** The person a run is for, with their role on the team as it stands now, not as the run's record has it. */
@@ -120,8 +120,8 @@ export async function glance(deps: TickDeps, due: (command: ScheduledCommand) =>
 export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: false; outcome: string }
 
 /**
- * Start one run of a command now, because a person asked: whatever its switch on this machine,
- * without waiting for its pace, and whatever quota is left, as for any run a person starts. The
+ * Start one run of a command now, because a person asked: whatever its switch on this computer,
+ * without waiting for its pace, and however near the usage limit is, as for any run a person starts. The
  * rest holds as on a tick: a command with a check starts only when the check finds work, and its
  * run is handed what the check printed; the cap, where a run's checkout starts and whether the
  * coding agent can start are as on a tick. Nothing is swept: the
@@ -163,7 +163,7 @@ interface Decided {
  * Decide one command, and start its run when everything says so: one line, and the run when one
  * started, as the command's last run. A row with `each` has a line per item its check prints, and
  * resumes or starts each that can go now. `byHand` is a person asking for a run now: the switch, the
- * pace and the quota are not asked, a check asks what is new since a day ago when the command
+ * pace and the usage limit are not asked, a check asks what is new since a day ago when the command
  * never started and is switched off here, and a start that is `late` by the time it would be
  * written is given up.
  */
@@ -185,18 +185,18 @@ type Asked = { now: Date; found?: { stdout: string; lastRun: string } }
 async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: () => boolean }): Promise<Asked | Decided> {
   // A row with each is asked per item: a run it resumes is on its own coding agent.
   if (!command.each) {
-    // The coding agent the run would be on: this machine's pick, else what the command's skill is made for.
-    // An automation kept on this machine is no skill: a run is handed its text, so no folder and no commit has to hold it.
+    // The coding agent the run would be on: this computer's pick, else what the command's skill is made for.
+    // An automation kept on this computer is no skill: a run is handed its text, so no folder and no commit has to hold it.
     const agent = agentInForce(deps.state, command)
     if (!ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
   }
   const switchedOn = switchedOnAt(deps.state, command.name)
-  if (switchedOn === undefined && !byHand) return { outcome: 'switched off on this machine' }
+  if (switchedOn === undefined && !byHand) return { outcome: 'switched off on this computer' }
   // When the command is asked about: the start of a run started now. The next check's "since the
   // last start" then begins before this check ran, not the seconds later the run's process began,
   // and nothing that came in between is missed.
   const now = deps.now()
-  // The pace in force: this machine's pick, else the skill's; none for a command its check alone paces.
+  // The pace in force: this computer's pick, else the skill's; none for a command its check alone paces.
   const pace = byHand ? undefined : paceInForce(deps.state.paces?.[command.name], command)
   const last = pace || command.when !== undefined ? await deps.lastStart(command.name) : undefined
   if (pace) {
@@ -220,12 +220,12 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
 
 /**
  * Start one run of a command that is due: its cap, where a run's checkout starts, its coding agent,
- * the quota, then its marker and its process. For an item of a row with `each`, the run is handed
+ * the usage limit, then its marker and its process. For an item of a row with `each`, the run is handed
  * the item's words, works on its branch when it names one, and its marker names what it is for:
  * `resumed` are the row's runs resumed in this tick, in flight with the rest though no record says so yet.
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
-  // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
+  // The coding agent the run is on, and its model: this computer's picks, else what the command's skill is made for, else
   // the person's Default profile's for that agent, else the one the agent runs where nothing is picked. The effort is the one picked
   // here for that model, else that profile's, which goes with its model, else the model's own: an effort is a level of one model. The account is the one picked here, else that profile's, else the one with room that resets first.
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
@@ -246,7 +246,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const picked = accountInForce(deps.state, command.name, agent)
   const account = picked !== undefined && caller !== undefined && !(await accountsOf(deps, held, agent, caller)).some(a => a.name === picked) ? undefined : picked
   if (item && !ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
-  // The cap in force: this machine's number for the command, else the skill's, held against its runs in flight.
+  // The cap in force: this computer's number for the command, else the skill's, held against its runs in flight.
   const cap = capInForce(deps.state, command)
   const running = [...(await deps.inFlight(command.name)).map(describe), ...(item?.resumed ?? [])]
   if (running.length >= cap) return { outcome: capReached(running) }
@@ -260,17 +260,17 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const may = await mayStart(deps, agent, model, held, byHand, account, caller)
   if ('reason' in may) return { outcome: may.reason }
   // So may a person's switch: the check and the readings take seconds, and a command switched off or removed meanwhile starts nothing.
-  if (!byHand && !(await deps.stillOn(command.name))) return { outcome: 'switched off on this machine' }
+  if (!byHand && !(await deps.stillOn(command.name))) return { outcome: 'switched off on this computer' }
   if (byHand?.late()) return { outcome: lateOutcome() }
   const id = deps.mint()
   const prompt = commandPrompt(command)
-  // A skill's run is handed what its check found, an item's run its words; an automation kept on this machine, its text first.
+  // A skill's run is handed what its check found, an item's run its words; an automation kept on this computer, its text first.
   const said = item && found ? { ...found, stdout: item.start.text } : found
   const attached = command.text !== undefined ? ownAttached(command.text, said) : said ? checkFound(said.stdout, said.lastRun) : undefined
   // What a row with `takes` lists: the first, the task its run works, or all, what its command works on.
   const taken = command.takes !== undefined && found ? takenTasks(found.stdout, command.takes) : undefined
   const tasks = taken === undefined ? {} : command.takes === 'first' ? { task: taken[0]! } : { items: taken }
-  // The publish level in force, this machine's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
+  // The publish level in force, this computer's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
   const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
   // Whom it is for goes on its marker too: a run is recorded where its marker sits, the teammate's folder.
@@ -289,7 +289,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const after = await deps.inFlight(command.name)
   const rank = after.map(card => card.id).sort().indexOf(id)
   if (rank < 0) {
-    // The marker is no longer a running one: another process of this machine swept it, as a run that never began, before this one started it.
+    // The marker is no longer a running one: another process of this computer swept it, as a run that never began, before this one started it.
     await deps.withdrawMarker(id)
     return { outcome: 'not started: its record was closed before the session began' }
   }
@@ -317,9 +317,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
 /**
  * Each item a row's check printed, one line each: the runs it names resumed first, then a run
  * started for each new thing it names. A run goes on with the coding agent, model and publish
- * level its record names, so readiness and the quota are asked per run, for its own agent and
+ * level its record names, so readiness and the usage limit are asked per run, for its own agent and
  * model; one that cannot go now says why, and its check names it again at a later tick. Only this
- * machine's runs, and none still running. The cap counts the row's runs in flight, those resumed
+ * computer's runs, and none still running. The cap counts the row's runs in flight, those resumed
  * in this tick with them: their records say running only once their own process wrote them.
  */
 async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked, held: Readings, byHand?: { late: () => boolean }): Promise<Decided[]> {
@@ -367,7 +367,7 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
     const person = mark.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
     const may = await mayStart(deps, agent, card.model, held, byHand, undefined, person)
     if ('reason' in may) return may.reason
-    if (!byHand && !(await deps.stillOn(command.name))) return 'switched off on this machine'
+    if (!byHand && !(await deps.stillOn(command.name))) return 'switched off on this computer'
     if (byHand?.late()) return lateOutcome()
     return may
   }
@@ -392,9 +392,9 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
-  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
+  if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
   const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), now })) ?? {}
-  if ('reason' in room) return { reason: `quota: ${room.reason}` }
+  if ('reason' in room) return { reason: `usage limit: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the run is told which, the one a limit named, else the first free one, as a person's run takes it. The person's own login alone is named to no run.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
   const account = several ? (room.account ?? free[0]?.name) : undefined

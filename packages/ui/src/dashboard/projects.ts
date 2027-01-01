@@ -8,9 +8,9 @@ import type { ProjectError, ProjectNote } from '../project-state.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 /**
- * The multi-project read side (#392): projects the daemon serves come from the list the projects
+ * The multi-project read side (#392): projects OpenAgent serves come from the list the projects
  * module keeps (`PROJECTS`), and every read resolves a project id to that project's path before running the per-cwd reader
- * underneath. One daemon serves them all, running as many agents per project as their own
+ * underneath. OpenAgent serves them all, running as many agents per project as their own
  * concurrency allows (#736), each in its own checkout.
  */
 
@@ -50,7 +50,7 @@ export interface ProjectSummary {
   errors?: ProjectError[]
   /**
    * How the project stands where nothing is wrong with it, as the modules on in it note it under
-   * its name: why its data stays on this machine, say. Absent when none says anything; attached
+   * its name: why its data stays on this computer, say. Absent when none says anything; attached
    * like `errors`.
    */
   notes?: ProjectNote[]
@@ -105,7 +105,7 @@ export async function summarizeProject(record: ProjectRecord, deps: SummarizeDep
 
 /**
  * Reads the list of projects to serve the multi-project endpoints. The dashboard server
- * holds one of these; the daemon uses the default (the real list), tests pass
+ * holds one of these; OpenAgent uses the default (the real list), tests pass
  * a fake so the server is exercised without touching the person's list.
  */
 export interface ProjectsProvider {

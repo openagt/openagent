@@ -48,7 +48,7 @@ export interface Handoff {
   /** The branch is gone because the run changed nothing, not because work went. */
   unchanged?: boolean
   /**
-   * The run's work was landed: merged into the project's default branch on this machine. Its own
+   * The run's work was landed: merged into the project's default branch on this computer. Its own
    * branch went with that, and what is read here is what it held, by the last commit its record kept.
    */
   landed?: boolean

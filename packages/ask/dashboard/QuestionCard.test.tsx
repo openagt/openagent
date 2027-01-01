@@ -281,7 +281,7 @@ describe('QuestionCard', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }))
   })
 
-  test("a refused answer says why in the daemon's words, and the question stays answerable", async () => {
+  test("a refused answer says why in OpenAgent's words, and the question stays answerable", async () => {
     answers({ ok: false, error: 'this project has no resume hook' })
     render(panel())
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
@@ -445,10 +445,10 @@ describe('QuestionCard', () => {
   })
 
   test('a call the dashboard could not make says why, and the question stays answerable', async () => {
-    host.call.mockResolvedValue({ ok: false, error: 'the machine this run works on did not answer' })
+    host.call.mockResolvedValue({ ok: false, error: 'the computer this run works on did not answer' })
     render(panel())
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the machine this run works on did not answer'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the computer this run works on did not answer'))
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
   })
 

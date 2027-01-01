@@ -9,7 +9,7 @@ import type { Handoff } from '../src/handoff.js'
 export function HandoffSummary({ handoff }: { handoff: Handoff | null }) {
   if (!handoff) return null
   // A landed run's branch is gone on purpose; what it held is read by its last commit, and when
-  // this machine does not have that commit there is nothing to count: landed is said beside it.
+  // this computer does not have that commit there is nothing to count: landed is said beside it.
   if (!handoff.exists && handoff.landed) return null
   // A branch that is gone and a branch that was never pushed are different facts, and the summary
   // is only useful if it tells them apart. Gone because the run changed nothing is no changes.

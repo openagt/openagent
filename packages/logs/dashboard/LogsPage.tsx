@@ -184,7 +184,7 @@ export function LogsPage() {
                             <span className={runLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
                             // On a phone the time stands in the line, so the name has the row's width and the row keeps its two lines.
                             phone && <span title={formatDateTime(agent.promptedAt)}>{clock(agent.promptedAt)}</span>,
-                            // What its work still needs before it leaves this machine.
+                            // What its work still needs before it leaves this computer.
                             leftOf(need),
                             // The sidebar lists it under "Pinned"; here it stands in its place.
                             pins.includes(agent.id) && (

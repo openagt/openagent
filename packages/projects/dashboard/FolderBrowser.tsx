@@ -7,7 +7,7 @@ import { addFolderToSearch, browseFolder } from './calls.js'
 
 // The dashboard's own folder browser (#2818), as T3 Code's: a field that holds a path, starting at
 // the home folder, the folders there listed under it, and a press that takes the folder the field
-// names. It is where the system's folder dialog used to open, on the screen of the machine
+// names. It is where the system's folder dialog used to open, on the screen of the computer
 // OpenAgent runs on: slow, unlike the page, and out of sight of a browser on another computer.
 //
 // What is typed after the last separator filters the folders; hidden ones show once it starts with

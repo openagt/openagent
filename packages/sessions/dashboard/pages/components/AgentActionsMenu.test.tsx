@@ -323,12 +323,12 @@ describe('the live-session action: Stop', () => {
   })
 
   test('while OpenAgent is not answering, Stop is off and sends nothing', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     stopSession.mockClear()
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <AgentActionsMenu projectId="p1" agentId="run-1" events={[]} live onDeleted={vi.fn()} />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     openMenu()
     const stop = await screen.findByRole('menuitem', { name: 'Stop agent' })

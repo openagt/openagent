@@ -28,7 +28,7 @@ export interface DashboardDeps extends Pick<GithubRunDeps, 'onGithub' | 'branche
   openRequests?: (dir: string) => Promise<OpenPr[]>
   /** The open requests the runs' records name that the listing (`openRequests`) does not have yet (`runRequestsOpen`). */
   runRequests?: (dir: string, runs: readonly RunSummary[], listed: readonly OpenPr[]) => Promise<OpenPr[]>
-  /** The logins of OpenAgent's own GitHub accounts on this machine that are the person's: a request of no run waits on them only when one of these opened it. */
+  /** The logins of OpenAgent's own GitHub accounts on this computer that are the person's: a request of no run waits on them only when one of these opened it. */
   agentLogins?: () => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
@@ -211,7 +211,7 @@ export function runAccountMissing(named: string | undefined, { accounts }: Pick<
  * now), else by a branch a working run's checkout left since it started, opened by its account (`left`, by run: a
  * session sent one task after another opens a request on each task's branch, and its record names them only once it
  * ends; one that checked out a contributor's request to review it moved through the contributor's), where a press of its row goes to the run; and one of no run that one of
- * OpenAgent's own accounts on this machine that are the person's (`agents`: on a machine shared by
+ * OpenAgent's own accounts on this computer that are the person's (`agents`: on a computer shared by
  * a team, the ones they added, else every one) opened, which opens on GitHub. A request is the
  * person's to merge only where OpenAgent opened it: the project's other open requests, one they
  * opened by hand with their own login, someone else's, another person's agent's, are left out, and

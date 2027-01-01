@@ -483,7 +483,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     await say({ ...base, status: 'untracked', patch: '', repository: true }, 'This is a separate Git repository, so its files are not listed here.')
     await say({ ...base, patch: '@@ -1 +1 @@\n-a\n+b', truncated: true }, 'The diff is too long to show in full.')
     await say(null, 'No change to show.')
-    await say(new Error('daemon restarted'), 'Loading…')
+    await say(new Error('OpenAgent restarted'), 'Loading…')
   })
 
   test('a changed image is its picture before and after, side by side; a new one after only; an SVG its lines as well', async () => {

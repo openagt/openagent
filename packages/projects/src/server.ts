@@ -125,7 +125,7 @@ export const identityRights = read(async (host: RpcComputerHost, _input: object)
 /**
  * Settings › Project: change a project's name, its description, its mark's colour and picture, and the repos added
  * beside its own in every session of it (each part named changes, `null` takes it off). Only an
- * owner, on a machine shared by a team: a project is the machine's, every teammate's.
+ * owner, on a computer shared by a team: a project is the computer's, every teammate's.
  */
 export const changeIdentity = act(async (host: RpcComputerHost, { projectId, ...change }: { projectId: string } & ProjectIdentity): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (!mayChange(host)) return { ok: false, error: `Only ${anyOwner(host.caller?.owners ?? [])} changes a project's name, description, logo and repos.` }

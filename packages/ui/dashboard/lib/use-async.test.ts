@@ -94,7 +94,7 @@ describe('useLoaded', () => {
     const { result } = renderHook(() => useLoaded(load, 'initial', []))
     await settle()
 
-    load.mockRejectedValue(new Error('daemon restarted'))
+    load.mockRejectedValue(new Error('OpenAgent restarted'))
     await settle()
     expect(result.current).toBe('answer') // and no unhandled rejection: vitest fails the run on one
   })
@@ -129,7 +129,7 @@ describe('usePolled', () => {
     await settle()
     expect(result.current.failing).toBe(false)
 
-    load.mockRejectedValue(new Error('daemon restarted'))
+    load.mockRejectedValue(new Error('OpenAgent restarted'))
     await settle(5000)
     expect(result.current.value).toBe(1) // kept, not blanked
     expect(result.current.failing).toBe(true)

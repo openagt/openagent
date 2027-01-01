@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { Editor } from '@tiptap/core'
 
 // A session's box over the real composer, Tiptap editor and Context: what a message leaves in it as it
-// goes, lands or is refused, which AgentComposer.test.tsx, with its stand-in composer, cannot see. The daemon's reads
+// goes, lands or is refused, which AgentComposer.test.tsx, with its stand-in composer, cannot see. OpenAgent's reads
 // and the session's other menus are stubbed as in those two files.
 const sendMessage = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true, profileDefaults: async () => ({}) }, projectSessions: { message: sendMessage, stop: vi.fn() } }))

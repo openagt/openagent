@@ -36,7 +36,7 @@ const ORIGIN_KEPT_MS = 60_000
 const onOrigin = new Map<string, { at: number; branches: Promise<string[] | undefined> }>()
 
 /**
- * What needs the person, as this module sees it: the work its runs left on this machine,
+ * What needs the person, as this module sees it: the work its runs left on this computer,
  * uncommitted or never pushed; a project's folder behind its remote's main branch, which a press
  * brings up (`attention.fix` `update-folder`); and, for the run the launcher
  * would start, a branch picked to start from that origin no longer has, so the person is told
@@ -84,7 +84,7 @@ const LEFT_KEPT_MS = 60_000
 const left = new Map<string, Kept<AttentionItem[]>>()
 
 /**
- * The project's finished runs whose work never left this machine (`unpublished.ts`), as items
+ * The project's finished runs whose work never left this computer (`unpublished.ts`), as items
  * waiting on the person, read from this package's own checkouts and branches; with no project, the
  * sessions that have none, by what they left in their copies of repos. Every list of what waits
  * asks it every few seconds, and reading it is a git process or more per run: it is read again only
@@ -111,7 +111,7 @@ const uncommittedRead = new Map<string, Kept<number>>()
  * run went on or the checkout's own git files changed (`keptRead`). A project keeps the checkout of
  * every run that committed nothing for a week, over a hundred of them with automations at work, and
  * a `git status` in each, at every ref written anywhere in the repository, held every page for
- * seconds: each git started holds the daemon while it forks.
+ * seconds: each git started holds OpenAgent while it forks.
  */
 async function uncommittedLeft(checkout: string, runs: readonly RunSummary[], git: GitRunner): Promise<number> {
   const read = (): Promise<number> => uncommittedNow(checkout, git)
@@ -125,7 +125,7 @@ async function uncommittedLeft(checkout: string, runs: readonly RunSummary[], gi
 /** The last read made behind an answer: the next one starts after it. */
 let behind: Promise<unknown> = Promise.resolve()
 
-/** `read` once the reads asked before it are done: every checkout is due at the same time, and their gits started together would hold the daemon for seconds. */
+/** `read` once the reads asked before it are done: every checkout is due at the same time, and their gits started together would hold OpenAgent for seconds. */
 function inTurn<T>(read: () => Promise<T>): Promise<T> {
   const turn = behind.then(read)
   behind = turn.catch(() => undefined)

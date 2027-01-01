@@ -54,7 +54,7 @@ test('a stream that went silent is taken for dropped and opened again: the repla
   await wait(0)
   expect(feed()).toBe('working live')
 
-  // The daemon's "still there" keeps it open however long the run says nothing.
+  // OpenAgent's "still there" keeps it open however long the run says nothing.
   await wait(SILENT_AT_MOST_MS - 1_000)
   first.more(': still\n\n')
   await wait(SILENT_AT_MOST_MS - 1_000)

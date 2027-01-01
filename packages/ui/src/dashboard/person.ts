@@ -20,7 +20,7 @@ export interface Person {
   login?: string
   /** Whether the person set their name in OpenAgent, rather than it being the computer's. */
   own?: true
-  /** On a machine shared by a team: they are who signed in with GitHub, whose name and picture are GitHub's, as of their last sign-in. */
+  /** On a computer shared by a team: they are who signed in with GitHub, whose name and picture are GitHub's, as of their last sign-in. */
   team?: true
 }
 

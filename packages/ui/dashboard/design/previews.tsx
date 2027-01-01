@@ -53,7 +53,7 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 
 // ---------------------------------------------------------------- the jump
 
-/** The jump as ⌘K opens it, over this card's page: its read of every run has no daemon here, so it lists what waits, the projects and the pages. */
+/** The jump as ⌘K opens it, over this card's page: its read of every run has no OpenAgent here, so it lists what waits, the projects and the pages. */
 function Jump() {
   useEffect(openJump, [])
   return (

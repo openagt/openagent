@@ -7,7 +7,7 @@ import { fakePlugins } from '@openagt/plugins/testing'
 import { changeSafety, readSafety } from './safety.js'
 import { ghLogout, remove, resize, setSafeMode, setUp, start, stop, warnings, withLogouts } from './server.js'
 
-test("on a machine shared by a team, only its owners switch Safe Mode and set up, start, stop, resize or delete the VM", async () => {
+test("on a computer shared by a team, only its owners switch Safe Mode and set up, start, stop, resize or delete the VM", async () => {
   const member = { caller: { login: 'bob', owner: false, owners: ['ann', 'cy'] } } as unknown as RpcComputerHost
   const size = { cpus: 2, memory: 4, disk: 20 }
   const before = readSafety()

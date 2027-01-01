@@ -4,7 +4,7 @@ import { projectLabels } from '@openagt/plugins/browser'
 import type { ReadState, SessionsAt, WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionRow } from './sessions.js'
 
-// The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks the daemon is faked at its own calls.
+// The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks OpenAgent is faked at its own calls.
 const log = vi.hoisted(() => vi.fn((_projectId: string, _of: { agentId: string }) => Promise.resolve([])))
 const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
 const onPerson = vi.hoisted(() => vi.fn(async () => ({ name: 'Ada Lovelace' }) as { name: string; email?: string; avatar?: string }))
@@ -232,7 +232,7 @@ describe('a row', () => {
     expect(container.querySelector('.motion-safe\\:animate-pulse')).toBeNull()
   })
 
-  test('an ended run the daemon marks saving reads as saving… (#1455)', () => {
+  test('an ended run OpenAgent marks saving reads as saving… (#1455)', () => {
     const { container } = render(
       <List projectId="p1" scope="p1" agents={[agent({ status: 'done', saving: true })]} selectedAgentId={null} />,
     )
@@ -311,7 +311,7 @@ describe('the marks of a row', () => {
     expect(box.lastElementChild!.textContent).toMatch(/^\d+[a-z]$/)
   })
 
-  test('a run another computer started says whose it is; this daemon\'s own does not (#1067, #1648)', () => {
+  test('a run another computer started says whose it is; OpenAgent\'s own does not (#1067, #1648)', () => {
     const rows = [
       { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'theirs', elsewhere: 'rom-thinkpad-x280' }) },
       { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'mine' }) },
@@ -321,7 +321,7 @@ describe('the marks of a row', () => {
     expect(screen.getAllByLabelText(/^Started on /)).toHaveLength(1)
   })
 
-  test('work that never left the machine is the mark of what waits on its run, in gray, where a pull request would be: a branch for commits, a file for files left uncommitted', async () => {
+  test('work that never left the computer is the mark of what waits on its run, in gray, where a pull request would be: a branch for commits, a file for files left uncommitted', async () => {
     const agents = [agent({ id: 'waits', status: 'done', driver: 'claude-code' }), agent({ id: 'one', status: 'done' }), agent({ id: 'left', status: 'done' }), agent({ id: 'none', status: 'done' })]
     const waiting = waitingOn(
       { run: 'waits', words: 'Needs push', detail: '2 commits', mark: 'branch' },

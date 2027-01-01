@@ -6,7 +6,7 @@ import { isProfileId, profileOf, type Profile, type ProfileOptions } from './pro
 import type { TeamCaller } from '@openagt/team'
 import { contextPickOf, type AgentPicks } from './run-options.js'
 
-/** profiles': the profiles the person made, and Default once it was changed: on a machine shared by a team, each person's own. One that is no profile reads as none. */
+/** profiles': the profiles the person made, and Default once it was changed: on a computer shared by a team, each person's own. One that is no profile reads as none. */
 export const PROFILES = defineSetting<Profile[]>({
   key: 'profiles.saved',
   scope: 'person',
@@ -16,7 +16,7 @@ export const PROFILES = defineSetting<Profile[]>({
 })
 
 /**
- * The GitHub account the Default profile names, `caller`'s on a machine shared by a team: the one
+ * The GitHub account the Default profile names, `caller`'s on a computer shared by a team: the one
  * their sessions work as where nothing else is picked. It may be one this computer no longer has.
  */
 export async function defaultLogin(settings: Settings, caller?: TeamCaller): Promise<string | undefined> {

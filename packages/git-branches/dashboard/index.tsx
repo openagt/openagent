@@ -2,7 +2,7 @@
 // session's work above its message box (`chat.part` at `work`): the run's branch, while it works whether its
 // checkout holds changes and "Committing…" while the agent does what its Commit press asked, once
 // it has ended what its branch holds, and its next steps there (`chat.handoff`): Commit, Publish
-// branch, Merge on this machine, a copy's work brought back to its folder, and uncommitted work
+// branch, Merge on this computer, a copy's work brought back to its folder, and uncommitted work
 // discarded; a row per copy of a repo the session holds work in after it (there too), and each
 // copy by the repository it is a copy of in the Activity panel's Environment (`chat.part` at `environment`);
 // Remove worktree in the session's menu (`chat.menu`); under the box (`composer.control` at

@@ -9,7 +9,7 @@ import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 const { demo, flow, start, runIn } = smoke()
 
-/** The calls to one of the daemon's RPCs, each held unanswered until `answer`. */
+/** The calls to one of OpenAgent's RPCs, each held unanswered until `answer`. */
 function hold(page: Page, name: string) {
   const held: Route[] = []
   const ready = page.route(url => url.pathname === `/_rpc/${name}`, route => void held.push(route))

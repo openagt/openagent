@@ -154,7 +154,7 @@ test('the Overview\'s layouts survive a save, kept only as well-formed', async (
 
 test('sanitizePreferences reads only the current spellings', async () => {
   // A renamed key is an unknown key, and an unknown key is dropped — the same answer the sanitizer
-  // gives junk. The coding agent, its model and whether runs are named are kept as settings of their own now, and the options only the daemon's own runner
+  // gives junk. The coding agent, its model and whether runs are named are kept as settings of their own now, and the options only OpenAgent's own runner
   // read are gone: a stored file written before is rewritten by hand, not by code that would then
   // have to stay forever.
   const stored = (preferences: Record<string, unknown>) =>

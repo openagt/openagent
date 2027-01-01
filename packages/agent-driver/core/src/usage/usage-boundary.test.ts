@@ -1,7 +1,7 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boundaryFromResetsAt, parseResetsAt, QUOTA_WEEK_MS } from './quota-boundary.js'
+import { boundaryFromResetsAt, parseResetsAt, USAGE_WEEK_MS } from './usage-boundary.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -50,7 +50,7 @@ test('refuses prose it cannot place rather than guessing', () => {
 
 test('percent rises continuously with the elapsed share of the week (#960 Edit)', () => {
   const resetsAt = NOW + 5 * DAY
-  const start = resetsAt - QUOTA_WEEK_MS
+  const start = resetsAt - USAGE_WEEK_MS
   // The first instant of the week: nothing has elapsed yet, so nothing is allowed yet either —
   // no once-a-day jump hands out a whole seventh up front.
   assert.deepEqual(boundaryFromResetsAt(resetsAt, start), { startsAt: start, resetsAt, day: 1, percent: 0 })
@@ -61,7 +61,7 @@ test('percent rises continuously with the elapsed share of the week (#960 Edit)'
 
 test('day still names which day of the week now falls on, independently of percent', () => {
   const resetsAt = NOW + 5 * DAY
-  const start = resetsAt - QUOTA_WEEK_MS
+  const start = resetsAt - USAGE_WEEK_MS
   assert.equal(boundaryFromResetsAt(resetsAt, start).day, 1)
   assert.equal(boundaryFromResetsAt(resetsAt, start + DAY - 1).day, 1)
   // It steps at the second the week's own day rolls over, not at midnight.
@@ -71,7 +71,7 @@ test('day still names which day of the week now falls on, independently of perce
 
 test('the boundary reaches the full allowance exactly as the week resets, not a day early', () => {
   const resetsAt = NOW + DAY
-  const start = resetsAt - QUOTA_WEEK_MS
+  const start = resetsAt - USAGE_WEEK_MS
   // A day before the reset (day 7 of 7), only six sevenths have actually elapsed — the whole
   // week's allowance is not handed out in a lump the moment day 7 begins.
   const dayBefore = boundaryFromResetsAt(resetsAt, NOW)

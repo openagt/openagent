@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { runDaemon, DEFAULT_DAEMON_PORT, type RunDaemonOptions } from '../daemon.js'
+import { runOpenAgent, DEFAULT_OPENAGENT_PORT, type RunOpenAgentOptions } from '../openagent.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
 import { handDownDistribution } from './distribution.js'
@@ -54,7 +54,7 @@ export interface CliArgs {
   version: boolean
   /** `--update`: update OpenAgent, from GitHub main or npm's releases as it is installed (`update/update-command.ts`). */
   update?: boolean
-  /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_DAEMON_PORT}; `0` is ephemeral. */
+  /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_OPENAGENT_PORT}; `0` is ephemeral. */
   port?: number
   error?: string
 }
@@ -64,7 +64,7 @@ export interface CliArgs {
  *
  * Four options and nothing else: `--port` because it is the one thing a browser cannot be asked
  * and a dashboard cannot serve about itself; `--help` and `--version` because a command with
- * options owes the user both; `--update` because an update of a checkout is typed on a machine
+ * options owes the user both; `--update` because an update of a checkout is typed on a computer
  * whose dashboard may not run. The command runs no agent (#1774): a run is started
  * from the dashboard.
  */
@@ -160,12 +160,12 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     io.out(openagentVersion())
     return 0
   }
-  if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_DAEMON_PORT, out: io.out, err: io.err })
+  if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_OPENAGENT_PORT, out: io.out, err: io.err })
   // The dashboard runs under the launcher, which starts it again into an update.
   const own = openagentPackage()
   if (opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own) return launch({ ...launchedOf(own), script: opts.launch, argv })
   // Everything else is bare `openagent`: serve the dashboard in the foreground until Ctrl-C.
-  return runForegroundDaemonCmd(args, io, opts)
+  return runOpenAgentCommand(args, io, opts)
 }
 
 /**
@@ -173,17 +173,17 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pick<CliOptions, 'updates'>): Promise<number> {
-  const port = args.port ?? DEFAULT_DAEMON_PORT
+async function runOpenAgentCommand(args: CliArgs, io: CliIO, { updates }: Pick<CliOptions, 'updates'>): Promise<number> {
+  const port = args.port ?? DEFAULT_OPENAGENT_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
   // Started again after an update, it was typed long ago: a project removed since stays removed, and no page opens. Not handed down to what the dashboard starts.
   const again = process.env[RESTARTED_ENV] !== undefined
   delete process.env[RESTARTED_ENV]
-  let ended: Awaited<ReturnType<typeof runDaemon>>
+  let ended: Awaited<ReturnType<typeof runOpenAgent>>
   try {
     let url = ''
-    ended = await runDaemon({
+    ended = await runOpenAgent({
       port,
       ...(updates ? { updates } : {}),
       onListening: state => {

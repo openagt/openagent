@@ -92,7 +92,7 @@ test('a working run is stopped from its page', needsChrome, async () => {
   await flow('stop', async page => {
     await start(page, 'hold the release')
     // Pressed once the run is listed as working, as a person who sees it working presses it: a
-    // Stop that comes before the run's card names its process is dropped by the daemon.
+    // Stop that comes before the run's card names its process is dropped by OpenAgent.
     await runIn('hold the release', ['running'])
     const stop = page.getByRole('button', { name: 'Stop agent' })
     await stop.click()

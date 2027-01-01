@@ -26,7 +26,7 @@ async function project(): Promise<ProjectRef> {
   return { id: 'p', name: 'p', dir }
 }
 
-test("a finished run's work left on this machine is what waits on the person: its commits never pushed, as its project's runs say it", async () => {
+test("a finished run's work left on this computer is what waits on the person: its commits never pushed, as its project's runs say it", async () => {
   const p = await project()
   const origin = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-origin-')))
   try {

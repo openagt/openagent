@@ -13,12 +13,12 @@ import { assignedAtWork } from './assigned.js'
 import { withLinks } from './links.js'
 
 /**
- * The command line over the package: the same operations a daemon calls, for an agent (and a
+ * The command line over the package: the same operations OpenAgent calls, for an agent (and a
  * person) in a shell, in any clone of the repository. It answers as every OpenAgent command does
  * (`runCommandLine`); a refusal here is a rule saying no: the ticket is someone else's, there is
  * no such ticket.
  *
- * It reads and writes the project's data on this machine. One flag is a person's, never an agent's:
+ * It reads and writes the project's data on this computer. One flag is a person's, never an agent's:
  * `--force` on `release` lifts whoever's claim, the answer to a dead agent. The package's own module
  * changes the tickets through this command, and reads them through its server part.
  */

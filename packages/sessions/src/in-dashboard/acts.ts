@@ -18,7 +18,7 @@ import { isRunOptions } from './start.js'
 /** What a press came to: done, or why not, in words the page shows. */
 export type Done = { ok: true } | { ok: false; error: string }
 
-/** What is read of the call: the project the session is in, and who pressed, on a machine shared by a team. */
+/** What is read of the call: the project the session is in, and who pressed, on a computer shared by a team. */
 type ActHost = Pick<RpcHost, 'project' | 'caller'>
 
 const UNKNOWN: Done = { ok: false, error: 'unknown session' }
@@ -35,7 +35,7 @@ async function done(host: ActHost, agentId: string, act: (session: RunRef) => Pr
   }
 }
 
-/** Who pressed, as a session's log names them: nobody on a machine of one person. */
+/** Who pressed, as a session's log names them: nobody on a computer of one person. */
 function by({ caller }: ActHost) {
   return byField(caller !== undefined ? personOf(caller) : undefined)
 }
@@ -43,7 +43,7 @@ function by({ caller }: ActHost) {
 /**
  * Stop a session (the Stop button): its process asks its agent to end the turn where it is, as Esc
  * does in Claude Code; a message continues it. One still starting is stopped once its card names its
- * process. One that has nothing to stop here is answered why. Who pressed it, on a machine shared by
+ * process. One that has nothing to stop here is answered why. Who pressed it, on a computer shared by
  * a team, goes in the session's log: a signal to its process says nothing of who sent it. Each Stop
  * sent is said in the server's log too.
  */
@@ -76,7 +76,7 @@ export interface SessionMessage {
 /**
  * Say something to a session (#714, #1774). One that is working reads it at its next step, as Claude
  * Code's chat does, or, sent `later`, when its turn ends; one that has ended is resumed with it. A
- * message with no words, image or file is dropped. On a machine shared by a team, the line says who
+ * message with no words, image or file is dropped. On a computer shared by a team, the line says who
  * sent it, and the session's log who changed its "When it finishes".
  */
 export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'note' | 'steer'>, host: ActHost, message: SessionMessage): Promise<Done> {

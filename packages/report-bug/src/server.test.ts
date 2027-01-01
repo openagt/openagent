@@ -144,7 +144,7 @@ test('a report goes out as the person’s own GitHub account when OpenAgent has 
   }
 })
 
-test('on a machine shared by a team, a person posts as their own sign-in’s account among the ones they may use, else as the one their runs use; with none, as nobody', async () => {
+test('on a computer shared by a team, a person posts as their own sign-in’s account among the ones they may use, else as the one their runs use; with none, as nobody', async () => {
   const DANI: TeamCaller = { login: 'nitedani', name: 'Dani', owner: true, first: true, owners: ['nitedani'] }
   const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
   const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['nitedani'] }

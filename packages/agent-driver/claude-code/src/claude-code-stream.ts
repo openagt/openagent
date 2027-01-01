@@ -970,7 +970,7 @@ export function askedQuestion(input: unknown): Question | undefined {
 }
 
 /**
- * Pull the account's quota standing off a `rate_limit_event` line (#517):
+ * Pull the account's usage off a `rate_limit_event` line (#517):
  * `{status, resetsAt, rateLimitType}`. The agent emits one per turn, so this is
  * free telemetry — no extra call, no polling. Returns undefined when the payload
  * is missing the parts we'd gate on, so a malformed line stays silent rather

@@ -3,7 +3,7 @@ import { useState, type ReactElement, type ReactNode } from 'react'
 import { vi, type Mock } from 'vitest'
 import { PaneHeaderContext } from '../components/PaneHeader.js'
 import { SidebarProvider, useSidebar } from '../components/ui/sidebar.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
+import { OpenAgentDownContext } from '../lib/use-openagent-health.js'
 import { ModulesContext, mountedOf, type Mounted, type MountedModules } from '../lib/use-modules.js'
 import { settingsPath } from '../lib/route.js'
 export { ModulesContext, mountedOf } from '../lib/use-modules.js'
@@ -120,7 +120,7 @@ export function renderWithHost(ui: ReactElement, host: ModuleHost, modules: Moun
 
 /** Render `children` as the dashboard does while OpenAgent is not answering: `useOpenAgentDown()` is true inside. */
 export function OpenAgentDown({ children }: { children: ReactNode }) {
-  return <DaemonDown.Provider value>{children}</DaemonDown.Provider>
+  return <OpenAgentDownContext.Provider value>{children}</OpenAgentDownContext.Provider>
 }
 
 /** Render `children` as the dashboard does once the person hid the sidebar: an empty "Sidebar" navigation stands for it while it shows. */

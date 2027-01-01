@@ -40,7 +40,7 @@ export interface SessionStart {
 /** What a start came to: the id of the session it began, or why there is none. */
 export type SessionStarted = { ok: true; agentId: string } | { ok: false; error: string }
 
-/** What is read of the call that starts a session: its project, the settings, and whose it is on a machine shared by a team. */
+/** What is read of the call that starts a session: its project, the settings, and whose it is on a computer shared by a team. */
 type StartHost = Pick<RpcHost, 'project' | 'settings' | 'caller'>
 
 /**
@@ -79,7 +79,7 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
 /**
  * A start's picks as the session's options: one slice per module that acts on them (#2394), with the
  * level and the place the start decided. Who the session is for is the signed-in caller's, never a
- * page's word: on a machine shared by a team, their logins and the shared ones are the ones it takes.
+ * page's word: on a computer shared by a team, their logins and the shared ones are the ones it takes.
  */
 function startOptions(picked: RunOptions, pick: PublishPick, place: WorksIn, { caller }: Pick<RpcHost, 'caller'>): RunOptions {
   const { caller: _said, 'git-branches': branches, ...others } = picked
@@ -107,7 +107,7 @@ export function isRunOptions(value: unknown): value is RunOptions {
   )
 }
 
-/** What a session on the profile `id` starts with, Default where none is named: on a machine shared by a team, off the profiles of whoever asks. */
+/** What a session on the profile `id` starts with, Default where none is named: on a computer shared by a team, off the profiles of whoever asks. */
 export async function profileStart({ settings }: Pick<RpcComputerHost, 'settings'>, id: string | undefined): Promise<ProfileOptions> {
   return profileOptions(await settings.get(PROFILES), id)
 }
@@ -120,7 +120,7 @@ export interface StartPlace extends WorkPlace {
 
 /**
  * Where a session these picks start would work, as the start decides it (`works-in.ts`): `null` where
- * there is nothing to say of it, a session with no project, or on a machine shared by a team.
+ * there is nothing to say of it, a session with no project, or on a computer shared by a team.
  */
 export async function startPlace(sessions: Pick<LocalSessions, 'list'>, host: StartHost, { options, publish }: { options?: RunOptions; publish?: PublishPick }): Promise<StartPlace | null> {
   const project = await host.project()

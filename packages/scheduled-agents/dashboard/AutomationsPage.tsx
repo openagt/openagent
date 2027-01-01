@@ -26,7 +26,7 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // that holds a change not saved yet.
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
-// (`AutomationForm.tsx`). The rest is this machine's, read with `scheduler status`: no
+// (`AutomationForm.tsx`). The rest is this computer's, read with `scheduler status`: no
 // tracked file changes. A command is off until its switch is flipped here, but one that comes and goes
 // with its plugin: its switch only shows where the plugin's stands, and its line says which to press.
 

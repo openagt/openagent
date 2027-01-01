@@ -13,8 +13,8 @@ import { handDownDistribution } from '../test-distribution.js'
 
 const VOCABULARY = new URL('../../dashboard/module/theme.css', import.meta.url)
 
-/** A daemon serving the page sheet of a bundle whose class list is `dashboard`, with a distribution of the modules `modules` names (package → class list, own rules), which a project has. */
-async function daemon(dashboard: string[], modules: Record<string, { classes: string[]; rules?: string }>) {
+/** OpenAgent serving the page sheet of a bundle whose class list is `dashboard`, with a distribution of the modules `modules` names (package → class list, own rules), which a project has. */
+async function serve(dashboard: string[], modules: Record<string, { classes: string[]; rules?: string }>) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-page-sheet-')))
   const bundle = join(root, 'bundle')
   await mkdir(bundle)
@@ -74,7 +74,7 @@ function utilities(css: string): { name: string; text: string }[] {
 }
 
 test("a dashboard's class said for one width wins over a module's plain class, whichever came first", async () => {
-  const at = await daemon(['hidden', 'md:flex'], { '@acme/tickets': { classes: ['hidden', 'flex'] } })
+  const at = await serve(['hidden', 'md:flex'], { '@acme/tickets': { classes: ['hidden', 'flex'] } })
   try {
     const css = await (await at.sheet(['@acme/tickets'])).text()
     const order = utilities(css).map(rule => rule.name)
@@ -87,7 +87,7 @@ test("a dashboard's class said for one width wins over a module's plain class, w
 })
 
 test('a module that arrives keeps every class already on the page as it was, in the same order', async () => {
-  const at = await daemon(['hidden', 'md:flex', 'p-2', 'pt-0', 'dark:inline-flex', 'pointer-coarse:hidden'], {
+  const at = await serve(['hidden', 'md:flex', 'p-2', 'pt-0', 'dark:inline-flex', 'pointer-coarse:hidden'], {
     '@acme/tickets': { classes: ['flex', 'px-3'] },
     '@acme/logs': { classes: ['inline-flex', 'block', 'md:hidden', 'pl-7'] },
   })
@@ -106,7 +106,7 @@ test('a module that arrives keeps every class already on the page as it was, in 
 })
 
 test("a module's own rules come after the classes, and one that would change the vocabulary is refused by name", async () => {
-  const at = await daemon(['flex'], {
+  const at = await serve(['flex'], {
     '@acme/browser': { classes: ['absolute'], rules: '.agent-pointer-ring { opacity: 0; }' },
     '@acme/rogue': { classes: [], rules: '/* the brand */\n@theme { --color-primary: red; }' },
   })
@@ -122,7 +122,7 @@ test("a module's own rules come after the classes, and one that would change the
 })
 
 test('the page sheet is kept for good when every version it names is the one on disk, and asked for again otherwise', async () => {
-  const at = await daemon(['flex'], { '@acme/tickets': { classes: ['hidden'] } })
+  const at = await serve(['flex'], { '@acme/tickets': { classes: ['hidden'] } })
   try {
     const kept = await at.sheet(['@acme/tickets'])
     assert.equal(kept.status, 200)

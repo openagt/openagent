@@ -88,7 +88,7 @@ test("what the box's controls changed goes with the message, as one slice per mo
   assert.equal(lines.length, 2)
 })
 
-test('on a machine shared by a team, who pressed Stop, sent a message or changed its pick goes to the session with it; on a machine of one person nobody is named', async () => {
+test('on a computer shared by a team, who pressed Stop, sent a message or changed its pick goes to the session with it; on a computer of one person nobody is named', async () => {
   const { sessions, lines, stopped, noted } = told()
   const said = await logged(async () => {
     assert.deepEqual(await stopSession(sessions, rpcHost({ caller: CALLER }), HERE), { ok: true })

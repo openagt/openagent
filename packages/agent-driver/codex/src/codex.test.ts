@@ -269,7 +269,7 @@ test('parseCodexUsage survives a missing or malformed payload (#540)', () => {
 
 test('a Codex turn ignores noise that is not a message (#539)', async () => {
   // `null` is valid JSON, so it survives the parse and used to throw on the first field read —
-  // inside a readline handler, which takes the daemon and every live agent with it.
+  // inside a readline handler, which takes OpenAgent and every live agent with it.
   const session = await new CodexDriver({ spawn: fakeAppServer({ noise: ['WARNING: banner', '', 'null', '42', JSON.stringify({ method: 'warning' })] }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'Created hello.txt')
 })
@@ -430,11 +430,11 @@ test('CodexDriver resumes the conversation a session was started for, under the 
   assert.equal(turn.sessionId, 'thread-0')
 })
 
-test('CodexDriver cannot report a quota, so it says so by omission (#539)', () => {
-  // The seam is optional precisely for this: no readQuota means no consumption
+test('CodexDriver cannot report its usage, so it says so by omission (#539)', () => {
+  // The seam is optional precisely for this: no readAccountUsage means no consumption
   // limits for Codex, rather than a made-up number.
   const driver: Driver = new CodexDriver()
-  assert.equal(driver.readQuota, undefined)
+  assert.equal(driver.readAccountUsage, undefined)
 })
 
 test('a request the Codex app server makes of its own is answered with a refusal, and the turn goes on', async () => {

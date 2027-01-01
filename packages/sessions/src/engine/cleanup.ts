@@ -27,7 +27,7 @@ export interface Kept {
 
 export type CleanupOutcome =
   | { ok: true; removed: string[]; kept: Kept[] }
-  /** Runs whose process is alive on this machine: stop them first. */
+  /** Runs whose process is alive on this computer: stop them first. */
   | { ok: false; reason: 'running'; runs: string[] }
 
 export interface CleanupDeps {

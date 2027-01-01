@@ -8,7 +8,7 @@ import { phoneScreen } from '../test-utils.js'
 import { PagesBar } from './PhoneBar.js'
 
 // AgentHistory pulls in AddProjectPanel, which imports the projects RPC stubs; stub them so
-// nothing fetches a daemon that is not there. Import AgentHistory after the mock is in place.
+// nothing fetches an OpenAgent that is not there. Import AgentHistory after the mock is in place.
 // Resolves to an empty list: AddProjectPanel (reachable from the rail) reads projects on demand.
 const onProjects = vi.hoisted(() => vi.fn(() => Promise.resolve([])))
 const sendAddProject = vi.hoisted(() => vi.fn())

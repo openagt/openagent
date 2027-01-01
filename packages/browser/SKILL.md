@@ -5,7 +5,7 @@ description: A real browser you drive from the shell, to see or act on a web pag
 
 # The browser
 
-A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, which is on your PATH: run it as `browser`, never through `npx` (it is not on npm). It needs Chrome on the machine, or `CHROME_PATH` set to a Chrome or Chromium executable.
+A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, which is on your PATH: run it as `browser`, never through `npx` (it is not on npm). It needs Chrome on the computer, or `CHROME_PATH` set to a Chrome or Chromium executable.
 
 ```
 browser open <address>       open the address, starting the browser if none is open

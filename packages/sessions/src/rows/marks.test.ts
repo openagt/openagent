@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { markOtherHost, withPrStates } from './marks.js'
 import type { AgentMeta } from './row.js'
 
-test('a run another computer\'s daemon started is handed to the dashboard as from another computer (#1648)', () => {
+test('a run another computer\'s OpenAgent started is handed to the dashboard as from another computer (#1648)', () => {
   const run = (host?: string): AgentMeta => ({ status: 'done', id: 'r', startedAt: '', updatedAt: '', ...(host ? { host } : {}) }) as AgentMeta
   assert.equal(markOtherHost(run('rom-thinkpad-x280'), 'suleiman-mbp').otherHost, true)
   assert.equal(markOtherHost(run('suleiman-mbp'), 'suleiman-mbp').otherHost, undefined)

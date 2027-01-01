@@ -182,7 +182,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
   }
 })
 
-test('removing a project with its files while a run of this machine is alive, one still booting too: refused, and nothing goes; a module that cannot clean up keeps the records and the dashboard\'s directory', async () => {
+test('removing a project with its files while a run of this computer is alive, one still booting too: refused, and nothing goes; a module that cannot clean up keeps the records and the dashboard\'s directory', async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'openagent-remove-live-')))
   const folder = join(base, 'project')
   const cfg = join(base, 'cfg')

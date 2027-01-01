@@ -12,10 +12,10 @@ import { fileContent, readFileContent, type FileContent } from './read.js'
 // A run's files, for the agent page's Files pane, for as long as git still has them. The run's
 // checkout while it exists; once it is reclaimed, the run's branch, local or on origin; once the
 // branch is gone too, the commit its pull request merged as, or, for a run its main agent landed,
-// the last commit its record kept. A run that ended `done`, `failed` or `stopped` on this machine
+// the last commit its record kept. A run that ended `done`, `failed` or `stopped` on this computer
 // and left no checkout, no branch and no pull request changed nothing: its branch went with its
 // checkout because the remote already had everything on it, so the pane shows the project as it
-// is. Any other run is never judged so: one from another machine may simply not have its branch
+// is. Any other run is never judged so: one from another computer may simply not have its branch
 // here. Every source is read through git by ref in the project's own repository, never copied, and
 // never fetched: the pane polls, and a fetch on a poll is a network call. A run none of them is
 // left for is gone, and says so.
@@ -48,7 +48,7 @@ function asker(git: GitRunner, cwd: string): (args: string[]) => Promise<string>
   return async args => (await git(args, cwd).catch(() => '')).trim()
 }
 
-/** The commit `ref` names, when this machine has it. */
+/** The commit `ref` names, when this computer has it. */
 async function commitOf(ask: (args: string[]) => Promise<string>, ref: string): Promise<string | undefined> {
   return (await ask(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])) || undefined
 }

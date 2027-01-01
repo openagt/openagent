@@ -30,9 +30,9 @@ test('show answers an automation saved with add as its file says it now; anythin
   const repo = await testRepo()
   try {
     const host = rpcHost({ root: repo, settings: memorySettings() })
-    assert.equal((await addAutomation(repo, { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, git, { onThisMachine: true })).ok, true)
+    assert.equal((await addAutomation(repo, { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, git, { onThisComputer: true })).ok, true)
     const { version, ...shown } = await show(host, { name: 'tidy' })
-    assert.deepEqual(shown, { name: 'tidy', prompt: 'Tidy up.', every: '1d', file: '.scheduler/automations/tidy.md', onThisMachine: true })
+    assert.deepEqual(shown, { name: 'tidy', prompt: 'Tidy up.', every: '1d', file: '.scheduler/automations/tidy.md', onThisComputer: true })
     assert.equal(typeof version === 'string' && version !== '', true, 'it names a version')
     await writeSkill(repo, 'triage', 'schedule:\n  every: 6h\n')
     await assert.rejects(show(host, { name: 'triage' }), { message: '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself' })

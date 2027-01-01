@@ -105,8 +105,8 @@ describe('the one button under the box', () => {
     await waitFor(() => expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low · Dani, 14% left'))
     const entry = [...button().querySelectorAll('[data-said-entry]')].at(-1)!
     expect(entry.querySelector('.lucide-user-round')).toBeNull()
-    const ring = entry.querySelector('[data-quota-left]')!
-    expect(ring.getAttribute('data-quota-left')).toBe('14')
+    const ring = entry.querySelector('[data-usage-left]')!
+    expect(ring.getAttribute('data-usage-left')).toBe('14')
     const fill = ring.querySelectorAll('circle')[1]!
     expect(fill.getAttribute('class')).toContain('stroke-warning')
     expect(Number(fill.getAttribute('stroke-dasharray')!.split(' ')[0])).toBeCloseTo(2 * Math.PI * 5 * 0.14)

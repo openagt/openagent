@@ -17,7 +17,7 @@ const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
   withdrawMessage: vi.fn(async () => ({ ok: true }) as unknown),
   sendNow: vi.fn(async () => ({ ok: true }) as unknown),
 }))
-// The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
+// The models each agent lists, with what one of them holds: OpenAgent's read, stubbed here so the
 // context circle has a window to measure against; what is said to a session; and its log and its
 // folder. The read answers the end of the session's log by its place in it (`src/log/log-window.ts`):
 // a log the stub gives as its lines is one that starts at its first.
@@ -29,7 +29,7 @@ vi.mock('../../parts/server.js', () => ({ projectSessions: { limitStop, log: asy
   agents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
   naming: () => Promise.resolve(true),
 } }))
-// The page's parts read the preferences module, whose RPC reads must not fetch a daemon that is
+// The page's parts read the preferences module, whose RPC reads must not fetch an OpenAgent that is
 // not there.
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   usePreferences: () => ({}),
@@ -834,13 +834,13 @@ describe('a message sent while the agent works', () => {
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
   })
 
-  // The browser may be another device, its clock its own: the daemon's times say nothing of this page's.
+  // The browser may be another device, its clock its own: OpenAgent's times say nothing of this page's.
   describe.each([
     ['five minutes ahead of', 300_000],
     ['five minutes behind', -300_000],
     ['the same as', 0],
-  ])('with this browser\'s clock %s the daemon\'s', (_, skew) => {
-    const daemonNow = () => new Date(Date.now() - skew).toISOString()
+  ])('with this browser\'s clock %s OpenAgent\'s', (_, skew) => {
+    const openagentNow = () => new Date(Date.now() - skew).toISOString()
     afterEach(() => vi.restoreAllMocks())
 
     test('a continued run is live from the list of runs on, before its new leg writes a line', () => {
@@ -858,7 +858,7 @@ describe('a message sent while the agent works', () => {
       vi.spyOn(Date, 'now').mockReturnValue(now + skew)
       const { rerender } = render(view({ live: false, events: before }))
       rerender(view({ live: true, events: before }))
-      rerender(view({ live: true, events: [...before, start('more'), { kind: 'end', ok: false, stopped: true, at: daemonNow() }] as RunEvent[] }))
+      rerender(view({ live: true, events: [...before, start('more'), { kind: 'end', ok: false, stopped: true, at: openagentNow() }] as RunEvent[] }))
       expect(screen.getByTestId('composer-live').textContent).toBe('false')
       expect(screen.getByTestId('bar-live').textContent).toBe('false')
     })
@@ -1250,16 +1250,16 @@ describe('AgentView: a message sent to continue an ended run', () => {
     }
   })
 
-  // The browser may be another device, its clock its own: the daemon's times say nothing of this page's.
+  // The browser may be another device, its clock its own: OpenAgent's times say nothing of this page's.
   describe.each([
     ['five minutes ahead of', 300_000],
     ['five minutes behind', -300_000],
-  ])('with this browser\'s clock %s the daemon\'s', (_, skew) => {
-    const daemonAt = (ms: number) => new Date(Date.now() - skew + ms).toISOString()
+  ])('with this browser\'s clock %s OpenAgent\'s', (_, skew) => {
+    const openagentAt = (ms: number) => new Date(Date.now() - skew + ms).toISOString()
 
     test('goes back to the box when the run ends again without beginning on it, five seconds on', async () => {
-      const legBefore = { status: 'done', endedAt: daemonAt(-60_000) } as never
-      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: daemonAt(-60_000) }] as RunEvent[]
+      const legBefore = { status: 'done', endedAt: openagentAt(-60_000) } as never
+      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as RunEvent[]
       readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       const first = render(view({ events: endedThen, card: legBefore }))
@@ -1267,7 +1267,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
       first.unmount()
       vi.useFakeTimers()
       try {
-        render(view({ live: false, events: endedThen, card: { status: 'failed', endedAt: daemonAt(1000) } as never }))
+        render(view({ live: false, events: endedThen, card: { status: 'failed', endedAt: openagentAt(1000) } as never }))
         await act(async () => {})
         act(() => void vi.advanceTimersByTime(5_500))
         expect(givenBack).toEqual(['add a logout button'])
@@ -1277,8 +1277,8 @@ describe('AgentView: a message sent to continue an ended run', () => {
     })
 
     test('stays on screen while the record still says the leg before ended, the run not yet continued', async () => {
-      const legBefore = { status: 'done', endedAt: daemonAt(-60_000) } as never
-      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: daemonAt(-60_000) }] as RunEvent[]
+      const legBefore = { status: 'done', endedAt: openagentAt(-60_000) } as never
+      const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: openagentAt(-60_000) }] as RunEvent[]
       readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       vi.useFakeTimers()

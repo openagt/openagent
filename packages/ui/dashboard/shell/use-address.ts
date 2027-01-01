@@ -38,7 +38,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressesRead, addresses])
   // The one project every page shows (#1513), or null for all of them. A project that is not
-  // registered (removed, or a link from another machine) picks nothing.
+  // registered (removed, or a link from another computer) picks nothing.
   const scope = route.scope && projects.some(p => p.id === route.scope) ? route.scope : null
   // The address may name a project, and what it names is not read yet: until it is, the address's
   // word is no project's id, so nothing is read for it, and nothing says every project shows either.

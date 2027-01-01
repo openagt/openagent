@@ -1,9 +1,9 @@
-// Team mode (`ui`'s team/): one machine shared by a team, each person signed in with GitHub, as
+// Team mode (`ui`'s team/): one computer shared by a team, each person signed in with GitHub, as
 // themselves. A module learns who it acts for from the caller its function is handed
 // (`RpcComputerHost.caller`), and a run from the one it was started for (`RunOptions.caller`, kept
-// on its record): none on a machine of one person, where everything is that person's.
+// on its record): none on a computer of one person, where everything is that person's.
 
-/** Who a call or a run is for, on a machine shared by a team. */
+/** Who a call or a run is for, on a computer shared by a team. */
 export interface TeamCaller {
   /** Their GitHub username. */
   login: string
@@ -12,10 +12,10 @@ export interface TeamCaller {
   id?: number
   /** Their picture on GitHub, as of their last sign-in: an https address. */
   avatar?: string
-  /** Whether they are an owner: one who changes how the machine is kept, and whose its own accounts are. */
+  /** Whether they are an owner: one who changes how the computer is kept, and whose its own accounts are. */
   owner: boolean
   /**
-   * The first owner, who turned Team mode on: the machine's own preferences and picks, from before
+   * The first owner, who turned Team mode on: the computer's own preferences and picks, from before
    * Team mode, are theirs. Every other owner has their own, as a member does.
    */
   first?: true
@@ -24,7 +24,7 @@ export interface TeamCaller {
   /**
    * Not one of this OpenAgent's people: someone who can write to the project on its git host and
    * called its agent there, whose run it is. They have nothing of their own here, and their run goes
-   * on this computer's accounts and picks, as a run of the machine's own.
+   * on this computer's accounts and picks, as a run of the computer's own.
    */
   guest?: true
 }
@@ -82,7 +82,7 @@ export function inTurnFor<T>(caller: TeamCaller | undefined, items: readonly T[]
 /** Where a command a module's page runs finds who it runs for (`callerFromEnv`): JSON of a {@link TeamCaller}. */
 export const CALLER_ENV = 'OPENAGENT_CALLER'
 
-/** The caller a command was run for, from its environment; none on a machine of one person. */
+/** The caller a command was run for, from its environment; none on a computer of one person. */
 export function callerFromEnv(env: NodeJS.ProcessEnv = process.env): TeamCaller | undefined {
   const raw = env[CALLER_ENV]
   if (!raw) return undefined
@@ -134,7 +134,7 @@ export function anyOwner(owners: readonly string[]): string {
   return names.length > 0 ? `${names.join(', ')} or ${last}` : last
 }
 
-/** GitHub's own address for a person: what their runs are kept under, on a machine shared by a team. */
+/** GitHub's own address for a person: what their runs are kept under, on a computer shared by a team. */
 export function noreplyEmail(caller: Pick<TeamCaller, 'login' | 'id'>): string {
   return caller.id !== undefined ? `${caller.id}+${caller.login}@users.noreply.github.com` : `${caller.login}@users.noreply.github.com`
 }

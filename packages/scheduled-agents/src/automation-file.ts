@@ -5,7 +5,7 @@ import { RUN_SKILLS_DIR, SKILL_FILE } from './names.js'
 
 /**
  * The file of a person's own automation, written and read back. Shared with the project it is a
- * command skill's file (`.claude/skills/<name>/SKILL.md`); kept on this machine alone it is the
+ * command skill's file (`.claude/skills/<name>/SKILL.md`); kept on this computer alone it is the
  * same text in the tool's own folder (`.scheduler/automations/<name>.md`). The front matter
  * makes it a command (`disable-model-invocation`) and carries the `schedule` the person picked;
  * the text after it is the prompt.

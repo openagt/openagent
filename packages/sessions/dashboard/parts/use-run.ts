@@ -27,7 +27,7 @@ export function readSessionAhead(projectId: string, agentId: string, ended: bool
 
 /**
  * The session `agentId` of `projectId`, read whole; none while it is not read, or is not there,
- * which `state` tells apart: `fresh` once a read has answered. While the daemon tells the page of
+ * which `state` tells apart: `fresh` once a read has answered. While OpenAgent tells the page of
  * each change of the runs it is read at each, and polled only as a safety (`runs-changed.ts`).
  * `starting`: it was just started from this page.
  */

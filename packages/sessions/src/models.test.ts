@@ -135,7 +135,7 @@ test("the account a session takes first is read from its agent's list, the one i
   }
 })
 
-test("on a team, the account a caller's sessions take first is the one they picked, else their own, not the machine's first (#2523)", () => {
+test("on a team, the account a caller's sessions take first is the one they picked, else their own, not the computer's first (#2523)", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-team-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
@@ -146,7 +146,7 @@ test("on a team, the account a caller's sessions take first is the one they pick
     addAccount('Suleiman', 'codex-free', path)
     addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
     shareAccount('Rom', true, ROM, path)
-    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'the machine’s order, with nobody calling')
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'the computer’s order, with nobody calling')
     assert.equal(firstAccountOf(codex, { caller: ROM }, env)?.name, 'Rom')
     assert.equal(firstAccountOf(codex, { caller: SULEIMAN, account: 'Rom' }, env)?.name, 'Rom')
   } finally {

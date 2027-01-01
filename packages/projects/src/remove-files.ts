@@ -29,7 +29,7 @@ export async function removeProjectFiles(root: string, modules: CleanupReport, o
   const git = opts.git ?? nodeGitRunner()
   const report: CleanupReport = { removed: [...modules.removed], kept: [...modules.kept], failed: [...modules.failed] }
 
-  // The modules first: sessions refuses while a run of this machine is alive, and then nothing
+  // The modules first: sessions refuses while a run of this computer is alive, and then nothing
   // of the records or the dashboard's directory may go from under that run.
   if (modules.failed.length > 0) {
     const reason = 'a clean-up before it did not finish'

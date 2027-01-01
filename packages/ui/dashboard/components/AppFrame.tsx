@@ -8,7 +8,7 @@ import { TooltipProvider } from './ui/tooltip.js'
 // The dashboard's color theme (#725): system (default, follow the OS), light, or dark. The app is
 // client-only, so toggling the `.dark` class in an effect is fine. The page is first drawn in the
 // look it had last time (index.html puts it back, `kept-look.ts`), or the OS's for a first visit;
-// nothing here changes it until the person's preferences arrive from the daemon, so their theme is
+// nothing here changes it until the person's preferences arrive from OpenAgent, so their theme is
 // the first frame's, with no default flashed in between.
 export function AppFrame({ children }: { children: ReactNode }) {
   const preferences = usePreferences()

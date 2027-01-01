@@ -2,7 +2,7 @@ import { boundaryFromResetsAt } from '@openagt/agent-driver/browser'
 import { formatDuration } from '@openagt/ui/module'
 
 // How an account's week is going, against an even pace through it: the same share of the week's
-// quota each day, all of it gone just as the week resets (#960).
+// usage limit each day, all of it gone just as the week resets (#960).
 
 /** Percentage points either side of an even pace that still count as "on pace": a band, as spending exactly on pace still drifts a little from one reading to the next. */
 const NEAR_BAND = 5

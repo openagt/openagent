@@ -1,9 +1,9 @@
 // Run the compiled node tests of the package it is run in (its `dist-test/`), the one way every
 // package runs them: `node ../../scripts/test-node.mjs [<file>…] [--test-name-pattern=<re>] [--test-timeout=<ms>]`.
 //
-// - A throwaway config home, removed afterwards (#765). The machine-global state lives at
+// - A throwaway config home, removed afterwards (#765). The computer-global state lives at
 //   `$XDG_CONFIG_HOME`: the registry, with the developer's own projects, preferences and saved
-//   machines. A test that read or wrote the real one would see their projects as its own, and
+//   computers. A test that read or wrote the real one would see their projects as its own, and
 //   change them. Each test file has its own inside it (`test-file-home.mjs`): files run at once,
 //   and two runs of theirs with the same id shared a session's folder.
 // - None of the variables an OpenAgent run hands its agent (`OPENAGENT_*`, `AGENT_ID`). An agent
@@ -15,7 +15,7 @@
 //   settings handed over in it (`GIT_CONFIG_COUNT`, …), as a session's are, which outrank a repository's.
 // - No coding agent's own CLI: `claude` and `codex` are stand-ins first on PATH that refuse, as on
 //   CI where neither is installed. A test that forgot its own stand-in (a `spawn`, a fake driver, a
-//   quota source) would start the person's real agent, with its MCP servers and its login: one run
+//   usage source) would start the person's real agent, with its MCP servers and its login: one run
 //   of the ui tests started `claude -p /usage` 177 times, 60 at once, on a computer people share. A
 //   test that means the real one says so in the agent's environment, `OPENAGENT_TEST_REAL_AGENT=1`:
 //   the wire tests (`*-wire.test.ts`), which run only with `OPENAGENT_NETWORK_TESTS`.

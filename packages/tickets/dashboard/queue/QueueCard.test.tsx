@@ -165,10 +165,10 @@ describe('QueueCard', () => {
   test('the fan-out is capped at the entries there are, and stops at the first refusal with its reason', async () => {
     render({ p1: [LOGIN, 'Tidy the loader'], p2: [] })
     await screen.findByText('Login page')
-    host.startRun.mockResolvedValueOnce({ ok: true, agentId: 'run-1' }).mockResolvedValueOnce({ ok: false, error: 'the daemon refused' })
+    host.startRun.mockResolvedValueOnce({ ok: true, agentId: 'run-1' }).mockResolvedValueOnce({ ok: false, error: 'OpenAgent refused' })
     // Three asked for, two entries there: the button says two.
     fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('the daemon refused')
+    expect((await screen.findByRole('alert')).textContent).toBe('OpenAgent refused')
     expect(started()).toHaveLength(2)
   })
 

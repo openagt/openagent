@@ -621,7 +621,7 @@ function picks(options: RunOptions): Record<string, string> {
   const installed = options.skills?.installed
   const account = options['agent-driver']?.account
   return {
-    // On a machine shared by a team, who the run is for: the run keeps it on its record.
+    // On a computer shared by a team, who the run is for: the run keeps it on its record.
     ...callerEnv(options.caller),
     ...(account !== undefined ? { [ACCOUNT_ENV]: account } : {}),
     ...(options.github?.account !== undefined ? { [GIT_ACCOUNT_ENV]: options.github.account } : {}),

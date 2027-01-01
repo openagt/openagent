@@ -10,7 +10,7 @@ import { type AgentCliParser, type CliIo, type Loaded, type LoadedServer, conver
 /**
  * Codex's sandbox policy for the shell commands the model writes.
  * `workspace-write` is our default: the agent can edit the workspace it was
- * pointed at, but not the rest of the machine. It is the counterpart of Claude
+ * pointed at, but not the rest of the computer. It is the counterpart of Claude
  * Code's `acceptEdits`, and the reason we never pass Codex's
  * `--dangerously-bypass-approvals-and-sandbox`.
  */

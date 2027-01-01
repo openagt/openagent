@@ -44,7 +44,7 @@ export function ProjectHome({
   addContext: (path: string) => void
   removeContext: (path: string) => void
   toggleContext: (path: string) => void
-  /** What the daemon currently finds wrong with the project (#1500), off the shell's project list. */
+  /** What OpenAgent currently finds wrong with the project (#1500), off the shell's project list. */
   errors?: ProjectError[] | undefined
 }) {
   const noProject = projectId === SESSIONS_ID

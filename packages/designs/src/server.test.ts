@@ -236,7 +236,7 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     assert.deepEqual((await comments(ana, { folder })).map(each => each.text), ['Much tighter'])
     assert.equal((await remove(ana, { folder, id: 'c-none' })).ok, false)
 
-    // On a machine of one person, every comment is theirs.
+    // On a computer of one person, every comment is theirs.
     const alone = rpcHost({ root, settings: memorySettings() })
     assert.deepEqual((await comments(alone, { folder })).map(each => [each.mine, each.removable]), [[true, true]])
     assert.equal((await edit(alone, { folder, id: first, text: 'Mine now' })).ok, true)

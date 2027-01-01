@@ -7,7 +7,7 @@ import { VM_URL } from './address.js'
 import { unpushedWords } from './in-vm.js'
 import { ADDRESS_PLIST, macAddressRemoval, type Needs } from './needs.js'
 import { proposedSize, sizeAdvice, type VmSize } from './size.js'
-import { STEPS, deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type Machine, type VmState } from './vm.js'
+import { STEPS, deleteVm, resizeVm, setUpVm, startVm, stopVm, thisComputer, unable, unpushedWork, vmState, type Computer, type VmState } from './vm.js'
 
 // `openagent vm`: the VM from a terminal, with no dashboard needed. Settings › Safe does the same
 // through the same functions.
@@ -63,7 +63,7 @@ export async function removeMacAddress(io: Pick<VmIO, 'out' | 'admin'> = termina
 }
 
 /** `openagent vm`, typed with the words after it. */
-export async function runVmCommand(argv: string[], io: VmIO = terminal, machine: Machine = thisMachine()): Promise<number> {
+export async function runVmCommand(argv: string[], io: VmIO = terminal, computer: Computer = thisComputer()): Promise<number> {
   const usage = (said: string) => (io.err(usageError('openagent vm', said)), 2)
   let parsed
   try {
@@ -81,7 +81,7 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
   /** The size said, the rest as it is in `base`. */
   const size = (base: VmSize): VmSize => ({ cpus: Number(values.cpus ?? base.cpus), memory: Number(values.memory ?? base.memory), disk: Number(values.disk ?? base.disk) })
   try {
-    const state = await vmState(machine)
+    const state = await vmState(computer)
     switch (verb) {
       case undefined:
         for (const line of stateLines(state)) io.out(line)
@@ -93,12 +93,12 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
           // Started again, it would stop every agent in it.
           if (state.vm === 'on' && state.answers) return io.out('◆ The VM is already running.'), opened(io)
           io.out('◆ Starting the VM')
-          await startVm(machine)
+          await startVm(computer)
           return opened(io)
         }
         const cannot = await unable()
         if (cannot) return io.err(cannot.words), 1
-        const room = await machine.room()
+        const room = await computer.room()
         const picked = size(proposedSize(room))
         io.out(`◆ Setting up a VM for your agents: ${sizeWords(picked)}`)
         const advice = sizeAdvice(picked, room)
@@ -109,13 +109,13 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
             admin: needs => (io.out(`  \`sudo\` needs your password to ${needs.words.join(' and to ')}.`), io.admin(needs)),
             onStep: step => io.out(`◆ ${STEPS[step]}`),
           },
-          machine,
+          computer,
         )
         return opened(io)
       }
       case 'off':
         io.out('◆ Stopping the VM')
-        await stopVm(machine)
+        await stopVm(computer)
         io.out('◆ The VM is stopped, and kept: `openagent vm on` starts it again.')
         return 0
       case 'resize': {
@@ -123,19 +123,19 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
         if (!state.size) return io.err('This computer has no VM yet: `openagent vm on` sets one up.'), 1
         const picked = size(state.size)
         io.out(`◆ Resizing the VM: ${sizeWords(picked)}${state.vm === 'on' ? '. The VM restarts for this.' : ''}`)
-        await resizeVm(picked, machine)
+        await resizeVm(picked, computer)
         io.out('◆ Done')
         return 0
       }
       case 'delete': {
         if (state.vm === 'none') return io.err('This computer has no VM.'), 1
-        const unpushed = await unpushedWork(machine)
+        const unpushed = await unpushedWork(computer)
         if (unpushed === undefined) io.out("The VM may hold work that isn't pushed. To check, start it first: `openagent vm on`.")
         else if (unpushed.length === 0) io.out("All work in the VM's repos is pushed.")
         else for (const line of ["This work isn't pushed, and will be lost:", ...unpushed.map(one => `  ${unpushedWords(one)}`)]) io.out(line)
         if (!values.yes && !(await io.confirm('Delete the VM and everything in it?'))) return io.out('Nothing was deleted.'), 1
         io.out('◆ Deleting the VM')
-        await deleteVm(machine)
+        await deleteVm(computer)
         io.out('◆ The VM is deleted. Your agents run on this computer again, at http://localhost:4200')
         return 0
       }

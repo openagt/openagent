@@ -142,7 +142,7 @@ test('the folder browser lists a folder of this computer, `~` the home folder', 
   }
 })
 
-test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the machine's owner, on a machine shared by a team", async () => {
+test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the computer's owner, on a computer shared by a team", async () => {
   const settings = memorySettings()
   const record = { id: 'shop-1', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z' }
   const blog = { id: 'blog-1', path: '/work/blog', addedAt: '2026-11-27T00:00:00.000Z' }
@@ -176,7 +176,7 @@ test("Settings › Project changes a project's name, description, colour, pictur
   assert.deepEqual(await shop(), record)
   assert.deepEqual(await changeIdentity(owner, { projectId: 'gone', label: 'Gone' }), { ok: false, error: 'There is no such project on this computer.' })
 
-  // On a machine shared by a team, a member sees it and is refused a change; no owner is, the first or another.
+  // On a computer shared by a team, a member sees it and is refused a change; no owner is, the first or another.
   const teammate = computerRpcHost({ settings, caller: { login: 'rom', owner: false, owners: ['suleimansh', 'ana'] } })
   assert.deepEqual(await identityRights(teammate, {}), { mayChange: false })
   assert.deepEqual(await changeIdentity(teammate, { projectId: 'shop-1', label: 'Mine' }), { ok: false, error: "Only @suleimansh or @ana changes a project's name, description, logo and repos." })

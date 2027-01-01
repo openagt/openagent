@@ -33,6 +33,6 @@ export { filesDir, isFileName, fileNameOf, keptFilePath, hasFile, keepFile, refu
 export { configFile, writePrivate } from './private-files.js'
 // A turn on one account: which account takes it is picked by whoever starts the agent (`AccountRotation`).
 export { accountTurn } from './account-turn.js'
-export { parseResetsAt } from './usage/quota-boundary.js'
+export { parseResetsAt } from './usage/usage-boundary.js'
 // A driver with no agent behind it, for tests and the demo.
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'

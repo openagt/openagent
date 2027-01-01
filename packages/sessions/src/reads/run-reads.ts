@@ -151,7 +151,7 @@ export async function listedRuns(dir: string, project: string | undefined, wante
  * The lists being read, by the folder and the project they are of, and the runs they name. A page asks a
  * project's runs a dozen times at once (its list, each module's rows of it, what waits on the
  * person), and each of them read every checkout and every card again: the session page's batch
- * made 7,000 file calls and 2,160 process checks, on the daemon's one thread.
+ * made 7,000 file calls and 2,160 process checks, on OpenAgent's one thread.
  */
 const reading = new WeakMap<RunReadsDeps, Map<string, Promise<RunSummary[]>>>()
 

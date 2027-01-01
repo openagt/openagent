@@ -56,7 +56,7 @@ export async function readLiveDiary(checkout: string, id: string): Promise<AnyDi
 
 /**
  * Close a checkout's live record from outside its process: the `ended` line after the lines that
- * read, the card's status set. Best-effort. The diary is written whole: a machine that went down
+ * read, the card's status set. Best-effort. The diary is written whole: a computer that went down
  * hard leaves the last lines written before it as NUL bytes or a torn line, and a line appended
  * after them would never read, nor would the record copied from it say how the run ended.
  */

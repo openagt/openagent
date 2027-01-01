@@ -5,18 +5,18 @@ description: "Start and stop the project's scheduler, switch the commands it sta
 
 # Scheduler
 
-The scheduler starts agents on a schedule: the project's skills say which commands can run on one, and each machine switches them on for itself.
+The scheduler starts agents on a schedule: the project's skills say which commands can run on one, and each computer switches them on for itself.
 
 Run the `scheduler` command at the project's root, which is on your PATH: run it as `scheduler`, never through `npx` (it is not on npm). It prints one JSON document; a refusal exits 1 with why on stderr.
 
-Change it only when the person asks: every run it starts spends their quota.
+Change it only when the person asks: every run it starts counts toward their usage limits.
 
 ```
 scheduler status                  on, running, the switches, and schedule: every command
                                                           that can run on a schedule, with its pace (every), its check (when)
 scheduler start                   the scheduler on, ticking every minute in its own process
 scheduler stop                    the scheduler off; runs in flight go to their end
-scheduler switch <command> on|off whether a command runs on this machine; every one starts off, but one with withPlugin in status: it is on wherever that plugin is
+scheduler switch <command> on|off whether a command runs on this computer; every one starts off, but one with withPlugin in status: it is on wherever that plugin is
 scheduler pace <command> <N<m|h|d|w|mo>|work|skill> [HH:MM]
                                                           how often at most it starts; work: whenever its check finds work;
                                                           skill: its skill's own pace again

@@ -21,8 +21,8 @@ export interface Setting<T> {
   /** A saved value read back; none for one that is not valid, and the default applies then. */
   parse(value: unknown): T | undefined
   /**
-   * A pick each person makes for themselves (the coding agent of their next session): on a machine
-   * shared by a team, a teammate's is kept apart from the machine's, which stays its first owner's.
+   * A pick each person makes for themselves (the coding agent of their next session): on a computer
+   * shared by a team, a teammate's is kept apart from the computer's, which stays its first owner's.
    */
   readonly perPerson?: true
 }
@@ -83,13 +83,13 @@ export function settingsIn(store: Store): Settings {
 
 /**
  * The key a setting is saved under: its own, or for a pick kept per person, a teammate's on a
- * machine shared by a team, `<key>@<their GitHub username>`, beside the first owner's.
+ * computer shared by a team, `<key>@<their GitHub username>`, beside the first owner's.
  */
 function keyOf(setting: Setting<unknown>): string {
   return setting.perPerson ? personKey(setting.key, callerNow()) : setting.key
 }
 
-/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the first owner's, a guest's and the machine's `key`. */
+/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the first owner's, a guest's and the computer's `key`. */
 function personKey(key: string, caller: TeamCaller | undefined): string {
   return caller && !caller.first && !caller.guest ? `${key}@${caller.login.toLowerCase()}` : key
 }

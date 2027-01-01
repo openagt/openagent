@@ -19,7 +19,7 @@ let dir: string
 let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
-/** What a test says of a run: its summary, with what its record keeps of its branch beside it, on this machine unless it names another. */
+/** What a test says of a run: its summary, with what its record keeps of its branch beside it, on this computer unless it names another. */
 type Said = Partial<Omit<RunSummary, 'pr'>> & { pr?: { number: number }; baseCommit?: string; landed?: string }
 const run = ({ pr, baseCommit, landed, ...said }: Said): RunSummary =>
   runSummary({
@@ -48,7 +48,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
 }
 
 /** Where the run with no checkout that `host` describes has its files. */
-const resolve = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-machine')
+const resolve = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
 function commit(cwd: string, message: string, write: Record<string, string>, remove: string[] = []): string {
@@ -138,8 +138,8 @@ test('once the branch is gone, the commit its pull request merged as is read; a 
   assert.equal((await resolve(deps({ branch: 'agent-local', pr: { number: 5 } }, pr))).source, 'branch')
 })
 
-/** A run that finished on this machine. */
-const endedHere: Said = { status: 'done', computer: 'this-machine' }
+/** A run that finished on this computer. */
+const endedHere: Said = { status: 'done', computer: 'this-computer' }
 
 test('a run that finished here with no checkout, no branch and no pull request changed nothing, and the project reads as its default branch has it', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
@@ -147,7 +147,7 @@ test('a run that finished here with no checkout, no branch and no pull request c
   assert.deepEqual(await readAgentTree(root, at), { source: 'unchanged', files: git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n') })
   assert.equal((await readAgentFileContent(root, at, 'a.txt'))?.text, git(root, 'show', 'main:a.txt'), 'a file reads as the default branch has it')
   // A run that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
-  assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-machine', branch: 'agent-failed-before-work' })), at)
+  assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-computer', branch: 'agent-failed-before-work' })), at)
 })
 
 test('a landed run, its branch gone, is read at the last commit its record kept', async () => {
@@ -162,15 +162,15 @@ test('a landed run, its branch gone, is read at the last commit its record kept'
   assert.deepEqual(at, { source: 'landed', ref: tip })
   const tree = await readAgentTree(root, at)
   assert.ok(tree.source === 'landed' && tree.files.includes('part.txt'))
-  assert.deepEqual(await resolve(deps({ ...endedHere, landed: '0'.repeat(40) })), { source: 'gone' }, 'a commit this machine does not have is gone, never "changed nothing"')
+  assert.deepEqual(await resolve(deps({ ...endedHere, landed: '0'.repeat(40) })), { source: 'gone' }, 'a commit this computer does not have is gone, never "changed nothing"')
 })
 
-test('no checkout, no branch and no merge commit on this machine: gone', async () => {
-  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-machine', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a run from another machine: its branch may just not be here')
-  assert.deepEqual(await resolve(deps({ status: 'waiting', computer: 'this-machine', branch: 'agent-renamed-away' })), { source: 'gone' }, 'a waiting run: its record may not name its branch’s last name')
-  assert.deepEqual(await resolve(deps({ status: 'done' })), { source: 'gone' }, 'a run that names no machine')
+test('no checkout, no branch and no merge commit on this computer: gone', async () => {
+  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-computer', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a run from another computer: its branch may just not be here')
+  assert.deepEqual(await resolve(deps({ status: 'waiting', computer: 'this-computer', branch: 'agent-renamed-away' })), { source: 'gone' }, 'a waiting run: its record may not name its branch’s last name')
+  assert.deepEqual(await resolve(deps({ status: 'done' })), { source: 'gone' }, 'a run that names no computer')
   const unfetched = { value: [{ number: 7, url: 'u', state: 'MERGED', title: '', mergeCommit: 'f'.repeat(40) }] }
-  assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, unfetched)), { source: 'gone' }, 'a merge commit this machine has not fetched')
+  assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, unfetched)), { source: 'gone' }, 'a merge commit this computer has not fetched')
   const other = { value: [{ number: 8, url: 'u', state: 'MERGED', title: '', mergeCommit: git(root, 'rev-parse', 'HEAD') }] }
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, other)), { source: 'gone' }, 'another pull request on the branch is not this run’s')
   assert.deepEqual(await readAgentTree(root, { source: 'gone' }), { source: 'gone' })
@@ -180,8 +180,8 @@ test('a run starting here, in a project with no remote, reads the project HEAD i
   const head = git(root, 'rev-parse', 'HEAD')
   const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [] }) })
   assert.deepEqual(await resolve(unknown), { source: 'starting', ref: head }, 'the page opened before the run wrote its record')
-  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-machine' })), { source: 'starting', ref: head }, 'recorded, its checkout not made yet')
-  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-machine', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
+  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting', ref: head }, 'recorded, its checkout not made yet')
+  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-computer', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
   const tree = await readAgentTree(root, { source: 'starting', ref: head })
   assert.deepEqual(tree, { source: 'starting', files: git(root, 'ls-tree', '-r', '--name-only', head).split('\n') })
 })
@@ -198,7 +198,7 @@ test('a run starting here, in a project with a remote, reads origin’s default 
   git(project, 'checkout', '-q', '-b', 'my-feature')
   commit(project, 'unpushed', { 'secret.txt': 's\n' })
   const host: RpcHost = rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [] }) })
-  assert.deepEqual(await resolveAgentFiles(host, 'run-x', undefined, 'this-machine'), { source: 'starting', ref: shared })
+  assert.deepEqual(await resolveAgentFiles(host, 'run-x', undefined, 'this-computer'), { source: 'starting', ref: shared })
 })
 
 test('a run starting here whose record names the branch it starts from reads that branch, commits that are not pushed included; a branch that is not here is pending', async () => {
@@ -214,23 +214,23 @@ test('a run starting here whose record names the branch it starts from reads tha
   const unpushed = commit(project, 'unpushed', { 'mine.txt': 'm\n' })
   const recorded = (record: Said): RpcHost =>
   rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [run(record)] }) })
-  const from = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-machine')
-  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-machine', base: 'my-feature' })), { source: 'starting', ref: unpushed })
+  const from = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-computer')
+  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer', base: 'my-feature' })), { source: 'starting', ref: unpushed })
   assert.deepEqual((await readAgentTree(project, { source: 'starting', ref: unpushed })), { source: 'starting', files: ['a.txt', 'mine.txt'] })
-  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-machine' })), { source: 'starting', ref: shared }, 'no branch named: origin’s default branch, as before')
-  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-machine', base: 'deleted-branch' })), { source: 'pending' }, 'the run will fail on it: a later read says so')
-  assert.deepEqual(await from(recorded({ status: 'working', computer: 'other-machine', base: 'my-feature' })), { source: 'pending' }, 'starting elsewhere: that machine’s branch, not this one’s')
+  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer' })), { source: 'starting', ref: shared }, 'no branch named: origin’s default branch, as before')
+  assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer', base: 'deleted-branch' })), { source: 'pending' }, 'the run will fail on it: a later read says so')
+  assert.deepEqual(await from(recorded({ status: 'working', computer: 'other-computer', base: 'my-feature' })), { source: 'pending' }, 'starting elsewhere: that computer’s branch, not this one’s')
 })
 
 test('a checkout reclaimed since it was listed is no source: its branch is read, else pending, never an empty tree or a start', async () => {
   const gone = join(dir, 'reclaimed-checkout')
   const withGone = (record: Said): RpcHost =>
   rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run({ checkout: gone, ...record })] }) })
-  assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-machine' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
+  assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-computer' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
   commit(root, 'on main after', { 'after.txt': 'x\n' })
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD~1')
-  assert.equal((await resolve(withGone({ status: 'working', computer: 'this-machine', branch: 'agent-reclaimed' }))).source, 'branch', 'its branch, once named')
+  assert.equal((await resolve(withGone({ status: 'working', computer: 'this-computer', branch: 'agent-reclaimed' }))).source, 'branch', 'its branch, once named')
 })
 
 test('while the pull request is being looked up, the answer is pending', async () => {

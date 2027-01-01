@@ -112,7 +112,7 @@ test('run --detach on Codex: the spawned run names Codex, no model unless one is
   }
 })
 
-test("a run's driver is its coding agent's own, built with the run's id in its environment and this machine's setup parts as they are", () => {
+test("a run's driver is its coding agent's own, built with the run's id in its environment and this computer's setup parts as they are", () => {
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
   driverFor(codex, 'run-1', personal)
@@ -234,7 +234,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       const asked: string[] = []
       const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
-      assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this machine: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
+      assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this computer: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
       assert.equal((await findRun(repo, first.id))?.caller?.['gitAccount'], 'octo-one')
       assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer', 'the profile stays on the record')
@@ -252,7 +252,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
   }
 })
 
-test("on a machine shared by a team, a continued session has its person's role as the team list has it now: its steps, its accounts, its commands and its record", async () => {
+test("on a computer shared by a team, a continued session has its person's role as the team list has it now: its steps, its accounts, its commands and its record", async () => {
   const repo = await testRepo()
   const home = await mkdtemp(join(tmpdir(), 'runner-team-'))
   const before = { home: process.env.XDG_CONFIG_HOME, caller: process.env[CALLER_ENV] }
@@ -366,7 +366,7 @@ test('a spawned run is told its tool, and its model only when it has one', () =>
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', branch: 'dark-mode', for: 'https://github.com/o/r/pull/6' }), ['run', '/reply', '--id', 'r1', '--branch', 'dark-mode', '--for', 'https://github.com/o/r/pull/6'])
 })
 
-test("ready to run: what the run's coding agent says, asked with this machine's setup parts and whether an account was added to its own list", async () => {
+test("ready to run: what the run's coding agent says, asked with this computer's setup parts and whether an account was added to its own list", async () => {
   const repo = await testRepo()
   const config = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
@@ -381,11 +381,11 @@ test("ready to run: what the run's coding agent says, asked with this machine's 
     await readyToRun(plugins, repo, 'codex')
     assert.deepEqual(claude.asked.map(asked => asked.addedAccount), [false, true])
     assert.deepEqual(codex.asked.map(asked => asked.addedAccount), [false], "each agent's own list: a Claude account is none of Codex's")
-    assert.deepEqual(claude.asked[0]?.personal, { memory: true, connectors: true, skills: true }, "no config on this machine: the person's own setup")
+    assert.deepEqual(claude.asked[0]?.personal, { memory: true, connectors: true, skills: true }, "no config on this computer: the person's own setup")
     await mkdir(join(repo, '.agent-runner'), { recursive: true })
     await writeFile(join(repo, '.agent-runner', 'config.yml'), 'personal:\n  skills: off\n')
     await readyToRun(plugins, repo, 'codex')
-    assert.equal(codex.asked[1]?.personal.skills, false, "this machine's config turns a part off")
+    assert.equal(codex.asked[1]?.personal.skills, false, "this computer's config turns a part off")
   } finally {
     if (config === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = config

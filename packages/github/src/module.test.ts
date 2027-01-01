@@ -267,7 +267,7 @@ test("a run called on a contributor's pull request from a fork, which pushed its
       return { pr: github?.pr, asked }
     }
     assert.deepEqual(await read(pushed), { pr: PR_3893, asked: [3893] })
-    assert.equal((await read('0'.repeat(40))).pr, undefined, 'nor once its head is a commit this machine does not have')
+    assert.equal((await read('0'.repeat(40))).pr, undefined, 'nor once its head is a commit this computer does not have')
     assert.equal((await read(theirs)).pr, undefined, 'the commit made on top, never pushed, still waits on the person')
     git('branch', '-q', 'agent-never-moved', start)
     assert.equal((await read(pushed, { branch: 'agent-never-moved' })).pr, undefined, 'a branch with no commit past where it was made holds none of the run\'s work')
@@ -337,7 +337,7 @@ test("a copy the agent brought into its session while it went on (Auto's `add`) 
   }
 })
 
-test('on a machine shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are the account’s, not its person’s', async () => {
+test('on a computer shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are the account’s, not its person’s', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-step-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -360,7 +360,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
   }
 })
 
-test("on a machine shared by a team, a run started for a call on GitHub works as the account the call named, another teammate's too (Rom's `@suleimansh-agent`); a pick in the dashboard stays its person's; a guest's goes on as the machine's", async () => {
+test("on a computer shared by a team, a run started for a call on GitHub works as the account the call named, another teammate's too (Rom's `@suleimansh-agent`); a pick in the dashboard stays its person's; a guest's goes on as the computer's", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-called-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -379,7 +379,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
     await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'suleimansh-agent' } }), /@suleimansh-agent is not your GitHub account on this computer/)
     // An account the call named that this computer no longer has: refused, not another one worked as.
     await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'gone-agent', calledOn } }), /a mention of @gone-agent on GitHub, but this computer no longer has that account/)
-    // A guest's run that named none: the project's agent, the account runs use, as a run of the machine's.
+    // A guest's run that named none: the project's agent, the account runs use, as a run of the computer's.
     const guest = { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true as const }
     assert.equal((await workAs({ project: SHOP, caller: guest, options: { calledOn: 'https://github.com/o/r/issues/7' } }))?.login, 'suleimansh-agent')
   } finally {

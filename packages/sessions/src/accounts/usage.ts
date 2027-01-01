@@ -63,7 +63,7 @@ export async function readAccountUsage(plugins: PackagePlugins, agent: string, a
 }
 
 /**
- * How full each account of each list is, in the order runs try them: on a machine shared by a team,
+ * How full each account of each list is, in the order runs try them: on a computer shared by a team,
  * the caller's and the shared ones. `recheck`: the person asked to check the limits again, so an
  * account a limit keeps out is read anew, no reading kept from before answering for it.
  */
@@ -88,7 +88,7 @@ const lastReadings = new Map<string, { at: number; usage?: Record<string, Accoun
  * taken behind the answer once it is {@link USAGE_FRESH_MS} old, which the next ask gets. A reading
  * runs each agent's CLI (Claude Code's `/usage` takes seconds), which held the page's call that
  * long. With no reading yet since OpenAgent started, the answer is what each account's last run
- * saw, said with when it was. `key` is the caller's: on a machine shared by a team, each person's.
+ * saw, said with when it was. `key` is the caller's: on a computer shared by a team, each person's.
  */
 export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageAnswer> {
   const last = lastReadings.get(key)

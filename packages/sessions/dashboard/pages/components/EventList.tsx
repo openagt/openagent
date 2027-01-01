@@ -32,7 +32,7 @@ import {
   isFailure,
   messageText,
   quietEnds,
-  quotaChanges,
+  usageLimitChanges,
   railRows,
   replyBeforeEnd,
   replyFooters,
@@ -294,7 +294,7 @@ export function EventList({
   projectId?: string | undefined
   /** The log's own agent, which an open question's card answers. */
   agentId?: string | undefined
-  /** Whom the session is for, by GitHub username, on a machine shared by a team: a message someone else sent says who.
+  /** Whom the session is for, by GitHub username, on a computer shared by a team: a message someone else sent says who.
    *  `null` while the page does not know it yet: no message and no Stop says who until it does, so the
    *  person's own messages are not named for a moment, then moved up. */
   person?: string | null | undefined
@@ -362,8 +362,8 @@ export function EventList({
   // Every event that is a row, and every quiet end, in their turns: `rows` is what of them is drawn.
   // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
   const switches = useMemo(() => limitSwitches(events), [events])
-  const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
-  const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
+  const usageLimitRows = useMemo(() => usageLimitChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
+  const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !usageLimitRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
   const contexts = useMemo(() => messageContexts(events, before), [events, before])
   // Every event and the message just sent: what the turn going on is read off.
   const withSending = sendingRow === undefined ? events : [...events, sendingRow]

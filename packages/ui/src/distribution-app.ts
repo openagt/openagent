@@ -30,7 +30,7 @@ let loaded: { file: string | undefined; app: Promise<App> } | undefined
 
 /**
  * The app of the distribution handed down to this process, loaded once for each distribution
- * file: the daemon's, and its calls' (what needs the person, a module's function).
+ * file: OpenAgent's, and its calls' (what needs the person, a module's function).
  */
 export function distributionApp(env: NodeJS.ProcessEnv = process.env): Promise<App> {
   const file = env[DISTRIBUTION_ENV]

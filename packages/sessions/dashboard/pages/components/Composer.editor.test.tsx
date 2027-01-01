@@ -4,7 +4,7 @@ import { createRef } from 'react'
 import type { Editor } from '@tiptap/core'
 
 // The composer over the real Tiptap editor: what its handle does to what is in the box, which
-// Composer.test.tsx, with its stand-in editor, cannot see. The daemon's reads are stubbed as there.
+// Composer.test.tsx, with its stand-in editor, cannot see. OpenAgent's reads are stubbed as there.
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   usePreferences: () => ({}),
   usePreferencesLoaded: () => true,

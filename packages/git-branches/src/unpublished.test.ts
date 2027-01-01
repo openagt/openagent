@@ -5,11 +5,11 @@ import type { RunSummary } from '@openagt/sessions'
 import type { BranchAhead } from './branch-ahead.js'
 import { unpublishedItems, unpublishedRuns, withCopies, type AheadOf, type CopyWork } from './unpublished.js'
 
-// #860: a finished run whose work never left this machine, as what waits on the person says it.
+// #860: a finished run whose work never left this computer, as what waits on the person says it.
 
 const run = (over: Partial<RunSummary> = {}): RunSummary => ({ id: 'r1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-add-cart', ...over })
 
-/** A run's branch with work on it that never left the machine, as the read counts it. */
+/** A run's branch with work on it that never left the computer, as the read counts it. */
 const ahead = (over: Partial<BranchAhead> = {}): BranchAhead => ({ branch: 'agent-add-cart', exists: true, agent: true, ahead: 1, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0, ...over })
 
 /** A read answering from `state`, one answer per branch asked, recording what it was asked. */

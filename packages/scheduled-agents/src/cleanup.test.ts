@@ -78,7 +78,7 @@ test('a file of the person\'s own in the directory stays with it; the tool\'s tw
   }
 })
 
-test('the automations a person keeps on this machine stay, with the directory and its rule: they are the person\'s own writing and exist nowhere else, and the answer says so', async () => {
+test('the automations a person keeps on this computer stay, with the directory and its rule: they are the person\'s own writing and exist nowhere else, and the answer says so', async () => {
   const repo = await testRepo()
   try {
     await ran(repo)

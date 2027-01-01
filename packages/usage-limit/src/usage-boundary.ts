@@ -1,13 +1,13 @@
-import { boundaryFromResetsAt, type DriverQuotaWindow, type QuotaBoundary } from '@openagt/agent-driver/browser'
+import { boundaryFromResetsAt, type DriverAccountUsageWindow, type UsageBoundary } from '@openagt/agent-driver/browser'
 import { daysOf, paceName } from './line.js'
 
 /**
  * The stand-down: unattended work stops once a window in force passes the boundary plus the line. The boundary, how
- * much of the account's week may have been spent by now, is agent-driver's (its `usage/quota-boundary.ts`, #879/#960).
+ * much of the account's week may have been spent by now, is agent-driver's (its `usage/usage-boundary.ts`, #879/#960).
  * Work a person asks for cannot be starved so by work nobody asked for.
  */
 
-/** One quota window measured against the boundary. */
+/** One usage window measured against the boundary. */
 export interface BoundaryWindow {
   /** The window's own label, as the agent phrased it. */
   label: string
@@ -23,7 +23,7 @@ export interface BoundaryWindow {
  * The boundary is the policy; this is the policy plus whatever the user asked for with the
  * slider.
  */
-export interface QuotaLimit {
+export interface UsageLimit {
   /** Where the limit sits, 0-100. */
   percent: number
   /** How far it is from the boundary, in percentage points. `0` is the default policy. */
@@ -31,10 +31,10 @@ export interface QuotaLimit {
 }
 
 /** Where the account stands against its boundary. */
-export interface QuotaBoundaryStatus {
-  boundary: QuotaBoundary
+export interface UsageBoundaryStatus {
+  boundary: UsageBoundary
   /** The line in force, which is the boundary unless the user moved it (#960). */
-  limit: QuotaLimit
+  limit: UsageLimit
   /** The windows in force: the account's week, plus the selected model's own week when we can tell which it is. */
   windows: BoundaryWindow[]
   /** The window that has reached the limit, or `null` while there is room. */
@@ -59,8 +59,8 @@ function windowModel(label: string): string | undefined {
  * placed. That is "we do not know", and each caller decides what to do with it:
  * the per-agent guard carries on, unattended work stands down.
  */
-export function quotaBoundaryStatus(input: {
-  windows: DriverQuotaWindow[]
+export function usageBoundaryStatus(input: {
+  windows: DriverAccountUsageWindow[]
   now: number
   /** The model the work will run on, e.g. `claude-fable-5`. Its own week joins the gate when given. */
   model?: string
@@ -69,7 +69,7 @@ export function quotaBoundaryStatus(input: {
    * Omitted or `0` is the spend-boundary policy (#879): the limit *is* the boundary.
    */
   limitOffset?: number
-}): QuotaBoundaryStatus | undefined {
+}): UsageBoundaryStatus | undefined {
   const resetsAt = input.windows.find(w => w.kind === 'week')?.resetsAt
   if (resetsAt === undefined) return undefined
   const boundary = boundaryFromResetsAt(resetsAt, input.now)
@@ -85,7 +85,7 @@ export function quotaBoundaryStatus(input: {
   // Clamped, so a limit dragged past either end of the week stops at the week rather than
   // becoming unreachable (which would read as "never stop") or negative (as "always stopped").
   const offset = input.limitOffset ?? 0
-  const limit: QuotaLimit = { percent: Math.min(Math.max(boundary.percent + offset, 0), 100), offset }
+  const limit: UsageLimit = { percent: Math.min(Math.max(boundary.percent + offset, 0), 100), offset }
 
   const windows = inForce.map(w => ({
     label: w.label,
@@ -96,21 +96,21 @@ export function quotaBoundaryStatus(input: {
 }
 
 /** Why a run does not start on an account whose usage cannot be read. */
-export const QUOTA_UNREAD = 'its usage could not be read'
+export const USAGE_UNREAD = 'its usage could not be read'
 
 /** Whether a run may start against the boundary, and the one line that says why not. */
-export type QuotaDecision = { start: true } | { start: false; reason: string }
+export type UsageDecision = { start: true } | { start: false; reason: string }
 
 /**
  * The gate the tick asks before it spends: no reading, or a week the reader cannot place, is
  * "we do not know", and unattended work stands down on not knowing. A reached window names the
  * line it stopped at, the offset included, so a stand-down reads as a setting and not as a bug.
  */
-export function quotaHeadroom(quota: QuotaBoundaryStatus | undefined): QuotaDecision {
-  if (!quota) return { start: false, reason: QUOTA_UNREAD }
-  const reached = quota.reached
+export function usageHeadroom(status: UsageBoundaryStatus | undefined): UsageDecision {
+  if (!status) return { start: false, reason: USAGE_UNREAD }
+  const reached = status.reached
   if (!reached) return { start: true }
-  const { limit, boundary } = quota
+  const { limit, boundary } = status
   const days = daysOf(limit.offset)
   const moved = days === 0 ? '' : ` (${paceName(days)})`
   const left = (used: number): string => `${Math.max(0, Math.round(100 - used))}% left`

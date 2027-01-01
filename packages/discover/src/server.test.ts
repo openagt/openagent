@@ -21,7 +21,7 @@ test('nothing is seen until the person opens it; a tip opened twice is kept once
   assert.deepEqual(await visitPage(host, {}), { opened: ['team'], visited: true })
 })
 
-test('on a machine shared by a team, each person has their own', () => {
+test('on a computer shared by a team, each person has their own', () => {
   assert.deepEqual([OPENED.perPerson, VISITED.perPerson], [true, true])
 })
 

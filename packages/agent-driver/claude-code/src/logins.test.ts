@@ -4,10 +4,10 @@ import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { DriverQuota } from '@openagt/agent-driver'
+import type { DriverAccountUsage } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
 import { accountEnv, accountFolder, claudeAccountsDir } from './claude-accounts.js'
-import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'
+import { claudeUsagePath, keepClaudeReading } from './claude-code-usage.js'
 import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
 // Claude Code's accounts (`RunAgent.accounts`): its own login and who it is, a new one signed in
@@ -19,7 +19,7 @@ const NOW = 1_800_000_000_000
 const OWN = { name: 'This computer' }
 const ADDED = { name: 'Work', login: 'acct-000000000000a0b1' }
 
-const READING: DriverQuota = {
+const READING: DriverAccountUsage = {
   available: true,
   windows: [
     { label: 'Current week (all models)', kind: 'week', percentUsed: 12 },
@@ -44,13 +44,13 @@ async function signedInAs(env: NodeJS.ProcessEnv, account: Record<string, string
 }
 
 /** The accounts, counting the reads of `/usage`. */
-function counted(quota: () => Promise<DriverQuota> = () => Promise.resolve(READING), now: () => number = () => NOW) {
+function counted(usage: () => Promise<DriverAccountUsage> = () => Promise.resolve(READING), now: () => number = () => NOW) {
   let reads = 0
   const logins = claudeLogins({
     now,
-    quota: () => {
+    usage: () => {
       reads += 1
-      return quota()
+      return usage()
     },
   })
   return { logins, reads: () => reads }
@@ -250,8 +250,8 @@ test("an added account says how full it is with /usage in its own folder, the re
     const asked: { folder: string | undefined; keptIn: string }[] = []
     const logins = claudeLogins({
       now: () => NOW,
-      quota: () => Promise.reject(new Error("not the person's own")),
-      quotaIn: async (in_, keptIn) => (asked.push({ folder: in_['CLAUDE_CONFIG_DIR'], keptIn }), READING),
+      usage: () => Promise.reject(new Error("not the person's own")),
+      usageIn: async (in_, keptIn) => (asked.push({ folder: in_['CLAUDE_CONFIG_DIR'], keptIn }), READING),
     })
     assert.equal(await logins.usage(ADDED, env), undefined, 'signed out: no folder')
     assert.equal(asked.length, 0)

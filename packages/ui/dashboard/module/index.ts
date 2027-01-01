@@ -15,7 +15,7 @@ import { createContext, useContext } from 'react'
 import type { ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import { callModule, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
+import { OpenAgentDownContext } from '../lib/use-openagent-health.js'
 import type { LiveConnection, LivePerson } from '../lib/live.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
@@ -58,7 +58,7 @@ export interface ModuleHost {
    * Call one of the functions of the module's own server part (its package's `./server`, each a
    * `read` or an `act` of `@openagt/ui/rpc`) in one project, with `input`, a JSON object;
    * `input.agentId` names the run the call is about, when it is about one. Answered in the
-   * daemon's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
+   * OpenAgent's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
    * the server file.
    */
   call(projectId: string, name: string, input: object): Promise<ModuleCallResult>
@@ -206,7 +206,7 @@ export function useModuleHost(): ModuleHost {
 
 /** Whether OpenAgent is not answering right now, as the page's banner says: a press that starts a run is off while it is true. */
 export function useOpenAgentDown(): boolean {
-  return useContext(DaemonDown)
+  return useContext(OpenAgentDownContext)
 }
 
 // The dashboard's own building blocks, so a module looks like the rest of the page.
@@ -217,7 +217,7 @@ export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
 export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
-export { QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
+export { UsageDot, usageLeft, usageTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
 // A part of a page named in its address (`#default`): named there, and kept in its place while what stands over it is drawn.

@@ -28,7 +28,7 @@ ${helpRows([
   ['remove <claude|codex> <name>', 'take an added account off the list'],
   ['logout <claude|codex>', `log the person's own login out, their terminal too`],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
-  ['share <claude|codex> <name> <on|off>', "on a machine shared by a team, let everyone's runs use your account, or stop"],
+  ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's runs use your account, or stop"],
 ])}`
 
 /** What the command asks of the distribution's plugins. */
@@ -87,7 +87,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   const logins = agent === undefined || !COMMANDS.has(command ?? '') ? undefined : (await wiring.logins()).find(one => one.list === agent)
   if (!logins) return misread()
   const list = logins.list
-  // On a machine shared by a team, the command runs for one person: it changes only what is theirs.
+  // On a computer shared by a team, the command runs for one person: it changes only what is theirs.
   const caller = callerFromEnv(env)
   const theirs = (named: string | undefined): boolean => {
     const account = readAccounts(wiring.path(list)).find(a => (named === undefined ? a.login === undefined : a.name === named))
@@ -95,7 +95,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   const notTheirs = (named: string | undefined): number => refuse(`That ${logins.service} account is ${named === undefined && caller ? whoseIs(caller, {}) : 'someone else’s'}: only they can change it.`)
   if (command === 'share' && argv.length === 4 && name !== undefined && (argv[3] === 'on' || argv[3] === 'off')) {
-    if (!caller) return refuse('Sharing is for a machine shared by a team.')
+    if (!caller) return refuse('Sharing is for a computer shared by a team.')
     try {
       return answer(shownAccounts(shareAccount(name, argv[3] === 'on', caller, wiring.path(list)), caller))
     } catch (err) {

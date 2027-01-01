@@ -15,7 +15,7 @@ const lastRead = new Map<string, { at: number; agents: Promise<ModuleAgent[]> }>
  * A project's sessions for a module's page or card: the ones running, and the recorded ones. `wanted` narrows them to
  * the ones a card shows (those holding a claim): a project keeps hundreds, and the page reads every one asked for. A
  * read on its way, or one answered within {@link SHARED_MS}, for the same question is the answer, so two cards
- * asking at once ask the daemon once.
+ * asking at once ask OpenAgent once.
  */
 export function readAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
   const key = JSON.stringify([projectId, wanted.ids ?? null])

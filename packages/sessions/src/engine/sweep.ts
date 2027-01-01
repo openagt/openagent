@@ -18,11 +18,11 @@ import { PAUSED_DETAIL } from './session.js'
 
 /**
  * The belt (#1774): what a run's own process could not do because it died. A scheduler runs it on
- * every tick, before anything is decided, and it acts only for this machine — a pid means nothing on another.
+ * every tick, before anything is decided, and it acts only for this computer — a pid means nothing on another.
  *
  * A checkout whose live card says `running` under a dead pid is a run that died mid-work: its
  * record is written `failed` from what it left, and the checkout is reclaimed under the branches
- * rule (a dirty tree stays). One whose leg began before this machine booted died with the machine,
+ * rule (a dirty tree stays). One whose leg began before this computer booted died with the computer,
  * which went down with no stop to pause it: it is recorded `paused`, as a restart leaves a run,
  * and goes on by itself, told what was cut off (`restart.ts`). A checkout whose card says the run
  * ended is one whose process died between the end and the record, or whose checkout held uncommitted work: recorded when its record
@@ -31,7 +31,7 @@ import { PAUSED_DETAIL } from './session.js'
  * its work is merged: in the default branch, or its pull request merged at its git host. One that
  * committed nothing keeps it for its next message, with what it installed and built, until it has
  * had none for {@link EMPTY_KEPT_MS}. A running
- * card on the branch from this machine with no checkout behind it is a run that never started:
+ * card on the branch from this computer with no checkout behind it is a run that never started:
  * `failed` with the stderr the spawn left, else `stopped`.
  *
  * A run whose lock a live process holds is that process's: it is booting, working, recording,
@@ -50,9 +50,9 @@ export interface SweepDeps {
   now?: () => Date
   logs?: RecordDeps
   log?: (line: string) => void
-  /** When this machine booted ({@link machineBooted}): none known when absent, and a run whose process died failed. */
+  /** When this computer booted ({@link computerBooted}): none known when absent, and a run whose process died failed. */
   bootedAt?: Date
-  /** Resume a run that went down with the machine, in a process of its own; {@link detachResume} when absent. */
+  /** Resume a run that went down with the computer, in a process of its own; {@link detachResume} when absent. */
   resume?: typeof detachResume
 }
 
@@ -69,7 +69,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const result: SweepResult = { recorded: [], reclaimed: [], kept: [] }
   const seen = new Set<string>()
   const booted = deps.bootedAt?.getTime() ?? -Infinity
-  /** A run that went down with the machine goes on, as a paused one does once OpenAgent is back; one that cannot stays paused, for the next start of OpenAgent's. */
+  /** A run that went down with the computer goes on, as a paused one does once OpenAgent is back; one that cannot stays paused, for the next start of OpenAgent's. */
   const goOn = async (card: RunCard, diary: readonly AnyDiaryLine[]): Promise<void> => {
     const { id } = card
     try {
@@ -78,7 +78,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       await parkForRestart(repo, id, queuedIn(diary), cutOffIn(diary), untaken)
       await (deps.resume ?? detachResume)(repo, { id, inbox: true })
     } catch (err) {
-      deps.log?.(`[openagent] the run ${id}, at work when the machine went down, could not go on: ${err instanceof Error ? err.message : String(err)}`)
+      deps.log?.(`[openagent] the run ${id}, at work when the computer went down, could not go on: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
@@ -86,7 +86,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const recorded = await listRuns(repo, {}, logs)
   const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ agentId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
 
-  // Checkouts first: the live card is the truth about a run this machine started.
+  // Checkouts first: the live card is the truth about a run this computer started.
   for (const entry of entries) {
     let card = await readLiveCard(entry.path, entry.agentId)
     const mark = card && runnerMark(card)
@@ -143,7 +143,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     } else result.kept.push({ id: card.id, reason: reclaimed.reason })
   }
 
-  // Then the records: a running card of this machine's with nothing on disk never started.
+  // Then the records: a running card of this computer's with nothing on disk never started.
   for (const card of recorded) {
     if (card.status !== 'running' || seen.has(card.id)) continue
     const mark = runnerMark(card)
@@ -189,8 +189,8 @@ function askedNow(repo: string, id: string, now: Date): boolean {
   return true
 }
 
-/** When this machine booted, by the clock less its uptime. */
-export function machineBooted(): Date {
+/** When this computer booted, by the clock less its uptime. */
+export function computerBooted(): Date {
   return new Date(Date.now() - uptime() * 1000)
 }
 

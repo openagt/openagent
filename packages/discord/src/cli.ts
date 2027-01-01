@@ -10,9 +10,9 @@ import { clearWebhook, invalidWebhook, postMessage, resolveWebhook, saveWebhook,
 export const USAGE = `usage: discord <command>
 
 ${helpRows([
-  ['send <message>', `post the message to this machine's Discord webhook`],
-  ['setup <webhook>', `save the webhook for this machine (${WEBHOOK_ENV} in the environment wins over it)`],
-  ['setup --clear', `forget this machine's webhook`],
+  ['send <message>', `post the message to this computer's Discord webhook`],
+  ['setup <webhook>', `save the webhook for this computer (${WEBHOOK_ENV} in the environment wins over it)`],
+  ['setup --clear', `forget this computer's webhook`],
   ['status', 'whether a webhook is set here, and where it comes from (never the URL)'],
 ])}
 
@@ -47,7 +47,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     const message = args[0]!
     if (!message.trim()) return answer({ ok: false, reason: 'empty' }, 'the message is empty')
     const target = await resolveWebhook(io.env)
-    if (!target) return answer({ ok: false, reason: 'no-webhook' }, `no webhook on this machine: run \`discord setup <webhook>\` or set ${WEBHOOK_ENV}`)
+    if (!target) return answer({ ok: false, reason: 'no-webhook' }, `no webhook on this computer: run \`discord setup <webhook>\` or set ${WEBHOOK_ENV}`)
     const posted = await postMessage(target.webhook, message, io.fetch)
     return posted.ok ? answer({ ok: true, source: target.source }) : answer({ ok: false, reason: 'not-posted', detail: posted.detail }, posted.detail)
   }

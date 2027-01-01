@@ -4,7 +4,7 @@ import { runsAlive } from '@openagt/sessions'
 import type { AppContext, AppLifecycle } from '@openagt/ui/plugin'
 import { countEarlier } from './earlier.js'
 import { readEarlier, saveEarlier } from './history.js'
-import { thisMachine } from './machine.js'
+import { thisComputer } from './computer.js'
 import { COUNT_EVERY_MS, Monitor } from './monitor.js'
 import { processLooks } from './processes.js'
 
@@ -52,7 +52,7 @@ async function earlier(app: AppContext, after: number): Promise<void> {
 export function measuring({ earlierAfterMs = EARLIER_AFTER_MS }: { earlierAfterMs?: number } = {}): Pick<AppLifecycle, 'started' | 'stopping'> {
   return {
     started(app) {
-      current = new Monitor({ machine: thisMachine(), uses: processLooks(), atWork: () => agentsAtWork(app) })
+      current = new Monitor({ computer: thisComputer(), uses: processLooks(), atWork: () => agentsAtWork(app) })
       void measure(current, app.signal)
       void earlier(app, earlierAfterMs).catch((err: unknown) => {
         if (!app.signal.aborted) say('could not count the agents of earlier days')(err)

@@ -153,7 +153,7 @@ async function startCommit(checkout: string, git: GitRunner): Promise<{ baseComm
 
 /**
  * The checkout goes once its branch holds everything in it (the branches rule) and all of that is
- * merged already. The branch stays on this machine: nothing is pushed here, publishing is the
+ * merged already. The branch stays on this computer: nothing is pushed here, publishing is the
  * agent's when it was asked, the person's otherwise. A dirty tree keeps the checkout, and so does a
  * branch holding work not merged yet (#2416): a message sent to the run later goes on there, with
  * what it built, and the sweep takes the checkout once the work is merged. So does a run that

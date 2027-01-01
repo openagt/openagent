@@ -12,7 +12,7 @@ const CHROME_PATHS: Record<string, string[]> = {
 const CHROME_BINARIES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']
 
 /**
- * The Chrome to launch, or `undefined` when the machine has none. `CHROME_PATH` wins. `exists` is
+ * The Chrome to launch, or `undefined` when the computer has none. `CHROME_PATH` wins. `exists` is
  * a parameter so a test does not depend on what the host has installed.
  */
 export function resolveChromePath(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform, exists: (path: string) => boolean = existsSync): string | undefined {

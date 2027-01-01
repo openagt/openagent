@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { RunEvent } from '../../../src/log/run-event.js'
 
-// The menu reads the daemon and has tests of its own: here it is a stand-in that says what it was
+// The menu reads OpenAgent and has tests of its own: here it is a stand-in that says what it was
 // handed, so what the bar lays out, and what it leaves out, is checked on what is really on screen.
 const menus = vi.hoisted(() => [] as Record<string, unknown>[])
 vi.mock('./AgentActionsMenu.js', () => ({

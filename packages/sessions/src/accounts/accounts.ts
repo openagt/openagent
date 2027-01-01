@@ -65,7 +65,7 @@ export function nameRefused(name: string, accounts: AgentAccount[]): string | un
   return undefined
 }
 
-/** An added account, last in the order, with who it is when that is known, and whose (`owner`, on a machine shared by a team). Refused when the name is taken or empty. */
+/** An added account, last in the order, with who it is when that is known, and whose (`owner`, on a computer shared by a team). Refused when the name is taken or empty. */
 export function addAccount(name: string, login: string, path: string, now: Date = new Date(), accountId?: string, owner?: string): AgentAccount[] {
   return changeAccounts(accounts => {
     const refused = nameRefused(name, accounts)
@@ -209,7 +209,7 @@ export function freesIn(until: number, now: number): string {
 }
 
 /**
- * The accounts as a page shows them: everything but the logins. On a machine shared by a team,
+ * The accounts as a page shows them: everything but the logins. On a computer shared by a team,
  * only the caller's and the shared ones, in the order their runs try them ({@link accountsFor}),
  * each saying whose it is in words (`of`) and whether the caller may change it (`mine`).
  */

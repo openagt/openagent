@@ -12,7 +12,7 @@ export interface Target {
 }
 
 /**
- * A setting a person makes for one scheduled command on this machine: what is typed is checked, and
+ * A setting a person makes for one scheduled command on this computer: what is typed is checked, and
  * the change of the state that saves it is answered. The change refuses too, where what it takes
  * hangs on a setting made before it: a level is one model's, an account one agent's. `skill` takes a
  * setting back, and needs no scheduled command: one left for a skill that is gone can always be taken back.

@@ -23,7 +23,7 @@ export interface MemoryLook {
   used: number
 }
 
-export interface Machine {
+export interface Computer {
   cpu(): Promise<CpuLook>
   memory(): Promise<MemoryLook>
 }
@@ -48,7 +48,7 @@ export function memoryIn(meminfo: string): MemoryLook {
 }
 
 /** Linux, through `/proc`, or a test's folder like it. */
-export function linux(proc = '/proc'): Machine {
+export function linux(proc = '/proc'): Computer {
   return {
     cpu: async () => cpuIn(await readFile(join(proc, 'stat'), 'utf8')),
     memory: async () => memoryIn(await readFile(join(proc, 'meminfo'), 'utf8')),
@@ -68,7 +68,7 @@ const printed = (command: string): Promise<string> => new Promise((resolve, reje
 const ALL_BUSY = 0.9
 
 /** Every other system, through Node: the load stands for the runnable tasks, but only while the CPUs are all at work, as it also counts tasks that wait for the disk, and those of the last minute. macOS' free memory leaves out what it could free at once, so there `vm_stat` is asked. */
-export function elsewhere(platform: NodeJS.Platform = process.platform): Machine {
+export function elsewhere(platform: NodeJS.Platform = process.platform): Computer {
   let before = { busy: 0, total: 0 }
   return {
     async cpu() {
@@ -87,4 +87,4 @@ export function elsewhere(platform: NodeJS.Platform = process.platform): Machine
   }
 }
 
-export const thisMachine = (): Machine => (process.platform === 'linux' ? linux() : elsewhere())
+export const thisComputer = (): Computer => (process.platform === 'linux' ? linux() : elsewhere())

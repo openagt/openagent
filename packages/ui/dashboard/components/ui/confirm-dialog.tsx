@@ -3,7 +3,7 @@ import { useContext, useState, type ReactNode } from 'react'
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { Linked } from '../Logins.js'
 import { useAction } from '../../lib/use-action.js'
-import { DaemonDown } from '../../lib/use-daemon-health.js'
+import { OpenAgentDownContext } from '../../lib/use-openagent-health.js'
 import { Button } from './button.js'
 import { cn } from '../../lib/utils.js'
 import { BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from './dialog.js'
@@ -56,7 +56,7 @@ export function ConfirmDialog({
   const open = controlledOpen ?? uncontrolledOpen
   const setOpen = onOpenChange ?? setUncontrolledOpen
   const { busy, error, run, reset } = useAction()
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
 
   const close = (): void => {
     setOpen(false)

@@ -261,8 +261,8 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   const { busy, error, run } = useAction()
   // OpenAgent is not answering: no answer can be sent, and what is picked and typed stays.
   const down = useOpenAgentDown()
-  // Sent and accepted by the daemon: the card goes, and the chat shows the answer. A refusal is
-  // shown in the daemon's own words, and the controls come back.
+  // Sent and accepted by OpenAgent: the card goes, and the chat shows the answer. A refusal is
+  // shown in OpenAgent's own words, and the controls come back.
   const [sent, setSent] = useState(false)
   const asked: Asked[] = [choice, ...(choice.next ?? [])]
   const several = asked.length > 1

@@ -21,8 +21,8 @@ import type { AgentPick } from './given.js'
  * running cards (a scheduler counts them against its caps). No pid is held anywhere: a restart
  * loses nothing.
  *
- * A running card from another machine is that machine's: only its own sweep, or a person, changes
- * it. A machine that never comes back leaves its card running, on purpose: nothing here guesses that a run it cannot see is dead.
+ * A running card from another computer is that computer's: only its own sweep, or a person, changes
+ * it. A computer that never comes back leaves its card running, on purpose: nothing here guesses that a run it cannot see is dead.
  */
 
 /** The word that takes a run's level away on a resume or a message (`--publish nothing`): from there on its prompt goes as written. */
@@ -38,9 +38,9 @@ export function publishChange(word: string | undefined): Publish | null | undefi
 
 /** This tool's mark on a card, under `caller.runner`. */
 export interface RunnerMark extends Lasting {
-  /** The machine that started it. */
+  /** The computer that started it. */
   host: string
-  /** The run's process on that machine, while it runs. */
+  /** The run's process on that computer, while it runs. */
   pid?: number
   /**
    * Who resumed the run last, and when (`run --resume --row`): a scheduler's row, which counts the
@@ -89,7 +89,7 @@ export interface Lasting {
   projectSkills?: ProjectSkillsPick
   /** Which of the skills installed on the computer the run gets or goes without (`OPENAGENT_INSTALLED_SKILLS`), the session's pick, by name; its profile's when absent, and each one's default where neither names it. */
   installedSkills?: InstalledSkillsPick
-  /** On a machine shared by a team, who the run was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
+  /** On a computer shared by a team, who the run was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
   /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a run someone's words called for, or a person started by hand. */
   scheduled?: string
@@ -184,7 +184,7 @@ export function markerCard(run: { id: string; startedAt: string; prompt: string;
     intent: run.prompt,
     driver: run.driver,
     ...(run.model !== undefined ? { model: run.model } : {}),
-    // `host` as the run's live card has it too: a reader tells this machine's runs from another's by it.
+    // `host` as the run's live card has it too: a reader tells this computer's runs from another's by it.
     caller: { runner: run.mark, host: run.mark.host, ...forReaders(run.mark, agentAsked(run.driver, run.model)) },
   }
 }
@@ -238,7 +238,7 @@ export function markOptions(mark: Lasting): RunOptions {
     ...(Object.keys(skills).length > 0 ? { skills } : {}),
     ...(mark.pluginsWithout !== undefined ? { plugins: { without: mark.pluginsWithout } } : {}),
     ...(mark.profile !== undefined ? { profiles: { profile: mark.profile } } : {}),
-    // On a machine shared by a team, whom the run is for: every step reads it (the account it works as at the git host).
+    // On a computer shared by a team, whom the run is for: every step reads it (the account it works as at the git host).
     ...(mark.startedFor !== undefined ? { caller: mark.startedFor } : {}),
   }
 }

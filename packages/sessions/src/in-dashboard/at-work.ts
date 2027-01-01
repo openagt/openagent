@@ -39,7 +39,7 @@ export interface AtWorkDeps {
   agents: (project: ProjectRef) => Promise<AgentMeta[]>
   /** The sessions with no project, each with the projects it is listed under. */
   sessions: () => Promise<AgentMeta[]>
-  /** This machine's hostname; `node:os` in production. */
+  /** This computer's hostname; `node:os` in production. */
   host?: string
 }
 

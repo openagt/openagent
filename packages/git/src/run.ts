@@ -44,7 +44,7 @@ const GIT_READ_OPS = new Set([
 ])
 
 /**
- * Subcommands bounded by the network rather than by this machine; and `merge`, by the hook the repository runs after one
+ * Subcommands bounded by the network rather than by this computer; and `merge`, by the hook the repository runs after one
  * (`post-merge`, which often installs its packages): stopped in it, a merge that was done read as one that failed.
  */
 const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'push', 'ls-remote'])

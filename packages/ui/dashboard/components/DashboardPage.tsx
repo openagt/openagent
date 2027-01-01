@@ -33,7 +33,7 @@ const START = 'start'
 // It replaced the denser board this started as (#471) — KPI tiles, a two-week activity chart, agent
 // outcomes, and a projects table — cut here as redundant (#1139). The chart and the outcomes dial
 // were kept as components afterwards, on the note that the chart was meant to return; they were
-// rendered only by the design gallery from then on, and the daemon went on computing their inputs
+// rendered only by the design gallery from then on, and OpenAgent went on computing their inputs
 // for nobody. Both are in the history, where a component nothing renders belongs.
 export function DashboardPage({
   waitingState,

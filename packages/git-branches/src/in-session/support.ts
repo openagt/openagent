@@ -22,7 +22,7 @@ export function withCheckouts(gives: Partial<GitPlugin> = {}): Plugins {
 }
 
 /**
- * This machine's sweep once {@link EMPTY_KEPT_MS} went by with no message to the runs: the checkout
+ * This computer's sweep once {@link EMPTY_KEPT_MS} went by with no message to the runs: the checkout
  * of one that committed nothing goes, and its empty branch with it. A run's own process is gone.
  * Counted from the real clock: a run's end is written by it, whatever clock the run was given.
  */

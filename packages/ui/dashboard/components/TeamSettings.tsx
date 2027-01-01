@@ -11,7 +11,7 @@ import { SignInSteps } from './TeamSignIn.js'
 import { formatAge } from '../lib/format-date.js'
 import { teamCall, useTeam, type TeamMember, type TeamPerson } from '../lib/team.js'
 
-// Settings › Team (his pick 2A, 11-27): Team mode, which shares this machine with a team. Off, as
+// Settings › Team (his pick 2A, 11-27): Team mode, which shares this computer with a team. Off, as
 // on every laptop, nobody signs in. Turning it on is signing in with GitHub: whoever does is the first
 // owner, who alone turns it off. An owner adds people by their GitHub username, removes them, and
 // makes a teammate an owner too, or a member again (#2929); the first owner stays one. A member sees

@@ -17,7 +17,7 @@ import type { PackagePlugins } from '@openagt/plugins'
 // agent changed: {@link ReadyNaming.prepare}), and takes it for the run the moment the run is started.
 //
 // One waits per setup a run would name with: the coding agent and the person's setup parts that
-// are off on this machine. A project like most shares the one. A run started with none waiting (a
+// are off on this computer. A project like most shares the one. A run started with none waiting (a
 // schedule's) is named the way it always was, by a session started then.
 //
 // A naming session's process is ended once it answered, and one that waited a while for a Start

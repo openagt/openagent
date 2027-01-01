@@ -2,7 +2,7 @@ import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useStat
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
 import { Button, cn, Tooltip, TooltipContent, TooltipTrigger, typedInto, useIsMobile, useLoaded, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
-import { BoxNotes, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, TooltipsPastBox, useActiveProjectId, useModHeld } from '@openagt/ui/module/sessions'
+import { BoxNotes, OpenAgentDownContext, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, TooltipsPastBox, useActiveProjectId, useModHeld } from '@openagt/ui/module/sessions'
 import { type ControlBox, BoxMenu, type SessionSetup } from '@openagt/sessions/parts'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 import { CommandsMenu } from './CommandsMenu.js'
@@ -150,7 +150,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const menu = useMenuEntries(activeProjectId)
   const savePrompt = menu.saver ? () => setSavingPrompt(true) : undefined
   // OpenAgent is not answering: nothing typed can be sent, and the box keeps it.
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
   const attachments = useBoxAttachments(draftKey)
   // Words about what was dropped or pasted, or a saved prompt that could not be deleted, above the box until the next drop, delete or send.

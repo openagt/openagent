@@ -5,7 +5,7 @@ import { STOPPED_ACT, isPrompt, type By } from '../../../src/browser.js'
 // is written in the log as an `act` before the end the run's process writes once its agent heard it:
 // the bubble is that end's.
 
-/** Who sent a message: its `start` or `steered` says, on a machine shared by a team. */
+/** Who sent a message: its `start` or `steered` says, on a computer shared by a team. */
 export function sentBy(e: RunEvent): By | undefined {
   return e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.by : undefined
 }

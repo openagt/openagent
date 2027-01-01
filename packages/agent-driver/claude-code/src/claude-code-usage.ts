@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { configFile, isPidAlive, parseResetsAt, writePrivate, type SpawnLike, type DriverQuota, type DriverQuotaWindow } from '@openagt/agent-driver'
+import { configFile, isPidAlive, parseResetsAt, writePrivate, type SpawnLike, type DriverAccountUsage, type DriverAccountUsageWindow } from '@openagt/agent-driver'
 import { CLAUDE_ENV_LOGINS } from './claude-accounts.js'
 
 /** How long we wait for the readout before calling it a timeout. */
@@ -54,7 +54,7 @@ function resetsAtOf(text: string, at: number): number | undefined {
   return at + ((Number(days ?? 0) * 24 + Number(hours ?? 0)) * 60 + Number(minutes ?? 0)) * 60_000
 }
 
-function windowKind(label: string): DriverQuotaWindow['kind'] {
+function windowKind(label: string): DriverAccountUsageWindow['kind'] {
   if (/^current session$/i.test(label)) return 'session'
   if (/^current week \(all models\)$/i.test(label)) return 'week'
   if (/^current week \(.+\)$/i.test(label)) return 'week-model'
@@ -70,8 +70,8 @@ function windowKind(label: string): DriverQuotaWindow['kind'] {
  * account dry. `at` is when Claude Code printed it: a window's reset, said in
  * words, is the epoch they name then (`resetsAt`), where they parse.
  */
-export function parseQuotaReadout(text: string, at: number = Date.now()): DriverQuota {
-  const windows: DriverQuotaWindow[] = []
+export function parseUsageReadout(text: string, at: number = Date.now()): DriverAccountUsage {
+  const windows: DriverAccountUsageWindow[] = []
   for (const line of text.split('\n')) {
     const match = WINDOW_LINE.exec(line.trim())
     if (!match) continue
@@ -95,8 +95,8 @@ export function parseQuotaReadout(text: string, at: number = Date.now()): Driver
   return { available: false, reason: COST_READOUT.test(text) ? 'no-subscription' : 'unrecognized' }
 }
 
-/** Options for {@link readClaudeQuota}. */
-export interface ReadClaudeQuotaOptions {
+/** Options for {@link readClaudeUsage}. */
+export interface ReadClaudeUsageOptions {
   /** CLI binary to spawn. Default `"claude"` (resolved on `PATH`). */
   bin?: string
   /** Working directory for the child. The read is account-wide, so this is incidental. */
@@ -118,10 +118,10 @@ export interface ReadClaudeQuotaOptions {
 }
 
 /** The reads this process is making, by the `spawn` they start and the login they read: whoever asks during one is answered by it. */
-const readsNow = new WeakMap<SpawnLike, Map<string, Promise<DriverQuota>>>()
+const readsNow = new WeakMap<SpawnLike, Map<string, Promise<DriverAccountUsage>>>()
 
 /**
- * Ask Claude Code where the account's subscription quota stands (#521).
+ * Ask Claude Code where the account's usage stands (#521).
  *
  * Runs the CLI's own `/usage` command in print mode. Costs nothing: verified on
  * 2.1.210 as `total_cost_usd: 0` across zero turns and zero tokens, because the
@@ -130,7 +130,7 @@ const readsNow = new WeakMap<SpawnLike, Map<string, Promise<DriverQuota>>>()
  * user's token.
  *
  * Never pass `--bare` here: it pins the CLI to API-key auth and never reads the
- * OAuth credentials, so the subscription quota this reads would vanish.
+ * OAuth credentials, so the usage this reads would vanish.
  *
  * Read once for everyone who asks at the same moment: each read starts the whole CLI, its MCP
  * servers with it, and Claude Code refuses `/usage` asked too often, for minutes, whoever asks.
@@ -138,17 +138,17 @@ const readsNow = new WeakMap<SpawnLike, Map<string, Promise<DriverQuota>>>()
  * this computer's processes one reads at a time, and whoever waited for it is answered what it
  * read ({@link readOnComputer}).
  */
-export function readClaudeQuota(opts: ReadClaudeQuotaOptions = {}): Promise<DriverQuota> {
+export function readClaudeUsage(opts: ReadClaudeUsageOptions = {}): Promise<DriverAccountUsage> {
   if (opts.signal?.aborted) return Promise.resolve({ available: false, reason: 'timeout' })
   const spawn = opts.spawn ?? (nodeSpawn as unknown as SpawnLike)
   const env = opts.env ?? process.env
-  const reads = readsNow.get(spawn) ?? new Map<string, Promise<DriverQuota>>()
+  const reads = readsNow.get(spawn) ?? new Map<string, Promise<DriverAccountUsage>>()
   readsNow.set(spawn, reads)
   const login = loginOf(opts.bin ?? 'claude', env)
   let read = reads.get(login)
   if (!read) {
     const keptIn = opts.keptIn ?? (opts.spawn ? undefined : claudeUsagePath(env))
-    const once = (): Promise<DriverQuota> => spawnUsage(spawn, opts, env)
+    const once = (): Promise<DriverAccountUsage> => spawnUsage(spawn, opts, env)
     read = (keptIn === undefined ? once() : readOnComputer(once, keptIn)).finally(() => reads.delete(login))
     reads.set(login, read)
   }
@@ -161,32 +161,32 @@ function loginOf(bin: string, env: NodeJS.ProcessEnv): string {
 }
 
 /** `read`'s answer, or `timeout` the moment `signal` aborts. */
-function untilAborted(read: Promise<DriverQuota>, signal: AbortSignal): Promise<DriverQuota> {
-  return new Promise<DriverQuota>(resolve => {
+function untilAborted(read: Promise<DriverAccountUsage>, signal: AbortSignal): Promise<DriverAccountUsage> {
+  return new Promise<DriverAccountUsage>(resolve => {
     const onAbort = (): void => resolve({ available: false, reason: 'timeout' })
     signal.addEventListener('abort', onAbort, { once: true })
-    void read.then(quota => {
+    void read.then(usage => {
       signal.removeEventListener('abort', onAbort)
-      resolve(quota)
+      resolve(usage)
     })
   })
 }
 
 /** One `claude -p /usage`, its answer read. */
-function spawnUsage(spawn: SpawnLike, opts: ReadClaudeQuotaOptions, env: NodeJS.ProcessEnv): Promise<DriverQuota> {
-  return new Promise<DriverQuota>(resolvePromise => {
+function spawnUsage(spawn: SpawnLike, opts: ReadClaudeUsageOptions, env: NodeJS.ProcessEnv): Promise<DriverAccountUsage> {
+  return new Promise<DriverAccountUsage>(resolvePromise => {
     const child = spawn(opts.bin ?? 'claude', ['-p', '/usage', '--output-format', 'json'], { cwd: opts.cwd ?? process.cwd(), env })
 
     let settled = false
     // Raw bytes, decoded once at the end: a per-chunk `String(chunk)` corrupts a multibyte
     // UTF-8 codepoint split across two chunks (the readout's `·` is one), and a corrupted
-    // readout parses as 'unrecognized' instead of the real quota.
+    // readout parses as 'unrecognized' instead of the real usage.
     const chunks: Buffer[] = []
-    const settle = (quota: DriverQuota) => {
+    const settle = (usage: DriverAccountUsage) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      resolvePromise(quota)
+      resolvePromise(usage)
     }
 
     // Deliberately not unref'd: this timer is the only thing guaranteeing the
@@ -205,13 +205,13 @@ function spawnUsage(spawn: SpawnLike, opts: ReadClaudeQuotaOptions, env: NodeJS.
         settle({ available: false, reason: 'fetch-failed' })
         return
       }
-      settle(parseQuotaResponse(Buffer.concat(chunks).toString('utf8')))
+      settle(parseUsageResponse(Buffer.concat(chunks).toString('utf8')))
     })
   })
 }
 
 /** Unwrap the CLI's `--output-format json` envelope and parse the readout inside it. */
-function parseQuotaResponse(stdout: string): DriverQuota {
+function parseUsageResponse(stdout: string): DriverAccountUsage {
   let envelope: unknown
   try {
     envelope = JSON.parse(stdout)
@@ -224,7 +224,7 @@ function parseQuotaResponse(stdout: string): DriverQuota {
   if (obj['is_error'] === true) return { available: false, reason: 'fetch-failed' }
   const result = obj['result']
   if (typeof result !== 'string') return { available: false, reason: 'unrecognized' }
-  return parseQuotaReadout(result)
+  return parseUsageReadout(result)
 }
 
 /**
@@ -235,7 +235,7 @@ function parseQuotaResponse(stdout: string): DriverQuota {
  * failure is never kept past the moment. A lock whose read died or hung is taken over, and where
  * no lock can be made (a folder this user cannot write) the read goes on alone.
  */
-async function readOnComputer(read: () => Promise<DriverQuota>, keptIn: string): Promise<DriverQuota> {
+async function readOnComputer(read: () => Promise<DriverAccountUsage>, keptIn: string): Promise<DriverAccountUsage> {
   const asked = Date.now()
   const lock = `${keptIn}.lock`
   for (;;) {
@@ -250,9 +250,9 @@ async function readOnComputer(read: () => Promise<DriverQuota>, keptIn: string):
       // A read that ended between the look above and the lock kept its answer.
       const ended = answerFor(keptIn, asked)
       if (ended) return ended
-      const quota = await read()
-      keepClaudeReading(quota, keptIn)
-      return quota
+      const usage = await read()
+      keepClaudeReading(usage, keptIn)
+      return usage
     } finally {
       if (lockState === 'taken') rmSync(lock, { force: true })
     }
@@ -260,10 +260,10 @@ async function readOnComputer(read: () => Promise<DriverQuota>, keptIn: string):
 }
 
 /** What answers an ask made at `asked`: a good reading kept within the same moment, or the failure of a read it waited for. */
-function answerFor(keptIn: string, asked: number): DriverQuota | undefined {
+function answerFor(keptIn: string, asked: number): DriverAccountUsage | undefined {
   const { good, failed } = readKept(keptIn)
-  if (good && good.at >= asked - SAME_MOMENT_MS) return good.quota
-  if (failed && failed.at > asked) return failed.quota
+  if (good && good.at >= asked - SAME_MOMENT_MS) return good.usage
+  if (failed && failed.at > asked) return failed.usage
   return undefined
 }
 
@@ -309,12 +309,12 @@ export function claudeUsagePath(env: NodeJS.ProcessEnv = process.env): string {
 /** One read as it is kept: when it ended, and what it said. */
 interface KeptRead {
   at: number
-  quota: DriverQuota
+  usage: DriverAccountUsage
 }
 
 /** What is kept: the last good reading, and the last read beside it when that one failed. */
 interface Kept {
-  good?: KeptRead & { quota: { available: true } }
+  good?: KeptRead & { usage: { available: true } }
   failed?: KeptRead
 }
 
@@ -323,12 +323,12 @@ function readKept(path: string): Kept {
   try {
     const kept = JSON.parse(readFileSync(path, 'utf8')) as { good?: Partial<KeptRead>; failed?: Partial<KeptRead> }
     const read = (entry: Partial<KeptRead> | undefined): KeptRead | undefined =>
-      typeof entry?.at === 'number' && typeof entry.quota === 'object' && entry.quota !== null && typeof entry.quota.available === 'boolean' ? { at: entry.at, quota: entry.quota } : undefined
+      typeof entry?.at === 'number' && typeof entry.usage === 'object' && entry.usage !== null && typeof entry.usage.available === 'boolean' ? { at: entry.at, usage: entry.usage } : undefined
     const good = read(kept.good)
     const failed = read(kept.failed)
     return {
-      ...(good?.quota.available && Array.isArray(good.quota.windows) ? { good: { at: good.at, quota: good.quota } } : {}),
-      ...(failed && !failed.quota.available ? { failed } : {}),
+      ...(good?.usage.available && Array.isArray(good.usage.windows) ? { good: { at: good.at, usage: good.usage } } : {}),
+      ...(failed && !failed.usage.available ? { failed } : {}),
     }
   } catch {
     return {}
@@ -341,9 +341,9 @@ function readKept(path: string): Kept {
  * then moved over the old one; a file that cannot be written changes nothing, and the next one who
  * asks only asks again.
  */
-export function keepClaudeReading(quota: DriverQuota, path: string, at: number = Date.now()): void {
-  const good = quota.available ? { at, quota } : readKept(path).good
-  const kept: Kept = { ...(good ? { good } : {}), ...(quota.available ? {} : { failed: { at, quota } }) }
+export function keepClaudeReading(usage: DriverAccountUsage, path: string, at: number = Date.now()): void {
+  const good = usage.available ? { at, usage } : readKept(path).good
+  const kept: Kept = { ...(good ? { good } : {}), ...(usage.available ? {} : { failed: { at, usage } }) }
   try {
     writePrivate(path, `${JSON.stringify(kept)}\n`)
   } catch {
@@ -352,7 +352,7 @@ export function keepClaudeReading(quota: DriverQuota, path: string, at: number =
 }
 
 /** The good reading kept at `path` while it is younger than `forMs` at `now`; none when there is none, it is older, or it says a time to come. */
-export function keptClaudeReading(path: string, now: number, forMs: number): DriverQuota | undefined {
+export function keptClaudeReading(path: string, now: number, forMs: number): DriverAccountUsage | undefined {
   const good = readKept(path).good
-  return good && now >= good.at && now - good.at < forMs ? good.quota : undefined
+  return good && now >= good.at && now - good.at < forMs ? good.usage : undefined
 }

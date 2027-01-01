@@ -92,7 +92,7 @@ function markIn(environ: string): string | undefined {
 /** The session this process was started from, if any: its own processes are not what a session left. */
 const OWN_MARK = process.env[AGENT_ID_ENV]
 
-/** One IPv4 address as `/proc/net/tcp` writes it: 8 hex digits, the bytes in the machine's order (little-endian). */
+/** One IPv4 address as `/proc/net/tcp` writes it: 8 hex digits, the bytes in the computer's order (little-endian). */
 function ipv4(hex: string): string {
   const bytes = [0, 2, 4, 6].map(at => parseInt(hex.slice(at, at + 2), 16))
   return bytes.reverse().join('.')

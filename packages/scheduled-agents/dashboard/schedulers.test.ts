@@ -45,7 +45,7 @@ describe('a scheduler row, from what status printed', () => {
       lastTick: { ...STATUS.lastTick, decisions: [{ command: 'triage', outcome: 'unreadable schedule: row 2: unknown key evry' }, ...STATUS.lastTick.decisions] },
     })
     expect(row.unreadable).toEqual([{ skill: 'triage', reason: 'row 2: unknown key evry' }])
-    expect(row.commands.map(c => c.decision?.outcome)).toEqual(['started 2026-10-03T10-00-00-000Z', 'switched off on this machine'])
+    expect(row.commands.map(c => c.decision?.outcome)).toEqual(['started 2026-10-03T10-00-00-000Z', 'switched off on this computer'])
     // Mended since the last tick: the tick's old line names nothing.
     expect(schedulerRow(GEMSTACK, { ...STATUS, lastTick: { ...STATUS.lastTick, decisions: [{ command: 'triage', outcome: 'unreadable schedule: row 2: unknown key evry' }] } }).unreadable).toEqual([])
   })
@@ -54,14 +54,14 @@ describe('a scheduler row, from what status printed', () => {
     const tick = { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'gone', outcome: 'not due' }], schedule: [{ command: 'gone', every: '1d' }, { command: 'work-queue', when: 'npx queue' }] }
     const row = schedulerRow(GEMSTACK, { on: true, running: true, lastTick: tick, schedule: [{ command: 'work-queue', when: 'npx queue' }, { command: 'answer-comments', every: '15m', editable: true }] })
     expect(row.commands.map(c => c.command)).toEqual(['work-queue', 'answer-comments'])
-    expect(schedulerRow(GEMSTACK, { on: false, running: false, schedule: [{ command: 'tidy', every: '1d', onThisMachine: true, editable: true }] }).commands).toEqual([{ command: 'tidy', every: '1d', on: false, publish: 'pr', onThisMachine: true, editable: true, ...MADE }])
+    expect(schedulerRow(GEMSTACK, { on: false, running: false, schedule: [{ command: 'tidy', every: '1d', onThisComputer: true, editable: true }] }).commands).toEqual([{ command: 'tidy', every: '1d', on: false, publish: 'pr', onThisComputer: true, editable: true, ...MADE }])
     // What only the last tick lists is no row.
     expect(schedulerRow(GEMSTACK, { on: true, running: true, lastTick: tick }).commands).toEqual([])
   })
 
   test("a command the tick lists as this computer's is an automation kept here: its row is named without a slash, since nobody types it as a command", () => {
-    const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule: [{ command: 'answer-comments', when: 'gh api comments', onThisMachine: true }, { command: 'work-queue', when: 'npx queue', onThisMachine: 'yes' }] })
-    expect(row.commands.map(c => [c.command, c.onThisMachine, rowTitle(c)])).toEqual([
+    const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule: [{ command: 'answer-comments', when: 'gh api comments', onThisComputer: true }, { command: 'work-queue', when: 'npx queue', onThisComputer: 'yes' }] })
+    expect(row.commands.map(c => [c.command, c.onThisComputer, rowTitle(c)])).toEqual([
       ['answer-comments', true, 'answer-comments'],
       ['work-queue', undefined, '/work-queue'],
     ])
@@ -89,11 +89,11 @@ describe('a scheduler row, from what status printed', () => {
   })
 
   test('a row a person made with "New automation" is told from a skill of the project: its file reads as the tool writes one, or it is kept on this computer alone', () => {
-    expect([isOwn({}), isOwn({ editable: true }), isOwn({ onThisMachine: true }), isOwn({ editable: true, onThisMachine: true })]).toEqual([false, true, true, true])
+    expect([isOwn({}), isOwn({ editable: true }), isOwn({ onThisComputer: true }), isOwn({ editable: true, onThisComputer: true })]).toEqual([false, true, true, true])
   })
 
   test("a command the tick lists as an automation the tool wrote is one the page can open again and remove; anything else the tick says there is not", () => {
-    const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule: [{ command: 'answer-comments', every: '15m', editable: true }, { command: 'tidy', every: '1d', onThisMachine: true, editable: true }, { command: 'work-queue', when: 'npx queue' }, { command: 'triage', every: '6h', editable: 'yes' }] })
+    const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule: [{ command: 'answer-comments', every: '15m', editable: true }, { command: 'tidy', every: '1d', onThisComputer: true, editable: true }, { command: 'work-queue', when: 'npx queue' }, { command: 'triage', every: '6h', editable: 'yes' }] })
     expect(row.commands.map(c => [c.command, c.editable])).toEqual([
       ['answer-comments', true],
       ['tidy', true],
@@ -357,15 +357,15 @@ describe('in words', () => {
     expect(said('not due (last start less than a minute ago, every 15m)', { every: '15m', lastRun: { id: 'r', at: new Date().toISOString() } })).toBe('Next start in 15 min')
     expect(said('cap reached (1 in flight: 2026-10-03T10-00-00-000Z on other-box)')).toBe('One is already running')
     expect(said('cap reached (3 in flight: a on x, b on y, c on z)')).toBe('3 are already running')
-    // The quota holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
-    expect(said('quota: the week is 90% used')).toBe('Waits: the week is 90% used')
+    // The usage limit holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
+    expect(said('usage limit: the week is 90% used')).toBe('Waits: the week is 90% used')
     // A reason only the tool knows stays in the tool's words.
     expect(said('check failed: not found: queue')).toBe('Check failed: not found: queue')
     expect(said('not ready: `claude` is not logged in.')).toBe('Not ready: `claude` is not logged in.')
     // The row says when it last ran: a start is not said twice.
     expect(said('started 2026-10-03T10-00-00-000Z')).toBeUndefined()
     // Switched on a moment ago: the last tick still said off, and no tick has decided yet.
-    expect(said('switched off on this machine')).toBeUndefined()
+    expect(said('switched off on this computer')).toBeUndefined()
     expect(decided(on)).toBeUndefined()
     // Switched off here, whatever the last tick said: the row says Off itself.
     expect(said('not due', { on: false })).toBeUndefined()
@@ -391,12 +391,12 @@ describe('in words', () => {
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
   })
 
-  test('what the last look held a row back by: a skill not where a run starts and an agent not ready hold every start, the quota only the scheduler\'s own; one run of a row with each holds that run alone', () => {
+  test('what the last look held a row back by: a skill not where a run starts and an agent not ready hold every start, the usage limit only the scheduler\'s own; one run of a row with each holds that run alone', () => {
     const by = (outcome: string) => heldBy({ decision: { command: 'a', outcome } })
     expect(by("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('every start')
     expect(by('not ready: `claude` not found')).toBe('every start')
-    expect(by('quota: Current week is 99% used')).toBe('quota')
-    expect(by('no run for https://github.com/o/r/issues/5: quota: Current week is 99% used')).toBeUndefined()
+    expect(by('usage limit: Current week is 99% used')).toBe('usage limit')
+    expect(by('no run for https://github.com/o/r/issues/5: usage limit: Current week is 99% used')).toBeUndefined()
     expect(by('run r2 not resumed: not ready: `claude` not found')).toBeUndefined()
     expect([by('not due'), by('started r1'), by('cap reached (1 in flight: r1 on this-box)'), heldBy({})]).toEqual([undefined, undefined, undefined, undefined])
   })
@@ -455,7 +455,7 @@ describe('when a row that is on starts next', () => {
     expect(said('not due')).toBe('Next start in 3h, if there is work')
     expect(said('started 2026-10-08T09-00-00-000Z')).toBe('Next start in 3h, if there is work')
     expect(said('cap reached (1 in flight, cap 1)')).toBe('One is already running')
-    expect(said('quota: 96% of the week used')).toBe('Waits: 96% of the week used')
+    expect(said('usage limit: 96% of the week used')).toBe('Waits: 96% of the week used')
     expect(said('check failed: it needs jq, which is not installed on this computer')).toBe('Check failed: it needs jq, which is not installed on this computer')
     // A row its coding agent cannot run says so whatever the pace says.
     expect(startsNext({ ...row, runsOn: 'codex', able: ['claude-code'] }, now)).toBe('Cannot start on Codex: its skill is not in .agents/skills')

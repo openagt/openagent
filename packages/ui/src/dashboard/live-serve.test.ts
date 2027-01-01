@@ -178,7 +178,7 @@ test('a room is kept in its file once its last page leaves, and a page that join
   }
 })
 
-test('a page is told who it is: nobody on a machine of one person, its GitHub sign-in in Team mode', async () => {
+test('a page is told who it is: nobody on a computer of one person, its GitHub sign-in in Team mode', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'live-'))
   const alone = await serving(dir)
   const signedIn: TeamGate = {
@@ -260,7 +260,7 @@ test("a cursor's name is who its page signed in as, whatever the page says; a pa
     await until(() => fromSam.awareness.getStates().has(rom.doc.clientID), "Rom's cursor reaches a page that joins")
     assert.deepEqual(fromSam.awareness.getStates().get(rom.doc.clientID), { person: { login: 'rom', name: 'Rom' }, pointer: { at: [1, 1] } })
 
-    // On a machine of one person a page names nobody.
+    // On a computer of one person a page names nobody.
     const one = await enter(alone.port)
     const two = await enter(alone.port)
     await Promise.all([one.synced, two.synced])

@@ -274,11 +274,11 @@ describe('AgentComposer slot control (#1455)', () => {
   })
 
   test('while OpenAgent is not answering, Stop is off, and Esc stops nothing', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <AgentComposer projectId="p1" agentId="run-1" live files={[]} />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Stop agent' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -584,7 +584,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     expect(onQueued).not.toHaveBeenCalled()
   })
 
-  test('a send is the same message call: the daemon resumes the run, and the shell is told the run it was shown for goes on', async () => {
+  test('a send is the same message call: OpenAgent resumes the run, and the shell is told the run it was shown for goes on', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
 import { changesSoFar, isUnreachable } from './rpc.js'
 
-// Every panel here reads the same way: ask the daemon, hold the answer, drop it on the
+// Every panel here reads the same way: ask OpenAgent, hold the answer, drop it on the
 // floor if the component moved on. That was written out 12 times, and only the usage
-// panel remembered to catch — so a daemon restart made every other tick an unhandled
+// panel remembered to catch — so an OpenAgent restart made every other tick an unhandled
 // rejection. These two hooks are that pattern, once.
 //
 // A read is never asked again while its answer is on its way: on a server with one core every
@@ -303,7 +303,7 @@ function useAsyncValue<T>(
   const [first] = useState(() => kept(keyOf()))
   const [value, setValue] = useState<T>(() => (first ? first.value : initial))
   // Only a successful read makes the state fresh, so a caller that reads absence as a fact ("is
-  // this session gone, or just not fetched yet?", #784) never mistakes a daemon hiccup for an answer.
+  // this session gone, or just not fetched yet?", #784) never mistakes an OpenAgent hiccup for an answer.
   const [state, setState] = useState<ReadState>(first?.state ?? 'unknown')
   const [failing, setFailing] = useState(false)
   // Captured once, like useState's own initial: it is also what a dep change resets to,

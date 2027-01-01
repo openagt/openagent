@@ -42,7 +42,7 @@ export const removeFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, fol
 /** What each project is, as its own folder says (its README, else its manifest), by id: those whose folder says nothing are left out. */
 export const readAbout = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).about({ projectIds })
 
-/** Whether the person may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
+/** Whether the person may change a project's name, description, logo and repos: the computer's owner, or anyone with Team mode off. */
 export const readIdentityRights = (host: Pick<ModuleHost, 'callComputer'>) => server(host).identityRights({})
 
 /** Change a project's name, description, colour, picture or repos: each part named changes, `null` takes it off. */

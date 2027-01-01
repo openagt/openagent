@@ -5,13 +5,13 @@ import { nodeFs } from './node-fs.js'
 
 /**
  * The user's dashboard preferences (#410), kept as a single JSON file `.bashrc`-style —
- * `$HOME/.openagent.json` — so the daemon owns one user file and the UI never needs
+ * `$HOME/.openagent.json` — so OpenAgent owns one user file and the UI never needs
  * localStorage. The list of projects is `projects`'s (`PROJECTS`, in the store).
  */
 
 /**
  * The dashboard's Global options (#410), persisted in the registry file so they
- * survive restarts without localStorage — the daemon reads/writes them, the SPA reads
+ * survive restarts without localStorage — OpenAgent reads/writes them, the SPA reads
  * them over `POST /_rpc/onPreferences`. Mostly flat booleans mirroring the Start form's
  * toggles; every field is optional and absent means off, except where a field documents its
  * own default below.
@@ -78,7 +78,7 @@ export interface Registry {
   preferences: Preferences
 }
 
-/** A read/write handle for the user preferences, wired into the dashboard's context by the daemon. */
+/** A read/write handle for the user preferences, wired into the dashboard's context by OpenAgent. */
 export interface PreferencesStore {
   read(): Promise<Preferences>
   save(preferences: Preferences): Promise<void>
@@ -240,7 +240,7 @@ export async function readRegistry(
  * left behind on failure rather than swept up: one stray file is the cheaper half of that trade.
  *
  * Written owner-only (#1095): a default-umask 0644 in a shared home would hand the person's
- * preferences to every other account on the machine.
+ * preferences to every other account on the computer.
  * The mode is set on the temp file, before the rename — narrowing after it would leave a window
  * where the real path is readable. Best-effort: a filesystem with no permission bits still writes.
  */
@@ -258,10 +258,10 @@ async function writeRegistry(registry: Registry, env: NodeJS.ProcessEnv, fs: Reg
 
 /**
  * Serializes the read-modify-write mutators below (#991). Each reads the whole registry, edits it
- * and writes it back, and one daemon runs several concurrently: two of the dashboard's
+ * and writes it back, and OpenAgent runs several concurrently: two of the dashboard's
  * savePreferences RPCs writing through {@link registryPreferencesStore}. Interleaved, the later write was computed from a read taken
  * before the earlier one landed, so it silently dropped it. One tail promise for the module, not
- * one per file: the writes are small, and the registry is a single file per machine anyway.
+ * one per file: the writes are small, and the registry is a single file per computer anyway.
  */
 let mutations: Promise<void> = Promise.resolve()
 
@@ -333,7 +333,7 @@ export async function pinRun(run: string, pinned: boolean, env: NodeJS.ProcessEn
   })
 }
 
-/** A {@link PreferencesStore} bound to the real registry file, wired by the daemon so the
+/** A {@link PreferencesStore} bound to the real registry file, wired by OpenAgent so the
  * dashboard's preferences RPCs read/write the user's home file. */
 export function registryPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): PreferencesStore {
   return {

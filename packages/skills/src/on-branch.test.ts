@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 import { skillsOn, startBranch } from './on-branch.js'
 import { projectSkillNames } from './left-out.js'
 
-/** Git in `root`, with an identity of its own: a test machine may have none. */
+/** Git in `root`, with an identity of its own: a test computer may have none. */
 const git = async (root: string, ...args: string[]): Promise<string> =>
   (await promisify(execFile)('git', ['-c', 'user.name=tester', '-c', 'user.email=tester@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: root })).stdout
 

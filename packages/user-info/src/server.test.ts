@@ -59,7 +59,7 @@ test('a profile with no name keeps the name the person set, and one with no pict
   assert.deepEqual(await host.settings.get(PERSON_INFO), { name: 'Ada', picture: 'https://avatars.example/ada.png', login: 'Ada' })
 })
 
-test('on a machine shared by a team, nobody signed in changes the name and picture kept here: theirs are GitHub’s', async () => {
+test('on a computer shared by a team, nobody signed in changes the name and picture kept here: theirs are GitHub’s', async () => {
   const host = { ...computer(), caller: { login: 'brillout', owner: false, owners: ['suleimansh'] } }
   await assert.rejects(async () => saveName(host, { name: 'Rom' }), /your name and picture come from your GitHub account/)
   await assert.rejects(async () => removePicture(host, {}), /from your GitHub account/)

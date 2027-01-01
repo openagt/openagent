@@ -93,7 +93,7 @@ function schedulerRow(e: RunEvent): string | undefined {
 /**
  * The command of the automation whose message `e` is, without its slash (`reply`): what a session it started or went
  * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
- * None for an automation kept on this machine, whose prompt is its own text.
+ * None for an automation kept on this computer, whose prompt is its own text.
  */
 export function schedulerCommand(e: RunEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined

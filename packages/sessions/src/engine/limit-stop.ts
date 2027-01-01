@@ -10,13 +10,13 @@ import { diaryEnd } from './diary-end.js'
 // A run its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
 // 5-hour limit"): its page said the failure and nothing more, and sat there for nine hours, the
 // way on being a message the person had to write ("you were stopped by the limit; it has reset,
-// continue"). The agent said which window stopped it and when that window resets, in the quota
+// continue"). The agent said which window stopped it and when that window resets, in the usage
 // reading it gave just before it exited; that is read here, with whether an account of the
-// machine's has room now, so the page can say when the run can go on and go on at one press.
+// computer's has room now, so the page can say when the run can go on and go on at one press.
 
-/** A run its usage limit stopped: the window that did, when it resets, and the account with room now, where the machine has one. */
+/** A run its usage limit stopped: the window that did, when it resets, and the account with room now, where the computer has one. */
 export interface LimitStop {
-  /** The quota window that stopped it, as the agent names it: `five_hour`, `seven_day`. */
+  /** The usage window that stopped it, as the agent names it: `five_hour`, `seven_day`. */
   window: string
   /** When that window resets, epoch milliseconds. */
   resetsAt: number
@@ -29,7 +29,7 @@ export interface LimitStop {
 
 /**
  * Whether the diary's last turn was stopped by a usage limit, and which: the turn ended failed,
- * and the last quota reading in it said the window was used up. A later turn (a message after it)
+ * and the last usage reading in it said the window was used up. A later turn (a message after it)
  * or a turn that ended any other way is no stop.
  */
 export function limitStopIn(lines: readonly AnyDiaryLine[]): { window: string; resetsAt: number } | undefined {

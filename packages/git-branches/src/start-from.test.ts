@@ -17,6 +17,6 @@ test('where every next run of a project starts, by its id: the local branch or a
   assert.equal(Object.keys(START_FROM.parse(many) ?? {}).length, 200, 'bounded')
 })
 
-test('on a machine shared by a team, where runs start is each person’s own', () => {
+test('on a computer shared by a team, where runs start is each person’s own', () => {
   assert.equal(START_FROM.perPerson, true)
 })

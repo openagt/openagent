@@ -15,8 +15,8 @@ export interface AgentError {
  * Every error of the run (#1500), oldest first — the count the dashboard shows on the session, and
  * the latest headline it shows beside it. Two sources: the `error` lines the run's tool writes in
  * the diary when the coding agent or its transport fails (the message's first line is the
- * headline, the rest the detail), and the `error` blocks of runs recorded before the daemon
- * stopped running agents.
+ * headline, the rest the detail), and the `error` blocks of runs recorded before OpenAgent's
+ * own process stopped running agents.
  *
  * A fold over the log rather than state of its own: an error is an event that happened, so the
  * list only ever grows, and reopening a finished agent shows exactly what it showed while it ran.

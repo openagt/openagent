@@ -1,22 +1,22 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 
-const { useDaemonHealth } = await import('./use-daemon-health.js')
+const { useOpenAgentHealth } = await import('./use-openagent-health.js')
 const { rpc, heard } = await import('./rpc.js')
 
 /** vitest's own, to open the page at another address. */
 declare const jsdom: { reconfigure: (to: { url: string }) => void }
 const HERE = location.href
 
-/** A probe's request as the daemon sees it: answered, failed, answered by a gateway in its place, or left hanging; `deaf` hangs on even once the page aborts it. */
+/** A probe's request as OpenAgent sees it: answered, failed, answered by a gateway in its place, or left hanging; `deaf` hangs on even once the page aborts it. */
 type Way = 'answer' | 'fail' | 'gateway' | 'hang' | 'deaf'
 type Asked = { signal: AbortSignal | null | undefined; settled: boolean; fail: () => void }
 let asked: Asked[] = []
 let ways: Way[] = []
 let way: Way = 'answer'
 
-/** The daemon's side of each request: the next of `ways`, else `way`. A request the page aborts fails, as a real one does. */
-function daemon(_url: string, init: RequestInit): Promise<Response> {
+/** OpenAgent's side of each request: the next of `ways`, else `way`. A request the page aborts fails, as a real one does. */
+function answer(_url: string, init: RequestInit): Promise<Response> {
   return new Promise((resolve, reject) => {
     const one: Asked = {
       signal: init.signal,
@@ -45,7 +45,7 @@ const after = (ms: number): Promise<void> => act(async () => void (await vi.adva
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.stubGlobal('fetch', vi.fn(daemon))
+  vi.stubGlobal('fetch', vi.fn(answer))
   asked = []
   ways = []
   way = 'answer'
@@ -59,12 +59,12 @@ afterEach(() => {
 })
 
 function Probe() {
-  return <span>{useDaemonHealth()}</span>
+  return <span>{useOpenAgentHealth()}</span>
 }
 
-// #948: a dead daemon froze every surface silently — the probe is what lets the shell say so.
-describe('useDaemonHealth', () => {
-  test('an answering daemon reads answering', async () => {
+// #948: a stopped OpenAgent froze every surface silently — the probe is what lets the shell say so.
+describe('useOpenAgentHealth', () => {
+  test('OpenAgent answering reads answering', async () => {
     render(<Probe />)
     await after(5000)
     expect(asked).toHaveLength(1)
@@ -141,7 +141,7 @@ describe('useDaemonHealth', () => {
     expect(screen.getByText('answering')).toBeTruthy()
   })
 
-  test('a probe the daemon takes but does not answer counts as not answered after its time limit, which lets its request go; the next answer brings it back', async () => {
+  test('a probe OpenAgent takes but does not answer counts as not answered after its time limit, which lets its request go; the next answer brings it back', async () => {
     ways = ['hang']
     render(<Probe />)
     await after(5000 + 29_999)
@@ -195,7 +195,7 @@ describe('useDaemonHealth', () => {
     expect(asked).toHaveLength(2)
   })
 
-  test('while the daemon answers nothing, one probe request is pending at a time: each one given up on is aborted', async () => {
+  test('while OpenAgent answers nothing, one probe request is pending at a time: each one given up on is aborted', async () => {
     way = 'hang'
     render(<Probe />)
     await after(215_000)
@@ -215,7 +215,7 @@ describe('useDaemonHealth', () => {
     expect(pending()).toBe(0)
   })
 
-  test('no probe as the page opens, which asks the daemon plenty then, and none while the tab is not shown', async () => {
+  test('no probe as the page opens, which asks OpenAgent plenty then, and none while the tab is not shown', async () => {
     render(<Probe />)
     await after(4999)
     expect(asked).toHaveLength(0)

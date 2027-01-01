@@ -92,13 +92,13 @@ test('formatRunEvent renders a usage spend line: the price of one turn (#322)', 
   assert.equal(formatRunEvent({ kind: 'usage', costUsd: 0.04 }), '  spend: $0.0400')
 })
 
-test('formats the rate-limit line by how much the quota actually matters (#517)', () => {
+test('formats the rate-limit line by how much the usage limit actually matters (#517)', () => {
   const at = Date.UTC(2026, 6, 15, 4, 30)
   const line = (status: string) => formatRunEvent({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } })!
-  assert.match(line('allowed'), /^\s+· quota allowed \(five_hour\)/)
-  assert.match(line('allowed_warning'), /^\s+! quota running low \(five_hour\)/)
-  assert.match(line('rejected'), /^\s+✗ quota exhausted \(five_hour\)/)
+  assert.match(line('allowed'), /^\s+· usage limit allowed \(five_hour\)/)
+  assert.match(line('allowed_warning'), /^\s+! usage limit almost reached \(five_hour\)/)
+  assert.match(line('rejected'), /^\s+✗ usage limit reached \(five_hour\)/)
   // An unseen status still renders rather than blowing up or vanishing.
-  assert.match(line('some_new_status'), /quota some_new_status/)
+  assert.match(line('some_new_status'), /usage limit some_new_status/)
   assert.ok(line('allowed').includes(new Date(at).toISOString()))
 })

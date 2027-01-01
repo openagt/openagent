@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { dueFrom, localStamp, paceInForce, paceText, parseInterval, parseTimeOfDay, sinceNow, takesTimeOfDay, type Pace, type PacePick } from './pace.js'
 
-// The pace's rules, pure. Every time here is the machine's own local time, made with the local
+// The pace's rules, pure. Every time here is the computer's own local time, made with the local
 // constructor, so the tests say the same thing in any time zone.
 
 const at = (day: number, hour: number, minute = 0): Date => new Date(2026, 9, day, hour, minute)
@@ -30,7 +30,7 @@ test('a time of day is hours and minutes on a 24-hour clock, and goes only with 
   assert.deepEqual(['15m', '6h', '2d', '2w', '1mo'].map(text => takesTimeOfDay(parseInterval(text)!.unit)), [false, false, true, true, true])
 })
 
-test("the pace in force is this machine's pick, else the skill's; a pick that cannot be read is no pick", () => {
+test("the pace in force is this computer's pick, else the skill's; a pick that cannot be read is no pick", () => {
   const skill = { every: parseInterval('6h')!, when: 'npx queue' }
   assert.deepEqual(paceInForce(undefined, skill), { every: skill.every })
   assert.equal(paceInForce(undefined, { when: 'npx queue' }), undefined, 'a command its check alone paces')
@@ -69,13 +69,13 @@ test('with a time of day a command is due from that time on, on a day at least t
   assert.deepEqual(dueFrom({ ...pace, every: parseInterval('1mo')! }, at(1, 10), at(9, 12)), at(31, 10))
   assert.deepEqual(dueFrom({ ...pace, every: parseInterval('1mo')! }, new Date(2027, 0, 31, 10), new Date(2027, 1, 1)), new Date(2027, 2, 2, 10))
   assert.deepEqual(dueFrom({ ...pace, every: parseInterval('1d')! }, new Date(2026, 11, 31, 23, 50), new Date(2027, 0, 1)), new Date(2027, 0, 1, 10))
-  // A last start in the future (another machine's clock runs ahead): it waits, by the same rule.
+  // A last start in the future (another computer's clock runs ahead): it waits, by the same rule.
   assert.deepEqual(dueFrom(pace, at(9, 10), at(8, 12)), at(11, 10))
 })
 
 test('a time that was missed is due as soon as the scheduler looks, and once: the start that follows moves the next day on', () => {
   const pace: Pace = { every: parseInterval('1d')!, at: parseTimeOfDay('10:00')!, since: at(1, 8).toISOString() }
-  // Last started on the 5th; the machine slept through the 6th and the 7th and wakes on the 8th at 08:00.
+  // Last started on the 5th; the computer slept through the 6th and the 7th and wakes on the 8th at 08:00.
   const woke = at(8, 8)
   const from = dueFrom(pace, at(5, 10), woke)
   assert.deepEqual(from, at(6, 10))

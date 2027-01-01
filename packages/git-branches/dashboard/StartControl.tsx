@@ -48,7 +48,7 @@ import { folderName } from '../src/repo-names.js'
 // first, each with the branch it starts from and a menu of origin's others; a copy's pick goes with
 // the Start in its run options. With none, In the launcher, a menu to pick it: the project's main branch (origin's
 // default branch, fetched fresh) first, then "My local branch", the branch the project's folder is
-// on, as committed on this machine, then what origin has now, read each time the menu opens, with a
+// on, as committed on this computer, then what origin has now, read each time the menu opens, with a
 // search for a repository that has hundreds. The button reads the pick itself, so where a Start
 // begins is on screen with the menu shut. The pick holds for every next run of the project on this
 // computer (`START_FROM`), and the run's checkout step reads it. Drawn only where it is obeyed: a

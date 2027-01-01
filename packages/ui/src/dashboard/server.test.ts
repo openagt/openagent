@@ -13,7 +13,7 @@ import { testDashboardContext, testDashboardOptions } from '../dashboard-rpc/tes
 import type { IncomingMessage } from 'node:http'
 import type { AnsweredRoute } from '../app.js'
 
-/** Start a dashboard the way the daemon does (D3), with only the parts a test cares about overridden. */
+/** Start a dashboard the way OpenAgent does (D3), with only the parts a test cares about overridden. */
 function dashboard(over: Partial<DashboardOptions> = {}): Promise<Dashboard> {
   return startDashboard(testDashboardOptions(over))
 }

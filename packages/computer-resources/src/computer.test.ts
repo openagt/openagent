@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { syncBuiltinESMExports } from 'node:module'
 import os from 'node:os'
 import { mock, test } from 'node:test'
-import { cpuIn, elsewhere, memoryIn, thisMachine, usedIn } from './machine.js'
+import { cpuIn, elsewhere, memoryIn, thisComputer, usedIn } from './computer.js'
 
 test("Linux's /proc/stat: the time every CPU worked together, how many there are, and the tasks with work to do but the one that reads", () => {
   const stat = 'cpu  100 20 30 800 50 3 7 10 90 0\ncpu0 50 10 15 400 25 1 3 5 45 0\ncpu1 50 10 15 400 25 2 4 5 45 0\nintr 1 2 3\nprocs_running 68\nprocs_blocked 1\n'
@@ -35,12 +35,12 @@ test('off Linux the load says how many tasks wait for a CPU only while the CPUs 
   mock.method(os, 'loadavg', () => [9.6, 9.6, 9.6])
   syncBuiltinESMExports()
   try {
-    const machine = elsewhere('linux')
-    await machine.cpu()
+    const computer = elsewhere('linux')
+    await computer.cpu()
     ;[busy, idle] = [150, 850]
-    assert.equal((await machine.cpu()).runnable, 8, 'none waits')
+    assert.equal((await computer.cpu()).runnable, 8, 'none waits')
     ;[busy, idle] = [1100, 900]
-    assert.equal((await machine.cpu()).runnable, 9.6)
+    assert.equal((await computer.cpu()).runnable, 9.6)
   } finally {
     mock.restoreAll()
     syncBuiltinESMExports()
@@ -48,8 +48,8 @@ test('off Linux the load says how many tasks wait for a CPU only while the CPUs 
 })
 
 test('this computer has CPUs and memory, read either way', async () => {
-  for (const machine of [thisMachine(), elsewhere('linux')]) {
-    const [cpu, memory] = await Promise.all([machine.cpu(), machine.memory()])
+  for (const computer of [thisComputer(), elsewhere('linux')]) {
+    const [cpu, memory] = await Promise.all([computer.cpu(), computer.memory()])
     assert.ok(cpu.cpus > 0 && cpu.busy > 0 && cpu.total > cpu.busy && cpu.runnable >= 0, JSON.stringify(cpu))
     assert.ok(memory.used > 0 && memory.total > memory.used, JSON.stringify(memory))
   }

@@ -564,7 +564,7 @@ test('StreamJsonParser ignores non-JSON noise and falls back to assistant text',
   const p = new StreamJsonParser()
   assert.deepEqual(p.push('some banner line'), [])
   // `null` is valid JSON, so it survives the parse and used to throw on the first field read —
-  // inside a readline handler, which takes the daemon and every live agent with it.
+  // inside a readline handler, which takes OpenAgent and every live agent with it.
   assert.deepEqual(p.push('null'), [])
   p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'partial' }] } }))
   assert.deepEqual(p.result(), { text: 'partial' })
@@ -1041,10 +1041,10 @@ test('claudeCodeReady asks claude: its JSON login flag, the login command, the i
   assert.match(missing.problems[0]!, /`claude` not found.*claude\.com\/claude-code/)
 })
 
-test('ClaudeCodeDriver reads the quota with the personal setup\'s environment switches', async () => {
+test('ClaudeCodeDriver reads the usage with the personal setup\'s environment switches', async () => {
   let env: NodeJS.ProcessEnv = {}
   const spawn: SpawnLike = (cmd, args, spawnOpts) => ((env = spawnOpts.env ?? {}), fakeSpawn(['{}'])(cmd, args, spawnOpts))
-  await new ClaudeCodeDriver({ spawn, env: {}, personal: { memory: false, connectors: false, skills: false } }).readQuota()
+  await new ClaudeCodeDriver({ spawn, env: {}, personal: { memory: false, connectors: false, skills: false } }).readAccountUsage()
   assert.equal(env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'], '1')
   assert.equal(env['ENABLE_CLAUDEAI_MCP_SERVERS'], 'false')
 })

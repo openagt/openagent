@@ -34,11 +34,11 @@ export interface CleanupRead extends Periods {
   disks: Disk[]
   /** What OpenAgent uses of them is being measured. */
   measuring: boolean
-  /** On a machine shared by a team, why this person may change nothing here. */
+  /** On a computer shared by a team, why this person may change nothing here. */
   refused?: string
 }
 
-/** On a machine shared by a team, only its owners say what is deleted. */
+/** On a computer shared by a team, only its owners say what is deleted. */
 const refusal = (caller: TeamCaller | undefined): string | undefined => (caller && !caller.owner ? `Only ${anyOwner(caller.owners)} changes this.` : undefined)
 
 export const state = read(async (host: RpcComputerHost, _input: object): Promise<CleanupRead> => {

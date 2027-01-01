@@ -79,7 +79,7 @@ describe('a working run’s changes (#817)', () => {
   })
 
   test('a failed read leaves the bar silent instead of throwing', async () => {
-    readCounts.mockRejectedValue(new Error('daemon restarted'))
+    readCounts.mockRejectedValue(new Error('OpenAgent restarted'))
     const { container } = render(<ChangesSummary projectId="p1" agentId="run-1" working />)
     await waitFor(() => expect(readCounts).toHaveBeenCalled())
     expect(container.textContent).toBe('')

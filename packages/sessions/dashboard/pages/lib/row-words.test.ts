@@ -9,7 +9,7 @@ import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).replace('OpenAgent restarted', 'OpenAgent restarted (it was updated)')
 
 // The chat's words for the rows the terminal writes with glyphs. Each is said as a chat says
-// things — no ■ ◆ ✗, no indent, no machine's spelling of a time — and anything this does not name
+// things — no ■ ◆ ✗, no indent, no computer's spelling of a time — and anything this does not name
 // keeps the terminal's line, so no row can come out empty.
 describe('the chat says a row in its own words', () => {
   test('how a run ended: stopped is not a failure, and a failure says what went wrong', () => {
@@ -55,13 +55,13 @@ describe('the chat says a row in its own words', () => {
     })
   })
 
-  test("the quota reads in words, and comes back on the reader's own clock", () => {
+  test("the usage limit reads in words, and comes back on the reader's own clock", () => {
     const at = Date.UTC(2026, 9, 16, 18, 30)
-    const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
-    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour usage limit was reached. It resets', thing: formatResetMoment(at) })
-    expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached. It resets')
-    // A quota that is fine is no row, as it is no line in the terminal either.
-    expect(rowWords(quota('allowed'))).toBeUndefined()
+    const usageLimit = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
+    expect(rowWords(usageLimit('rejected'))).toEqual({ said: 'The five-hour usage limit was reached. It resets', thing: formatResetMoment(at) })
+    expect(rowWords(usageLimit('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached. It resets')
+    // A usage limit that is fine is no row, as it is no line in the terminal either.
+    expect(rowWords(usageLimit('allowed'))).toBeUndefined()
   })
 
   test('nothing the chat names keeps a glyph or an indent of the terminal', () => {

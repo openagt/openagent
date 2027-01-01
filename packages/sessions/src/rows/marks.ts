@@ -21,7 +21,7 @@ export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
  * What a run's row marks beside its name, for both lists of runs, a project's and all projects'
  * together: each run that has a pull request, marked with how the request stands, so its row can
  * show it, and with its title, so the jump finds the run by it, as `known` has the
- * requests. The work it left on this machine is a waiting item of the module
+ * requests. The work it left on this computer is a waiting item of the module
  * that says it (`ui.attention`), which the row shows from there.
  */
 export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] {
@@ -69,8 +69,8 @@ function byCopy<T extends { repo: string; number: number }>(prs: readonly T[]): 
 }
 
 /**
- * A run another machine's daemon started is marked as from another computer (#1648): a row that looked exactly like
- * one of this daemon's own sent the user reading the archive by hand to learn whose it was. A run
+ * A run another computer's OpenAgent started is marked as from another computer (#1648): a row that looked exactly like
+ * one of this OpenAgent's own sent the user reading the archive by hand to learn whose it was. A run
  * with no recorded host predates the field and passes through untouched.
  */
 export function markOtherHost(agent: AgentMeta, thisHost: string = hostname()): AgentMeta {

@@ -3,15 +3,15 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
 // Codex homes: the folder Codex keeps a login and its conversations in (`CODEX_HOME`). The
-// person's own; the one kept on this machine for runs with `skills` off, which links to the
+// person's own; the one kept on this computer for runs with `skills` off, which links to the
 // person's login; and an added account's (`codex-accounts.ts`), which links to its own.
 
-/** Where this package keeps what it makes on this machine: `$XDG_STATE_HOME/agent-driver`, or under `~/.local/state`. */
+/** Where this package keeps what it makes on this computer: `$XDG_STATE_HOME/agent-driver`, or under `~/.local/state`. */
 export function driverStateDir(env: NodeJS.ProcessEnv = process.env): string {
   return join(env['XDG_STATE_HOME'] || join(env['HOME'] || homedir(), '.local', 'state'), 'agent-driver')
 }
 
-/** The Codex home kept on this machine for every project: `$XDG_STATE_HOME/agent-driver/codex-home`, or under `~/.local/state`. */
+/** The Codex home kept on this computer for every project: `$XDG_STATE_HOME/agent-driver/codex-home`, or under `~/.local/state`. */
 export function defaultCodexHome(env: NodeJS.ProcessEnv = process.env): string {
   return join(driverStateDir(env), 'codex-home')
 }

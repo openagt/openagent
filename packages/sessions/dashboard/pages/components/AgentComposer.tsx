@@ -1,5 +1,5 @@
 import { Linked, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile } from '@openagt/ui/module'
-import { DaemonDown, keepDraft, keepDraftAttachments, keepSending, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
+import { OpenAgentDownContext, keepDraft, keepDraftAttachments, keepSending, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop, type ControlBox } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -46,7 +46,7 @@ export interface QueuedMessage {
 // or the step that waits (NextStep).
 //
 // A send is always the same call, `message`: the person's words, the next prompt of the same
-// conversation (#1774). What happens to them is the daemon's side of it: a run that is working
+// conversation (#1774). What happens to them is OpenAgent's side of it: a run that is working
 // reads them at its next step (Send now, Enter) or when its turn ends (Queue, ⌘Enter), as Claude
 // Code's chat does — two presses beside each other while the agent works, so queuing is found
 // without its key, and on a touch screen, which has none — and an ended run is continued with them through the project's resume hook — the same run, the
@@ -157,7 +157,7 @@ export function AgentComposer({
   // "stopping", and the session menu's Stop the same press: one per run (`use-stop.ts`).
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, by the button or by Esc.
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   const isDown = useRef(down)
   isDown.current = down
   // The "Auto" menu, as the launcher's (his pick): how far the run takes its work. A pick goes with

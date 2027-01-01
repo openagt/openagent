@@ -4,7 +4,7 @@ import { draftOf, pace, paceArgs, paceProblem, record, type PaceDraft, type Sche
 // A person's own automation as data: what they have typed so far, into the "New automation" form
 // or into the Edit panel of a row they made; what still keeps it from being saved; the commands
 // that save it (`scheduler add …` for a new one, `edit …` for one opened from its row, and
-// `pace …` for a time of day, which is this machine's); the sentence its row would say; what
+// `pace …` for a time of day, which is this computer's); the sentence its row would say; what
 // trying its shell line answered (`scheduler try …`); and what the page says before and
 // after one is removed (`scheduler remove …`).
 
@@ -23,8 +23,8 @@ export interface AutomationDraft {
   waitsFor: string
   /** When it runs: on a pace, or whenever its shell line prints something. */
   pace: OwnPace
-  /** Whether it is kept on this machine alone, and not shared with the project as a file to commit. */
-  onThisMachine: boolean
+  /** Whether it is kept on this computer alone, and not shared with the project as a file to commit. */
+  onThisComputer: boolean
 }
 
 /**
@@ -35,7 +35,7 @@ export interface AutomationDraft {
 export const TEXT_MAX = 4000
 
 /** The form as it opens: once a day, no shell line, shared with the project. */
-export const EMPTY_DRAFT: AutomationDraft = { name: '', prompt: '', when: '', waitsFor: '', pace: { kind: 'every', count: '1', unit: 'd', at: '' }, onThisMachine: false }
+export const EMPTY_DRAFT: AutomationDraft = { name: '', prompt: '', when: '', waitsFor: '', pace: { kind: 'every', count: '1', unit: 'd', at: '' }, onThisComputer: false }
 
 /** The interval a draft's pace is, as a skill writes it (`15m`); nothing without a pace, or while the pace typed is none yet. */
 function everyOf(draft: AutomationDraft): string | undefined {
@@ -63,7 +63,7 @@ export function openedAutomation(output: unknown): OpenedAutomation | undefined 
   const read = every === undefined ? undefined : typeof every === 'string' ? parseInterval(every) : undefined
   if (every !== undefined && !read) return undefined
   return {
-    draft: { name, prompt, when: typeof when === 'string' ? when : '', waitsFor: typeof waitsFor === 'string' ? waitsFor : '', pace: read ? { kind: 'every', count: String(read.count), unit: read.unit, at: '' } : { kind: 'work' }, onThisMachine: answer['onThisMachine'] === true },
+    draft: { name, prompt, when: typeof when === 'string' ? when : '', waitsFor: typeof waitsFor === 'string' ? waitsFor : '', pace: read ? { kind: 'every', count: String(read.count), unit: read.unit, at: '' } : { kind: 'work' }, onThisComputer: answer['onThisComputer'] === true },
     file,
     ...(typeof answer['version'] === 'string' ? { version: answer['version'] } : {}),
   }
@@ -71,7 +71,7 @@ export function openedAutomation(output: unknown): OpenedAutomation | undefined 
 
 /**
  * The draft a row's panel opens with: what its file says, at the pace its row runs at on this
- * machine. A row has one pace on the page: the time of day a person picked here is shown with the
+ * computer. A row has one pace on the page: the time of day a person picked here is shown with the
  * file's interval, and a pick of theirs made before, another interval or "whenever there is
  * work", stands in for the file's until the panel is saved, which writes it into the file.
  */
@@ -110,11 +110,11 @@ export function nameProblem(typed: string): string | undefined {
  * The command that saves a new draft, after `scheduler`; nothing while the draft cannot be
  * saved. Each text goes as one argument with its flag (`--prompt=…`), so one that opens with a
  * dash is still the flag's own text. What the shell line waits for is left out without a line.
- * `--private` keeps it on this machine alone.
+ * `--private` keeps it on this computer alone.
  */
 export function addArgs(draft: AutomationDraft): string[] | undefined {
   if (draftProblem(draft) !== undefined) return undefined
-  return ['add', ...saidOf(draft), ...(draft.onThisMachine ? ['--private'] : [])]
+  return ['add', ...saidOf(draft), ...(draft.onThisComputer ? ['--private'] : [])]
 }
 
 /**
@@ -131,9 +131,9 @@ export function editArgs(draft: AutomationDraft, file: string): string[] | undef
 }
 
 /**
- * What a draft's pace leaves for this machine to hold, after `scheduler pace <name>`: its
- * interval with its time of day, when it has one, since a time of day is this machine's and no
- * file says one; else `skill`, the file's own pace and nothing of this machine's. Nothing while
+ * What a draft's pace leaves for this computer to hold, after `scheduler pace <name>`: its
+ * interval with its time of day, when it has one, since a time of day is this computer's and no
+ * file says one; else `skill`, the file's own pace and nothing of this computer's. Nothing while
  * the pace typed is none yet.
  */
 export function ownPaceArgs(draft: AutomationDraft): string[] | undefined {
@@ -155,7 +155,7 @@ export function saysTheSame(a: AutomationDraft, b: AutomationDraft): boolean {
   return saidOf(a).join('\0') === saidOf(b).join('\0')
 }
 
-/** A draft as the row it would be: what its file would say, and the time of day this machine would hold for it. Nothing while it has no pace and no shell line that could say when. */
+/** A draft as the row it would be: what its file would say, and the time of day this computer would hold for it. Nothing while it has no pace and no shell line that could say when. */
 export function draftRow(draft: AutomationDraft): SchedulerCommand | undefined {
   const args = paceArgs(draft.pace)
   const every = everyOf(draft)
@@ -203,22 +203,22 @@ export function writtenLine(output: unknown): { line: string } | { said: string 
   return { said: typeof answer['none'] === 'string' ? `No shell command can do that: ${answer['none']}` : 'Could not write the command.' }
 }
 
-/** Read what `scheduler add` or `edit` printed: the file it wrote, where a run's checkout starts, whether it is kept on this machine alone, and the tool's name for what the file says now, when it gives one. */
-export function savedFile(output: unknown): { file: string; startsFrom: string; onThisMachine: boolean; version?: string } {
+/** Read what `scheduler add` or `edit` printed: the file it wrote, where a run's checkout starts, whether it is kept on this computer alone, and the tool's name for what the file says now, when it gives one. */
+export function savedFile(output: unknown): { file: string; startsFrom: string; onThisComputer: boolean; version?: string } {
   const answer = record(output)
-  return { file: typeof answer['file'] === 'string' ? answer['file'] : 'a skill file', startsFrom: typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD', onThisMachine: answer['onThisMachine'] === true, ...(typeof answer['version'] === 'string' ? { version: answer['version'] } : {}) }
+  return { file: typeof answer['file'] === 'string' ? answer['file'] : 'a skill file', startsFrom: typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD', onThisComputer: answer['onThisComputer'] === true, ...(typeof answer['version'] === 'string' ? { version: answer['version'] } : {}) }
 }
 
-/** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a run's checkout starts; one kept on this machine needs nothing. */
-export function savedWords(saved: { startsFrom: string; onThisMachine: boolean }): string {
-  return saved.onThisMachine ? 'Nothing to commit: it is kept on this computer only.' : startsWhen(saved.startsFrom)
+/** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a run's checkout starts; one kept on this computer needs nothing. */
+export function savedWords(saved: { startsFrom: string; onThisComputer: boolean }): string {
+  return saved.onThisComputer ? 'Nothing to commit: it is kept on this computer only.' : startsWhen(saved.startsFrom)
 }
 
 /**
  * What a shared automation saved again is and what the person has to do with it, in a sentence:
  * a change to a file of theirs. An agent works in its own copy of the project, so it is told the
  * new words only once the change is where that copy starts, while the scheduler reads the pace and
- * the shell line from the person's own files. One kept on this machine needs nothing said: its row
+ * the shell line from the person's own files. One kept on this computer needs nothing said: its row
  * shows the change.
  */
 export function editedWords(saved: { startsFrom: string }): string {
@@ -227,19 +227,19 @@ export function editedWords(saved: { startsFrom: string }): string {
 }
 
 /**
- * What a row's panel says of where its picks are saved. A skill's row keeps them on this machine
+ * What a row's panel says of where its picks are saved. A skill's row keeps them on this computer
  * and changes no tracked file. A row a person made keeps its words and its pace in its own file,
- * a change of theirs to commit when it is shared, and the rest on this machine.
+ * a change of theirs to commit when it is shared, and the rest on this computer.
  */
 export function keptWhereHint(opened: OpenedAutomation | undefined): string {
   if (!opened) return 'Applies only to this project on this computer.'
-  return opened.draft.onThisMachine ? `Saved on this computer only, in ${opened.file}.` : `The prompt and the schedule are saved in ${opened.file}, for you to commit. A time of day and everything else apply on this computer only.`
+  return opened.draft.onThisComputer ? `Saved on this computer only, in ${opened.file}.` : `The prompt and the schedule are saved in ${opened.file}, for you to commit. A time of day and everything else apply on this computer only.`
 }
 
 /** What a row says before its automation is removed, for the person to confirm: what is deleted, what of it can be brought back, and what stays. */
-export function removeWarning(command: { onThisMachine?: true; untracked?: true }): string {
+export function removeWarning(command: { onThisComputer?: true; untracked?: true }): string {
   const rest = 'Its past sessions stay.'
-  if (command.onThisMachine) return `It is deleted forever: it exists only on this computer. ${rest}`
+  if (command.onThisComputer) return `It is deleted forever: it exists only on this computer. ${rest}`
   if (command.untracked) return `It is deleted forever: its file was never committed. ${rest}`
   return `Its skill file is deleted. Everyone else keeps the automation until you commit and push the deletion. Changes you never committed are lost forever. ${rest}`
 }
@@ -253,7 +253,7 @@ export function removedWords(title: string, output: unknown): string {
   const answer = record(output)
   const file = typeof answer['file'] === 'string' ? answer['file'] : 'its file'
   const startsFrom = typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD'
-  if (answer['onThisMachine'] === true) return `Deleted ${title}.`
+  if (answer['onThisComputer'] === true) return `Deleted ${title}.`
   if (answer['git'] === 'committed') return `Deleted ${title}. ${startsFrom === 'HEAD' ? `Commit the deletion of ${file}.` : `Everyone else keeps it until the deletion of ${file} is committed and on ${startsFrom}.`}`
   if (answer['git'] === 'staged') return `Deleted ${title}. Its file is still staged, so your next commit would add it: unstage it with "git rm --cached ${file}".`
   if (answer['git'] === 'nothing') return `Deleted ${title}. Nothing to commit: its file was never in git.`
@@ -262,7 +262,7 @@ export function removedWords(title: string, output: unknown): string {
 
 /** What the form says of where a draft will be saved, under its two choices. */
 export function whereHint(draft: AutomationDraft): string {
-  return draft.onThisMachine ? 'It is saved switched off, on this computer only.' : 'It is saved switched off, as a skill file for you to commit.'
+  return draft.onThisComputer ? 'It is saved switched off, on this computer only.' : 'It is saved switched off, as a skill file for you to commit.'
 }
 
 /** Where a saved automation's file has to get to before its row can start, in a sentence. */

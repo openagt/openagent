@@ -26,7 +26,7 @@ export interface RpcComputerHost {
   readonly plugins: Plugins
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
-  /** Who called, on a machine shared by a team (Team mode): what is theirs, and shared with them, is what they see and change. None on a machine of one person. */
+  /** Who called, on a computer shared by a team (Team mode): what is theirs, and shared with them, is what they see and change. None on a computer of one person. */
   readonly caller?: TeamCaller
 }
 

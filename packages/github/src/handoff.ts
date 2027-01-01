@@ -131,7 +131,7 @@ export interface EarlierPrRead {
  * One of the requests of the project the run opened before its last (its record's `earlierPrs`), by
  * its number, or one of a copy's other than the one of the branch the copy is on (`copy`: its
  * name, and where it is, among the record's `copyPrs`: a copy may have several, #2577), as GitHub
- * says it now: read with its branch's requests, so a request this machine just merged or closed is
+ * says it now: read with its branch's requests, so a request this computer just merged or closed is
  * said so while GitHub's lists lag (`holdRequest`). None for a number that is not one of them; its
  * state unknown where GitHub has not listed it.
  */

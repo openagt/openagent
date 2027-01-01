@@ -47,7 +47,7 @@ export async function startOpenAgentUpdate(ctx: DashboardContext): Promise<Updat
   return (await update.read()).state
 }
 
-/** A checkout follows `branch` of origin from now on, or main again, and updates to it at once: the machine owner's alone. Answered with the update's step. */
+/** A checkout follows `branch` of origin from now on, or main again, and updates to it at once: the computer owner's alone. Answered with the update's step. */
 export async function followUpdateBranch(ctx: DashboardContext, branch: string): Promise<UpdateStep | null> {
   ownerOnly()
   const update = ctx.openAgentUpdate
@@ -57,7 +57,7 @@ export async function followUpdateBranch(ctx: DashboardContext, branch: string):
   return (await update.read()).state
 }
 
-/** Whether this machine updates OpenAgent by itself (`update/auto-update.ts`). */
+/** Whether this computer updates OpenAgent by itself (`update/auto-update.ts`). */
 export async function onUpdateAutomatically(ctx: DashboardContext): Promise<boolean | null> {
   if (!ctx.openAgentUpdate) return null
   return (await distributionSettings()).get(UPDATE_AUTOMATICALLY)

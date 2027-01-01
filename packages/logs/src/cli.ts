@@ -6,7 +6,7 @@ import { newestRuns, peopleAt, records, runAt, type ListedRunHere } from './read
 import { skillUseOf } from './skill-use.js'
 
 /**
- * The command line over the package: the reads a daemon's pages do, for an agent (and a person)
+ * The command line over the package: the reads OpenAgent's pages do, for an agent (and a person)
  * in a shell, in any clone of the repository. An agent only reads: its run is recorded by the
  * process that ran it, not by the agent.
  *

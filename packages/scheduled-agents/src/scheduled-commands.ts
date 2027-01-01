@@ -8,8 +8,8 @@
 export type SchedulePace = { work: true } | { every: string; at?: string; since: string }
 
 /**
- * Who switched a scheduled command on: a person (on a machine shared by a team, a teammate, by
- * their GitHub username; on a machine of one person, none named: that person), an agent's run, or
+ * Who switched a scheduled command on: a person (on a computer shared by a team, a teammate, by
+ * their GitHub username; on a computer of one person, none named: that person), an agent's run, or
  * a plugin whose switch brought its rows on with it.
  */
 export interface SwitchedOnBy {

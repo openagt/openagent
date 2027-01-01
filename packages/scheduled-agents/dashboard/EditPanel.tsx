@@ -13,13 +13,13 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 // resumes runs says those go on with their own.
 //
 // A row that comes from a skill of the project shows what it does greyed, since its words are the
-// skill's, and its picks are this machine's (`scheduler set`): no tracked file changes. Its pace may
+// skill's, and its picks are this computer's (`scheduler set`): no tracked file changes. Its pace may
 // follow the skill.
 //
 // A row a person made with "New automation" opens with its own words to change: what the agent is
 // told, and, after when it runs, its shell line. Its pace is the automation's own,
 // saved into its file with its words (`scheduler edit`); only a time of day, which is this
-// machine's, is kept here (`set`). It can be removed, after one question (`remove`). When its
+// computer's, is kept here (`set`). It can be removed, after one question (`remove`). When its
 // file cannot be opened, changed by hand since it was saved, the panel says why and shows it as a
 // skill's row.
 //
@@ -28,10 +28,10 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
 
-/** What a save of an automation's file answered: the file, where a run's checkout starts, and whether it is kept on this machine alone. */
+/** What a save of an automation's file answered: the file, where a run's checkout starts, and whether it is kept on this computer alone. */
 type Written = ReturnType<typeof savedFile>
 
-/** The pace this machine holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */
+/** The pace this computer holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */
 function heldPace(row: SchedulerCommand): string[] {
   const pick = row.pace
   if (pick === undefined) return ['skill']
@@ -131,16 +131,16 @@ export function EditPanel({
 
   // What each part would send, and whether it differs from what the row has now.
   const counted = agentsArgs(agents)
-  // A row a person made has a number alone: the one its file gives is no pick of this machine's.
+  // A row a person made has a number alone: the one its file gives is no pick of this computer's.
   const ownCount = (typed: string): string => (own && typed === String(scheduled.skillAgents ?? 1) ? 'skill' : typed)
   const count = counted === undefined ? undefined : ownCount(counted[0]!)
   const paced = own ? ownPaceArgs(own) : paceArgs(paceDraft)
   // Whether the person changed the row's own words or pace. Held against the panel as it opened, not against the file: a pace picked on
-  // this machine before the page had one place for it opens as the row's pace, and goes into the file only with a change of theirs.
+  // this computer before the page had one place for it opens as the row's pace, and goes into the file only with a change of theirs.
   const touched = own !== undefined && base !== undefined && (!saysTheSame(own, base) || ownPaceArgs(own)?.join(' ') !== ownPaceArgs(base)?.join(' '))
   const changes = {
     file: touched && own !== undefined && file !== undefined && !saysTheSame(own, file),
-    // A row a person made keeps only a time of day here: whatever else this machine holds for it goes once its pace is in its file.
+    // A row a person made keeps only a time of day here: whatever else this computer holds for it goes once its pace is in its file.
     pace: paced !== undefined && (own ? touched && paced.join(' ') !== heldPace(scheduled).join(' ') : paced.join(' ') !== paceArgs(draftOf(scheduled))!.join(' ')),
     agents: count !== undefined && count !== ownCount(agentsArgs(agentsDraftOf(scheduled))![0]!),
     agent: runsOn.agent !== agentOf(scheduled),
@@ -161,7 +161,7 @@ export function EditPanel({
     if (count === undefined) return undefined
     let row: SchedulerCommand
     if (own) {
-      // What its file would say, and the time of day this machine would hold, in place of what the row has now.
+      // What its file would say, and the time of day this computer would hold, in place of what the row has now.
       const drafted = draftRow(own)
       if (!drafted) return undefined
       const { pace: _pace, every: _every, when: _when, waitsFor: _waitsFor, ...rest } = scheduled
@@ -203,7 +203,7 @@ export function EditPanel({
         setSaving(false)
         // A file written by an earlier step stays written: the person is told, since nothing else would say so.
         const why = `${what} not saved: ${answer.error}`
-        return setFailed(wrote ? `${stopped(why)} Its prompt and schedule are saved in ${wrote.file}${wrote.onThisMachine ? '' : ', for you to commit'}.` : why)
+        return setFailed(wrote ? `${stopped(why)} Its prompt and schedule are saved in ${wrote.file}${wrote.onThisComputer ? '' : ', for you to commit'}.` : why)
       }
       if (args[0] === 'edit') {
         wrote = savedFile(answer.output)
@@ -215,7 +215,7 @@ export function EditPanel({
     await reload().catch(() => {})
     setSaving(false)
     // A change to a shared file is the person's to commit: the panel says so before it goes. Any other save is on the row already.
-    if (wrote && !wrote.onThisMachine) setSaved(wrote)
+    if (wrote && !wrote.onThisComputer) setSaved(wrote)
     else onClose()
   }
 
@@ -302,7 +302,7 @@ export function EditPanel({
   }
 
   const skills = scheduled.every === undefined ? undefined : parseInterval(scheduled.every)
-  const asSaid = scheduled.onThisMachine || scheduled.editable ? 'As its file says' : 'As the skill says'
+  const asSaid = scheduled.onThisComputer || scheduled.editable ? 'As its file says' : 'As the skill says'
   return dialog(
     `Editing ${title}`,
     <div className="space-y-6">
@@ -318,7 +318,7 @@ export function EditPanel({
             where={
               refused !== undefined
                 ? `Its prompt cannot be changed here: ${refused}`
-                : scheduled.onThisMachine
+                : scheduled.onThisComputer
                   ? `Its file was changed by hand: change its prompt there, in ${OWN_AUTOMATIONS_DIR}/${scheduled.command}.md.`
                   : 'Set by its skill, so it cannot be changed here.'
             }

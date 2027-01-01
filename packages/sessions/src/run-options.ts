@@ -18,7 +18,7 @@ export interface RunOptions {
   publish?: Publish
   plugins?: PluginsOptions
   profiles?: ProfilesOptions
-  /** On a machine shared by a team, who the run is for: their logins, and the shared ones, are the ones it uses. Set by the app, never picked. */
+  /** On a computer shared by a team, who the run is for: their logins, and the shared ones, are the ones it uses. Set by the app, never picked. */
   caller?: TeamCaller
 }
 

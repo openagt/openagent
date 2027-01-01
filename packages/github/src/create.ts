@@ -3,7 +3,7 @@ import { errorMessage, nodeGitRunner, remoteNames, type GitRunner } from '@opena
 import type { GhRunner } from './gh.js'
 
 /**
- * Creating the project's repository on GitHub: for a project that lives on one machine only, a
+ * Creating the project's repository on GitHub: for a project that lives on one computer only, a
  * private repository under the logged-in account, named after the project's folder, set as the
  * project's `origin` and pushed to. One step for the person, through `gh`.
  *

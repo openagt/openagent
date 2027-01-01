@@ -47,7 +47,7 @@ import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 // (Rom: "1 project can have multiple repos"): the project's own folder first, where the agent
 // starts, then the repos added beside it, a copy of each in every session of the project, as a
 // repo ticked under the launcher's box. Each change is saved as it is made, which its row then says, and the shell's list
-// of projects is read again, so the sidebar shows it at once. On a machine shared by a team only
+// of projects is read again, so the sidebar shows it at once. On a computer shared by a team only
 // an owner changes it; a teammate sees it.
 
 /** The longest side of a picture, as it is kept: the browser draws the picked file this big before it is sent. */

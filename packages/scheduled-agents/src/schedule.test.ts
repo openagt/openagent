@@ -72,7 +72,7 @@ test("a row may name the coding agent and the model its skill is made for; which
   const inCodex = { dirs: [AGENTS] }
   const inBoth = { dirs: [CLAUDE, AGENTS] }
   assert.deepEqual([ableAgents(inClaude), ableAgents(inCodex), ableAgents(inBoth)], [['claude-code'], ['codex'], ['claude-code', 'codex']])
-  // An automation kept on this machine is no skill: a run is handed its text, so every agent can run it.
+  // An automation kept on this computer is no skill: a run is handed its text, so every agent can run it.
   assert.deepEqual(ableAgents({ dirs: ['.scheduler/automations'], text: 'Tidy up.' }), ['claude-code', 'codex'])
   assert.deepEqual([homeAgent(inClaude), homeAgent(inCodex), homeAgent(inBoth), homeAgent({ dirs: ['.scheduler/automations'], text: 'Tidy up.' })], ['claude-code', 'codex', 'claude-code', 'claude-code'])
   // The agent its skill names, also where that agent's folder does not hold it: the tick then says so.
@@ -231,7 +231,7 @@ test("the skills the plugins on in the project give its runs schedule commands t
     })
     const queue = (await readSchedule(repo, fakePlugins(), readSkills)).commands.find(c => c.name === 'work-queue')!
     assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a run on either agent')
-    // An automation kept on this machine named like a plugin's skill: neither is listed, and the line says whose the name is.
+    // An automation kept on this computer named like a plugin's skill: neither is listed, and the line says whose the name is.
     await mkdir(join(repo, OWN_AUTOMATIONS_DIR), { recursive: true })
     await writeFile(join(repo, OWN_AUTOMATIONS_DIR, 'work-queue.md'), skill('work-queue', 'schedule:\n  every: 1d\n'))
     const clashed = await readSchedule(repo, fakePlugins(), readSkills)
@@ -243,7 +243,7 @@ test("the skills the plugins on in the project give its runs schedule commands t
   }
 })
 
-test("a command's prompt is its slash command; an automation kept on this machine has its name as its prompt, with no slash, and its text is handed over with it, before what its check printed", () => {
+test("a command's prompt is its slash command; an automation kept on this computer has its name as its prompt, with no slash, and its text is handed over with it, before what its check printed", () => {
   assert.equal(commandPrompt({ name: 'work-queue' }), '/work-queue')
   const text = 'Answer each new comment below.\n\n- Be short.'
   const own = { name: 'answer-comments', text, cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }
@@ -273,7 +273,7 @@ test('the text of a skill file is what follows its front matter, wherever the re
   assert.equal(skillText('---\nname: x\n---'), '')
 })
 
-test("the automations a person keeps on this machine are read after the skills, in name order, each one file whose text is what a run is handed; one that cannot be listed is named with why, and one named like a skill of the project takes that skill's commands off the list too", async () => {
+test("the automations a person keeps on this computer are read after the skills, in name order, each one file whose text is what a run is handed; one that cannot be listed is named with why, and one named like a skill of the project takes that skill's commands off the list too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-own-'))
   try {
     const own = join(repo, '.scheduler', 'automations')
@@ -327,7 +327,7 @@ test("the automations a person keeps on this machine are read after the skills, 
       { skill: 'wordless', reason: 'it has no text after its front matter', own: true },
       { skill: 'work-queue', reason: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/work-queue.md, then switch on what you want', own: true },
     ])
-    // The names two things have: this machine's picks under them are taken back.
+    // The names two things have: this computer's picks under them are taken back.
     assert.deepEqual(schedule.clashes, ['plan', 'triage', 'work-queue'])
   } finally {
     await rm(repo, { recursive: true, force: true })

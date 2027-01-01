@@ -315,7 +315,7 @@ test("where the check could not tell its own 👀 at the next look, with nowhere
 
 test("whoever opened an issue is its run's caller, and the run theirs: a teammate with an agent account here gets their own agent, anyone else the project's; someone who is none of this OpenAgent's people, as its guest", async () => {
   const asked: string[] = []
-  // As on a machine shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
+  // As on a computer shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
   const calledAs = async (opener: string): Promise<string | undefined> => {
     asked.push(opener)
     return opener === 'brillout' ? 'brillout-agent' : undefined

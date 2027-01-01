@@ -183,7 +183,7 @@ test('a branch that is no agent\'s is merged and kept; the command line answers 
     assert.equal(await has(repo, 'refs/heads/feature'), true)
 
     assert.equal(await runCli(['merge', 'agent-nowhere'], io, git), 1)
-    assert.equal(err.at(-1), 'no branch agent-nowhere on this machine')
+    assert.equal(err.at(-1), 'no branch agent-nowhere on this computer')
     assert.equal(await runCli(['merge'], io, git), 2)
   } finally {
     await rm(repo, { recursive: true, force: true })

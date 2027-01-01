@@ -61,7 +61,7 @@ export interface VmState {
 }
 
 /** What the VM is run with; a test gives its own. */
-export interface Machine {
+export interface Computer {
   platform: NodeJS.Platform
   places: VmPlaces
   service: VmService
@@ -81,7 +81,7 @@ export interface Machine {
 
 const MINUTE = 60_000
 
-export function thisMachine(places: VmPlaces = vmPlaces()): Machine {
+export function thisComputer(places: VmPlaces = vmPlaces()): Computer {
   return {
     platform: process.platform,
     places,
@@ -114,11 +114,11 @@ export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ wo
 }
 
 /** The VM as it stands now. */
-export async function vmState(machine: Machine = thisMachine()): Promise<VmState> {
+export async function vmState(computer: Computer = thisComputer()): Promise<VmState> {
   const { vm } = readSafety()
   const has = vm === 'on' || vm === 'off'
-  const work = readWork(machine.places)
-  const [read, answers] = has ? await Promise.all([machine.read().catch(() => undefined), vm === 'on' ? machine.answers() : false]) : [undefined, false]
+  const work = readWork(computer.places)
+  const [read, answers] = has ? await Promise.all([computer.read().catch(() => undefined), vm === 'on' ? computer.answers() : false]) : [undefined, false]
   return {
     vm: has ? vm : 'none',
     answers,
@@ -153,19 +153,19 @@ function isUnderWay(work: Work): boolean {
 }
 
 /** Do one thing with the VM, told in its file as it goes; refused while another is under way. */
-async function work<T>(machine: Machine, doing: Doing, act: (step: (step: Step) => void) => Promise<T>): Promise<T> {
-  await mkdir(machine.places.folder, { recursive: true, mode: 0o700 })
+async function work<T>(computer: Computer, doing: Doing, act: (step: (step: Step) => void) => Promise<T>): Promise<T> {
+  await mkdir(computer.places.folder, { recursive: true, mode: 0o700 })
   // Looked at and taken with nothing awaited between: a second press of this process finds it taken.
-  const going = readWork(machine.places)
+  const going = readWork(computer.places)
   if (going && isUnderWay(going)) throw new Error(`The VM is busy (${going.doing}). Try again once that is done.`)
   const mine = { doing, pid: process.pid, since: Date.now() }
-  writeWork(machine.places, mine)
+  writeWork(computer.places, mine)
   try {
-    const done = await act(step => writeWork(machine.places, { ...mine, step }))
-    await rm(machine.places.setUp, { force: true })
+    const done = await act(step => writeWork(computer.places, { ...mine, step }))
+    await rm(computer.places.setUp, { force: true })
     return done
   } catch (err) {
-    writeWork(machine.places, { ...mine, failed: err instanceof Error ? err.message : String(err) })
+    writeWork(computer.places, { ...mine, failed: err instanceof Error ? err.message : String(err) })
     throw err
   }
 }
@@ -186,35 +186,35 @@ export interface SetUp {
  * The VM made, started, OpenAgent installed in it, and found closed off from this computer: only
  * then is it this computer's VM. What failed halfway is stopped, and made again the next time.
  */
-export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine = thisMachine()): Promise<void> {
+export async function setUpVm({ size, admin, onStep }: SetUp, computer: Computer = thisComputer()): Promise<void> {
   const { vm } = readSafety()
   if (vm === 'on' || vm === 'off') throw new Error('This computer has a VM already.')
-  const wrong = wrongSize(size, await machine.room())
+  const wrong = wrongSize(size, await computer.room())
   if (wrong) throw new Error(wrong)
-  const { places, service } = machine
-  await work(machine, 'set up', async tell => {
+  const { places, service } = computer
+  await work(computer, 'set up', async tell => {
     const at = (step: Step) => (tell(step), onStep?.(step))
     try {
       at('needs')
-      const needs = await machine.needs()
+      const needs = await computer.needs()
       if (needs) await admin(needs)
       at('lima')
-      await machine.fetchLima(places)
+      await computer.fetchLima(places)
       at('create')
       await service.off()
-      if (await machine.read()) await machine.lima(['delete', '--force', VM])
-      await machine.network()
-      await machine.create(vmTemplate(size, machine.platform))
+      if (await computer.read()) await computer.lima(['delete', '--force', VM])
+      await computer.network()
+      await computer.create(vmTemplate(size, computer.platform))
       at('start')
       await service.on(program(places), true)
-      await started(machine)
+      await started(computer)
       at('openagent')
-      await machine.inVm(INSTALL_SCRIPT, 20 * MINUTE)
-      if (!(await until(machine.answers, MINUTE))) throw new Error(`OpenAgent runs in the VM, but does not answer at http://${VM_ADDRESS}:${DASHBOARD_PORT} on this computer. Does another program here use port ${DASHBOARD_PORT}?`)
-      const refused = await machine.switchOn()
+      await computer.inVm(INSTALL_SCRIPT, 20 * MINUTE)
+      if (!(await until(computer.answers, MINUTE))) throw new Error(`OpenAgent runs in the VM, but does not answer at http://${VM_ADDRESS}:${DASHBOARD_PORT} on this computer. Does another program here use port ${DASHBOARD_PORT}?`)
+      const refused = await computer.switchOn()
       if (refused !== undefined) throw new Error(`OpenAgent runs in the VM, but Safe could not be switched on there: ${refused}`)
       at('closed')
-      await assertClosedOff(machine)
+      await assertClosedOff(computer)
       await service.atLogin(program(places))
     } catch (err) {
       // Nobody counts on it yet: it does not go on running, nor start at the next login.
@@ -247,13 +247,13 @@ function pathOf(name: string): string {
 }
 
 /** The VM takes commands: its Linux is up. Given up on early when what runs it ended, and stays so. */
-async function started(machine: Machine): Promise<void> {
+async function started(computer: Computer): Promise<void> {
   let ended = 0
   const up = await until(async () => {
-    ended = (await machine.service.runs()) ? 0 : ended + 1
+    ended = (await computer.service.runs()) ? 0 : ended + 1
     // The service starts it again by itself, a few seconds on.
-    if (ended > 30) throw new Error(`The VM does not start. See its log: ${machine.platform === 'linux' ? '`journalctl --user -u openagent-vm`' : machine.places.log}.`)
-    return machine.inVm('true', 20_000).then(
+    if (ended > 30) throw new Error(`The VM does not start. See its log: ${computer.platform === 'linux' ? '`journalctl --user -u openagent-vm`' : computer.places.log}.`)
+    return computer.inVm('true', 20_000).then(
       () => true,
       () => false,
     )
@@ -262,12 +262,12 @@ async function started(machine: Machine): Promise<void> {
 }
 
 /** Thrown unless the VM reaches nothing that listens on this computer's `localhost`: a server put there says a word of its own, and the VM asks for it everywhere its computer could answer. */
-async function assertClosedOff(machine: Machine): Promise<void> {
+async function assertClosedOff(computer: Computer): Promise<void> {
   const word = randomUUID()
   const server = createServer((_req, res) => res.end(word))
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
   try {
-    const reached = (await machine.inVm(reachScript((server.address() as AddressInfo).port, word), 2 * MINUTE)).trim()
+    const reached = (await computer.inVm(reachScript((server.address() as AddressInfo).port, word), 2 * MINUTE)).trim()
     if (reached) throw new Error(`The VM can reach programs on this computer (at ${reached.split('\n').join(', ')}), so it would not protect them. OpenAgent stopped the VM.`)
   } finally {
     server.close()
@@ -282,67 +282,67 @@ function assertVm(): 'on' | 'off' {
 }
 
 /** The VM started, now and at each login. */
-export async function startVm(machine: Machine = thisMachine()): Promise<void> {
+export async function startVm(computer: Computer = thisComputer()): Promise<void> {
   assertVm()
-  await work(machine, 'start', async () => {
+  await work(computer, 'start', async () => {
     changeSafety({ vm: 'on' })
-    await run(machine)
+    await run(computer)
   })
 }
 
-async function run(machine: Machine): Promise<void> {
-  await machine.service.on(program(machine.places))
-  if (!(await until(machine.answers, 5 * MINUTE))) throw new Error('The VM started, but the OpenAgent in it does not answer.')
+async function run(computer: Computer): Promise<void> {
+  await computer.service.on(program(computer.places))
+  if (!(await until(computer.answers, 5 * MINUTE))) throw new Error('The VM started, but the OpenAgent in it does not answer.')
 }
 
 /** The VM stopped, and kept: it starts at no login until it is started again. */
-export async function stopVm(machine: Machine = thisMachine()): Promise<void> {
+export async function stopVm(computer: Computer = thisComputer()): Promise<void> {
   assertVm()
-  await work(machine, 'stop', async () => {
+  await work(computer, 'stop', async () => {
     changeSafety({ vm: 'off' })
-    await machine.service.off()
+    await computer.service.off()
   })
 }
 
 /** The VM given another size, stopped meanwhile when it runs. */
-export async function resizeVm(size: VmSize, machine: Machine = thisMachine()): Promise<void> {
+export async function resizeVm(size: VmSize, computer: Computer = thisComputer()): Promise<void> {
   const was = assertVm()
-  const read = await machine.read()
-  const wrong = wrongSize(size, await machine.room(), read?.size)
+  const read = await computer.read()
+  const wrong = wrongSize(size, await computer.room(), read?.size)
   if (wrong) throw new Error(wrong)
-  await work(machine, 'resize', async () => {
-    if (was === 'on') await machine.service.off()
+  await work(computer, 'resize', async () => {
+    if (was === 'on') await computer.service.off()
     try {
-      await machine.lima(['edit', '--cpus', String(size.cpus), '--memory', String(size.memory), ...(size.disk !== read?.size.disk ? ['--disk', String(size.disk)] : []), VM], 5 * MINUTE)
+      await computer.lima(['edit', '--cpus', String(size.cpus), '--memory', String(size.memory), ...(size.disk !== read?.size.disk ? ['--disk', String(size.disk)] : []), VM], 5 * MINUTE)
     } finally {
-      if (was === 'on') await run(machine)
+      if (was === 'on') await run(computer)
     }
   })
 }
 
 /** The work in the VM that is pushed nowhere, which goes with it; none to say while it does not run. */
-export async function unpushedWork(machine: Machine = thisMachine()): Promise<Unpushed[] | undefined> {
-  if (assertVm() === 'off' || !(await machine.read())?.running) return undefined
-  return unpushedIn(await machine.inVm(UNPUSHED_SCRIPT, 2 * MINUTE))
+export async function unpushedWork(computer: Computer = thisComputer()): Promise<Unpushed[] | undefined> {
+  if (assertVm() === 'off' || !(await computer.read())?.running) return undefined
+  return unpushedIn(await computer.inVm(UNPUSHED_SCRIPT, 2 * MINUTE))
 }
 
 /** What a set-up cut short left (OpenAgent stopped, or the computer did), taken off where there is no VM to keep: by `openagent --uninstall`. */
-export async function removeLeftovers(machine: Machine = thisMachine()): Promise<void> {
+export async function removeLeftovers(computer: Computer = thisComputer()): Promise<void> {
   const { vm } = readSafety()
   if (vm === 'on' || vm === 'off') throw new Error('This computer has a VM: `openagent vm delete` deletes it.')
-  if (vm === 'inside' || !existsSync(machine.places.folder)) return
-  await machine.service.off()
-  if (await machine.read().catch(() => undefined)) await machine.lima(['delete', '--force', VM], 5 * MINUTE)
-  await rm(machine.places.folder, { recursive: true, force: true })
+  if (vm === 'inside' || !existsSync(computer.places.folder)) return
+  await computer.service.off()
+  if (await computer.read().catch(() => undefined)) await computer.lima(['delete', '--force', VM], 5 * MINUTE)
+  await rm(computer.places.folder, { recursive: true, force: true })
 }
 
 /** The VM deleted, and everything in it. */
-export async function deleteVm(machine: Machine = thisMachine()): Promise<void> {
+export async function deleteVm(computer: Computer = thisComputer()): Promise<void> {
   assertVm()
-  await work(machine, 'delete', async () => {
-    await machine.service.off()
-    await machine.lima(['delete', '--force', VM], 5 * MINUTE)
+  await work(computer, 'delete', async () => {
+    await computer.service.off()
+    await computer.lima(['delete', '--force', VM], 5 * MINUTE)
     changeSafety({ vm: 'deleted' })
   })
-  await rm(machine.places.folder, { recursive: true, force: true })
+  await rm(computer.places.folder, { recursive: true, force: true })
 }

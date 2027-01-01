@@ -11,7 +11,7 @@ import { RUNNER_DIR, RUNS_DIR } from './names.js'
  * resumes started together by two messages. The sweep leaves a run alone while its lock is held.
  *
  * The lock is a file under the tool's directory holding the pid of its holder. A pid that is not
- * alive holds nothing, so a process that died leaves no lock that matters. Per machine, like the
+ * alive holds nothing, so a process that died leaves no lock that matters. Per computer, like the
  * pid in it. Two waiters taking over a dead holder's lock in the same instant can both believe
  * they hold it; a holder that dies is already the sweep's case.
  */
@@ -54,7 +54,7 @@ export async function lockHolder(repo: string, id: string, isAlive: (pid: number
   return pid !== undefined && isAlive(pid) ? pid : undefined
 }
 
-/** The runs of `repo` whose lock a live process holds: the runs at work in it on this machine. */
+/** The runs of `repo` whose lock a live process holds: the runs at work in it on this computer. */
 export async function runsAlive(repo: string, isAlive: (pid: number) => boolean = isPidAlive): Promise<string[]> {
   const names = await readdir(join(repo, RUNNER_DIR, RUNS_DIR)).catch((): string[] => [])
   const ids = names.filter(name => name.endsWith('.lock')).map(name => name.slice(0, -'.lock'.length))

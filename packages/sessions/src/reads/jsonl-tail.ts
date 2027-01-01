@@ -7,7 +7,7 @@ import { StringDecoder } from 'node:string_decoder'
  * is written. Reads only the bytes appended since the last {@link pull},
  * buffering a torn trailing line until its newline arrives. A file that shrinks
  * (a fresh agent truncated the log) resets to the start so the new content is
- * picked up. The generic base behind the daemon's event tail and the agent's
+ * picked up. The generic base behind OpenAgent's event tail and the agent's
  * control tail (#344) — one tailer, two directions.
  */
 export class JsonlTailer<T> {

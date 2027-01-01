@@ -3,7 +3,7 @@ import { Button } from './ui/button.js'
 
 // The white blank screen (#1194). When a render error escapes every boundary React unmounts the
 // whole tree to the root, and the dashboard had none — so one bad line off the live feed, or one
-// panel reading a field the daemon has not written yet, took the entire app with it: nothing on
+// panel reading a field OpenAgent has not written yet, took the entire app with it: nothing on
 // screen, nothing to click, and (since ssr:false) not even an SSR error page to fall back to. It
 // looked random because it was data-driven — a particular event, a particular poll, a particular
 // moment. This is the net under all of it. A render error is caught here and shown as a recoverable
@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    // The daemon never sees the browser console, and a blank page carries no trace on its own, so
+    // OpenAgent never sees the browser console, and a blank page carries no trace on its own, so
     // this is the one record of a "random" crash (#1194) — keep the stack for whoever debugs it.
     console.error('Dashboard render error:', error, info.componentStack)
   }

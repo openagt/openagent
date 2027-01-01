@@ -90,7 +90,7 @@ export function accountsChanged(): void {
 
 /** OpenAgent's GitHub accounts that GitHub still takes. */
 export async function hostAccounts(): Promise<HostAccounts[]> {
-  // On a machine shared by a team, the person's accounts and the shared ones, their runs' one first among them (team.ts).
+  // On a computer shared by a team, the person's accounts and the shared ones, their runs' one first among them (team.ts).
   const read = accountsFor(await githubAccounts(), callerNow())
   return [{ host: HOST, logins: read.accounts.filter(account => account.ok).map(account => account.login) }]
 }

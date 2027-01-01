@@ -39,7 +39,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // Merge on green where the project has a git host. The level goes with the Start; Off and the folder
 // send none. Every level from Commit on takes a branch of its own.
 // Every pick is the session's alone (#3072). Where it picks nothing the menu shows what its profile
-// starts a session with, which is also what the daemon starts it with: the project's folder where
+// starts a session with, which is also what OpenAgent starts it with: the project's folder where
 // it is offered and the profile says no level, else Commit, which pushes nothing, where it says none.
 // With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
@@ -105,7 +105,7 @@ export function StartAgentForm({
   // What would stop a run these picks start, as the modules say it (`ui.attention`): said above the box, each with its fix.
   // Asked again at once when one of their presses ran (an account added), not at the next poll.
   const [fixed, setFixed] = useState(0)
-  // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
+  // Where the run would work, as OpenAgent will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
   // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
   // The level that decides it: picked for this session, else its profile's.
   const chosen = publish ?? defaults?.publish
@@ -151,7 +151,7 @@ export function StartAgentForm({
     const result = await start(projectId, promptWithContext(text, noProject ? [] : [...context]), {
       ...splitAttachments(attachments),
       ...(Object.keys(options).length > 0 ? { options } : {}),
-      // Picked for this session, else the daemon takes its profile's.
+      // Picked for this session, else OpenAgent takes its profile's.
       ...(publish !== undefined ? { publish } : {}),
     })
     if (result) {
@@ -328,7 +328,7 @@ function Refusal({ title, detail, actions }: { title: ReactNode; detail?: ReactN
 
 /**
  * A line said whole, as a title and what follows it: split after its first sentence, when that
- * sentence is short enough to read as one. A daemon's words come as one line, with
+ * sentence is short enough to read as one. OpenAgent's words come as one line, with
  * the names and commands in it in backticks: drawn as code, as the chat draws them.
  */
 function said(line: string): { title: ReactNode; detail?: ReactNode } {

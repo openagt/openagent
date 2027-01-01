@@ -17,7 +17,7 @@ import type { ChecksSource } from './pulls.js'
 import { isAccessRefusal } from './merger.js'
 import { fixPr, mergePr, pullRequest } from './server.js'
 
-// Merge PR on a machine whose GitHub accounts may only read the project (an agent account working
+// Merge PR on a computer whose GitHub accounts may only read the project (an agent account working
 // through its fork): the bar names the account that will merge, or sends the person to GitHub and
 // says why, and the press never shows GitHub's own refusal. gh is scripted: each account's token
 // says who it is, and GitHub gives write access to the accounts in `writers`. The ruleset of `main`,

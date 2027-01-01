@@ -2,11 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { projectSessions } from './server.js'
 
 // One Stop per run, whichever control presses it (the message box's square and its Esc, the
-// session's menu): pressed in one, each reads "Stopping…". A Stop the daemon says it signalled holds
+// session's menu): pressed in one, each reads "Stopping…". A Stop OpenAgent says it signalled holds
 // until the run is no longer live, so it cannot be fired again while its end is on the way: a second
 // signal kills the agent. A Stop it refused holds nothing, and says why at the control pressed.
 
-/** A Stop on its way to the daemon, or one it signalled. */
+/** A Stop on its way to OpenAgent, or one it signalled. */
 type Pressed = 'sent' | 'landed'
 
 const pressed = new Map<string, Pressed>()

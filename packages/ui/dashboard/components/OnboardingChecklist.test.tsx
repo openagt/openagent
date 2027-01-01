@@ -5,7 +5,7 @@ import type { Attention } from '../../src/index.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 
 // The first steps read their state over several RPC stubs and hooks; stub them all so nothing
-// reaches for a daemon and each step comes from a fixture instead.
+// reaches for OpenAgent and each step comes from a fixture instead.
 const onAttention = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/attention.js', () => ({ onAttention }))
 vi.mock('../rpc/person.js', () => ({ onPerson: vi.fn(async () => ({ name: 'Ada Lovelace' })) }))

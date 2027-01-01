@@ -1,7 +1,7 @@
 /**
- * The one name a project has on every machine: where its repository was cloned from, as
+ * The one name a project has on every computer: where its repository was cloned from, as
  * `host/path` (`github.com/me/shop`). A project's id is made from its folder's path, which is
- * another path on another machine, so a run sent to a machine names its project by this.
+ * another path on another computer, so a run sent to a computer names its project by this.
  *
  * The same repository reads the same whichever way it was cloned: the scheme, a user before the
  * host, a port, a trailing `.git` or slash are dropped, and letters are lowered, since the git
@@ -9,7 +9,7 @@
  * `file:` address) is none.
  *
  * What it does not see through: a host that serves the two ways under two names or two paths
- * (`ssh.github.com`, Azure DevOps). Such a project reads as two, and the other machine says it
+ * (`ssh.github.com`, Azure DevOps). Such a project reads as two, and the other computer says it
  * does not have it.
  *
  * Pure: no node imports, so browser-side code can read an address too. The address of the
@@ -20,7 +20,7 @@ export function addressOfRemote(remote: string): string | undefined {
 }
 
 /**
- * A remote's `host/path` in the letters it was written with: what another machine is given to
+ * A remote's `host/path` in the letters it was written with: what another computer is given to
  * clone the repository from, since not every host matches names without regard to case. Undefined
  * wherever {@link addressOfRemote} is.
  */
@@ -50,12 +50,12 @@ export function remoteHostOf(remote: string): string | undefined {
  * `gh repo clone you/shop`.
  * Undefined for anything else: a folder on this disk, another kind of address, a name that could
  * be read as an option or lead out of the folder projects are cloned into. Pure, so the page can
- * tell an address from a search word as it is typed, before the daemon is asked anything.
+ * tell an address from a search word as it is typed, before OpenAgent is asked anything.
  */
 export interface TypedRepository {
   /** What git is given. */
   url: string
-  /** The repository's one name on every machine: see {@link addressOfRemote}. */
+  /** The repository's one name on every computer: see {@link addressOfRemote}. */
   address: string
   /** The repository's own name, the last part of its path, in the letters typed. */
   name: string

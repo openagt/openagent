@@ -19,7 +19,7 @@ import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
 const RESETS = Date.parse('2026-12-03T06:00:00.000Z')
 const ID = '2026-12-03T02-38-28-716Z'
 
-/** A turn's lines as Claude Code's limit ended it: a step, the quota used up, its words, and the exit. */
+/** A turn's lines as Claude Code's limit ended it: a step, the usage limit reached, its words, and the exit. */
 const stopped: AnyDiaryLine[] = [
   { kind: 'start', prompt: 'fix the bugs' },
   { kind: 'rate-limit', limit: { status: 'allowed_warning', window: 'five_hour', resetsAt: RESETS } },
@@ -30,14 +30,14 @@ const stopped: AnyDiaryLine[] = [
   { kind: 'ended', status: 'failed', detail: 'claude-code exited (1)' },
 ]
 
-test('a turn that ended failed on a used-up quota is a stop at the limit, with the window and its reset', () => {
+test('a turn that ended failed on a reached usage limit is a stop at the limit, with the window and its reset', () => {
   assert.deepEqual(limitStopIn(stopped), { window: 'five_hour', resetsAt: RESETS })
   assert.deepEqual(limitStopIn([...stopped, { kind: 'cost', usd: 1 }]), { window: 'five_hour', resetsAt: RESETS }, 'what is written after the end is not the turn')
 })
 
 test('a turn that failed otherwise, went on after, or is still at work is no stop at the limit', () => {
   const failedElsewise = stopped.filter(line => !(line.kind === 'rate-limit' && (line['limit'] as { status: string }).status === 'rejected'))
-  assert.equal(limitStopIn(failedElsewise), undefined, 'a crash under a quota only running low')
+  assert.equal(limitStopIn(failedElsewise), undefined, 'a crash under a usage limit only almost reached')
   assert.equal(limitStopIn([...stopped, { kind: 'start', prompt: 'the limit has reset, continue' }]), undefined, 'a message after it: it went on')
   assert.equal(limitStopIn([...stopped.slice(0, -1), { kind: 'ended', status: 'stopped' }]), undefined, 'the person stopped it')
   assert.equal(limitStopIn(stopped.slice(0, -3)), undefined, 'still at work')

@@ -49,7 +49,7 @@ export interface AccountsRead extends GithubAccounts {
 /** OpenAgent's GitHub accounts and what is missing for them: the last answer, the accounts read again behind it. */
 export const accounts = read(async (host: RpcHost): Promise<AccountsRead> => {
   const [read, projects] = await Promise.all([githubAccounts(), host.projects().catch(() => [])])
-  // On a machine shared by a team, the caller's and the shared ones (team.ts).
+  // On a computer shared by a team, the caller's and the shared ones (team.ts).
   return { ...accountsFor(read, host.caller), projects: projects.filter(project => project.remote?.split('/')[0] === HOST).map(project => project.name) }
 })
 
@@ -60,7 +60,7 @@ async function press(args: string[]): Promise<Pressed> {
   return done.ok ? { ok: true } : done
 }
 
-/** On a machine shared by a team: whose an account is the caller's to share, or not. */
+/** On a computer shared by a team: whose an account is the caller's to share, or not. */
 export const share = act(async (host: RpcHost, { login, on }: { login: string; on: boolean }): Promise<Pressed> => {
   if (!host.caller) return { ok: false, error: 'Sharing is for a computer shared by a team.' }
   return teamPress(() => shareAs(host.caller!, String(login), on === true, picksPath()))
@@ -88,7 +88,7 @@ export const forget = act(async (host: RpcHost, { login }: { login: string }): P
 
 /** Log another account in, in the browser: the code the person types, and where. */
 export const login = act(async (host: RpcHost): Promise<{ ok: true; code: string; url: string } | { ok: false; error: string }> => {
-  // On a machine shared by a team, the account this login adds is the caller's.
+  // On a computer shared by a team, the account this login adds is the caller's.
   addingFor(host.caller)
   const done = await cliAnswer(['login'])
   accountsChanged()
@@ -342,7 +342,7 @@ export const prTarget = read(async (host: RpcHost): Promise<{ main?: string; sta
   const pick = picks[project.id]
   const branch = pick === undefined ? undefined : pick.kind === 'local' ? await currentBranch(host.root).catch(() => undefined) : pick.branch
   if (branch === undefined || branch === main) return { main }
-  // A branch of this machine origin does not have takes no pull request: it goes into the main branch.
+  // A branch of this computer origin does not have takes no pull request: it goes into the main branch.
   const onOrigin = pick?.kind === 'published' || (await nodeGitRunner()(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], host.root).then(() => true, () => false))
   return onOrigin ? { main, start: branch } : { main }
 })

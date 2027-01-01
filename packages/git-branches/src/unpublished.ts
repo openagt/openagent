@@ -4,7 +4,7 @@ import type { AttentionItem } from '@openagt/ui/plugin'
 import type { BranchAhead } from './branch-ahead.js'
 
 /**
- * A finished run's work that never left this machine: the branch it is on, the commits it holds
+ * A finished run's work that never left this computer: the branch it is on, the commits it holds
  * that were never pushed, and the files its checkout left uncommitted. Either count may be 0,
  * never both.
  */
@@ -19,7 +19,7 @@ export type AheadOf = (branches: readonly string[], from?: string) => Promise<Br
 
 
 /**
- * The finished runs of a project whose work never left this machine (#860), by run id: what every
+ * The finished runs of a project whose work never left this computer (#860), by run id: what every
  * list of what waits says as "Needs commit" and "Needs push", and the list of runs marks on each row.
  *
  * Only a branch this package made for the run counts. A branch of the person's own is theirs: a
@@ -35,7 +35,7 @@ export type AheadOf = (branches: readonly string[], from?: string) => Promise<Br
  * Commits wait when they are the branch's own beyond the base, not in the default branch, never
  * pushed, in a project with a remote to push to, and not discarded: the person set the branch aside
  * at its last commit (`GitBranchesFacts.setAside`), which a commit made since moves on from. A branch pushed once whose copy on the remote is
- * gone since, as a merged pull request's is, left the machine. So did a run with a pull request: its
+ * gone since, as a merged pull request's is, left the computer. So did a run with a pull request: its
  * request is what the lists show, and a branch pushed without an upstream reads, once its request
  * merged and the remote's copy went, as never pushed. A pushed branch that waits for a pull request
  * is the git host's to say.

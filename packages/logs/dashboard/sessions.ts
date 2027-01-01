@@ -113,7 +113,7 @@ export function useNeeds(): ReadonlyMap<string, WaitingItem> {
   return new Map([...useWaiting().all.items].reverse().flatMap(item => (item.scope === 'run' && item.run !== undefined ? [[sessionKey(item.projectId, item.run), item] as const] : [])))
 }
 
-/** How much of a session's work still waits before it leaves this machine, which its "Waiting on human" item says beside its words: "2 files", "1 commit". */
+/** How much of a session's work still waits before it leaves this computer, which its "Waiting on human" item says beside its words: "2 files", "1 commit". */
 export function leftOf(need: WaitingItem | undefined): string | undefined {
   return need?.mark === 'changes' || need?.mark === 'branch' ? need.detail : undefined
 }
@@ -139,7 +139,7 @@ export interface SessionPerson {
 /**
  * Whose each session is. Each one's person is asked of its project's git host. A session with no
  * project has none of its own: the projects it has a copy of are asked instead (a teammate's
- * session on a shared machine). With no copy of one either, they are who a project's host said they
+ * session on a shared computer). With no copy of one either, they are who a project's host said they
  * are, on another row of the list, so one person has one picture down the list. Between two projects
  * nothing is carried over: a project's host may know another person by the address. Your own
  * sessions are marked as the sidebar's foot marks you: by your own name, not your email, and with no

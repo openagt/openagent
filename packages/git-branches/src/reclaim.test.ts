@@ -245,7 +245,7 @@ test('a run branch started off the default branch, its start not named, is kept 
   }
 })
 
-test('a start commit this machine does not have proves nothing: a branch the remote\'s default branch lacks is kept', async () => {
+test('a start commit this computer does not have proves nothing: a branch the remote\'s default branch lacks is kept', async () => {
   // Made from a branch nobody published, with no commit of its own: only its start could say so.
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
@@ -363,7 +363,7 @@ test('a birth branch that is not an agent branch is never deleted, however conta
     await git(['checkout', '-q', '-b', 'agent-cool-name'], path)
     await commitWork(path)
     // A caller naming the user's own branch as the birth branch: contained by the kept branch, and
-    // still not ours to delete. The fixture's default branch, whatever git on this machine calls it.
+    // still not ours to delete. The fixture's default branch, whatever git on this computer calls it.
     const own = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], repo)).trim()
     assert.deepEqual(await reclaimWorktree(repo, path, { birthBranch: own }), { ok: true })
     assert.ok((await git(['rev-parse', '--verify', `refs/heads/${own}`], repo)).trim(), 'the user\'s branch is still there')

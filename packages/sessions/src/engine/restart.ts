@@ -21,7 +21,7 @@ import { detachResume } from './runner.js'
  * end with its process, and a turn's work under way (a tool call) is cut where it is. The agent is
  * told, and starts again what it needs.
  *
- * A machine that goes down with no stop pauses nothing: its runs' processes die with it. Once it
+ * A computer that goes down with no stop pauses nothing: its runs' processes die with it. Once it
  * is up, the sweep finds each such run, its leg begun before the boot, and pauses and resumes it
  * the same way (`sweep.ts`).
  */
@@ -74,7 +74,7 @@ export async function parkForRestart(repo: string, id: string, lines: readonly I
 /**
  * What a run's diary says its agent was still running, as its turn's `cutOff` would have named
  * it: its commands with no output yet, and the work it last said goes on in the background. For a
- * run whose process went down with the machine, which named nothing as it went.
+ * run whose process went down with the computer, which named nothing as it went.
  */
 export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
   const commands = new Map<unknown, string>()
@@ -87,7 +87,7 @@ export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
   return [...commands.values(), ...background]
 }
 
-/** The messages a run's diary says wait for its turn's end, never sent since, as they were queued: for a run whose process went down with the machine, and what it held with it. */
+/** The messages a run's diary says wait for its turn's end, never sent since, as they were queued: for a run whose process went down with the computer, and what it held with it. */
 export function queuedIn(diary: readonly AnyDiaryLine[]): InboxLine[] {
   const waits = new Map<unknown, Extract<InboxLine, { kind: 'message' }>>()
   for (const line of diary) {

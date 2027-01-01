@@ -108,9 +108,9 @@ test('fanOut starts one run per entry in order, each on its own entry, and stops
   const seen: string[] = []
   const stopped = await fanOut(async prompt => {
     seen.push(prompt)
-    return seen.length === 2 ? { ok: false, error: 'the daemon refused' } : { ok: true, agentId: `run-${seen.length}` }
+    return seen.length === 2 ? { ok: false, error: 'OpenAgent refused' } : { ok: true, agentId: `run-${seen.length}` }
   }, ['a', 'b', 'c'])
-  assert.deepEqual(stopped, { started: ['run-1'], error: 'the daemon refused' })
+  assert.deepEqual(stopped, { started: ['run-1'], error: 'OpenAgent refused' })
   assert.equal(seen.length, 2, 'the third entry is never tried')
   assert.deepEqual(await fanOut(async () => ({ ok: true, agentId: 'x' }), []), { started: [] })
 })

@@ -18,7 +18,7 @@ test("a project's switches and paces are this computer's settings, by the projec
   try {
     await mkdir(stateDir(repo), { recursive: true })
     await writeFile(statePath(repo), JSON.stringify({ ...DEFAULT_STATE, switches: { 'work-queue': ON } }))
-    assert.equal((await readState(repo, settings)).switches, undefined, "the file's own switches are not this machine's any more")
+    assert.equal((await readState(repo, settings)).switches, undefined, "the file's own switches are not this computer's any more")
 
     const pace = { every: '1d', at: '10:00', since: ON }
     const state = await updateState(repo, settings, s => withPick(withPick(withPick(s, 'switches', 'work-queue', ON), 'switchedBy', 'work-queue', { login: 'rom' }), 'paces', 'triage quick', pace))

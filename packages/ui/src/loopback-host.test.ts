@@ -3,14 +3,14 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { isLoopbackHost, hostnameFromHostHeader } from './loopback-host.js'
 
-test('the names and addresses that reach this machine without leaving it are local', () => {
+test('the names and addresses that reach this computer without leaving it are local', () => {
   for (const host of ['localhost', '127.0.0.1', '::1', '[::1]']) {
     assert.equal(isLoopbackHost(host), true, host)
   }
 })
 
 test('the whole 127.0.0.0/8 range is local, not just the first address', () => {
-  // A daemon bound anywhere in the range is still only reachable from this machine. The dashboard
+  // OpenAgent bound anywhere in the range is still only reachable from this computer. The dashboard
   // kept a copy that compared against `127.0.0.1` alone, so it called these remote.
   for (const host of ['127.0.0.2', '127.1.2.3', '127.255.255.255']) {
     assert.equal(isLoopbackHost(host), true, host)

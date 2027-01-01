@@ -270,7 +270,7 @@ test('a run whose work was landed, continued: its branch is made again from the 
     })
     const first = await runCommand(repo, { prompt: 'Do task one', driver: working('one.txt'), now: () => NOW, ...testRun() })
     const branch = `agent-${first.id}`
-    // A person merges it on this machine: the default branch has the work, the checkout it kept and the branch go, the record keeps its last commit.
+    // A person merges it on this computer: the default branch has the work, the checkout it kept and the branch go, the record keeps its last commit.
     const tip = (await git(['rev-parse', branch], repo)).trim()
     await git(['merge', '-q', '--ff-only', branch], repo)
     await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)

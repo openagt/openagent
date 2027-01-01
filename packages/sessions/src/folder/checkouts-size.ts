@@ -11,7 +11,7 @@ import { sessionsHome } from '@openagt/local-data'
  * session's scratch folder, which goes with it (`scratch.ts`), or after it while
  * something the session left running still uses it. Measured with one
  * `du` over them, so the files pnpm hard-links into each from its store are counted once: on a
- * machine with 67 checkouts it took a second. Kept {@link KEPT_MS}, and measured again behind
+ * computer with 67 checkouts it took a second. Kept {@link KEPT_MS}, and measured again behind
  * the answer once older.
  */
 

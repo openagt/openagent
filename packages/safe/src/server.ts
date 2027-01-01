@@ -5,7 +5,7 @@ import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { asksNoPassword, withPassword } from './admin.js'
 import { unpushedWords } from './in-vm.js'
 import { proposedSize, type Room, type VmSize } from './size.js'
-import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type VmState } from './vm.js'
+import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisComputer, unable, unpushedWork, vmState, type VmState } from './vm.js'
 import { GH_LOGOUT, ghLoginOf, type Warning } from './warning.js'
 import { githubWarnings, outsideVm } from './warnings.js'
 import { ghLogout as logOutOfGh } from './own-logins.js'
@@ -20,7 +20,7 @@ export type { Warning } from './warning.js'
 /** What a press answered: done or started, or why not, in words. */
 export type Pressed = { ok: true } | { ok: false; error: string }
 
-/** On a machine shared by a team, only its owners change how it is kept. */
+/** On a computer shared by a team, only its owners change how it is kept. */
 function refused(caller: TeamCaller | undefined): Pressed | undefined {
   return caller && !caller.owner ? { ok: false, error: `Only ${anyOwner(caller.owners)} can change this.` } : undefined
 }
@@ -94,8 +94,8 @@ export interface VmRead extends VmState {
 
 /** The VM as it stands now, what this computer has for it, and why it can have none. */
 export const vm = read(async (_host: RpcComputerHost, _input: object): Promise<VmRead> => {
-  const machine = thisMachine()
-  const [state, cannot, room] = await Promise.all([vmState(machine), unable(), machine.room().catch(() => undefined)])
+  const computer = thisComputer()
+  const [state, cannot, room] = await Promise.all([vmState(computer), unable(), computer.room().catch(() => undefined)])
   return { ...state, ...(state.vm === 'none' && cannot ? { unable: cannot } : {}), ...(room ? { room } : {}) }
 })
 
@@ -107,8 +107,8 @@ export interface SetUpAsks {
 }
 
 export const setUpAsks = read(async (_host: RpcComputerHost, _input: object): Promise<SetUpAsks> => {
-  const machine = thisMachine()
-  const [room, needs] = await Promise.all([machine.room(), machine.needs()])
+  const computer = thisComputer()
+  const [room, needs] = await Promise.all([computer.room(), computer.needs()])
   return { size: proposedSize(room), ...(needs && !(await asksNoPassword()) ? { password: needs.words } : {}) }
 })
 

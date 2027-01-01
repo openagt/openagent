@@ -51,7 +51,7 @@ test('a period that is no whole number, or out of its reach, is refused, and the
   assert.deepEqual([rebuildableDays, wholeMonths, entireMonths], [14, 3, 12])
 })
 
-test('on a machine shared by a team, everyone sees the last cleanup, and only its owners change anything', async () => {
+test('on a computer shared by a team, everyone sees the last cleanup, and only its owners change anything', async () => {
   const last = { at: '2026-12-20T00:00:00.000Z' }
   await changeHistory(history => ({ ...history, last }))
   const member = computerRpcHost({ caller: caller(false) })

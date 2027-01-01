@@ -44,7 +44,7 @@ async function liveRun(repo: string, id: string, host: string, pid: number, stat
   return card
 }
 
-test('a running checkout under a dead pid on this machine is ended, recorded failed with what it said, and kept for its next message, then reclaimed', async () => {
+test('a running checkout under a dead pid on this computer is ended, recorded failed with what it said, and kept for its next message, then reclaimed', async () => {
   const repo = await testRepo()
   try {
     await liveRun(repo, 'dead', 'this-box', 999_999)
@@ -70,7 +70,7 @@ test('a running checkout under a dead pid on this machine is ended, recorded fai
   }
 })
 
-test('a run at work when the machine went down goes on by itself once it is up, as after a restart: paused, told what was cut off, resumed once; one whose process died after the boot failed, its died line read after the NUL bytes the machine left', async () => {
+test('a run at work when the computer went down goes on by itself once it is up, as after a restart: paused, told what was cut off, resumed once; one whose process died after the boot failed, its died line read after the NUL bytes the computer left', async () => {
   // 2026-12-08: a hard reset at 14:32 UTC. Three runs at work then: one was recorded failed and stayed
   // so until a person wrote to it; the two that had written in the reset's last seconds were recorded
   // failed with no line saying so: the line came after the NUL bytes those writes left, and never read.
@@ -99,7 +99,7 @@ test('a run at work when the machine went down goes on by itself once it is up, 
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
     assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: "the session's process ended unexpectedly" })
     assert.deepEqual((await readUntimedDiary(repo, 'down')).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } })
-    assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }, { kind: 'message', text: 'The docs too.', id: 'q1', later: true }], 'the restart line first, with what the machine cut off, then what was queued')
+    assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }, { kind: 'message', text: 'The docs too.', id: 'q1', later: true }], 'the restart line first, with what the computer cut off, then what was queued')
     assert.deepEqual(asked.sort(), [[repo, { id: 'after', inbox: true }], [repo, { id: 'down', inbox: true }]], 'the one a message waits for goes on with it')
     assert.ok(result.kept.some(k => k.id === 'down' && k.reason === 'paused'), 'its checkout is where it goes on')
     // The next tick finds it as it left it: not resumed again.
@@ -152,7 +152,7 @@ test("a run started from another run's branch that committed nothing: its branch
   }
 })
 
-test('a marker of this machine with no checkout behind it: failed with the stderr the spawn left, else stopped as gone', async () => {
+test('a marker of this computer with no checkout behind it: failed with the stderr the spawn left, else stopped as gone', async () => {
   const repo = await testRepo()
   try {
     const mark = { host: 'this-box', pid: 999_999 }
@@ -164,7 +164,7 @@ test('a marker of this machine with no checkout behind it: failed with the stder
     const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW })
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'crashed', status: 'failed' }, { id: 'vanished', status: 'stopped' }])
     assert.match((await readUntimedDiary(repo, 'crashed'))[0]!['detail'] as string, /cannot find module agent-driver/)
-    assert.equal((await findRun(repo, 'theirs'))?.status, 'running', "another machine's marker is that machine's")
+    assert.equal((await findRun(repo, 'theirs'))?.status, 'running', "another computer's marker is that computer's")
   } finally {
     await removeRepo(repo)
   }

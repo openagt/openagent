@@ -4,7 +4,7 @@ import { paceWords } from './pace.js'
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-30T12:00:00Z')
 
-/** A week half gone, `used` percent of its quota spent. */
+/** A week half gone, `used` percent of its usage limit spent. */
 const halfway = (used: number) => paceWords(used, NOW + 3.5 * DAY, NOW)
 
 // A band, so an account spending exactly as intended does not flicker for the ordinary jitter of readings.

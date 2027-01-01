@@ -21,7 +21,7 @@ export interface WorkPlace {
  * elsewhere (the scheduler, a call on the git host, a command line) names no place, and gets a
  * branch: it runs unattended, several at once.
  *
- * Nothing to say, and a branch, for a session several people's machine runs (Team mode): the
+ * Nothing to say, and a branch, for a session several people's computer runs (Team mode): the
  * project's folder there is nobody's own.
  */
 export async function worksInOf(options: RunOptions, publish: PublishPick | undefined, { settings, caller }: Pick<RpcHost, 'settings' | 'caller'>): Promise<WorkPlace | undefined> {

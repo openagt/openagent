@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -95,7 +95,7 @@ interface Account {
   refused?: string
   /** Who its login is at the agent's service, where the agent keeps that. */
   signedInAs?: { name?: string; email?: string; plan?: string }
-  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
+  /** On a computer shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
   shared?: true
@@ -523,7 +523,7 @@ const limitsNamed = (windows: readonly { window: string }[]): boolean => windows
  * the rows start and end on the same lines, as their lengths are compared: `name` is empty where another row has names.
  */
 function LimitLine({ window: { label, percent, resetsAt }, name, width, now }: { window: AccountWindow; name: string | undefined; width: number; now: number }) {
-  const left = quotaLeft(percent)
+  const left = usageLeft(percent)
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
     <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className="flex flex-wrap items-center gap-x-2 text-xs">
@@ -700,7 +700,7 @@ function AccountRow({
                     Check again
                   </Button>
                 )}
-                {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
+                {/* On a computer shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
                     {account.shared ? 'Stop sharing' : 'Share with the team'}

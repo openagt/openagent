@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { makeWorld } from './harness.js'
 
 // The projects & settings stories (README.md): registering a repo, what the sidebar then shows,
-// how settings written in the dashboard reach the agents the daemon starts, and the usage panel.
+// how settings written in the dashboard reach the agents OpenAgent starts, and the usage panel.
 
 test('add a project: it is installed, registered, and readable like the sidebar reads it (#396)', async () => {
   const world = await makeWorld()

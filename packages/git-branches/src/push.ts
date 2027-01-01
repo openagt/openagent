@@ -15,14 +15,14 @@ import { checkoutOn, worktreeClean } from './worktree.js'
  *
  * A person pushes a finished agent's branch through the same door, by name (`pushBranchByName`):
  * the agent's checkout when one is still on the branch, under the same clean rule; else the
- * branch itself, pushed when this machine has it, left as it is when only origin does.
+ * branch itself, pushed when this computer has it, left as it is when only origin does.
  */
 
 /** Why a branch was not pushed. */
 export type PushRefusal =
   /** The directory is not a git worktree root. */
   | 'not-a-worktree'
-  /** The checkout is on no branch; or, by name, neither this machine nor origin has the branch. */
+  /** The checkout is on no branch; or, by name, neither this computer nor origin has the branch. */
   | 'no-branch'
   /** The tree holds uncommitted work: commit or delete it first. */
   | 'dirty'
@@ -72,7 +72,7 @@ export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner(
  * Push a branch by name, from the project: the caller's form, for a person landing a finished
  * agent's work. The checkout under `.branches/` that is on the branch, when one is, is pushed as
  * the agent would push it, its clean rule included. Without one, the branch itself: pushed when
- * this machine has it; left as it is when only `origin` has it (a branch pushed from elsewhere,
+ * this computer has it; left as it is when only `origin` has it (a branch pushed from elsewhere,
  * with nothing here to push). Neither: `no-branch`.
  */
 export async function pushBranchByName(repo: string, branch: string, git: GitRunner = nodeGitRunner()): Promise<PushOutcome> {

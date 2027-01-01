@@ -20,12 +20,12 @@ export interface DashboardOptions {
   /** Port to bind. Default `4200`; pass `0` for an ephemeral port. */
   port?: number
   /**
-   * What every RPC acts through (rpc-serve.ts): the daemon's own closures, a Start among them.
+   * What every RPC acts through (rpc-serve.ts): OpenAgent's own closures, a Start among them.
    */
   context: DashboardContext
   /**
    * Serve the new dashboard bundle (#405) from this directory — the built SPA
-   * (`index.html` + `assets/**`). The daemon also mounts the dashboard's RPC surface
+   * (`index.html` + `assets/**`). OpenAgent also mounts the dashboard's RPC surface
    * at `/_rpc`. Omit only for a broken install with
    * no built bundle, where the server reports the bundle is missing.
    */
@@ -63,7 +63,7 @@ export interface Dashboard {
  * Start the localhost dashboard: a tiny `node:http` server that serves the built SPA (#405) and
  * mounts its RPC surface at `/_rpc`. It knows nothing of a session's events: `@openagt/sessions`
  * streams them, by a route of its own. The RPCs run in the
- * daemon's own process, so `sendStartedAgain` calls the daemon's own closure through
+ * OpenAgent's own process, so `sendStartedAgain` calls its own closure through
  * {@link DashboardOptions.context}.
  */
 export async function startDashboard(opts: DashboardOptions): Promise<Dashboard> {
@@ -120,7 +120,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     // The computer's modules are no project's, and are served by their package alone.
     // So are the ones OpenAgent brings to projects, from its own copy, for another computer's project.
     if ([COMPUTER_MODULES_PREFIX, BROUGHT_MODULES_PREFIX, MODULES_PREFIX].some(prefix => pathname.startsWith(`${prefix}/`))) {
-      // Void-dispatched like the bundle: a throw here must answer, not take the daemon down (#938).
+      // Void-dispatched like the bundle: a throw here must answer, not take OpenAgent down (#938).
       void serveModuleFile(req, res, pathname).catch(() => {
         if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('module file unreadable')
       })

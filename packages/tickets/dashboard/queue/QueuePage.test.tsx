@@ -202,9 +202,9 @@ describe('QueuePage', () => {
     test('a start that is refused says why', async () => {
       show()
       await screen.findByText('Hot fix')
-      host.startRun.mockResolvedValueOnce({ ok: false, error: 'the daemon refused' })
+      host.startRun.mockResolvedValueOnce({ ok: false, error: 'OpenAgent refused' })
       fireEvent.click(screen.getByRole('button', { name: 'Start now: entry 1' }))
-      expect((await screen.findByRole('alert')).textContent).toBe('the daemon refused')
+      expect((await screen.findByRole('alert')).textContent).toBe('OpenAgent refused')
     })
 
     test('an entry a working agent was asked says so, and opens that agent; one that only waits does not', async () => {

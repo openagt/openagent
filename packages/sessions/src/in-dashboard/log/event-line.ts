@@ -108,12 +108,12 @@ function formatDriverEvent(event: DriverEvent): string {
   }
 }
 
-/** Quiet on the happy path: only worth a line when the quota is actually tight. */
+/** Quiet on the happy path: only worth a line when the usage limit is near or reached. */
 function formatRateLimit(limit: DriverRateLimit): string {
   const resets = new Date(limit.resetsAt).toISOString()
-  if (limit.status === 'rejected') return `✗ quota exhausted (${limit.window}), resets ${resets}`
-  if (limit.status === 'allowed_warning') return `! quota running low (${limit.window}), resets ${resets}`
-  return `· quota ${limit.status} (${limit.window}), resets ${resets}`
+  if (limit.status === 'rejected') return `✗ usage limit reached (${limit.window}), resets ${resets}`
+  if (limit.status === 'allowed_warning') return `! usage limit almost reached (${limit.window}), resets ${resets}`
+  return `· usage limit ${limit.status} (${limit.window}), resets ${resets}`
 }
 
 function truncate(text: string, max = 100): string {

@@ -6,7 +6,7 @@ import { reportedBy } from './reported-by.js'
 // comment there, as whoever opens one does (#3035). `github open` leaves the session on its record and its link in the
 // text; `gh`, which opens every issue and discussion, leaves nothing: the session's log tells then.
 
-/** How far GitHub's clock and this machine's may differ. */
+/** How far GitHub's clock and this computer's may differ. */
 const CLOCKS_MS = 2 * 60_000
 
 /** How long after a thread was opened the log of the run that opened it names it at the latest: its agent reads the address back at once, within 8 seconds in every log measured (#3035). */
@@ -23,7 +23,7 @@ export function sessionsLinked(body: string): { run: string; url: string }[] {
   return [...(body.split('\n')[0] ?? '').matchAll(SESSION)].map(found => ({ run: found[2]!, url: found[1]! }))
 }
 
-/** Whether every one of `links` opens on the dashboard at `dashboard`, this machine's: none is another machine's session, which hears the thread there. */
+/** Whether every one of `links` opens on the dashboard at `dashboard`, this computer's: none is another computer's session, which hears the thread there. */
 export const allHere = (links: readonly { url: string }[], dashboard: string): boolean => links.every(link => link.url.startsWith(`${dashboard}/`))
 
 /**

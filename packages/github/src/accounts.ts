@@ -146,7 +146,7 @@ export async function settleAdded(root: string, gh: GhRunner, cwd: string, files
   rmSync(dir, { recursive: true, force: true })
   renameSync(adding, dir)
   writeFile600(join(dir, 'account.json'), `${JSON.stringify(facts, null, 2)}\n`)
-  // On a machine shared by a team, the account is the one's who started its login.
+  // On a computer shared by a team, the account is the one's who started its login.
   const team = readPicks(picks).team
   if (team?.adding !== undefined) changeTeamPicks(({ adding, ...rest }) => ({ ...rest, owners: { ...rest.owners, [facts.login]: adding! } }), picks)
   return facts.login
@@ -161,7 +161,7 @@ export function picksPath(env: NodeJS.ProcessEnv = process.env): string {
 interface PicksFile {
   /** The account runs use, by host. */
   runs: Record<string, string>
-  /** On a machine shared by a team: whose each account is, and which are shared. */
+  /** On a computer shared by a team: whose each account is, and which are shared. */
   team?: TeamPicks
 }
 
@@ -174,7 +174,7 @@ export interface TeamPicks {
   owners: Record<string, string>
   shared: string[]
   adding?: string
-  /** Every owner's GitHub username, as last told: an account one of them added may be the machine's. */
+  /** Every owner's GitHub username, as last told: an account one of them added may be the computer's. */
   teamOwners?: string[]
 }
 
@@ -303,7 +303,7 @@ export async function installedAccounts(root: string, cwd: string, gh: GhRunner)
 }
 
 /** Whether `login` may be the account of work with no person behind it: not a member's own, which they do not share. */
-function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
+function mayBeThisComputers(login: string, team: TeamPicks | undefined): boolean {
   const owner = team?.owners[login]
   return owner === undefined || team!.shared.includes(login) || team!.teamOwners?.some(login => sameLogin(login, owner)) === true
 }
@@ -311,7 +311,7 @@ function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
 /** `login` became a teammate's own: what has no person behind it works as it no more. */
 export function ownAlone(login: string, path: string = picksPath()): void {
   const picks = readPicks(path)
-  if (picks.runs[HOST] !== login || mayBeMachines(login, picks.team)) return
+  if (picks.runs[HOST] !== login || mayBeThisComputers(login, picks.team)) return
   const { [HOST]: _was, ...runs } = picks.runs
   writePicks(path, { ...picks, runs })
 }
@@ -324,7 +324,7 @@ export function runsAccount(accounts: readonly GhAccount[], path: string = picks
   const picks = readPicks(path)
   const picked = picks.runs[HOST]
   if (picked !== undefined && accounts.some(a => a.login === picked)) return picked
-  const first = accounts.find(a => mayBeMachines(a.login, picks.team))?.login
+  const first = accounts.find(a => mayBeThisComputers(a.login, picks.team))?.login
   if (first !== undefined) writePicks(path, { ...picks, runs: { ...picks.runs, [HOST]: first } })
   return first
 }
@@ -400,7 +400,7 @@ export function forgetAccount(root: string, login: string, path: string = picksP
   rmSync(accountDir(root, login), { recursive: true, force: true })
   const picks = readPicks(path)
   const runs = picks.runs[HOST] === login ? Object.fromEntries(Object.entries(picks.runs).filter(([host]) => host !== HOST)) : picks.runs
-  // On a machine shared by a team, nothing of it is kept: whose it was, its sharing.
+  // On a computer shared by a team, nothing of it is kept: whose it was, its sharing.
   const team = picks.team && {
     ...picks.team,
     owners: Object.fromEntries(Object.entries(picks.team.owners).filter(([one]) => one !== login)),

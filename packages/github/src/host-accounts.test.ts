@@ -38,7 +38,7 @@ test('the accounts are read again at most once a minute, and at once after a pre
   }
 })
 
-test('on a machine shared by a team, a person has their accounts and the shared ones, and no other', async () => {
+test('on a computer shared by a team, a person has their accounts and the shared ones, and no other', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'host-accounts-team-'))
   const env = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir

@@ -7,7 +7,7 @@ import { parseInterval } from './pace.js'
 import type { Schedule } from './schedule.js'
 import { removeRepo, testRepo } from './testing.js'
 
-// The runs a command has, counted off agent-runner's records on the real branch, every machine's.
+// The runs a command has, counted off agent-runner's records on the real branch, every computer's.
 
 const mark = { host: 'this-box', pid: 4242 }
 const NONE: Schedule = { commands: [], unreadable: [] }
@@ -15,7 +15,7 @@ const NONE: Schedule = { commands: [], unreadable: [] }
 /** A schedule of skills' commands, by name. */
 const skills = (...names: string[]): Schedule => ({ commands: names.map(name => ({ name, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] })), unreadable: [] })
 
-test("a run whose prompt is the name of an automation kept on this machine counts for that automation, whatever its text was when it ran, and on this machine alone: another person's automation of the same name is another one", async () => {
+test("a run whose prompt is the name of an automation kept on this computer counts for that automation, whatever its text was when it ran, and on this computer alone: another person's automation of the same name is another one", async () => {
   const repo = await testRepo()
   try {
     const schedule: Schedule = { commands: [{ name: 'answer-comments', text: 'Answer each new comment below, in two lines.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
@@ -25,19 +25,19 @@ test("a run whose prompt is the name of an automation kept on this machine count
     await recordRun(repo, { id: 'x0', startedAt: '2026-09-16T15:00:00.000Z', status: 'done', intent: 'Answer each new comment below, in two lines.', caller: { runner: { host: 'this-box' } } }, [])
     await recordRun(repo, { id: 'x1', startedAt: '2026-09-16T15:10:00.000Z', status: 'running', intent: 'answer-comments is broken, fix it', caller: { runner: { host: 'this-box' } } }, [])
     await recordRun(repo, { id: 'x2', startedAt: '2026-09-16T15:20:00.000Z', status: 'running', intent: '/answer-comments', caller: { runner: { host: 'this-box' } } }, [])
-    // A teammate keeps an automation of the same name on their machine: theirs.
+    // A teammate keeps an automation of the same name on their computer: theirs.
     await recordRun(repo, { id: 't0', startedAt: '2026-09-16T16:00:00.000Z', status: 'running', intent: 'answer-comments', caller: { runner: { host: 'their-box' } } }, [])
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'this-box'), '2026-09-16T14:01:00.000Z')
     assert.deepEqual((await inFlight(repo, 'answer-comments', schedule, 'this-box')).map(c => c.id), ['o1'])
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'their-box'), '2026-09-16T16:00:00.000Z')
-    // Where the name is a skill's command, a run with no slash is no run of it, on any machine.
+    // Where the name is a skill's command, a run with no slash is no run of it, on any computer.
     assert.equal(await lastStart(repo, 'answer-comments', skills('answer-comments'), 'this-box'), '2026-09-16T15:20:00.000Z', 'only the one typed as a command')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("each command's last run, with its id and its start: the latest run of a command, and it says failed only when that run failed, so a later run that is going, ended well, was stopped or waits takes the failure's place; an automation kept on this machine counts this machine's runs alone", async () => {
+test("each command's last run, with its id and its start: the latest run of a command, and it says failed only when that run failed, so a later run that is going, ended well, was stopped or waits takes the failure's place; an automation kept on this computer counts this computer's runs alone", async () => {
   const repo = await testRepo()
   try {
     const schedule: Schedule = { commands: [...skills('work-queue', 'update-tickets', 'triage', 'plan-tickets', 'never-ran').commands, { name: 'tidy', text: 'Tidy up.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
@@ -79,7 +79,7 @@ test('a record whose start is not a time is not counted as a start: a record wri
   }
 })
 
-test("the last start of a skill's command is its newest card on any machine, whatever became of the run; a command never started has none", async () => {
+test("the last start of a skill's command is its newest card on any computer, whatever became of the run; a command never started has none", async () => {
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
@@ -93,7 +93,7 @@ test("the last start of a skill's command is its newest card on any machine, wha
   }
 })
 
-test("in flight counts the running cards of one skill's command, whatever the machine, and those paused while OpenAgent restarts; a card agent-runner did not write is not counted", async () => {
+test("in flight counts the running cards of one skill's command, whatever the computer, and those paused while OpenAgent restarts; a card agent-runner did not write is not counted", async () => {
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
@@ -127,14 +127,14 @@ test("a run counts for the skill's command its prompt names with a slash, else f
   assert.equal(commandOf({ id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: '/triage quick' }, schedule, 'this-box'), undefined)
 })
 
-test('a run a row resumed counts for that row from its resume on, on the machine that resumed it: in flight while it runs, its resume as the row\'s last start and last run; it still counts for the command it was started for', async () => {
+test('a run a row resumed counts for that row from its resume on, on the computer that resumed it: in flight while it runs, its resume as the row\'s last start and last run; it still counts for the command it was started for', async () => {
   const repo = await testRepo()
   try {
     const schedule = skills('work-queue', 'reply')
     const resumed = (by: string, at: string, host = 'this-box') => ({ runner: { host, resumed: { by, at } } })
     await recordRun(repo, { id: 'w1', startedAt: '2026-09-16T09:00:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T12:00:00.000Z') }, [])
     await recordRun(repo, { id: 'w2', startedAt: '2026-09-16T10:00:00.000Z', status: 'failed', intent: '/work-queue', caller: resumed('reply', '2026-09-16T11:00:00.000Z') }, [])
-    // Resumed on another machine, and resumed by hand since (no row on its mark): neither is this row's.
+    // Resumed on another computer, and resumed by hand since (no row on its mark): neither is this row's.
     await recordRun(repo, { id: 'w3', startedAt: '2026-09-16T10:30:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T13:00:00.000Z', 'their-box') }, [])
     await recordRun(repo, { id: 'w4', startedAt: '2026-09-16T10:40:00.000Z', status: 'running', intent: '/work-queue', caller: { runner: { host: 'this-box' } } }, [])
     assert.deepEqual((await inFlight(repo, 'reply', schedule, 'this-box')).map(c => c.id), ['w1'])

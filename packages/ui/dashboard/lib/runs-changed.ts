@@ -3,7 +3,7 @@ import type { AppChange } from '../../src/plugin.js'
 import type { Again } from './use-async.js'
 import { heard } from './rpc.js'
 
-// The daemon tells the page the moment the runs of a project change, here or on another computer
+// OpenAgent tells the page the moment the runs of a project change, here or on another computer
 // (`GET /_rpc/changes`), and the reads that list runs read again at once; and the moment a pull
 // request stands otherwise, when the reads that show one (the rows of the runs, a run's own page)
 // read again together, so none says "open" of a request another already says is merged. While it tells, those
@@ -11,7 +11,7 @@ import { heard } from './rpc.js'
 // whole page, open while a read listens and the tab is shown; `EventSource` opens it again by
 // itself when it drops (this file, when a gateway answered in OpenAgent's place), and every listener reads again then, for what changed meanwhile.
 
-/** How often a read of the runs polls while the daemon tells it of every change. */
+/** How often a read of the runs polls while OpenAgent tells it of every change. */
 export const TOLD_EVERY_MS = 15_000
 
 /** How soon a stream the browser gave up on is opened again. */
@@ -89,7 +89,7 @@ function disconnect(): void {
 }
 
 if (typeof document !== 'undefined') {
-  // A tab not shown reads nothing, so it is told nothing: the daemon stops following for it.
+  // A tab not shown reads nothing, so it is told nothing: OpenAgent stops following for it.
   document.addEventListener('visibilitychange', () => (shown() ? connect() : disconnect()))
 }
 
@@ -121,7 +121,7 @@ export function onPrsChanged(read: (turn: number) => void): () => void {
   }
 }
 
-/** Whether the daemon tells the page of every change of the runs right now. */
+/** Whether OpenAgent tells the page of every change of the runs right now. */
 function useRunsTold(): boolean {
   return useSyncExternalStore(
     listener => {
@@ -143,7 +143,7 @@ export function prsAgain(): Again {
   return read => onPrsChanged(read)
 }
 
-/** How often a read of the runs polls: `everyMs`, or slowly while the daemon tells of every change. */
+/** How often a read of the runs polls: `everyMs`, or slowly while OpenAgent tells of every change. */
 export function useRunsPace(everyMs: number): number {
   return useRunsTold() ? Math.max(everyMs, TOLD_EVERY_MS) : everyMs
 }

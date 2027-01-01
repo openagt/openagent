@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sameLogin, type TeamCaller } from './team.js'
 
-// Team mode's file (a machine shared by a team, each person signed in as themselves with GitHub):
+// Team mode's file (a computer shared by a team, each person signed in as themselves with GitHub):
 // what it keeps, in one file of the computer's own beside the registry, mode 0600. Whether it is
 // on, whose it is, who may sign in, and the browsers signed in, each by a hash of its key, never
 // the key. The dashboard (`ui`'s team/) keeps it; a module reads it to know who is on the team,
@@ -128,7 +128,7 @@ export function mayEnter(team: Team, login: string): boolean {
 }
 
 /**
- * The teammate `login` is, as a call or a run is for them: an owner or a member, on a machine whose
+ * The teammate `login` is, as a call or a run is for them: an owner or a member, on a computer whose
  * Team mode is on; none for anyone else, and for every login while Team mode is off.
  */
 export function teammateOf(team: Team, login: string): TeamCaller | undefined {

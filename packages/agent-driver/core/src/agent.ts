@@ -59,17 +59,17 @@ export interface Driver {
   /** Boot a session bound to a workspace directory. */
   start(opts: DriverStartOptions): Promise<DriverSession>
   /**
-   * Ask the agent where the account's subscription quota stands (#521), for the
+   * Ask the agent where the account's usage stands (#521), for the
    * consumption limits in #519. Account-wide and independent of any session, so
    * it hangs off the driver rather than off {@link DriverSession}.
    *
    * Optional: an agent that can't report it omits the method entirely, the same
    * way {@link DriverRateLimit} is omitted by drivers that can't emit it.
    */
-  readQuota?(opts?: { signal?: AbortSignal }): Promise<DriverQuota>
+  readAccountUsage?(opts?: { signal?: AbortSignal }): Promise<DriverAccountUsage>
   /**
    * Ask the agent which models it offers, in the order it lists them: the same list its own model
-   * picker shows the person, for their login. Account-wide like {@link readQuota}, and costs no
+   * picker shows the person, for their login. Account-wide like {@link readAccountUsage}, and costs no
    * prompt. On accounts ({@link RunAgentOptions.accounts}), asked on the one a run takes first. Rejects,
    * with the reason in words, when the agent could not say, and with the error's `code` `ENOENT` where
    * its program is not on this computer.
@@ -188,7 +188,7 @@ export const PERSONAL_PARTS = ['memory', 'connectors', 'skills'] as const
  * Which parts of the person's own setup a coding agent loads: `true` loads the part, `false`
  * keeps it out. `memory` is what the agent remembers across sessions on its own; `connectors` are
  * the apps and accounts linked to the person's login; `skills` are the person's own instructions,
- * skills and settings files. Every adapter that starts a coding agent on this machine takes the same three and turns each
+ * skills and settings files. Every adapter that starts a coding agent on this computer takes the same three and turns each
  * off with its own switches; a part an adapter cannot turn off is a warning in its readiness check, never a
  * silent "off". An adapter given none loads everything, as its CLI does on its own.
  */
@@ -479,7 +479,7 @@ export interface DriverUsage {
    *
    * Note this is a notional price under a subscription: the user pays a flat fee,
    * and the agent reports what the turn would have cost on metered API pricing.
-   * What a subscription actually spends is quota, which {@link DriverQuota}
+   * What counts toward a subscription's limits is its usage, which {@link DriverAccountUsage}
    * carries and a spending limit (#519) gates on.
    */
   costUsd?: number
@@ -508,7 +508,7 @@ export interface DriverUsage {
 }
 
 /**
- * Where the account's subscription quota stands, as reported by the wrapped
+ * Where the account's usage stands, as reported by the wrapped
  * agent (#517). Claude Code emits one of these per turn on its `stream-json`
  * output; drivers that cannot report it simply omit it. This is the account
  * limit, not this agent's spend — {@link DriverUsage} covers the latter.
@@ -522,7 +522,7 @@ export interface DriverRateLimit {
    */
   status: string
   /**
-   * Which quota window this reports on (`five_hour`, `seven_day`,
+   * Which usage window this reports on (`five_hour`, `seven_day`,
    * `seven_day_opus`, `seven_day_sonnet`, `weekly`). Left open for the same
    * reason: the agent adds windows as plans change.
    */
@@ -547,7 +547,7 @@ export interface DriverRateWindow {
 }
 
 /**
- * One quota window and how much of it the account has burned (#521).
+ * One usage window and how much of it the account has burned (#521).
  *
  * The three concepts here are easy to confuse. {@link DriverUsage} is what *this
  * run* spent. {@link DriverRateLimit} is a per-turn traffic light (are we still
@@ -555,7 +555,7 @@ export interface DriverRateWindow {
  * the *proportion* of a window consumed, which is the only one of the three that
  * can fill a progress bar.
  */
-export interface DriverQuotaWindow {
+export interface DriverAccountUsageWindow {
   /** The window's name exactly as the agent phrased it, e.g. `"Current session"`. */
   label: string
   /**
@@ -581,7 +581,7 @@ export interface DriverQuotaWindow {
 }
 
 /**
- * Why a quota read came back empty.
+ * Why a usage read came back empty.
  *
  * The split that matters is transient vs authoritative. `fetch-failed`,
  * `timeout` and `unrecognized` describe *this attempt* (the agent's own usage
@@ -590,14 +590,14 @@ export interface DriverQuotaWindow {
  * the account or the install and are a statement about the setup, so a retained
  * reading must not outlive them.
  */
-export type DriverQuotaUnavailableReason =
+export type DriverAccountUsageUnavailableReason =
   /** The agent's own usage fetch failed, e.g. refused upstream. Transient. */
   | 'fetch-failed'
   /** The agent did not answer in time. Transient. */
   | 'timeout'
   /** The agent binary isn't installed or isn't on `PATH`. */
   | 'agent-not-found'
-  /** The account has no subscription quota to report (e.g. API-key auth). */
+  /** The account has no usage to report (e.g. API-key auth). */
   | 'no-subscription'
   /**
    * The agent answered, but not in a shape we recognize (it reworded the readout).
@@ -609,20 +609,20 @@ export type DriverQuotaUnavailableReason =
    */
   | 'unrecognized'
 
-/** Whether a {@link DriverQuotaUnavailableReason} describes this attempt rather than the setup. */
-export function isTransientQuotaReason(reason: DriverQuotaUnavailableReason): boolean {
+/** Whether a {@link DriverAccountUsageUnavailableReason} describes this attempt rather than the setup. */
+export function isTransientUsageReason(reason: DriverAccountUsageUnavailableReason): boolean {
   return reason === 'fetch-failed' || reason === 'timeout' || reason === 'unrecognized'
 }
 
 /**
- * Where the account's subscription quota stands (#521), as a whole reading.
+ * Where the account's usage stands (#521), as a whole reading.
  *
  * Modelled as available-or-not rather than as an empty window list, so a caller
  * can't mistake "we couldn't ask" for "nothing is used".
  */
-export type DriverQuota =
-  | { available: true; windows: DriverQuotaWindow[] }
-  | { available: false; reason: DriverQuotaUnavailableReason }
+export type DriverAccountUsage =
+  | { available: true; windows: DriverAccountUsageWindow[] }
+  | { available: false; reason: DriverAccountUsageUnavailableReason }
 
 /**
  * One piece of work the agent runs in the background, as its CLI names it: `id` is the CLI's own
@@ -814,11 +814,11 @@ export type DriverEvent =
    * for a driver whose session has one of its own (#1317) — a cloud session, say — so a
    * caller can link there instead of the generic entry point; drivers without one omit it.
    * `anchorSha` is the hand-off anchor commit (#1601), for a driver whose session does its
-   * work on a branch of its own naming that this machine can only recognize later by
+   * work on a branch of its own naming that this computer can only recognize later by
    * ancestry; drivers whose work stays on the designated branch omit it.
    */
   | { type: 'result'; text: string; sessionId?: string; sessionLink?: string; anchorSha?: string; usage?: DriverUsage }
-  /** Where the account's subscription quota stands (#517). */
+  /** Where the account's usage stands (#517). */
   | { type: 'rate-limit'; limit: DriverRateLimit }
   /** The agent (or its transport) errored. */
   | { type: 'error'; message: string }
@@ -1041,7 +1041,7 @@ export interface AgentAccount {
   resetsAt?: number
   /** Its plan, by its service's own word ("free", "pro"), as its agent last said. */
   plan?: string
-  /** On a machine shared by a team, who added it, by GitHub username; none: from before, every owner's. */
+  /** On a computer shared by a team, who added it, by GitHub username; none: from before, every owner's. */
   owner?: string
   /** Shared with the team by its owner: everyone's runs may use it. */
   shared?: true

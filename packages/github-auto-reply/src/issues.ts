@@ -19,12 +19,12 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * which is theirs. An outsider's issue starts nothing; once a maintainer calls the agent there,
  * the reply look starts a session, the caller's.
  *
- * New is opened since the row was switched on on this machine (`since`), and still open. Left out:
- * - an issue a run of this machine is for: answered already, or a maintainer called the agent there
+ * New is opened since the row was switched on on this computer (`since`), and still open. Left out:
+ * - an issue a run of this computer is for: answered already, or a maintainer called the agent there
  *   and the reply look started a run for it;
  * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account
  *   (not a person's own, `callable`): the reply look starts its run as for any call;
- * - one an agent answered, from this machine or another (a comment with an agent's mark), or took:
+ * - one an agent answered, from this computer or another (a comment with an agent's mark), or took:
  *   an agent's account (`isAgentLogin`) put 👀 on it, as this check does (#2665). Anyone else's 👀 takes nothing: nobody
  *   says they answer it (#3323: a 👀 as a person's own account, with no answer after it, kept every agent off the issue);
  * - one an agent opened: one of OpenAgent's accounts, whatever its body says, but a report from the
@@ -39,8 +39,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  *
  * Each issue it tells gets 👀 as it is first told, as the account its run works as, so whoever opened
  * it sees at once that OpenAgent saw it, also while it waits for a run (the row's cap is held, no
- * quota). It is told again at each look until then: this check's own 👀, kept in its cache, takes it
- * from no run of this machine (#2829), another agent's does. Of several that wait, the oldest is told
+ * usage limit). It is told again at each look until then: this check's own 👀, kept in its cache, takes it
+ * from no run of this computer (#2829), another agent's does. Of several that wait, the oldest is told
  * first, and takes the next free run (#3090). The comments its opener wrote in it get
  * their 👀 with it, or at the first look after they were written (#2886). Its run owes the issue and
  * those comments, as a call's run owes the call, but for a comment that begins with @ and a person,
@@ -59,7 +59,7 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * are a cache in the clone's own `.git` folder.
  *
  * Whoever opened an issue is its run's caller, as a call's writer is, and the run is
- * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
+ * theirs: on a computer shared by a team, a teammate with an agent account here has their own agent
  * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
  * account runs use; someone who is none of this OpenAgent's people as the run's guest.
  * An issue one of OpenAgent's accounts opened is whoever's added the account ({@link adderOf}), its
@@ -168,7 +168,7 @@ const byAgent = (node: Node, agents: readonly string[]): boolean => {
   const login = author(node)?.toLowerCase()
   return login !== undefined && agents.some(one => one.toLowerCase() === login)
 }
-/** A comment an agent wrote: by one of OpenAgent's accounts, or with an agent's mark, as an agent on another machine signs. */
+/** A comment an agent wrote: by one of OpenAgent's accounts, or with an agent's mark, as an agent on another computer signs. */
 const agentWrote = (node: Node, agents: readonly string[]): boolean => agentSigned(text(node['body'])) || byAgent(node, agents)
 
 /** A 👀 on an issue, as the check's cache keeps its own. */

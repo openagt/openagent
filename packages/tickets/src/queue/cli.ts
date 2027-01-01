@@ -6,11 +6,11 @@ import { QUEUE_FILE } from '../names.js'
 import { appendQueueEntry, insertQueueEntry, parseQueueEntries, removeQueueEntry } from './queue.js'
 
 /**
- * The command line over the package: the same operations a daemon calls, for an agent (and a
+ * The command line over the package: the same operations OpenAgent calls, for an agent (and a
  * person) in a shell, in any clone of the repository. It answers as every OpenAgent command does
  * (`runCommandLine`); a refusal here is a rule saying no: there is no such entry.
  *
- * It reads and writes the project's data on this machine. The package's own module changes the
+ * It reads and writes the project's data on this computer. The package's own module changes the
  * queue through this command, as an agent does, and reads it through its server part.
  */
 

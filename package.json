@@ -7,7 +7,7 @@
   "packageManager": "pnpm@11.5.3",
   "scripts": {
     "build": "pnpm -r run build",
-    "// Serve the production build the way an install does: the daemon, not a static server": "",
+    "// Serve the production build the way an install does: OpenAgent, not a static server": "",
     "preview": "pnpm build && node packages/dashboard/dist/bin.js",
     "dev": "pnpm build && pnpm -C packages/ui dev",
     "// The real dashboard on a throwaway home, with scripted offline runs: walk every flow, for free": "",

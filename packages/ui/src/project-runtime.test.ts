@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OPENAGENT_DIR, projectId } from '@openagt/plugins'
 import type { App } from './app.js'
-import { createProjectRuntime } from './daemon-runtime.js'
+import { createProjectRuntime } from './project-runtime.js'
 import { listTestProject } from './test-projects.js'
 import { handDownTestDistribution } from './test-distribution.js'
 
 handDownTestDistribution()
 
-// A folder `openagent` is started in, as the daemon makes it a project.
+// A folder `openagent` is started in, as OpenAgent makes it a project.
 
 async function project(): Promise<string> {
   const cwd = await realpath(await mkdtemp(join(tmpdir(), 'openagent-runtime-')))

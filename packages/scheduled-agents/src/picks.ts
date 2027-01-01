@@ -19,7 +19,7 @@ export interface Picks {
 }
 
 /** Why a switch or a pace cannot be saved here. */
-export const NO_SETTINGS = "this machine's switches and paces are OpenAgent's settings, which a command reaches only where OpenAgent started it: from its dashboard, or an agent it started"
+export const NO_SETTINGS = "this computer's switches and paces are OpenAgent's settings, which a command reaches only where OpenAgent started it: from its dashboard, or an agent it started"
 
 /** The switches and paces this computer keeps in `settings` for the project at `repo`: none outside OpenAgent, where there are no settings. */
 export async function readPicks(repo: string, settings: Settings | undefined): Promise<Picks> {

@@ -12,7 +12,7 @@ import { SeenTracker } from './seen.js'
 // only hears of what happens while they are watching, never of what was already there.
 //
 // The baseline used to be a count: the first two observations, whatever they held (#1625). A page
-// opened while the daemon could not reach the git host spent both of them on empty lists, and the
+// opened while OpenAgent could not reach the git host spent both of them on empty lists, and the
 // first fetch that did reach the git host announced every already-open pull request as new.
 
 /** The per-feed half: identity plus wording and click target. */

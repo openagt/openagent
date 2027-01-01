@@ -62,7 +62,7 @@ ${helpText(`A run is on an agent profile (a name and a saved set of run options,
 
 ${helpText(`A session's picks, for that run alone: OPENAGENT_PLUGINS_WITHOUT names enabled plugins it goes without, their names separated by commas, so it gets none of their skills and none of their steps: set to nothing, none of them; unset, its agent profile's; OPENAGENT_PROJECT_SKILLS says which of the project's own skills (.agents/skills/<name>, .claude/skills/<name>) stay in its checkout: all, none, or their names separated by commas, the others left out of that checkout by git's sparse checkout, nothing committed; unset, its agent profile's, and all when that names none. The record keeps the picks, and a resumed run goes on with them.`)}
 
-${helpText(`A run's coding agent loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a run does the same job on every machine. The file is this machine's: keep it out of git (this tool hides .agent-runner/ from git once a run has started here).`)}
+${helpText(`A run's coding agent loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a run does the same job on every computer. The file is this computer's: keep it out of git (this tool hides .agent-runner/ from git once a run has started here).`)}
 ${helpRows([
   ['personal:', ''],
   ['  memory: off', `Claude Code's auto-memory; Codex's memories`],
@@ -131,7 +131,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (process.env[PROFILE_ENV]?.trim() && values.resume !== undefined) throw new UsageError(`${PROFILE_ENV} is for a new run: a run continues on the agent profile its record names`)
     // The session's picks, in the environment the same way; a resumed run goes on with the ones its record keeps.
     const picks = fromEnvironment(sessionPicksNamed)
-    // On a machine shared by a team, who the run is for, by whoever started it ({@link CALLER_ENV}); a resumed run goes on for the one its record names.
+    // On a computer shared by a team, who the run is for, by whoever started it ({@link CALLER_ENV}); a resumed run goes on for the one its record names.
     const caller = callerFromEnv(process.env)
     if (caller !== undefined && values.resume !== undefined) throw new UsageError(`${CALLER_ENV} is for a new run: a run goes on for the person its record names`)
     if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV}, ${PROJECT_SKILLS_ENV} and ${INSTALLED_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)

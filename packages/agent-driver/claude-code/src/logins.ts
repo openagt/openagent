@@ -3,9 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { probeCli, type AgentAccount, type AgentLogins, type DriverQuota, type LoginWho, type UsageWindow } from '@openagt/agent-driver'
+import { probeCli, type AgentAccount, type AgentLogins, type DriverAccountUsage, type LoginWho, type UsageWindow } from '@openagt/agent-driver'
 import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, loginEnded, ownEnv, personalClaudeDir } from './claude-accounts.js'
-import { claudeUsagePath, keptClaudeReading, readClaudeQuota } from './claude-code-quota.js'
+import { claudeUsagePath, keptClaudeReading, readClaudeUsage } from './claude-code-usage.js'
 import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 
 // Claude Code's accounts (`RunAgent.accounts`, the list `claude`): the person's own login, which
@@ -17,7 +17,7 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 //
 // How full a login is, Claude Code says through `/usage`, and it refuses `/usage` when asked too
 // often, for minutes, whoever asks: every tab of a card and OpenAgent's own poller count against
-// one login. So the reading kept for everyone on this computer (`readClaudeQuota`) serves the
+// one login. So the reading kept for everyone on this computer (`readClaudeUsage`) serves the
 // cards for longer than OpenAgent's poller waits between its own reads; an added account's is
 // kept in its folder. A failed reading serves nobody: it may say more of the process that took it
 // (a sandbox with no credentials) than of the login.
@@ -35,9 +35,9 @@ function modelWeek(label: string): string | undefined {
 }
 
 /** A `/usage` reading in the names a turn's own windows go by; none for one that said nothing. */
-function readingWindows(quota: DriverQuota): UsageWindow[] | undefined {
-  if (!quota.available) return undefined
-  const windows = quota.windows.flatMap((window): UsageWindow[] => {
+function readingWindows(usage: DriverAccountUsage): UsageWindow[] | undefined {
+  if (!usage.available) return undefined
+  const windows = usage.windows.flatMap((window): UsageWindow[] => {
     const name = window.kind === 'session' ? 'five_hour' : window.kind === 'week' ? 'seven_day' : window.kind === 'week-model' ? modelWeek(window.label) : undefined
     return name ? [{ window: name, percentUsed: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []
   })
@@ -85,9 +85,9 @@ export interface ClaudeLoginsDeps {
   /** How a sign-in is run. Claude Code's own (`claude auth login`, in the account's folder) when unsaid. */
   mint?: Mint
   /** Claude Code's `/usage`, of the person's own login. */
-  quota?: () => Promise<DriverQuota>
+  usage?: () => Promise<DriverAccountUsage>
   /** Claude Code's `/usage` with `env`, its reading kept in `keptIn`: an added account's. */
-  quotaIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverQuota>
+  usageIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverAccountUsage>
   /** Claude Code's own logout with `env`: an added account's, as it is taken off the list. */
   logOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
   /** The clock a kept reading is told old by. */
@@ -114,8 +114,8 @@ function claudeLogOut(env: NodeJS.ProcessEnv): Promise<void> {
 /** Claude Code's accounts on this computer. */
 export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const mint = deps.mint ?? mintClaude
-  const quota = deps.quota ?? (() => readClaudeQuota({ env: ownEnv(process.env) }))
-  const quotaIn = deps.quotaIn ?? ((env, keptIn) => readClaudeQuota({ env, keptIn }))
+  const usage = deps.usage ?? (() => readClaudeUsage({ env: ownEnv(process.env) }))
+  const usageIn = deps.usageIn ?? ((env, keptIn) => readClaudeUsage({ env, keptIn }))
   const logOutIn = deps.logOutIn ?? claudeLogOut
   const now = deps.now ?? Date.now
   /** Whether an added account's folder keeps a login: none for one signed out or whose login ended, nor for one with no folder here. */
@@ -211,13 +211,13 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         const keptIn = join(folder, USAGE_FILE)
         const kept = keptClaudeReading(keptIn, now(), keptFor)
         if (kept) return readingWindows(kept)
-        const read = await quotaIn(folderEnv(folder, env), keptIn).catch(() => undefined)
+        const read = await usageIn(folderEnv(folder, env), keptIn).catch(() => undefined)
         return read ? readingWindows(read) : undefined
       }
       const kept = keptClaudeReading(claudeUsagePath(env), now(), keptFor)
       if (kept) return readingWindows(kept)
       if (!ownLoginThere(env)) return undefined
-      const read = await quota().catch(() => undefined)
+      const read = await usage().catch(() => undefined)
       return read ? readingWindows(read) : undefined
     },
   }

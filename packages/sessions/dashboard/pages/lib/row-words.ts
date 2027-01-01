@@ -5,11 +5,11 @@ import { formatResetMoment } from '@openagt/ui/module'
 
 /**
  * The chat's own words for the rows that are neither a message, a step, nor a card: how a run
- * ended, what it reported, where its work is, what the model's quota is doing.
+ * ended, what it reported, where its work is, where the usage limit stands.
  *
  * The terminal writes those lines for a terminal — `■ stopped`, `  branch: fix-the-thing`,
- * `✗ quota exhausted (five_hour), resets 2026-10-16T18:30:00.000Z` — with a glyph for the kind,
- * two spaces for depth and a machine's spelling of a time. In a chat none of that reads: there is
+ * `✗ usage limit reached (five_hour), resets 2026-10-16T18:30:00.000Z` — with a glyph for the kind,
+ * two spaces for depth and a computer's spelling of a time. In a chat none of that reads: there is
  * no column to indent into, nobody is told what ■ means, and a reader wants the time on their own
  * clock. So each kind says itself here in the shape the rest of the chat already uses: a grey word
  * for what happened and, when there is one, the thing it happened to in the page's own colour,
@@ -78,8 +78,8 @@ function driverWords(event: DriverEvent): RowWords | undefined {
     case 'error':
       return { said: 'The agent reported an error', detail: event.message }
     case 'rate-limit': {
-      // The reading is a row only when the quota is tight (EventList drops the rest), and the
-      // time it comes back is said on the reader's own clock, not in the machine's spelling.
+      // The reading is a row only when the usage limit is almost reached or reached (EventList drops the rest), and the
+      // time it comes back is said on the reader's own clock, not in the computer's spelling.
       const window = limitWindowWords(event.limit.window)
       const resets = formatResetMoment(event.limit.resetsAt)
       if (event.limit.status === 'rejected') return { said: `The ${window} usage limit was reached. It resets`, thing: resets }

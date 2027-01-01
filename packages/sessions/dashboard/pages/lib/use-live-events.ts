@@ -14,7 +14,7 @@ import { openEvents, type EventChannel } from './open-events.js'
 //
 // The feed is per RUN, not per project (#749): each run has a diary of its own, so the selected
 // run's id picks the file to follow. Changing it resubscribes, which is what makes selecting run A
-// vs run B show different output. Without an id there is nothing to follow (the daemon streams no
+// vs run B show different output. Without an id there is nothing to follow (OpenAgent streams no
 // run for none), so nothing is subscribed.
 //
 // A tab out of sight holds no stream: each stream holds one of the six connections a browser opens
@@ -43,7 +43,7 @@ export interface LiveEvents {
   writing: string
   /** What the agent is thinking, as far as it has got; empty when it is thinking nothing, or nothing it has said yet. Never in `events`. */
   thinking: string
-  /** What the daemon held of the run when the feed was opened has all come: what comes after is new. */
+  /** What OpenAgent held of the run when the feed was opened has all come: what comes after is new. */
   replayed: boolean
 }
 
@@ -110,7 +110,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     let hidden = document.visibilityState === 'hidden'
     let opening = 0
 
-    // A dead stream used to be silent: the daemon restarts, events just stop, and "the agent
+    // A dead stream used to be silent: OpenAgent restarts, events just stop, and "the agent
     // went quiet" is indistinguishable from "the feed died" (#948). Now an errored close (or a
     // failed subscribe) flips `lost` and retries with backoff. A clean close is the server being
     // done with the channel on purpose (an unknown project) — not an outage —

@@ -1,7 +1,7 @@
 // The reads a page asks first and that are slow when what is under them went cold (the modules'
 // word on what waits on the person: `onWaiting`, `onAttention`). After half a minute with no page
 // asking, a pull request list or an account read behind them is read again, and a page opened then
-// waited for all of it: its first batch took 0.7 s on an idle daemon, 1.4 to 2 s on a busy one,
+// waited for all of it: its first batch took 0.7 s on an idle OpenAgent, 1.4 to 2 s on a busy one,
 // against 0.2 s warm. Such a read is always read anew, and its caller has the fresh answer when it
 // comes within a moment; when it does not, the last answer stands in, and the page's next poll has
 // the fresh one. A change made here (a press, a message) drops every kept answer: what a person
@@ -27,7 +27,7 @@ const kept = new Map<string, Kept>()
 /** How many changes were made here: an answer read before the last one is not kept. */
 let changes = 0
 
-/** Something changed, here or as the pages are told (a pull request that moved too, whether or not a page is open: the daemon): no answer read before it stands in for a fresh one. */
+/** Something changed, here or as the pages are told (a pull request that moved too, whether or not a page is open: OpenAgent): no answer read before it stands in for a fresh one. */
 export function somethingChanged(): void {
   changes++
 }

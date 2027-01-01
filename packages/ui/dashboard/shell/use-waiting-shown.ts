@@ -14,10 +14,10 @@ const waitingIn = (items: readonly Waiting[], project: string | null) => (projec
 /** What waits on the person, as the pages show it in the picked project `scope` and the sidebar in its `column`'s, without what waited on the sessions `deleted` here. */
 export function useWaitingShown({ scope, column, deleted }: { scope: string | null; column: string | null; deleted: ReadonlySet<string> }) {
   // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
-  // on this machine. Polled here in the shell so the sidebar's badge, the marks of its sessions and the
+  // on this computer. Polled here in the shell so the sidebar's badge, the marks of its sessions and the
   // Overview card share one poll. Read again the moment a run changes, as the sidebar
   // is, and every five seconds for what no run tells (a pull request on the git host, read no more
-  // often for it, its listing being cached); while the daemon tells of every change, every fifteen:
+  // often for it, its listing being cached); while OpenAgent tells of every change, every fifteen:
   // each read costs it a tenth of a second, and every tab open made twelve a minute.
   // The read as a whole goes to every part as `all` (a module's notifier among them), which tells of
   // every project's items whichever one is picked, and also needs to know which projects the poll

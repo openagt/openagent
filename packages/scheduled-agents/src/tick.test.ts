@@ -16,7 +16,7 @@ import { glance, startNow, tick, type TickDeps } from './tick.js'
 
 const NOW = new Date('2026-09-16T14:01:00.000Z')
 
-/** When this machine switched its commands on: two hours before the tick. */
+/** When this computer switched its commands on: two hours before the tick. */
 const ON = '2026-09-16T12:00:00.250Z'
 
 /** What a limit was asked: the agent, model and accounts of each run it was asked about. */
@@ -49,7 +49,7 @@ const CODEX = '.agents/skills'
 /** What the tick lists of a skill in Claude Code's folder alone beside what the skill says: the agent it is made for, and the agents that can run it. */
 const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code'] } as const
 
-/** The same for an automation kept on this machine: made for Claude Code, and any agent can run it. */
+/** The same for an automation kept on this computer: made for Claude Code, and any agent can run it. */
 const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as const
 
 interface Seen {
@@ -63,7 +63,7 @@ interface Seen {
   resumed: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }[]
 }
 
-/** Every command switched on on this machine, unless the state says otherwise: a command nobody switched on starts nothing. */
+/** Every command switched on on this computer, unless the state says otherwise: a command nobody switched on starts nothing. */
 function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?: ScheduledCommand[]; inFlightCards?: RunCard[]; seen?: Seen } = {}): { deps: TickDeps; seen: Seen } {
   const seen: Seen = over.seen ?? { markers: [], withdrawn: [], spawned: [], checks: [], since: [], resumed: [] }
   let ids = 0
@@ -85,7 +85,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     // Nobody touches a switch while a tick runs, unless a test says otherwise.
     stillOn: async () => true,
     lastStart: async () => undefined,
-    // A run counts for the command its prompt names: a skill's with its slash, an automation's kept on this machine without.
+    // A run counts for the command its prompt names: a skill's with its slash, an automation's kept on this computer without.
     inFlight: async command => [...cards, ...seen.markers].filter(c => c.status === 'running' && (c.intent === `/${command}` || c.intent === command)),
     ready: async () => ({ problems: [], warnings: [] }),
     usage: async () => undefined,
@@ -138,7 +138,7 @@ test('an interval: never started is due; a start inside the interval is not due,
   assert.deepEqual(old.seen.checks, ['gh issue list'])
 })
 
-test("this machine's pace stands in for the skill's: its own interval, or whenever there is work; a pace too large to be one leaves the skill's; the recorded schedule still says the skill's", async () => {
+test("this computer's pace stands in for the skill's: its own interval, or whenever there is work; a pace too large to be one leaves the skill's; the recorded schedule still says the skill's", async () => {
   const commands = [command('update-tickets', { every: every('15m'), when: 'gh issue list' }), command('plan-tickets', { every: every('6h'), when: 'npx tickets list' }), command('triage quick', { every: every('6h') })]
   // All three last started 20 minutes ago.
   const lastStart = async (): Promise<string> => new Date(NOW.getTime() - 20 * 60_000).toISOString()
@@ -160,7 +160,7 @@ test("this machine's pace stands in for the skill's: its own interval, or whenev
 
 test('a pace with a time of day: not due before that time, with the time it is due from; due from then on, and a missed time starts once', async () => {
   const commands = [command('post-merge-cleanup', { every: every('1h'), when: 'gh pr list' })]
-  // The machine's own local time: the 16th at 09:00, last started on the 14th at 10:02.
+  // The computer's own local time: the 16th at 09:00, last started on the 14th at 10:02.
   const local = (day: number, hour: number, minute = 0): Date => new Date(2026, 8, day, hour, minute)
   const paces = { 'post-merge-cleanup': { every: '2d', at: '10:00', since: local(1, 8).toISOString() } }
   const early = deps({ commands, now: () => local(16, 9), lastStart: async () => local(14, 10, 2).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
@@ -178,7 +178,7 @@ test('a pace with a time of day: not due before that time, with the time it is d
   assert.deepEqual((await tick(after.deps)).decisions, [{ command: 'post-merge-cleanup', outcome: 'not due (next start from 2026-09-19 10:00, every 2d at 10:00)' }])
 })
 
-test('a due command under its cap with quota to spare is marked on the branch, then spawned, and the state says so', async () => {
+test('a due command under its cap with usage to spare is marked on the branch, then spawned, and the state says so', async () => {
   const { deps: d, seen } = deps()
   const record = await tick(d)
   assert.deepEqual(record.decisions, [{ command: 'work-queue', outcome: 'started 2026-09-16T14-01-00-000Z', run: '2026-09-16T14-01-00-000Z' }])
@@ -189,13 +189,13 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   assert.equal(marker.intent, '/work-queue')
   // On Claude Code, on the person's own pick (Opus here): neither its skill nor a pick made here names another.
   assert.deepEqual([marker.driver, marker.model], ['claude-code', 'opus'])
-  // Nobody picked on this machine: the run opens its pull request.
+  // Nobody picked on this computer: the run opens its pull request.
   assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'pr', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'pr' }, publish: 'pr' })
   // The run is handed what its check printed; its prompt stays the command alone, as the marker's does.
   assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue', scheduled: 'work-queue' }])
 })
 
-test("a command that would start and whose skill is not where a run's checkout starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the quota are read", async () => {
+test("a command that would start and whose skill is not where a run's checkout starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the usage limit are read", async () => {
   const commands = [command('work-queue'), command('answer-comments', { when: 'gh api comments' }), command('triage quick', { every: every('6h') }), command('watch-competitor', { when: 'curl reddit' }), command('plan-tickets', { every: every('6h') })]
   const asked: string[] = []
   const order: string[] = []
@@ -214,7 +214,7 @@ test("a command that would start and whose skill is not where a run's checkout s
     ['work-queue', 'started'],
     ['answer-comments', "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there"],
     ['triage quick', 'started'],
-    ['watch-competitor', 'switched off on this machine'],
+    ['watch-competitor', 'switched off on this computer'],
     ['plan-tickets', 'not due (last start 1h ago, every 6h)'],
   ])
   assert.deepEqual(asked, ['.claude/skills/work-queue/SKILL.md', '.claude/skills/answer-comments/SKILL.md', '.claude/skills/triage/SKILL.md'], 'only for a command about to start: the file of its skill, the folder of a command with a word being its first word')
@@ -260,7 +260,7 @@ test("a row whose runs take the first task its check lists hands its run that ta
   assert.deepEqual(await spawned({ takes: 'all' }, 'two entries'), [undefined, undefined])
 })
 
-test("an automation kept on this machine starts like any command: its run's prompt is its name, and it is handed its text, then what its check printed; no skill folder is asked for, and nothing is asked of where a run's checkout starts; the tick lists it as this machine's", async () => {
+test("an automation kept on this computer starts like any command: its run's prompt is its name, and it is handed its text, then what its check printed; no skill folder is asked for, and nothing is asked of where a run's checkout starts; the tick lists it as this computer's", async () => {
   const text = '/answer each new comment below.\n\n- Be short.'
   const own = { dir: '.scheduler/automations', dirs: ['.scheduler/automations'], text, description: 'Answer each new comment below.' }
   const commands = [command('answer-comments', { when: 'gh api comments', ...own, editable: true }), command('daily-notes', { every: every('1d'), ...own }), command('work-queue')]
@@ -276,8 +276,8 @@ test("an automation kept on this machine starts like any command: its run's prom
   assert.equal(seen.markers[0]!.intent, 'answer-comments', 'its record holds its name, which is what its runs are counted by')
   assert.deepEqual(record.schedule, [
     // The one whose file still reads as the tool wrote it is listed as one the tool can save again and remove.
-    { command: 'answer-comments', when: 'gh api comments', description: 'Answer each new comment below.', onThisMachine: true, editable: true, ...ANY_AGENT },
-    { command: 'daily-notes', every: '1d', description: 'Answer each new comment below.', onThisMachine: true, ...ANY_AGENT },
+    { command: 'answer-comments', when: 'gh api comments', description: 'Answer each new comment below.', onThisComputer: true, editable: true, ...ANY_AGENT },
+    { command: 'daily-notes', every: '1d', description: 'Answer each new comment below.', onThisComputer: true, ...ANY_AGENT },
     { command: 'work-queue', when: 'npx queue', ...ON_CLAUDE },
   ])
   // Its own run in flight counts against its number at once, like a skill's.
@@ -285,7 +285,7 @@ test("an automation kept on this machine starts like any command: its run's prom
   assert.match(again.decisions[0]!.outcome, /^cap reached \(1 in flight/)
 })
 
-test('an automation kept on this machine that is not listed is named apart from a skill whose schedule cannot be read', async () => {
+test('an automation kept on this computer that is not listed is named apart from a skill whose schedule cannot be read', async () => {
   const { deps: d } = deps({ commands: [] })
   d.schedule = { commands: [], unreadable: [{ skill: 'triage', reason: 'unknown key evry' }, { skill: 'plan', reason: 'it has no schedule', own: true }] }
   assert.deepEqual((await tick(d)).decisions, [
@@ -294,9 +294,9 @@ test('an automation kept on this machine that is not listed is named apart from 
   ])
 })
 
-test('a check is given the time its command last started, to the whole second, or the time it was switched on on this machine when that is later or it never started', async () => {
+test('a check is given the time its command last started, to the whole second, or the time it was switched on on this computer when that is later or it never started', async () => {
   const commands = [command('answer-comments', { when: 'gh api comments' }), command('watch-competitor', { when: 'curl reddit' }), command('update-tickets', { when: 'npx tickets meta', every: every('15m') })]
-  // The third last started a week before this machine switched it on: off means off, so it asks from the switch.
+  // The third last started a week before this computer switched it on: off means off, so it asks from the switch.
   const started: Record<string, string> = { 'answer-comments': '2026-09-16T13:40:07.912Z', 'update-tickets': '2026-09-09T13:30:00.000Z' }
   const { deps: d, seen } = deps({ commands, lastStart: async name => started[name] })
   await tick(d)
@@ -340,7 +340,7 @@ test('a run is handed what its check printed, and only a run a check started: a 
   ])
 })
 
-test("this machine's publish pick goes on the marker and to the spawned run: a pull request where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
+test("this computer's publish pick goes on the marker and to the spawned run: a pull request where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
   const TICKETS = 'Only updates tickets. It never opens a pull request.'
   const commands = [command('work-queue', { when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', finishes: TICKETS }), command('triage quick', { every: every('6h') }), command('plan-tickets', { every: every('6h') })]
   const { deps: d, seen } = deps({ commands, stateOver: { switches: { 'work-queue': ON, 'triage quick': ON, 'plan-tickets': ON }, publishes: { 'work-queue': 'merge', 'triage quick': 'merge' } } })
@@ -367,7 +367,7 @@ test('a command with a word after its folder name: the whole name is what the sw
   const record = await tick(d)
   assert.deepEqual(record.decisions, [
     { command: 'triage quick', outcome: 'started 2026-09-16T14-01-00-000Z', run: '2026-09-16T14-01-00-000Z' },
-    { command: 'triage consensual', outcome: 'switched off on this machine' },
+    { command: 'triage consensual', outcome: 'switched off on this computer' },
   ])
   assert.equal(seen.markers[0]!.intent, '/triage quick')
   assert.deepEqual(seen.spawned, [{ id: '2026-09-16T14-01-00-000Z', prompt: '/triage quick', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', row: 'triage quick', scheduled: 'triage quick' }])
@@ -392,17 +392,17 @@ test('off: the sweep still runs, nothing is decided', async () => {
   assert.deepEqual(seen.checks, [])
 })
 
-test('every command starts switched off: it is not started, and says so, until a person switches it on on this machine', async () => {
+test('every command starts switched off: it is not started, and says so, until a person switches it on on this computer', async () => {
   const commands = [command('work-queue'), command('post-merge-cleanup', { every: every('1d') })]
   const nobody = deps({ commands, stateOver: { switches: {} } })
   const record = await tick(nobody.deps)
   assert.deepEqual(record.decisions, [
-    { command: 'work-queue', outcome: 'switched off on this machine' },
-    { command: 'post-merge-cleanup', outcome: 'switched off on this machine' },
+    { command: 'work-queue', outcome: 'switched off on this computer' },
+    { command: 'post-merge-cleanup', outcome: 'switched off on this computer' },
   ])
   // Switched off, its check never ran.
   assert.deepEqual(nobody.seen.checks, [])
-  // The tick lists what the skills say, whatever this machine switched.
+  // The tick lists what the skills say, whatever this computer switched.
   assert.deepEqual(record.schedule, [
     { command: 'work-queue', when: 'npx queue', ...ON_CLAUDE },
     { command: 'post-merge-cleanup', every: '1d', ...ON_CLAUDE },
@@ -415,7 +415,7 @@ test('every command starts switched off: it is not started, and says so, until a
 
   // A state edited by hand: anything but a time is off.
   const edited = deps({ commands, stateOver: { switches: { 'work-queue': 'yes' as never } } })
-  assert.equal((await tick(edited.deps)).decisions[0]!.outcome, 'switched off on this machine')
+  assert.equal((await tick(edited.deps)).decisions[0]!.outcome, 'switched off on this computer')
 })
 
 test('no skill schedules a command: no decisions, and the note says so', async () => {
@@ -425,7 +425,7 @@ test('no skill schedules a command: no decisions, and the note says so', async (
   assert.deepEqual(record.schedule, [])
 })
 
-test('the checks in order: not a command of its coding agent, check failed, not due, cap reached, quota', async () => {
+test('the checks in order: not a command of its coding agent, check failed, not due, cap reached, usage limit', async () => {
   // Its skill is only in the folder another coding agent reads, and a person picked Claude Code for it here: Claude Code would be handed a command it finds no skill for.
   const picked = { switches: { 'work-queue': ON }, runsOn: { 'work-queue': 'claude-code' as const } }
   const elsewhere = deps({ commands: [command('work-queue', { when: 'npx queue', dir: CODEX })], stateOver: picked })
@@ -457,7 +457,7 @@ test('the checks in order: not a command of its coding agent, check failed, not 
   assert.deepEqual(capped.seen.markers, [])
 
   const spent = deps(limiting(() => PAST))
-  assert.deepEqual((await tick(spent.deps)).decisions, [{ command: 'work-queue', outcome: `quota: ${PAST.reason}` }])
+  assert.deepEqual((await tick(spent.deps)).decisions, [{ command: 'work-queue', outcome: `usage limit: ${PAST.reason}` }])
   assert.deepEqual(spent.seen.spawned, [])
 })
 
@@ -482,14 +482,14 @@ test('a coding agent that cannot start starts nothing: said once per tick, befor
   assert.equal(reads, 1, 'the agent is asked only when everything cheaper says start')
 })
 
-test("with no limit, a due run starts on the account runs take: no account is named, and nothing of the quota is asked", async () => {
+test("with no limit, a due run starts on the account runs take: no account is named, and nothing of the usage is asked", async () => {
   const { deps: d, seen } = deps({ accounts: async () => [{ name: 'This computer' }] })
   assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
   assert.equal(seen.spawned[0]!.account, undefined)
 })
 
 test("a marker that lands past the cap is withdrawn: the first `cap` ids in time order are the runs", async () => {
-  // Another machine's marker landed between this tick's count and its write, with an earlier id.
+  // Another computer's marker landed between this tick's count and its write, with an earlier id.
   const cards: RunCard[] = []
   const { deps: d, seen } = deps({ inFlightCards: cards })
   const write = d.writeMarker
@@ -516,17 +516,17 @@ test('with a cap of two, the marker within the cap keeps its place even when a l
   assert.equal(seen.spawned.length, 1)
 })
 
-test("this machine's number of agents at once stands in for the skill's, against every machine's runs: a second one starts under a number of two, none under a number of one where the skill allows two; a marker is ranked by this machine's number", async () => {
+test("this computer's number of agents at once stands in for the skill's, against every computer's runs: a second one starts under a number of two, none under a number of one where the skill allows two; a marker is ranked by this computer's number", async () => {
   const one = running('2026-09-16T13-00-00-000Z', 'work-queue')
-  // The skill says one at a time; this machine's person says two: with one in flight on another machine, a second starts here.
+  // The skill says one at a time; this computer's person says two: with one in flight on another computer, a second starts here.
   const more = deps({ inFlightCards: [one], stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 2 } } })
   assert.match((await tick(more.deps)).decisions[0]!.outcome, /^started /)
   assert.equal(more.seen.spawned.length, 1)
-  // Two in flight: this machine's number is reached.
+  // Two in flight: this computer's number is reached.
   const full = deps({ inFlightCards: [one, running('2026-09-16T13-30-00-000Z', 'work-queue', 'third-box')], stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 2 } } })
   assert.deepEqual((await tick(full.deps)).decisions, [{ command: 'work-queue', outcome: 'cap reached (2 in flight: 2026-09-16T13-00-00-000Z on other-box, 2026-09-16T13-30-00-000Z on third-box)' }])
 
-  // The skill allows two; this machine's person says one: with one in flight anywhere, nothing starts here.
+  // The skill allows two; this computer's person says one: with one in flight anywhere, nothing starts here.
   const fewer = deps({ commands: [command('work-queue', { when: 'npx queue', cap: 2 })], inFlightCards: [one], stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 1 } } })
   assert.match((await tick(fewer.deps)).decisions[0]!.outcome, /^cap reached \(1 in flight/)
   assert.deepEqual(fewer.seen.markers, [])
@@ -534,7 +534,7 @@ test("this machine's number of agents at once stands in for the skill's, against
   assert.deepEqual((await tick(fewer.deps)).schedule, [{ command: 'work-queue', when: 'npx queue', agents: 2, ...ON_CLAUDE }])
   assert.deepEqual((await tick(more.deps)).schedule, [{ command: 'work-queue', when: 'npx queue', ...ON_CLAUDE }])
 
-  // Another machine's marker lands first: under this machine's number of two its own marker ranks second and stays.
+  // Another computer's marker lands first: under this computer's number of two its own marker ranks second and stays.
   const cards: RunCard[] = []
   const raced = deps({ inFlightCards: cards, stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 2 } } })
   const write = raced.deps.writeMarker
@@ -546,7 +546,7 @@ test("this machine's number of agents at once stands in for the skill's, against
   assert.deepEqual(raced.seen.withdrawn, [])
   assert.equal(raced.seen.spawned.length, 1)
 
-  // The other way: the skill allows two, this machine's person says one, and another machine's marker lands first: this machine's is withdrawn.
+  // The other way: the skill allows two, this computer's person says one, and another computer's marker lands first: this computer's is withdrawn.
   const fewerCards: RunCard[] = []
   const lost = deps({ commands: [command('work-queue', { when: 'npx queue', cap: 2 })], inFlightCards: fewerCards, stateOver: { switches: { 'work-queue': ON }, agents: { 'work-queue': 1 } } })
   const writeLost = lost.deps.writeMarker
@@ -590,7 +590,7 @@ test("a skill's unreadable schedule is named in the state and the readable comma
   assert.deepEqual(idle.decisions, alone.decisions)
 })
 
-test("a row on Codex, by this machine's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and the limit is asked of Codex", async () => {
+test("a row on Codex, by this computer's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and the limit is asked of Codex", async () => {
   const both = [CLAUDE, CODEX]
   const commands = [command('update-tickets', { when: 'gh issue list', dirs: both }), command('review', { every: every('1d'), dirs: both, agent: 'codex' }), command('work-queue', { dirs: both })]
   const asked: string[] = []
@@ -605,7 +605,7 @@ test("a row on Codex, by this machine's pick or because its skill says so: its r
     limit: limit.limit,
   })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'started', 'switched off on this machine'])
+  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'started', 'switched off on this computer'])
   assert.deepEqual(seen.spawned.map(({ prompt, driver, model }) => [prompt, driver, model]), [['/update-tickets', 'codex', undefined], ['/review', 'codex', undefined]])
   // No model is named to Codex: the scheduler's own is a Claude model, and Codex starts on its own default.
   assert.deepEqual(seen.spawned.map(run => 'model' in run), [false, false])
@@ -613,7 +613,7 @@ test("a row on Codex, by this machine's pick or because its skill says so: its r
   assert.deepEqual(asked, ['.agents/skills/update-tickets/SKILL.md', '.agents/skills/review/SKILL.md'])
   assert.deepEqual(probed, ['codex'], 'each agent is asked once per tick, and only the ones a run would be on')
   assert.deepEqual(limit.asked.map(args => args.agent), ['codex', 'codex'])
-  // What the skills say is listed, not this machine's picks: the agent each is made for, its model when it names one, and who can run it.
+  // What the skills say is listed, not this computer's picks: the agent each is made for, its model when it names one, and who can run it.
   assert.deepEqual(record.schedule.map(c => [c.command, c.agent, c.model, c.able]), [['update-tickets', 'claude-code', undefined, ['claude-code', 'codex']], ['review', 'codex', undefined, ['claude-code', 'codex']], ['work-queue', 'claude-code', undefined, ['claude-code', 'codex']]])
 
   // A model for Codex, named by the skill or picked here, goes with the run.
@@ -636,7 +636,7 @@ test("a skill that is only in Codex's folder runs on Codex where nobody says oth
   assert.deepEqual(probed, ['codex', 'claude-code'], 'each agent once, however many of its rows would start')
 })
 
-test("the model a run starts on: this machine's pick, else the one its skill names, else the person's own for that agent, with their effort, as their sessions start on; a skill's model is for the agent the skill is made for, and for no other", async () => {
+test("the model a run starts on: this computer's pick, else the one its skill names, else the person's own for that agent, with their effort, as their sessions start on; a skill's model is for the agent the skill is made for, and for no other", async () => {
   const both = [CLAUDE, CODEX]
   const commands = [
     command('update-tickets', { when: 'a', model: 'haiku' }),
@@ -727,12 +727,12 @@ test("an account picked for a command: the limit is asked of that account alone,
   // Rom, the person's own login, picked and past the line: Dani's room starts nothing.
   const limit = limiting((args): AutomationRoom => (args.accounts.some(a => a.name === 'Rom') ? PAST : {}))
   const onRom = deps({ limit: limit.limit, accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
-  assert.equal((await tick(onRom.deps)).decisions[0]!.outcome, `quota: ${PAST.reason}`)
+  assert.equal((await tick(onRom.deps)).decisions[0]!.outcome, `usage limit: ${PAST.reason}`)
   assert.deepEqual(limit.asked.map(args => args.accounts.map(a => a.name)), [['Rom']])
   assert.deepEqual(onRom.seen.spawned, [])
   // The person's own login, picked, at its limit: nothing starts.
   const limited = deps({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }, dani], stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
-  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'quota: Rom is at its limit (Rom free again in 1 h)')
+  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'usage limit: Rom is at its limit (Rom free again in 1 h)')
   const gone = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Old' } } } })
   assert.equal((await tick(gone.deps)).decisions[0]!.outcome, "this computer has no Claude Code account named Old: pick another with Edit")
   assert.deepEqual(gone.seen.spawned, [])
@@ -757,7 +757,7 @@ test("the limit is asked for each row with the model it starts on, and holds bac
   const limit = limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {}))
   const { deps: d, seen } = deps({ commands, limit: limit.limit })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'quota: Current week (Sonnet) is 99% used', 'started'])
+  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'usage limit: Current week (Sonnet) is 99% used', 'started'])
   assert.deepEqual(seen.spawned.map(run => run.model), ['opus', 'haiku'])
   assert.deepEqual(limit.asked.map(args => [args.agent, args.model]), [['claude-code', 'opus'], ['claude-code', 'sonnet'], ['claude-code', 'haiku']])
 })
@@ -848,14 +848,14 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   const closed = await startNow({ ...sweptAway.deps, inFlight: async () => [] }, queue)
   assert.deepEqual(closed, { ok: false, outcome: 'not started: its record was closed before the session began' })
   assert.deepEqual([sweptAway.seen.spawned.length, sweptAway.seen.withdrawn.length], [0, 1])
-  // By hand the row's agent and model are the tick's: this machine's picks, else what its skill says.
+  // By hand the row's agent and model are the tick's: this computer's picks, else what its skill says.
   const onCodex = deps({ stateOver: { switches: {}, runsOn: { review: 'codex' }, models: { review: { agent: 'codex', model: 'gpt-5.5' } } }, atStart: async file => ({ ref: 'origin/main', reached: true, there: file === '.agents/skills/review/SKILL.md' }) })
   assert.equal((await startNow(onCodex.deps, command('review', { every: every('1d'), dirs: [CLAUDE, CODEX] }))).ok, true)
   assert.deepEqual(onCodex.seen.spawned.map(({ prompt, driver, model }) => [prompt, driver, model]), [['/review', 'codex', 'gpt-5.5']])
   const cheap = deps(off)
   await startNow(cheap.deps, command('update-tickets', { when: 'x', model: 'haiku' }))
   assert.deepEqual(cheap.seen.spawned.map(({ driver, model }) => [driver, model]), [['claude-code', 'haiku']])
-  // The limit is not even asked, and the publish pick of this machine goes with the run as on a tick.
+  // The limit is not even asked, and the publish pick of this computer goes with the run as on a tick.
   const limit = limiting(() => PAST)
   const picked = deps({ stateOver: { switches: {}, publishes: { 'work-queue': 'merge' } }, limit: limit.limit })
   await startNow(picked.deps, queue)
@@ -882,7 +882,7 @@ test('a command switched off, or removed, while the tick ran its check and its r
     },
   })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(d => [d.command, d.outcome.replace(/^started .*/, 'started')]), [['work-queue', 'switched off on this machine'], ['update-tickets', 'started']])
+  assert.deepEqual(record.decisions.map(d => [d.command, d.outcome.replace(/^started .*/, 'started')]), [['work-queue', 'switched off on this computer'], ['update-tickets', 'started']])
   assert.deepEqual(seen.spawned.map(s => s.prompt), ['/update-tickets'])
   assert.deepEqual(seen.markers.map(m => m.intent), ['/update-tickets'], 'no marker was written for the one that went off')
   assert.deepEqual(asked, ['work-queue', 'update-tickets'])
@@ -901,7 +901,7 @@ function replyRow(over: Partial<ScheduledCommand> = {}): ScheduledCommand {
   return { ...read.commands[0]!, ...over }
 }
 
-/** An ended run of this machine, on Claude Code unless said otherwise. */
+/** An ended run of this computer, on Claude Code unless said otherwise. */
 function ended(id: string, over: Partial<RunCard> = {}, host = 'this-box'): RunCard {
   return { id, startedAt: '2026-09-16T10:00:00.000Z', endedAt: '2026-09-16T11:00:00.000Z', status: 'done', intent: '/work-queue', driver: 'claude-code', model: 'opus', caller: { runner: { host } }, ...over }
 }
@@ -939,7 +939,7 @@ test('a row with each asks each run\'s own coding agent whether it can start, an
     ...limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {})),
   })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome), ['run on-sonnet not resumed: quota: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
+  assert.deepEqual(record.decisions.map(x => x.outcome), ['run on-sonnet not resumed: usage limit: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
   assert.deepEqual(seen.resumed.map(r => r.id), ['on-codex', 'on-opus'])
   // Each agent asked once per tick.
   assert.deepEqual(asked, ['claude-code', 'codex'])
@@ -948,7 +948,7 @@ test('a row with each asks each run\'s own coding agent whether it can start, an
   assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not logged in.', 'resumed on-opus'])
 })
 
-test('a row with each leaves alone a run of another machine, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {
+test('a row with each leaves alone a run of another computer, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {
   const { deps: d, seen } = deps({
     commands: [replyRow({ cap: 3 })],
     ...printing(['elsewhere', 'x'], ['going', 'x'], ['locked', 'x'], ['unknown', 'x'], ['by-hand', 'x'], ['on-codex', 'x'], ['fine', 'x']),
@@ -1004,11 +1004,11 @@ test('a row with each: a run named twice is resumed once with both its words; a 
 
 test('a row with each is switched like any row: off, its check is not run; switched off while the tick ran, nothing is resumed; a stop starts nothing', async () => {
   const off = deps({ commands: [replyRow()], stateOver: { switches: {} }, ...printing(['r1', 'x']), ...records(ended('r1')) })
-  assert.deepEqual((await tick(off.deps)).decisions.map(x => x.outcome), ['switched off on this machine'])
+  assert.deepEqual((await tick(off.deps)).decisions.map(x => x.outcome), ['switched off on this computer'])
   assert.deepEqual(off.seen.checks, [])
 
   const flipped = deps({ commands: [replyRow()], stillOn: async () => false, ...printing(['r1', 'x']), ...records(ended('r1')) })
-  assert.deepEqual((await tick(flipped.deps)).decisions.map(x => x.outcome), ['run r1 not resumed: switched off on this machine'])
+  assert.deepEqual((await tick(flipped.deps)).decisions.map(x => x.outcome), ['run r1 not resumed: switched off on this computer'])
   const stopped = deps({ commands: [replyRow()], stopped: () => true, ...printing(['r1', 'x']), ...records(ended('r1')) })
   assert.deepEqual((await tick(stopped.deps)).decisions.map(x => x.outcome), ['run r1 not resumed: not started: the scheduler was stopped'])
   assert.deepEqual([...flipped.seen.resumed, ...stopped.seen.resumed], [])
@@ -1052,7 +1052,7 @@ test('a row with each starts a run for each new thing its check names: on the ro
   )
 })
 
-test('a new run a check names an account at the git host for works as it: the person who called, on a machine shared by a team', async () => {
+test('a new run a check names an account at the git host for works as it: the person who called, on a computer shared by a team', async () => {
   const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: '@brillout: /agent go', gitAccount: 'brillout-agent' }, { for: 'https://x/issues/6', text: 'a' }]), stderr: '' })
   const { deps: d, seen } = deps({ commands: [replyRow({ cap: 3 })], check })
   await tick(d)
@@ -1073,12 +1073,12 @@ test("a run a row starts or resumes is the row's, for whose words called for it 
   assert.deepEqual(seen.resumed.map(run => [run.id, run.row, run.calledBy]), [['r1', 'reply', 'rom']])
 })
 
-// A machine shared by a team: Suleiman owns it, Rom is on the team. Each has a Claude account with room, and the
-// machine's own login is Suleiman's. A run is the person's whose words started it, when they are on the team.
+// A computer shared by a team: Suleiman owns it, Rom is on the team. Each has a Claude account with room, and the
+// computer's own login is Suleiman's. A run is the person's whose words started it, when they are on the team.
 const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'], name: 'Rom', id: 1005638 }
 const roomy = (name: string): AgentAccount => ({ name, login: `sk-ant-oat01-${name}`, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] })
 
-/** The team's wiring: Rom alone is a teammate; his runs take his account and the shared ones, Dani first, on his own pick (xhigh); the machine's take all of them, on Suleiman's (high), and so do a guest's. */
+/** The team's wiring: Rom alone is a teammate; his runs take his account and the shared ones, Dani first, on his own pick (xhigh); the computer's take all of them, on Suleiman's (high), and so do a guest's. */
 function team(asked: (string | undefined)[] = []): Pick<TickDeps, 'callerOf' | 'accounts' | 'picked'> {
   return {
     callerOf: async (login, guest) => (login.toLowerCase() === 'brillout' ? ROM : guest ? guestOf(login, ['suleimansh']) : undefined),
@@ -1112,7 +1112,7 @@ test("a run a teammate called another teammate's agent for by its name is the ca
   assert.deepEqual(runnerMark(seen.markers[0]!)?.startedFor, ROM)
 })
 
-test("a run a collaborator on no team starts is theirs as its guest, on the machine's picks and accounts; one of no one's, or of this computer's own person, is the machine's", async () => {
+test("a run a collaborator on no team starts is theirs as its guest, on the computer's picks and accounts; one of no one's, or of this computer's own person, is the computer's", async () => {
   const asked: (string | undefined)[] = []
   const guest = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/3848', text: '@someone: /agent go', by: 'someone', guest: true }]), stderr: '' })
   const { deps: d, seen } = deps({ commands: [replyRow()], check: guest, ...team(asked) })
@@ -1128,7 +1128,7 @@ test("a run a collaborator on no team starts is theirs as its guest, on the mach
   assert.equal(runnerMark(own.seen.markers[0]!)?.startedFor, undefined)
 })
 
-test("a run an agent's account started, nobody asking, is whoever's added the account, its record naming the account; with no teammate to name, the machine's person's", async () => {
+test("a run an agent's account started, nobody asking, is whoever's added the account, its record naming the account; with no teammate to name, the computer's person's", async () => {
   const opened = (more: object): Pick<TickDeps, 'check'> => ({ check: async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/3092', text: 'A new issue', by: 'brillout-agent', agent: true, gitAccount: 'brillout-agent', ...more }]), stderr: '' }) })
   const { deps: d, seen } = deps({ commands: [replyRow()], ...opened({ person: 'brillout' }), ...team() })
   assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
@@ -1203,7 +1203,7 @@ test('a row with each starts one run for a thing as each account: a marker of an
   assert.match((await tick(same.deps)).decisions[0]!.outcome, /is already working on/)
 })
 
-test('a check is told when its command was switched on on this machine, as $SWITCHED_ON, and a day ago for one asked by hand that is off', async () => {
+test('a check is told when its command was switched on on this computer, as $SWITCHED_ON, and a day ago for one asked by hand that is off', async () => {
   const told: string[] = []
   const check: TickDeps['check'] = async (_shell, _lastRun, switchedOn) => (told.push(switchedOn), { ok: true, stdout: '[]', stderr: '' })
   // Started since: what is new for $LAST_RUN, not when it was switched on.
@@ -1244,7 +1244,7 @@ test('with several accounts unattended work goes on the first not at its limit, 
   assert.equal(resumed.seen.resumed[0]!.account, 'Dani')
 
   const spent = deps({ accounts: async () => [{ name: 'Rom', ...limited }, { ...dani, limitedUntil: NOW.getTime() + 3 * 60 * 60_000 }] })
-  assert.equal((await tick(spent.deps)).decisions[0]!.outcome, 'quota: every Claude Code account is at its limit (Rom free again in 1 h; Dani free again in 3 h)')
+  assert.equal((await tick(spent.deps)).decisions[0]!.outcome, 'usage limit: every Claude Code account is at its limit (Rom free again in 1 h; Dani free again in 3 h)')
   assert.deepEqual(spent.seen.spawned, [])
 
   // The same for Codex's.
@@ -1268,7 +1268,7 @@ test('with the person\'s own login alone no run is told an account; one at its l
   assert.equal(one.seen.spawned.length, 1)
   assert.equal('account' in one.seen.spawned[0]!, false)
   const limited = deps({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }] })
-  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'quota: Rom is at its limit (Rom free again in 1 h)')
+  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'usage limit: Rom is at its limit (Rom free again in 1 h)')
 })
 
 test('a project whose runs use one added account alone: the run is told it', async () => {

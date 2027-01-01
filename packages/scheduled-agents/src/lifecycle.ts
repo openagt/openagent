@@ -46,7 +46,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
   const log = deps.log ?? (line => console.log(line))
   const sweep = deps.sweep ?? (async (repo, { plugins }) => {
     const sessions = await import('@openagt/sessions')
-    await sessions.sweep(repo, { plugins, host: hostname(), isAlive: isPidAlive, bootedAt: sessions.machineBooted(), log })
+    await sessions.sweep(repo, { plugins, host: hostname(), isAlive: isPidAlive, bootedAt: sessions.computerBooted(), log })
   })
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
   const follow = async (project: ProjectRef, app: AppContext): Promise<PluginRow[]> => {

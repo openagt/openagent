@@ -49,6 +49,6 @@ test('the account the Default profile names is each person’s own', async () =>
   assert.equal(await defaultLogin(settings, SULEIMAN), 'suleiman-bot')
 })
 
-test('on a machine shared by a team, the profiles are each person’s own', () => {
+test('on a computer shared by a team, the profiles are each person’s own', () => {
   assert.equal(PROFILES.perPerson, true)
 })

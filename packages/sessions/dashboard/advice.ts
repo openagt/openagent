@@ -1,5 +1,5 @@
-// Whether to use the coding agents more or less than now, so that their quota neither runs out nor
-// goes unused (#3361): the next 7 days forecast at the pace of the accounts' current weeks. How much
+// Whether to use the coding agents more or less than now, so that their usage limits are neither
+// reached early nor left unused (#3361): the next 7 days forecast at the pace of the accounts' current weeks. How much
 // is left does not say it alone: 39% left is too little five days before the week resets, and too
 // much a day before.
 
@@ -36,7 +36,7 @@ const ROOM = 1.5
 
 const share = (percentUsed: number): number => Math.min(Math.max(percentUsed, 0), 100) / 100
 
-/** How much of the accounts' quota is left together, 0-100, each counted by its plan's capacity. */
+/** How much of the accounts' usage limits is left together, 0-100, each counted by its plan's capacity. */
 export function leftOf(accounts: readonly CountedAccount[]): number {
   return (100 * sum(accounts, account => account.capacity * (1 - share(account.percentUsed)))) / sum(accounts, account => account.capacity)
 }
@@ -44,13 +44,13 @@ export function leftOf(accounts: readonly CountedAccount[]): number {
 /** How long until an account's limit resets, ms; one with no reset said, or a past one, has all of it to go. */
 const toGo = ({ lasts, resetsAt }: CountedAccount, now: number): number => (resetsAt !== undefined && resetsAt > now ? resetsAt - now : lasts)
 
-/** How much of the accounts' quota would be left together, 0-100, had each been used evenly since its last reset. */
+/** How much of the accounts' usage limits would be left together, 0-100, had each been used evenly since its last reset. */
 const evenlyLeftOf = (accounts: readonly CountedAccount[], now: number): number => leftOf(accounts.map(account => ({ ...account, percentUsed: 100 * (1 - toGo(account, now) / account.lasts) })))
 
 const sum = <T>(of: readonly T[], value: (one: T) => number): number => of.reduce((total, one) => total + value(one), 0)
 
 /** What an account can still be used for in the 7 days, in weeks of a plan of capacity 1; its times in hours from now. */
-interface Quota {
+interface LimitLeft {
   left: number
   resetsIn: number
   /** What it has again once it resets. */
@@ -58,10 +58,10 @@ interface Quota {
 }
 
 /**
- * An account's quota over the 7 days. A month counts with its share of them: of what is left of it,
+ * What is left of an account's usage limit over the 7 days. A month counts with its share of them: of what is left of it,
  * where it resets after them, and of the next month, where it resets within them.
  */
-function quotaOf(account: CountedAccount, now: number): Quota {
+function limitLeftOf(account: CountedAccount, now: number): LimitLeft {
   const { capacity, percentUsed, lasts } = account
   const period = lasts / HOUR_MS
   const left = capacity * (period / WEEK) * (1 - share(percentUsed))
@@ -81,25 +81,25 @@ function paceOf({ capacity, percentUsed, lasts, resetsAt }: CountedAccount, now:
  * The 7 days at `pace`, nothing used in the first `idle` hours: how much there was nothing left for
  * (`short`), and how much was lost unspent at resets (`lost`). What resets soonest is used first.
  */
-function forecast(quotas: readonly Quota[], pace: number, idle = 0): { short: number; lost: number } {
-  const running = quotas.map(quota => ({ ...quota }))
-  const times = [...new Set([idle, WEEK, ...quotas.map(quota => quota.resetsIn)])].filter(time => time > 0 && time <= WEEK).sort((a, b) => a - b)
+function forecast(limits: readonly LimitLeft[], pace: number, idle = 0): { short: number; lost: number } {
+  const running = limits.map(limit => ({ ...limit }))
+  const times = [...new Set([idle, WEEK, ...limits.map(limit => limit.resetsIn)])].filter(time => time > 0 && time <= WEEK).sort((a, b) => a - b)
   let short = 0
   let lost = 0
   let from = 0
   for (const to of times) {
     let wanted = from >= idle ? pace * (to - from) : 0
-    for (const quota of [...running].sort((a, b) => a.resetsIn - b.resetsIn)) {
-      const taken = Math.min(quota.left, wanted)
-      quota.left -= taken
+    for (const limit of [...running].sort((a, b) => a.resetsIn - b.resetsIn)) {
+      const taken = Math.min(limit.left, wanted)
+      limit.left -= taken
       wanted -= taken
     }
     short += wanted
-    for (const quota of running) {
-      if (quota.resetsIn !== to || to === WEEK) continue
-      lost += quota.left * Math.min(1, (WEEK - to) / (WEEK - LOST_IN_FULL))
-      quota.left = quota.after
-      quota.resetsIn += WEEK
+    for (const limit of running) {
+      if (limit.resetsIn !== to || to === WEEK) continue
+      lost += limit.left * Math.min(1, (WEEK - to) / (WEEK - LOST_IN_FULL))
+      limit.left = limit.after
+      limit.resetsIn += WEEK
     }
     from = to
   }
@@ -131,18 +131,18 @@ const between = (at: number, from: number, to: number): number => (to > from ? M
 
 /** The pace of `accounts`, one at least, together, and what to do about it. */
 export function paceFor(accounts: readonly CountedAccount[], now: number): Pace {
-  const quotas = accounts.map(account => quotaOf(account, now))
+  const limits = accounts.map(account => limitLeftOf(account, now))
   const pace = sum(accounts, account => paceOf(account, now))
   const week = sum(accounts, account => account.capacity)
   const nothing = week * 1e-6
-  const { short, lost } = forecast(quotas, pace)
+  const { short, lost } = forecast(limits, pace)
   /** The fastest pace that does not run out within the 7 days. */
-  const lasting = fastest(sum(quotas, quota => quota.left + quota.after) / WEEK, tried => forecast(quotas, tried).short <= nothing)
+  const lasting = fastest(sum(limits, limit => limit.left + limit.after) / WEEK, tried => forecast(limits, tried).short <= nothing)
   const times = pace === 0 ? 0 : pace / lasting
   // The advice looks at the 7 days to come, so what is left can be on the other side of an even use than the advice says, such as with accounts that reset on different days: on pace is then what is left.
   const [evenlyLeft, left] = [evenlyLeftOf(accounts, now), leftOf(accounts)]
   // Running out is no reason to slow down where what is saved now is lost at a reset before that.
-  if (short > nothing && forecast(quotas, pace, 1).short < short - nothing) {
+  if (short > nothing && forecast(limits, pace, 1).short < short - nothing) {
     const leftOnPace = Math.max(evenlyLeft, left)
     // "A lot" goes on for as much again as "a little" does.
     if (times > A_LOT) return { advice: 'slow-down-a-lot', leftOnPace, within: between(times, A_LOT, 2 * A_LOT - 1) }
@@ -151,9 +151,9 @@ export function paceFor(accounts: readonly CountedAccount[], now: number): Pace 
   const leftOnPace = Math.min(evenlyLeft, left)
   const few = LOST_FEW * week
   /** The slowest pace that is "on pace". */
-  const enough = fastest(lasting, tried => forecast(quotas, tried).lost >= few)
+  const enough = fastest(lasting, tried => forecast(limits, tried).lost >= few)
   if (lost < few) return { advice: 'on-pace', leftOnPace, within: between(pace, enough, lasting) }
   // As fast as loses nothing, where that lasts.
-  const room = fastest(lasting, tried => forecast(quotas, tried).lost > nothing)
+  const room = fastest(lasting, tried => forecast(limits, tried).lost > nothing)
   return { advice: room > ROOM * pace ? 'use-more' : 'use-a-bit-more', leftOnPace, within: between(pace, 0, enough) }
 }

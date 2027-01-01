@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
@@ -122,7 +122,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     schedule,
     host,
     now,
-    sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: machineBooted(), now, log }),
+    sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: computerBooted(), now, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, plugins, git)),
     check: (shell, lastRun, switchedOn) => checkAsRuns(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
@@ -168,7 +168,7 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
   const { plugins, settings } = wiring
   const schedule = await readSchedule(repo, plugins)
   const read = await readState(repo, settings)
-  // What an automation kept on this machine was given goes when it goes, and when a skill has its
+  // What an automation kept on this computer was given goes when it goes, and when a skill has its
   // name too: a switch left under the name would start the skill's command unasked.
   const givenUp = namesGivenUp(read.lastTick, schedule)
   const state = givenUp.length ? await updateState(repo, settings, s => givenUp.reduce(withoutName, s), wiring.git) : read
@@ -178,10 +178,10 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
   // and a write now would put the state file back after a clean-up removed it.
   if (!wiring.stopped?.()) {
     // A command whose file went while the tick ran, removed by its person, is not on the record: what lists the record's commands would show it for another minute.
-    // An automation kept on this machine that went so is given up here: off the record, the next tick would not know it had been listed.
+    // An automation kept on this computer that went so is given up here: off the record, the next tick would not know it had been listed.
     const there = new Set((await readSchedule(repo, plugins)).commands.map(c => c.name))
     const gone = decided.schedule.filter(c => !there.has(c.command))
-    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisMachine ? withoutName(state, c.command) : state, c.command), { ...withStarts(s, decided), lastTick: decided }), wiring.git)
+    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisComputer ? withoutName(state, c.command) : state, c.command), { ...withStarts(s, decided), lastTick: decided }), wiring.git)
     // What is answered and logged is the record as written.
     record = written.lastTick ?? decided
   }

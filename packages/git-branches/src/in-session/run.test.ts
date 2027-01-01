@@ -486,7 +486,7 @@ test('the tick\'s run does not mark itself again, and a dirty tree keeps the che
 })
 
 
-test("a run holds its lock while the agent works: a sweep of this machine leaves it alone, and the lock goes once the run has answered", async () => {
+test("a run holds its lock while the agent works: a sweep of this computer leaves it alone, and the lock goes once the run has answered", async () => {
   const repo = await testRepo()
   try {
     const id = '2026-09-16T14-01-00-000Z'
@@ -498,7 +498,7 @@ test("a run holds its lock while the agent works: a sweep of this machine leaves
         const fake = await new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
         return wrap(fake, async () => {
           // Mid-turn, the live card says running: the lock names the run's process, and a sweep on
-          // this machine, a scheduler's tick, finds the run held and touches nothing.
+          // this computer, a scheduler's tick, finds the run held and touches nothing.
           await fake.log?.settled()
           seen.holder = await lockHolder(repo, id, isAlive)
           seen.swept = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive, now: () => NOW })

@@ -60,7 +60,7 @@ export interface CodexDriverOptions {
  * - **Tokens, no price.** Codex reports token counts but never a price, so usage
  *   carries the counts and omits `costUsd` rather than claim a turn cost `$0`,
  *   which would read as free (#540).
- * - **No quota read.** No `readQuota`, for the same reason: the seam is optional
+ * - **No usage read.** No `readAccountUsage`, for the same reason: the seam is optional
  *   precisely so an agent that can't report one simply doesn't.
  */
 export class CodexDriver implements Driver {
@@ -329,7 +329,7 @@ export class CodexSession implements DriverSession {
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts), ...(opts.ownTurn ? { ownTurn: opts.ownTurn } : {}) } : {}),
       })
-    // A conversation Codex no longer has (its rollout deleted, or never written on this machine) is
+    // A conversation Codex no longer has (its rollout deleted, or never written on this computer) is
     // refused before the turn starts: the caller's to go on without.
     return resumeId === undefined ? agent(emit) : continuingTurn('codex', resumeId, emit, isConversationGone, agent)
   }

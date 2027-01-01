@@ -6,7 +6,7 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 // (`chat.handoff`), for the run's own checkout and for each of its copies of repos (`repo`): Open
 // PR, with a draft under its arrow, the push that brings an open request the newer commits, and
 // its merge, after its fix while it has a conflict or a failed check that no press asked the
-// agent to fix yet. What the branch holds and the presses that keep the work on this machine or publish
+// agent to fix yet. What the branch holds and the presses that keep the work on this computer or publish
 // its branch are git-branches'; Open PR comes before its Publish branch, which pushes the same
 // branch without a request.
 //
@@ -75,7 +75,7 @@ function openPrPresses(pr: NonNullable<PrHandoff['pr']>): Partial<Record<PressId
 
 /**
  * What a request would carry beyond the run's own work, beside the press that opens it: the run
- * started from a branch of this machine, and that branch's own unlanded commits go up with it.
+ * started from a branch of this computer, and that branch's own unlanded commits go up with it.
  * Said, never blocked: the request is still one press, and this is where a person sees before it
  * that it takes more than this run's changes.
  */

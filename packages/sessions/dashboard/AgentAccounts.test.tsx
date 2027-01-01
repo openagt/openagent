@@ -51,7 +51,7 @@ describe('Agent accounts', () => {
       [{ name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 20 }] }],
       NOW,
     )
-    // Who shares it: a teammate, never for the caller's own, nor on a machine of one person, where the list says nothing of it.
+    // Who shares it: a teammate, never for the caller's own, nor on a computer of one person, where the list says nothing of it.
     expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.sharedBy])).toEqual([
       ['Suleiman', 'limited', NOW + 2 * HOUR, undefined],
       ['Dani', 'next', undefined, undefined],

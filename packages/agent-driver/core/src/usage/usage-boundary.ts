@@ -1,5 +1,5 @@
 /**
- * The quota boundary (#879): how much of the account's week OpenAgent may
+ * The usage boundary (#879): how much of the account's week OpenAgent may
  * have spent by now.
  *
  * The whole policy is one line — the boundary is the pro-rated share of the week's allowance that
@@ -15,18 +15,18 @@
  */
 
 
-/** The quota week, in ms. */
-export const QUOTA_WEEK_MS = 7 * 24 * 60 * 60 * 1000
+/** The usage week, in ms. */
+export const USAGE_WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 /** A day of it, in ms. */
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
-/** Days in the quota week, i.e. the denominator of `n/7`. */
+/** Days in the usage week, i.e. the denominator of `n/7`. */
 const WEEK_DAYS = 7
 
 /** Where the boundary sits, and the week it is derived from. */
-export interface QuotaBoundary {
-  /** When the current quota week began, epoch ms. */
+export interface UsageBoundary {
+  /** When the current usage week began, epoch ms. */
   startsAt: number
   /** When it resets, epoch ms. */
   resetsAt: number
@@ -131,9 +131,9 @@ export function parseResetsAt(text: string, now: number): number | undefined {
  * say "day 4 of 7" rather than a percentage — and steps at the exact second the week's own day
  * rolls over, independently of `percent`.
  */
-export function boundaryFromResetsAt(resetsAt: number, now: number): QuotaBoundary {
-  const startsAt = resetsAt - QUOTA_WEEK_MS
-  const elapsedMs = Math.min(Math.max(now - startsAt, 0), QUOTA_WEEK_MS)
+export function boundaryFromResetsAt(resetsAt: number, now: number): UsageBoundary {
+  const startsAt = resetsAt - USAGE_WEEK_MS
+  const elapsedMs = Math.min(Math.max(now - startsAt, 0), USAGE_WEEK_MS)
   const day = Math.min(WEEK_DAYS, Math.floor(elapsedMs / ONE_DAY_MS) + 1)
-  return { startsAt, resetsAt, day, percent: (elapsedMs / QUOTA_WEEK_MS) * 100 }
+  return { startsAt, resetsAt, day, percent: (elapsedMs / USAGE_WEEK_MS) * 100 }
 }

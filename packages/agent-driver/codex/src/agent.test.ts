@@ -13,7 +13,7 @@ import { codexAgent } from './agent.js'
 const personal = { memory: true, connectors: true, skills: true }
 const notRoot = () => false
 
-test("a run's driver has Codex's full access, in the run's environment, with this machine's setup parts and the accounts its turns take", () => {
+test("a run's driver has Codex's full access, in the run's environment, with this computer's setup parts and the accounts its turns take", () => {
   const agent = codexAgent()
   assert.deepEqual([agent.id, agent.label, agent.accounts?.list, agent.ownQuestionTool], ['codex', 'Codex', 'codex', undefined])
   const accounts: AccountRotation = { first: () => undefined, turn: async () => ({ text: '' }) }
@@ -39,7 +39,7 @@ test('ready: logged out stops a run, unless an account was added to its list', a
   }
 })
 
-test("ready: skills in ~/.agents/skills are no warning while runs load the person's skills, and a warning once this machine turns them off", async () => {
+test("ready: skills in ~/.agents/skills are no warning while runs load the person's skills, and a warning once this computer turns them off", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-agent-'))
   try {
     const agentsSkills = join(dir, 'agents-skills')

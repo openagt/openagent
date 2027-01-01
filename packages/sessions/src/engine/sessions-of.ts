@@ -28,7 +28,7 @@ export interface ProjectCall {
   readonly plugins: Plugins
   /** The project the call is in; none for a session with no project. */
   project(): Promise<ProjectRef | undefined>
-  /** Who called, on a machine shared by a team; none on a machine of one person. */
+  /** Who called, on a computer shared by a team; none on a computer of one person. */
   readonly caller?: TeamCaller
 }
 

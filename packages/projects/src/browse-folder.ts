@@ -4,9 +4,9 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { hasRepo, notAProject } from './not-a-project.js'
 
 // The folders of a folder on this computer, for the dashboard's own folder browser (#2818): Add a
-// project's "Folder on this machine" and "Search another folder…" list them in the page, as T3
+// project's "Folder on this computer" and "Search another folder…" list them in the page, as T3
 // Code does, where the system's folder dialog used to open on this computer's screen, which a
-// browser on another computer never saw, and a machine with no screen could not open at all.
+// browser on another computer never saw, and a computer with no screen could not open at all.
 
 /** A folder listed: its name, its whole path, and whether a git repository is in it. */
 export interface BrowsedFolder {

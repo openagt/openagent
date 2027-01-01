@@ -1,5 +1,5 @@
 import { Plus, UserRound } from 'lucide-react'
-import { QuotaDot, Segmented, inPlace, quotaLeft } from '@openagt/ui/module'
+import { UsageDot, Segmented, inPlace, usageLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
 import { AUTOMATIC_ACCOUNT } from '../src/run-options.js'
 import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
@@ -24,13 +24,13 @@ export function standingWords(account: AccountRow, now: number): string | undefi
   const window = longest(account)
   if (window === undefined) return undefined
   const resets = window.resetsAt !== undefined && window.resetsAt > now ? `, resets in ${timeUntil(window.resetsAt, now)}` : ''
-  return `${quotaLeft(window.percent)}% of its ${LIMITS[window.label] ?? `${window.label} limit`} left${resets}`
+  return `${usageLeft(window.percent)}% of its ${LIMITS[window.label] ?? `${window.label} limit`} left${resets}`
 }
 
 /** The ring of what is left of an account, as the button under the message box draws it, or a person's icon before that is read. */
 export function AccountRing({ account }: { account: AccountRow | undefined }) {
   const share = account && accountUse(account).share
-  return share !== undefined ? <QuotaDot left={quotaLeft(share)} /> : <UserRound className="size-3.5 shrink-0" aria-hidden />
+  return share !== undefined ? <UsageDot left={usageLeft(share)} /> : <UserRound className="size-3.5 shrink-0" aria-hidden />
 }
 
 /**

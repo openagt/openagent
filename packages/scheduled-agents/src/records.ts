@@ -15,9 +15,9 @@ import { promptCommand, type Schedule } from './schedule.js'
  */
 
 /**
- * The command a run counts for, as the machine `host` counts; `undefined` for a run
+ * The command a run counts for, as the computer `host` counts; `undefined` for a run
  * `agent-runner` did not start, and for one whose prompt names no command. A run of an automation
- * kept on a machine counts on that machine alone: another person may keep one of the same name,
+ * kept on a computer counts on that computer alone: another person may keep one of the same name,
  * and theirs is another automation.
  */
 export function commandOf(card: RunCard, schedule: Schedule, host: string): string | undefined {
@@ -29,7 +29,7 @@ export function commandOf(card: RunCard, schedule: Schedule, host: string): stri
   return own && mark.host !== host ? undefined : command
 }
 
-/** The row that last resumed a run, and when, as the machine `host` counts: only its own runs are resumed here. */
+/** The row that last resumed a run, and when, as the computer `host` counts: only its own runs are resumed here. */
 function resumedBy(card: RunCard, host: string): { by: string; at: string } | undefined {
   const mark = runnerMark(card)
   return mark?.host === host && mark.resumed !== undefined && isTime(mark.resumed.at) ? mark.resumed : undefined

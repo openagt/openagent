@@ -1,8 +1,8 @@
 // What the browser smoke stories share (smoke-*.test.ts, see README.md): the demo's real dashboard
 // in a real browser, for the flows a person goes through most. The page as it is laid out and run,
-// its calls to the daemon over HTTP, the sessions, a run's own files: what the jsdom tests (no
+// its calls to OpenAgent over HTTP, the sessions, a run's own files: what the jsdom tests (no
 // layout, the calls stubbed) and the backend stories (the calls made directly) each stop short of.
-// A flow that fails leaves a screenshot in test-results/. Skipped on a machine with no Chrome; the
+// A flow that fails leaves a screenshot in test-results/. Skipped on a computer with no Chrome; the
 // demo needs `pnpm build`.
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
@@ -35,8 +35,8 @@ const LOST_FOCUS = `(() => {
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, check, true)
 })()`
 
-/** The options of a smoke story: skipped where the machine has no Chrome. */
-export const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
+/** The options of a smoke story: skipped where the computer has no Chrome. */
+export const needsChrome = chrome ? {} : { skip: 'no Chrome on this computer' }
 
 /** "When it finishes" picked in the launcher's box menu, for the next session alone, the menu shut again: Commit takes a branch of its own. */
 export async function pickFinish(page: Page, level: string): Promise<void> {
@@ -58,7 +58,7 @@ export interface Smoke {
   flow(name: string, steps: (page: Page) => Promise<void>, options?: { callsEach?: true }): Promise<void>
   /** Start a run from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
-  /** The project's runs, as the daemon lists them. */
+  /** The project's runs, as OpenAgent lists them. */
   runs(): Promise<ModuleAgent[]>
   /**
    * Wait until the run whose prompt this was is listed in one of `states`. The page shows a run's

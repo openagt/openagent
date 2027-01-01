@@ -36,9 +36,9 @@ export function coAuthorsLine(person: RunPerson | undefined): string {
 }
 
 /**
- * The person whose line the run knows: on a machine shared by a team, whom it was started for, but
+ * The person whose line the run knows: on a computer shared by a team, whom it was started for, but
  * for a guest, whose number at GitHub is not known; on a computer of one person, that person, as git
- * names them in `dir`. A shared machine's own git names nobody who prompted anything.
+ * names them in `dir`. A shared computer's own git names nobody who prompted anything.
  */
 export async function personOfRun(caller: TeamCaller | undefined, dir: string, shared: () => Promise<boolean> = teamIsOn): Promise<RunPerson | undefined> {
   if (caller) return caller.id !== undefined ? { who: `@${caller.login}, whom this session was started for`, as: { name: caller.name ?? caller.login, email: noreplyEmail(caller) } } : undefined

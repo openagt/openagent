@@ -12,7 +12,7 @@ import { fakeApp } from '@openagt/ui/testing'
 import { createCheckout } from './checkout.js'
 import { inDashboard } from './in-dashboard.js'
 
-// What the runs left on this machine (`ui.attention`), read again only once the runs or their
+// What the runs left on this computer (`ui.attention`), read again only once the runs or their
 // repositories changed: every list of what waits asks it every few seconds.
 
 const git = nodeGitRunner()

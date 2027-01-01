@@ -9,13 +9,13 @@ import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, takeP
 import { useLauncherPicks } from '../lib/launcher-picks.js'
 
 // Everything the form reads goes through a lib module, so the mocks stop at the `rpc/` stubs: an
-// unmocked one reaches for `/_rpc/<name>`, and there is no daemon behind jsdom to answer.
+// unmocked one reaches for `/_rpc/<name>`, and there is no OpenAgent behind jsdom to answer.
 const onRemote = vi.hoisted(() => vi.fn())
 const startCheck = vi.hoisted(() => vi.fn())
 
 const onProjects = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 // Where the session would work: on a branch of its own unless a test says.
-// Where a session would work: nothing to say unless a test gives it, as on a machine shared by a team; the project's folder is not offered then.
+// Where a session would work: nothing to say unless a test gives it, as on a computer shared by a team; the project's folder is not offered then.
 const worksIn = vi.hoisted(() => vi.fn(async (_project: string, _asked: { options?: object; publish?: string }): Promise<unknown> => null))
 vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects }))
 
@@ -352,7 +352,7 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(start).toHaveBeenCalledWith('session', 'do the thing', { publish: 'pr' }))
   })
 
-  test('the publish options: the line reads what the profile says, else Commit, and the Start carries no pick, left to the daemon; a pick is shown and carried, Off too, for this session alone: the next one starts on the profile\'s again (#3072)', async () => {
+  test('the publish options: the line reads what the profile says, else Commit, and the Start carries no pick, left to OpenAgent; a pick is shown and carried, Off too, for this session alone: the next one starts on the profile\'s again (#3072)', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
@@ -490,7 +490,7 @@ describe('StartAgentForm (#1774)', () => {
     expect((composerProps.current.controlBox as { options: object }).options).toEqual(ON_CODEX)
   })
 
-  test('a project not on GitHub is offered Off, Commit and Publish branch only, and a pull request the profile asks for reads as the branch, which is where the daemon holds it', async () => {
+  test('a project not on GitHub is offered Off, Commit and Publish branch only, and a pull request the profile asks for reads as the branch, which is where OpenAgent holds it', async () => {
     onRemote.mockResolvedValue({ remote: true })
     defaults.current = { default: { publish: 'merge' } }
     start.mockResolvedValue({ agentId: 'r1' })

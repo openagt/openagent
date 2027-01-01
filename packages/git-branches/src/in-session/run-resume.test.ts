@@ -514,7 +514,7 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
   }
 })
 
-test("on a machine shared by a team, each message's start says who sent it: the run's first prompt its person, a line from its inbox whoever wrote it, a resume whoever said it", async () => {
+test("on a computer shared by a team, each message's start says who sent it: the run's first prompt its person, a line from its inbox whoever wrote it, a resume whoever said it", async () => {
   const repo = await testRepo()
   try {
     const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, first: true as const, owners: ['suleimansh'] }

@@ -60,7 +60,7 @@ const rawRequest = (url: string, hostHeader: string): Promise<string> =>
 test('a request whose Host header is malformed is answered, not thrown past the server', async () => {
   // Node's parser accepts `Host:` (empty — so the `?? 'localhost'` fallback never applied) and
   // `Host: foo bar`; interpolating either into the parse base threw where nothing caught it, so
-  // any local process could end the daemon with one request it never answered.
+  // any local process could end OpenAgent with one request it never answered.
   const server = await mounted()
   try {
     for (const host of ['Host:', 'Host: foo bar']) {
@@ -182,7 +182,7 @@ test('an inherited Object member is not an RPC', async () => {
   }
 })
 
-test('an RPC that throws answers 500 and the daemon stays up', async () => {
+test('an RPC that throws answers 500 and OpenAgent stays up', async () => {
   // A rejected promise inside the mount used to be an unhandled rejection, which takes the process
   // with it. A failing call is a failing call.
   const server = await mounted({

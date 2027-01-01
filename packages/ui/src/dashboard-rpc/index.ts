@@ -1,5 +1,5 @@
-// The dashboard's RPC surface (#405), served in-process by the daemon so `sendStartedAgain` can
-// reach the daemon's own `startedIn`. The browser calls the functions of the modules below by name over
+// The dashboard's RPC surface (#405), served in-process by OpenAgent so `sendStartedAgain` can
+// reach OpenAgent's own `startedIn`. The browser calls the functions of the modules below by name over
 // `POST /_rpc/<name>`; the dashboard's `rpc/` modules are typed stubs against their signatures, so
 // a rename that misses one is a type error rather than a 404 at runtime.
 

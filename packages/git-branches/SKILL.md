@@ -5,7 +5,7 @@ description: Where your work goes (a branch named agent-<name>), how to name it,
 
 # Branch management
 
-Your work goes on a branch named `agent-<name>`, unless whoever started you continued you on another, or had you work in the project's own folder (`"projectFolder": true`, below). It stays on this machine until you are asked to push it.
+Your work goes on a branch named `agent-<name>`, unless whoever started you continued you on another, or had you work in the project's own folder (`"projectFolder": true`, below). It stays on this computer until you are asked to push it.
 
 ## The command
 

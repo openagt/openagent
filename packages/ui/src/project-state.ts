@@ -72,7 +72,7 @@ const STATE_TTL_MS = 30_000
 const FIRST_READ_MS = 2_000
 
 /**
- * The daemon's reader: each project's state through the dashboard's read cache (`cache.ts`), so the
+ * OpenAgent's reader: each project's state through the dashboard's read cache (`cache.ts`), so the
  * list of projects, which the page also asks every five seconds to know OpenAgent answers, answers
  * at once, and each state is read again at most every half a minute.
  */

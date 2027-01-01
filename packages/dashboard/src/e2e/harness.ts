@@ -17,7 +17,7 @@ import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js
 
 export { git } from './fixture.js'
 
-// Re-home the process-global config home FIRST: the registry, preferences, and daemon state all
+// Re-home the process-global config home FIRST: the registry, preferences, and OpenAgent's state all
 // resolve through $XDG_CONFIG_HOME at call time, and scripts/test-node.mjs gives the whole suite ONE
 // shared throwaway home — so without this, story files running as sibling processes would see
 // each other's registered projects in every cross-project rollup (onProjects, onWorking).
@@ -44,7 +44,7 @@ export interface AgentTail {
  * whole teardown — it stops the runs still working, then removes the state.
  */
 export interface StoryWorld {
-  /** The daemon's home workspace (a plain temp dir, not a registered project). */
+  /** OpenAgent's home workspace (a plain temp dir, not a registered project). */
   home: string
   /** The dashboard's calls, as its page makes them, on this world's sessions. */
   rpc: DashboardCalls

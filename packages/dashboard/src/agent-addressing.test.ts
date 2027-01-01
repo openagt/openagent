@@ -138,8 +138,8 @@ test('a Stop signals the pid the run\'s card names, and writes nothing', async (
   }
 })
 
-test('a Stop leaves an agent alone that has ended, whose process is not this machine\'s, or is gone, and says why', async () => {
-  const onSignal = (): void => assert.fail('signalled a run that was not this machine\'s live one')
+test('a Stop leaves an agent alone that has ended, whose process is not this computer\'s, or is gone, and says why', async () => {
+  const onSignal = (): void => assert.fail('signalled a run that was not this computer\'s live one')
   process.on('SIGINT', onSignal)
   try {
     const ended = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { status: 'done' })

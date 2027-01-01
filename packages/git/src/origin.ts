@@ -38,7 +38,7 @@ export async function remoteNames(cwd: string, git: GitRunner = nodeGitRunner())
 /**
  * The address of the repository at `cwd`: its `origin` remote, the one every push goes to. A
  * project with no `origin`, or one that is a folder on this disk, has none and runs on this
- * machine only.
+ * computer only.
  */
 export async function repositoryAddress(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   const url = await originUrl(cwd, git)

@@ -12,7 +12,7 @@ import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownM
 // appear in the other.
 
 /**
- * The editors to offer: the ones detected on the daemon's machine, plus the stored one when it is
+ * The editors to offer: the ones detected on the computer OpenAgent runs on, plus the stored one when it is
  * not among them (a hand-set `$OPENAGENT_EDITOR`), so the current choice always has a row.
  */
 function useEditorRows(editor: string | undefined): EditorInfo[] {

@@ -49,7 +49,7 @@ import { pluginSkills } from './plugin-skills.js'
  * or both; with both, the command starts only when both hold. `waits-for` is one plain line
  * saying what the check waits for, for a person: a check is a shell line nothing can turn into a
  * sentence. `agents` is how many runs of the command may be in flight at once, across every
- * machine that shares the repository, from 1 to 99, or `by-computer`, as many as the size of the computer it is read on allows
+ * computer that shares the repository, from 1 to 99, or `by-computer`, as many as the size of the computer it is read on allows
  * ({@link agentsByComputer}). `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for a row whose answer is waited for:
  * its check must be cheap to run so often. `signal: <shell line>`, beside it, is a command the scheduler keeps
@@ -62,12 +62,12 @@ import { pluginSkills } from './plugin-skills.js'
  * A row with `each: true` has its check print a list, one item per run, each with its words. An
  * item that names a run, `{ "run": "<id>", "text": "…" }`, continues that ended run with the
  * command and its words, on the coding agent, model and publish level its own record names; only
- * a run this machine started, as only this machine holds its conversation. An item that names what
+ * a run this computer started, as only this computer holds its conversation. An item that names what
  * a new run is for, `{ "for": "<what>", "text": "…" }`, starts one, on the row's agent and model as
  * any row's run, its record naming what it is for: one run for it, so the
  * check names it next time by its run. `"branch": "<name>"` beside it has the run work on that
  * branch, one that exists, instead of a fresh one. Such a check is told `$SWITCHED_ON` too, when
- * the command was switched on on this machine: what came before, it leaves. What the words and
+ * the command was switched on on this computer: what came before, it leaves. What the words and
  * what a run is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *
  * A row with `takes: first` has its check print a JSON list of tasks, each a text, of which a run
@@ -80,7 +80,7 @@ import { pluginSkills } from './plugin-skills.js'
  * (`plugin-rows.ts`), as `reply`, without which GitHub replies would answer nothing.
  *
  * Whether a command runs is not the skill's to say: each person switches it on on their own
- * machine, and whether its runs merge by themselves is theirs too. The pace and the number of
+ * computer, and whether its runs merge by themselves is theirs too. The pace and the number of
  * agents are where the skill starts: each person may set their own there, in the tool's state.
  *
  * A `schedule` the reader cannot read is skipped and named, so a typo stands down one skill's
@@ -132,7 +132,7 @@ export interface ScheduledCommand {
   /** It comes and goes with its plugin, and has no switch of its own: that plugin, as a person reads it (`GitHub replies`). */
   withPlugin?: string
   /**
-   * The text of a command that is no skill: an automation a person keeps on this machine alone.
+   * The text of a command that is no skill: an automation a person keeps on this computer alone.
    * Its text is in no checkout, so a run of it is handed the text with its prompt, which is the
    * automation's name. A skill's command has none: its run is sent the command
    * (`/update-tickets`), and the coding agent reads the skill's text from the checkout.
@@ -147,7 +147,7 @@ export interface ScheduledCommand {
   editable?: true
 }
 
-/** A skill whose `schedule` could not be read, with why; or, marked `own`, an automation kept on this machine that is not listed. */
+/** A skill whose `schedule` could not be read, with why; or, marked `own`, an automation kept on this computer that is not listed. */
 export interface Unlisted {
   skill: string
   reason: string
@@ -162,9 +162,9 @@ export function whyUnlisted(unlisted: Unlisted): string {
 /** The schedule as read. */
 export interface Schedule {
   commands: ScheduledCommand[]
-  /** The skills whose `schedule` could not be read, and the automations kept on this machine that are not listed. */
+  /** The skills whose `schedule` could not be read, and the automations kept on this computer that are not listed. */
   unreadable: Unlisted[]
-  /** The names a skill of the project and an automation kept on this machine both have: neither is listed, and this machine's picks under such a name are taken back. */
+  /** The names a skill of the project and an automation kept on this computer both have: neither is listed, and this computer's picks under such a name are taken back. */
   clashes?: string[]
   /**
    * The folders of the commands every plugin on in the project gives its runs' agents, each once:
@@ -282,16 +282,16 @@ function isMap(value: unknown): value is Record<string, unknown> {
 
 /**
  * The project's schedule: every skill's commands, the skills in name order, then the automations
- * a person keeps on this machine alone, in name order. Skills are read from each folder a coding
+ * a person keeps on this computer alone, in name order. Skills are read from each folder a coding
  * agent reads skills from, the folder of the agent that runs scheduled commands first; a skill in
  * two folders is read once, from the first folder that holds its `SKILL.md`. Then the skills the
  * plugins on in the project give its runs (`plugins`): one named as a skill of the project's own
  * is the project's. A project with no skill and no automation of the person's schedules nothing.
  *
- * An automation kept on this machine is one file, written like a skill's: its front matter holds
+ * An automation kept on this computer is one file, written like a skill's: its front matter holds
  * one row of schedule, and its text is what a run is handed. One that cannot be listed is named
  * with why. One whose name a skill of the project has too is not listed, and neither are that
- * skill's commands: a run is counted by its command's name and this machine's picks are kept
+ * skill's commands: a run is counted by its command's name and this computer's picks are kept
  * under it, so the two cannot be told apart.
  */
 export async function readSchedule(repo: string, plugins: PackagePlugins, readSkills: typeof pluginSkills = pluginSkills): Promise<Schedule> {
@@ -340,7 +340,7 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
       continue
     }
     if (files.has(name)) {
-      // One name, two things: a run is counted by its command's name, and this machine's picks are
+      // One name, two things: a run is counted by its command's name, and this computer's picks are
       // kept under it. Neither is listed, and the picks are taken back, so that the skill's command
       // does not start on the switch the automation was given, now or once the file is gone.
       const before = schedule.commands.length
@@ -387,7 +387,7 @@ export function skillFile(command: Pick<ScheduledCommand, 'name' | 'dir'>, dir: 
 
 /**
  * The coding agents that can run a command: those whose own skills folder holds its skill. An
- * automation kept on this machine is no skill: a run is handed its text, so any agent can.
+ * automation kept on this computer is no skill: a run is handed its text, so any agent can.
  */
 export function ableAgents(command: Pick<ScheduledCommand, 'dirs' | 'text'>): AgentName[] {
   return AGENTS.filter(agent => command.text !== undefined || command.dirs.includes(AGENT_SKILLS_DIR[agent]))
@@ -406,7 +406,7 @@ export function homeAgent(command: Pick<ScheduledCommand, 'agent' | 'dirs' | 'te
 
 /**
  * The prompt a command runs with: its slash command, which the agent's harness expands, the word
- * after it handed to the skill. An automation kept on this machine is no command in a run's
+ * after it handed to the skill. An automation kept on this computer is no command in a run's
  * checkout: its prompt is its name alone, with no slash, and its text is handed over with it
  * (`ownAttached`, in `check.ts`). Either way the prompt names the command, which is what its runs are
  * counted by, whatever its text says and however the text changes.
@@ -422,7 +422,7 @@ export function commandPrompt(command: Pick<ScheduledCommand, 'name' | 'text'>):
  * A prompt that opens with a slash names a skill's command: the scheduled command whose name it
  * is (`/triage quick` → `triage quick`), else the one its first word is (`/work-queue now` →
  * `work-queue`). A prompt with no slash names no skill's command: it is a run of an automation
- * kept on this machine when it is that automation's name and nothing else (`answer-comments`).
+ * kept on this computer when it is that automation's name and nothing else (`answer-comments`).
  * The two never cross: a skill's command typed by hand is no run of an automation of that name,
  * and an automation's run is none of a skill's.
  */

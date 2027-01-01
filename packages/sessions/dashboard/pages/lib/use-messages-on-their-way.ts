@@ -169,7 +169,7 @@ export function useMessagesOnTheirWay(
   // A run whose record ended again since the message was sent, and whose feed shows no prompt of it
   // five seconds on, as for the messages waiting above, never began on it: its words go back to the box.
   // The record can end before this page reads the lines of the leg that began on it. Again, not
-  // later: the record's times are the daemon's clock, and this browser's may be another device's.
+  // later: the record's times are OpenAgent's clock, and this browser's may be another device's.
   useEffect(() => {
     if (!sending || endedAt === undefined || endedAt === sending.endedAt || !ended || !onScreen) return
     const timer = setTimeout(() => {

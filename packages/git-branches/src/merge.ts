@@ -3,7 +3,7 @@ import { isAgentBranch, workingInFolder } from '@openagt/sessions/folder'
 import { checkoutOn, worktreeClean } from './worktree.js'
 
 /**
- * Merging a finished agent's branch into the project's default branch, on this machine: how the
+ * Merging a finished agent's branch into the project's default branch, on this computer: how the
  * work reaches the project's own folder where there is no remote to push to and no pull request
  * to merge. Git only, like the push: the merge runs in the project's folder, which must be on the
  * default branch.
@@ -16,7 +16,7 @@ import { checkoutOn, worktreeClean } from './worktree.js'
 
 /** Why a branch was not merged. */
 export type MergeRefusal =
-  /** This machine has no such branch. */
+  /** This computer has no such branch. */
   | 'no-branch'
   /** The project has no default branch to merge into. */
   | 'no-default-branch'

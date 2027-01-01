@@ -52,7 +52,7 @@ describe('useLiveEvents addressing (#770)', () => {
     await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'run-b', undefined))
   })
 
-  test('no run id subscribes to nothing: the daemon streams no run for none', () => {
+  test('no run id subscribes to nothing: OpenAgent streams no run for none', () => {
     render(<Probe projectId="p1" />)
     expect(openEvents).not.toHaveBeenCalled()
   })
@@ -87,7 +87,7 @@ describe('useLiveEvents stream loss (#948)', () => {
   })
 
   test('a failed subscribe reports the stream lost and keeps trying', async () => {
-    openEvents.mockRejectedValueOnce(new Error('daemon down')).mockResolvedValue(fakeChannel().channel)
+    openEvents.mockRejectedValueOnce(new Error('OpenAgent is down')).mockResolvedValue(fakeChannel().channel)
     render(<Probe projectId="p1" agentId="run-a" />)
     await waitFor(() => expect(screen.getByText('lost')).toBeTruthy())
     await waitFor(() => expect(screen.getByText('live')).toBeTruthy(), { timeout: 3000 })
@@ -306,7 +306,7 @@ describe('useLiveEvents replay', () => {
   }
   const replay = () => screen.getByTestId('replay').textContent
 
-  test('is in once the daemon says so, and for another run not before its own', async () => {
+  test('is in once OpenAgent says so, and for another run not before its own', async () => {
     const first = fakeChannel()
     const second = fakeChannel()
     openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
@@ -325,7 +325,7 @@ describe('useLiveEvents replay', () => {
     await waitFor(() => expect(replay()).toBe('1 replayed'))
   })
 
-  test('is not in before the daemon says so, however late its replay comes', async () => {
+  test('is not in before OpenAgent says so, however late its replay comes', async () => {
     vi.useFakeTimers()
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)

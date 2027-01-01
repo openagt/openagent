@@ -5,7 +5,7 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { Linked, capitalized, cn, Code, Dialog, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames } from '@openagt/ui/module'
 import type { UiPromptCard, UiPromptCards } from '@openagt/sessions/parts'
-import { DaemonDown, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
+import { OpenAgentDownContext, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
 import { byOpenAgent, whoWords } from '../../../src/in-dashboard/log/by-words.js'
 import { files } from '../../files.js'
 import { images as keptImages } from '../../images.js'
@@ -231,7 +231,7 @@ export function ActBubble({ words, at, from }: { words: string; at?: string | un
 // queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
 // (`QueuedBar.tsx`).
 export function WaitingPrompt({ text, waiting, attachments }: { text: string; waiting: Waiting; attachments?: string[] | undefined }) {
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       <MessageAttachments attachments={attachments} />

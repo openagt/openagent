@@ -80,8 +80,8 @@ export interface RunLine {
 
 /**
  * Read `args`, the arguments of `run` (after the command's name), and refuse, as a usage error,
- * what no run takes whatever its machine: flags that do not go together, values no flag takes.
- * What depends on the machine (a coding agent, an image or a file kept, a repo, the environment) is the
+ * what no run takes whatever its computer: flags that do not go together, values no flag takes.
+ * What depends on the computer (a coding agent, an image or a file kept, a repo, the environment) is the
  * command's to check.
  */
 export function readRunLine(args: string[]): RunLine {

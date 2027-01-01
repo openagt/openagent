@@ -17,7 +17,7 @@ function hitLimit(): RunEvent[] {
 }
 
 describe('a usage limit OpenAgent went on from on another account', () => {
-  test('is one line on the prompt it went on with; the quota reading, the message, the error and the notice are no rows', () => {
+  test('is one line on the prompt it went on with; the usage reading, the message, the error and the notice are no rows', () => {
     const events = [...hitLimit(), { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } } satisfies RunEvent]
     const { hidden, words } = limitSwitches(events)
     expect(hidden).toEqual(new Set(events.slice(1, 5)))

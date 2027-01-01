@@ -177,7 +177,7 @@ interface ChecksKept {
 /** Every open request's checks read here, by its address, as the newest read of its repository's said them. */
 const checksAt = new Map<string, ChecksKept>()
 
-/** A head commit a push this machine saw put on a branch, by the repository's key and the branch, and when: its request's checks are the old commit's until a read says that head. */
+/** A head commit a push this computer saw put on a branch, by the repository's key and the branch, and when: its request's checks are the old commit's until a read says that head. */
 const awaited = new Map<string, Map<string, { head: string; at: number }>>()
 
 /** How long a head a push put on a branch is waited for: GitHub says it within seconds; one it never says (a branch of the same name elsewhere) is let go. */
@@ -189,7 +189,7 @@ function awaitedHead(key: string, branch: string | undefined, now: number = Date
   return pushed !== undefined && now - pushed.at < AWAIT_HEAD_MS ? pushed.head : undefined
 }
 
-/** Whether the checks kept of a request are of a commit that is not its head any more: a push this machine saw, or a newer read of the request, says another. */
+/** Whether the checks kept of a request are of a commit that is not its head any more: a push this computer saw, or a newer read of the request, says another. */
 function staleChecks(url: string, kept: ChecksKept): boolean {
   const pushed = awaitedHead(kept.key, kept.branch)
   if (pushed !== undefined && pushed !== kept.head) return true
@@ -221,7 +221,7 @@ export const CHECKS_ENDED_MS = 20_000
 /** Whether the last read of each repository's checks found one going, or a head it waits for, by its key. */
 const checksGoingAt = new Map<string, boolean>()
 
-/** The branches of each repository's origin as this machine's remote-tracking refs said them at its last ask, by its key. */
+/** The branches of each repository's origin as this computer's remote-tracking refs said them at its last ask, by its key. */
 const originRefsAt = new Map<string, Map<string, string>>()
 
 /** Where a repository's open requests' checks are read: the one at `cwd`, or `repo` (`owner/name`) from there. */
@@ -253,7 +253,7 @@ async function checksKey(cwd: string, repo: string | undefined): Promise<string 
 }
 
 /**
- * A push this machine made put `head` on `branch` of the repository at `cwd`: the request of the
+ * A push this computer made put `head` on `branch` of the repository at `cwd`: the request of the
  * branch has no checks until a read says that head, and its checks are read again at the next ask.
  * What a press that pushes says (Open PR, a push into the request); a push to origin from a session
  * moves origin's remote-tracking ref, which every ask reads itself.
@@ -276,7 +276,7 @@ export interface ChecksOptions {
 /**
  * Read the checks of the open requests of the repository at `cwd`, or of the GitHub repository
  * `repo` (`owner/name`), with their conflicts, in one read of GitHub. Again at each ask while a push
- * this machine saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
+ * this computer saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
  * last ask, or {@link pushedHead}), once the last read is {@link CHECKS_GOING_MS} old while a check
  * was going, and {@link CHECKS_ENDED_MS} once all had ended. Each is kept as the newest word on its
  * request ({@link requestsRead}); a read that changed one, in the background too, tells whoever listens for a
@@ -286,7 +286,7 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
   const { read = cliChecks, refs = originRefs, now = Date.now } = options
   const key = await checksKey(cwd, repo)
   if (key === undefined) return
-  // A branch of origin this machine moved since the last ask: a push from one of its checkouts.
+  // A branch of origin this computer moved since the last ask: a push from one of its checkouts.
   let pushedNow = false
   if (repo === undefined) {
     const heads = await refs(cwd).catch(() => undefined)
@@ -687,14 +687,14 @@ export async function cachedPrsForBranch(cwd: string, branch: string, gitHost: G
   return read.value ? { ...read, value: withHeld(cwd, branch, read.value.map(newestOf)) } : read
 }
 
-/** How long a request this machine just acted on is known as it left it, over GitHub's lists: they lag a few seconds behind an open or a close. */
+/** How long a request this computer just acted on is known as it left it, over GitHub's lists: they lag a few seconds behind an open or a close. */
 export const HELD_MS = 30_000
 
-/** The requests this machine just opened, closed or merged, by checkout and branch, until when each is held. */
+/** The requests this computer just opened, closed or merged, by checkout and branch, until when each is held. */
 const held = new Map<string, { pr: LinkedPr; until: number }>()
 
 /**
- * A request this machine just opened, closed or merged: the branch's requests say it so for
+ * A request this computer just opened, closed or merged: the branch's requests say it so for
  * {@link HELD_MS}, whatever GitHub lists meanwhile, which may not have the new one yet, or may
  * still say open the one just closed.
  */
@@ -702,7 +702,7 @@ export function holdRequest(cwd: string, branch: string, pr: LinkedPr, now: numb
   held.set(branchPrsCacheKey(cwd, branch), { pr, until: now + HELD_MS })
 }
 
-/** The branch's requests with the one this machine holds, in its place, or first. */
+/** The branch's requests with the one this computer holds, in its place, or first. */
 function withHeld(cwd: string, branch: string, listed: LinkedPr[], now: number = Date.now()): LinkedPr[] {
   const key = branchPrsCacheKey(cwd, branch)
   const hold = held.get(key)

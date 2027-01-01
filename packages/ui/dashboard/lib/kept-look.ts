@@ -3,7 +3,7 @@ import type { ThemePreference } from './preferences.js'
 // The look the page was last drawn in (the theme, the primary colour, the fonts), kept
 // in this browser, so the next load puts it back before its first paint (the script at the top of
 // index.html): the person's theme from the first frame, not the default's until their preferences
-// come from the daemon, which flashed dark on a light page and faded every coloured part across.
+// come from OpenAgent, which flashed dark on a light page and faded every coloured part across.
 
 /** Where the look is kept; index.html reads the same key. */
 export const KEPT_LOOK = 'openagent:look'

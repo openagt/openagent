@@ -242,7 +242,7 @@ async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promi
   return refused !== undefined ? { ok: false, error: refused } : { ok: true, value: value as T }
 }
 
-/** Who writes: the caller on a machine shared by a team, else the person's own name and email in git. */
+/** Who writes: the caller on a computer shared by a team, else the person's own name and email in git. */
 async function writerOf(host: RpcHost): Promise<Writer> {
   if (host.caller) return { name: host.caller.name ?? host.caller.login, login: host.caller.login, ...(host.caller.avatar !== undefined ? { avatar: host.caller.avatar } : {}) }
   const git = nodeGitRunner()
@@ -284,8 +284,8 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
 }
 
 /**
- * Whether the caller wrote a comment. On a machine shared by a team, by their login; what was
- * written before the team was, by no login, is every owner's. On a machine of one person, every
+ * Whether the caller wrote a comment. On a computer shared by a team, by their login; what was
+ * written before the team was, by no login, is every owner's. On a computer of one person, every
  * comment is theirs.
  */
 const wrote = (host: RpcHost, comment: Comment): boolean => (host.caller ? (comment.by.login !== undefined ? comment.by.login === host.caller.login : host.caller.owner) : true)

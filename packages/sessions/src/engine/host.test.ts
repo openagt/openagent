@@ -383,7 +383,7 @@ test("a message handed to a run while it works is in its inbox, for its turn und
     assert.equal(await handWhileWorking(repo, ended, message, deps), false)
     assert.equal(await readFile(inboxPath(worktreePath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
     assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [], 'nor waiting for it')
-    assert.equal(await handWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another machine's process is not this one's to hand to")
+    assert.equal(await handWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another computer's process is not this one's to hand to")
 
     // Alive at the first look, gone at the second: a person's message that came with it waits for the run's next leg.
     await writeMarker(repo, markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))

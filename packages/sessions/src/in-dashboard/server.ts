@@ -70,7 +70,7 @@ export interface AgentOffered {
 /**
  * The coding agents of the distribution, in its order, each with the models it offers on the
  * account a session takes first, and that account (#2523): for `driver`, the one picked for the
- * session, `account`; on a machine shared by a team, one of the caller's.
+ * session, `account`; on a computer shared by a team, one of the caller's.
  */
 export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
   Promise.all(
@@ -119,17 +119,17 @@ export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wi
 /** Check again, now, whether each account a limit keeps out is still at it: one with room again is freed. How full each is, as `usage` says it: `recheck`. */
 export const recheck = act((host: RpcComputerHost, _input: object) => takeReading(wiringFor(host), callerKey(host), true))
 
-/** Whose readings a call's are: on a machine shared by a team, the caller's. */
+/** Whose readings a call's are: on a computer shared by a team, the caller's. */
 function callerKey(host: RpcComputerHost): string {
   return JSON.stringify(host.caller ?? null)
 }
 
-/** The environment of the caller, on a machine shared by a team: what is listed and changed in it is theirs. */
+/** The environment of the caller, on a computer shared by a team: what is listed and changed in it is theirs. */
 function envFor(host: RpcComputerHost): NodeJS.ProcessEnv {
   return { ...process.env, ...callerEnv(host.caller) }
 }
 
-/** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
+/** The logins as the caller has them: on a computer shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
   return loginWiring(host.plugins, envFor(host))
 }

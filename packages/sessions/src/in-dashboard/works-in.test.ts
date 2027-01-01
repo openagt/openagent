@@ -35,6 +35,6 @@ test('a session takes a branch of its own, and is told why, when it starts from 
   assert.deepEqual(await worksInOf({ skills: { project: 'all' } }, undefined, { settings }), { place: 'folder' })
 })
 
-test('on a machine shared by a team there is nothing to pick: every session gets a branch of its own', async () => {
+test('on a computer shared by a team there is nothing to pick: every session gets a branch of its own', async () => {
   assert.equal(await worksInOf({}, undefined, { settings: memorySettings(), caller: { login: 'ada', owner: true, first: true, owners: ['ada'] } }), undefined)
 })

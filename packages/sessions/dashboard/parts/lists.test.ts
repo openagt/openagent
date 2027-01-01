@@ -15,7 +15,7 @@ describe('readAgents', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  test('two cards asking the same at once, or soon after, ask the daemon once; another question is its own read', async () => {
+  test('two cards asking the same at once, or soon after, ask OpenAgent once; another question is its own read', async () => {
     listed.mockResolvedValue(runs('a1'))
     const [hot, again] = await Promise.all([readAgents('p-1', { ids: ['a1'] }), readAgents('p-1', { ids: ['a1'] })])
     expect(hot).toBe(again)

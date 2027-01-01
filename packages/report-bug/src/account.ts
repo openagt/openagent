@@ -21,7 +21,7 @@ export interface PostsAs {
   reporter?: Reporter
 }
 
-/** Who is reporting, as the dashboard knows them: on a machine shared by a team their sign-in, else their profile. */
+/** Who is reporting, as the dashboard knows them: on a computer shared by a team their sign-in, else their profile. */
 async function personOf(host: RpcComputerHost): Promise<Reporter> {
   if (host.caller) return { login: host.caller.login, ...(host.caller.name !== undefined ? { name: host.caller.name } : {}) }
   const { name, login } = await host.settings.get(PERSON_INFO)
@@ -31,7 +31,7 @@ async function personOf(host: RpcComputerHost): Promise<Reporter> {
 /** The account the person calling posts as; none when OpenAgent has no GitHub account they may use. */
 export async function postsAs(host: RpcComputerHost): Promise<PostsAs | undefined> {
   const person = await personOf(host)
-  // The accounts the person may use: on a machine shared by a team, theirs and the shared ones.
+  // The accounts the person may use: on a computer shared by a team, theirs and the shared ones.
   const logins = (await gitAccountsOf(host.plugins).hosts()).find(each => each.host === HOST)?.logins ?? []
   const theirs = person.login === undefined ? undefined : logins.find(login => sameLogin(login, person.login!))
   // In no project: a report is about OpenAgent, whatever page it is written on.

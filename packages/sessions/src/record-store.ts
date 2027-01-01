@@ -147,7 +147,7 @@ function ownEmail(root: string): Promise<string> {
   return new Promise(resolve => execFile('git', ['config', 'user.email'], { cwd: root, env, timeout: 10_000 }, (err, stdout) => resolve(err ? '' : String(stdout).trim())))
 }
 
-/** Whom a run was started for on a machine shared by a team, as its runner's mark keeps it. */
+/** Whom a run was started for on a computer shared by a team, as its runner's mark keeps it. */
 function startedForOf(card: RunCard): TeamCaller | undefined {
   const mark = card.caller?.['runner']
   return mark && typeof mark === 'object' ? teamCallerOf((mark as Record<string, unknown>)['startedFor']) : undefined
@@ -162,7 +162,7 @@ function startedForOf(card: RunCard): TeamCaller | undefined {
 export async function writeRun(root: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
   const r = resolveRecordDeps(deps)
   if (!isRunId(card.id)) return { ok: false, error: `not a run id: ${card.id}` }
-  // On a machine shared by a team, the run is its person's, under their address at GitHub: not the machine's git user's.
+  // On a computer shared by a team, the run is its person's, under their address at GitHub: not the computer's git user's.
   const startedFor = startedForOf(card)
   const person = personDir(startedFor ? noreplyEmail(startedFor) : (await ownEmail(root)) || (await r.git(['config', 'user.email'], root).catch(() => '')))
   kept.delete(root)

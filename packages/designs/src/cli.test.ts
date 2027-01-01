@@ -48,7 +48,7 @@ test("put writes a design into the project's data, not the repository: design.js
     const data = join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER)
     const written = JSON.parse(await readFile(join(data, 'design.json'), 'utf8'))
     assert.ok(!existsSync(join(root, 'designs')), 'nothing in the repository')
-    assert.equal(written.asked, 'Sam Person', "the person's own name in git, on a machine of one person")
+    assert.equal(written.asked, 'Sam Person', "the person's own name in git, on a computer of one person")
     assert.equal(written.session, 'run-1')
     assert.equal(written.status, 'open')
     assert.match(written.made, /^\d{4}-\d{2}-\d{2}T/)
@@ -107,7 +107,7 @@ test("a session's puts are noted, each with its file and when, wherever its comm
   }
 })
 
-test('who asked is the caller on a machine shared by a team', async () => {
+test('who asked is the caller on a computer shared by a team', async () => {
   const { root, cleanup } = await repo()
   try {
     const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: false, owners: ['boss'] }) })

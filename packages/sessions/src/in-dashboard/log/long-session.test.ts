@@ -205,7 +205,7 @@ test('a session with no project is followed by its id alone', async () => {
 })
 
 test('the stream of a session that is not here ends at once, as a clean close; nothing but a read is answered', async () => {
-  // The page reads a clean close as "done" instead of "lost": the distinction that lets a dead daemon look different from a quiet agent (#948).
+  // The page reads a clean close as "done" instead of "lost": the distinction that lets a stopped OpenAgent look different from a quiet agent (#948).
   for (const asked of [{ projectId: 'no-such-project', agentId: AGENT }, { projectId: PROJECT, agentId: '2020-01-01T00-00-00-000Z' }, { projectId: PROJECT, agentId: '../../etc' }]) {
     const res = await fetch(at(eventsAddress(asked)))
     assert.equal(res.status, 200)

@@ -7,8 +7,8 @@ import { listProjects } from './distribution-app.js'
 import { projectAddresses } from './project-address.js'
 
 /**
- * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
- * is. Split from daemon.ts so that file reads as the daemon's
+ * What OpenAgent does for a project (#393): find the project the folder `openagent` was typed in
+ * is. Split from openagent.ts so that file reads as OpenAgent's
  * lifecycle (ports, boot, shutdown). Adding and removing a project is `projects`'s; starting
  * a session, the sessions module's.
  */
@@ -25,13 +25,13 @@ export interface ProjectRuntimeOptions {
 export interface ProjectRuntime {
   /**
    * The folder `openagent` was started in, made a project (`folderGiven`): the listed project that holds it, or the repository it is in, added; none
-   * outside a repository. Asked in-process by the daemon that starts there, and over RPC
+   * outside a repository. Asked in-process by the OpenAgent that starts there, and over RPC
    * (`sendStartedAgain`) by a second `openagent` that finds the dashboard running already.
    */
   onStartedIn: (folder: string) => Promise<StartedInResult | undefined>
 }
 
-/** The daemon's per-project runtime (#393). */
+/** OpenAgent's per-project runtime (#393). */
 export function createProjectRuntime({ env, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
   const onStartedIn = async (folder: string): Promise<StartedInResult | undefined> => {
     const given = await folderGiven(resolve(folder)).then(

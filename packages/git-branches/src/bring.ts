@@ -4,7 +4,7 @@ import { copiedFrom } from './session-folder.js'
 
 /**
  * A session's copy of a repo with no remote has nothing to push to and no pull request to open:
- * its work goes back to the folder it was copied from, on this machine. The copy's branch is
+ * its work goes back to the folder it was copied from, on this computer. The copy's branch is
  * fetched into that folder as a branch of the same name; nothing else there changes, not the
  * branch the folder is on and not its files. Asked to, it is then merged into the folder's
  * default branch, by the rule a project's own merge has ({@link mergeBranch}), and the copy's

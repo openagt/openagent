@@ -74,11 +74,11 @@ const SEP = String.fromCharCode(31)
 
 /**
  * The state of each branch named, in that order. One read of the checkouts serves them all.
- * `from` is the commit they were made at, when the caller knows it; one this machine does not
+ * `from` is the commit they were made at, when the caller knows it; one this computer does not
  * have is no base, and the default branch is.
  *
  * A run's page asks its branch for two of its parts a moment apart (its handoff, its pull
- * request), and each read starts a dozen gits, every one of which holds the daemon while it
+ * request), and each read starts a dozen gits, every one of which holds OpenAgent while it
  * forks. So an answer stands while the repository's refs, HEAD, index and config stay as they are
  * (`repositoryStamp`), and its checkouts with what each has out ({@link checkoutsStamp}): a commit,
  * a push or a merge writes a ref, and is read at once. What no
@@ -176,7 +176,7 @@ interface Reads {
   hasRemote: boolean
   /** The project's default branch. */
   base: string | undefined
-  /** The commit the caller says the branches started from, when this machine has it. */
+  /** The commit the caller says the branches started from, when this computer has it. */
   from: string | undefined
   checkouts: Map<string, string>
   /** Whether the read took in what the repository's stamp does not see: a checkout's uncommitted files, an address's answer. */
@@ -186,7 +186,7 @@ interface Reads {
 /** A full commit id: what a caller asks in place of a branch that is gone. */
 const COMMIT_ID = /^[0-9a-f]{40}$/
 
-/** The commit `rev` names, when this machine has it. */
+/** The commit `rev` names, when this computer has it. */
 export async function commitOf(ask: (args: string[]) => Promise<string>, rev: string): Promise<string | undefined> {
   return (await ask(['rev-parse', '--verify', '--quiet', `${rev}^{commit}`])).trim() || undefined
 }
@@ -261,11 +261,11 @@ const ADDRESS_KEPT_MS = 30_000
 /** What the addresses answered lately, per runner (a test's own is never answered with another's), by repository, address, ref and the tip asked about. */
 const addressAnswers = new WeakMap<GitRunner, Map<string, { at: number; tip: Promise<string | undefined> }>>()
 
-/** When this machine last pushed: an answer kept from before it is no answer. */
+/** When this computer last pushed: an answer kept from before it is no answer. */
 let pushedAt = -Infinity
 
 /**
- * Forget what every address answered: a push from this machine just changed what one of them may
+ * Forget what every address answered: a push from this computer just changed what one of them may
  * have, and the next read asks again. Every one, since a push goes from a session's checkout and
  * its branch is read from the project's folder; pushes are few, and an ask is one `ls-remote`.
  */
@@ -276,7 +276,7 @@ export function forgetAddressTips(): void {
 /**
  * The commit the repository at `url` has for `ref`, asked with no login and no prompt; none where it
  * did not answer in time. Kept for {@link ADDRESS_KEPT_MS} per repository, address, ref and the
- * branch's tip, unless this machine pushed since ({@link forgetAddressTips}); asks made while one is going share it.
+ * branch's tip, unless this computer pushed since ({@link forgetAddressTips}); asks made while one is going share it.
  */
 async function addressTip(git: GitRunner, repo: string, url: string, ref: string, branchTip: string): Promise<string | undefined> {
   let answers = addressAnswers.get(git)

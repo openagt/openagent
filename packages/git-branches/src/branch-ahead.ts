@@ -39,7 +39,7 @@ const SEP = String.fromCharCode(31)
 
 /**
  * Each branch named, in that order. `from` is the commit they were made at, when the caller knows
- * it; one this machine does not have counts from the default branch alone. `uncommittedIn` counts
+ * it; one this computer does not have counts from the default branch alone. `uncommittedIn` counts
  * what a checkout left uncommitted: a caller that asks often keeps what it answered.
  */
 export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string, uncommittedIn: UncommittedIn = checkout => uncommittedNow(checkout, git)): Promise<BranchAhead[]> {
@@ -110,7 +110,7 @@ interface Ref {
 }
 
 /**
- * Every local branch and every branch of origin's this machine knows, by its full name: one
+ * Every local branch and every branch of origin's this computer knows, by its full name: one
  * `for-each-ref`, its `ahead-behind` atoms counting from each base. A git that refuses the atom
  * answers the refs alone, uncounted.
  */

@@ -10,7 +10,7 @@ import { sessionsServer } from './server.js'
 
 export type { AgentOffered }
 
-/** The coding agents of the distribution, in its order; `undefined` until the daemon has answered. */
+/** The coding agents of the distribution, in its order; `undefined` until OpenAgent has answered. */
 export function useAgents(): AgentOffered[] | undefined {
   return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [], { remember: 'agents-said', stored: true })
 }
@@ -20,7 +20,7 @@ export function agentOf(agents: readonly AgentOffered[] | undefined, id: string 
   return id === undefined ? undefined : agents?.find(agent => agent.id === id)
 }
 
-/** How the calls of a run on the agent its record names read in the chat; none until the daemon has answered, or for an agent that words none. */
+/** How the calls of a run on the agent its record names read in the chat; none until OpenAgent has answered, or for an agent that words none. */
 export function useRunCalls(id: string | undefined): AgentCalls | undefined {
   return agentOf(useAgents(), id)?.calls
 }

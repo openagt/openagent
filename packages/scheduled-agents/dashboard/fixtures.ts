@@ -25,7 +25,7 @@ export function hostAnswering(answer: (projectId: string, args: string[]) => Mod
 /** What `status` lists of a row beside what its file says, for a skill that is in Claude Code's folder alone: the coding agent it is made for, and the ones that can run it. */
 export const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code'] }
 
-/** The same for an automation kept on this machine, which is no skill: made for Claude Code, and any agent can run it. */
+/** The same for an automation kept on this computer, which is no skill: made for Claude Code, and any agent can run it. */
 export const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] }
 
 /** What `status` answers for a scheduler that ticked once in a project whose skills schedule two commands: one switched on here, one with a publish pick made here. */
@@ -40,7 +40,7 @@ export const STATUS = {
     at: '2026-10-03T10:00:00.000Z',
     decisions: [
       { command: 'post-merge-cleanup', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' },
-      { command: 'work-queue', outcome: 'switched off on this machine' },
+      { command: 'work-queue', outcome: 'switched off on this computer' },
     ],
   },
   // The schedule as the project's files say it at the moment of the answer, and what of it cannot be read: not the last tick's.

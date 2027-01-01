@@ -149,7 +149,7 @@ export interface WorksAs {
   /** The project it is in; none for a session with no project. */
   project?: { dir: string } | undefined
   options?: GitHostOptions | undefined
-  /** On a machine shared by a team, who it is for. */
+  /** On a computer shared by a team, who it is for. */
   caller?: TeamCaller | undefined
   /** It works in the project's own folder. */
   inFolder?: boolean
@@ -181,9 +181,9 @@ export async function workAsAccount({ id, project, options, caller, inFolder = f
   const dir = project?.dir ?? homedir()
   const commitsIn: CommitsIn = { ...(project ? { project: project.dir } : {}), session: id }
   const kept = picked === undefined ? defaultLogin : undefined
-  // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
+  // On a computer shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
   // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's run goes on as
-  // the machine's own does.
+  // the computer's own does.
   if (caller && !caller.guest) {
     const all = accountLogins(accountsRoot(process.env))
     if (picked !== undefined && options?.calledOn !== undefined) {

@@ -8,31 +8,31 @@ import { createPlugins, defineModule, OPENAGENT_DIR, projectId } from '@openagt/
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
-import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
+import { runOpenAgent, type OpenAgentState, type RunOpenAgentOptions } from './openagent.js'
 import { handDownTestDistribution } from './test-distribution.js'
 
 handDownTestDistribution()
 
 /**
- * Start a daemon and wait until it reports where it bound. The CLI is foreground-only, so there
+ * Start OpenAgent and wait until it reports where it bound. The CLI is foreground-only, so there
  * is no liveness file to poll: `onListening` is the only way a caller learns the port. It has
  * no modules, unless the test gives its own.
  *
- * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
+ * OpenAgent's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon(opts: RunDaemonOptions): Promise<{ done: Promise<unknown>; state: DaemonState }> {
-  let report!: (state: DaemonState) => void
+async function startOpenAgent(opts: RunOpenAgentOptions): Promise<{ done: Promise<unknown>; state: OpenAgentState }> {
+  let report!: (state: OpenAgentState) => void
   let fail!: (err: unknown) => void
-  const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {
+  const listening = new Promise<OpenAgentState>((resolvePromise, rejectPromise) => {
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
-  // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
+  const done = runOpenAgent({ app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
+  // runOpenAgent only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(
-    () => fail(new Error('the daemon exited before it bound')),
+    () => fail(new Error('OpenAgent ended before it bound')),
     (err: unknown) => fail(err),
   )
   return { done, state: await listening }
@@ -49,14 +49,14 @@ async function activate(cwd: string): Promise<void> {
 }
 
 async function tmpWorkspace(): Promise<string> {
-  const cwd = await mkdtemp(join(tmpdir(), 'openagent-daemon-'))
+  const cwd = await mkdtemp(join(tmpdir(), 'openagent-'))
   await activate(cwd)
   return cwd
 }
 
 // Point the registry and this computer's settings (the list of projects among them) at a throwaway
 // config dir under the workspace, so tests never touch the real $HOME and clean up with the
-// workspace. The settings' store reads the process's own environment. Returns the env the daemon
+// workspace. The settings' store reads the process's own environment. Returns the env OpenAgent
 // reads the rest from.
 async function configEnv(cwd: string): Promise<NodeJS.ProcessEnv> {
   const dir = join(cwd, 'cfg')
@@ -65,12 +65,12 @@ async function configEnv(cwd: string): Promise<NodeJS.ProcessEnv> {
   return { ...process.env }
 }
 
-test('runDaemon serves the dashboard, and shuts down when the signal aborts', async () => {
+test('runOpenAgent serves the dashboard, and shuts down when the signal aborts', async () => {
   const cwd = await tmpWorkspace()
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env })
+    const { done, state } = await startOpenAgent({ port: 0, signal: ac.signal, env })
     assert.equal(state.pid, process.pid)
     assert.match(state.url, /^http:\/\/127\.0\.0\.1:\d+$/)
 
@@ -79,7 +79,7 @@ test('runDaemon serves the dashboard, and shuts down when the signal aborts', as
     assert.equal(res.status, 200)
     assert.match(await res.text(), /id="root"/)
 
-    // Ctrl-C closes everything: the daemon runs in the foreground and owns nothing beyond itself.
+    // Ctrl-C closes everything: OpenAgent runs in the foreground and owns nothing beyond itself.
     ac.abort()
     await done
     await assert.rejects(fetch(state.url)) // the port is free again
@@ -104,7 +104,7 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
   const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app })
+    const { done, state } = await startOpenAgent({ port: 0, signal: ac.signal, env, app })
     url = state.url
     // Started once the dashboard listens: never a reason the address came late.
     for (let i = 0; i < 250 && started.length === 0; i++) await sleep(20)
@@ -136,9 +136,9 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
     }
     const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
     try {
-      const { done, state } = await startDaemon({ port: 0, env, app })
+      const { done, state } = await startOpenAgent({ port: 0, env, app })
       url = state.url
-      // The daemon hears its signals once its modules started.
+      // OpenAgent hears its signals once its modules started.
       await started
       await sleep(50)
       process.emit(signal)
@@ -150,12 +150,12 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
   }
 })
 
-test('runDaemon comes up in a folder that is no project, and leaves nothing in it', async () => {
-  const cwd = await mkdtemp(join(tmpdir(), 'openagent-daemon-'))
+test('runOpenAgent comes up in a folder that is no project, and leaves nothing in it', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'openagent-'))
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env })
+    const { done, state } = await startOpenAgent({ port: 0, signal: ac.signal, env })
     assert.equal((await fetch(state.url)).status, 200)
     ac.abort()
     await done
@@ -176,7 +176,7 @@ test('a stop ends at its deadline however long a step takes, a module\'s own sto
   const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { stopping: () => sleep(3_000) } } }) }]))
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app, shutdownDeadlineMs: 1_000 })
+    const { done, state } = await startOpenAgent({ port: 0, signal: ac.signal, env, app, shutdownDeadlineMs: 1_000 })
     const stopping = Date.now()
     ac.abort()
     await done
@@ -201,7 +201,7 @@ test('the dashboard adds no folder by itself, not even its own start folder, so 
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done } = await startDaemon({ port: 0, signal: ac.signal, env })
+    const { done } = await startOpenAgent({ port: 0, signal: ac.signal, env })
     assert.deepEqual(await listProjects(), [])
     ac.abort()
     await done
@@ -212,15 +212,15 @@ test('the dashboard adds no folder by itself, not even its own start folder, so 
 })
 
 test('the folder the caller starts in is made a project once the dashboard listens, by the module that keeps the list of projects; started again inside it, it is the project already there; a folder the module makes no project of is none', async () => {
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-')))
-  const cfg = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-cfg-')))
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'openagent-add-')))
+  const cfg = await realpath(await mkdtemp(join(tmpdir(), 'openagent-add-cfg-')))
   const own = { XDG_CONFIG_HOME: cfg }
   const before = Object.fromEntries(Object.keys(own).map(key => [key, process.env[key]]))
   Object.assign(process.env, own)
-  // The daemon reads the list through the distribution handed down: its environment has it.
+  // OpenAgent reads the list through the distribution handed down: its environment has it.
   const env = { ...process.env }
   await mkdir(join(folder, 'src'))
-  const outside = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-outside-')))
+  const outside = await realpath(await mkdtemp(join(tmpdir(), 'openagent-outside-')))
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`ui.lifecycle`): a scheduler starts with it.
   const added: string[] = []
@@ -239,10 +239,10 @@ test('the folder the caller starts in is made a project once the dashboard liste
   })
   const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }, { module: keepsTheList }]))
   try {
-    // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
+    // Aborted as soon as it listens: the add comes before OpenAgent waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {
       const ac = new AbortController()
-      const { done } = await startDaemon({ port: 0, signal: ac.signal, env, app, project, onProject: started => told.push(started) })
+      const { done } = await startOpenAgent({ port: 0, signal: ac.signal, env, app, project, onProject: started => told.push(started) })
       ac.abort()
       await done
     }

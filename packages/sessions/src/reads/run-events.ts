@@ -74,7 +74,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
         ...byField(byOf(line['by'])),
       }
     // An error line with a headline is the agent's own `error` block, from a run recorded before the
-    // daemon stopped running agents; any other is agent-driver's, a driver's message.
+    // OpenAgent's own process stopped running agents; any other is agent-driver's, a driver's message.
     case 'error': {
       if (typeof line['headline'] === 'string') {
         return { kind: 'error', headline: line['headline'], ...(typeof line['detail'] === 'string' ? { detail: line['detail'] } : {}) }

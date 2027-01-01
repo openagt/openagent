@@ -22,10 +22,10 @@ import { ProjectLabelsContext } from './lib/project-labels.js'
 import { ShellProjectsContext } from './lib/shell-projects.js'
 import { useWorkingIn } from './lib/use-working.js'
 import { useFavicon } from './lib/favicon.js'
-import { DaemonDown, useDaemonHealth } from './lib/use-daemon-health.js'
+import { OpenAgentDownContext, useOpenAgentHealth } from './lib/use-openagent-health.js'
 import { UpdateNoticeContext, useUpdateNoticeOf } from './lib/update-notice.js'
 import { JumpPalette } from './components/JumpPalette.js'
-import { DaemonBanner, ModuleBanners, useBannerInView } from './shell/Banners.js'
+import { OpenAgentBanner, ModuleBanners, useBannerInView } from './shell/Banners.js'
 import { MainPane } from './shell/MainPane.js'
 import { useAddress } from './shell/use-address.js'
 import { useColumn } from './shell/use-column.js'
@@ -93,17 +93,17 @@ export function App() {
   const workingIn = useWorkingIn()
   useFavicon(workingIn.size > 0)
 
-  // Whether the daemon answers at all (#948). Without this, a dead daemon froze every surface
+  // Whether OpenAgent answers at all (#948). Without this, a stopped OpenAgent froze every surface
   // silently: the channels retry their transport without a verdict and the polls keep their
   // last value, so "the agent went quiet" and "nothing on this page is live" looked identical.
-  const daemon = useDaemonHealth()
-  const healthy = daemon === 'answering'
+  const health = useOpenAgentHealth()
+  const healthy = health === 'answering'
   const banners = modules.views['app.banner']
   const bannerInView = useBannerInView(banners)
   // The updates of this computer, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
   const updateNotice = useUpdateNoticeOf(!healthy, modules, hostServices)
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
-  // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
+  // they are known, so nothing moves; with OpenAgent not answering it draws the rest without them.
   const pagesIn = (within: string | null) => {
     const known = listedPages ?? (healthy ? null : [])
     return known && (within ? known.filter(page => pageIn(page, within)) : known).filter(page => !page.unlisted).map(barPage)
@@ -162,16 +162,16 @@ export function App() {
     <OpenProjectContext.Provider value={projectId}>
     <ProjectLabelsContext.Provider value={labels}>
     <ShellProjectsContext.Provider value={projects}>
-    <DaemonDown.Provider value={!healthy}>
+    <OpenAgentDownContext.Provider value={!healthy}>
     <UpdateNoticeContext.Provider value={updateNotice}>
     {/* As tall as what the screen shows, never taller: a phone's 100vh reaches under its browser's
         bars, and the page then scrolled around the column that scrolls. */}
-    {/* `--top-banner`: the height of the banner across the top while one shows (the daemon's, else a module's), which a page that scrolls
+    {/* `--top-banner`: the height of the banner across the top while one shows (OpenAgent's, else a module's), which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
     <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && bannerInView.inView === undefined ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
-      {healthy ? <ModuleBanners banners={banners} {...bannerInView} pinned={pageScrolls} /> : <DaemonBanner daemon={daemon} pinned={pageScrolls} />}
+      {healthy ? <ModuleBanners banners={banners} {...bannerInView} pinned={pageScrolls} /> : <OpenAgentBanner health={health} pinned={pageScrolls} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
           `relative` is load-bearing (#904): overflow only clips a descendant this box is the
@@ -282,7 +282,7 @@ export function App() {
       />
     </SidebarProvider>
     </UpdateNoticeContext.Provider>
-    </DaemonDown.Provider>
+    </OpenAgentDownContext.Provider>
     </ShellProjectsContext.Provider>
     </ProjectLabelsContext.Provider>
     </OpenProjectContext.Provider>

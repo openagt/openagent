@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { quotaLeft, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { usageLeft, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/agent-driver/browser'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
@@ -58,7 +58,7 @@ interface Listed {
   who?: string
   signedOut?: true
   own: boolean
-  /** Whose it is, in words ("@brillout's"), and whether that is the caller, on a machine shared by a team; unsaid on a machine of one person. */
+  /** Whose it is, in words ("@brillout's"), and whether that is the caller, on a computer shared by a team; unsaid on a computer of one person. */
   of?: string
   mine?: boolean
   limitedUntil?: number
@@ -132,7 +132,7 @@ export function startingOn(view: AccountsView, account: string | undefined, only
 /**
  * Every list's accounts (`claude`, `codex`), none asked while `on` is off. Who the
  * accounts are and which one runs take first (`list`) is read apart from how full each is
- * (`usage`), which asks each account's quota and takes seconds: the launcher's line names the
+ * (`usage`), which asks each account's usage and takes seconds: the launcher's line names the
  * account with the model from the list alone, and its menu adds how full each is once that is in.
  * Elsewhere the rows wait for both, so a bar is never drawn empty. `known`: the list answered, or
  * could not be read.
@@ -193,7 +193,7 @@ export interface AccountUse {
 export function accountUse(account: AccountRow): AccountUse {
   const window = longest(account)
   if (account.limitedUntil !== undefined) return { left: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
-  return window !== undefined ? { left: `${quotaLeft(window.percent)}% left`, share: window.percent } : { left: undefined, share: undefined }
+  return window !== undefined ? { left: `${usageLeft(window.percent)}% left`, share: window.percent } : { left: undefined, share: undefined }
 }
 
 /**

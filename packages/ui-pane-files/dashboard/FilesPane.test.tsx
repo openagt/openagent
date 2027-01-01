@@ -475,7 +475,7 @@ describe('opening files, as Claude Code on the web does', () => {
   })
 
   test('a failed read is not an unhandled rejection: the file is still being read', async () => {
-    readContent.mockRejectedValue(new Error('daemon restarted'))
+    readContent.mockRejectedValue(new Error('OpenAgent restarted'))
     render(<FilesPane projectId="p1" context={context()} />)
     fireEvent.click(await screen.findByTitle('README.md'))
     await waitFor(() => expect(readContent).toHaveBeenCalled())

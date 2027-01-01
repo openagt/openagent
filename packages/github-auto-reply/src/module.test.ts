@@ -53,7 +53,7 @@ test('its row comes and goes with the plugin, and lets as many runs work at once
   assert.match(skill, /^schedule:\n {2}with-plugin: true\n {2}each: true\n {2}agents: by-computer\n/m)
 })
 
-test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {
+test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this computer's projects (#2821's \"On it\" comments)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
   const lost = unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'rom', 'octo-agent', 'opened')
@@ -146,7 +146,7 @@ test('a run started for a thread takes, as it starts, the comments that waited u
   }
 })
 
-test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
+test("the watcher of pings off this computer's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
   const stop = new AbortController()
   let on: ProjectRef[] = []
   let looks = 0

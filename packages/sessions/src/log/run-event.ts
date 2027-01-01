@@ -63,8 +63,8 @@ export type ChoiceBy = 'user' | 'auto'
  *
  * What a diary yields today is the agent's own progress (`driver`), the session id it reports
  * (`session-update`), the question a turn ended on (`choice`), what it cost (`usage`) and how it
- * ended (`end`). **The rest of this union is a reading vocabulary for runs recorded before the
- * daemon stopped running agents** — OpenAgent's own narration back then. They are kept
+ * ended (`end`). **The rest of this union is a reading vocabulary for runs recorded before
+ * OpenAgent's own process stopped running agents** — OpenAgent's own narration back then. They are kept
  * because that history is still recorded and still has to render.
  *
  * Every event read from a diary line that says when it was written carries that time as `at`
@@ -160,7 +160,7 @@ export type RunEvent = { at?: string } & (
    * The price of one turn in USD (#322): the run's record keeps a cost line per turn the
    * coding agent priced, and no token counts, so a turn without a price has no usage event
    * (#540). The dashboard adds them up into its spend readout. Nothing gates on it: an
-   * agent already running is never cut short over spending, and the account's quota
+   * agent already running is never cut short over spending, and the account's usage limit
    * decides what may *start* instead.
    */
   | { kind: 'usage'; costUsd: number }

@@ -98,7 +98,7 @@ async function accountEnv(dir: string, login: string | undefined): Promise<RunAc
 async function runsAccountAccess(): Promise<GitAccess | undefined> {
   const gh = nodeGhRunner()
   const home = homedir()
-  // On a machine shared by a team, git reaches GitHub as an account of the person's, or a shared one; with none, as nobody: public repositories only.
+  // On a computer shared by a team, git reaches GitHub as an account of the person's, or a shared one; with none, as nobody: public repositories only.
   const caller = callerNow()
   const login = caller ? teamLogin(caller, undefined, accountLogins(accountsRoot(process.env))) : undefined
   if (caller && login === undefined) return undefined

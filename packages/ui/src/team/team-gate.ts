@@ -23,7 +23,7 @@ export type TeamState =
   | { on: false }
   | {
       on: true
-      /** This machine's name: what the sign-in says it is for. */
+      /** This computer's name: what the sign-in says it is for. */
       name: string
       /** Every owner, the first owner first. */
       owners: TeamPerson[]
@@ -299,7 +299,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
 
 /**
  * Whom a page may be opened by now, each as their calls are made for: with Team mode on, the first owner
- * and everyone with a browser signed in; with it off, the one person of the machine, who is no caller.
+ * and everyone with a browser signed in; with it off, the one person of the computer, who is no caller.
  */
 export async function pageCallers(store: TeamStore, now: () => number = Date.now): Promise<(TeamCaller | undefined)[]> {
   const team = await store.read()

@@ -11,7 +11,7 @@ import { Unreachable } from '../../../../ui/dashboard/lib/rpc.js'
 import { files as keptFiles } from '../../files.js'
 import { images as keptImages } from '../../images.js'
 
-// Preferences are the shared daemon store; stub them so the composer reads a fixed value.
+// Preferences are OpenAgent's shared store; stub them so the composer reads a fixed value.
 const updatePreferences = vi.hoisted(() => vi.fn())
 let prefs: Preferences = {}
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
@@ -289,12 +289,12 @@ describe('Composer (#721)', () => {
   })
 
   test('while OpenAgent is not answering, nothing is sent, by the button or by the keyboard, and the text stays', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     const onSubmit = vi.fn()
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
     expect(sendHeld()).toBe(true)
@@ -304,12 +304,12 @@ describe('Composer (#721)', () => {
   })
 
   test("a session's message goes while OpenAgent is not answering: it reaches it once it is back", async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     const onSubmit = vi.fn()
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
     expect(sendHeld()).toBe(false)

@@ -23,12 +23,12 @@ const shownText = (el: Element): string | null => {
 }
 const live = (): string | null => shownText(screen.getByRole('status'))
 
-// The session line names the model as the daemon lists it; no daemon here, so the list never answers.
+// The session line names the model as OpenAgent lists it; no OpenAgent here, so the list never answers.
 const kept = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ projectSessions: { kept }, sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], naming: async () => true } }))
 
 const { EventList } = await import('./EventList.js')
-const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
+const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, usageLimitChanges, usageLimitNow, replyBeforeEnd } = await import('../lib/session-log.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
@@ -53,14 +53,14 @@ afterEach(() => {
 // The conversation view: the user's prompt is a grey box on the right, the agent's reply renders
 // as Markdown, no row wears a label saying its kind, and a long prompt is cut short behind "Show more".
 describe('EventList conversation rows', () => {
-  test('a quota reading is a row only when the usage limit is almost reached or reached', () => {
-    const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: Date.UTC(2026, 8, 30, 11, 30) } } })
-    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'hello' } }, quota('allowed'), quota('allowed_warning'), quota('rejected')]} stick={false} />)
-    // Two rows, not three: a quota that is fine is no row at all.
+  test('a usage reading is a row only when the usage limit is almost reached or reached', () => {
+    const usageLimit = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: Date.UTC(2026, 8, 30, 11, 30) } } })
+    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'hello' } }, usageLimit('allowed'), usageLimit('allowed_warning'), usageLimit('rejected')]} stick={false} />)
+    // Two rows, not three: a usage limit that is fine is no row at all.
     expect(screen.queryAllByText(/usage limit/)).toHaveLength(2)
     expect(screen.getByText(/five-hour usage limit is almost reached/)).toBeTruthy()
     expect(screen.getByText(/five-hour usage limit was reached/)).toBeTruthy()
-    // When it comes back is said on the reader's own clock, not in the machine's spelling.
+    // When it comes back is said on the reader's own clock, not in the computer's spelling.
     expect(screen.getAllByText(formatResetMoment(Date.UTC(2026, 8, 30, 11, 30)))).toHaveLength(2)
     expect(screen.queryByText(/2026-09-30T11:30/)).toBeNull()
   })
@@ -1757,11 +1757,11 @@ describe('EventList queued messages', () => {
   })
 
   test('while OpenAgent is not answering, a waiting message can be neither sent now nor taken back', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', onSendNow: vi.fn(), onEdit: vi.fn() }]} stick={false} />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Send now' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Cancel and edit message' }) as HTMLButtonElement).disabled).toBe(true)
@@ -2236,13 +2236,13 @@ describe('EventList an agent waiting on work in the background', () => {
   })
 })
 
-describe('the quota readings in the chat', () => {
+describe('the usage readings in the chat', () => {
   const reading = (status: string, percentUsed: number, window = 'seven_day'): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window, resetsAt: Date.UTC(2026, 11, 8, 17), windows: [{ window, percentUsed, resetsAt: Date.UTC(2026, 11, 8, 17) }] } } })
   test('a reading is a row only where it says a change: one "running low" for a run of them, again once it was allowed between, and when it is used up', () => {
     const steps: RunEvent[] = [reading('allowed', 59), reading('allowed_warning', 60), reading('allowed_warning', 61), reading('allowed_warning', 61), reading('rejected', 100), reading('allowed', 10), reading('allowed_warning', 70)]
-    const shown = quotaChanges(steps)
+    const shown = usageLimitChanges(steps)
     expect(steps.map(step => shown.has(step))).toEqual([false, true, false, false, true, false, true])
-    expect(quotaNow(steps)).toEqual({ window: 'seven_day', status: 'allowed_warning', percentUsed: 70, resetsAt: Date.UTC(2026, 11, 8, 17) })
+    expect(usageLimitNow(steps)).toEqual({ window: 'seven_day', status: 'allowed_warning', percentUsed: 70, resetsAt: Date.UTC(2026, 11, 8, 17) })
   })
 
   test('the chat says "running low" once between the steps of a turn, not after each', () => {

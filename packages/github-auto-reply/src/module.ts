@@ -47,7 +47,7 @@ async function coveredBy(app: AppContext): Promise<string[]> {
   return (await app.projects()).flatMap(project => (project.remote?.startsWith('github.com/') ? [project.remote.slice('github.com/'.length)] : []))
 }
 
-/** The run a session started for a call off this machine's projects is: the reply row's, for the thread, for its caller, as the account called. */
+/** The run a session started for a call off this computer's projects is: the reply row's, for the thread, for its caller, as the account called. */
 export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedRun {
   return { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
 }
@@ -63,7 +63,7 @@ export function unheardResume(id: string, text: string, by: string | undefined):
   return { id, text, row: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}) }
 }
 
-/** Every run of this machine where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */
+/** Every run of this computer where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */
 async function everyRun(app: AppContext): Promise<PlacedRun[]> {
   const projects = await app.settings.get(PROJECTS).catch((): { path: string }[] => [])
   const homes = [sessionsHome(), ...projects.map(project => project.path)]
@@ -71,7 +71,7 @@ async function everyRun(app: AppContext): Promise<PlacedRun[]> {
   return each.flat()
 }
 
-/** The watcher's hands on this machine: its accounts' notifications, and its runs, of every project and none. */
+/** The watcher's hands on this computer: its accounts' notifications, and its runs, of every project and none. */
 export function unheardDeps(app: AppContext): UnheardDeps {
   const home = sessionsHome()
   const gh = nodeGhRunner()
@@ -122,7 +122,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
           .then(async () => {
             if (!app.signal.aborted && (await app.projects()).length > 0) await look(app)
           })
-          .catch((err: unknown) => console.log(`[github-auto-reply] the pings off this machine's projects could not be read: ${err instanceof Error ? err.message : String(err)}`)))
+          .catch((err: unknown) => console.log(`[github-auto-reply] the pings off this computer's projects could not be read: ${err instanceof Error ? err.message : String(err)}`)))
       void once()
       const timer = setInterval(() => void once(), everyMs)
       timer.unref()

@@ -569,7 +569,7 @@ async function main(): Promise<void> {
     const inFolder = process.env['IN_FOLDER'] !== undefined
     if (inFolder) await openInFolder(repo, runId, git)
     const checkout = inFolder ? { path: repo } : await createCheckout(repo, { agentId: runId }, git)
-    // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this machine by it.
+    // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this computer by it.
     const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
     await session(runId, checkout.path, prompt, { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }, false)

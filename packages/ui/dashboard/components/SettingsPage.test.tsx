@@ -13,7 +13,7 @@ import { checked, choices, pick, showing } from '../test-controls.js'
 // The reads Settings makes, answered as an empty computer: no editors detected, no stored
 // preferences.
 const prefsRead = vi.hoisted(() => vi.fn(async (): Promise<Record<string, unknown>> => ({})))
-// What the page saves, one call per pick with the keys it changed. Answered as a daemon that could
+// What the page saves, one call per pick with the keys it changed. Answered as an OpenAgent that could
 // not store it: the page then keeps showing the pick it was given, which is what the tests read.
 const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>): Promise<{ ok: true; preferences: Record<string, unknown> } | { ok: false; error: string }> => ({ ok: false, error: 'failed to save preferences' })))
 vi.mock('../rpc/preferences.js', async importOriginal => ({
@@ -104,7 +104,7 @@ describe('Settings dropdowns (#1172)', () => {
     await usable(['Font', 'Code font', 'File preview font', 'Editor'])
   })
 
-  test('an editor list the daemon could not fill still leaves a usable Editor row', async () => {
+  test('an editor list OpenAgent could not fill still leaves a usable Editor row', async () => {
     // Its options are the one list on the page assembled at run time. Default is a real
     // choice rather than a placeholder, so the row stays operable with nothing detected.
     open('appearance')

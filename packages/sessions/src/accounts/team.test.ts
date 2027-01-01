@@ -15,7 +15,7 @@ import { listing } from './reads.js'
 import { loginWiring } from './wiring.js'
 import { forReaders, lasting, markOptions } from '../engine/records.js'
 
-// The coding agents' accounts on a machine shared by a team (Team mode): each is its adder's, one
+// The coding agents' accounts on a computer shared by a team (Team mode): each is its adder's, one
 // from before Team mode the team owner's, and its owner shares it or not. A person sees, changes
 // and runs on theirs and the shared ones.
 
@@ -33,7 +33,7 @@ async function inDir(body: (env: NodeJS.ProcessEnv) => Promise<void>): Promise<v
   }
 }
 
-/** The machine's list: the owner's own login from before, an account Dani added, one Suleiman added. */
+/** The computer's list: the owner's own login from before, an account Dani added, one Suleiman added. */
 function seed(path: string): void {
   addAccount('Dani 2', 'd2', path, new Date(), undefined, 'nitedani')
   addAccount('Suleiman', 's', path, new Date(), undefined, 'suleimansh')
@@ -49,7 +49,7 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
       ['Dani 2', "@nitedani's", true],
     ])
     assert.deepEqual(names(SULEIMAN), [['Suleiman', "@suleimansh's", true]])
-    // On a machine of one person, every account, as before.
+    // On a computer of one person, every account, as before.
     assert.deepEqual(names(), [
       ['This computer', undefined, undefined],
       ['Dani 2', undefined, undefined],

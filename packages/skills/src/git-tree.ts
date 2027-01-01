@@ -3,7 +3,7 @@ import { keptGit, refFiles, type GitRunner } from '@openagt/git'
 
 /**
  * git as it is asked about the commit a ref names: what it answers stands while the ref does
- * (`keptGit`), since what a commit holds never changes, and every git started holds the daemon
+ * (`keptGit`), since what a commit holds never changes, and every git started holds OpenAgent
  * while it forks. For a ref by its full name (`refs/remotes/origin/main`), in the repository's top
  * folder: any other spelling names no file to watch, and is asked each time.
  */

@@ -13,7 +13,7 @@ const FONT_SHEET = /^https:\/\/fonts\.googleapis\.com\//
 /** How long the page waits for a font stylesheet before it draws the board with its link as it was. */
 const SHEET_WAIT_MS = 2_000
 
-/** How long a stylesheet that could not be read is not asked for again: a machine with no network does not wait for each board. */
+/** How long a stylesheet that could not be read is not asked for again: a computer with no network does not wait for each board. */
 const SHEET_RETRY_MS = 60_000
 
 const LINK = /<link\b[^>]*>/gi

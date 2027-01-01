@@ -416,7 +416,7 @@ test('what is for no agent is said in the log once, with why: from before the ag
     await f.look('2026-12-20T08:20:00Z')
     await f.look('2026-12-20T08:26:00Z')
     assert.deepEqual(f.lines, [`[github-auto-reply] ${f.url}#OLD by @rom reaches no agent: no agent of this computer takes part there`])
-    // The machine was away for two days.
+    // The computer was away for two days.
     f.lines.length = 0
     assert.deepEqual(await f.look('2026-12-22T10:00:00Z'), [])
     await f.look('2026-12-22T10:06:00Z')

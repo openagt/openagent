@@ -48,7 +48,7 @@ test("a skill is where a run's checkout starts once it is on origin's default br
   }
 })
 
-test('the start point is brought up to date like a run\'s checkout: a skill another machine brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
+test('the start point is brought up to date like a run\'s checkout: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
   const repo = await testRepo()
   let other = ''
   try {

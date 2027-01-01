@@ -38,7 +38,7 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
 
 /**
  * Whether a run on the coding agent `driver` of `plugins` (the first when none is named) can
- * start on this machine, asked before it spends a checkout: what the agent says stands in the way
+ * start on this computer, asked before it spends a checkout: what the agent says stands in the way
  * (its CLI missing or logged out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's run and a scheduler's
  * tick refuse on. The module that answers for the project's git host is asked whether the account
@@ -266,8 +266,8 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
 /**
  * Put a run's process, just spawned, below the dashboard for the processor: all it starts from then
  * on inherits it, its agent and the tests, builds and servers the agent runs. A few agents at their
- * tests fill a machine, and the dashboard on it, with a share no larger than each of theirs, answered
- * its pages late (#3189). A run gives way only while the machine is full.
+ * tests fill a computer, and the dashboard on it, with a share no larger than each of theirs, answered
+ * its pages late (#3189). A run gives way only while the computer is full.
  * Best effort: a process gone already is said by whoever waits on it, and one started by a process
  * lower still cannot be raised, and need not be.
  */
@@ -336,7 +336,7 @@ export interface ProjectRun extends RunRequest {
   profile?: string
   /** The session's picks: the plugins the run goes without, the project's skills it gets. */
   picks?: SessionPicks
-  /** On a machine shared by a team, who the run is for ({@link CALLER_ENV}): their logins and the shared ones are the ones it takes. */
+  /** On a computer shared by a team, who the run is for ({@link CALLER_ENV}): their logins and the shared ones are the ones it takes. */
   caller?: TeamCaller
   log?: (line: string) => void
 }
@@ -402,7 +402,7 @@ export async function resumeProject(
   const log = opts.log ?? (() => {})
   const setup = await readPersonal(repo, log)
   const previous = card ? runnerMark(card) : undefined
-  // On a machine shared by a team, the run goes on for its person, in the role the team gives them now: what is read of their picks is theirs (`callerNow`).
+  // On a computer shared by a team, the run goes on for its person, in the role the team gives them now: what is read of their picks is theirs (`callerNow`).
   const startedFor = previous?.startedFor && withRoleNow(await readTeam(teamPath(process.env)), previous.startedFor)
   if (startedFor) Object.assign(process.env, callerEnv(startedFor))
   // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`run.ts` optionsOf).
@@ -507,9 +507,9 @@ export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, P
  * picks this process was started with are not ({@link RUN_PICKS_ENV}).
  *
  * The coding agent starts with the person's own setup, as when started by hand, less the parts
- * this machine's config turns off (`personal:` in `config.ts`). How a part is turned off is the
+ * this computer's config turns off (`personal:` in `config.ts`). How a part is turned off is the
  * agent's own business. `only` is the accounts of its list the run takes, all of them when absent;
- * `caller`, on a machine shared by a team, whom the run is for: only theirs and the shared ones;
+ * `caller`, on a computer shared by a team, whom the run is for: only theirs and the shared ones;
  * `first`, the account it starts on where whoever started it picked none ({@link ACCOUNT_ENV}).
  */
 export function driverFor(agent: RunAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {

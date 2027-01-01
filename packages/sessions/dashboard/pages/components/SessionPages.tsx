@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { DaemonDown, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module/sessions'
+import { OpenAgentDownContext, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module/sessions'
 import { agentLabel, awaitingName, useNamesRuns, useRun, useRunCalls } from '@openagt/sessions/parts'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { backgroundWait } from '../lib/session-log.js'
@@ -88,7 +88,7 @@ export function SessionPages({
   // How the calls of its coding agent read, in that pane's transcripts as in its chat.
   const runCalls = useRunCalls(run?.driver)
   // While OpenAgent is not answering, its banner says all of it: that the stream is lost would only repeat one part.
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
 
   if (gone)
     return (

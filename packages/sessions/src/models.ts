@@ -16,7 +16,7 @@ import { OWN_SETUP } from './engine/config.js'
  */
 export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
-/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a machine shared by a team. */
+/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a computer shared by a team. */
 export interface ModelsRead {
   fresh?: boolean
   caller?: TeamCaller
@@ -36,7 +36,7 @@ export const MODELS_FRESH_MS = 15 * 60_000
 
 /**
  * Keep what a coding agent answers of its models (`ask`), for each account: `whose` names the
- * account a read's runs take first, its caller's on a machine shared by a team, so two teammates on
+ * account a read's runs take first, its caller's on a computer shared by a team, so two teammates on
  * two accounts each read their own (#2523: a free plan's two models are not a pro plan's eight). An
  * answer {@link MODELS_FRESH_MS} old still answers at once, and the agent is asked again behind it:
  * the next read gets what it says then, or the same answer where it could not say. With no answer

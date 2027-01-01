@@ -143,7 +143,7 @@ export interface StartItem {
   for: string
   text: string
   branch?: string
-  /** The account at the git host the run works as, by its login: the person's who called for it, on a machine shared by a team. */
+  /** The account at the git host the run works as, by its login: the person's who called for it, on a computer shared by a team. */
   gitAccount?: string
   /** Whose words on the git host called for the run, by their username: the run is theirs, and its log says the scheduler started it for them. */
   by?: string
@@ -239,7 +239,7 @@ function foundOutput(stdout: string, lastRun: string): string {
 export const FOUND_OPENING = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 
 /**
- * What a run of an automation kept on this machine is handed with its prompt: the automation's
+ * What a run of an automation kept on this computer is handed with its prompt: the automation's
  * text, and after it, when a check started the run, the sentence that says so and what the check
  * printed.
  */
@@ -247,13 +247,13 @@ export function ownAttached(text: string, found?: { stdout: string; lastRun: str
   return found ? `${text}\n\n${FOUND_OPENING_OWN}\n${foundOutput(found.stdout, found.lastRun)}` : text
 }
 
-/** What is said before a check's output to a run of an automation kept on this machine: its work is said by the text above, not by a command. */
+/** What is said before a check's output to a run of an automation kept on this computer: its work is said by the text above, not by a command. */
 export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.'
 
 /**
  * What a run a row resumes is told: the command, as a run it starts is sent, then
  * {@link RESUMED_OPENING} and the check's words for that run; for an automation kept on this
- * machine, its name, its text, then the opening and the words. One text: a resume takes no
+ * computer, its name, its text, then the opening and the words. One text: a resume takes no
  * attached text.
  */
 export function resumeText(command: Pick<ScheduledCommand, 'name' | 'text'>, words: string, lastRun: string): string {
@@ -265,7 +265,7 @@ export function resumeText(command: Pick<ScheduledCommand, 'name' | 'text'>, wor
 /** What is said before the check's words to a run a row resumes: the run has never seen the check, and the command, not the words, says what the work is. */
 export const RESUMED_OPENING = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 
-/** The same for a run an automation kept on this machine resumes: its work is said by the text above. */
+/** The same for a run an automation kept on this computer resumes: its work is said by the text above. */
 export const RESUMED_OPENING_OWN = 'The scheduler continues this run with this because its check said what is below for it. It says why the run continues; what the work is, the text above says.'
 
 /** How much of why a tried check failed is answered, in characters. */

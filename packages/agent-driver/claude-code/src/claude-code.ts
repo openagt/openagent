@@ -2,14 +2,14 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { readClaudeQuota } from './claude-code-quota.js'
+import { readClaudeUsage } from './claude-code-usage.js'
 import { contextWindowOf, readClaudeModels } from './claude-code-models.js'
 import { claudeSaved } from './claude-settings.js'
 import { serverInstructions } from './claude-code-instructions.js'
 import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverQuota, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverAccountUsage, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Claude Code permission modes we pass through to the CLI. */
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
@@ -91,10 +91,10 @@ export class ClaudeCodeDriver implements Driver {
     return Promise.resolve(new ClaudeCodeSession(withPersonal(options), opts))
   }
 
-  /** Where the account's subscription quota stands (#521). Account-wide, so no session. */
-  readQuota(opts: { signal?: AbortSignal } = {}): Promise<DriverQuota> {
+  /** Where the account's usage stands (#521). Account-wide, so no session. */
+  readAccountUsage(opts: { signal?: AbortSignal } = {}): Promise<DriverAccountUsage> {
     const env = withPersonal(this.opts).env
-    return readClaudeQuota({
+    return readClaudeUsage({
       ...(this.opts.bin !== undefined ? { bin: this.opts.bin } : {}),
       ...(env !== undefined ? { env } : {}),
       ...(this.opts.spawn !== undefined ? { spawn: this.opts.spawn } : {}),
@@ -247,7 +247,7 @@ export class ClaudeCodeSession implements DriverSession {
         ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent), ...(sent.ownTurn ? { ownTurn: sent.ownTurn } : {}) } : {}),
       })
     // The id we captured may outlive what the CLI will resume (#778): its retention, a cleared
-    // history, another machine. There is no way to ask first, so the turn tries, and a gone
+    // history, another computer. There is no way to ask first, so the turn tries, and a gone
     // conversation is the caller's to go on without.
     return resumeId === undefined ? agent(emit) : continuingTurn('claude-code', resumeId, emit, isConversationGone, agent)
   }
@@ -318,7 +318,7 @@ export class ClaudeCodeSession implements DriverSession {
   /**
    * The environment of the session's `claude` processes. One with no tools (naming a run) reads no
    * CLAUDE.md either: the person's own instructions are not the words it is given, and with them a
-   * small model answered from them — "Ubuntu dev box pnpm" for a question about the machine.
+   * small model answered from them — "Ubuntu dev box pnpm" for a question about the computer.
    */
   private envOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     return agentEnv(this.startOpts.noTools ? { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1' } : env, this.log)

@@ -133,7 +133,7 @@ test('a repository on the computer is added as a project from the picker, and it
     // The launcher picks the project added.
     await button.filter({ hasText: 'blog' }).waitFor()
     const projects = await demo().call<Array<{ path: string }>>('onProjects')
-    assert.ok(projects.some(project => project.path === demo().toAdd), 'the daemon has the project')
+    assert.ok(projects.some(project => project.path === demo().toAdd), 'OpenAgent has the project')
     // The add kept the lines the demo gave the folder: nothing stands in the way of a start, as the
     // real check would say of a coding agent that is not logged in, and a Start is the scripted agent's.
     await start(page, 'add an about page')

@@ -6,8 +6,8 @@ import {
   MENU_SURFACE_CLASS,
   PackageLogo,
   ProjectMark,
-  QuotaDot,
-  quotaLeft,
+  UsageDot,
+  usageLeft,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -73,7 +73,7 @@ function Entry({ entry }: { entry: UiSaidEntry }) {
   const Icon = entry.icon
   return (
     <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
-      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <QuotaDot left={quotaLeft(entry.share)} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <UsageDot left={usageLeft(entry.share)} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{entry.words}</span>
     </span>
   )
@@ -81,7 +81,7 @@ function Entry({ entry }: { entry: UiSaidEntry }) {
 
 /** An entry's words as the button's name says them: with its share, which only its ring shows. */
 function entryWords(entry: UiSaidEntry): string {
-  return entry.share !== undefined ? `${entry.words}, ${quotaLeft(entry.share)}% left` : entry.words
+  return entry.share !== undefined ? `${entry.words}, ${usageLeft(entry.share)}% left` : entry.words
 }
 
 /**

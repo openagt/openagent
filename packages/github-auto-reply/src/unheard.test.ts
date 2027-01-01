@@ -14,7 +14,7 @@ import { lookUnheard, unheardPrompt, type PlacedRun, type UnheardDeps, type Unhe
 
 // What people write to an agent account on a repository no project here reads (#2758, #2770): heard by
 // the account's notifications, a session with no project started for a ping, every word on a thread a
-// session of this machine is on handed to it, in whatever project it is.
+// session of this computer is on handed to it, in whatever project it is.
 
 const START = '2026-12-12T10:00:00.000Z'
 const LATER = '2026-12-12T10:01:00.000Z'
@@ -208,7 +208,7 @@ test("a person's own account signed in here is not watched: an @ of it names the
   }
 })
 
-test("a call another machine holding the account took, its 👀 on it, is left to that machine; another account's 👀 takes nothing", async () => {
+test("a call another computer holding the account took, its 👀 on it, is left to that computer; another account's 👀 takes nothing", async () => {
   const taken = await fixture({ ...PING, eyes: [{ id: 'C1', login: 'brillout-agent' }] })
   const other = await fixture({ ...PING, eyes: [{ id: 'C1', login: 'suleimansh-agent' }] })
   try {
@@ -356,7 +356,7 @@ test("words whose resume its process refused are not heard: said in the log, and
   }
 })
 
-test("a session of another machine, or of another account, is not this thread's here: a call starts this account's own", async () => {
+test("a session of another computer, or of another account, is not this thread's here: a call starts this account's own", async () => {
   const f = await fixture(PING, { runs: async () => [session('running', { caller: { host: 'other-box', for: THREAD, gitAccount: 'brillout-agent' } }), session('running', { id: 's2', caller: { host: 'this-box', for: THREAD, gitAccount: 'suleimansh-agent' } })] })
   try {
     await f.looks()
@@ -491,7 +491,7 @@ test("#3035: words on a pull request of the account's whose session is not found
   }
 })
 
-test("#3035: a pull request of the account's its text links to a session: words reach that session while its record does not name it yet, are left to another machine's, and start one when it is gone from this one", async () => {
+test("#3035: a pull request of the account's its text links to a session: words reach that session while its record does not name it yet, are left to another computer's, and start one when it is gone from this one", async () => {
   const id = '2026-12-12T08-00-00-000Z'
   const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
   const heard = async (dashboard: string, runs: PlacedRun[]) => {
@@ -543,7 +543,7 @@ test("#3035: an issue or a discussion the account opened itself is heard as its 
   assert.deepEqual(await heard(opened("_Reported by Rom (@brillout), from OpenAgent's dashboard._"), THREAD), [])
   // An organization's discussion has two addresses: GitHub answers whoever opens it with the organization's.
   const org = 'https://github.com/orgs/dani-rom/discussions/1'
-  const discussion = talk(said('D_1', 'brillout-agent', 'A quota bar.', '2026-12-12T09:00:00Z', org), [{ ...said('DC_1', 'brillout', 'Shorter please'), replies: { nodes: [] } }])
+  const discussion = talk(said('D_1', 'brillout-agent', 'A usage bar.', '2026-12-12T09:00:00Z', org), [{ ...said('DC_1', 'brillout', 'Shorter please'), replies: { nodes: [] } }])
   assert.deepEqual(await heard(discussion, org), ['opener'])
   assert.deepEqual(await heard(discussion, 'nothing'), [`@brillout wrote on GitHub, on your discussion dani-rom/agent-tools#1 (${TALK}), on a repository that is no project here`])
 })
@@ -601,11 +601,11 @@ const talk = (opened: object, comments: object[] = []): World => ({
   notifications: [notification('dani-rom/agent-tools', 1, 'Discussion')],
   thread: {},
   comments: [],
-  discussion: { number: 1, title: 'Smart quota bar', closed: false, isAnswered: false, ...opened, comments: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: comments } },
+  discussion: { number: 1, title: 'Smart usage bar', closed: false, isAnswered: false, ...opened, comments: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: comments } },
 })
 
 /** Text written before the first look: it calls nobody. */
-const OLD = said('D_1', 'brillout', 'A quota bar.', '2026-12-12T09:00:00Z', TALK)
+const OLD = said('D_1', 'brillout', 'A usage bar.', '2026-12-12T09:00:00Z', TALK)
 
 test("#2909: a call in a discussion's own text, in a comment of it or in a reply to one gets the account's 👀 and starts a session for the discussion", async () => {
   const call = '@brillout-agent give me a spec'

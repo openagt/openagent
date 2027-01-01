@@ -11,8 +11,8 @@ import { DEFAULT_AGENT } from '../src/browser.js'
 //
 // Saving (`scheduler add`) is the person's choice of two: shared with the project, a skill
 // file of theirs to commit, whose row cannot start before it is where an agent's checkout starts;
-// or only on this machine, where nothing is to commit and the row can start at once. A time of day
-// is this machine's, kept with a second command (`pace`). Once saved the form says where the file
+// or only on this computer, where nothing is to commit and the row can start at once. A time of day
+// is this computer's, kept with a second command (`pace`). Once saved the form says where the file
 // is and what is left for the person to do.
 
 export function AutomationForm({
@@ -35,7 +35,7 @@ export function AutomationForm({
   const [saving, setSaving] = useState(false)
   const down = useOpenAgentDown()
   const [failed, setFailed] = useState<string | undefined>()
-  const [saved, setSaved] = useState<{ command: string; file: string; startsFrom: string; onThisMachine: boolean; timeNotKept?: string } | undefined>()
+  const [saved, setSaved] = useState<{ command: string; file: string; startsFrom: string; onThisComputer: boolean; timeNotKept?: string } | undefined>()
   const set = (change: Partial<AutomationDraft>): void => {
     setDraft(current => ({ ...current, ...change }))
     setFailed(undefined)
@@ -58,7 +58,7 @@ export function AutomationForm({
       setSaving(false)
       return setFailed(`Not saved: ${answer.error}`)
     }
-    // The time of day is this machine's: kept once the automation is there to keep it for.
+    // The time of day is this computer's: kept once the automation is there to keep it for.
     const kept = time[0] === 'skill' ? undefined : await run(['pace', draft.name.trim(), ...time])
     setSaving(false)
     forget()
@@ -70,7 +70,7 @@ export function AutomationForm({
     return (
       <div role="group" aria-label="New automation" className="mb-8 rounded-lg border border-hairline p-4 text-sm">
         <p>
-          Saved <span className="font-mono">{saved.onThisMachine ? saved.command : `/${saved.command}`}</span> as <span className="font-mono">{saved.file}</span>.
+          Saved <span className="font-mono">{saved.onThisComputer ? saved.command : `/${saved.command}`}</span> as <span className="font-mono">{saved.file}</span>.
         </p>
         <p className="mt-2">{savedWords(saved)}</p>
         {saved.timeNotKept !== undefined && (
@@ -102,8 +102,8 @@ export function AutomationForm({
       <fieldset disabled={saving} className="min-w-0 space-y-6">
         <Section title="Name">
           <div className="flex items-center gap-1 text-sm">
-            {/* A shared one is a command a person can type; one kept on this machine is no command, so it has no slash. */}
-            {!draft.onThisMachine && <span className="font-mono text-muted-foreground">/</span>}
+            {/* A shared one is a command a person can type; one kept on this computer is no command, so it has no slash. */}
+            {!draft.onThisComputer && <span className="font-mono text-muted-foreground">/</span>}
             <Input
               type="text"
               id="automation-name"
@@ -140,12 +140,12 @@ export function AutomationForm({
           <LineFields project={project} said={draft} agent={DEFAULT_AGENT} onChange={set} />
         </Section>
         <Section title="Who gets it">
-          <RadioGroup aria-label="Who gets the automation" value={draft.onThisMachine ? 'machine' : 'project'} onValueChange={who => set({ onThisMachine: who === 'machine' })} disabled={saving}>
+          <RadioGroup aria-label="Who gets the automation" value={draft.onThisComputer ? 'computer' : 'project'} onValueChange={who => set({ onThisComputer: who === 'computer' })} disabled={saving}>
             <RadioGroupOption value="project">
               Shared with the project
               <span className="text-xs text-muted-foreground">a file you commit, for everyone</span>
             </RadioGroupOption>
-            <RadioGroupOption value="machine">
+            <RadioGroupOption value="computer">
               Only on this computer
               <span className="text-xs text-muted-foreground">nothing to commit</span>
             </RadioGroupOption>

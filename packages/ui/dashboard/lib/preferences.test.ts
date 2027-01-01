@@ -24,7 +24,7 @@ describe('preferences', () => {
     // The cache is module state, so each test needs a fresh module instance.
     vi.resetModules()
     onPreferences.mockReset()
-    // The daemon merges the patch and hands back what it stored (#1148); with nothing else
+    // OpenAgent merges the patch and hands back what it stored (#1148); with nothing else
     // stored, that is the patch itself.
     patchPreferences.mockReset().mockImplementation(async (patch: unknown) => ({ ok: true, preferences: patch }))
     openProject(null)
@@ -86,7 +86,7 @@ describe('preferences', () => {
     expect(patchPreferences).toHaveBeenCalledWith({ showThinking: true })
   })
 
-  test("a write adopts the daemon's answer, so a stale tab converges", async () => {
+  test("a write adopts OpenAgent's answer, so a stale tab converges", async () => {
     onPreferences.mockResolvedValue({ theme: 'dark' })
     // Another tab set the theme to light in the meantime; the merged result carries it back.
     patchPreferences.mockResolvedValue({ ok: true, preferences: { theme: 'light', showThinking: true } })
@@ -125,7 +125,7 @@ describe('preferences', () => {
 
   test('a failed write leaves the optimistic value in place', async () => {
     onPreferences.mockResolvedValue({ theme: 'dark' })
-    // What a daemon that could not save answers.
+    // What an OpenAgent that could not save answers.
     patchPreferences.mockResolvedValue({ ok: false, error: 'failed to save preferences' })
     const { usePreferences, updatePreferences } = await import('./preferences.js')
 

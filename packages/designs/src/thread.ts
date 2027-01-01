@@ -59,11 +59,11 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number]
 /** The widest a mark is drawn, in pixels. */
 const MAX_WIDTH = 40
 
-/** Who wrote: a login on a machine shared by a team, else the person's git name and email. */
+/** Who wrote: a login on a computer shared by a team, else the person's git name and email. */
 export interface Writer {
   name: string
   email?: string
-  /** On a machine shared by a team: their GitHub login, and their picture there as of their sign-in. */
+  /** On a computer shared by a team: their GitHub login, and their picture there as of their sign-in. */
   login?: string
   avatar?: string
   /** The agent's reply: the session that wrote it. */

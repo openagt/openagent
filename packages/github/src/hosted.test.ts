@@ -121,7 +121,7 @@ test('Settings › GitHub names an owner as a person types it, kept in their own
   }
 })
 
-test('on a machine shared by a team, each person is shown what their accounts and the shared ones list, and the owners they named', async () => {
+test('on a computer shared by a team, each person is shown what their accounts and the shared ones list, and the owners they named', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hosted-team-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -136,12 +136,12 @@ test('on a machine shared by a team, each person is shown what their accounts an
       const owner: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
       const rom: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
       const shown = async (caller: TeamCaller) => (await readHosted(caller)).repos.map(repo => repo.address)
-      // The machine's accounts, from before Team mode, are its owner's, and so are the owners kept with the machine's person.
+      // The computer's accounts, from before Team mode, are its owner's, and so are the owners kept with the computer's person.
       assert.deepEqual(await shown(owner), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/vikejs/vike', 'github.com/vikejs/bati'])
       // Rom has no account here: none of the owner's repositories; the owner he named, its public repositories.
       assert.equal((await addOwner('brillout', rom)).ok, true)
       assert.deepEqual(await readOwners(rom), ['brillout'])
-      assert.deepEqual(await readOwners(owner), ['vikejs'], 'his owners are his own, the machine’s untouched')
+      assert.deepEqual(await readOwners(owner), ['vikejs'], 'his owners are his own, the computer’s untouched')
       assert.deepEqual(await shown(rom), ['github.com/brillout/vike-plus'])
       // His sign-in reads only who he is: the picker tells him to add an account of his in Settings › Accounts.
       assert.equal((await readHosted(rom)).noAccount, true)
@@ -199,7 +199,7 @@ test("the person's own account with no account of OpenAgent's yet: its public re
     assert.deepEqual(await readHosted(), { repos: [], loading: false, unreached: true })
   }))
 
-test('on a machine shared by a team, each person who signed in is listed by their login, and shown only their own public repositories', async () => {
+test('on a computer shared by a team, each person who signed in is listed by their login, and shown only their own public repositories', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hosted-people-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -228,7 +228,7 @@ test('on a machine shared by a team, each person who signed in is listed by thei
       // Rom has no account here: his own public repositories, nothing of the owner's.
       assert.deepEqual(await shown(rom), ['github.com/brillout/skills'])
       assert.equal((await readHosted(rom)).noAccount, true)
-      // The owner: the machine's accounts and their own public repositories, never Rom's.
+      // The owner: the computer's accounts and their own public repositories, never Rom's.
       assert.deepEqual(await shown(owner), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/suleimansh/dotfiles', 'github.com/vikejs/vike', 'github.com/vikejs/bati'])
     })
   } finally {

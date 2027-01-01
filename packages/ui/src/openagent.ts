@@ -1,7 +1,7 @@
 import { withLocalBin } from './local-bin.js'
 import { refreshLoginShellPath } from './shell-path.js'
 import { startDashboard, type Dashboard } from './dashboard/server.js'
-import { createProjectRuntime } from './daemon-runtime.js'
+import { createProjectRuntime } from './project-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
@@ -29,40 +29,40 @@ import { LAUNCHER_ENV } from './update/launcher.js'
 /**
  * The dashboard process (#302). It is a pure projection of files: a run's tool keeps the run's
  * card and diary in the run's checkout, and the dashboard *tails* them, pushing each new line to
- * connected browsers. No run<->dashboard IPC: the files are the seam. The daemon runs no agent:
+ * connected browsers. No run<->dashboard IPC: the files are the seam. OpenAgent runs no agent:
  * a Start, and what a person says to a run, are `@openagt/sessions`'s, which
  * starts the run's own process, and reaches it through its inbox file, or resumes it once it has ended.
  *
  * It runs in the foreground and only in the foreground: Ctrl-C closes the dashboard. A run is
- * not the daemon's process, so it goes on to its end. There is no detached mode, so there is no
- * liveness record, no machine-global state file, and no second process to find, reuse or stop.
+ * not OpenAgent's process, so it goes on to its end. There is no detached mode, so there is no
+ * liveness record, no computer-global state file, and no second process to find, reuse or stop.
  */
 
-/** The default dashboard port the daemon binds. */
-export const DEFAULT_DAEMON_PORT = 4200
+/** The default dashboard port OpenAgent binds. */
+export const DEFAULT_OPENAGENT_PORT = 4200
 
-/** Where the dashboard came up, reported to {@link RunDaemonOptions.onListening}. */
-export interface DaemonState {
-  /** The daemon process id. */
+/** Where the dashboard came up, reported to {@link RunOpenAgentOptions.onListening}. */
+export interface OpenAgentState {
+  /** OpenAgent's process id. */
   pid: number
   /** The port the dashboard is bound to. */
   port: number
   /** The URL to open: the secure address's when it is answered, else the plain one. */
   url: string
-  /** ISO timestamp the daemon started. */
+  /** ISO timestamp OpenAgent started. */
   startedAt: string
 }
 
-/** Options for {@link runDaemon}. */
-export interface RunDaemonOptions {
-  /** Port to bind. Default {@link DEFAULT_DAEMON_PORT}; pass `0` for an ephemeral port. */
+/** Options for {@link runOpenAgent}. */
+export interface RunOpenAgentOptions {
+  /** Port to bind. Default {@link DEFAULT_OPENAGENT_PORT}; pass `0` for an ephemeral port. */
   port?: number
-  /** Shut the daemon down when this aborts (in addition to SIGINT/SIGTERM). For tests. */
+  /** Shut OpenAgent down when this aborts (in addition to SIGINT/SIGTERM). For tests. */
   signal?: AbortSignal
   /** Env the registry is read from. Default `process.env`; injectable for tests. */
   env?: NodeJS.ProcessEnv
   /** Called once the server has bound, before it blocks. The only way a caller learns the port. */
-  onListening?: (state: DaemonState) => void
+  onListening?: (state: OpenAgentState) => void
   /**
    * The folder `openagent` was typed in, made a project once the dashboard listens (`folderGiven`):
    * the repository it is in, added as Add project adds one. One already
@@ -80,34 +80,34 @@ export interface RunDaemonOptions {
   updates?: UpdateSource
 }
 
-/** How long the teardown after Ctrl+C may take before the daemon ends without what is still running. */
+/** How long the teardown after Ctrl+C may take before OpenAgent ends without what is still running. */
 const SHUTDOWN_DEADLINE_MS = 10_000
 
 /** How long the teardown after a SIGTERM may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
 const PAUSE_DEADLINE_MS = 75_000
 
-/** How the daemon ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
-export type DaemonEnd = 'stopped' | 'restart'
+/** How OpenAgent ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
+export type OpenAgentEnd = 'stopped' | 'restart'
 
 /**
- * The daemon body, run in the foreground by bare `openagent`. Serves the built dashboard bundle
+ * The body of OpenAgent, run in the foreground by bare `openagent`. Serves the built dashboard bundle
  * (#405/#426) and answers what it asks, and runs its modules' own work. Resolves on SIGINT/SIGTERM after tearing the dashboard
  * down, or once an update built what it starts again into.
  */
-export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
-  const port = opts.port ?? DEFAULT_DAEMON_PORT
+export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgentEnd> {
+  const port = opts.port ?? DEFAULT_OPENAGENT_PORT
   const env = opts.env ?? process.env
   // What a press installs is found at once, by the checks and by every run started from here.
   withLocalBin(process.env)
-  // On a machine shared by a team, a pick kept per person is the request's caller's (team/caller.ts).
+  // On a computer shared by a team, a pick kept per person is the request's caller's (team/caller.ts).
   readCallersWith(currentCaller)
   // What the person's terminal runs is found by the checks and by every run started from here: the
   // service's own PATH is the one its install's terminal had.
   await refreshLoginShellPath()
-  // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
+  // What OpenAgent does for a project lives in the runtime, so this body stays about OpenAgent's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
   const runtime = createProjectRuntime({ env, folderGiven: folder => app.folderGiven(folder) })
-  // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
+  // OpenAgent serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // context the mount is given. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
   const clientBundleDir = await resolveDashboardBundle()
@@ -123,7 +123,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const context: DashboardContext = {
     startedIn: runtime.onStartedIn,
     app,
-    // Each person's own, on a machine shared by a team (team/preferences.ts).
+    // Each person's own, on a computer shared by a team (team/preferences.ts).
     preferences: teamPreferencesStore(env),
     openAgentUpdate,
     // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
@@ -132,7 +132,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const dashboard: Dashboard = await startDashboard({
     port,
     context,
-    // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
+    // Team mode (a computer shared by a team): off until its owner turns it on in Settings › Team.
     team: teamGate(team, githubSignIn()),
     // What the modules on answer on the dashboard's address (`ui.routes`).
     routes: () => app.routes(),
@@ -243,7 +243,7 @@ async function stopWithin(deadlineMs: number, teardown: (step: (name: string) =>
   }
 }
 
-/** Why the daemon stops: Ctrl+C, a SIGTERM (a service's stop), the caller's signal, or an update that built what it starts again into. */
+/** Why OpenAgent stops: Ctrl+C, a SIGTERM (a service's stop), the caller's signal, or an update that built what it starts again into. */
 type Shutdown = 'interrupt' | 'terminate' | 'signal' | 'update'
 
 /** Resolve on SIGINT/SIGTERM, when the optional abort signal fires, or when an update asks to start again, with which. */

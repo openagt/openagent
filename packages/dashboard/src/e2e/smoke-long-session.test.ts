@@ -83,7 +83,7 @@ const placeOf = (page: Page, id: string): Promise<number | null> =>
     return row ? Math.round(row.getBoundingClientRect().top - view.getBoundingClientRect().top) : null
   })()`)
 
-/** Wait until the row `id` stands under the chat's top bar, where a jump to it leaves it (as far under it as the jump's offset, 24px): on a slow machine, reading the lines back and drawing them takes seconds. */
+/** Wait until the row `id` stands under the chat's top bar, where a jump to it leaves it (as far under it as the jump's offset, 24px): on a slow computer, reading the lines back and drawing them takes seconds. */
 async function underTopBar(page: Page, id: string): Promise<number> {
   const handle = await page.waitForFunction(`(() => {
     const view = document.querySelector('${CHAT}')
@@ -120,7 +120,7 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
       if (/\/_rpc\/%40openagt%2Fsessions\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(RUN))) void response.text().then(body => sent.push(body), () => {})
     })
     // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands; the first waits until
-    // what stands on the page before it is read, however slow the machine.
+    // what stands on the page before it is read, however slow the computer.
     let landFirst = () => {}
     const firstLands = new Promise<void>(resolve => (landFirst = resolve))
     await page.route('**/_rpc/%40openagt%2Fsessions/logBefore', async route => {

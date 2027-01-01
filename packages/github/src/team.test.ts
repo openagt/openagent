@@ -9,7 +9,7 @@ import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount } from './ac
 import type { GithubAccounts } from './cli.js'
 import { accountsFor, adderOf, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
-// OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
+// OpenAgent's GitHub accounts on a computer shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
 
 const DANI: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }

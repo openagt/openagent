@@ -235,7 +235,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
 export function mergeRefusalLine(outcome: MergeOutcome & { ok: false }): string {
   switch (outcome.reason) {
     case 'no-branch':
-      return `no branch ${outcome.branch} on this machine`
+      return `no branch ${outcome.branch} on this computer`
     case 'no-default-branch':
       return 'the project has no main branch to merge into'
     case 'not-on-default':

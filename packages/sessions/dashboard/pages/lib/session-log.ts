@@ -354,8 +354,8 @@ export function foldSteps(
 /**
  * Whether an event is a row at all. The agent's session id is plumbing, not conversation: the
  * session's menu reads it from the events. A turn's end and what the run has spent are not rows
- * either: the run's details count the turns and total the spend. A quota reading is worth a row
- * only when the quota is running low or used up; the agent reports it after every turn,
+ * either: the run's details count the turns and total the spend. A usage reading is worth a row
+ * only when the usage limit is almost reached or reached; the agent reports it after every turn,
  * "allowed" included. The name the session was given is not a row: it is the name, written where
  * a name goes — the top bar and the rail — and a line announcing it read as a step the agent took.
  * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
@@ -368,12 +368,12 @@ export function shownAsRow(e: RunEvent): boolean {
 }
 
 /**
- * The quota readings worth a row: the ones that say a change, a window running low or used up where the reading before
+ * The usage readings worth a row: the ones that say a change, a window running low or used up where the reading before
  * said otherwise. The agent reports one after almost every step, and said as a row each time, "The weekly usage limit is
  * almost reached" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
- * panel's ({@link quotaNow}).
+ * panel's ({@link usageLimitNow}).
  */
-export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {
+export function usageLimitChanges(events: readonly RunEvent[]): Set<RunEvent> {
   const shown = new Set<RunEvent>()
   let last: string | undefined
   for (const e of events) {
@@ -385,8 +385,8 @@ export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {
   return shown
 }
 
-/** The quota as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
-export function quotaNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
+/** The usage limit as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
+export function usageLimitNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
     if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue

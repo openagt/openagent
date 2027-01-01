@@ -106,7 +106,7 @@ test("a plugin's own row in a project is none until it is saved, and none again 
   assert.equal(await settings.get(own, P1), undefined)
 })
 
-test('on a machine shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the machine’s', async () => {
+test('on a computer shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the computer’s', async () => {
   const store = memoryStore()
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
@@ -119,11 +119,11 @@ test('on a machine shared by a team, a pick kept per person is each teammate’s
     caller = { login: 'BrillOut', owner: false, owners: ['suleimansh'] }
     assert.equal(await settings.get(agent), 'claude', 'a teammate starts from the default, not the owner’s pick')
     await settings.set(agent, 'claude-opus')
-    assert.equal(await settings.get(editor), 'zed', 'a setting not kept per person is the machine’s for everyone')
+    assert.equal(await settings.get(editor), 'zed', 'a setting not kept per person is the computer’s for everyone')
     caller = { login: 'BrillOut', owner: true, owners: ['suleimansh', 'BrillOut'] }
     assert.equal(await settings.get(agent), 'claude-opus', 'made an owner, a teammate keeps their own pick')
     caller = undefined
-    assert.equal(await settings.get(agent), 'codex', 'with no team, the machine’s')
+    assert.equal(await settings.get(agent), 'codex', 'with no team, the computer’s')
     assert.deepEqual(JSON.parse((await store.read(COMPUTER, SETTINGS_FILE))!), { 'agent-driver.picked': 'codex', 'agent-driver.picked@brillout': 'claude-opus', 'projects.editor': 'zed' })
   } finally {
     readCallersWith(() => undefined)
@@ -137,9 +137,9 @@ test('a process acting for nobody, a scheduler, reads a pick kept per person as 
   await store.save(COMPUTER, async () => ({ [SETTINGS_FILE]: JSON.stringify({ 'agent-driver.picked': 'opus high', 'agent-driver.picked@brillout': 'opus xhigh', 'projects.editor': 'zed' }) }))
   const rom = settingsAs(settings, { login: 'BrillOut', owner: false, owners: ['suleimansh'] })
   assert.equal(await rom.get(agent), 'opus xhigh')
-  assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the machine’s')
-  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }).get(agent), 'opus high', 'the owner’s is the machine’s')
-  assert.equal(await settingsAs(settings, guestOf('brillout', ['suleimansh'])).get(agent), 'opus high', 'a guest’s is the machine’s, whatever their login')
+  assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the computer’s')
+  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }).get(agent), 'opus high', 'the owner’s is the computer’s')
+  assert.equal(await settingsAs(settings, guestOf('brillout', ['suleimansh'])).get(agent), 'opus high', 'a guest’s is the computer’s, whatever their login')
   assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
 })
 

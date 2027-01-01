@@ -21,7 +21,7 @@ import { gitAccountsOf } from '@openagt/git/plugin'
 // git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
 // works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the run, which commits its own work), Publish branch,
-// Merge on this machine, a copy's work brought back to its folder, uncommitted work discarded, and
+// Merge on this computer, a copy's work brought back to its folder, uncommitted work discarded, and
 // work the person does not want set aside, so it waits on them no more.
 // The session's menu offers Remove worktree for a checkout the run kept. The row above the box
 // says, and in the launcher picks, the branch a run starts from; and a project's folder behind its
@@ -167,7 +167,7 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
 })
 
 /**
- * Merge the run's branch into the project's default branch, on this machine: how the work reaches
+ * Merge the run's branch into the project's default branch, on this computer: how the work reaches
  * the project's own folder where there is no remote to push to. The branch goes once its work is
  * in, and the run's record keeps its last commit and the commit its work began at, so what it
  * changed is still read.
@@ -270,7 +270,7 @@ export const checkout = read(async (host: RpcHost, { agentId }: { agentId: strin
 
 /**
  * Remove the checkout a finished run kept (#752): only what is committed may go, by the rule the
- * run's own clean-up goes by; its branch stays on this machine, nothing pushed, and goes with it
+ * run's own clean-up goes by; its branch stays on this computer, nothing pushed, and goes with it
  * only when it holds nothing of its own. Refused while the run works: Stop ends a run.
  */
 export const removeCheckout = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {

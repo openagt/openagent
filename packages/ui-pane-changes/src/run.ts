@@ -22,10 +22,10 @@ import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } f
 // own. So is a run whose work the default branch already contains: measured from that branch,
 // nothing would be left of it.
 // A run that ended `done`, `failed`
-// or `stopped` on this machine and left no checkout, no branch and no pull request changed nothing:
+// or `stopped` on this computer and left no checkout, no branch and no pull request changed nothing:
 // its branch went with its checkout because the remote already had everything on it, so the pane
 // lists nothing. Any other run is never judged so: one from another
-// machine may simply not have its branch here. Every source is read through git by ref in the
+// computer may simply not have its branch here. Every source is read through git by ref in the
 // project's own repository, never copied, and never fetched: the pane polls, and a fetch on a poll
 // is a network call. A run none of them is left for is gone, and says so.
 
@@ -79,7 +79,7 @@ function asker(git: GitRunner, cwd: string): (args: string[]) => Promise<string>
   return async args => (await git(args, cwd).catch(() => '')).trim()
 }
 
-/** The commit `ref` names, when this machine has it. */
+/** The commit `ref` names, when this computer has it. */
 async function commitOf(ask: (args: string[]) => Promise<string>, ref: string): Promise<string | undefined> {
   return (await ask(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])) || undefined
 }
@@ -105,7 +105,7 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 
 /**
  * What the run's changes are measured from: where `tip` left the default branch, or where it left
- * `from`, the commit the run's record says its own work begins at, when it names one this machine
+ * `from`, the commit the run's record says its own work begins at, when it names one this computer
  * has. The default branch's answer stands while the run left it at or after that commit and its
  * work is not in it yet: what the run took in from the default branch since is then not marked
  * as its own. The record's commit answers otherwise: for work the default branch already
@@ -155,7 +155,7 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
  * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone. A branch the
  * default branch already contains (a true merge) shows no change when the run's record names no
- * start, so there the merge commit is preferred when this machine has it.
+ * start, so there the merge commit is preferred when this computer has it.
  *
  * A checkout and a branch also say whether their committed work is merged: the default branch
  * has their last commit, or, for a branch, its pull request merged at that very commit (a squash

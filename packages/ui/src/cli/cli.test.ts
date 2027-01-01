@@ -159,7 +159,7 @@ test('runCli usage error exits 2', async () => {
 
 // The CLI is foreground-only, so there is no `--daemon`, no `stop`, and no background dashboard
 // for a bare `openagent` to defer to. Bare `openagent` binds a port and blocks until Ctrl-C, which
-// is `runDaemon`'s own contract, covered in daemon.test.ts rather than here.
+// is `runOpenAgent`'s own contract, covered in openagent.test.ts rather than here.
 test('runCli rejects the retired flags and verbs as usage errors (D4/D4b)', async () => {
   // The verbs go with the flags: the dashboard is where a session, a doctor report and a worktree
   // cleanup are asked for, and Ctrl-C is how the foreground dashboard is stopped.

@@ -67,7 +67,7 @@ function PrMarks({ prs }: { prs: readonly RunPr[] }) {
 // Claude Code on the web lists its sessions. The name comes first (his pick, 2026-11-24): the row
 // used to carry the project, the person and the coding agent's logo too, wherever the rows of a
 // list differed in them, and at the rail's usual width that left the name three letters. What a
-// row has beyond its name is now its pull requests and the work it left on the machine, just
+// row has beyond its name is now its pull requests and the work it left on the computer, just
 // before its age, and whose run it is and which agent ran it once the person asks for them; all
 // of it, and the project, is said when the row is pointed at.
 /**
@@ -163,7 +163,7 @@ function DrawnRow({
   backgroundSince?: string | undefined
   /** The time it is read at, to the minute, which that wait counts to: given with it alone, so no other row is drawn again each minute. */
   now?: number | undefined
-  /** The computer whose daemon started the run, when that is another computer (#1648): a glyph names it. */
+  /** The computer whose OpenAgent started the run, when that is another computer (#1648): a glyph names it. */
   startedOn?: string | undefined
   /** The run's pull requests, each with how it stands when the git host said: glyphs before the age. */
   prs?: readonly RunPr[]
@@ -194,7 +194,7 @@ function DrawnRow({
   const { state: marked, word } = runState({ status, saving, backgroundSince, prs }, need, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
-  // Work that never left the machine, in the words and icon of "Waiting on human", gray (his pick).
+  // Work that never left the computer, in the words and icon of "Waiting on human", gray (his pick).
   const left = need?.mark === 'changes' || need?.mark === 'branch' ? { Icon: need.mark === 'changes' ? FilePen : GitBranch, said: [need.words, need.detail].filter(Boolean).join(' · ') } : undefined
   // A run the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
   const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined
@@ -243,7 +243,7 @@ function DrawnRow({
       </span>
       {/* Just before its age: what is unusual about where the run is, one small glyph (another
           computer; rare, so the row stays a mark and a name nearly always), then its pull
-          requests and the work it left on the machine. */}
+          requests and the work it left on the computer. */}
       {/* With its age, in one box set to the right and at least as wide as the age's own: the
           ages still end on one x down the list, and the marks stand 4 from the age's word, not
           from its box's edge (his ask, 2026-11-26: the laptop stood far from a short "2d"). */}
@@ -331,7 +331,7 @@ function DrawnRow({
               <RunMark status={marked} />
               {capitalized(word)} · {subtitle}
             </span>
-            {/* What it needs is about, whole: the question, the request to merge. Work left on this machine is a chip below. */}
+            {/* What it needs is about, whole: the question, the request to merge. Work left on this computer is a chip below. */}
             {need?.detail !== undefined && !left && (
               <span data-card="need" className="block text-xs text-muted-foreground break-words">
                 {need.detail}

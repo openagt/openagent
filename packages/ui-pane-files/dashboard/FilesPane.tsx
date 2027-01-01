@@ -349,7 +349,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     if (files.length === 0) return line('This session has no repo.')
   }
   if (agentId && !copiesOnly && (treeState === 'unknown' || runTree?.source === 'pending')) return waiting
-  // No checkout, no branch and no merge commit on this machine: say so rather than show the
+  // No checkout, no branch and no merge commit on this computer: say so rather than show the
   // project's own files, which reads as "these are the run's".
   if (agentId && !copiesOnly && runTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
   if (!agentId && projectState === 'unknown') return waiting

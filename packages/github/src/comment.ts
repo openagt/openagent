@@ -44,7 +44,7 @@ const AUTOMATED = '🤖 *automated*'
 /**
  * Who started the run that writes: one of the scheduler's rows, an automation, by its name
  * (`work-queue`), that nobody asked for; or a person, in a session of theirs, by their GitHub
- * username on a machine shared by a team, or whose words on GitHub called for it: then
+ * username on a computer shared by a team, or whose words on GitHub called for it: then
  * `scheduled`, since the scheduler started the run for them.
  */
 export type StartedBy = { automation: string } | { person: true; login?: string; scheduled?: true }

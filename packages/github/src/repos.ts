@@ -10,7 +10,7 @@ import type { GhRunner } from './gh.js'
 
 /** A repository as the picker lists it. */
 export interface ListedRepo {
-  /** `github.com/<owner>/<name>`: the repository's one name on every machine. */
+  /** `github.com/<owner>/<name>`: the repository's one name on every computer. */
   address: string
   url: string
   private: boolean

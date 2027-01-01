@@ -51,7 +51,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     assert.equal(meta.model, 'gpt-5')
 
     // The run's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
-    // message sent to the run later goes on there, and the branch is on this machine only.
+    // message sent to the run later goes on there, and the branch is on this computer only.
     await world.waitRecorded(project, agentId)
     const kept = await world.folder(project, agentId)
     assert.ok(kept, 'the checkout stays with the work the run committed')

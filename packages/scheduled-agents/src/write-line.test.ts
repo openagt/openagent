@@ -28,14 +28,14 @@ function writing(said: string): Driver & { starts: DriverStartOptions[]; prompts
 
 const GH = { remote: 'https://github.com/org/repo.git', hasGh: true }
 
-test('the prompt holds the line contract, what this machine has, and the words fenced off as text', () => {
+test('the prompt holds the line contract, what this computer has, and the words fenced off as text', () => {
   const asked = writeLinePrompt('when someone comments on an issue', GH)
   assert.match(asked, /--------\nwhen someone comments on an issue\n--------/)
   assert.match(asked, /\$LAST_RUN/)
   assert.match(asked, /empty JSON list/)
   assert.match(asked, /origin is https:\/\/github\.com\/org\/repo\.git/)
-  assert.match(asked, /gh, is on this machine/)
-  assert.match(writeLinePrompt('x', { hasGh: false }), /no remote[\s\S]*gh, is not on this machine/)
+  assert.match(asked, /gh, is on this computer/)
+  assert.match(writeLinePrompt('x', { hasGh: false }), /no remote[\s\S]*gh, is not on this computer/)
   assert.match(WRITE_LINE_SYSTEM, /Never use a tool/)
 })
 
