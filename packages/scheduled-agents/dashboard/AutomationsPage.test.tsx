@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { OpenAgentDown, fakeHost } from '@openagt/ui/module/testing'
 import { AutomationsPage } from './AutomationsPage.js'
-import { CodeWords } from './CodeWords.js'
 import { ANY_AGENT, ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
 import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
 import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
@@ -646,23 +645,15 @@ describe('the Automations page: its rows', () => {
     expect(within(other).queryByText(/^The scheduler is off/)).toBeNull()
     const facts = within(other).getByText('Scheduler off').parentElement!.parentElement!
     expect(facts.textContent).toMatch(/^Scheduler off·Last active /)
-    expect(facts.nextElementSibling!.textContent).toBe('Start itIn a terminal')
+    expect(facts.nextElementSibling!.textContent).toBe('Start it')
     fireEvent.click(within(other).getByRole('button', { name: 'Start it' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['start']))
     expect(within(gemstack).queryByRole('button', { name: 'Start it' })).toBeNull()
-    // Beside it, the command that starts it, behind a press of their own, set as code with a button that copies it, named by the command.
-    expect(within(other).queryByText('npx @openagt/scheduled-agents@0.1 start')).toBeNull()
-    fireEvent.click(within(other).getByRole('button', { name: 'In a terminal' }))
-    expect(within(other).getByText('npx @openagt/scheduled-agents@0.1 start').tagName).toBe('CODE')
-    expect(within(other).getByRole('button', { name: 'Copy the start command' })).toBeTruthy()
-    expect(within(other).queryByText(/scheduled-agents@0\.1 init/)).toBeNull()
-    expect(within(gemstack).queryByRole('button', { name: 'In a terminal' })).toBeNull()
     expect(within(gemstack).queryByText(/so nothing here starts/)).toBeNull()
     cleanup()
     const { host: stopped } = hostAnswering(() => ({ ok: true, output: { ...STATUS, running: false } }))
     show(stopped)
     expect(await screen.findByText(/^The scheduler stopped running, so no automation starts\. OpenAgent tries to start it again every minute\.$/)).toBeTruthy()
-    expect(screen.queryByText('npx @openagt/scheduled-agents@0.1 start')).toBeNull()
   })
 
   test('a start that fails says why under the line, and the scheduler is still off', async () => {
@@ -1562,7 +1553,8 @@ describe('the Edit panel of a row a person made', () => {
     unfold(panel)
     const line = within(panel).getByLabelText(/Shell command that prints what is new/)
     fireEvent.change(line, { target: { value: '' } })
-    expect(within(panel).getByText('Set how often it runs, or write a shell command.')).toBeTruthy()
+    // Its condition has no command to check it: not saved without a word.
+    expect(within(panel).getByText('Write a shell command for the condition, or clear the condition.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
     // The pick still shows, with what it lacks, so the person sees what to change.
     expect(checked(radio(when, 'No limit'))).toBe(true)

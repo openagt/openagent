@@ -9,7 +9,7 @@ import { currentCaller } from './caller.js'
 // starts empty: OpenAgent's defaults, not the first owner's look.
 
 /** The folder of the teammates' own files, one each, by their GitHub username. */
-const peopleDir = (env: NodeJS.ProcessEnv): string => join(dirname(registryPath(env)), 'openagent-people')
+export const peopleDir = (env: NodeJS.ProcessEnv): string => join(dirname(registryPath(env)), 'openagent-people')
 
 /** Where a teammate's preferences are: `openagent-people/<login>/openagent.json`, beside the registry. */
 export function personPreferencesEnv(env: NodeJS.ProcessEnv, login: string): NodeJS.ProcessEnv {

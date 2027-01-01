@@ -17,7 +17,7 @@ ${helpText('To uninstall it, run `openagent --uninstall`.')}
 ${OPTIONS}`,
   uninstall: `Usage: openagent --uninstall
 
-${helpText('Uninstalls OpenAgent from this computer. It asks for your administrator password, to remove the `openagent` command. Your projects and session logs stay.')}
+${helpText('Uninstalls OpenAgent from this computer. It asks for your administrator password, to remove the `openagent` command. Your projects stay. It asks whether to delete your session logs, settings and accounts too.')}
 
 ${OPTIONS}`,
 }

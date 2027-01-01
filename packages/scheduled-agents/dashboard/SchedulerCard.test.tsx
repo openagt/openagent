@@ -136,10 +136,11 @@ describe('the Automations card of the Overview', () => {
     }
   })
 
-  test('a look that decided nothing says why', async () => {
+  test('a project with no automations says so once', async () => {
     const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, schedule: [], lastTick: { at: STATUS.lastTick.at, decisions: [], note: 'no automations in this project' } } }))
     show(host, [GEMSTACK])
-    expect(await screen.findByText('Last check: no automations in this project')).toBeTruthy()
+    expect((await screen.findByText(/No automations yet\./)).textContent).toBe('No automations yet. New automation')
+    expect(screen.queryByText(/no automations in this project/)).toBeNull()
   })
 
   test('a project whose status cannot be read says why', async () => {

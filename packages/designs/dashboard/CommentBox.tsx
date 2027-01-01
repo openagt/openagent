@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
-import { Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
+import { CodeWords, Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
 
 // The box a comment is written in, as claude.ai's canvas has it: a pin with the writer's picture at
 // the corner of what it is about, and beside it a small card: an "@agent" chip, then the words, on
@@ -178,7 +178,7 @@ export function CommentBox({
         </div>
         {error && (
           <p role="alert" className="px-3 pb-2 text-xs text-danger">
-            {error}
+            <CodeWords text={error} />
           </p>
         )}
       </div>

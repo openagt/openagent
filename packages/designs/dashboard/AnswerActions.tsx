@@ -1,4 +1,4 @@
-import { cn, useAction } from '@openagt/ui/module'
+import { CodeWords, cn, useAction } from '@openagt/ui/module'
 import type { Asked } from '../src/thread.js'
 import type { Changed, Sent } from './lib/comments.js'
 
@@ -44,7 +44,7 @@ export function AnswerActions({ ask, rethink, presses }: { ask: Asked; /** Wheth
       {rethink && <Quiet label="Rethink this" disabled={busy} onClick={() => void run(() => presses.onRethink(), 'Could not ask again')} />}
       {error && (
         <span role="alert" className="basis-full text-danger">
-          {error}
+          <CodeWords text={error} />
         </span>
       )}
     </span>

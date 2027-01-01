@@ -121,11 +121,12 @@ function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
 
 /**
  * The accounts as a session that starts on `account` tries them: that one first, where it is there.
- * `only`: the ones it takes at all, by their names; every one where it has none of them.
+ * `only`: the ones it takes at all, by their names, every one when it names none. With none of them
+ * there it takes no account, and `missing` names them: such a session does not start.
  */
-export function startingOn(view: AccountsView, account: string | undefined, only: readonly string[] = []): AccountsView {
-  const taken = view.accounts.filter(one => only.includes(one.id))
-  const accounts = taken.length > 0 ? taken : view.accounts
+export function startingOn(view: AccountsView, account: string | undefined, only: readonly string[] = []): AccountsView & { missing?: readonly string[] } {
+  const accounts = only.length > 0 ? view.accounts.filter(one => only.includes(one.id)) : view.accounts
+  if (accounts.length === 0 && only.length > 0) return { ...view, accounts: [], missing: only }
   return { ...view, accounts: inOrder([...accounts.filter(one => one.id === account), ...accounts.filter(one => one.id !== account)]) }
 }
 

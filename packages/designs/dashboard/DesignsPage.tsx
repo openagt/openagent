@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { designsClient } from './lib/client.js'
 import { firstPage, madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
@@ -86,12 +86,12 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
     >
       {starting.error && (
         <p role="alert" className="mb-3 text-sm text-danger">
-          {starting.error}
+          <CodeWords text={starting.error} />
         </p>
       )}
       {read.errors.map(({ projectName, error }) => (
         <p key={projectName} role="alert" className="mb-3 text-sm text-danger">
-          Could not read the designs of {projectName}: {error}
+          Could not read the designs of {projectName}: <CodeWords text={error} />
         </p>
       ))}
       <Slot of={{ state, value: read }} shape={<RowShapes rows={3} />}>

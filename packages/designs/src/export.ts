@@ -1,17 +1,18 @@
 import { crc32, deflateRawSync } from 'node:zlib'
 import { standalone, withBridge } from './bridge.js'
-import { DESIGN_FILE, type Board, type Design } from './design.js'
+import { boardsOn, DESIGN_FILE, pagesIn, type Board, type Design } from './design.js'
 import { printPdf, shootBoard } from './picture.js'
 import { readDesignFile } from './read.js'
 import { stateOf } from './thread.js'
 
 // A design, to keep or to hand to somebody without OpenAgent, from the design's Share menu:
 //
-// - a PNG: one picture of every board, each under its title, laid out as on the canvas;
-// - a PDF: one page per board, in the design's order, each page as big as its board, with the
-//   board's picture;
+// - a PNG: one picture of every board of one page of the design, each under its title, laid out as
+//   on the canvas: a page is a canvas of its own;
+// - a PDF: one page per board, the design's pages one after another, each page as big as its
+//   board, with the board's picture;
 // - HTML: a zip of the design's files: every board's page, design.json, and an index.html that
-//   shows the boards side by side.
+//   shows the boards side by side, the design's pages one under another, each under its title.
 //
 // Each board is shown in the view the page shows it in (`states`), at the size design.json gives
 // it. The comments and what people drew on the boards are not in it: they are of the canvas.
@@ -29,6 +30,9 @@ export interface Exported {
 /** One board to draw: where it stands, and what its frame shows, a page given whole (`doc`) or a file beside the sheet (`src`). */
 type Framed = Pick<Board, 'title' | 'x' | 'y' | 'w' | 'h'> & ({ doc: string } | { src: string })
 
+/** A title over the boards below it, at its left top corner: a design's page, among others on one sheet. */
+type Heading = Pick<Board, 'title' | 'x' | 'y'>
+
 /** The boards on one page: the page, how big its picture is, by how much it is drawn smaller than the boards are, and where each board is on it, before that. */
 export interface Sheet {
   html: string
@@ -41,6 +45,9 @@ export interface Sheet {
 /** The room around the boards, and over each for its title. */
 const MARGIN = 80
 const TITLE = 48
+/** The room a page's title takes over its boards, and between one page's boards and the next page's title, where a sheet has several. */
+const HEADING = 96
+const BETWEEN = 160
 /** The longest side a picture may have, in pixels: past it, the whole is drawn smaller. */
 const LONGEST = 12_000
 
@@ -48,12 +55,12 @@ const escaped = (text: string): string => text.replace(/&/g, '&amp;').replace(/<
 
 /**
  * The boards on one page, placed as on the canvas, each under its title, in a frame as the canvas
- * has it (scripts run, and nothing else). How big the page is, and by how much it is drawn smaller
- * so no side is past `longest`.
+ * has it (scripts run, and nothing else), with `headings` over them. How big the page is, and by
+ * how much it is drawn smaller so no side is past `longest`.
  */
-export function sheet(title: string, boards: readonly Framed[], longest = LONGEST): Sheet {
+export function sheet(title: string, boards: readonly Framed[], longest = LONGEST, headings: readonly Heading[] = []): Sheet {
   const left = Math.min(...boards.map(board => board.x)) - MARGIN
-  const top = Math.min(...boards.map(board => board.y)) - MARGIN - TITLE
+  const top = Math.min(...boards.map(board => board.y - TITLE), ...headings.map(heading => heading.y)) - MARGIN
   const w = Math.max(...boards.map(board => board.x + board.w)) + MARGIN - left
   const h = Math.max(...boards.map(board => board.y + board.h)) + MARGIN - top
   const zoom = Math.min(1, longest / w, longest / h)
@@ -74,11 +81,12 @@ html, body { margin: 0; background: #f4f4f5; }
 body { position: relative; width: ${w}px; height: ${h}px; zoom: ${zoom}; }
 h2 { position: absolute; margin: 0; overflow: hidden; font: 500 28px/${TITLE}px system-ui, sans-serif; color: #52525b; white-space: nowrap; text-overflow: ellipsis; }
 h2 a { color: inherit; text-decoration: none; }
+h1 { position: absolute; margin: 0; font: 600 48px/${HEADING}px system-ui, sans-serif; color: #18181b; white-space: nowrap; }
 iframe { position: absolute; border: 0; background: #fff; box-shadow: 0 0 0 1px #d4d4d8; }
 </style>
 </head>
 <body>
-${frames.join('\n')}
+${[...headings.map(heading => `<h1 style="left:${heading.x - left}px;top:${heading.y - top}px">${escaped(heading.title)}</h1>`), ...frames].join('\n')}
 <script>document.body.offsetHeight; for (const frame of document.querySelectorAll('iframe[data-doc]')) frame.srcdoc = frame.dataset.doc</script>
 </body>
 </html>
@@ -87,12 +95,36 @@ ${frames.join('\n')}
 }
 
 /**
- * The sheet's picture (`sheet.png`, beside it) as a page to print: one page per board, each as big
- * as its board, showing the board's part of the picture. One picture of them all, so Chrome draws
- * once however many boards there are.
+ * The boards of a design's pages on one sheet, one page under another, each under its title: every
+ * page places its boards from 0. A design of one page has no title but its own.
  */
-export function pagesOf(title: string, sheet: Pick<Sheet, 'w' | 'h' | 'zoom' | 'at'>): string {
+function stacked<B extends Framed>(pages: readonly { title: string; boards: readonly B[] }[]): { boards: B[]; headings: Heading[] } {
+  if (pages.length < 2) return { boards: pages.flatMap(page => page.boards), headings: [] }
+  const boards: B[] = []
+  const headings: Heading[] = []
+  let y = 0
+  for (const page of pages) {
+    const left = Math.min(...page.boards.map(board => board.x))
+    const top = Math.min(...page.boards.map(board => board.y))
+    headings.push({ title: page.title, x: 0, y })
+    const from = y + HEADING + TITLE
+    boards.push(...page.boards.map(board => ({ ...board, x: board.x - left, y: board.y - top + from })))
+    y = Math.max(...page.boards.map(board => board.y - top + from + board.h)) + BETWEEN
+  }
+  return { boards, headings }
+}
+
+/** The file of a sheet's picture, beside the page to print: the first is `sheet-1.png`. */
+const sheetFile = (at: number): string => `sheet-${at + 1}.png`
+
+/**
+ * The sheets' pictures (`sheet-1.png`, … beside it) as a page to print: one page per board, each as
+ * big as its board, showing the board's part of its sheet's picture. One picture of each sheet, so
+ * Chrome draws once per page of the design however many boards it has.
+ */
+export function pagesOf(title: string, sheets: readonly Pick<Sheet, 'w' | 'h' | 'zoom' | 'at'>[]): string {
   const px = (n: number) => `${Math.round(n * 100) / 100}px`
+  const boards = sheets.flatMap((sheet, at) => sheet.at.map(board => ({ ...board, src: sheetFile(at), width: sheet.w / sheet.zoom, height: sheet.h / sheet.zoom })))
   return `<!doctype html>
 <html>
 <head>
@@ -101,12 +133,12 @@ export function pagesOf(title: string, sheet: Pick<Sheet, 'w' | 'h' | 'zoom' | '
 <style>
 html, body { margin: 0; }
 div { overflow: hidden; break-after: page; }
-img { display: block; width: ${px(sheet.w / sheet.zoom)}; height: ${px(sheet.h / sheet.zoom)}; }
-${sheet.at.map((board, at) => `@page p${at} { size: ${px(board.w)} ${px(board.h)}; margin: 0; }\n.p${at} { page: p${at}; width: ${px(board.w)}; height: ${px(board.h)}; }`).join('\n')}
+img { display: block; }
+${boards.map((board, at) => `@page p${at} { size: ${px(board.w)} ${px(board.h)}; margin: 0; }\n.p${at} { page: p${at}; width: ${px(board.w)}; height: ${px(board.h)}; }`).join('\n')}
 </style>
 </head>
 <body>
-${sheet.at.map((board, at) => `<div class="p${at}"><img src="sheet.png" style="margin: ${px(-board.y)} 0 0 ${px(-board.x)}"></div>`).join('\n')}
+${boards.map((board, at) => `<div class="p${at}"><img src="${board.src}" style="width: ${px(board.width)}; height: ${px(board.height)}; margin: ${px(-board.y)} 0 0 ${px(-board.x)}"></div>`).join('\n')}
 </body>
 </html>
 `
@@ -161,24 +193,29 @@ export interface Drawing {
 const CHROME: Drawing = { shoot: (html, size) => shootBoard(html, size), print: (html, beside) => printPdf(html, beside) }
 
 /**
- * A design as one file to keep ({@link ExportAs}), its boards in the views `states` says, by file.
+ * A design as one file to keep ({@link ExportAs}), its boards in the views `states` says, by file: a
+ * PNG of one page of it, `page`, the first when unsaid; a PDF or HTML of every page (#3453).
  * Throws, in words for the person, when a board is not written yet or Chrome cannot draw.
  */
-export async function exportDesign(data: string, folder: string, design: Design, as: ExportAs, states: Readonly<Record<string, unknown>> = {}, draw: Drawing = CHROME): Promise<Exported> {
-  const boards = await Promise.all(
-    design.boards.map(async board => {
-      const html = await readDesignFile(data, folder, board.file)
-      if (html === undefined) throw new Error(`${board.title} is not written yet.`)
-      return { board, html, state: stateOf(states[board.file]) }
-    }),
+export async function exportDesign(data: string, folder: string, design: Design, as: ExportAs, { states = {}, page }: { states?: Readonly<Record<string, unknown>>; page?: string | undefined } = {}, draw: Drawing = CHROME): Promise<Exported> {
+  const shown = pagesIn(design).filter((each, at) => as !== 'png' || (page !== undefined ? each.id === page : at === 0))
+  const read = await Promise.all(
+    shown.map(async ({ id, title }) => ({
+      title,
+      boards: await Promise.all(
+        boardsOn(design, id).map(async board => {
+          const html = await readDesignFile(data, folder, board.file)
+          if (html === undefined) throw new Error(`${board.title} is not written yet.`)
+          return { board, html, state: stateOf(states[board.file]) }
+        }),
+      ),
+    })),
   )
-  if (boards.length === 0) throw new Error('this page has no board yet.')
+  const pages = read.filter(each => each.boards.length > 0)
+  if (pages.length === 0) throw new Error(`this ${as === 'png' ? 'page' : 'design'} has no board yet.`)
   if (as === 'html') {
-    const index = sheet(
-      design.title,
-      boards.map(({ board }) => ({ ...board, src: board.file })),
-      Infinity,
-    )
+    const { boards, headings } = stacked(pages.map(({ title, boards }) => ({ title, boards: boards.map(({ board }) => ({ ...board, src: board.file })) })))
+    const index = sheet(design.title, boards, Infinity, headings)
     const json = await readDesignFile(data, folder, DESIGN_FILE)
     return {
       name: `${folder}.zip`,
@@ -186,15 +223,19 @@ export async function exportDesign(data: string, folder: string, design: Design,
       bytes: zip([
         { name: 'index.html', bytes: Buffer.from(index.html) },
         ...(json !== undefined ? [{ name: DESIGN_FILE, bytes: Buffer.from(json) }] : []),
-        ...boards.map(({ board, html, state }) => ({ name: board.file, bytes: Buffer.from(standalone(html, state)) })),
+        ...pages.flatMap(each => each.boards).map(({ board, html, state }) => ({ name: board.file, bytes: Buffer.from(standalone(html, state)) })),
       ]),
     }
   }
-  const all = sheet(
-    design.title,
-    boards.map(({ board, html, state }) => ({ ...board, doc: withBridge(html, state) })),
+  const sheets = pages.map(({ boards }) =>
+    sheet(
+      design.title,
+      boards.map(({ board, html, state }) => ({ ...board, doc: withBridge(html, state) })),
+    ),
   )
-  const picture = await draw.shoot(all.html, all)
-  if (as === 'png') return { name: `${folder}.png`, type: 'image/png', bytes: picture }
-  return { name: `${folder}.pdf`, type: 'application/pdf', bytes: await draw.print(pagesOf(design.title, all), { 'sheet.png': picture }) }
+  const pictures: Buffer[] = []
+  // One after another: each is a Chrome of its own.
+  for (const each of sheets) pictures.push(await draw.shoot(each.html, each))
+  if (as === 'png') return { name: `${folder}.png`, type: 'image/png', bytes: pictures[0]! }
+  return { name: `${folder}.pdf`, type: 'application/pdf', bytes: await draw.print(pagesOf(design.title, sheets), Object.fromEntries(pictures.map((picture, at) => [sheetFile(at), picture]))) }
 }

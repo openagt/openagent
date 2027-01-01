@@ -1,4 +1,4 @@
-import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { accountsFor, accountsPath, freesIn, markLimited, noneTicked, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, readingHasRoom, stillLimited } from './recheck.js'
 import type { TeamCaller } from '@openagt/team'
 import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
@@ -15,7 +15,7 @@ export interface AccountsOption {
   path?: string
   /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one, the one that resets first ({@link accountsFor}). */
   prefer?: string
-  /** The accounts this session may use, by name: a project's own few. All of them when unsaid, or when none of these is there any more. */
+  /** The accounts this session may use, by name: the ones its agent profile ticks. All of them when unsaid. With none of these there, its turns fail, saying so. */
   only?: readonly string[]
   /** On a machine shared by a team, who the run is for: only their accounts and the shared ones are taken. */
   caller?: TeamCaller
@@ -90,6 +90,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     return result.turn
   }
   const first = usable(readAccounts(on.path))
+  if (first.length === 0 && on.option.only !== undefined) throw new Error(noneTicked(on.agent, on.option.only))
   if (first.length < 2) {
     // Which one it is on, for its record, as with two or more: the session's line says it, with how full it is (#2776).
     if (first[0] !== undefined) on.emit({ type: 'account', account: first[0].name })

@@ -50,7 +50,7 @@ export function FixAction({ label, busy, busyWords, command, failed, onPress, si
       )}
       {failed && (
         <p role="alert" className="whitespace-pre-line text-xs text-danger">
-          <Linked text={failed} />
+          <CodeWords text={failed} />
         </p>
       )}
     </div>
@@ -69,6 +69,26 @@ export function Linked({ text }: { text: string }) {
       </a>
     ) : (
       part
+    ),
+  )
+}
+
+/** What stands between two backticks on one line: the odd parts of a text split at it. */
+const BACKTICKED = /`([^`\n]+)`/
+
+/**
+ * A sentence of OpenAgent's own (an error, a note), its `backticked` words set as code and each
+ * address in it a link. What a program printed is shown as written instead: `Linked`.
+ */
+export function CodeWords({ text }: { text: string }) {
+  return text.split(BACKTICKED).map((part, at) =>
+    at % 2 === 1 ? (
+      // On a strip of the words' own colour: it stands out in an error, and on a dark note too.
+      <code key={at} className="rounded-sm bg-current/10 box-decoration-clone px-1 font-mono wrap-anywhere">
+        {part}
+      </code>
+    ) : (
+      <Linked key={at} text={part} />
     ),
   )
 }

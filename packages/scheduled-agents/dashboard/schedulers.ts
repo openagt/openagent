@@ -191,7 +191,7 @@ export interface SchedulerRow {
   keepAlive: boolean
   /** Whether the scheduler's own process is alive on this machine. */
   running: boolean
-  lastTick?: { at: string; decisions: TickDecision[]; note?: string }
+  lastTick?: { at: string; decisions: TickDecision[] }
   /** The scheduled commands; empty where no skill of the project schedules one. */
   commands: SchedulerCommand[]
   /** The skills whose `schedule` cannot be read, and the automations kept on this machine that are not listed. */
@@ -317,7 +317,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     on: state['on'] === true,
     keepAlive: state['keepAlive'] === true,
     running: state['running'] === true,
-    ...(typeof tick['at'] === 'string' ? { lastTick: { at: tick['at'], decisions, ...(typeof tick['note'] === 'string' ? { note: tick['note'] } : {}) } } : {}),
+    ...(typeof tick['at'] === 'string' ? { lastTick: { at: tick['at'], decisions } } : {}),
     commands,
     unreadable: (Array.isArray(state['unreadable']) ? (state['unreadable'] as unknown[]) : []).flatMap((item): UnreadableSchedule[] => {
       const said = record(item)
@@ -610,7 +610,7 @@ export function nextStart(command: SchedulerCommand, now: Date = new Date()): st
   const inForce = paceInForce(command.pace, { ...(skills ? { every: skills } : {}), ...(command.when !== undefined ? { when: command.when } : {}) })
   if (!inForce) return soon
   const last = [command.lastRun?.at, command.startedAt].filter(isTime).sort().at(-1)
-  const from = dueFrom(inForce, last === undefined ? undefined : new Date(last), now)
+  const from = dueFrom(inForce, last === undefined ? undefined : new Date(last), now, work)
   if (from.getTime() <= now.getTime()) return soon
   const when = inForce.at ? nextWords(from, now) : `in ${waitWords(from.getTime() - now.getTime())}`
   return `Next start ${when}${work ? ', if there is work' : ''}`

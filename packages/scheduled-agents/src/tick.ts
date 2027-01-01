@@ -48,7 +48,7 @@ export interface TickDeps {
   /** Whether a process of the run holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
   /** Whether a coding agent's CLI can start a session: a missing or logged-out one starts nothing. */
-  ready: (agent: AgentName) => Promise<DriverReadiness>
+  ready: (agent: AgentName, on: { caller?: TeamCaller | undefined; profile?: string | undefined }) => Promise<DriverReadiness>
   /** An agent's accounts the project's runs use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
   /** How full an account of an agent is now; nothing when it cannot be read. */
@@ -143,7 +143,7 @@ export async function startNow(deps: TickDeps, command: ScheduledCommand, clock:
 /** What a tick reads once and holds for every command it decides: each reading spawns the agent's CLI. */
 interface Readings {
   /** Per coding agent. */
-  readiness: Partial<Record<AgentName, DriverReadiness>>
+  readiness: Record<string, DriverReadiness>
   /** The accounts runs take, per coding agent, and per teammate a run is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
   /** How full each account asked about is, per coding agent and account ({@link usageOf}): one that could not be read is not asked again either. */
@@ -201,7 +201,7 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
   const last = pace || command.when !== undefined ? await deps.lastStart(command.name) : undefined
   if (pace) {
     // The pace before the check: the records are on disk already, the check spawns a shell.
-    const from = dueFrom(pace, last === undefined ? undefined : new Date(last), now)
+    const from = dueFrom(pace, last === undefined ? undefined : new Date(last), now, command.when !== undefined)
     if (now.getTime() < from.getTime()) return { outcome: pace.at ? `not due (next start from ${localStamp(from)}, every ${paceText(pace)})` : `not due (last start ${age(now.getTime() - Date.parse(last!))} ago, every ${paceText(pace)})` }
   }
   // What the check printed, handed to the run it starts: a command its pace alone starts has none.
@@ -365,7 +365,7 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
     if (running.length >= cap) return capReached(running)
     // The run goes on for the person its record names, in their role now, whoever's words wake it: on their accounts.
     const person = mark.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
-    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, person)
+    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, person, mark.profile)
     if ('reason' in may) return may.reason
     if (!byHand && !(await deps.stillOn(command.name))) return 'switched off on this machine'
     if (byHand?.late()) return lateOutcome()
@@ -379,11 +379,11 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
  * go, and the scheduler was not stopped. The reason when not; else the account the run goes on,
  * where one is picked for it. `only` is the account a person picked for the command: that account
  * alone, and one this computer no longer has starts nothing, rather than another account the
- * person did not pick.
+ * person did not pick. `profile` is the agent profile the run is on, Default when unsaid.
  */
-async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string, caller?: TeamCaller): Promise<{ reason: string } | { account?: string }> {
-  // Read once per tick, and only now: it spawns the agent's CLI.
-  const readiness = (held.readiness[agent] ??= await deps.ready(agent))
+async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string, caller?: TeamCaller, profile?: string): Promise<{ reason: string } | { account?: string }> {
+  // Read once per tick for each person and agent profile, and only now: it spawns the agent's CLI.
+  const readiness = (held.readiness[JSON.stringify([agent, caller?.login.toLowerCase() ?? null, profile ?? null])] ??= await deps.ready(agent, { caller, profile }))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
   if (byHand) return {}
   const now = deps.now().getTime()

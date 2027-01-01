@@ -36,6 +36,7 @@ describe('a new automation', () => {
     expect(draftProblem(draft({ prompt: 'p'.repeat(TEXT_MAX) }))).toBeUndefined()
     expect(draftProblem(draft({ prompt: 'p'.repeat(TEXT_MAX + 1) }))).toBe('The prompt is 4001 characters, and this form takes 4000 at most. Save a shorter one, then add the rest in its file.')
     expect(draftProblem(draft({ when: 'w'.repeat(TEXT_MAX + 1) }))).toBe('The shell command is 4001 characters, and this form takes 4000 at most.')
+    expect(draftProblem(draft({ waitsFor: 'when someone commented' }))).toBe('Write a shell command for the condition, or clear the condition.')
     expect(draftProblem(draft({ when: CHECK, waitsFor: 'x'.repeat(TEXT_MAX + 1) }))).toBe('The condition is 4001 characters, and this form takes 4000 at most.')
     expect(addArgs(draft({ prompt: 'p'.repeat(TEXT_MAX) }))!.every(arg => arg.length <= 4096)).toBe(true)
   })
@@ -51,8 +52,8 @@ describe('a new automation', () => {
     expect(addArgs(draft())).toEqual(['add', 'answer-comments', '--prompt=Answer each new comment below.', '--every=1d'])
     expect(addArgs(draft({ pace: every(' 15 ', 'm'), when: `  ${CHECK}\n`, waitsFor: ' when someone commented ' }))).toEqual(['add', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', `--when=${CHECK}`, '--waits-for=when someone commented'])
     expect(addArgs(draft({ pace: WORK, when: CHECK }))).toEqual(['add', 'answer-comments', '--prompt=Answer each new comment below.', `--when=${CHECK}`])
-    // Plain words typed, then the shell line cleared: they say what a line waits for, and there is none.
-    expect(addArgs(draft({ waitsFor: 'when someone commented' }))).toEqual(['add', 'answer-comments', '--prompt=Answer each new comment below.', '--every=1d'])
+    // A condition with no shell command to check it.
+    expect(addArgs(draft({ waitsFor: 'when someone commented' })), 'not dropped in silence').toBeUndefined()
     // A prompt that opens with a dash stays the flag's own text.
     expect(addArgs(draft({ prompt: '- Answer.\n- Be short.' }))![2]).toBe('--prompt=- Answer.\n- Be short.')
     expect(addArgs(draft({ name: '' }))).toBeUndefined()
@@ -130,8 +131,9 @@ describe('an automation opened from its row', () => {
     const opened = openedAutomation(SHOWN)!.draft
     // By the shell line alone: the pace is taken out, not left as the file says it.
     expect(editArgs({ ...opened, prompt: '- Answer in one line.', pace: WORK }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=- Answer in one line.', '--every=', `--when=${CHECK}`, '--waits-for=when someone commented'])
-    // The shell line emptied: taken out, and what it waited for with it, whatever that field still holds.
-    expect(editArgs({ ...opened, when: ' ' }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', '--when=', '--waits-for='])
+    // The shell line emptied: saved once the condition is emptied too, both taken out.
+    expect(editArgs({ ...opened, when: ' ' }, FILE)).toBeUndefined()
+    expect(editArgs({ ...opened, when: ' ', waitsFor: ' ' }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', '--when=', '--waits-for='])
     expect(editArgs({ ...opened, waitsFor: '' }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', `--when=${CHECK}`, '--waits-for='])
     expect(editArgs({ ...opened, onThisMachine: true }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', `--when=${CHECK}`, '--waits-for=when someone commented'])
     expect(editArgs({ ...opened, prompt: ' ' }, FILE)).toBeUndefined()

@@ -114,9 +114,9 @@ async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentNam
   return on ? startsOn(on, named, repo) : named
 }
 
-/** Whether a run on `agent` can start in `repo`. An agent no plugin that is on gives says so: a row stays on it while its plugin is off. */
-export async function agentReady(plugins: PackagePlugins, repo: string, agent: AgentName): Promise<DriverReadiness> {
-  if ((await codingAgents(plugins)).some(one => one.id === agent)) return readyToRun(plugins, repo, agent)
+/** Whether a run on `agent` can start in `repo`, asked as {@link readyToRun} asks it. An agent no plugin that is on gives says so: a row stays on it while its plugin is off. */
+export async function agentReady(plugins: PackagePlugins, repo: string, agent: AgentName, asked?: Parameters<typeof readyToRun>[3]): Promise<DriverReadiness> {
+  if ((await codingAgents(plugins)).some(one => one.id === agent)) return readyToRun(plugins, repo, agent, asked)
   return { problems: [`${AGENT_LABELS[agent]} is switched off: switch its plugin on in Settings › Plugins.`], warnings: [] }
 }
 
@@ -140,7 +140,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     inFlight: command => inFlight(repo, command, schedule, host),
     findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: agent => agentReady(plugins, repo, agent),
+    ready: (agent, { caller, profile }) => agentReady(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),

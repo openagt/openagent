@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LockOpen, MoreHorizontal, Pencil } from 'lucide-react'
-import {
+import { CodeWords,
   Badge,
   InlineMarkdown,
   MiddleCut,
@@ -183,7 +183,7 @@ export function TicketHeader({
         onSuccess={lifted}
         fallbackError="Could not release the claim."
       />
-      {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={error} /></p>}
       {/* The ticket's two pages, as tabs: what it asks, and how it will be done. */}
       <div role="tablist" className="mt-6 mb-6 flex gap-6 border-b border-hairline text-sm">
         {(['ticket', 'plan'] as const).map(name => (
