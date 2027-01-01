@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Button, ConfirmDialog, Dialog, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
+import { CodeWords, Button, ConfirmDialog, Dialog, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
 import { MAX_AGENTS, OWN_AUTOMATIONS_DIR, parseInterval, parseTimeOfDay, type AgentName, type PublishPick } from '../src/browser.js'
 import { atRowsPace, draftProblem, draftRow, editArgs, editedWords, keptWhereHint, ownPaceArgs, removeWarning, removedWords, savedFile, saysTheSame, type AutomationDraft, type OpenedAutomation, type OwnPace } from './automation-form.js'
 import { AgentsFields, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type RunsOnDraft } from './fields.js'
@@ -285,7 +285,7 @@ export function EditPanel({
         <p>{removeWarning(scheduled)}</p>
         {failed !== undefined && (
           <p role="alert" className="mt-2 text-xs text-danger">
-            {failed}
+            <CodeWords text={failed} />
           </p>
         )}
       </div>,
@@ -380,7 +380,7 @@ export function EditPanel({
     <div className="space-y-3">
       {failed !== undefined && (
         <p role="alert" className="text-xs text-danger">
-          {failed}
+          <CodeWords text={failed} />
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -1,4 +1,4 @@
-import { Markdown, Slot, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, Markdown, Slot, useModuleHost } from '@openagt/ui/module'
 import { planBody } from '../src/module.js'
 import { TicketPageShell, TicketPageNote, TicketPageShape } from './TicketPageShell.js'
 import { TicketFacts, TicketHeader } from './TicketHeader.js'
@@ -33,7 +33,7 @@ export function TicketPlanPage({
         {read =>
           read && 'error' in read ? (
             <TicketPageNote>
-              <span role="alert">Could not read the plan: {read.error}</span>
+              <span role="alert">Could not read the plan: <CodeWords text={read.error} /></span>
             </TicketPageNote>
           ) : !ticket || !read ? (
             <TicketPageNote>This ticket does not exist.</TicketPageNote>

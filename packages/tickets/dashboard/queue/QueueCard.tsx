@@ -1,5 +1,5 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
-import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
+import { CodeWords, PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
 import { StartAgentButton } from '../StartAgentButton.js'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { EntryTitle, entryView } from './entry.js'
@@ -81,7 +81,7 @@ export function QueueCard({ projects }: UiCardProps) {
                     )}
                     {read.error !== undefined && (
                       <p role="alert" className="mb-2 text-xs text-danger">
-                        Could not read the queue of {project.name}: {read.error}
+                        Could not read the queue of {project.name}: <CodeWords text={read.error} />
                       </p>
                     )}
                     {entries.length > 0 && (
@@ -136,7 +136,7 @@ export function QueueCard({ projects }: UiCardProps) {
       </Slot>
       {error && (
         <p role="alert" className="mt-2 text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
     </PanelGroup>

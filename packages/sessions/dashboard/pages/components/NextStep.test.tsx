@@ -431,13 +431,15 @@ describe('after a refused press', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open PR' }))
     const alert = await screen.findByRole('alert')
     expect(screen.getByTestId('above').contains(alert)).toBe(true)
-    expect(alert.textContent).toBe(reason)
+    // What to type is drawn as code, without its backticks.
+    const said = reason.replaceAll('`', '')
+    expect(alert.textContent).toBe(said)
     expect(alert.querySelector('p')!.className).not.toContain('truncate')
     // The step is read again (the branch moved): the reason stays, said once, the press still on the card.
     const before = reads
     rerender(page({ ...session, saving: true }))
     await waitFor(() => expect(reads).toBeGreaterThan(before))
-    expect(screen.getAllByRole('alert').map(each => each.textContent)).toEqual([reason])
+    expect(screen.getAllByRole('alert').map(each => each.textContent)).toEqual([said])
     expect(screen.getByRole('button', { name: 'Open PR' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('alert')).toBeNull()

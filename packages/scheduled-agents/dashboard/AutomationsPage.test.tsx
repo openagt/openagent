@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { OpenAgentDown, fakeHost } from '@openagt/ui/module/testing'
 import { AutomationsPage } from './AutomationsPage.js'
-import { CodeWords } from './CodeWords.js'
 import { ANY_AGENT, ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
 import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
 import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
@@ -635,7 +634,7 @@ describe('the Automations page: its rows', () => {
     expect(late.className).toMatch(/text-warning/)
   })
 
-  test('a scheduler that is off says so once with the press that starts it, and one on with no process says what that means and how it starts', async () => {
+  test('a scheduler that is off says so once with the ways to start it, and one on with no process says what that means and how it starts', async () => {
     const { host, runCommand } = hostAnswering(projectId => ({ ok: true, output: { ...STATUS, ...(projectId === 'p1' ? { lastTick: { ...STATUS.lastTick, decisions: [], note: 'no automations in this project' } } : { on: false, lastTick: { ...STATUS.lastTick, decisions: [], note: 'off' } }) } }))
     show(host, [GEMSTACK, OTHER])
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -1554,7 +1553,8 @@ describe('the Edit panel of a row a person made', () => {
     unfold(panel)
     const line = within(panel).getByLabelText(/Shell command that prints what is new/)
     fireEvent.change(line, { target: { value: '' } })
-    expect(within(panel).getByText('Set how often it runs, or write a shell command.')).toBeTruthy()
+    // Its condition has no command to check it: not saved without a word.
+    expect(within(panel).getByText('Write a shell command for the condition, or clear the condition.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
     // The pick still shows, with what it lacks, so the person sees what to change.
     expect(checked(radio(when, 'No limit'))).toBe(true)

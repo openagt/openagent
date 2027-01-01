@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react'
 import { CornerDownLeft, PencilLine, X } from 'lucide-react'
-import { Linked, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { CodeWords, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { DaemonDown } from '@openagt/ui/module/sessions'
 
 // The messages queued for after the agent's turn (⌘Enter), as Claude Code on the web keeps them: not
@@ -50,7 +50,7 @@ export function QueuedBar({ messages, busy = false, refused }: { messages: reado
       </ul>
       {refused !== undefined && (
         <p role="alert" className="pb-1 text-xs text-danger">
-          <Linked text={refused} />
+          <CodeWords text={refused} />
         </p>
       )}
     </section>

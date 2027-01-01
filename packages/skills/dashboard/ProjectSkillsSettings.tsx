@@ -1,4 +1,4 @@
-import { Linked, SettingsRowShapes, SettingsSection, Slot, ToggleRow, inPlace, isUnreachable, useAction, useModuleHost, usePolled, useProjectLabel, type UiProject, type UiSettingsProps } from '@openagt/ui/module'
+import { CodeWords, SettingsRowShapes, SettingsSection, Slot, ToggleRow, inPlace, isUnreachable, useAction, useModuleHost, usePolled, useProjectLabel, type UiProject, type UiSettingsProps } from '@openagt/ui/module'
 import type { ProjectInstalledSkill } from '../src/installed.js'
 import { readProjectInstalled, readProjectSkills, sendSwitch, SKILLS_SETTINGS } from './calls.js'
 
@@ -71,7 +71,7 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
           ))
         }
       </Slot>
-      {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
+      {error && <p role="alert" className="text-xs text-danger"><CodeWords text={error} /></p>}
     </SettingsSection>
   )
 }

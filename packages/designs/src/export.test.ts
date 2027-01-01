@@ -68,14 +68,13 @@ test("the sheet's picture to print: a page per board, each as big as its board, 
     { x: 80, y: 128, w: 400, h: 300 },
     { x: 560, y: 128, w: 200, h: 420 },
   ]
-  const pages = pagesOf('Pay', { w: 840, h: 628, zoom: 1, at })
+  const pages = pagesOf('Pay', [{ w: 840, h: 628, zoom: 1, at }])
   assert.match(pages, /@page p0 \{ size: 400px 300px; margin: 0; \}\n\.p0 \{ page: p0; width: 400px; height: 300px; \}/)
   assert.match(pages, /@page p1 \{ size: 200px 420px; margin: 0; \}/)
-  assert.match(pages, /img \{ display: block; width: 840px; height: 628px; \}/)
-  assert.match(pages, /<div class="p0"><img src="sheet\.png" style="margin: -128px 0 0 -80px"><\/div>\n<div class="p1"><img src="sheet\.png" style="margin: -128px 0 0 -560px"><\/div>/)
+  assert.match(pages, /<div class="p0"><img src="sheet-1\.png" style="width: 840px; height: 628px; margin: -128px 0 0 -80px"><\/div>\n<div class="p1"><img src="sheet-1\.png" style="width: 840px; height: 628px; margin: -128px 0 0 -560px"><\/div>/)
   // A picture drawn at half the size is shown at twice its own: the boards are where they were.
-  const small = pagesOf('Pay', { w: 420, h: 314, zoom: 0.5, at })
-  assert.match(small, /img \{ display: block; width: 840px; height: 628px; \}/)
+  const small = pagesOf('Pay', [{ w: 420, h: 314, zoom: 0.5, at }])
+  assert.match(small, /<img src="sheet-1\.png" style="width: 840px; height: 628px; /)
   assert.match(small, /@page p0 \{ size: 400px 300px; margin: 0; \}/)
 })
 
@@ -116,7 +115,7 @@ test("a design as a file: HTML is a zip of its files, each board working on its 
     assert.equal(shot.length, 0)
     await writeDesignFile(data, folder, 'b.html', page('blue'))
 
-    const html = await exportDesign(data, folder, DESIGN, 'html', { 'b.html': 'dark' }, draw)
+    const html = await exportDesign(data, folder, DESIGN, 'html', { states: { 'b.html': 'dark' } }, draw)
     assert.deepEqual([html.name, html.type], ['2026-12-10_pay.zip', 'application/zip'])
     const files = unzipped(html.bytes)
     assert.deepEqual(Object.keys(files), ['index.html', 'design.json', 'a.html', 'b.html'])
@@ -128,7 +127,7 @@ test("a design as a file: HTML is a zip of its files, each board working on its 
     assert.match(files['index.html']!, /src="b\.html"/)
     assert.equal(shot.length + printed.length, 0, 'no Chrome for the files')
 
-    const png = await exportDesign(data, folder, DESIGN, 'png', { 'b.html': 'dark' }, draw)
+    const png = await exportDesign(data, folder, DESIGN, 'png', { states: { 'b.html': 'dark' } }, draw)
     assert.deepEqual([png.name, png.type, png.bytes.toString()], ['2026-12-10_pay.png', 'image/png', 'png 1'])
     assert.deepEqual([shot[0]!.w, shot[0]!.h], [840, 628])
     assert.equal(shot[0]!.html.match(/<iframe /g)?.length, 2)
@@ -136,12 +135,45 @@ test("a design as a file: HTML is a zip of its files, each board working on its 
     assert.ok(shot[0]!.html.includes('state: &quot;dark&quot;') && shot[0]!.html.includes('state: null'))
 
     // Chrome draws once for a PDF too, however many boards: the sheet, then its picture printed.
-    const pdf = await exportDesign(data, folder, DESIGN, 'pdf', { 'b.html': 'dark' }, draw)
+    const pdf = await exportDesign(data, folder, DESIGN, 'pdf', { states: { 'b.html': 'dark' } }, draw)
     assert.deepEqual([pdf.name, pdf.type, pdf.bytes.toString()], ['2026-12-10_pay.pdf', 'application/pdf', '%PDF'])
     assert.equal(shot.length, 2)
     assert.equal(shot[1]!.html, shot[0]!.html)
-    assert.deepEqual(printed[0]!.beside, { 'sheet.png': 'png 2' })
-    assert.equal(printed[0]!.html, pagesOf(DESIGN.title, sheet(DESIGN.title, DESIGN.boards.map(board => ({ ...board, doc: '' })))))
+    assert.deepEqual(printed[0]!.beside, { 'sheet-1.png': 'png 2' })
+    assert.equal(printed[0]!.html, pagesOf(DESIGN.title, [sheet(DESIGN.title, DESIGN.boards.map(board => ({ ...board, doc: '' })))]))
+  } finally {
+    await rm(data, { recursive: true, force: true })
+  }
+})
+
+test('a design of several pages: HTML and PDF have every page, a PNG the page asked, the first when unsaid; a page with no board is left out', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'designs-export-'))
+  try {
+    const folder = '2026-12-10_pay'
+    const design: Design = { title: 'Pay', status: 'open', pages: [{ id: 'home', title: 'Home' }, { id: 'flow', title: 'Flow <2>' }, { id: 'later', title: 'Later' }], boards: [{ ...A, on: 'flow' }, B] }
+    await writeDesignFile(data, folder, 'a.html', page('red'))
+    await writeDesignFile(data, folder, 'b.html', page('blue'))
+    const shot: string[] = []
+    const printed: Array<{ html: string; beside: string[] }> = []
+    const draw: Drawing = { shoot: async html => (shot.push(html), Buffer.from('png')), print: async (html, beside) => (printed.push({ html, beside: Object.keys(beside) }), Buffer.from('%PDF')) }
+
+    const files = unzipped((await exportDesign(data, folder, design, 'html', { page: 'flow' }, draw)).bytes)
+    assert.deepEqual(Object.keys(files), ['index.html', 'b.html', 'a.html'])
+    // One page under another, each under its title, its boards from its own corner.
+    assert.match(files['index.html']!, /<h1 style="left:80px;top:80px">Home<\/h1>\n<h1 style="left:80px;top:804px">Flow &lt;2><\/h1>/)
+    assert.match(files['index.html']!, /left:80px;top:224px;width:200px;height:420px" src="b\.html"/)
+    assert.match(files['index.html']!, /left:80px;top:948px;width:400px;height:300px" src="a\.html"/)
+    assert.doesNotMatch(files['index.html']!, /Later/)
+
+    await exportDesign(data, folder, design, 'pdf', { page: 'flow' }, draw)
+    assert.equal(shot.length, 2, 'a picture of each page with a board')
+    assert.deepEqual(printed[0]!.beside, ['sheet-1.png', 'sheet-2.png'])
+    assert.match(printed[0]!.html, /@page p0 \{ size: 200px 420px;[^]*@page p1 \{ size: 400px 300px;[^]*class="p0"><img src="sheet-1\.png"[^]*class="p1"><img src="sheet-2\.png"/)
+
+    await exportDesign(data, folder, design, 'png', { page: 'flow' }, draw)
+    await exportDesign(data, folder, design, 'png', {}, draw)
+    assert.deepEqual(shot.slice(2).map(html => [...html.matchAll(/<iframe title="([^"]*)"/g)].map(found => found[1])), [['A · &quot;One&quot; &lt;column>'], ['B · Phone']])
+    await assert.rejects(exportDesign(data, folder, design, 'png', { page: 'later' }, draw), /this page has no board yet/)
   } finally {
     await rm(data, { recursive: true, force: true })
   }

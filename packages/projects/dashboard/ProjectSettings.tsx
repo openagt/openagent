@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cloud, FolderGit2, Plus, Search, Trash2, X } from 'lucide-react'
-import {
+import { CodeWords,
   Button,
   cn,
   Combobox,
@@ -224,6 +224,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const read = useLoaded(() => readAbout(host, [listed.id]).then(answer => answer.about[listed.id], () => undefined), undefined, [listed.id])
   const marking = useAction()
   const finding = useAction()
+  const pictureError = marking.error ?? finding.error
   const marked = useSaved()
   // Where the picture "Automatically find" put came from, said under the row; gone with the next change of it.
   const [found, setFound] = useState<string | undefined>()
@@ -344,7 +345,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {naming.error && <p role="alert" className="mt-2 text-xs text-danger">{naming.error}</p>}
+        {naming.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={naming.error} /></p>}
       </form>
       <form
         onSubmit={event => {
@@ -382,7 +383,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {describing.error && <p role="alert" className="mt-2 text-xs text-danger">{describing.error}</p>}
+        {describing.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={describing.error} /></p>}
       </form>
       <div>
         <SettingsRow
@@ -429,7 +430,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {(marking.error ?? finding.error) && <p role="alert" className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
+        {pictureError && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={pictureError} /></p>}
         {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Found its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
       {/* A repo taken off or added hands the keyboard to the presses here, not to the page's first tab. */}
@@ -472,7 +473,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             ))}
           </SettingsItems>
         </div>
-        {listing.error && <p role="alert" className="mt-2 text-xs text-danger">{listing.error}</p>}
+        {listing.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={listing.error} /></p>}
       </Section>
       </FocusHome>
       {/* Last and apart, under a hairline: the one press here that takes something away. */}
@@ -532,7 +533,6 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
     .filter(group => group.items.length > 0)
   const pasted = typedRepository(typed)?.address
   if (pasted !== undefined && !taken.has(pasted) && !groups.some(group => group.items.some(row => row.address === pasted))) groups.push({ value: 'typed', items: [{ value: `typed:${pasted}`, address: pasted, label: `Add ${pasted}`, detail: 'Cloned to this computer when a session needs it', typed: true }] })
-  const loading = where.find(one => one.loading)
 
   return (
     <Combobox.Root<Row>
@@ -566,7 +566,15 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
             </div>
             <ScrollArea viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
               <div className={MENU_BODY_CLASS}>
-                <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{loading ? '' : 'No repo by that name. Paste its address to add it.'}</Combobox.Empty>
+                <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">
+                  {query
+                    ? where.some(one => one.loading)
+                      ? ''
+                      : 'No repo by that name. Paste its address to add it.'
+                    : where.some(one => one.loading || one.unreached || one.hint)
+                      ? ''
+                      : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
+                </Combobox.Empty>
                 <Combobox.List>
                   {(group: Group) => (
                     <Combobox.Group key={group.value} items={group.items}>
@@ -587,10 +595,16 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
                     </Combobox.Group>
                   )}
                 </Combobox.List>
-                {loading && (
-                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
-                    {loading.loadingWords}
-                  </p>
+                {where.map(one =>
+                  one.loading ? (
+                    <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+                      {one.loadingWords}
+                    </p>
+                  ) : one.unreached || one.hint ? (
+                    <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
+                      {one.unreached ?? one.hint}
+                    </p>
+                  ) : null,
                 )}
               </div>
             </ScrollArea>

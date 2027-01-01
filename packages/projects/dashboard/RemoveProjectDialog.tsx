@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { CleanupReport } from '@openagt/plugins'
-import { Linked, AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
+import { CodeWords, AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
 import { removeProject } from './calls.js'
 
 /** The question and its report alike: the dialog every question has, its own width on a wide screen. */
@@ -65,7 +65,7 @@ export function RemoveProjectDialog({ on: { projectId }, onDone }: { on: { proje
               <p className="mt-2">The folder of a session with uncommitted work is kept. You then see what was deleted and what was kept.</p>
             </div>
           )}
-          {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+          {error && <p role="alert" className="mt-3 text-sm text-danger"><CodeWords text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               ref={cancel}

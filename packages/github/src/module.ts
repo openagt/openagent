@@ -7,7 +7,7 @@ import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { mergeLookup, onPrMoved } from './pulls.js'
 import { ownedRequests } from './session-requests.js'
-import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
+import { HOST, accountLogins, accountsRoot, picksPath, readFacts, runEnv } from './accounts.js'
 import { teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { isOnGithub, pushTargetAs, type GithubRunDeps } from './in-run.js'
@@ -72,7 +72,15 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
       },
     },
     sessions: { ...inSession(deps), requests: { read: ownedRequests, onMoved: onPrMoved } },
-    ui: inDashboard(deps),
+    ui: {
+      ...inDashboard(deps),
+      uninstall: {
+        keeps: () => [
+          { path: accountsRoot(process.env), holds: 'sign-ins of the GitHub accounts you added' },
+          { path: picksPath(), holds: 'which GitHub account agents use' },
+        ],
+      },
+    },
     skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
       runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),

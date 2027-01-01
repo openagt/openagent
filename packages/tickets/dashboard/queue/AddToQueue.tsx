@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ListPlus, Loader2 } from 'lucide-react'
-import { Button, Linked, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePolled, type ButtonProps, type UiActionResult } from '@openagt/ui/module'
+import { CodeWords, Button, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePolled, type ButtonProps, type UiActionResult } from '@openagt/ui/module'
 import type { TicketAsLink } from '../../src/module.js'
 import { queueLinks, queuedLinks } from './add-to-queue.js'
 
@@ -134,7 +134,7 @@ export function AddToQueue({
       )}
       {error !== null && (
         <p role="alert" className="basis-full text-xs text-danger">
-          <Linked text={error} />
+          <CodeWords text={error} />
         </p>
       )}
     </>

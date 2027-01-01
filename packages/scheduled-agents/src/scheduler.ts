@@ -130,7 +130,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     inFlight: command => inFlight(repo, command, schedule, host),
     findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: agent => readyToRun(plugins, repo, agent),
+    ready: (agent, { caller, profile }) => readyToRun(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),

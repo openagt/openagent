@@ -1,5 +1,5 @@
 import { FileText, Monitor, Smartphone, Square } from 'lucide-react'
-import { useAction } from '@openagt/ui/module'
+import { CodeWords, useAction } from '@openagt/ui/module'
 import { FIRST_BOARDS, type FirstBoard as Kind } from '../src/sizes.js'
 
 // An empty canvas, as claude.ai's canvas says it: "Nothing here yet. Choose a first artboard."
@@ -38,7 +38,7 @@ export function FirstBoard({ onPick }: { onPick: (kind: Kind) => Promise<{ ok: t
       </div>
       {error && (
         <p role="alert" className="text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
     </div>

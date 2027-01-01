@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
+import { CodeWords, Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
 import { RunMark, useCodingAgents } from '@openagt/sessions/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
-import { CodeWords } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { PHONE_FIELD } from './fields.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
@@ -447,8 +446,8 @@ function StatusShape() {
 /**
  * A project's scheduler in one line: whether it runs, and the model rows on Claude Code start on where
  * nothing else names one; then, in the warning colour, a look that is late; while it is
- * off with an automation on (a person stopped it: OpenAgent starts it as it starts), Start it, and why a start
- * failed. Started in a terminal, it would know none of the switches kept in OpenAgent's settings. Off with no automation on, it has nothing to start, and says what starts it. The page says it is off here alone. Under the page's line when the page shows one project,
+ * off with an automation on (a person stopped it: OpenAgent starts it as it starts), "Start it", and why a start
+ * failed. Off with no automation on, it has nothing to start, and says what starts it. The page says it is off here alone. Under the page's line when the page shows one project,
  * else under the project's name.
  */
 function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
@@ -485,6 +484,7 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
           ),
         ]}
       />
+      {/* On a row of its own under the facts, so the way out of "off" stands apart from them. */}
       {off && (
         <div className="mt-2 max-md:mt-3">
           <Button variant="secondary" size="sm" className={PHONE_FIELD} disabled={starting} onClick={start}>

@@ -158,7 +158,7 @@ test("this machine's pace stands in for the skill's: its own interval, or whenev
   assert.deepEqual((await tick(huge.deps)).decisions.filter(d => d.command === 'plan-tickets'), [{ command: 'plan-tickets', outcome: 'not due (last start 20m ago, every 6h)' }])
 })
 
-test('a pace with a time of day: not due before that time, with the time it is due from; due from then on, and a missed time starts once', async () => {
+test('a pace with a time of day: not due before that time, with the time it is due from; due from then on; a missed time starts once, at once by time alone, and from that time of day on beside a check', async () => {
   const commands = [command('post-merge-cleanup', { every: every('1h'), when: 'gh pr list' })]
   // The machine's own local time: the 16th at 09:00, last started on the 14th at 10:02.
   const local = (day: number, hour: number, minute = 0): Date => new Date(2026, 8, day, hour, minute)
@@ -171,10 +171,15 @@ test('a pace with a time of day: not due before that time, with the time it is d
   assert.match((await tick(onTime.deps)).decisions[0]!.outcome, /^started /)
   assert.deepEqual(onTime.seen.checks, ['gh pr list'], 'from the time on, the check decides')
 
-  // The scheduler was not running on the 16th at 10:00: on the 17th at 08:00 the missed time is due, once.
-  const late = deps({ commands, now: () => local(17, 8), lastStart: async () => local(14, 10, 2).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
+  // The scheduler was not running on the 16th at 10:00. Beside a check, "not before 10:00" holds on the 17th too.
+  const waits = deps({ commands, now: () => local(17, 8), lastStart: async () => local(14, 10, 2).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
+  assert.deepEqual((await tick(waits.deps)).decisions, [{ command: 'post-merge-cleanup', outcome: 'not due (next start from 2026-09-17 10:00, every 2d at 10:00)' }])
+  assert.deepEqual(waits.seen.checks, [])
+  // By time alone, the missed time is due at 08:00, once.
+  const alone = [command('post-merge-cleanup', { every: every('1h') })]
+  const late = deps({ commands: alone, now: () => local(17, 8), lastStart: async () => local(14, 10, 2).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
   assert.match((await tick(late.deps)).decisions[0]!.outcome, /^started /)
-  const after = deps({ commands, now: () => local(17, 10, 5), lastStart: async () => local(17, 8).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
+  const after = deps({ commands: alone, now: () => local(17, 10, 5), lastStart: async () => local(17, 8).toISOString(), stateOver: { switches: { 'post-merge-cleanup': ON }, paces } })
   assert.deepEqual((await tick(after.deps)).decisions, [{ command: 'post-merge-cleanup', outcome: 'not due (next start from 2026-09-19 10:00, every 2d at 10:00)' }])
 })
 
@@ -946,6 +951,19 @@ test('a row with each asks each run\'s own coding agent whether it can start, an
 
   const codexDown = deps({ commands: [both], ...printing(['on-codex', 'b'], ['on-opus', 'c']), ...records(ended('on-codex', { driver: 'codex' }), ended('on-opus')), ready: async agent => ({ problems: agent === 'codex' ? ['codex is not logged in.'] : [], warnings: [] }) })
   assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not logged in.', 'resumed on-opus'])
+})
+
+test('whether a run can start is asked for the agent profile it is on: one whose ticked accounts are not on this computer is not resumed, and a run on another profile is', async () => {
+  const onReviewer = { caller: { runner: { host: 'this-box', profile: 'reviewer' } } }
+  const asked: (string | undefined)[] = []
+  const { deps: d } = deps({
+    commands: [replyRow({ cap: 4 })],
+    ...printing(['r1', 'a'], ['r2', 'b'], ['r3', 'c']),
+    ...records(ended('r1', onReviewer), ended('r2', onReviewer), ended('r3')),
+    ready: async (_agent, { profile }) => (asked.push(profile), { problems: profile === 'reviewer' ? ['none of its accounts is here.'] : [], warnings: [] }),
+  })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['run r1 not resumed: not ready: none of its accounts is here.', 'run r2 not resumed: not ready: none of its accounts is here.', 'resumed r3'])
+  assert.deepEqual(asked, ['reviewer', undefined], 'once per tick for each profile')
 })
 
 test('a row with each leaves alone a run of another machine, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {

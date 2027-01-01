@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input, Label, Textarea, rpcClient, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { CodeWords, Button, Input, Label, Textarea, rpcClient, useModuleHost, type ModuleHost } from '@openagt/ui/module'
 import { newTicketFile, readTicketFile, topicsIn, writeTicketFile, type TicketFields } from '../src/ticket-file.js'
 import { listTickets, ticketsChanged } from './lib/list.js'
 import { focusTitleOnceShown } from './TicketHeader.js'
@@ -203,7 +203,7 @@ export function TicketEditor({
       </div>
       {error && (
         <p role="alert" className="text-xs text-danger">
-          Not saved: {error}
+          Not saved: <CodeWords text={error} />
         </p>
       )}
       {/* Kept in view at the window's foot (on a phone, on the bar of pages) while the form is longer than the window, what scrolls under it fading at its edge, as the automation form's foot. */}
