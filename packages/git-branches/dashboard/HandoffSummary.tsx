@@ -18,12 +18,12 @@ export function HandoffSummary({ handoff }: { handoff: Handoff | null }) {
   // Commits that undo each other leave the files as the base has them. The commits are still what
   // the agent did, so they are counted, and that nothing is left of them is said beside the count.
   if (handoff.empty && handoff.commits.length > 0) return <Facts facts={[commits, 'no change left']} className="text-muted-foreground" />
-  // Nothing committed and files left on disk: neither "merged" nor "no changes" is true of that,
-  // and the words beside the Commit press name the files. So the verdict says nothing.
+  // Nothing committed and files left on disk: "no changes" is not true of that, and the words
+  // beside the Commit press name the files. So the verdict says nothing.
   if (handoff.empty && handoff.pendingFiles?.length) return null
-  // A merged branch whose record names no start reads as empty too, its commits all on the base;
-  // "merged" and "no changes" are opposite verdicts, and only one of them is true.
-  if (handoff.empty) return <span className="text-muted-foreground">{handoff.merged ? 'merged' : 'no changes'}</span>
+  // Never "merged": to git, every branch with no commit of its own is merged, a new one too. A
+  // pull request that merged is said by its own mark.
+  if (handoff.empty) return <span className="text-muted-foreground">no changes</span>
   const files = `${handoff.files.length} file${handoff.files.length === 1 ? '' : 's'}`
   // What the branch holds, as Claude Code says it: the `+N −N` pair alone. The counts behind it are
   // the same work in more words, so they are its hover.

@@ -124,7 +124,8 @@ export async function leaveOut(path: string, without: LeaveOut | undefined, git:
 /**
  * Check an *existing* branch out into an agent's worktree (#762). Continuing an agent puts it back
  * on the branch its work is already on, rather than branching again and stranding what it did
- * last time. The branch as this clone has it; else origin's copy, as a new local branch with no
+ * last time. The branch as this clone has it; else origin's copy, fetched when this clone has none
+ * yet (a pull request's branch just pushed from elsewhere), as a new local branch with no
  * upstream set, as in {@link addWorktree}; else, gone everywhere, a new branch where the agent's
  * first one started: the base the caller names, as this clone has it or else as origin does, and
  * with none, or one that is gone too, where a new agent branch starts ({@link freshStart}); the
@@ -149,6 +150,8 @@ export async function attachWorktree(
     return { path, branch: opts.branch }
   }
   const theirs = `refs/remotes/origin/${opts.branch}`
+  // Not known here is not gone: origin is asked. One that does not have it, or cannot be reached, leaves the base to start from.
+  if (!(await has(theirs))) await fetchedBase(repo, theirs, git).catch(() => {})
   const starts = [theirs, ...(opts.base !== undefined ? [opts.base, `refs/remotes/origin/${opts.base}`] : [])]
   let start: string | undefined
   for (const ref of starts) if (start === undefined && (await has(ref))) start = ref
