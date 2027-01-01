@@ -6,7 +6,7 @@ import { CodeWords, Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, c
 // the corner of what it is about, and beside it a small card: an "@agent" chip, then the words, on
 // one line that grows; under them a checked "Ask the agent", which sends it to the session that made
 // the design, as claude.ai's "@Claude" queues it for Claude. Unchecked, it is a note for people, and
-// wakes nobody. The tick and the chip are one thing said twice: the chip taken out (Backspace at the
+// wakes nobody. The tick and the chip are one thing said twice: the chip removed (Backspace at the
 // start of the words, or a press on it) unticks the box, a tick puts it back, and so does typing
 // "@agent" first. Enter sends, Shift+Enter starts a new line, Escape closes it.
 
@@ -146,7 +146,7 @@ export function CommentBox({
             value={text}
             onChange={event => typed(event.target.value)}
             onKeyDown={event => {
-              // Backspace at the very start of the words takes the chip out.
+              // Backspace at the very start of the words removes the chip.
               if (event.key === 'Backspace' && ask && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
                 event.preventDefault()
                 setAsk(false)

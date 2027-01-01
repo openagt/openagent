@@ -255,17 +255,17 @@ export interface CliCommand {
   run(argv: string[]): Promise<number>
 }
 
-/** A module's part in `openagent --uninstall`, which takes OpenAgent off this computer. */
+/** A module's part in `openagent --uninstall`, which removes OpenAgent from this computer. */
 export interface AppUninstall {
   /**
-   * Why OpenAgent may not be taken off yet, in words for a terminal that say what to do first; none
+   * Why OpenAgent may not be removed yet, in words for a terminal that say what to do first; none
    * when it may. Every module is asked before anything is touched.
    */
   check?(): Promise<string | undefined>
   /**
-   * Take off what the module put on this computer, once every module said OpenAgent may go, before
-   * the install takes off OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
-   * on the computer, so that it can run again: what was taken off stays off.
+   * Remove what the module put on this computer, once every module said OpenAgent may go, before
+   * the install removes OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
+   * on the computer, so that it can run again: what was removed stays off.
    */
   remove?(): Promise<void>
   /** What the module keeps of the person's on this computer. The uninstall names it, and deletes it only once the person says so (#3453). */

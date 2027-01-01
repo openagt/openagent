@@ -38,7 +38,7 @@ test('a request GitHub will merge by itself once its checks pass is armed; one w
   assert.equal(plain && 'armed' in plain, false)
 })
 
-test("a request's own lines added and taken out are kept, as GitHub counts its diff; none when it did not say them", () => {
+test("a request's own lines added and removed are kept, as GitHub counts its diff; none when it did not say them", () => {
   const [counted, unsaid] = parseRequests([row({ additions: 449, deletions: 68 }), row({ number: 8 })])
   assert.deepEqual([counted?.additions, counted?.deletions], [449, 68])
   assert.equal(unsaid && 'additions' in unsaid, false)

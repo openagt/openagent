@@ -63,7 +63,7 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
     expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Rename…', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
   })
 
-  test('Pin pins the session, and Unpin takes its pin off', async () => {
+  test('Pin pins the session, and Unpin removes its pin', async () => {
     prefs = { pinnedSessions: ['session-0'] }
     render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     openMenu()

@@ -175,7 +175,7 @@ export const counted = (count: number): string => `${count} repo${count === 1 ? 
 
 // The row's list, one on both pages: the repos the session works with (Rom's "repos are
 // just context"), as Claude Code on the web's repo picker (his pick D, 11-26). The picked ones are
-// on top, each with a × that takes it off and its tick; a project's own repo leads them, kept with
+// on top, each with a × that removes it and its tick; a project's own repo leads them, kept with
 // the project (a lock, no ×), and so do the copies a session already has. Every other row has a +
 // always in sight (the web's shows only under the pointer, which hid that more than one repo can be
 // picked), and a press anywhere on it adds it: the session copies the repo into the session's folder,

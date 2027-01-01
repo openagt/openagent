@@ -7,7 +7,7 @@ export interface PullRequest {
 /** How a pull request stands: a draft is open, and not asking for review yet. */
 export type PullRequestState = 'open' | 'draft' | 'merged' | 'closed'
 
-/** The lines a pull request adds and takes out, as its git host counts its diff: its own `+N −N`. */
+/** The lines a pull request adds and removes, as its git host counts its diff: its own `+N −N`. */
 export interface PullRequestDiff {
   additions: number
   deletions: number
@@ -40,7 +40,7 @@ export interface PullRequestRead {
   branch?: string
   /** Its number, as its git host names it. */
   number?: number
-  /** The lines it adds and takes out, as its git host counts its diff. */
+  /** The lines it adds and removes, as its git host counts its diff. */
   additions?: number
   deletions?: number
   /** The checks of its last commit, as its git host last listed them: none listed, none session. Read for open requests only. */

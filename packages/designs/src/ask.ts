@@ -84,7 +84,7 @@ export function replyText(design: Design, folder: string, comment: Comment, text
 
 /**
  * What a call for a different try sends the agent: the ask again, what it answered, and whether
- * that answer's change is taken out of the boards.
+ * that answer's change is removed from the boards.
  */
 export function rethinkText(design: Design, folder: string, comment: Comment, asked: { text: string; by: string }, answer: string | undefined, by: string, restored: boolean, picture: string | undefined, byHand: readonly string[] = []): string {
   return [
@@ -96,7 +96,7 @@ export function rethinkText(design: Design, folder: string, comment: Comment, as
     ...(picture !== undefined ? [`Picture: what they saw, the element ringed and what they drew over it, at ${picture}`] : []),
     '',
     ...(answer !== undefined ? ['Your last try, which they did not keep:', '', ...answer.split('\n').map(line => `> ${line}`), ''] : []),
-    `${restored ? 'That try is taken out of the boards. ' : ''}Try a different way this time, not the same change again.`,
+    `${restored ? 'That try is removed from the boards. ' : ''}Try a different way this time, not the same change again.`,
     howToAnswer(folder, comment.id, byHand),
   ].join('\n')
 }

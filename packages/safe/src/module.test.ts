@@ -23,7 +23,7 @@ test('`openagent vm` is its word of the openagent command', () => {
   assert.deepEqual(module.ui.commands?.map(command => command.name), ['vm'])
 })
 
-test('`openagent --uninstall` waits while the computer has a VM, then takes off its safety file', async () => {
+test('`openagent --uninstall` waits while the computer has a VM, then removes its safety file', async () => {
   assert.equal(uninstallRefusal({}), undefined)
   assert.equal(uninstallRefusal({ vm: 'deleted' }), undefined)
   for (const vm of ['on', 'off'] as const) assert.match(uninstallRefusal({ vm })!, /Delete it first: `openagent vm delete`/)

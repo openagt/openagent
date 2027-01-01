@@ -28,7 +28,7 @@ import { server, useAccounts, type AccountsRead } from './calls.js'
 // adds one. In a session it says the account its record keeps: a session recorded before that was kept
 // says it was not. In a profile's editor it is the profile's account, over Default's, or not picked.
 
-/** The session options with github's account set, or taken out. */
+/** The session options with github's account set, or removed. */
 function withAccount(options: SessionOptions, login: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { account: _old, ...github } = was ?? {}

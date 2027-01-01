@@ -220,7 +220,7 @@ test('nothing left of one command: its switch, publish pick, pace, number of age
   assert.equal(withoutCommand(DEFAULT_STATE, 'tidy'), DEFAULT_STATE)
 })
 
-test("a command removed since the last tick is taken off that tick's record, the schedule it read and what it decided, and nothing else of the state changes", () => {
+test("a command removed since the last tick is removed from that tick's record, the schedule it read and what it decided, and nothing else of the state changes", () => {
   const at = '2026-10-09T07:00:00.000Z'
   const lastTick = { at, note: 'off', decisions: [{ command: 'tidy', outcome: 'not due' }, { command: 'work-queue', outcome: 'started r1', session: 'r1' }], schedule: [row('tidy', { every: '1d', onThisComputer: true as const, editable: true as const }), row('work-queue', { when: 'npx queue' })] }
   const state = { ...DEFAULT_STATE, switches: { tidy: at }, lastTick }

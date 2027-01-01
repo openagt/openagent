@@ -17,7 +17,7 @@ import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, cha
 
 for (const [key, value] of Object.entries({ GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com' })) process.env[key] = value
 
-test('Add project adds the path, trimmed, tells the app, and refuses no path; Remove project takes it off by its id, refusing none', async () => {
+test('Add project adds the path, trimmed, tells the app, and refuses no path; Remove project removes it by its id, refusing none', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-server-')))
   const told: string[] = []
   const host = computerRpcHost({
@@ -152,7 +152,7 @@ test("Settings › Project changes a project's name, description, colour, pictur
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', label: '  Shop  ', description: ' A shop.\nIt sells things. ', color: PROJECT_COLORS[1], logo, repos: ['https://github.com/vikejs/vike.git', 'github.com/VikeJS/vike', 'git@github.com:me/agent.git'] }), { ok: true })
   const shop = async () => (await settings.get(PROJECTS)).find(project => project.id === 'shop-1')
   assert.deepEqual(await shop(), { ...record, label: 'Shop', description: 'A shop.\nIt sells things.', color: PROJECT_COLORS[1], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
-  // A part not named stays; `null`, an empty name and an empty description take one off; the other project is left as it was.
+  // A part not named stays; `null`, an empty name and an empty description remove one; the other project is left as it was.
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', logo: null, label: ' ', description: '  ' }), { ok: true })
   assert.deepEqual(await shop(), { ...record, color: PROJECT_COLORS[1], repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', color: null, repos: [] }), { ok: true })

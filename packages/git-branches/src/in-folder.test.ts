@@ -103,7 +103,7 @@ test("whatever removes a session removes its own folder alone: the project's fol
     await openInFolder(p.dir, ID, git)
     const removed = await cleanupCopies(p.dir, git)
     assert.deepEqual(removed, { removed: [`.branches/agent-${ID}`, '.branches'], kept: [] })
-    assert.deepEqual(await stateOf(p.dir), before, 'the project taken off the list with OpenAgent’s files')
+    assert.deepEqual(await stateOf(p.dir), before, 'the project removed from the list with OpenAgent’s files')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

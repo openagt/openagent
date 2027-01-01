@@ -47,7 +47,7 @@ export async function patchPreferences(ctx: DashboardContext, patch: Preferences
   }
 }
 
-/** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
+/** Pin a session, or remove its pin, among the ones the caller has stored; answers as {@link patchPreferences} does. */
 export async function pinSession(ctx: DashboardContext, sessionId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
   if (!isPinId(sessionId)) return { ok: false, error: 'unknown session' }
   try {

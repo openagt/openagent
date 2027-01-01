@@ -457,7 +457,7 @@ const columns = (accounts: number): string => cn('grid-flow-row-dense grid-cols-
 /** One place of the grid: 16 in from its edges, a hairline over it and one at its left. Both stand just outside it, so the card's own edge cuts off those of its first line and first column. */
 const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px before:right-4 before:left-4 before:h-px before:bg-hairline after:absolute after:inset-y-3 after:-left-px after:w-px after:bg-hairline'
 
-/** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
+/** An open row, and the press that waits for a yes in it: removing an account is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'sign-out' }
 
 function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {

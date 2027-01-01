@@ -151,8 +151,8 @@ function isLine(element: Element): boolean {
 
 /**
  * A line of words as a page sent it, safe to write into a board's file: read as a browser reads
- * it, then written again with a line's own elements alone. Any other element is taken out, its
- * words staying; what runs is taken out whole, and so is every handler and every address that is a script.
+ * it, then written again with a line's own elements alone. Any other element is removed, its
+ * words staying; what runs is removed whole, and so is every handler and every address that is a script.
  */
 export function lineOf(html: string): string {
   const clean = (parent: { childNodes: Node[] }): void => {
@@ -181,7 +181,7 @@ function withAttribute(html: string, element: Element, name: string, value: stri
   return `${html.slice(0, after)} ${name}="${escapeAttr(value)}"${html.slice(after)}`
 }
 
-/** Where the spaces before `offset` start: an attribute taken out takes the space before it. */
+/** Where the spaces before `offset` start: an attribute removed takes the space before it. */
 function trimBefore(html: string, offset: number): number {
   let at = offset
   while (at > 0 && /\s/.test(html[at - 1]!)) at--

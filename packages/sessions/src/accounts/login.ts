@@ -3,7 +3,7 @@ import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replace
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/agent-driver'
 
-// Adding an account and taking one off: a name first, then the person signs in to the account being
+// Adding an account and removing one: a name first, then the person signs in to the account being
 // added. How is the agent's own (`CodingAgent.accounts`): Claude Code makes a login that lasts a year;
 // Codex keeps the account's login in a folder of its own, where it renews it.
 
@@ -79,7 +79,7 @@ export async function signIn(logins: AgentLogins, name: string, wiring: LoginWir
 }
 
 /**
- * Take an added account off the list, and say which it was: none when no added account has the
+ * Remove an added account from the list, and say which it was: none when no added account has the
  * name. What the agent keeps of it beside the list goes with it ({@link AgentLogins.forget}).
  */
 export async function removeAdded(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<AgentAccount | undefined> {

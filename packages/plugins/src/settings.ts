@@ -147,7 +147,7 @@ export function enabledSetting(module: string, scope: Exclude<SettingScope, 'pro
   return defineSetting({ key: `${module}.enabled`, scope, default: on, parse: value => (typeof value === 'boolean' ? value : undefined) })
 }
 
-/** A plugin's own row in one project: none, and the project follows every project's ({@link enabledSetting}). Saved as none, it is taken out of the project's settings. */
+/** A plugin's own row in one project: none, and the project follows every project's ({@link enabledSetting}). Saved as none, it is removed from the project's settings. */
 export function ownEnabledSetting(module: string): Setting<boolean | undefined> {
   return defineSetting({ key: `${module}.enabled`, scope: 'project', default: undefined, parse: value => (typeof value === 'boolean' ? value : undefined) })
 }

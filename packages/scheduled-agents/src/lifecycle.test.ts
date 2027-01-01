@@ -195,7 +195,7 @@ test('a scheduler the page started since the last look is stopped as OpenAgent s
   assert.deepEqual(calls, ['stop /a unless kept alive'])
 })
 
-test('a scheduler the page started since the last look is stopped as its project is taken off the list', async () => {
+test('a scheduler the page started since the last look is stopped as its project is removed from the list', async () => {
   const { app, context, lifecycle, calls } = scheduling([], { everyMs: 60_000 })
   await lifecycle.started!(context)
   app.on = ['/a']
@@ -203,7 +203,7 @@ test('a scheduler the page started since the last look is stopped as its project
   assert.deepEqual(calls, ['stop /a unless kept alive'])
 })
 
-test('a project taken off the list with its files: what the scheduler left goes, refused in words while it runs; without its files nothing goes', async () => {
+test('a project removed from the list with its files: what the scheduler left goes, refused in words while it runs; without its files nothing goes', async () => {
   const repo = await testRepo()
   const folder = join(repo, '.scheduler')
   const ran = async (pid?: number): Promise<void> => {

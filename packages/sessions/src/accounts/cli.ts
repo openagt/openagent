@@ -25,7 +25,7 @@ ${helpRows([
   ['adding', 'how adding stands for each list: where to sign in, and why the last one did not go through'],
   ['add-code <claude|codex>', 'hand the sign-in the code its page showed, on standard input'],
   ['add-cancel <claude|codex>', 'stop adding'],
-  ['remove <claude|codex> <name>', 'take an added account off the list'],
+  ['remove <claude|codex> <name>', 'remove an added account from the list'],
   ['sign-out <claude|codex>', `log the person's own login out, their terminal too`],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
   ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's sessions use your account, or stop"],

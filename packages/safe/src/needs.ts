@@ -100,7 +100,7 @@ launchctl bootstrap system ${ADDRESS_PLIST}
 `
 }
 
-/** What {@link macAddressScript} put on a Mac, taken off: by `openagent --uninstall`. */
+/** What {@link macAddressScript} put on a Mac, removed: by `openagent --uninstall`. */
 export function macAddressRemoval(): string {
   return `launchctl bootout system/${ADDRESS_LABEL} 2>/dev/null || true
 /sbin/ifconfig lo0 -alias ${VM_ADDRESS} 2>/dev/null || true

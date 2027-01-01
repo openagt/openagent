@@ -137,7 +137,7 @@ describe("a session's account", () => {
 })
 
 describe("a profile's account", () => {
-  test("not picked until one is, saying whose holds meanwhile; a pick is the profile's, not picked takes it out again; one the computer no longer has stays named", async () => {
+  test("not picked until one is, saying whose holds meanwhile; a pick is the profile's, not picked removes it again; one the computer no longer has stays named", async () => {
     const onChange = vi.fn<(options: SessionOptions) => void>()
     const { told, rerender, props } = renderControl({ in: 'profile', defaults: { github: { account: 'octo-agent' } }, onChange })
     expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: @octo-agent')

@@ -72,15 +72,15 @@ export interface SessionMeta {
   prState?: 'open' | 'draft' | 'merged' | 'closed'
   /** The title of the session's pull request, as the git host last said: the jump finds the session by it. Marked like {@link prState}. */
   prTitle?: string
-  /** The lines the session's pull request adds and takes out, as the git host last counted its diff: marked like {@link prState}. */
+  /** The lines the session's pull request adds and removes, as the git host last counted its diff: marked like {@link prState}. */
   prDiff?: { additions: number; deletions: number }
   /** The checks of the session's pull request's last commit, while it is open, as the git host last listed them: marked like {@link prState}. */
   prChecks?: PullRequestCheck[]
   /** The branch the session's pull request goes into, while it conflicts with it, as the git host last said with its checks: marked like {@link prState}. */
   prConflictsWith?: string
-  /** The pull requests the session opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its title, its branch, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  /** The pull requests the session opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its title, its branch, its own lines added and removed, its checks, and the branch it conflicts with. */
   earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
-  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its title, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its title, its own lines added and removed, its checks, and the branch it conflicts with. */
   copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; title?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** The model the session's agent was started with; absent when it was left on the agent's own default. */
   model?: string

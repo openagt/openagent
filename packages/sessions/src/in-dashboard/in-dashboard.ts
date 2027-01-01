@@ -42,7 +42,7 @@ export interface DashboardDeps {
  * ended as the app stops; what the list of what waits on the person has to know of a session (`attention-sessions.ts`); the projects a session is at work in (`at-work.ts`), and when each was last active (`last-active.ts`); the pages told when a session changes (`sessions-watch.ts`), or a pull request; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
  * images a person's messages go with, served to the page (`images-route.ts`), and a session's live screen (`screen-route.ts`). The sessions at work are
  * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
- * taken off the list while a session's process is alive there, and one taken off with its files loses
+ * removed from the list while a session's process is alive there, and one removed with its files loses
  * what sessions left in it. A demo scripts the processes its paused sessions go on in (`deps`).
  */
 export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui'] {

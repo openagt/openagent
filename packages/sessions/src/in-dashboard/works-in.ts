@@ -32,7 +32,7 @@ export async function worksInOf(options: SessionOptions, publish: PublishPick | 
   return { place: branches.worksIn ?? (takesBranch(publish) ? 'branch' : 'folder') }
 }
 
-/** Whether the session goes without some of the project's own skills, by its own pick or its profile's: they are taken out of a copy, never out of the person's folder. */
+/** Whether the session goes without some of the project's own skills, by its own pick or its profile's: they are removed from a copy, never from the person's folder. */
 async function leavesSkillsOut(options: SessionOptions, settings: Pick<Settings, 'get'>): Promise<boolean> {
   const own = options.skills?.project
   if (own !== undefined) return own !== 'all'

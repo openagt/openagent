@@ -61,7 +61,7 @@ function profileSliceOf(options: SessionOptions): ProfileAgentOptions {
   return options['agent-driver'] ?? {}
 }
 
-/** Picks as a change makes them: a part set to `undefined` is taken out. */
+/** Picks as a change makes them: a part set to `undefined` is removed. */
 type Change<T> = { [K in keyof T]?: T[K] | undefined }
 
 /** What a change leaves: the parts that are set. */

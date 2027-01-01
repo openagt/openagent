@@ -221,7 +221,7 @@ test('adding says a computer has no browser on Linux with no display', () =>
     assert.deepEqual(await adding({ ...noScreen, WAYLAND_DISPLAY: 'wayland-0' }), {})
   }))
 
-test("remove takes an added account off, and the agent forgets what it kept of it; the person's own and a name not there are refused", () =>
+test("remove removes an added account, and the agent forgets what it kept of it; the person's own and a name not there are refused", () =>
   inDir(async env => {
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
     const forgotten: AgentAccount[] = []

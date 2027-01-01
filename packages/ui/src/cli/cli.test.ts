@@ -85,7 +85,7 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.match(without.err.join('\n'), /unknown option/)
 })
 
-test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each takes off its own before the install, which a failure stops", async () => {
+test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each removes its own before the install, which a failure stops", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'openagent-cli-'))
   const distribution = join(dir, 'distribution.mjs')
   const installed: string[][] = []
@@ -128,7 +128,7 @@ test("a module's words run with what is typed after them and the help names them
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
     assert.match(out.join('\n'), /plans of acme/, 'what the module keeps is named, once OpenAgent is off')
     assert.equal(asked.length, 1)
-    assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')
+    assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module removed its own before the install ran')
   } finally {
     process.env[DISTRIBUTION_ENV] = DISTRIBUTION
     Reflect.deleteProperty(globalThis, 'acme')

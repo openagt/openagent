@@ -266,7 +266,7 @@ describe('the `/` menu closes once a command is in the box', () => {
   })
 })
 
-test('two projects of one name are told apart in the `@` menu and in the text, and a mention deleted takes its own project out of the Context (#3080)', async () => {
+test('two projects of one name are told apart in the `@` menu and in the text, and a mention deleted removes its own project from the Context (#3080)', async () => {
   const projects = ['brillout', 'openagt'].map((owner): ProjectSummary => ({ id: owner, name: 'skills', path: `/repos/${owner}`, remote: `github.com/${owner}/skills`, addedAt: '2026-01-01T00:00:00.000Z' }))
   const ref = createRef<PromptEditorHandle>()
   const [onChange, onMentionProject, onMentionRemoved] = [vi.fn(), vi.fn(), vi.fn()]
@@ -376,7 +376,7 @@ describe('words given back after the draft (append)', () => {
     expect(said(onChange)).toBe(words)
   })
 
-  test('one undo takes them out again; in an empty box they are all there is', async () => {
+  test('one undo removes them again; in an empty box they are all there is', async () => {
     const { box, editor, handle, onChange } = await renderDraft()
     act(() => void editor.commands.insertContent('first draft words'))
     act(() => handle.append('the words it never read'))

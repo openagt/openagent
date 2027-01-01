@@ -16,7 +16,7 @@ const plugins = fakePlugins()
 
 // A person's own automation: the skill file it becomes, what is refused, the file written into the project, and a check tried once.
 
-/** An automation where it is saved, or what saving it again answered, with its version checked and taken off: a name for what the file says, which has a test of its own. */
+/** An automation where it is saved, or what saving it again answered, with its version checked and removed: a name for what the file says, which has a test of its own. */
 function unversioned<T extends object>(answer: T): Omit<T, 'version'> {
   const { version, ...rest } = answer as T & { version?: unknown }
   assert.equal(typeof version === 'string' && version !== '', true, 'it names a version')
@@ -308,7 +308,7 @@ test('an automation saved from here is found again, shared or kept on this compu
   }
 })
 
-test('editing saves an automation again under its name, where it is: what is given takes the place of what the file said, what is left out stays, and what is taken out goes; a shared one is a change to commit; what is no automation, and what could not be saved new, is refused and the file stays', async () => {
+test('editing saves an automation again under its name, where it is: what is given takes the place of what the file said, what is left out stays, and what is removed goes; a shared one is a change to commit; what is no automation, and what could not be saved new, is refused and the file stays', async () => {
   const repo = await testRepo()
   try {
     await addAutomation(repo, ANSWER, git)
@@ -320,19 +320,19 @@ test('editing saves an automation again under its name, where it is: what is giv
     assert.deepEqual(unversioned(await editAutomation(repo, plugins, 'answer-comments', { prompt: 'Answer each new comment, in one line.' }, git)), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '15m', when: CHECK, waitsFor }))
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), 'M .claude/skills/answer-comments/SKILL.md', 'a change of the person\'s to commit: nothing is committed for them')
-    // The pace alone, then the pace taken out: the check stays, and is then all that says when.
+    // The pace alone, then the pace removed: the check stays, and is then all that says when.
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { every: '1h' }, git)).ok, true)
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '1h', when: CHECK, waitsFor }))
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { every: null }, git)).ok, true)
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', when: CHECK, waitsFor }))
-    // The check taken out with nothing else to say when: refused, and the file stays.
+    // The check removed with nothing else to say when: refused, and the file stays.
     assert.deepEqual(await editAutomation(repo, plugins, 'answer-comments', { when: null }, git), { ok: false, reason: 'bad-schedule', detail: 'it needs every or when, or both' })
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', when: CHECK, waitsFor }))
-    // The check taken out for a pace: what it waited for goes with it, unless that is given, which no file can hold.
+    // The check removed for a pace: what it waited for goes with it, unless that is given, which no file can hold.
     assert.deepEqual(await editAutomation(repo, plugins, 'answer-comments', { when: null, every: '1d', waitsFor: 'when it rains' }, git), { ok: false, reason: 'bad-schedule', detail: 'waits-for needs when' })
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { when: null, every: '1d' }, git)).ok, true)
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '1d' }))
-    // A check given again, and its plain words changed and taken out on their own.
+    // A check given again, and its plain words changed and removed on their own.
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { when: 'gh api comments', waitsFor: 'when someone commented' }, git)).ok, true)
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { waitsFor: null }, git)).ok, true)
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '1d', when: 'gh api comments' }))

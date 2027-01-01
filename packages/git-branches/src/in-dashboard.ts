@@ -26,7 +26,7 @@ import { keptRead, type Kept } from './kept-read.js'
 export function inDashboard(git: GitRunner = nodeGitRunner()): UiPlugin['ui'] {
   return {
     attention: (args, app) => attention(args, app, git),
-    // A project taken off the list with its files: the sessions' copies go, under the reclaim rule.
+    // A project removed from the list with its files: the sessions' copies go, under the reclaim rule.
     lifecycle: { projectRemoved: (project, _app, { files }) => (files ? cleanupCopies(project.dir, git) : undefined) },
   }
 }

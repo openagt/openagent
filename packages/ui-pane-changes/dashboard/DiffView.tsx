@@ -61,7 +61,7 @@ function read(patch: string): { rows: Row[]; shown: number } {
 // untinted. A file that is new whole is its lines, as a file is read: its header says it is new.
 const TINT = { add: 'border-success bg-success/8', del: 'border-danger bg-danger/8', same: 'border-transparent' } as const
 const SIGN = { add: '+', del: '−', same: ' ' } as const
-/** The same for a screen reader, which reads no colour, and most often no sign either: it says which lines were put in and which taken out. */
+/** The same for a screen reader, which reads no colour, and most often no sign either: it says which lines were put in and which removed. */
 const ROLE = { add: 'insertion', del: 'deletion', same: undefined } as const
 
 /** One row's height in px: a line of code, a gap's row, "Show more lines". */

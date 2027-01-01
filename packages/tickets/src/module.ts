@@ -96,7 +96,7 @@ export function planSessionFor<A extends SessionLike>(sessions: readonly A[], fi
 /**
  * The agent that worked a ticket, as far as its sessions say: the newest whose ask names the ticket's
  * file — the start column's ask, or a queued entry linking it, started from the queue's page. A
- * session the scheduler took off the queue was asked `/work-queue`, and is found only while it holds
+ * session the scheduler removed the queue was asked `/work-queue`, and is found only while it holds
  * the ticket's claim ({@link holderSession}).
  */
 export function workSessionFor<A extends SessionLike>(sessions: readonly A[], file: string): A | undefined {

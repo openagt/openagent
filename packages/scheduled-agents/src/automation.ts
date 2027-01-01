@@ -203,7 +203,7 @@ export function whyRefused(outcome: AddRefusal | NotAnAutomation | ChangedSince)
   return outcome.detail
 }
 
-/** What `edit` changes of an automation: a part given takes the place of the file's, `null` takes a part out, and a part left out stays as the file says it. */
+/** What `edit` changes of an automation: a part given takes the place of the file's, `null` removes a part, and a part left out stays as the file says it. */
 export interface AutomationChange {
   prompt?: string | undefined
   every?: string | null | undefined

@@ -27,7 +27,7 @@ export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
 export function withPrStates(sessions: SessionMeta[], known: PrStates): SessionMeta[] {
   const withRead = sessions.map(session => withSessionsRequests(session, known.ofSession?.(session.id) ?? []))
   if (!withRead.some(session => session.pr !== undefined || session.earlierPrs?.length || session.copyPrs?.length)) return withRead
-  // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
+  // How each stands, with its own lines added and removed; an earlier one's branch too, which its row names.
   const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<SessionMeta['earlierPrs']>[number], 'state' | 'title' | 'branch' | 'diff' | 'checks' | 'conflictsWith'> => {
     const read = known.get(pr.url)
     return read ? { ...pr, state: read.state, ...(read.title ? { title: read.title } : {}), ...(read.diff ? { diff: read.diff } : {}), ...(read.checks ? { checks: read.checks } : {}), ...(read.conflictsWith ? { conflictsWith: read.conflictsWith } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr

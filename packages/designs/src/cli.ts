@@ -148,7 +148,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const folder = folderArg(positionals[0]!)
     const { design, boards } = await boardsAsked(await dataOf(ctx), folder, positionals[1])
     const out = await mkdtemp(join(ctx.env['TMPDIR'] || tmpdir(), `designs-get-${folder}-`))
-    // Read and taken off the list of those changed by hand in one go: a change by hand meanwhile is on the list again.
+    // Read and removed from the list of those changed by hand in one go: a change by hand meanwhile is on the list again.
     const got = await write(ctx, async data => {
       const byHand = await boardsByHand(data, folder)
       const read = []
@@ -218,7 +218,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
         const changed = Object.entries(read.written).filter(([, stamp]) => Number(stamp.split(':')[0]) > asked).map(([file]) => file)
         return { ...comment, replies: [...comment.replies, { by: { name: 'Agent', ...(session !== undefined ? { session } : {}) }, at: new Date().toISOString(), text, agent: true as const, ...(changed.length > 0 ? { changed } : {}) }] }
       }).catch(err => (err instanceof DesignError ? err : Promise.reject(err)))
-      // The boards as the answer leaves them, beside those kept before its ask: what its Undo takes out.
+      // The boards as the answer leaves them, beside those kept before its ask: what its Undo removes.
       const kept = answered instanceof DesignError ? undefined : asksOf(answered).at(-1)?.kept
       if (isKept(kept)) await keepBoards(data, folder, keptIn(kept, 'after'))
       return answered

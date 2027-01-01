@@ -469,7 +469,7 @@ export const remove = act(async (host, input: { folder: string; id: string }): P
 })
 
 /**
- * Undo an answer: take its change back out of the boards as they are now, and only its own: what
+ * Undo an answer: remove its change from the boards as they are now, and only its own: what
  * was changed since, by a later answer or by hand, stays. The answer says it is undone.
  */
 async function undoIn(data: string, folder: string, id: string, replyAt: number, by: Writer): Promise<void> {

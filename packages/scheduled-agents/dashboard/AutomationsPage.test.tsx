@@ -1455,7 +1455,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(saves(runCommand).length).toBe(3)
   })
 
-  test('an automation with no shell line has one way to run, after a wait, so nothing is to pick: no dot is drawn in "When it runs", the number and the unit alone; a shell line typed brings the choice of two, and taken out again takes it away; the same in "New automation"', async () => {
+  test('an automation with no shell line has one way to run, after a wait, so nothing is to pick: no dot is drawn in "When it runs", the number and the unit alone; a shell line typed brings the choice of two, and removed again takes it away; the same in "New automation"', async () => {
     const { host, runCommand } = mine()
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1526,7 +1526,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(saves(runCommand).slice(2)).toEqual([['set', 'tidy', '--publish=merge']])
   })
 
-  test('"No limit" waits for a shell line; picked, the automation is saved with no interval; with the line taken out again nothing says when, and Save waits; "Try it" tries the line as it stands, and saves nothing', async () => {
+  test('"No limit" waits for a shell line; picked, the automation is saved with no interval; with the line removed again nothing says when, and Save waits; "Try it" tries the line as it stands, and saves nothing', async () => {
     const { host, runCommand } = mine((_, args) => (args[0] === 'try' ? { ok: true, output: { ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[1]' } } : { ok: true, output: { ok: true, command: args[1], file: 'f', startsFrom: 'HEAD', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })

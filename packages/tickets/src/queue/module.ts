@@ -171,9 +171,9 @@ export async function addToQueue(queue: { entries: () => Promise<string[]>; run:
 
 /**
  * The prompt an agent is started with for one open entry, from the card's play button and its
- * fan-out: work that one entry through the `queue` skill, take it off the queue once the work is
+ * fan-out: work that one entry through the `queue` skill, remove it from the queue once the work is
  * published, and start no other. The raw entry line, not its label: the agent must name exactly
- * this entry to take it off, and the line's link is how it opens what the entry names.
+ * this entry to remove it, and the line's link is how it opens what the entry names.
  */
 export function workOnEntryPrompt(entry: string): string {
   return `Use the \`queue\` skill: work on this one open queue entry only, and when the work is done and published run \`queue done "<the entry>"\`. Do not start any other entry. The entry:\n\n${entry}`

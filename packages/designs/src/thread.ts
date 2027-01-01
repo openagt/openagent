@@ -83,7 +83,7 @@ export interface Reply {
   kept?: string
   /** A person's call for a different try at the ask: the words are ours, not theirs. */
   rethink?: true
-  /** The agent's answer, undone: who took its change out of the boards, and when. Every other change stays. */
+  /** The agent's answer, undone: who removed its change from the boards, and when. Every other change stays. */
   undone?: { by: Writer; at: string }
 }
 

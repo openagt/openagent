@@ -88,7 +88,7 @@ test("deleting lists nothing itself, takes the VM and its folder, and the comput
   await assert.rejects(deleteVm(computer), /has no VM yet/)
 })
 
-test("what a set-up cut short left is taken off by the uninstall, where there is no VM to keep", async () => {
+test("what a set-up cut short left is removed by the uninstall, where there is no VM to keep", async () => {
   const { computer, did } = fakeComputer(dir)
   await removeLeftovers(computer)
   assert.deepEqual(did, [], 'nothing of a VM here: nothing is touched')

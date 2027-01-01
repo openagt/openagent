@@ -16,7 +16,7 @@ npx -p @openagt/sessions@0.1 account-rotation add <claude|codex> <name>  start a
 npx -p @openagt/sessions@0.1 account-rotation adding                     {"claude":{…},"codex":{…}}, how adding stands
 npx -p @openagt/sessions@0.1 account-rotation add-code <claude|codex>    hand the sign-in the code the person pasted, on standard input
 npx -p @openagt/sessions@0.1 account-rotation add-cancel <claude|codex>  stop adding
-npx -p @openagt/sessions@0.1 account-rotation remove <claude|codex> <name> take an added account off
+npx -p @openagt/sessions@0.1 account-rotation remove <claude|codex> <name> remove an added account
 npx -p @openagt/sessions@0.1 account-rotation sign-out <claude|codex>    sign the person's own login out
 npx -p @openagt/sessions@0.1 account-rotation rename <claude|codex> <name> <new name>
                                                                              call the account <new name> from now on, the person's own login too

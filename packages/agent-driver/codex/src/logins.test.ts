@@ -70,7 +70,7 @@ test('an account on the list already is not kept twice: which one is said, and n
     assert.deepEqual(await logins.signIn([OWN], { onUrl: () => {} }, env), { ok: true, login: 'codex-new' }, 'only the list it is added to')
   }))
 
-test("a sign-in that did not go through says why; taking an added account off takes its folder, its login in it, and the person's own is never touched", () =>
+test("a sign-in that did not go through says why; removing an added account takes its folder, its login in it, and the person's own is never touched", () =>
   inDir(async env => {
     const logins = codexLogins({ login: () => Promise.resolve({ ok: false, error: 'Nobody signed in in time.' }) })
     assert.deepEqual(await logins.signIn([], {}, env), { ok: false, error: 'Nobody signed in in time.' })

@@ -48,7 +48,7 @@ test("a skill is where a session's folder starts once it is on origin's default 
   }
 })
 
-test('the start point is brought up to date like a session\'s folder: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
+test('the start point is brought up to date like a session\'s folder: a skill another computer brought onto the default branch is there, and one it removed is not; the fetch is made once for a whole tick', async () => {
   const repo = await testRepo()
   let other = ''
   try {

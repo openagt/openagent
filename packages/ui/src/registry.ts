@@ -88,7 +88,7 @@ export interface PreferencesStore {
    */
   patch(patch: Preferences): Promise<Preferences>
   /**
-   * Pin a session, by its session's id, or take its pin off, in the list as it is stored, and hand back the
+   * Pin a session, by its session's id, or remove its pin, in the list as it is stored, and hand back the
    * stored result: a page's own copy of the list may lack what another tab pinned since.
    */
   pin(session: string, pinned: boolean): Promise<Preferences>
@@ -321,7 +321,7 @@ export async function patchPreferences(
   })
 }
 
-/** Pin a session or take its pin off ({@link PreferencesStore.pin}); nothing is written when it is so already. */
+/** Pin a session or remove its pin ({@link PreferencesStore.pin}); nothing is written when it is so already. */
 export async function pinSession(session: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
   return serialize(async () => {
     const registry = await readRegistry(env, fs)

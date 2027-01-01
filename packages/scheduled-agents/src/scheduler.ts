@@ -174,7 +174,7 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
   const state = givenUp.length ? await updateState(repo, settings, s => givenUp.reduce(withoutName, s), wiring.git) : read
   const decided = await tick(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring))
   let record = decided
-  // A tick cut short by a stop records nothing: `stop` already took this scheduler off the state,
+  // A tick cut short by a stop records nothing: `stop` already removed this scheduler from the state,
   // and a write now would put the state file back after a clean-up removed it.
   if (!wiring.stopped?.()) {
     // A command whose file went while the tick ran, removed by its person, is not on the record: what lists the record's commands would show it for another minute.
@@ -210,7 +210,7 @@ async function glanceProject(repo: string, due: (command: Automation) => boolean
   for (const decision of decided) if (decision.session !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
 }
 
-/** Whether the project's scheduler is on and its process ended on its own, killed or crashed: a stop takes its pid off the state. */
+/** Whether the project's scheduler is on and its process ended on its own, killed or crashed: a stop removes its pid from the state. */
 export async function hasDied(repo: string, settings: Settings | undefined): Promise<boolean> {
   const state = await readState(repo, settings)
   return state.on && state.pid !== undefined && !isPidAlive(state.pid)

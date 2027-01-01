@@ -18,7 +18,7 @@ import { useHovers, useIsMobile } from '../lib/use-mobile.js'
 const START = 'start'
 
 // The Overview landing page (#1139): what a new install can still set up ("Set up OpenAgent") while a step is open,
-// then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
+// then the box that starts a session, first until the person moves it or removes it, and a focused at-a-glance
 // board of the cards the installed packages declare — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with
 // the notices under it and the tips beside it, then the others by how often a person looks at them (`CARD_ORDER`, #3327): the
 // agents working now, the tickets package's AI Queue and hot tickets, the automations and the coding agents' accounts, the members and
@@ -66,7 +66,7 @@ export function DashboardPage({
   const needsYouWaits = needsYouCard !== undefined && (waitingState === 'unknown' || needsYouCard.holding === true)
   const cards: OverviewCard[] = [
     // The box that starts a session, first until the person moves it, the whole row at any place (Rom's #2451:
-    // the person moves it or takes it off as any card; "New agent session" starts one without it).
+    // the person moves it or removes it as any card; "New agent session" starts one without it).
     { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', headless: true, node: start },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.
@@ -79,7 +79,7 @@ export function DashboardPage({
   cards.sort((a, b) => a.order - b.order)
   const layoutKey = scope ?? ALL_PROJECTS
   const layouts = usePreferences().overviewLayouts
-  // The cards are drawn once the person's layout is read: a card they took off is never drawn, and
+  // The cards are drawn once the person's layout is read: a card they removed is never drawn, and
   // so never reads anything, not even for the moment before the layout is known. A package's card,
   // mounted later, comes after the Overview's own (by its order), so it pushes none of them aside.
   const layoutRead = usePreferencesLoaded()

@@ -183,7 +183,7 @@ export function KeepFollowing({ viewport, stick, sent, settling = false, questio
     const grows = new ResizeObserver(follow)
     grows.observe(view)
     for (const child of view.children) grows.observe(child)
-    // A row added or taken out changes the content's height, which the observer above sees; a new
+    // A row added or removed changes the content's height, which the observer above sees; a new
     // content element (none here) would not be observed, so the list of children is watched too.
     const rows = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(follow)
     rows?.observe(view, { childList: true, subtree: true, characterData: true })

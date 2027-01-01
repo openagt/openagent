@@ -268,7 +268,7 @@ export function ReportBugPanel({
   )
 }
 
-/** What is attached to the report: a thumbnail each, which shows it large, and takes it out where it may be. */
+/** What is attached to the report: a thumbnail each, which shows it large, and removes it where it may be. */
 function Attached({ attachments, onShow, onRemove }: { attachments: readonly Attachment[]; onShow: (attachment: Attachment) => void; onRemove?: ((attachment: Attachment) => void) | undefined }) {
   if (attachments.length === 0) return null
   return (

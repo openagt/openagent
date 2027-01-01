@@ -26,7 +26,7 @@ export type AppOfHost = Pick<App, 'lifecycle' | 'plugins'>
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
- * taken off the list is told to every module through `app`.
+ * removed from the list is told to every module through `app`.
  */
 export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcComputerHost {
   return {

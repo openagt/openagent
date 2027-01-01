@@ -32,7 +32,7 @@ export interface LinksFor {
  * (`skills`, `skillsOf`): every module's with no switch, and those of the plugins on in the project that the session does
  * not go without. Into a session's folder as they are; for a session in the project's own folder, into
  * the session's own; into a copy beside the branches skill, hidden from git, with the project's own
- * skills the session leaves out taken out of this copy alone. A copy kept
+ * skills the session leaves out removed from this copy alone. A copy kept
  * from an earlier leg was made by whatever version ran then: its links are brought to what a new
  * one gets. A project's own skill of a name takes the place of the module's: an entry already in
  * the copy is left as it is.

@@ -112,7 +112,7 @@ test('an address that names no skill is refused, in words that say why', async (
   }
 })
 
-test('updating fetches it again as its address names it now, its switch kept; one pasted has nowhere to update from; removing takes it off the list and its folder away', async () => {
+test('updating fetches it again as its address names it now, its switch kept; one pasted has nowhere to update from; removing removes it from the list and its folder away', async () => {
   const { repo, folder, settings, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
   try {
     await installSkill({ address: 'https://github.com/me/skills/tree/main/style', on: false }, deps)

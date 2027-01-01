@@ -7,7 +7,7 @@ import { reconcileBranchLinks } from './branch-links.js'
 import { OWN_SKILL, skillLinkPaths, type SkillLink } from './skill-links.js'
 
 /**
- * What this tool left in a project, removed, for a person who takes the project off the list and
+ * What this tool left in a project, removed, for a person who removes the project from the list and
  * asks for the tool's files to go too (`ui.lifecycle`'s `projectRemoved`, `module.ts`). The tool
  * removes its own and nothing else: `projects` holds no list of this tool's files.
  *

@@ -126,7 +126,7 @@ function signsIn(uuid: string | false, asked: MintOptions[] = []) {
   }
 }
 
-test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is not kept twice; taken off, it is signed out there and its folder goes", () =>
+test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is not kept twice; removed, it is signed out there and its folder goes", () =>
   inDir(async env => {
     const asked: MintOptions[] = []
     const signedOut: (string | undefined)[] = []

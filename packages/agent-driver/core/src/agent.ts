@@ -980,7 +980,7 @@ export interface SessionLog {
   readonly livePath: string
   /** Write one event to the diary, as the session does with each it sees. */
   record(event: DriverEvent): Promise<void>
-  /** Change fields of the card: one given as `undefined` is taken off. */
+  /** Change fields of the card: one given as `undefined` is removed. */
   patch(fields: { [K in keyof Omit<LogCard, 'id'>]?: LogCard[K] | undefined }): Promise<void>
   /** Name the session: its title on the card, and a line in the diary. */
   title(text: string): Promise<void>

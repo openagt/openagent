@@ -302,7 +302,7 @@ describe('once the agent has ended', () => {
     expect(row()!.getAttribute('aria-label')).toBe('This project #7: its work')
   })
 
-  test('a message sent to the ended agent takes the next step out of the row at once; its end offers it again', async () => {
+  test('a message sent to the ended agent removes the next step from the row at once; its end offers it again', async () => {
     handoff = { ...PUSHED, hasRemote: false, pushed: false }
     const { rerender } = draw()
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()

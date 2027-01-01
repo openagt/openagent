@@ -87,7 +87,7 @@ test('a session started here is seen at once: its project is read again when ask
   watch.end()
 })
 
-test('a project added to the list is watched too, and one taken off it no more', async () => {
+test('a project added to the list is watched too, and one removed from it no more', async () => {
   const { sessions, told, projects, watch, watching } = world({ lookEveryMs: 5, projectsEveryMs: 10 })
   watching()
   await settle()

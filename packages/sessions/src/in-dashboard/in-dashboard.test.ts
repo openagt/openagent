@@ -15,7 +15,7 @@ import type { AppChange } from '@openagt/ui/plugin'
 import { fakeApp } from '@openagt/ui/testing'
 import { inDashboard } from './in-dashboard.js'
 
-// sessions as a module: what it does as the dashboard's service stops, and as a project was taken off the list.
+// sessions as a module: what it does as the dashboard's service stops, and as a project was removed from the list.
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
 
@@ -26,7 +26,7 @@ async function ranOnce(repo: string, id: string): Promise<void> {
   await releaseSessionLock(repo, id, 10)
 }
 
-test('a project taken off the list with its files: the module removes what the function removes, and is refused in words while a session is alive; without its files nothing goes', async () => {
+test('a project removed from the list with its files: the module removes what the function removes, and is refused in words while a session is alive; without its files nothing goes', async () => {
   const repo = await testRepo()
   const removed = inDashboard().lifecycle!.projectRemoved!
   const project = { id: 'repo-1', dir: repo, name: 'repo' }

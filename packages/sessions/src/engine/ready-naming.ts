@@ -162,7 +162,7 @@ export class ReadyNaming {
     return one.ready.waiting && this.now() - one.since < (this.deps.maxWaitMs ?? READY_NAMING_MAX_WAIT_MS)
   }
 
-  /** The waiting session of a setup, taken off the list: only one that is {@link fresh}. */
+  /** The waiting session of a setup, removed from the list: only one that is {@link fresh}. */
   private take(key: string): Waiting | undefined {
     const one = this.waiting.get(key)
     if (!one) return undefined

@@ -54,7 +54,7 @@ test("a session's work with files left uncommitted: the repo's name, what its br
       mkdirSync(dirname(join(copy, file)), { recursive: true })
       writeFileSync(join(copy, file), `${Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n')}\n`)
     }
-    // Lines taken out too, so what the branch holds reads "+N −N", as wide as it gets.
+    // Lines removed too, so what the branch holds reads "+N −N", as wide as it gets.
     const tracked = execFileSync('git', ['ls-files'], { cwd: copy, encoding: 'utf8' }).split('\n').filter(Boolean)
     const emptied = tracked.find(file => !files.includes(file) && readFileSync(join(copy, file), 'utf8').split('\n').length > 4)!
     writeFileSync(join(copy, emptied), '')

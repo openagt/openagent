@@ -6,7 +6,7 @@ import { writeDesignFile } from './write.js'
 // The boards of a design a person changed by hand since the agent last read them, or an undo of an
 // answer did, kept beside the boards. The agent writes a board whole, from its own copy of it: so it is told which boards are
 // no longer as it wrote them (in the next ask, and by `designs put`, which refuses to write over
-// one), and reads them as they are now with `designs get`, which takes them off this list.
+// one), and reads them as they are now with `designs get`, which removes them from this list.
 // The design's own `design.json` is on it once a person renamed, copied or deleted a board
 // (`boards.ts`), or added, renamed, copied, moved or deleted a page (`pages.ts`): the agent's copy
 // of the list of boards is no longer the design's.

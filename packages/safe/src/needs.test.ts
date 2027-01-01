@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { ADDRESS_PLIST, macAddressRemoval, macAddressScript } from './needs.js'
 
-test("a Mac is given the VM's address by a launch daemon of the system's, at each of its starts and now; the uninstall takes both off", () => {
+test("a Mac is given the VM's address by a launch daemon of the system's, at each of its starts and now; the uninstall removes both", () => {
   const script = macAddressScript()
   assert.equal(ADDRESS_PLIST, '/Library/LaunchDaemons/build.openagent.vm-address.plist')
   assert.match(script, /<key>Label<\/key>\s*<string>build\.openagent\.vm-address<\/string>/)

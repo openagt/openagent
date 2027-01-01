@@ -4,7 +4,7 @@ import { GitHubMark } from '@openagt/ui/module'
 import type { UiPromptCard } from '@openagt/sessions/parts'
 import { replyCards } from './prompt-cards.js'
 
-// The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard takes off
+// The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard removes
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
 const PR = 'https://github.com/openagt/openagent/pull/2589'
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'

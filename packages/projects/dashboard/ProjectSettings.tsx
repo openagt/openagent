@@ -433,7 +433,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         {pictureError && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={pictureError} /></p>}
         {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Found its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
-      {/* A repo taken off or added hands the keyboard to the presses here, not to the page's first tab. */}
+      {/* A repo removed or added hands the keyboard to the presses here, not to the page's first tab. */}
       <FocusHome>
       <Section title="Repos" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">Every session of the project gets a copy of each of these repos.</p>

@@ -82,7 +82,7 @@ export function updatePreferences(patch: Partial<Preferences>): Promise<{ ok: bo
 }
 
 /**
- * Pin a session, or take its pin off. Shown at once on this tab's copy of the pins; what is sent is
+ * Pin a session, or remove its pin. Shown at once on this tab's copy of the pins; what is sent is
  * the one pin, never the list, since this tab's copy may lack what another tab pinned since.
  */
 export function pinSession(id: string, pinned: boolean): void {

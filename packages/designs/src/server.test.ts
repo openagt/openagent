@@ -274,7 +274,7 @@ test("a board's picture is drawn at the board's size, a page board's at the widt
   }
 })
 
-test("an answer is undone alone: its change is taken out of the boards, a later one's stays; the undo is taken back; a different try undoes the last one and asks again", async () => {
+test("an answer is undone alone: its change is removed from the boards, a later one's stays; the undo is taken back; a different try undoes the last one and asks again", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-undo-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
@@ -357,7 +357,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     assert.equal((await design(host, { folder }))?.comments?.owed, 1, 'the thread owes an answer again')
     assert.match(said[0]!, /^Ana asked for another try at what they commented on the design "Pay" \(2026-12-10_pay\):\n\n> Make it green\n/)
     assert.match(said[0]!, /Your last try, which they did not keep:\n\n> It is green now\n/)
-    assert.match(said[0]!, /That try is taken out of the boards\. Try a different way this time/)
+    assert.match(said[0]!, /That try is removed from the boards\. Try a different way this time/)
     assert.match(said[0]!, new RegExp(`designs answer 2026-12-10_pay ${first} < answer\\.md`))
     assert.deepEqual(await rethink(host, { folder, id: first }), { ok: false, error: 'The agent has not answered yet.' })
     // The new try answered, and undone: back to before the try.

@@ -140,7 +140,7 @@ declare module '@openagt/ui/module' {
 export interface UiContext {
   /** The Context's files, as repo-relative paths. */
   files: ReadonlySet<string>
-  /** Add the path to the Context, or take it out when it is in. */
+  /** Add the path to the Context, or remove it when it is in. */
   toggle(path: string): void
 }
 
@@ -242,11 +242,11 @@ export interface UiChatPartProps extends UiSessionProps {
   saving: boolean
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
-  /** The pull request the session's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
+  /** The pull request the session's record names, and how it stands as its git host module last read it, with its own lines added and removed, and its checks. */
   pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string }
   /**
    * The pull requests of the project it opened before that one, the oldest first, each as its git
-   * host module last read it: how it stands, its title, its branch, its own lines added and taken out, and its
+   * host module last read it: how it stands, its title, its branch, its own lines added and removed, and its
    * checks. Each has a row of its own, before the project's, with its own next step while it is open.
    */
   earlierPrs?: (PullRequest & { state?: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]

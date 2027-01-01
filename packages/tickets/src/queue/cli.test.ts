@@ -62,7 +62,7 @@ test('an entry of several lines is kept whole, on one: a line of its own would b
   try {
     assert.deepEqual((await run(agents[0]!, ['add', task])).json, { ok: true, entry: 'Fix the login: - the cookie - the redirect' })
     assert.equal(await file(), '- Fix the login: - the cookie - the redirect\n')
-    assert.equal((await run(agents[0]!, ['done', task])).code, 0, 'the same words take it off')
+    assert.equal((await run(agents[0]!, ['done', task])).code, 0, 'the same words remove it')
     assert.deepEqual((await run(agents[0]!, [])).json, [])
   } finally {
     await cleanup()

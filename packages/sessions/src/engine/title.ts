@@ -301,7 +301,7 @@ export async function nameFor(
 /**
  * Where a session finds the name its starter asked for it (`ready-naming.ts`): a file the starter
  * writes once the name is in, `{"title": …}`, or `{}` when it could not get one and the session is to
- * ask itself. Read from the environment the session's process is started in, and taken out of it, so
+ * ask itself. Read from the environment the session's process is started in, and removed from it, so
  * the agent and anything it starts never wait on a file meant for this session.
  */
 export const NAME_FILE_ENV = 'OPENAGENT_NAME_FILE'

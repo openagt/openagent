@@ -55,11 +55,11 @@ const terminal: VmIO = {
     }),
 }
 
-/** `openagent --uninstall` on a Mac: the VM's address taken off, as the administrator in this terminal. Nothing is asked where it was never given. */
+/** `openagent --uninstall` on a Mac: the VM's address removed, as the administrator in this terminal. Nothing is asked where it was never given. */
 export async function removeMacAddress(io: Pick<VmIO, 'out' | 'admin'> = terminal): Promise<void> {
   if (!existsSync(ADDRESS_PLIST)) return
-  io.out("◆ taking off the VM's address")
-  await io.admin({ words: ["take off the VM's address"], script: macAddressRemoval() })
+  io.out("◆ removing the VM's address")
+  await io.admin({ words: ["remove the VM's address"], script: macAddressRemoval() })
 }
 
 /** `openagent vm`, typed with the words after it. */

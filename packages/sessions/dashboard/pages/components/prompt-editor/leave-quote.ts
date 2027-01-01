@@ -2,7 +2,7 @@ import { Extension } from '@tiptap/core'
 
 // The way out of a quote (#2538). Enter sends, so a quote's next line is a Shift+Enter break, and
 // it stays in the quote: Backspace on that empty last line took the caret back up into it, and
-// nothing let the person write under the quote. Backspace there takes the empty line out of the
+// nothing let the person write under the quote. Backspace there removes the empty line from the
 // quote instead, as a paragraph of its own under it. Anywhere else Backspace is the editor's own.
 
 export const LeaveQuote = Extension.create({

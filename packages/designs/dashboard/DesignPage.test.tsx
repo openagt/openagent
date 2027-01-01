@@ -669,7 +669,7 @@ describe("a design's comments", () => {
     expect(host.call).not.toHaveBeenCalledWith('p', 'resolve', expect.objectContaining({ id: 'c4' }))
   })
 
-  test("under the agent's answer: Undo takes the answer out and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
+  test("under the agent's answer: Undo removes the answer and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const kept = { ...ASKED, kept: 'comments/c1/0' }
     // A thread with two asks answered: only its last answer can be tried again.

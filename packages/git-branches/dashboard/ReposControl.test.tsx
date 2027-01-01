@@ -83,7 +83,7 @@ describe("the session's repos", () => {
     expect(repoGroups([], repos, [], 'home')[0]!.items.map(item => item.label)).toEqual(['home-page', 'some-home', 'notes'])
   })
 
-  test('a picked repo past the first ones listed is on top, so it can be taken off without a search', () => {
+  test('a picked repo past the first ones listed is on top, so it can be removed without a search', () => {
     const repos = Array.from({ length: 80 }, (_, n) => row(`/home/me/r${n}`))
     const shown = repoGroups([], repos, [], '')[0]!.items.length
     expect(shown).toBeLessThan(80)
@@ -109,7 +109,7 @@ describe("the session's repos", () => {
     expect(reposLabel('shop', [])).toEqual({ first: 'shop', more: 0 })
   })
 
-  test("the picked ones are on top with a × and their tick, every other row has its +; a press adds one or takes it off without closing the menu", async () => {
+  test("the picked ones are on top with a × and their tick, every other row has its +; a press adds one or removes it without closing the menu", async () => {
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/oss/vike', name: 'vike' }, { path: '/home/me/notes', name: 'notes' }], ...READ })
     const onChange = vi.fn()
     render(<ReposMenu picked={[{ from: '/home/me/notes', name: 'notes' }]} projects={[]} busy={false} onChange={onChange} />)

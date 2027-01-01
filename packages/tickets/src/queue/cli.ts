@@ -19,7 +19,7 @@ export const USAGE = `usage: queue [command]
 ${helpRows([
   ['(no command)', `the queue's open entries, in order of work`],
   ['add <text> [--priority N]', 'put an entry on the queue, in its priority section'],
-  ['done <text>', 'take an entry off the queue'],
+  ['done <text>', 'remove an entry from the queue'],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`

@@ -211,11 +211,11 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
     const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { OPENAGENT_SESSION_ID: 'session-1' })
     assert.equal(answered.code, 0, answered.stderr)
     assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'session-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
-    assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo takes out')
+    assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo removes')
     assert.equal((await run(root, ['comments', FOLDER])).json.comments[0].owed, false)
     assert.equal((await run(root, ['answer', FOLDER, 'c9'], 'x')).json.reason, 'no-comment')
     assert.equal((await run(root, ['answer', FOLDER, 'c1'], '  ')).json.reason, 'no-text')
-    // The thread shows words plain: the marks of markdown are taken out.
+    // The thread shows words plain: the marks of markdown are removed.
     const marked = await run(root, ['answer', FOLDER, 'c1'], 'Made **B** bigger, with `font-size` and __more__ room.')
     assert.equal(marked.json.comment.replies.at(-1).text, 'Made B bigger, with font-size and more room.')
   } finally {

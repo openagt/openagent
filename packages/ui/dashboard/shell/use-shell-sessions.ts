@@ -65,7 +65,7 @@ export function useShellSessions({ projectId, sessionId, scope, go }: Address, {
   // goes to the project's launcher.
   const sessionDeleted = (inProject: string, id: string) => {
     setDeletedSessions(was => new Set([...was, id]))
-    // A pin that could not be taken off is one nothing shows.
+    // A pin that could not be removed is one nothing shows.
     void unpinDeleted(id).catch(() => {}).finally(refreshPreferences)
     if (inProject === projectId && id === sessionId) go({ projectId, sessionId: null })
   }

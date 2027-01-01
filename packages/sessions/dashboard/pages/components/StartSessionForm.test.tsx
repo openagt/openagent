@@ -268,7 +268,7 @@ describe('StartSessionForm (#1774)', () => {
     await screen.findByRole('region', { name: '1 step to start a session' })
     expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Codex is not signed in.')
     unmount()
-    // The card's ✕ took it off: the box says the step.
+    // The card's ✕ removed it: the box says the step.
     prefs.current = { onboardingDismissed: true }
     render(<StartSessionForm {...props} onOverview />)
     await screen.findByRole('region', { name: '2 steps to start a session' })

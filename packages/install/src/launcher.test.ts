@@ -29,7 +29,7 @@ test('the openagent command runs node on the dashboard the login service runs, w
     assert.equal(await readFile(at, 'utf8'), launcherScript({ node, dashboard: '/apps/open agent/bin.js' }))
   }))
 
-test('an openagent there before is replaced, a link never written through; the uninstall takes off the install’s alone', () =>
+test('an openagent there before is replaced, a link never written through; the uninstall removes the install’s alone', () =>
   inFolder(async dir => {
     const bin = join(dir, 'bin')
     await mkdir(bin)
@@ -48,6 +48,6 @@ test('an openagent there before is replaced, a link never written through; the u
     await writeFile(at, '#!/bin/sh\necho mine\n')
     execFileSync('/bin/sh', ['-c', removeLauncherLine(at)])
     assert.equal(await readFile(at, 'utf8'), '#!/bin/sh\necho mine\n')
-    // And none at all is nothing to take off.
+    // And none at all is nothing to remove.
     execFileSync('/bin/sh', ['-c', removeLauncherLine(join(bin, 'none'))])
   }))

@@ -11,7 +11,7 @@ import { quoted, run } from './run.js'
 /**
  * A migration, to delete once the team's computers are clean: what an install before #2842 put on a
  * computer so that it answered `openagent.build` itself (a hosts line, a rule for port 443, and a
- * certificate the browsers trust), taken off by the install run again and by the uninstall.
+ * certificate the browsers trust), removed by the install run again and by the uninstall.
  */
 
 /** The name those installs pointed at the computer. */
@@ -21,11 +21,11 @@ const OLD_LOOPBACK = '127.0.0.42'
 /** The end of their hosts line. */
 const HOSTS_MARK = '# OpenAgent'
 
-/** What one kind of computer still has of it, and how it is taken off. */
+/** What one kind of computer still has of it, and how it is removed. */
 export interface OldForwarding {
-  /** Whether any part only the administrator can take off is on this computer. */
+  /** Whether any part only the administrator can remove is on this computer. */
   inPlace(): Promise<boolean>
-  /** The shell lines that take those parts off, as the administrator, whichever of them are there. */
+  /** The shell lines that remove those parts, as the administrator, whichever of them are there. */
   removeScript: string
   /** The browsers made to stop trusting the certificate in `certFile`. */
   untrust(certFile: string, io: InstallIO, env: NodeJS.ProcessEnv): Promise<void>
@@ -38,7 +38,7 @@ export async function hasHostsLine(file: string): Promise<boolean> {
 }
 
 /**
- * Shell lines that take the line out of the hosts file `file`, and leave the rest as it was. The
+ * Shell lines that remove the line from the hosts file `file`, and leave the rest as it was. The
  * file is written over, not replaced, so it keeps its owner, its permissions and a link that
  * points at it.
  */
@@ -58,7 +58,7 @@ export async function hasOldCertificate(env: NodeJS.ProcessEnv): Promise<boolean
   }
 }
 
-/** The certificate made for {@link OLD_NAME} taken off with its key, and the browsers' trust in it; any other is left. */
+/** The certificate made for {@link OLD_NAME} removed with its key, and the browsers' trust in it; any other is left. */
 export async function removeOldCertificate(forwarding: OldForwarding, io: InstallIO, env: NodeJS.ProcessEnv): Promise<void> {
   if (!(await hasOldCertificate(env))) return
   const dir = secureAddressDir(env)
@@ -99,7 +99,7 @@ const NSS_NICKNAME = `OpenAgent (${OLD_NAME})`
 
 export const linuxForwarding: OldForwarding = {
   inPlace: async () => (await hasHostsLine('/etc/hosts')) || existsSync(PORT_UNIT_FILE) || existsSync(SYSTEM_CERTIFICATE),
-  // Stopped, the service takes its port rule off itself.
+  // Stopped, the service removes its port rule itself.
   removeScript: `${removeHostsLine('/etc/hosts')}
 systemctl disable --now ${PORT_UNIT} 2>/dev/null || true
 rm -f ${PORT_UNIT_FILE}

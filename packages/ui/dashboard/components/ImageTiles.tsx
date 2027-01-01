@@ -26,7 +26,7 @@ export interface Tile {
 
 const TILE = 'relative size-[120px] shrink-0 overflow-hidden rounded-[10px]'
 
-/** The tiles in a row, 8 apart; each with its X to take it out, when `onRemove` is given. */
+/** The tiles in a row, 8 apart; each with its X to remove it, when `onRemove` is given. */
 export function ImageTiles({ tiles, onRemove, className }: { tiles: Tile[]; onRemove?: ((key: string) => void) | undefined; className?: string | undefined }) {
   const [shown, setShown] = useState<Tile | null>(null)
   if (tiles.length === 0) return null

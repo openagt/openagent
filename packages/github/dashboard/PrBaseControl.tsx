@@ -13,7 +13,7 @@ import { server } from './calls.js'
 // to pick from. A session's line says the branch its record keeps; a profile, for any project,
 // draws nothing.
 
-/** The session options with github's pull request base set, or taken out. */
+/** The session options with github's pull request base set, or removed. */
 function withPrBase(options: SessionOptions, branch: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { prBase: _old, ...github } = was ?? {}

@@ -120,7 +120,7 @@ export function addArgs(draft: AutomationDraft): string[] | undefined {
 /**
  * The command that saves an automation again from the draft it was opened into, after
  * `scheduler`: `edit` with its name and every part the draft has, each in place of what its
- * file said. A part the draft does not have goes as an empty flag (`--when=`), which takes it out
+ * file said. A part the draft does not have goes as an empty flag (`--when=`), which removes it
  * of the file: a flag left out would leave that part as it was. Nothing while the draft cannot be
  * saved. Where it is kept is not the command's to change.
  */

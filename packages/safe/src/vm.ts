@@ -326,7 +326,7 @@ export async function unpushedWork(computer: Computer = thisComputer()): Promise
   return unpushedIn(await computer.inVm(UNPUSHED_SCRIPT, 2 * MINUTE))
 }
 
-/** What a set-up cut short left (OpenAgent stopped, or the computer did), taken off where there is no VM to keep: by `openagent --uninstall`. */
+/** What a set-up cut short left (OpenAgent stopped, or the computer did), removed where there is no VM to keep: by `openagent --uninstall`. */
 export async function removeLeftovers(computer: Computer = thisComputer()): Promise<void> {
   const { vm } = readSafety()
   if (vm === 'on' || vm === 'off') throw new Error('This computer has a VM: `openagent vm delete` deletes it.')

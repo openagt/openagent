@@ -127,11 +127,11 @@ describe('an automation opened from its row', () => {
     for (const answer of [null, 'text', {}, { name: 'x', prompt: 'p' }, { name: 'x', file: 'f' }, { prompt: 'p', file: 'f' }, { name: 'x', prompt: 'p', file: 'f', every: 'often' }, { name: 'x', prompt: 'p', file: 'f', every: 15 }]) expect(openedAutomation(answer)).toBeUndefined()
   })
 
-  test('saving it again runs `edit` with its name and every part the form has, a part it does not have as an empty flag that takes it out of the file, never where it is kept; nothing is to save until the form says something else', () => {
+  test('saving it again runs `edit` with its name and every part the form has, a part it does not have as an empty flag that removes it from the file, never where it is kept; nothing is to save until the form says something else', () => {
     const opened = openedAutomation(SHOWN)!.draft
-    // By the shell line alone: the pace is taken out, not left as the file says it.
+    // By the shell line alone: the pace is removed, not left as the file says it.
     expect(editArgs({ ...opened, prompt: '- Answer in one line.', pace: WORK }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=- Answer in one line.', '--every=', `--when=${CHECK}`, '--waits-for=when someone commented'])
-    // The shell line emptied: saved once the condition is emptied too, both taken out.
+    // The shell line emptied: saved once the condition is emptied too, both removed.
     expect(editArgs({ ...opened, when: ' ' }, FILE)).toBeUndefined()
     expect(editArgs({ ...opened, when: ' ', waitsFor: ' ' }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', '--when=', '--waits-for='])
     expect(editArgs({ ...opened, waitsFor: '' }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', `--when=${CHECK}`, '--waits-for='])

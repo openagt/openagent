@@ -28,7 +28,7 @@ export interface Request {
   mergeCommit?: string
   /** GitHub will merge it by itself once its checks pass: auto-merge is on for it. */
   armed?: true
-  /** The lines it adds and takes out, as GitHub counts its diff: its own `+N −N`, apart from the session's other requests. */
+  /** The lines it adds and removes, as GitHub counts its diff: its own `+N −N`, apart from the session's other requests. */
   additions?: number
   deletions?: number
 }

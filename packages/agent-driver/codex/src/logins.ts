@@ -8,7 +8,7 @@ import { personalCodexHome } from './codex-home.js'
 
 // Codex's accounts (`CodingAgent.accounts`, the list `codex`): the person's own login, in their own
 // Codex home, and the ones added beside it, each in a folder of its own where Codex renews it
-// (`codex-accounts.ts`). Taking one off the list takes its folder, its login in it, off this
+// (`codex-accounts.ts`). Removing one from the list takes its folder, its login in it, off this
 // computer. Every login says how full it is now, read from its home.
 
 /** The logins Codex takes from its environment before its own. */

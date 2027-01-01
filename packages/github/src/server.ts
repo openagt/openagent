@@ -78,7 +78,7 @@ function teamPress(change: () => void): Pressed {
 }
 
 /**
- * Take an account off, on this computer: gh forgets it, and its token goes on working wherever
+ * Remove an account, on this computer: gh forgets it, and its token goes on working wherever
  * else it is.
  */
 export const forget = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {

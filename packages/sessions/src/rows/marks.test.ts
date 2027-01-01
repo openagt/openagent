@@ -47,7 +47,7 @@ test("a working session's row has the requests read as its own before its record
   assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
 })
 
-test("each of a session's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its title and its branch: each has a row of its own", () => {
+test("each of a session's requests is marked with its own lines added and removed, as its git host counted its diff, and an earlier one or a copy's with its title and its branch: each has a row of its own", () => {
   const url = (number: number) => `https://example.com/pull/${number}`
   const read = new Map([
     [url(2518), { state: 'merged' as const, title: 'Sessions open faster', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],

@@ -83,7 +83,7 @@ export const Composer = forwardRef<ComposerHandle, {
   controlBox?: ControlBox | undefined
   /** The files of the project that go with the message (its Context), as chips in the box, above its text: a `#` or the Files pane adds one. */
   attached?: readonly string[] | undefined
-  /** Take a file off the message, by its chip's ×. */
+  /** Remove a file from the message, by its chip's ×. */
   onDetach?: ((path: string) => void) | undefined
   /** Inside a session: how full its context is, at the right of the row under the box, after the controls there. */
   sessionContext?: ReactNode
@@ -158,7 +158,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // Something to send: words, or an image or a file alone.
   const hasMessage = prompt.trim() !== '' || attachments.attachments.length > 0
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
-  // An image or a file still being kept holds it too, and one that could not be, until it is taken out.
+  // An image or a file still being kept holds it too, and one that could not be, until it is removed.
   const attachHold = attachmentsHold(attachments.attachments)
   // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`SessionComposer`): a launch waits.
   const held = busy || (down && !inAgent) || attachHold !== undefined

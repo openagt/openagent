@@ -47,7 +47,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
     assert.deepEqual(await removeProject(project!.id, false), { ok: true })
     assert.deepEqual(await listedProjects(), [])
 
-    // A project whose folder was deleted by hand can still be taken off the list.
+    // A project whose folder was deleted by hand can still be removed from the list.
     assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     await rm(folder, { recursive: true, force: true })
     assert.deepEqual(await removeProject(project!.id, false), { ok: true })

@@ -9,7 +9,7 @@ import { readState } from './state.js'
 import { readPicks, savePicks } from './picks.js'
 
 /**
- * What this tool left in a project, removed, for a person who takes the project off the list and
+ * What this tool left in a project, removed, for a person who removes the project from the list and
  * asks for the tools' files to go too (`projectRemoved`, `lifecycle.ts`). The
  * tool removes its own and nothing else: `projects` holds no list of this tool's files.
  *

@@ -48,7 +48,7 @@ const defaultIO: CliIO = {
     }),
 }
 
-/** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
+/** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution removes OpenAgent from the computer. */
 const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with a coding agent.
 
 ${helpRows([
@@ -133,8 +133,8 @@ export interface CliOptions {
   distribution: string
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
-   * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
-   * off its own (`ui.uninstall`). Absent, the command has no `--uninstall`.
+   * removing OpenAgent from this computer (#2394, decision 39), once every module said it may and
+   * removed its own (`ui.uninstall`). Absent, the command has no `--uninstall`.
    */
   uninstall?: (argv: string[]) => Promise<number>
   /**
@@ -297,9 +297,9 @@ function commandsOf(modules: readonly Partial<UiPlugin>[]): CliCommand[] {
 
 /**
  * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`ui.uninstall`),
- * and a module's reason not to stops it before anything is touched. Then each module takes off what
+ * and a module's reason not to stops it before anything is touched. Then each module removes what
  * it put here, while OpenAgent's files, its own among them, are still there; one that fails stops
- * it, so that it can run again. The install takes OpenAgent off last, and the person is asked
+ * it, so that it can run again. The install removes OpenAgent last, and the person is asked
  * whether what it kept of theirs goes too ({@link offerToDelete}). Its help is the install's alone.
  */
 async function uninstall(argv: string[], install: (argv: string[]) => Promise<number>, io: CliIO): Promise<number> {

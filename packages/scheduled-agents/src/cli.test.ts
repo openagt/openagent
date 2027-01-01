@@ -26,7 +26,7 @@ interface Ran {
   err: string
 }
 
-/** An answer that names an automation's version, with the version checked and taken off: it has a test of its own. */
+/** An answer that names an automation's version, with the version checked and removed: it has a test of its own. */
 function unversioned(out: unknown): unknown {
   const { version, ...rest } = out as { version?: unknown }
   assert.equal(typeof version === 'string' && version !== '', true, 'it names a version')
@@ -603,7 +603,7 @@ test('add --private keeps the automation on this computer alone: one file in the
   }
 })
 
-test("an automation kept on this computer that is not listed is refused in its own words; a tick takes back what it was given once its file is gone, so a skill that takes the name starts off", async () => {
+test("an automation kept on this computer that is not listed is refused in its own words; a tick takes back what it was given once its file is gone, so a skill that removes the name starts", async () => {
   const repo = await testRepo()
   try {
     assert.equal((await run(repo, 'add', 'tidy', '--prompt', 'Tidy up.', '--every', '1d', '--private')).code, 0)
@@ -644,7 +644,7 @@ test("an automation kept on this computer that is not listed is refused in its o
   }
 })
 
-test("show answers an automation as it stands; edit saves it again under its name and leaves what this computer holds for it; remove deletes it, takes that back, and takes it off the last tick's record; a skill of the project is refused by all three", async () => {
+test("show answers an automation as it stands; edit saves it again under its name and leaves what this computer holds for it; remove deletes it, takes that back, and removes it from the last tick's record; a skill of the project is refused by all three", async () => {
   const repo = await testRepo()
   try {
     assert.equal((await run(repo, 'add', 'answer-comments', '--prompt', 'Answer each new comment below.', '--every', '15m', '--when=gh api comments --jq .', '--waits-for', 'when someone commented')).code, 0)
@@ -667,7 +667,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
     const edited = await run(repo, 'edit', 'answer-comments', '--prompt=- Answer in one line.', '--every', '1h')
     assert.deepEqual([edited.code, unversioned(edited.out), edited.err], [0, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
     assert.deepEqual(unversioned((await run(repo, 'show', 'answer-comments')).out), { ok: true, name: 'answer-comments', prompt: '- Answer in one line.', every: '1h', when: 'gh api comments --jq .', waitsFor: 'when someone commented', file: '.claude/skills/answer-comments/SKILL.md' })
-    // A schedule flag given empty takes its part out: the check, and what it waited for with it.
+    // A schedule flag given empty removes its part: the check, and what it waited for with it.
     assert.equal((await run(repo, 'edit', 'answer-comments', '--when=')).code, 0)
     assert.deepEqual(unversioned((await run(repo, 'show', 'answer-comments')).out), { ok: true, name: 'answer-comments', prompt: '- Answer in one line.', every: '1h', file: '.claude/skills/answer-comments/SKILL.md' })
     assert.deepEqual(unversioned((await run(repo, 'edit', 'tidy', '--prompt', 'Tidy up, gently.', '--when', 'true', '--every=')).out), { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', startsFrom: 'origin/main', onThisComputer: true })

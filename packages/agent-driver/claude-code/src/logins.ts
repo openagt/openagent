@@ -11,7 +11,7 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 // Claude Code's accounts (`CodingAgent.accounts`, the list `claude`): the person's own login, which
 // Claude Code keeps, and the ones added beside it, each a whole login of Claude Code's own in a
 // folder of its own (`claude auth login`, `claude-accounts.ts`), which Claude Code renews as it
-// uses it, until the login reaches its time limit. Taking one off the list signs it out there and
+// uses it, until the login reaches its time limit. Removing one from the list signs it out there and
 // takes its folder away. One whose login is gone or has ended is said signed out: signed in to
 // again, it keeps its place on the list.
 //
@@ -88,7 +88,7 @@ export interface ClaudeLoginsDeps {
   usage?: () => Promise<DriverAccountUsage>
   /** Claude Code's `/usage` with `env`, its reading kept in `keptIn`: an added account's. */
   usageIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverAccountUsage>
-  /** Claude Code's own logout with `env`: an added account's, as it is taken off the list. */
+  /** Claude Code's own logout with `env`: an added account's, as it is removed from the list. */
   signOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
   /** The clock a kept reading is told old by. */
   now?: () => number

@@ -135,7 +135,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
 
   const working = async ({ id, card, project }: Session): Promise<boolean> =>
     card?.status === 'running' || card?.status === 'paused' || (await lockHolder(project?.dir ?? sessionsHome(), id, isAlive)) !== undefined
-  /** Whether a session was not used for `days` days: by its record, else, with none (its project was taken off OpenAgent), by the files in its folder. */
+  /** Whether a session was not used for `days` days: by its record, else, with none (its project was removed from OpenAgent), by the files in its folder. */
   const unusedFor = async ({ card, folders }: Session, days: number): Promise<boolean> => {
     if (card !== undefined) return now.getTime() - lastTurn(card) > days * DAY_MS
     for (const folder of folders) if (await writtenSince(folder, days)) return false
