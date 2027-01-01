@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'
-import type { ModuleCallResult } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from './test-host.js'
 import { NewTicketPage } from './NewTicketPage.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
@@ -201,10 +201,10 @@ describe('a ticket written by hand', () => {
     expect(await screen.findByRole('tab', { name: 'Ticket' })).toBeTruthy()
   })
 
-  /** A ticket's form open on `Priority: 3`, `# Rate limit`, "Too many calls."; `shows` what its file says from then on. */
-  async function openForm() {
+  /** A ticket's form open on `Priority: 3`, `# Rate limit`, "Too many calls.", or on `content`; `shows` what its file says from then on. */
+  async function openForm(content = 'Priority: 3\n\n# Rate limit\n\nToo many calls.\n') {
     const slug = '2026-07-20_rate-limit.md'
-    const ticket = { file: slug, title: 'Rate limit', summary: '', date: '2026-07-20', planned: false, priority: '3', content: 'Priority: 3\n\n# Rate limit\n\nToo many calls.\n' }
+    const ticket = { file: slug, title: 'Rate limit', summary: '', date: '2026-07-20', planned: false, priority: '3', content }
     const host = fakeHost({ p1: { [`show ${slug}`]: { ticket } } })
     host.act.mockImplementation(async () => ({ ok: true, output: { ok: true } }))
     renderWithHost(<TicketDetailPage projectId="p1" slug={slug} />, host)
@@ -237,6 +237,31 @@ describe('a ticket written by hand', () => {
     shows({ content: 'Priority: 3\nTopics: [api]\nPR: [#7](https://example.com/pull/7)\n\n# Rate limit\n\nToo many calls: 40 a second.\n' })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], 'tickets', 'Priority: 8\nTopics: [api]\nPR: [#7](https://example.com/pull/7)\n\n# Rate limit\n\nToo many calls: 40 a second.\n'))
+  })
+
+  test('an edit half written is there again after the page was left or loaded anew, with what an agent wrote in the ticket meanwhile, until it is saved or put away with Cancel', async () => {
+    const leave = () => {
+      cleanup()
+      forgetRemembered()
+    }
+    const text = () => (screen.getByLabelText('Text') as HTMLTextAreaElement).value
+    await openForm()
+    type('Text', 'Ten lines typed so far.')
+    leave()
+    const { host, slug } = await openForm('Priority: 8\n\n# Rate limit\n\nToo many calls.\n')
+    expect(text()).toBe('Ten lines typed so far.')
+    expect((screen.getByLabelText('Priority') as HTMLInputElement).value).toBe('8')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], 'tickets', 'Priority: 8\n\n# Rate limit\n\nTen lines typed so far.\n'))
+    await screen.findByRole('tab', { name: 'Ticket' })
+    leave()
+    await openForm()
+    expect(text()).toBe('Too many calls.')
+    type('Text', 'Another try.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await openMenu(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByText('Edit ticket'))
+    expect(text()).toBe('Too many calls.')
   })
 
   test('a ticket closed while its form is open is not opened again by a save: the form says so, and keeps what is typed', async () => {

@@ -299,8 +299,8 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
         icon: CircleArrowUp,
         tone: 'text-info',
         title: <>Update to {target(state.to)}</>,
-        line: runs,
-        press: 'update',
+        line: state.diverged ? `This checkout has commits of its own, so OpenAgent does not update it: merge ${branch} into it and build it, then restart OpenAgent` : runs,
+        press: state.diverged ? 'check' : 'update',
         checked: state.at,
       }
     case 'building':
@@ -329,8 +329,7 @@ const JUST_NOW_MS = 10_000
 
 /** When OpenAgent next updates by itself, on the card: how long until then, the moment itself in its tooltip. None before the first look, while an update goes, nor once one is ready for the next start. */
 function NextAutomatic({ update: { state, next }, now }: { update: OpenAgentUpdate; now: number }) {
-  if (!next || going(state) || state.step === 'idle' || state.step === 'built') return null
-  if (state.step === 'available' && state.diverged) return 'Not updated automatically: this checkout has commits of its own'
+  if (!next || going(state) || state.step === 'idle' || state.step === 'built' || (state.step === 'available' && state.diverged)) return null
   const ms = Date.parse(next.at) - now
   const time = (
     <time dateTime={next.at} title={formatDateTime(next.at)}>

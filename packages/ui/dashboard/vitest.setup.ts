@@ -22,6 +22,10 @@ beforeEach(() => {
   localStorage.clear()
 })
 
+// A test's page has no OpenAgent to be told of changes by (lib/runs-changed.ts): jsdom's own `WebSocket`
+// would look for one on port 3000 of this computer. A test of what is told brings its own.
+globalThis.WebSocket = undefined as never
+
 // jsdom has no `matchMedia`: a test sees the page as a reader who asked for less motion does, with nothing moving over frames.
 const media = (query: string, matches: boolean) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList
 const matchMedia = window.matchMedia?.bind(window)

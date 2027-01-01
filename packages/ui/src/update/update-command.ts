@@ -64,6 +64,9 @@ function said(state: UpdateStep, followed: Followed, opts: Pick<UpdateCommandOpt
     case 'built':
       opts.out(`◆ ${ready} ${short(state.to)}. ${running ? 'Restart the dashboard to use it.' : 'OpenAgent uses it the next time it starts.'}`)
       return 0
+    case 'available':
+      opts.err(`✗ ${short(state.to)} is out, but this checkout has commits of its own, so OpenAgent does not update it. Merge the new version into it and build it, then restart OpenAgent.`)
+      return 1
     case 'failed':
       opts.err(`✗ ${state.error}${state.log ? `\n${state.log}` : ''}${state.logFile ? `\n  The whole log: ${state.logFile}` : ''}\n  OpenAgent stays on its current version.`)
       return 1
