@@ -20,10 +20,16 @@ export const GIT_READ_TIMEOUT_MS = 10_000
 export const GIT_WRITE_TIMEOUT_MS = 30_000
 
 /**
- * The network, or a whole checkout. `git worktree add` writes every tracked file and `git push`
- * uploads a packfile; on a large repo both routinely pass 10s, which is what #997 is about.
+ * The network, or a whole checkout. `git worktree add` writes every tracked file and `git fetch`
+ * downloads a packfile; on a large repo both routinely pass 10s, which is what #997 is about.
  */
 export const GIT_SLOW_TIMEOUT_MS = 120_000
+
+/**
+ * A push: the network, and first the hook the repository runs before one (`pre-push`, which often
+ * runs its tests). Stopped in it, work that was ready never left the computer, at each try again.
+ */
+export const GIT_PUSH_TIMEOUT_MS = 10 * 60_000
 
 /** Subcommands that only read. Everything unlisted is treated as a mutation. */
 const GIT_READ_OPS = new Set([
@@ -47,7 +53,7 @@ const GIT_READ_OPS = new Set([
  * Subcommands bounded by the network rather than by this machine; and `merge`, by the hook the repository runs after one
  * (`post-merge`, which often installs its packages): stopped in it, a merge that was done read as one that failed.
  */
-const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'push', 'ls-remote'])
+const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'ls-remote'])
 
 /** `git branch` flags that only list or query; any other `branch` invocation writes a ref. */
 const GIT_BRANCH_READ_FLAGS = new Set(['--list', '-l', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-r', '--remotes', '-a', '--all', '-v', '-vv', '--verbose'])
@@ -84,6 +90,7 @@ function gitCommand(args: string[]): string[] {
 export function gitTimeoutMs(args: string[]): number {
   const words = gitWords(args)
   const op = words[0] ?? ''
+  if (op === 'push') return GIT_PUSH_TIMEOUT_MS
   if (GIT_SLOW_OPS.has(op)) return GIT_SLOW_TIMEOUT_MS
   if (op === 'worktree') {
     // `add` writes a checkout and `remove` deletes one, its installed packages too: stopped part way, it leaves a folder git no longer knows. `list` is a read.

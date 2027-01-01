@@ -5,15 +5,15 @@ import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, nodeGitRunner, GitTimeoutError, isGitTimeout } from './run.js'
+import { GIT_PUSH_TIMEOUT_MS, GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, nodeGitRunner, GitTimeoutError, isGitTimeout } from './run.js'
 
 /**
  * Git invocations a caller may run through the runner — the package's own and a caller's (#997) —
  * against the budget each should get. The point of the split is that these are not all the same number.
  */
 const BUDGETS: { args: string[]; ms: number }[] = [
-  // The network and a whole checkout: the two the flat 10s budget was killing.
-  { args: ['push', 'origin', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
+  // The network and a whole checkout: the two the flat 10s budget was killing. A push runs the repository's tests first, where its hook does.
+  { args: ['push', 'origin', 'agent-1'], ms: GIT_PUSH_TIMEOUT_MS },
   { args: ['worktree', 'add', '-b', 'agent-1', '/wt', 'main'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['worktree', 'add', '/wt', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['clone', 'https://example.com/repo.git', '/dest'], ms: GIT_SLOW_TIMEOUT_MS },
@@ -120,6 +120,7 @@ test('the git budgets stay split rather than collapsing to one number (#997)', (
   assert.equal(GIT_READ_TIMEOUT_MS, 10_000)
   assert.equal(GIT_WRITE_TIMEOUT_MS, 30_000)
   assert.equal(GIT_SLOW_TIMEOUT_MS, 120_000)
+  assert.equal(GIT_PUSH_TIMEOUT_MS, 600_000)
 })
 
 test('gitTimeoutMs: a slow op gets far longer than a read (#997)', () => {
@@ -140,18 +141,18 @@ test('gitTimeoutMs: an unknown subcommand is treated as a mutation, not as slow 
 
 test('gitTimeoutMs: leading flags do not hide the subcommand (#997)', () => {
   assert.equal(gitTimeoutMs(['--no-pager', 'status', '--porcelain']), GIT_READ_TIMEOUT_MS)
-  assert.equal(gitTimeoutMs(['--no-pager', 'push', 'origin', 'b']), GIT_SLOW_TIMEOUT_MS)
+  assert.equal(gitTimeoutMs(['--no-pager', 'push', 'origin', 'b']), GIT_PUSH_TIMEOUT_MS)
 })
 
 test('gitTimeoutMs: the value of a global option is not mistaken for the subcommand', () => {
-  assert.equal(gitTimeoutMs(['-C', '/repo', 'push', 'origin', 'b']), GIT_SLOW_TIMEOUT_MS)
+  assert.equal(gitTimeoutMs(['-C', '/repo', 'push', 'origin', 'b']), GIT_PUSH_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['-C', '/repo', 'status', '--porcelain']), GIT_READ_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['-C', '/repo', 'commit', '-m', 'msg']), GIT_WRITE_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['-c', 'user.name=x', 'fetch', 'origin']), GIT_SLOW_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['--git-dir', '/repo/.git', 'clone', 'url', '/dest']), GIT_SLOW_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['--work-tree', '/repo', 'pull']), GIT_SLOW_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['--namespace', 'ns', 'log']), GIT_READ_TIMEOUT_MS)
-  assert.equal(gitTimeoutMs(['--exec-path', '/libexec', 'push']), GIT_SLOW_TIMEOUT_MS)
+  assert.equal(gitTimeoutMs(['--exec-path', '/libexec', 'push']), GIT_PUSH_TIMEOUT_MS)
 })
 
 test('gitTimeoutMs: a global option before `worktree` does not hide `add`', () => {
@@ -160,7 +161,7 @@ test('gitTimeoutMs: a global option before `worktree` does not hide `add`', () =
 })
 
 test('gitTimeoutMs: an inline `--opt=value` global option carries its own value', () => {
-  assert.equal(gitTimeoutMs(['--git-dir=/repo/.git', 'push', 'origin', 'b']), GIT_SLOW_TIMEOUT_MS)
+  assert.equal(gitTimeoutMs(['--git-dir=/repo/.git', 'push', 'origin', 'b']), GIT_PUSH_TIMEOUT_MS)
   assert.equal(gitTimeoutMs(['--git-dir=/repo/.git', 'status']), GIT_READ_TIMEOUT_MS)
 })
 
