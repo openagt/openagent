@@ -532,7 +532,6 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
     .filter(group => group.items.length > 0)
   const pasted = typedRepository(typed)?.address
   if (pasted !== undefined && !taken.has(pasted) && !groups.some(group => group.items.some(row => row.address === pasted))) groups.push({ value: 'typed', items: [{ value: `typed:${pasted}`, address: pasted, label: `Add ${pasted}`, detail: 'Cloned to this computer when a session needs it', typed: true }] })
-  const loading = where.find(one => one.loading)
 
   return (
     <Combobox.Root<Row>
@@ -566,7 +565,15 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
             </div>
             <ScrollArea viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
               <div className={MENU_BODY_CLASS}>
-                <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{loading ? '' : 'No repo by that name. Paste its address to add it.'}</Combobox.Empty>
+                <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">
+                  {query
+                    ? where.some(one => one.loading)
+                      ? ''
+                      : 'No repo by that name. Paste its address to add it.'
+                    : where.some(one => one.loading || one.unreached || one.hint)
+                      ? ''
+                      : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
+                </Combobox.Empty>
                 <Combobox.List>
                   {(group: Group) => (
                     <Combobox.Group key={group.value} items={group.items}>
@@ -587,10 +594,16 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
                     </Combobox.Group>
                   )}
                 </Combobox.List>
-                {loading && (
-                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
-                    {loading.loadingWords}
-                  </p>
+                {where.map(one =>
+                  one.loading ? (
+                    <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+                      {one.loadingWords}
+                    </p>
+                  ) : one.unreached || one.hint ? (
+                    <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
+                      {one.unreached ?? one.hint}
+                    </p>
+                  ) : null,
                 )}
               </div>
             </ScrollArea>

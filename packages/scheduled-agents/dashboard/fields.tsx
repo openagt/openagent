@@ -170,7 +170,7 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
         </p>
       )}
       <Label htmlFor="automation-when" className="pt-2">
-        Shell command that prints what is new <span className={hint}>without it, the condition is ignored</span>
+        Shell command that prints what is new <span className={hint}>needed for the condition</span>
       </Label>
       <Textarea
         id="automation-when"
@@ -233,7 +233,7 @@ export function SaidShown({ description, when, where }: { description?: string |
  * shell line: how long the row leaves between two starts. A row that follows something else has that as its first choice (`asSaid`,
  * its label with what it says: "As the skill says", "6 hours"); then a number and a unit, with a
  * time of day beside days, weeks or months; then "No limit" (`noWait`), where the shell line alone
- * can say when. Beside a shell line a time of day is "not before": the row starts once the line
+ * can say when. Beside a shell line a time of day is "not before", on every day: the row starts once the line
  * finds work, which may be later that day. Picking the number from another choice starts from
  * `start`. With one choice only there is nothing to pick, and no dot is drawn.
  */

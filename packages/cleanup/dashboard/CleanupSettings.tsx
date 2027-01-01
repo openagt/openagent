@@ -37,13 +37,12 @@ export function CleanupSettings() {
 
 function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => Promise<unknown>; onStarted: () => void }) {
   const host = useModuleHost()
+  /** Why the last "Clean up" did not begin. */
   const [error, setError] = useState<string>()
   // What was just changed, until a read made after it brings it back.
   const [pressed, setPressed] = useState<Partial<Periods>>({})
   const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
-    setError(undefined)
     const done = await press().catch((err: unknown): Pressed => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
-    if (!done.ok) setError(done.error)
     await reload().catch(() => {})
     return done
   }
@@ -71,7 +70,8 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
             disabled={locked || !(periods.rebuildable || periods.whole || periods.entire)}
             onClick={() => {
               onStarted()
-              void act(() => server(host).start({}))
+              setError(undefined)
+              void act(() => server(host).start({})).then(done => !done.ok && setError(done.error))
             }}
           >
             Clean up
@@ -139,15 +139,22 @@ function AutomaticCleanup({ periods, locked, save }: { periods: Periods; locked:
   )
 }
 
-/** One kind of what is deleted: its box, what it deletes, and after how long, greyed while it is not ticked. */
+/** One kind of what is deleted: its box, what it deletes, and after how long, greyed while it is not ticked; under them, why a change of it was not saved. */
 function Kind({ label, description, on, period, locked, onTick, onPeriod }: { label: string; description: ReactNode; on: boolean; period: PeriodOf; locked: boolean; onTick: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
   const id = useId()
   const { saved, confirm } = useSaved()
+  const [error, setError] = useState<string>()
+  const said = async (save: Promise<Pressed>): Promise<Pressed> => {
+    setError(undefined)
+    const done = await save
+    if (!done.ok) setError(done.error)
+    return done
+  }
   return (
     <div>
       {/* The box is named by its label alone, and described by what it deletes. */}
       <label className="flex items-start gap-2 has-[[data-disabled]]:opacity-50">
-        <Checkbox checked={on} disabled={locked} onCheckedChange={next => void confirm(onTick(next === true))} aria-label={label} aria-describedby={id} className="mt-0.5" />
+        <Checkbox checked={on} disabled={locked} onCheckedChange={next => void confirm(said(onTick(next === true)))} aria-label={label} aria-describedby={id} className="mt-0.5" />
         <span className="min-w-0 max-w-md">
           <span className="flex items-center gap-2 text-sm font-medium">
             {label}
@@ -159,8 +166,13 @@ function Kind({ label, description, on, period, locked, onTick, onPeriod }: { la
         </span>
       </label>
       <div className="mt-1 pl-6 text-xs leading-5 text-muted-foreground">
-        <Period of={label} {...period} disabled={locked || !on} save={onPeriod} />
+        <Period of={label} {...period} disabled={locked || !on} save={next => said(onPeriod(next))} />
       </div>
+      {error !== undefined && (
+        <p role="alert" className="mt-1 pl-6 text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   )
 }

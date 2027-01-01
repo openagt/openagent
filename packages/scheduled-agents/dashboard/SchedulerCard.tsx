@@ -88,8 +88,6 @@ export function SchedulerCard({ projects }: UiCardProps) {
                     )}
                   </div>
                   {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground"><Linked text={row.error} /></p>}
-                  {/* Why the last look decided nothing; a scheduler that is stopped says that itself, above. */}
-                  {row.lastTick?.note && stopped === undefined && <p className="mt-1 text-xs text-muted-foreground">Last check: <Linked text={row.lastTick.note} /></p>}
                   {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">No automation starts. {toPage('How to start the scheduler')}</p>}
                   {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No automations yet. {toPage('New automation')}</p>}
                   {on.length > 0 && (

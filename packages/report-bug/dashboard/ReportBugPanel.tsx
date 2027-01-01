@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AppWindow, Bug, Camera, Check, ChevronDown, CircleDot, ExternalLink, Image as ImageIcon, Monitor, Play, Send, SquareDashed, Video, X, type LucideIcon } from 'lucide-react'
 import { Linked, ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
 import { reporterLine, TEXT_MAX, TITLE_MAX } from '../src/body.js'
-import { GH_UPDATE_URL, REPOSITORY } from '../src/repository.js'
+import { GH_UPDATE_URL, REPOSITORY, type CannotAttach } from '../src/repository.js'
 import type { Account } from '../src/server.js'
 import { OWN } from './capture.js'
 import type { Attachment, Draft } from './draft.js'
@@ -26,6 +26,12 @@ const CAPTURES: { kind: CaptureKind; label: string; about: string; icon: LucideI
   { kind: 'screen', label: 'Screen', about: 'A window or your whole screen', icon: Monitor, shared: true },
   { kind: 'record', label: 'Record', about: 'A video, up to 2 minutes', icon: CircleDot, shared: true },
 ]
+
+/** What to do about a post refused for its files, where the line beside Capture already says why. */
+const WAY_OUT: Record<CannotAttach, string> = {
+  'gh-too-old': 'Update gh, then post again.',
+  'no-write-access': 'Remove the pictures and videos to post the text alone.',
+}
 
 /** How far the panel stands from the rail, and from the window's foot. */
 const GAP = 8
@@ -217,7 +223,7 @@ export function ReportBugPanel({
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
                 {!failure.unsure && 'Posting failed. '}
-                <Linked text={failure.error} />
+                <Linked text={failure.cannot !== undefined && failure.cannot === cannot ? WAY_OUT[failure.cannot] : failure.error} />
                 {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}

@@ -201,7 +201,7 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
   const last = pace || command.when !== undefined ? await deps.lastStart(command.name) : undefined
   if (pace) {
     // The pace before the check: the records are on disk already, the check spawns a shell.
-    const from = dueFrom(pace, last === undefined ? undefined : new Date(last), now)
+    const from = dueFrom(pace, last === undefined ? undefined : new Date(last), now, command.when !== undefined)
     if (now.getTime() < from.getTime()) return { outcome: pace.at ? `not due (next start from ${localStamp(from)}, every ${paceText(pace)})` : `not due (last start ${age(now.getTime() - Date.parse(last!))} ago, every ${paceText(pace)})` }
   }
   // What the check printed, handed to the run it starts: a command its pace alone starts has none.
