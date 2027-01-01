@@ -43,7 +43,8 @@ export function AccountRing({ account }: { account: AccountRow | undefined }) {
  * agent refused, picked: its agent is asked again, now, whether it still is, as that can end before
  * its time (a bigger plan, a bill paid). After them, in the launcher, a press that adds an account in
  * Settings › Accounts. In a started session, the account it is on is lit, and another picked goes
- * with its next message.
+ * with its next message. Where this computer has none of the accounts the agent profile ticks, the
+ * row names them instead.
  */
 export function AgentAccountsRow({
   view,
@@ -55,7 +56,7 @@ export function AgentAccountsRow({
   add,
   onRecheck,
 }: {
-  view: AccountsView
+  view: AccountsView & { missing?: readonly string[] }
   /** The account lit, by its name: a started session's, whatever a limit says of it. Unsaid, the one a session starts on. */
   value?: string | undefined
   /** None is picked: `Automatic` is lit. Unsaid where it is not offered, in a started session, which is on an account. */
@@ -79,6 +80,12 @@ export function AgentAccountsRow({
     onPick(id)
     if (view.accounts.find(account => account.id === id)?.limitedUntil !== undefined) void onRecheck().catch(() => {})
   }
+  if (view.missing !== undefined)
+    return (
+      <SetupRow icon={<UserRound aria-hidden />} label="Account">
+        <span className="min-w-0 text-sm text-warning">Not on this computer: {view.missing.join(', ')}</span>
+      </SetupRow>
+    )
   return (
     <SetupRow icon={<UserRound aria-hidden />} label="Account" {...(note !== undefined ? { note } : {})}>
       {/* The press stays beside the accounts: where the row is narrow, the accounts wrap among themselves, as the Model row's do. */}

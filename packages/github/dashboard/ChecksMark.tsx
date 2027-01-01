@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleAlert, CircleCheck, CircleDashed, CircleX, ExternalLink, LoaderCircle, MinusCircle } from 'lucide-react'
 import type { PullRequestCheck, PullRequestCheckState } from '@openagt/sessions'
-import { Linked, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn, formatDuration, useModuleHost, usePolled } from '@openagt/ui/module'
+import { CodeWords, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn, formatDuration, useModuleHost, usePolled } from '@openagt/ui/module'
 import type { UiPrChecksProps } from '@openagt/sessions/parts'
 import { server } from './calls.js'
 
@@ -206,7 +206,7 @@ function FixPart({ projectId, agentId, working, url }: { projectId: string; agen
       )}
       {error && (
         <p role="alert" className="text-xs text-danger">
-          <Linked text={error} />
+          <CodeWords text={error} />
         </p>
       )}
     </div>

@@ -12,7 +12,7 @@ import * as boardsOf from './boards.js'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
-import { boardsOn, DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, isPageId, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
+import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, isPageId, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { EXPORTS, exportDesign, type ExportAs } from './export.js'
 import * as pagesOf from './pages.js'
@@ -88,8 +88,9 @@ const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
 /**
  * A design as one file to keep, in base64, for the page to download: a PNG of every board as on the
  * canvas, a PDF with a page per board, or a zip of its HTML files (`exportDesign`). The boards are
- * in the views the page shows them in (`states`, by file); of a design of several pages, the boards
- * of the one the page shows (`page`). Chrome of this computer draws the first two.
+ * in the views the page shows them in (`states`, by file); of a design of several pages, a PNG has
+ * the boards of the one the page shows (`page`), the others every page's. Chrome of this computer
+ * draws the first two.
  */
 export const exported = read(async (host, input: { folder: string; as: ExportAs; states?: Record<string, string>; page?: string }): Promise<{ ok: true; name: string; type: string; data: string } | { ok: false; error: string }> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !EXPORTS.includes(input.as)) return { ok: false, error: 'No such design.' }
@@ -97,8 +98,7 @@ export const exported = read(async (host, input: { folder: string; as: ExportAs;
   const design = await designIn(data, input.folder).catch(() => undefined)
   if (!design) return { ok: false, error: 'No such design.' }
   try {
-    const shown = isPageId(input.page) ? { ...design, boards: boardsOn(design, input.page) } : design
-    const made = await exportDesign(data, input.folder, shown, input.as, typeof input.states === 'object' && input.states !== null ? input.states : {})
+    const made = await exportDesign(data, input.folder, design, input.as, { states: typeof input.states === 'object' && input.states !== null ? input.states : {}, page: isPageId(input.page) ? input.page : undefined })
     return { ok: true, name: made.name, type: made.type, data: made.bytes.toString('base64') }
   } catch (err) {
     return { ok: false, error: `Could not make the file: ${errorMessage(err)}` }

@@ -1,4 +1,4 @@
-import { SettingsRowShapes, SettingsSection, Slot, ToggleRow, useAction, usePolled, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, SettingsRowShapes, SettingsSection, Slot, ToggleRow, useAction, usePolled, useModuleHost } from '@openagt/ui/module'
 import { server } from './reads.js'
 
 // Settings › Coding agent: whether each session is named by a small model as it starts. Which coding
@@ -28,7 +28,7 @@ export function AgentSettings() {
       </Slot>
       {saving.error && (
         <p role="alert" className="text-xs text-danger">
-          {saving.error}
+          <CodeWords text={saving.error} />
         </p>
       )}
     </SettingsSection>

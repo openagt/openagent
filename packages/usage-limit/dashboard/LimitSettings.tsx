@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ACCOUNTS_SETTINGS, SavedMark, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
+import { CodeWords, ACCOUNTS_SETTINGS, SavedMark, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
 import { useCodingAgentAccounts } from '@openagt/sessions/parts'
 import { MAX_DAYS, daysOf, paceName, pointsOf } from '../src/line.js'
 import { AccountStandings } from './AccountStandings.js'
@@ -74,7 +74,7 @@ export function LimitSettings() {
       )}
       {error !== undefined && (
         <p role="alert" className="text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
       {days !== undefined && (

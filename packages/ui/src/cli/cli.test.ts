@@ -89,18 +89,20 @@ test("a module's words run with what is typed after them and the help names them
   const dir = await mkdtemp(join(tmpdir(), 'openagent-cli-'))
   const distribution = join(dir, 'distribution.mjs')
   const installed: string[][] = []
-  const acme: { handed: string[][]; refuse?: string; fail?: string; installed: string[][]; removed: number[] } = { handed: [], installed, removed: [] }
+  const acme: { kept: string; handed: string[][]; refuse?: string; fail?: string; installed: string[][]; removed: number[] } = { kept: dir, handed: [], installed, removed: [] }
   Object.assign(globalThis, { acme })
   await writeFile(
     distribution,
     `export default [{ module: { name: 'acme', ui: {
   commands: [{ name: 'vm', about: 'The VM of acme.', run: async argv => (globalThis.acme.handed.push(argv), 5) }],
-  uninstall: { check: async () => globalThis.acme.refuse, remove: async () => { if (globalThis.acme.fail) throw new Error(globalThis.acme.fail); globalThis.acme.removed.push(globalThis.acme.installed.length) } },
+  uninstall: { keeps: () => [{ path: globalThis.acme.kept, holds: 'plans of acme' }], check: async () => globalThis.acme.refuse, remove: async () => { if (globalThis.acme.fail) throw new Error(globalThis.acme.fail); globalThis.acme.removed.push(globalThis.acme.installed.length) } },
 } } }]
 `,
   )
   try {
-    const { io, out, err } = capture()
+    const { io: lines, out, err } = capture()
+    const asked: string[] = []
+    const io: CliIO = { ...lines, ask: async question => (asked.push(question), undefined) }
     const uninstall = async (argv: string[]): Promise<number> => (installed.push(argv), 0)
     assert.equal(await runCli(['vm', 'resize', '--memory', '8'], { distribution, io }), 5)
     assert.deepEqual(acme.handed, [['resize', '--memory', '8']])
@@ -120,7 +122,12 @@ test("a module's words run with what is typed after them and the help names them
     assert.deepEqual(installed, [['--help']], 'OpenAgent stays, so that it can run again')
     assert.match(err.join('\n'), /acme could not remove what it put on this computer: sudo did not take the password\n.*run `openagent --uninstall` again/)
     delete acme.fail
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall: async () => 3 }), 3)
+    assert.deepEqual(asked, [], 'while OpenAgent is installed, nobody is asked to delete what it kept')
+    acme.removed.length = 0
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
+    assert.match(out.join('\n'), /plans of acme/, 'what the module keeps is named, once OpenAgent is off')
+    assert.equal(asked.length, 1)
     assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')
   } finally {
     process.env[DISTRIBUTION_ENV] = DISTRIBUTION

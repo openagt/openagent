@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs'
+import { createInterface } from 'node:readline'
 import { runOpenAgent, DEFAULT_OPENAGENT_PORT, type RunOpenAgentOptions } from '../openagent.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
 import { handDownDistribution } from './distribution.js'
 import { openInBrowser } from './browser.js'
+import { keptData, offerToDelete } from './kept-data.js'
 import { NEW_SEGMENT } from '../project-address.js'
 import { openagentPackage, openagentVersion } from '../version.js'
 import { loadHandedDown, type ModuleDefinition } from '@openagt/plugins'
@@ -22,11 +24,28 @@ export type { UpdateChange, UpdateFrom, UpdateSource } from '../update/source.js
 export interface CliIO {
   out: (line: string) => void
   err: (line: string) => void
+  /** Ask the person in this terminal, and answer what they typed; nothing when they closed it, or where nobody can answer. Absent, nobody can. */
+  ask?: (question: string) => Promise<string | undefined>
 }
 
 const defaultIO: CliIO = {
   out: line => process.stdout.write(line + '\n'),
   err: line => process.stderr.write(line + '\n'),
+  ask: question =>
+    new Promise(resolve => {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) return resolve(undefined)
+      const terminal = createInterface({ input: process.stdin, output: process.stdout })
+      let answer: string | undefined
+      terminal.question(question, said => {
+        answer = said
+        terminal.close()
+      })
+      // Ctrl+C and Ctrl+D close it unanswered, with the cursor still behind the question.
+      terminal.once('close', () => {
+        if (answer === undefined) process.stdout.write('\n')
+        resolve(answer)
+      })
+    }),
 }
 
 /** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
@@ -41,7 +60,7 @@ ${helpRows([
   ['--update', "Update OpenAgent to the latest npm release or, when it runs from a git checkout, to the newest commit of GitHub's main (or of the branch it follows). A dashboard running on --port restarts with the update; its sessions keep working."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
-  ...(uninstall ? [['--uninstall', 'Uninstall OpenAgent from this computer. Your projects and session logs stay.'] as [string, string]] : []),
+  ...(uninstall ? [['--uninstall', 'Uninstall OpenAgent from this computer. Your projects stay. It asks whether to delete your session logs, settings and accounts too.'] as [string, string]] : []),
 ])}
 
 ${helpText('The dashboard listens on this computer only.')}
@@ -280,7 +299,8 @@ function commandsOf(modules: readonly Partial<UiPlugin>[]): CliCommand[] {
  * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`ui.uninstall`),
  * and a module's reason not to stops it before anything is touched. Then each module takes off what
  * it put here, while OpenAgent's files, its own among them, are still there; one that fails stops
- * it, so that it can run again. The install takes OpenAgent off last. Its help is the install's alone.
+ * it, so that it can run again. The install takes OpenAgent off last, and the person is asked
+ * whether what it kept of theirs goes too ({@link offerToDelete}). Its help is the install's alone.
  */
 async function uninstall(argv: string[], install: (argv: string[]) => Promise<number>, io: CliIO): Promise<number> {
   if (argv.some(arg => arg === '--help' || arg === '-h')) return install(argv)
@@ -307,5 +327,6 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
     io.err('OpenAgent is still installed: run `openagent --uninstall` again.')
     return 1
   }
-  return install(argv)
+  const code = await install(argv)
+  return code === 0 ? offerToDelete(keptData(all), io) : code
 }

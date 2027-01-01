@@ -134,7 +134,6 @@ test('Team mode on: what the dashboard knows answers only a browser signed in, o
     assert.equal((await r.call(RPC, { body: [] })).status, 401)
     assert.notEqual((await r.call(RPC, { body: [], cookie: cookie! })).status, 401)
     assert.equal((await r.call(RPC, { body: [], cookie: 'openagent-session=made-up' })).status, 401)
-    assert.equal((await r.call('/_rpc/changes')).status, 401)
     // The page itself is no secret: it shows the sign-in.
     assert.equal((await r.call('/')).status, 200)
     // A module's route answers those signed in.

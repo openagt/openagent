@@ -625,7 +625,7 @@ function ProfileAccounts({ label, list, picked, busy, onChange }: { label: strin
 /**
  * A coding agent's accounts to pick from, a line of the profile's form whose list ticks them:
  * "Every account, also new ones", ticked while none is picked, is every one of this computer's,
- * also one added later; one or more ticked, those alone, where the computer has them. This
+ * also one added later; one or more ticked, those alone. This
  * computer's own login, signed out, is offered only while it is picked, and says so.
  */
 export function AccountPicks({ label, accounts: all, picked, busy, onTick, onAll }: { label: string; accounts: readonly AccountRow[]; picked: Set<string>; busy: boolean; onTick: (id: string, on: boolean) => void; onAll: () => void }) {
@@ -636,7 +636,7 @@ export function AccountPicks({ label, accounts: all, picked, busy, onTick, onAll
   return (
     <SetupLine icon={<Users aria-hidden />} label={`${label} accounts`} value={value} disabled={busy} className="w-72">
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="font-normal">{picked.size === 0 ? `Sessions can use every ${label} account on this computer, and switch to another at a usage limit.` : 'Sessions use only the ticked accounts. On a computer that has none of them, they use every account.'}</DropdownMenuLabel>
+        <DropdownMenuLabel className="font-normal">{picked.size === 0 ? `Sessions can use every ${label} account on this computer, and switch to another at a usage limit.` : 'Sessions use only the ticked accounts. On a computer that has none of them, they do not start.'}</DropdownMenuLabel>
         {/* Left by ticking an account, as a radio is left by picking another. */}
         <DropdownMenuCheckboxItem checked={picked.size === 0} onCheckedChange={checked => checked && onAll()} aria-label={`Every ${label} account, also new ones`}>
           Every account, also new ones

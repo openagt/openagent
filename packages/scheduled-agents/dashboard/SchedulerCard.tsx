@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Linked, Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
-import { CodeWords } from './CodeWords.js'
+import { CodeWords, Linked, Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type AutomationStatus, type SchedulerRow } from './schedulers.js'
 
 // The Overview's Automations card: the agents that start by themselves in every project that has this package,
@@ -87,9 +86,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
                       </span>
                     )}
                   </div>
-                  {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground"><Linked text={row.error} /></p>}
-                  {/* Why the last look decided nothing; a scheduler that is stopped says that itself, above. */}
-                  {row.lastTick?.note && stopped === undefined && <p className="mt-1 text-xs text-muted-foreground">Last check: <Linked text={row.lastTick.note} /></p>}
+                  {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground"><CodeWords text={row.error} /></p>}
                   {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">No automation starts. {toPage('How to start the scheduler')}</p>}
                   {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No automations yet. {toPage('New automation')}</p>}
                   {on.length > 0 && (

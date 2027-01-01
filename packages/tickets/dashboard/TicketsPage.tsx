@@ -1,7 +1,7 @@
 import { readAgents } from '@openagt/sessions/parts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Button, Empty, Page, PanelShape, Section, Slot, cn, sessionsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, Button, Empty, Page, PanelShape, Section, Slot, cn, sessionsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { AddToQueue, useAddToQueue, type ProjectLinks, type QueueStand } from './queue/AddToQueue.js'
 import { heldBack, holderAgent, planLink, ticketLink, withHolder, type TicketAsLink } from '../src/module.js'
 import { holdingSession } from './lib/holding-session.js'
@@ -151,7 +151,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
       actions={only && <ProjectTicketsPresses projectId={only.id} />}
       bar={
         <>
-          {error && <p role="alert" className="mb-2 text-xs text-danger">{error}</p>}
+          {error && <p role="alert" className="mb-2 text-xs text-danger"><CodeWords text={error} /></p>}
           {!noTicket && <TicketFilterBar view={view} rows={rows} reading={state === 'unknown'} spansProjects={projects.length > 1} onChange={setView} />}
         </>
       }
@@ -182,10 +182,10 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
             // One list or board across projects, each row or card saying its own.
             <div className="space-y-4">
               {groups
-                .filter(g => g.error !== undefined)
+                .filter((g): g is typeof g & { error: string } => g.error !== undefined)
                 .map(g => (
                   <p key={g.projectId} role="alert" className="text-sm text-danger">
-                    Could not read the tickets of {g.projectName}: {g.error}
+                    Could not read the tickets of {g.projectName}: <CodeWords text={g.error} />
                   </p>
                 ))}
               {rows.length === 0 ? (

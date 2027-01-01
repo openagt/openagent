@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
 import { createRequire } from 'node:module'
+import { connect } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -13,7 +14,7 @@ import { dashboardStylesVersion } from '../src/dashboard/page-styles.ts'
 //
 // `pnpm dev` alone is the Vite dev server with no OpenAgent behind it, so nothing answers `/_rpc` and
 // a start fails (the same gap that leaves preferences unpersisted in dev). This plugin brings OpenAgent up *inside the dev
-// server's own process* and proxies `/_rpc` (the calls and the SSE stream) to it, so the
+// server's own process* and proxies `/_rpc` (the calls and the changes' WebSocket) to it, so the
 // live-reload UI gets the full backend, session-starting included.
 //
 // In-process, not spawned: the CLI is foreground-only, so there is no detached OpenAgent to reuse and
@@ -98,6 +99,17 @@ function openagentInDevServer(): Plugin {
         // OpenAgent still coming up, or it failed: once `ready` settles, proxy if it is up, otherwise
         // fall through, which 404s the call rather than hanging it.
         void ready!.then(() => (target ? forward(target) : next()))
+      })
+      // A WebSocket of OpenAgent's (the changes, a live room), passed on as it came. Vite's own is at `/`.
+      server.httpServer?.on('upgrade', (req, socket, head) => {
+        if (!target || !/^\/_[a-z]/.test(req.url ?? '')) return
+        const openagent = connect(Number(target.port), target.hostname)
+        const lines = req.rawHeaders.map((word: string, at: number) => word + (at % 2 === 0 ? ': ' : '\r\n')).join('')
+        openagent.write(`GET ${req.url} HTTP/1.1\r\n${lines}\r\n`)
+        openagent.write(head)
+        openagent.pipe(socket).pipe(openagent)
+        openagent.on('error', () => socket.destroy())
+        socket.on('error', () => openagent.destroy())
       })
     },
   }

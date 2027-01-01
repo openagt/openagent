@@ -92,7 +92,8 @@ export function draftProblem(draft: AutomationDraft, file?: string): string | un
   if (draft.prompt.trim() === '') return 'Write a prompt.'
   if (draft.prompt.trim().length > TEXT_MAX) return `The prompt is ${draft.prompt.trim().length} characters, and this form takes ${TEXT_MAX} at most. ${file === undefined ? 'Save a shorter one, then add the rest in its file.' : `Change it in its file, ${file}.`}`
   if (draft.when.trim().length > TEXT_MAX) return `The shell command is ${draft.when.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
-  if (draft.when.trim() !== '' && draft.waitsFor.trim().length > TEXT_MAX) return `The condition is ${draft.waitsFor.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
+  if (draft.waitsFor.trim().length > TEXT_MAX) return `The condition is ${draft.waitsFor.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
+  if (draft.waitsFor.trim() !== '' && draft.when.trim() === '') return 'Write a shell command for the condition, or clear the condition.'
   if (draft.pace.kind === 'work' && draft.when.trim() === '') return 'Set how often it runs, or write a shell command.'
   return paceProblem(draft.pace)
 }
@@ -109,8 +110,7 @@ export function nameProblem(typed: string): string | undefined {
 /**
  * The command that saves a new draft, after `scheduler`; nothing while the draft cannot be
  * saved. Each text goes as one argument with its flag (`--prompt=…`), so one that opens with a
- * dash is still the flag's own text. What the shell line waits for is left out without a line.
- * `--private` keeps it on this computer alone.
+ * dash is still the flag's own text. `--private` keeps it on this computer alone.
  */
 export function addArgs(draft: AutomationDraft): string[] | undefined {
   if (draftProblem(draft) !== undefined) return undefined
@@ -126,8 +126,7 @@ export function addArgs(draft: AutomationDraft): string[] | undefined {
  */
 export function editArgs(draft: AutomationDraft, file: string): string[] | undefined {
   if (draftProblem(draft, file) !== undefined) return undefined
-  const when = draft.when.trim()
-  return ['edit', draft.name.trim(), `--prompt=${draft.prompt.trim()}`, `--every=${everyOf(draft) ?? ''}`, `--when=${when}`, `--waits-for=${when !== '' ? draft.waitsFor.trim() : ''}`]
+  return ['edit', draft.name.trim(), `--prompt=${draft.prompt.trim()}`, `--every=${everyOf(draft) ?? ''}`, `--when=${draft.when.trim()}`, `--waits-for=${draft.waitsFor.trim()}`]
 }
 
 /**
@@ -147,7 +146,7 @@ function saidOf(draft: AutomationDraft): string[] {
   const every = everyOf(draft)
   const when = draft.when.trim()
   const waitsFor = draft.waitsFor.trim()
-  return [draft.name.trim(), `--prompt=${draft.prompt.trim()}`, ...(every !== undefined ? [`--every=${every}`] : []), ...(when !== '' ? [`--when=${when}`] : []), ...(when !== '' && waitsFor !== '' ? [`--waits-for=${waitsFor}`] : [])]
+  return [draft.name.trim(), `--prompt=${draft.prompt.trim()}`, ...(every !== undefined ? [`--every=${every}`] : []), ...(when !== '' ? [`--when=${when}`] : []), ...(waitsFor !== '' ? [`--waits-for=${waitsFor}`] : [])]
 }
 
 /** Whether two drafts would write the same file: nothing of the automation itself is to save until they differ. */

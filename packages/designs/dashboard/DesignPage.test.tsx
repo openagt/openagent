@@ -106,7 +106,7 @@ describe('a design open', () => {
       renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
       await screen.findByRole('heading', { name: 'Cart page options' })
       await openMenu(screen.getByRole('button', { name: 'Share' }))
-      expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy link', 'Download as PNGThis page\'s boards in one picture', 'Download as PDFOne PDF page per board', "Download as HTMLThis page's boards, zipped"])
+      expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy link', 'Download as PNGThis page\'s boards in one picture', 'Download as PDFEvery board, one per PDF page', 'Download as HTMLEvery board, zipped'])
       fireEvent.click(screen.getByRole('menuitem', { name: /Download as PDF/ }))
       await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'exported', { folder: '2026-12-11_cart', as: 'pdf', states: { 'a.html': 'dark' } }))
       await waitFor(() => expect(saved).toEqual([{ name: '2026-12-11_cart.pdf', type: 'application/pdf' }]))

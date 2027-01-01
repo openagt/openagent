@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import {
+import { CodeWords,
   Button,
   ButtonGroup,
   ButtonGroupSeparator,
@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Linked,
+  
   useOpenAgentDown,
 } from '@openagt/ui/module'
 import { useOffers, useRunOffer, type Offered } from '@openagt/ui/module/sessions'
@@ -174,7 +174,7 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
       {/* Why a press was refused, whole: on the message box's card it is said above the box instead (`NextStep`). */}
       {said && !(said.error && place === 'line') && !(inMenu && !said.error) && (
         <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
-          <Linked text={said.text} />
+          <CodeWords text={said.text} />
         </span>
       )}
       {!said &&

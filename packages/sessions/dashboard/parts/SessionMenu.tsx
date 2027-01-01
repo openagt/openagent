@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FolderOpen, Code, Check, ExternalLink, Link, Pencil, Pin, PinOff, RotateCw, Square, Trash2, Copy } from 'lucide-react'
-import {
+import { CodeWords,
   cn,
   ConfirmDialog,
   DropdownMenu,
@@ -88,6 +88,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
 
   // The message box's Stop and this one are one press (`use-stop.ts`).
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
+  const failed = error ?? stopError
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
   const down = useOpenAgentDown()
 
@@ -189,7 +190,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
         </DropdownMenuItem>
       )}
 
-      {(error ?? stopError) && <p role="alert" className="px-2 py-1.5 text-xs text-danger">{error ?? stopError}</p>}
+      {failed && <p role="alert" className="px-2 py-1.5 text-xs text-danger"><CodeWords text={failed} /></p>}
     </>
   )
   const overlay = (

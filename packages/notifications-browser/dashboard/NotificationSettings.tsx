@@ -1,4 +1,4 @@
-import { Button, SettingsRow, SettingsRowShapes, SettingsSection, ToggleRow, useAction, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, Button, SettingsRow, SettingsRowShapes, SettingsSection, ToggleRow, useAction, useModuleHost } from '@openagt/ui/module'
 import type { Kind } from '../src/kinds.js'
 import { switchKind, useKinds } from './kinds.js'
 import { askPermission, useNotificationPermission, type Permission } from './permission.js'
@@ -55,7 +55,7 @@ export function NotificationSettings() {
       )}
       {saving.error && (
         <p role="alert" className="text-xs text-danger">
-          {saving.error}
+          <CodeWords text={saving.error} />
         </p>
       )}
     </SettingsSection>

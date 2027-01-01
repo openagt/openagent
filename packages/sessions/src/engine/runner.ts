@@ -1,6 +1,6 @@
 import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
 import { accountRotation } from '../accounts/rotation.js'
-import { accountsPath, hasAddedAccount, readAccounts } from '../accounts/accounts.js'
+import { accountsFor, accountsPath, hasAddedAccount, noneTicked, readAccounts, usableAccounts } from '../accounts/accounts.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
 import { findSession } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
-import type { PackagePlugins } from '@openagt/plugins'
+import type { PackagePlugins, Settings } from '@openagt/plugins'
 import type { ContextPick, SessionOptions } from '../session-options.js'
 import type { Profile } from '../profiles.js'
 import { readPersonal } from './config.js'
@@ -43,16 +43,29 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
  * this computer's host checks before a Start (`host.ts`), and what a person's session and a scheduler's
  * tick refuse on. The module that answers for the project's git host is asked whether the account
  * sessions work as there can be used, `login` when one is named: a project no module answers for sessions
- * fine, and one with no account there is refused.
+ * fine, and one with no account there is refused. With `on`, the agent profile the session is on is
+ * read too: one that ticks accounts of the agent's, none of them on this computer, is refused.
  */
-export async function readyToRun(plugins: PackagePlugins, repo: string, driver: string | undefined, { login, publishes }: { login?: string; publishes?: boolean } = {}): Promise<DriverReadiness> {
+export async function readyToRun(plugins: PackagePlugins, repo: string, driver: string | undefined, { login, publishes, on }: { login?: string; publishes?: boolean; on?: SessionOn } = {}): Promise<DriverReadiness> {
   const agent = await codingAgent(plugins, driver)
   // An added account is a login sessions use: the CLI's own is not needed beside it.
   const ready = await agent.ready({ personal: await readPersonal(repo, () => {}), addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
+  const missing = on && missingAccounts(await sessionProfile(on.profile, on.settings), agent, on.caller)
+  if (missing !== undefined) ready.problems.push(missing)
   const given = await gitHostEnv(plugins, repo, login)
   // A session that publishes nothing needs no account: it goes as none, unless one was named for it.
   if (!given.ok && (login !== undefined || publishes !== false)) ready.problems.push(login !== undefined ? cannotWorkAs(login, given.error) : given.error)
   return ready
+}
+
+/** What a session is on, as {@link readyToRun} asks of it. */
+export interface SessionOn {
+  /** Its agent profile, by its id; Default when unsaid. */
+  profile?: string | undefined
+  /** Where its person's agent profiles are kept. */
+  settings: Settings
+  /** On a computer shared by a team, whom it is for: only their accounts and the shared ones are there for it. */
+  caller?: TeamCaller | undefined
 }
 
 /** Why a session cannot go as `login` at the git host, on this computer. */
@@ -455,20 +468,23 @@ export async function profileLoginFor(plugins: PackagePlugins, repo: string, pro
   return (await hasGitHost(plugins, repo)) ? account : undefined
 }
 
-/**
- * The accounts of `agent`'s list the session's profile names (`SessionOptions['agent-driver']`), those this
- * computer has: an account named on another computer applies only where it is. None of them here,
- * none named, or an agent with no list: every account of the computer's.
- */
-export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'accounts'>, env: NodeJS.ProcessEnv = process.env): string[] | undefined {
+/** The accounts of `agent`'s list the session's profile ticks (`SessionOptions['agent-driver']`), by name, whether this computer has them or not. None ticked, or an agent with no list: nothing, for every account of the computer's. */
+export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'accounts'>): string[] | undefined {
   const list = agent.accounts?.list
   if (list === undefined) return undefined
   const picks: Record<string, unknown> = { ...profile.options['agent-driver'] }
   const named = picks[list]
   if (!Array.isArray(named)) return undefined
-  const have = new Set(readAccounts(accountsPath(list, env)).map(account => account.name))
-  const kept = named.filter((name): name is string => typeof name === 'string' && have.has(name))
-  return kept.length > 0 ? kept : undefined
+  const ticked = named.filter((name): name is string => typeof name === 'string')
+  return ticked.length > 0 ? ticked : undefined
+}
+
+/** Why a session of `profile` cannot go on `agent` here: the profile ticks accounts of the agent's, and this computer has none of them, or none `caller` may use. */
+export function missingAccounts(profile: Pick<Profile, 'name' | 'options'>, agent: Pick<CodingAgent, 'accounts'>, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const ticked = accountsOn(profile, agent)
+  if (ticked === undefined || agent.accounts === undefined) return undefined
+  const here = usableAccounts(accountsFor(readAccounts(accountsPath(agent.accounts.list, env)), caller), ticked)
+  return here.length > 0 ? undefined : noneTicked(agent.accounts.service, ticked, profile.name)
 }
 
 /** The account of `agent`'s the session's profile starts on, by its name. */

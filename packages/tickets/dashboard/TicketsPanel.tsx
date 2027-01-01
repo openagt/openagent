@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import {
+import { CodeWords,
   Badge,
   Button,
   ButtonLink,
@@ -206,7 +206,7 @@ export function TicketsPanel({
   if (error !== undefined)
     return (
       <p role="alert" className="text-sm text-danger">
-        Could not read the tickets: {error}
+        Could not read the tickets: <CodeWords text={error} />
       </p>
     )
   if (rows.length === 0 && hiddenByFilter > 0)
@@ -255,7 +255,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
     <>
       {error && (
         <span role="alert" className="text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </span>
       )}
       {/* On a phone the stamp gives way, so the update and New ticket keep one line. */}

@@ -223,7 +223,7 @@ export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEn
     return 1
   }
   for (const folder of platform.folders(env)) await rm(folder, { recursive: true, force: true })
-  io.out('◆ OpenAgent is uninstalled. Your projects and session logs are still on this computer.')
+  io.out('◆ OpenAgent is uninstalled. Your projects are still on this computer.')
   if (left) io.out(`  ${left}`)
   return 0
 }

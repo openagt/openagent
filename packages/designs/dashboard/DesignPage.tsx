@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
-import {
+import { CodeWords,
   Badge,
   Button,
   inPlace,
@@ -376,7 +376,7 @@ function PickMenu({ design, projectId, onPicked }: { design: DesignRead; project
     <>
       {error && (
         <span role="alert" className="truncate text-xs text-danger max-md:hidden">
-          {error}
+          <CodeWords text={error} />
         </span>
       )}
       <DropdownMenu>
@@ -405,9 +405,9 @@ const EXPORT_ICONS = { png: FileImage, pdf: FileText, html: FileCode } as const
  * Share: Copy link first, the design's address, for a teammate to open; then the design as a file
  * to keep or to hand to somebody without OpenAgent: a PNG, one picture of every board as on the
  * canvas; a PDF, a page per board; HTML, a zip of the design's files. Each has the boards in the
- * views the page shows them in; of a design of several pages, the boards of the page open. The server makes the file, which takes a moment: the button says so.
+ * views the page shows them in; of a design of several pages, a PNG has the boards of the page open, the others every page's. The server makes the file, which takes a moment: the button says so.
  */
-function ShareMenu({ href, at, states, page }: { href: string; /** The design to download; none while it is not read, or broken: the link alone. */ at: { projectId: string; folder: string } | undefined; states: Readonly<Record<string, string>>; /** The page open, in a design of several: the file has its boards. */ page: string | undefined }) {
+function ShareMenu({ href, at, states, page }: { href: string; /** The design to download; none while it is not read, or broken: the link alone. */ at: { projectId: string; folder: string } | undefined; states: Readonly<Record<string, string>>; /** The page open, in a design of several: a PNG has its boards. */ page: string | undefined }) {
   const host = useModuleHost()
   const [copied, setCopied] = useState(false)
   const { busy, error, run } = useAction()
@@ -420,7 +420,7 @@ function ShareMenu({ href, at, states, page }: { href: string; /** The design to
     <>
       {error && (
         <span role="alert" className="truncate text-xs text-danger max-md:hidden">
-          {error}
+          <CodeWords text={error} />
         </span>
       )}
       <DropdownMenu>

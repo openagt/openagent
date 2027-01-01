@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
-import { Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
+import { CodeWords, Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
 import { AddToQueue } from './queue/AddToQueue.js'
 import { sessionSaid, readAgents } from '@openagt/sessions/parts'
 import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
@@ -118,7 +118,7 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
       {errors.map(({ project, error }) => (
         <div key={project.id} className="mb-2 flex flex-wrap items-center gap-x-2">
           <p role="alert" className="min-w-0 text-sm text-danger">
-            Could not read the tickets of {project.name}: {error}
+            Could not read the tickets of {project.name}: <CodeWords text={error} />
           </p>
           <Button variant="secondary" size="sm" onClick={() => void reload()}>
             Try again
@@ -242,7 +242,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
         )}
       </span>
       {/* On a line of its own, under the title: beside it, it took the title's room and pushed the presses out of the card. */}
-      {failed && <span role="alert" className="order-last basis-full pl-7 text-xs text-danger wrap-anywhere">{failed}</span>}
+      {failed && <span role="alert" className="order-last basis-full pl-7 text-xs text-danger wrap-anywhere"><CodeWords text={failed} /></span>}
       {actions && <div className="relative flex shrink-0 items-center gap-2">{actions}</div>}
     </li>
   )

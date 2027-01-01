@@ -116,14 +116,20 @@ describe('Settings › Cleanup', () => {
     expect(screen.getByText(/month unused/)).toBeTruthy()
   })
 
-  test('a period that is refused is said, and the saved one comes back', async () => {
+  test('a period that is refused is said under its field, and the saved one comes back', async () => {
     render()
     await screen.findByRole('checkbox', { name: 'Session folder, only build folders' })
     answer = { ok: false, error: 'Enter a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
-    expect((await screen.findByRole('alert')).textContent).toBe('Enter a whole number of days, from 1 to 3650.')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Enter a whole number of days, from 1 to 3650.')
+    expect(alert.parentElement!.contains(days())).toBe(true)
     await waitFor(() => expect(days().value).toBe('14'))
+    answer = { ok: true }
+    fireEvent.change(days(), { target: { value: '7' } })
+    fireEvent.blur(days())
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
   test('Clean up begins a cleanup and says so; with nothing to delete there is nothing to begin', async () => {

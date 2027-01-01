@@ -26,7 +26,7 @@ export type UpdateStep =
   | { step: 'built'; to: string }
   /** What runs is the newest, as of `at`. */
   | { step: 'current'; at: string }
-  /** `to` is out, `behind` updates past what runs, as of `at`: an update would make it ready; an automatic one leaves it when `diverged` (`Newest`). */
+  /** `to` is out, `behind` updates past what runs, as of `at`: an update would make it ready, but not when `diverged` (`Newest`). */
   | { step: 'available'; to: string; behind: number; at: string; diverged?: true }
   /** It failed at `at`, and nothing changed: why, and the end of the log, kept at `logFile`; `to`, the one that failed to get ready. */
   | { step: 'failed'; error: string; at: string; to?: string; log?: string; logFile?: string }
@@ -73,8 +73,8 @@ export interface Updater {
   check(): Promise<UpdateStep>
   /**
    * Start an update, unless one is under way: resolves with its step once it settled. An automatic
-   * one (`auto-update.ts`) does not try again the one that failed: it waits for the next. Nor does
-   * it start again what would not run the update (`diverged`): it says the update is out.
+   * one (`auto-update.ts`) does not try again the one that failed: it waits for the next. One that
+   * would not be run (`diverged`) is not made: it is said to be out.
    */
   update(how?: { auto?: boolean }): Promise<UpdateStep>
   /** The updates from `from` to `to`, newest first: none when either is unknown. */
@@ -158,7 +158,7 @@ export function updater(opts: UpdaterOptions): Updater {
       to = newest.to
       if (newest.behind === 0) return set({ step: 'current', at: now().toISOString() })
       if (auto && to === broken) return set(before)
-      if (auto && newest.diverged) return available(newest)
+      if (newest.diverged) return available(newest)
       const folder = await source.folder(to)
       if (!existsSync(join(folder, READY_MARK))) {
         set({ step: 'building', to, since: now().toISOString() })

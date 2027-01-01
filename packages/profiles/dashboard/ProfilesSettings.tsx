@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Plus, Tag } from 'lucide-react'
-import {
+import { CodeWords,
   Button,
   ConfirmDialog,
   Input,
@@ -207,7 +207,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
       </SetupRows>
       {saving.error !== null && (
         <p role="alert" className="mt-2 text-xs text-danger">
-          {saving.error}
+          <CodeWords text={saving.error} />
         </p>
       )}
       <ConfirmDialog
@@ -253,7 +253,7 @@ function NameRow({ name, field, onSave, onCancel }: { name: string; field?: Ref<
         ? {
             note: (
               <span id={refusal} role="alert" className="text-danger">
-                {saving.error}
+                <CodeWords text={saving.error} />
               </span>
             ),
           }

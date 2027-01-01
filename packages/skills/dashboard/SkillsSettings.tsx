@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, CheckCircle2, CircleAlert, GraduationCap } from 'lucide-react'
-import {
-  Linked,
+import { CodeWords,
+  
   AlertDialog,
   BACKDROP_CLASS,
   Button,
@@ -82,7 +82,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
         {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
       >
         {updatedAll && <UpdatedAllSaid {...updatedAll} />}
-        {updatingAll.error && <div className="mb-2 text-right text-xs"><NotUpdated><Linked text={updatingAll.error} /></NotUpdated></div>}
+        {updatingAll.error && <div className="mb-2 text-right text-xs"><NotUpdated><CodeWords text={updatingAll.error} /></NotUpdated></div>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
@@ -181,8 +181,8 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
     ...(own.length > 0 ? [{ fact: `${inWords(own)} ${own.length === 1 ? 'uses its own copy' : 'use their own copies'}`, className: 'whitespace-normal' }] : []),
     // Said in words only where no check says it: for a tag, or where GitHub does not say where the commit stands.
     ...(upToDate !== undefined && !standing?.newest ? [`Already up to date with ${upToDate}`] : []),
-    ...(updating.error ? [{ fact: updating.error, className: 'whitespace-normal text-danger' }] : []),
-    ...(switching.error ? [{ fact: switching.error, className: 'whitespace-normal text-danger' }] : []),
+    ...(updating.error ? [{ fact: <CodeWords text={updating.error} />, className: 'whitespace-normal text-danger' }] : []),
+    ...(switching.error ? [{ fact: <CodeWords text={switching.error} />, className: 'whitespace-normal text-danger' }] : []),
   ]
   return (
     <SettingsItem
@@ -361,7 +361,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
               You can change this later. A project, an agent profile or a session can override it.
             </AlertDialog.Description>
-            {installing.error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={installing.error} /></p>}
+            {installing.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={installing.error} /></p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>
               <AlertDialog.Close render={<Button variant="secondary" disabled={installing.busy}>Cancel</Button>} />
               <Button variant="outline" disabled={installing.busy} onClick={() => install(false)}>

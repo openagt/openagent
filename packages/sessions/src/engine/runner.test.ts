@@ -393,6 +393,29 @@ test("ready to run: what the session's coding agent says, asked with this comput
   }
 })
 
+test("ready to run: an agent profile that ticks only accounts this computer does not have is refused, naming them and the profile; one it has, another agent's, and none ticked go", async () => {
+  const repo = await testRepo()
+  const config = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
+  try {
+    addAccount('Ada', 'sk-ant-oat01-ada', accountsPath('claude'))
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })] } })
+    const settings = settingsIn(localStore())
+    await settings.set(PROFILES, [
+      { id: 'reviewer', name: 'Reviewer', options: { 'agent-driver': { claude: ['Dani', 'Rom'] } } },
+      { id: 'writer', name: 'Writer', options: { 'agent-driver': { claude: ['Dani', 'Ada'] } } },
+    ])
+    const problems = async (driver: string, profile?: string) => (await readyToRun(plugins, repo, driver, { on: { profile, settings } })).problems
+    assert.deepEqual(await problems('claude-code', 'reviewer'), ['This computer has none of the claude accounts ticked in the agent profile Reviewer: Dani, Rom. Tick one it has in Settings › Agent profiles.'])
+    assert.deepEqual([await problems('codex', 'reviewer'), await problems('claude-code', 'writer'), await problems('claude-code')], [[], [], []])
+    assert.deepEqual((await readyToRun(plugins, repo, 'claude-code')).problems, [], 'no session named: its profile is not asked about')
+  } finally {
+    if (config === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = config
+    await removeRepo(repo)
+  }
+})
+
 test('ready to run on a coding agent the distribution does not have is refused, naming the ones it has', async () => {
   const repo = await testRepo()
   try {

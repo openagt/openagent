@@ -51,7 +51,7 @@ export interface AgentDriverOptions {
   context?: ContextPick
   /** The account of the coding agent's the session starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
   account?: string
-  /** The Claude accounts the session's turns take, as the Accounts page names them; every one of the computer's when none of them is on it. */
+  /** The Claude accounts the session's turns take, as the Accounts page names them; every one of the computer's when none is named. With none of those named on it, the session does not start. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]

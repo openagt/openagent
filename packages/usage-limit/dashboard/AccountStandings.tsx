@@ -33,7 +33,7 @@ function words(standing: Standing, now: number): string {
 const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1)
 
 /** The row's columns where it is wide; narrow, its name and what is left, then its bar, then its words, each on its line. */
-const COLUMNS = '@[40rem]:grid-cols-[7rem_minmax(0,1fr)_3.75rem_15rem]'
+const COLUMNS = '@[40rem]:grid-cols-[9rem_minmax(0,1fr)_3.75rem_15rem]'
 
 export function AccountStandings({ accounts, now, offset }: { accounts: readonly CodingAgentAccount[]; now: number; offset: number }) {
   return (

@@ -11,6 +11,7 @@ import { WebSocket } from 'ws'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness'
 import { readSyncMessage, writeSyncStep1, writeUpdate } from 'y-protocols/sync'
 import * as Y from 'yjs'
+import type { AppChange } from '../plugin.js'
 import type { TeamGate } from '../team/team-gate.js'
 import { LIVE_AWARENESS, LIVE_SYNC, LIVE_YOU, livePath, type LivePerson } from '../live/protocol.js'
 import { makeLiveMount, type RoomOf } from './live-serve.js'
@@ -19,10 +20,11 @@ import { makeLiveMount, type RoomOf } from './live-serve.js'
 // WebSocket: what one page changes and where it points reach the other page in the room, the room
 // is kept in its file and read from it again, and a page the dashboard would not answer is turned away.
 
-/** A server with just the live door, its rooms kept in `dir`: a module's room is any name but "gone". */
-async function serving(dir: string, team?: TeamGate): Promise<{ port: number; close: () => Promise<void> }> {
+/** A server with just the live door, its rooms kept in `dir`: a module's room is any name but "gone". `following` are the pages told of changes. */
+async function serving(dir: string, team?: TeamGate, following = new Set<(change: AppChange) => void>()): Promise<{ port: number; close: () => Promise<void> }> {
+  const follow = (listener: (change: AppChange) => void) => (following.add(listener), () => void following.delete(listener))
   const roomOf: RoomOf = async (projectId, pkg, name, room) => (room === 'gone' ? undefined : { file: join(dir, projectId, pkg, name, `${room}.yjs`) })
-  const mount = makeLiveMount(team, roomOf)
+  const mount = makeLiveMount(team, { follow }, roomOf)
   const server = createServer((_req, res) => res.writeHead(404).end())
   server.on('upgrade', mount.upgrade)
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -275,3 +277,41 @@ test("a cursor's name is who its page signed in as, whatever the page says; a pa
   }
 })
 
+
+/** A page told of changes (dashboard/lib/sessions-changed.ts), once it is let in; refused, the status it was answered. */
+function told(port: number, headers: Record<string, string> = {}): Promise<WebSocket | number> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/_rpc/changes`, { headers })
+  return new Promise((resolve, reject) => {
+    socket.once('open', () => resolve(socket))
+    socket.once('unexpected-response', (_req, res: IncomingMessage) => resolve(res.statusCode!))
+    socket.once('error', reject)
+  })
+}
+
+test('a page is told of each change over its WebSocket until it goes, or OpenAgent stops; one from another site, and in Team mode one signed out, is turned away', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'live-'))
+  const following = new Set<(change: AppChange) => void>()
+  const open = await serving(dir, undefined, following)
+  const team = await serving(dir, { admits: async () => ({ admitted: false }), handle: async () => {} })
+  try {
+    assert.equal(await told(open.port, { origin: 'https://evil.example' }), 403)
+    assert.equal(await told(open.port, { host: 'evil.example' }), 403)
+    assert.equal(await told(team.port), 401)
+    assert.equal(following.size, 0)
+    const [stays, goes] = (await Promise.all([told(open.port, { origin: `http://127.0.0.1:${open.port}` }), told(open.port)])) as [WebSocket, WebSocket]
+    const said = (page: WebSocket) => new Promise(resolve => page.once('message', data => resolve(JSON.parse(String(data)))))
+    const heard = Promise.all([said(stays), said(goes)])
+    for (const tell of following) tell({ kind: 'sessions', projectId: 'p1' })
+    assert.deepEqual(await heard, [{ kind: 'sessions', projectId: 'p1' }, { kind: 'sessions', projectId: 'p1' }])
+    goes.close()
+    await until(() => following.size === 1, 'the page that went is told no more')
+    const closed = new Promise(resolve => stays.once('close', resolve))
+    await open.close()
+    await closed
+    await until(() => following.size === 0, 'nobody is told once OpenAgent stops')
+  } finally {
+    await open.close()
+    await team.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})

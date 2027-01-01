@@ -23,7 +23,7 @@ vi.mock('./ThemeSubmenu.js', () => ({ ThemeSubmenu: () => null }))
 vi.mock('../rpc/person.js', () => ({ onPerson: async () => ({ name: 'Ada Lovelace' }) }))
 
 // The project's menu opens its folder and its editor.
-const sendOpenInApp = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
+const sendOpenInApp = vi.hoisted(() => vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true })))
 
 const { AgentHistory } = await import('./AgentHistory.js')
 const { useSessionsAt } = await import('../lib/sessions.js')
@@ -196,8 +196,14 @@ describe("the project's menu, its name at the column's head", () => {
     fireEvent.click(screen.getByRole('button', { name: "p1: the project's menu" }))
     await waitFor(() => expect(screen.getByText('Remove project…')).toBeTruthy())
     expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Open folder', 'Open in editor', 'Open on GitHub', 'Remove project…'])
+    // Why the folder could not be opened is said in the menu, still open; once it opened, the menu closes.
+    sendOpenInApp.mockResolvedValueOnce({ ok: false, error: 'No file manager on this computer' })
     fireEvent.click(screen.getByText('Open folder'))
-    await waitFor(() => expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'files'))
+    expect((await screen.findByRole('alert')).textContent).toBe('No file manager on this computer')
+    expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'files')
+    fireEvent.click(screen.getByText('Open folder'))
+    await waitFor(() => expect(screen.queryByText('Open folder')).toBeNull())
+    expect(sendOpenInApp).toHaveBeenCalledTimes(2)
   })
 })
 

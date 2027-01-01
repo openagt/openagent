@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { CodeWords, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -248,7 +248,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
       )}
       {isLimited(account, now) && account.refused !== undefined && (
         <Fact name="Refused">
-          <span className="block"><Linked text={account.refused} /></span>
+          <span className="block"><CodeWords text={account.refused} /></span>
           <span className="text-muted-foreground">{`Sessions don't use it until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
@@ -360,7 +360,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
         </form>
         {(error ?? (adding.refused ? REFUSED_WORDS : undefined)) !== undefined && (
           <p role="alert" className="text-xs text-danger">
-            <Linked text={error ?? REFUSED_WORDS} />
+            <CodeWords text={error ?? REFUSED_WORDS} />
           </p>
         )}
       </div>
@@ -435,7 +435,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
       )}
       {shownError !== undefined && (
         <p role="alert" className="whitespace-pre-line text-xs text-danger">
-          <Linked text={shownError} />
+          <CodeWords text={shownError} />
         </p>
       )}
       <div className="flex justify-end">
@@ -1041,7 +1041,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       <Slot className="@container" of={{ value: list, state }} shape={<Skeleton className="h-31 w-full rounded-lg" />}>
         {list =>
           !list!.ok ? (
-            <p className="text-sm text-danger"><Linked text={list!.error} /></p>
+            <p className="text-sm text-danger"><CodeWords text={list!.error} /></p>
           ) : (
             // On the Overview, a part of the card for each agent, once one has an account.
             overview && !none ? (
@@ -1059,13 +1059,13 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           )
         }
       </Slot>
-      {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
+      {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><CodeWords text={failed} /></p>}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
       {AGENTS.map(agent => {
         const why = adding?.[agent.id]?.failed
         return why !== undefined && why !== dismissed && naming !== agent.id ? (
           <p key={agent.id} role="alert" className="mt-2 whitespace-pre-line text-xs text-danger">
-            <Linked text={`${agent.name}: ${why}`} />
+            <CodeWords text={`${agent.name}: ${why}`} />
           </p>
         ) : null
       })}

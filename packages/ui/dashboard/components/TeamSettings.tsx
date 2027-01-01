@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Avatar } from './PersonMenu.js'
 import { SignInSteps } from './TeamSignIn.js'
 import { formatAge } from '../lib/format-date.js'
+import { CodeWords } from './Logins.js'
 import { teamCall, useTeam, type TeamMember, type TeamPerson } from '../lib/team.js'
 
 // Settings › Team (his pick 2A, 11-27): Team mode, which shares this computer with a team. Off, as
@@ -116,7 +117,7 @@ function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; me
       {error !== undefined && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
           <CircleAlert className="size-4 shrink-0" aria-hidden />
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
     </div>
@@ -176,7 +177,7 @@ function AddTeammate({ onAdded }: { onAdded: () => Promise<void> }) {
       {error !== undefined && (
         <p role="alert" className="flex items-center gap-2 text-sm text-danger">
           <CircleAlert className="size-4 shrink-0" aria-hidden />
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
     </form>

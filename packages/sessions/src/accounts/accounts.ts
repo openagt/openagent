@@ -129,11 +129,14 @@ export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedTher
   return there.length > 0 ? there : accounts
 }
 
-/** The accounts a project's sessions may use, by name, in the order given; all of them when it names none, or none that is still there. */
+/** The accounts a session may use, in the order given: the ones its agent profile ticks (`only`), all of them when it ticks none. None where none of those ticked is there: a session never takes an account that was left out (#3453). */
 export function usableAccounts(accounts: AgentAccount[], only: readonly string[] | undefined): AgentAccount[] {
-  if (only === undefined) return accounts
-  const kept = accounts.filter(a => only.includes(a.name))
-  return kept.length > 0 ? kept : accounts
+  return only === undefined ? accounts : accounts.filter(a => only.includes(a.name))
+}
+
+/** Why a session on `agent` cannot go here: its agent profile, `profile` where its name is known, ticks only accounts this computer does not have. */
+export function noneTicked(agent: string, only: readonly string[], profile?: string): string {
+  return `This computer has none of the ${agent} accounts ticked in ${profile !== undefined ? `the agent profile ${profile}` : "this session's agent profile"}: ${only.join(', ')}. Tick one it has in Settings › Agent profiles.`
 }
 
 /** The account a session uses: `prefer` when it is free, else the first free one in the order. None when every one is at a limit. */

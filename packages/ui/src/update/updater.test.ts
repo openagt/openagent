@@ -297,7 +297,7 @@ test('a checkout with commits of its own past origin’s main is up to date: nei
   }
 })
 
-test('a checkout with commits of its own that main lacks, main moved on: an automatic update says it is out and leaves it, as its launcher would start the checkout again and not the build', async () => {
+test('a checkout with commits of its own that main lacks, main moved on: an update, pressed or automatic, says it is out and builds nothing, as its launcher would start the checkout again and not the build', async () => {
   const { root, home, push } = await repos()
   try {
     execFileSync('sh', ['-c', 'echo mine > mine'], { cwd: home })
@@ -309,6 +309,7 @@ test('a checkout with commits of its own that main lacks, main moved on: an auto
     const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS, exec: async () => void runs++, now: () => new Date('2026-12-04T09:00:00Z') })
     const out = { step: 'available', to: second, behind: 1, at: '2026-12-04T09:00:00.000Z', diverged: true }
     assert.deepEqual(await updater.update({ auto: true }), out)
+    assert.deepEqual(await updater.update(), out)
     assert.deepEqual(await updater.check(), out, 'a look says it too')
     assert.equal(runs, 0)
     assert.equal(restarted, 0, 'else it would start again at every look, into what it ran')

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
-import { Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
+import { CodeWords, Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
 import { useAddToQueue } from './queue/AddToQueue.js'
 import { StartAgentButton, type StartMenuItem } from './StartAgentButton.js'
 import { planLink, planTicketPrompt, ticketLink, ticketSessionName, workOnTicketPrompt } from '../src/module.js'
@@ -114,7 +114,7 @@ export function TicketStartActions({
       )}
       {!compact && failed !== null && (
         <span role="alert" className="text-xs text-danger">
-          Not queued: {failed}
+          Not queued: <CodeWords text={failed} />
         </span>
       )}
     </>

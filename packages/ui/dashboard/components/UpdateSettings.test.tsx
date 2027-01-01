@@ -206,7 +206,8 @@ test('a failed build says so on the card with Try again, why, the end of its log
   inTeam({ on: false })
   const status = await card('The build of fedcba9 (main) failed')
   expect(within(status).getByText(/OpenAgent stays on its current version$/).textContent).toBe('3h ago. OpenAgent stays on its current version')
-  expect(within(status).getByText('The build of fedcba9 failed: `pnpm build` exited with code 1')).toBeTruthy()
+  expect(status.textContent).toContain('The build of fedcba9 failed: pnpm build exited with code 1')
+  expect(within(status).getByText('pnpm build').tagName).toBe('CODE')
   expect(within(status).getByText('error TS2322: nope')).toBeTruthy()
   expect(within(status).getByText('The whole log: /home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log')).toBeTruthy()
   expect(within(status).getByRole('button', { name: 'Try again' })).toBeTruthy()
@@ -317,11 +318,19 @@ describe('when OpenAgent next updates automatically (#3216)', () => {
     await says(await card('The build of fedcba9 (main) failed'), 'Updates automatically: next check in 3m')
   })
 
-  test('a checkout with commits of its own says that no automatic update takes the one out', async () => {
-    update.onUpdateAutomatically.mockResolvedValue(true)
-    read({ ...available, diverged: true })
-    inTeam({ on: false })
-    await says(await card('Update to fedcba9 (main)'), 'Not updated automatically: this checkout has commits of its own')
+  test('a checkout with commits of its own says that no update takes the one out, and what does, in place of Update now', async () => {
+    for (const automatically of [true, false]) {
+      update.onUpdateAutomatically.mockResolvedValue(automatically)
+      read({ ...available, diverged: true })
+      inTeam({ on: false })
+      const status = await card('Update to fedcba9 (main)')
+      expect(status.textContent).toContain('This checkout has commits of its own, so OpenAgent does not update it: merge main into it and build it, then restart OpenAgent')
+      await says(status, null)
+      expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+      cleanup()
+      forgetRemembered()
+    }
   })
 
   test('nothing while it is switched off, while an update goes, or once one waits for the next start', async () => {

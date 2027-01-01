@@ -1,7 +1,7 @@
 import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, FastForward, Play } from 'lucide-react'
-import {
+import { CodeWords,
   Button,
   ConfirmDialog,
   DropdownMenu,
@@ -157,7 +157,7 @@ export function QueuePage({ projects }: UiPageProps) {
       {phone && onlyProject && <p className="mb-6 text-sm text-muted-foreground">{taker}</p>}
       {starts.error && (
         <p role="alert" className="mb-4 text-sm text-danger">
-          {starts.error}
+          <CodeWords text={starts.error} />
         </p>
       )}
       {onlyProject ? (
@@ -258,7 +258,7 @@ function ProjectQueue({ read, names, starts, reload, batch, field = true }: { re
   if (entries) wasRead.current = true
   const unread = error !== undefined && (
     <p role="alert" className="text-sm text-danger">
-      Could not read the queue of {project.name}: {error}
+      Could not read the queue of {project.name}: <CodeWords text={error} />
     </p>
   )
   if (unread && !(field && wasRead.current)) return unread
@@ -525,7 +525,7 @@ function AddEntry({ project, reload }: { project: UiProject; reload: () => Promi
       </ComposedField>
       {problem !== undefined && (
         <p id={lineId} role="alert" className="mt-2 text-sm text-danger">
-          {problem}
+          <CodeWords text={problem} />
         </p>
       )}
     </form>

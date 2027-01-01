@@ -342,7 +342,7 @@ test('with one account there is no choice: a turn tries it whatever a limit said
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), [OWN_NAME])
 }))
 
-test('a project’s own few: its sessions use only the accounts it names, in the file’s order; one named is that one’s login; none still there is all of them', withFile(async (path, home) => {
+test('a project’s own few: its sessions use only the accounts it names, in the file’s order; one named is that one’s login; none still there fails the turn, saying so', withFile(async (path, home) => {
   home.add('Dani', DANI)
   home.add('Rom', ROM)
   const seen: Spawned[] = []
@@ -355,7 +355,11 @@ test('a project’s own few: its sessions use only the accounts it names, in the
   await (await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], one), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, only: ['Rom'], now: () => NOW }) }).start({ cwd: '/ws' })).prompt('go')
   assert.deepEqual(one.map(on), [ROM])
 
-  assert.deepEqual(usableAccounts(readAccounts(path), ['Gone']).map(a => a.name), [OWN_NAME, 'Dani', 'Rom'])
+  assert.deepEqual(usableAccounts(readAccounts(path), undefined).map(a => a.name), [OWN_NAME, 'Dani', 'Rom'])
+  const none: Spawned[] = []
+  const gone = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], none), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, only: ['Gone', 'Left'], now: () => NOW }) }).start({ cwd: '/ws' })
+  await assert.rejects(gone.prompt('go'), { message: "This computer has none of the Claude accounts ticked in this session's agent profile: Gone, Left. Tick one it has in Settings › Agent profiles." })
+  assert.equal(none.length, 0, 'never on an account that was left out')
 }))
 
 /** Claude Code's answer to the `initialize` a model list asks with. */

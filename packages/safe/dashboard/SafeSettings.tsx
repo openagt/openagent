@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SavedSwitch, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { CodeWords, Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SavedSwitch, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
@@ -114,7 +114,7 @@ function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitch
       label="Safe Mode"
       description="Shows a red bar on every page while your agents can access your personal accounts. It only warns: nothing is blocked."
       control={<SavedSwitch checked={saving ?? read?.safeMode ?? false} disabled={read === null || saving !== undefined} onSwitch={switchTo} aria-label="Safe Mode" className="mt-0.5" />}
-      under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger">{failed}</p>}
+      under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={failed} /></p>}
     />
   )
 }
@@ -178,7 +178,7 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
           )}
           {error !== undefined && (
             <p role="alert" className="mt-2 text-xs text-danger">
-              {error}
+              <CodeWords text={error} />
             </p>
           )}
           {vm && (

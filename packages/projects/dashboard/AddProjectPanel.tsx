@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Linked, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
+import { CodeWords, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
 import { PathStrip } from './PathStrip.js'
 import { addFromAddress, addProject } from './calls.js'
 
@@ -156,7 +156,7 @@ export function AddProjectPanel({
               className="font-mono"
             />
             <p className="mt-2 text-sm text-muted-foreground">OpenAgent clones it into ~/projects. If it is private, first add an account that can read it in Settings › Accounts.</p>
-            {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+            {error && <p role="alert" className="mt-3 text-sm text-danger"><CodeWords text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
@@ -172,7 +172,7 @@ export function AddProjectPanel({
             <p className="flex">
               <PathStrip path={folder} />
             </p>
-            {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+            {error && <p role="alert" className="mt-3 text-sm text-danger"><CodeWords text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel

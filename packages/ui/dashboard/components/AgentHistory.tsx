@@ -524,7 +524,7 @@ function ColumnProjectMenu({ projectId, name }: { projectId: string; name: strin
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
-          <ProjectOpenItems projectId={projectId} />
+          <ProjectOpenItems projectId={projectId} onOpened={() => setOpen(false)} />
           {offered.items}
         </DropdownMenuContent>
       </DropdownMenu>

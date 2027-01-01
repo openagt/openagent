@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUp, ChevronRight, Loader2, MousePointerClick, X } from 'lucide-react'
-import { Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
+import { CodeWords, Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
 import type { AnswerPresses } from './AnswerActions.js'
 import { AskLine } from './AsksCard.js'
 import { sendsOnEnter, useGrowing, useUnsent, type Reach } from './CommentBox.js'
@@ -123,7 +123,7 @@ export function AskBar({
       </div>
       {error && (
         <p role="alert" className="px-3 pb-1 text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
       <div className="flex items-center gap-2 border-t border-border px-2 py-1 text-xs text-muted-foreground">

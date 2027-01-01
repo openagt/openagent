@@ -34,7 +34,7 @@ import { NO_PUBLISH, projectFolders } from './records.js'
 import { isPublish, PUBLISH_LEVELS } from '../on-git-host.js'
 import { takesRequests } from './git-host.js'
 import { lockHolder, waitingPath } from './session-lock.js'
-import { ACCOUNT_ENV, profileLoginFor, detachResume, detachSession, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnSession } from './runner.js'
+import { ACCOUNT_ENV, profileLoginFor, detachResume, detachSession, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnSession, type SessionOn } from './runner.js'
 import type { SessionRequest } from './session.js'
 import { oneAtATime } from './one-at-a-time.js'
 import { STARTING_AT_MOST_MS } from '../starting.js'
@@ -71,7 +71,7 @@ export interface LocalHostDeps {
   spawnSession?: typeof spawnSession
   spawnResume?: typeof spawnResume
   /** Whether a session on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
-  ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean) => Promise<DriverReadiness>
+  ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean, on?: Omit<SessionOn, 'settings'>) => Promise<DriverReadiness>
   /** The account at the git host a session on `profile` works as when it names none: its profile's. */
   loginFor?: (dir: string, profile: string | undefined) => Promise<string | undefined>
   isAlive?: (pid: number) => boolean
@@ -115,7 +115,7 @@ export type LocalSessions = ReturnType<typeof localHost>
 
 export function localHost(deps: LocalHostDeps) {
   const { plugins } = deps
-  const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(plugins, dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
+  const ready = deps.ready ?? ((dir, driver, login, publishes, on) => readyToRun(plugins, dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}), ...(on !== undefined ? { on: { ...on, settings: plugins.settings } } : {}) }))
   const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(plugins, dir, await sessionProfile(profile, plugins.settings)))
   const isAlive = deps.isAlive ?? isPidAlive
   const here = deps.host ?? hostname()
@@ -251,9 +251,9 @@ export function localHost(deps: LocalHostDeps) {
       // A session whose options name no coding agent is on its profile's.
       const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
-      // A session is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
+      // A session is refused before it spends a checkout when its coding agent cannot start, the account it works as cannot be used here, or none of the accounts its profile ticks is here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
-      const readiness = await ready(dir, driver, login, !worksInFolder(options))
+      const readiness = await ready(dir, driver, login, !worksInFolder(options), { profile: options.profiles?.profile, caller: callerNow() })
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
       const naming = await nameAsStarted(dir, prompt, driver, title)
       const name = nameHandOver(naming.title)

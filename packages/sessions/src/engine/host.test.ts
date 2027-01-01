@@ -13,7 +13,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { sessionFolder } from '../folder/session-folders.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import { AUTOMATIC_ACCOUNT } from '../session-options.js'
+import { AUTOMATIC_ACCOUNT, type SessionOptions } from '../session-options.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'
 import type { SessionSummary } from '../session-summary.js'
 import { NAME_SESSIONS } from '../name-sessions.js'
@@ -242,6 +242,25 @@ test('a session whose Start brings no name is named as it starts, where the pers
     await here.start({ project, prompt: 'fix the logout', options: {} })
     assert.equal(sessions[1]?.env?.['OPENAGENT_NAME_SESSION'], '0', 'named by no one: the session keeps the words it was asked')
     assert.equal(asked.length, 1)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a start on an agent profile that ticks only accounts this computer does not have is refused, naming them, before anything is spawned (#3453)', async () => {
+  const repo = await testRepo()
+  try {
+    // The accounts' list is this test file's own: nobody added one to it.
+    const plugins = pluginsWith({ agents: [testAgent('claude-code', { accounts: 'claude' })] })
+    await plugins.settings.set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { 'agent-driver': { claude: ['Dani'] } } }])
+    const sessions: SpawnedSession[] = []
+    // Asked as OpenAgent asks it: no `ready` of the test's.
+    const here = localHost({ plugins, spawnSession: async (_repo, session) => void sessions.push(session), loginFor: async () => undefined, host: HERE, startingMs: 0 })
+    const start = (options: SessionOptions) => here.start({ project: projectAt(repo), prompt: 'x', options, title: false })
+    await assert.rejects(start({ profiles: { profile: 'reviewer' } }), /^Error: This computer has none of the claude accounts ticked in the agent profile Reviewer: Dani\./)
+    assert.equal(sessions.length, 0)
+    await start({})
+    assert.equal(sessions.length, 1, 'Default ticks none: it starts')
   } finally {
     await removeRepo(repo)
   }

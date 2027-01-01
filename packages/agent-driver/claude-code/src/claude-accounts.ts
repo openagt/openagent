@@ -140,6 +140,22 @@ export function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv): NodeJ
   return { ...folderEnv(folder, env), ...GOES_ON }
 }
 
+/** The file Claude Code keeps who the person's own login is in, and the MCP servers they set up for themselves. */
+const personalFile = (env: NodeJS.ProcessEnv): string => join(ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json')
+
+/**
+ * The MCP servers the person set up for themselves, for a turn that runs with an added account's folder: an account has a
+ * `.claude.json` of its own, with none in it. Nothing for their own login, which has them.
+ */
+export function personalServers(env: NodeJS.ProcessEnv): Record<string, unknown> {
+  if (!env['CLAUDE_CONFIG_DIR'] || !isAccountsPath(env['CLAUDE_CONFIG_DIR'], env)) return {}
+  try {
+    return { ...(JSON.parse(readFileSync(personalFile(env), 'utf8')) as { mcpServers?: Record<string, unknown> }).mcpServers }
+  } catch {
+    return {}
+  }
+}
+
 /** Who the login kept in a Claude folder is, as Claude Code keeps it after a sign-in; none when it keeps none. */
 export function folderAccountId(folder: string): string | undefined {
   try {
@@ -172,7 +188,7 @@ export function loginEnded(dir: string): boolean {
  */
 export function claudeAccountHere(env: NodeJS.ProcessEnv = process.env): string | undefined {
   try {
-    const kept = JSON.parse(readFileSync(join(ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json'), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
+    const kept = JSON.parse(readFileSync(personalFile(env), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
     const id = kept.oauthAccount?.accountUuid
     return typeof id === 'string' && id.trim() !== '' ? id.trim() : undefined
   } catch {

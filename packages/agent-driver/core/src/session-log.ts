@@ -1,3 +1,4 @@
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from './write-whole.js'
@@ -63,6 +64,9 @@ export class FileSessionLog implements SessionLog {
   card: WrittenCard
   private tail: Promise<void> = Promise.resolve()
   private opened = false
+  /** The diary held open, to read what it held where the agent's `git clean -fdx` took its folder; and the `.gitignore` beside it. */
+  private held: number | undefined
+  private ignored: string | undefined
   /** The newest partial text not yet written, when a write of it is queued. */
   private partial: { text: string; thought?: true } | undefined
   /** What the diary's last line on it says the agent loaded, once read. */
@@ -156,9 +160,9 @@ export class FileSessionLog implements SessionLog {
       // The pieces of a thought go before the whole: a watcher that reads the diary, then the live
       // file, never reads them after the thought, as if it were thought again.
       if (ownThought) await this.clearLive()
-      await appendFile(this.diaryPath, JSON.stringify(kept.length > 0 ? { ...line, images: kept } : line) + '\n')
+      await this.append(kept.length > 0 ? { ...line, images: kept } : line)
       if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
-        await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
+        await this.append({ kind: 'cost', usd: cost, at: line.at })
       }
       if (ownText) await this.clearLive()
       await this.writeCard()
@@ -214,7 +218,22 @@ export class FileSessionLog implements SessionLog {
     const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
     this.loaded = now
-    await appendFile(this.diaryPath, JSON.stringify({ ...diaryLine(now), at: this.clock() }) + '\n')
+    await this.append({ ...diaryLine(now), at: this.clock() })
+  }
+
+  /** Add a line to the diary, put back first as it was where its folder is gone. */
+  private async append(line: LogLine): Promise<void> {
+    if (this.held !== undefined && !existsSync(this.diaryPath)) {
+      await mkdir(this.dir, { recursive: true })
+      if (this.ignored !== undefined) await writeFile(join(this.dir, '.gitignore'), this.ignored)
+      await writeFile(this.diaryPath, readFileSync(this.held))
+      closeSync(this.held)
+      this.held = undefined
+    }
+    await appendFile(this.diaryPath, JSON.stringify(line) + '\n')
+    if (this.held !== undefined) return
+    this.held = openSync(this.diaryPath, 'r')
+    this.ignored = await readFile(join(this.dir, '.gitignore'), 'utf8').catch(() => undefined)
   }
 
   private async clearLive(): Promise<void> {
@@ -242,7 +261,7 @@ export class FileSessionLog implements SessionLog {
     this.card = { ...this.card, title: text }
     const at = this.clock()
     return this.queue(async () => {
-      await appendFile(this.diaryPath, JSON.stringify({ kind: 'title', text, at }) + '\n')
+      await this.append({ kind: 'title', text, at })
       await this.writeCard()
     })
   }
@@ -266,7 +285,9 @@ export class FileSessionLog implements SessionLog {
     this.partial = undefined
     return this.queue(async () => {
       await this.clearLive()
-      await appendFile(this.diaryPath, JSON.stringify({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at }) + '\n')
+      await this.append({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at })
+      if (this.held !== undefined) closeSync(this.held)
+      this.held = undefined
       await this.writeCard()
     })
   }
