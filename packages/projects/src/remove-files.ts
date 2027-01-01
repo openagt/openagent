@@ -11,7 +11,7 @@ import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
  * - every module, told the project was removed with its files (`ui.lifecycle`), which answers
  *   what it removed and kept (`modules`). One that refused or failed ends the pass there: the
  *   records and the dashboard's directory stay. sessions refuses while a session is alive,
- *   scheduled-agents while a scheduler set to keep running is.
+ *   automations while a scheduler set to keep running is.
  * - the agents' records: the project's directory in the personal folder. Left alone when another
  *   project on the list is of the same repository, since that project still reads them.
  * - the dashboard's own directory, `.openagent/`: every file git does not track.

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { createPlugins, type Plugins } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
-import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
+import type { AutomationRoom, AutomationsPlugin } from '@openagt/automations/plugin'
 import { LINE, daysOf, paceName, pointsOf } from './line.js'
 import usageLimitModule from './module.js'
 
@@ -24,8 +24,8 @@ const distribution = (on: boolean): Plugins => createPlugins([{ module: usageLim
 async function room(plugins: Plugins, accounts: AgentAccount[], used: Record<string, number>): Promise<{ room: AutomationRoom; read: string[] }> {
   const read: string[] = []
   const usage = async ({ name }: AgentAccount) => (read.push(name), used[name] === undefined ? undefined : week(used[name]))
-  const [module] = await plugins.on<ScheduledAgentsPlugin>()
-  return { room: (await module?.['scheduled-agents']?.automationLimit?.({ dir: '/project', agent: 'claude-code', accounts, usage, now: NOW, settings: plugins.settings })) ?? {}, read }
+  const [module] = await plugins.on<AutomationsPlugin>()
+  return { room: (await module?.automations?.automationLimit?.({ dir: '/project', agent: 'claude-code', accounts, usage, now: NOW, settings: plugins.settings })) ?? {}, read }
 }
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {

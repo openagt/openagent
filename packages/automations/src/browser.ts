@@ -1,4 +1,4 @@
-// `@openagt/scheduled-agents/browser`: what browser-side code uses of scheduled-agents, with nothing of Node in it: the
+// `@openagt/automations/browser`: what browser-side code uses of automations, with nothing of Node in it: the
 // page the automations are switched on, and what the page reads of the state and the paces.
 export { AUTOMATIONS_PAGE, switchedOnByOf, type SwitchedOnBy } from './automation-picks.js'
 export { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_AGENTS, MAX_NAME, OWN_AUTOMATIONS_DIR, TICK_MS, isAgent, isAgents, isAutomationName, isTime, type AgentName } from './names.js'

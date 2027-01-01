@@ -1,11 +1,11 @@
 {
-  "name": "@openagt/scheduled-agents",
+  "name": "@openagt/automations",
   "description": "Automations: coding agents that start by themselves in your projects, on a schedule or when there is work.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/scheduled-agents"
+    "directory": "packages/automations"
   },
   "type": "module",
   "engines": {

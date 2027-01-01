@@ -77,7 +77,7 @@ import { pluginSkills } from './plugin-skills.js'
  * is named from its report, once it ends.
  *
  * A plugin's automation with `with-plugin: true` has no switch of its own: it is on wherever the plugin is
- * (`plugin-rows.ts`), as `reply`, without which GitHub replies would answer nothing.
+ * (`plugin-automations.ts`), as `reply`, without which GitHub replies would answer nothing.
  *
  * Whether an automation runs is not the skill's to say: each person switches it on on their own
  * computer, and whether its sessions merge by themselves is theirs too. The pace and the number of
@@ -202,14 +202,14 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
   const written = isMap(data) ? data['schedule'] : undefined
   if (written === undefined) return { automations: [], unreadable: [] }
   // A `schedule:` with nothing after it is YAML's null: no automation, like an empty list.
-  const rows = Array.isArray(written) ? written : written === null ? [] : [written]
-  if (rows.length === 0) return unreadable('the schedule is empty')
+  const all = Array.isArray(written) ? written : written === null ? [] : [written]
+  if (all.length === 0) return unreadable('the schedule is empty')
   const said = isMap(data) ? data['description'] : undefined
   const description = typeof said === 'string' && said.trim() ? { description: said.trim() } : {}
   const automations: Automation[] = []
-  for (const row of rows) {
-    const automation = parseAutomation(skill, row, dir)
-    if (typeof automation === 'string') return unreadable(rows.length > 1 ? `automation ${automations.length + 1}: ${automation}` : automation)
+  for (const one of all) {
+    const automation = parseAutomation(skill, one, dir)
+    if (typeof automation === 'string') return unreadable(all.length > 1 ? `automation ${automations.length + 1}: ${automation}` : automation)
     if (automations.some(c => c.name === automation.name)) return unreadable(`two automations are named ${automation.name}`)
     automations.push({ ...description, ...automation })
   }
@@ -217,7 +217,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 }
 
 /**
- * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N|by-computer>`,
+ * One automation: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N|by-computer>`,
  * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`, `with-plugin: true`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
@@ -225,14 +225,14 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
  * needs `when`, which names the sessions, and so does one with `takes`, whose `when` lists the tasks; an automation has one of the two at most.
  * Answers the automation, or why the automation cannot be read.
  */
-function parseAutomation(skill: string, row: unknown, dir: string): Automation | string {
-  if (!isMap(row)) return 'an automation is a list of keys'
-  const unknown = Object.keys(row).find(key => !AUTOMATION_KEYS.includes(key))
+function parseAutomation(skill: string, written: unknown, dir: string): Automation | string {
+  if (!isMap(written)) return 'an automation is a list of keys'
+  const unknown = Object.keys(written).find(key => !AUTOMATION_KEYS.includes(key))
   if (unknown !== undefined) return `unknown key ${unknown}`
-  const { word, description, every, when, signal, agents, agent, model, each, takes, finishes } = row
-  const waitsFor = row['waits-for']
-  const checkEvery = row['check-every']
-  const withPlugin = row['with-plugin']
+  const { word, description, every, when, signal, agents, agent, model, each, takes, finishes } = written
+  const waitsFor = written['waits-for']
+  const checkEvery = written['check-every']
+  const withPlugin = written['with-plugin']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
   if (description !== undefined && !(typeof description === 'string' && description.trim() && !description.trim().includes('\n'))) return 'description is one line of text'
   const asEvery = every === undefined ? undefined : parseInterval(String(every))

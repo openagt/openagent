@@ -38,7 +38,7 @@
     "@openagt/browser": "workspace:*",
     "@openagt/discord": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
+    "@openagt/automations": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

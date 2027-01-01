@@ -89,7 +89,7 @@ export function automationSkill(automation: NewAutomation): string {
     `name: ${automation.name}`,
     `description: ${quoted(description)}`,
     'disable-model-invocation: true',
-    // With neither a pace nor a check the schedule is an empty row, which the reader refuses in its own words.
+    // With neither a pace nor a check the schedule is empty, which the reader refuses in its own words.
     automation.every === undefined && when === undefined && automation.waitsFor === undefined ? 'schedule: {}' : 'schedule:',
     // A pace as the tool writes one stands as it is; anything else typed there is quoted, and the reader then says what is wrong with it.
     ...(automation.every !== undefined ? [`  every: ${/^\d+(m|h|d|w|mo)$/.test(automation.every) ? automation.every : quoted(automation.every)}`] : []),

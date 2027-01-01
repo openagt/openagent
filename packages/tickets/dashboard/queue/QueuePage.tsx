@@ -39,7 +39,7 @@ import { CodeWords,
 } from '@openagt/ui/module'
 import { ComposedField, ComposedFieldInput } from '../ui/composed-field.js'
 import { StartSessionButton, StartSessionPress } from '../StartSessionButton.js'
-import { AUTOMATIONS_PAGE } from '@openagt/scheduled-agents/browser'
+import { AUTOMATIONS_PAGE } from '@openagt/automations/browser'
 import type { PlacedEntry } from '../../src/queue/queue.js'
 import { DEFAULT_PRIORITY, PRIORITIES, addTextArgs, paceWords, doneArgs, entryTarget, fanOutLabel, fanOutPress, entryHeadline, isWorkingOn, priorityMeaning, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { SessionOnEntry, entryView } from './entry.js'

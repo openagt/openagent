@@ -249,7 +249,7 @@ describe('the Settings list', () => {
       projects: ['p1', 'p2', 'p3'],
     },
     { place: 'settings.section', id: 'tickets', title: 'Tickets', icon: Ticket, View: Given, package: '@openagt/tickets', projects: ['p1', 'p2', 'gone'] },
-    { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/scheduled-agents', projects: ['p2'] },
+    { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/automations', projects: ['p2'] },
     { place: 'settings.section', id: 'skills', title: 'Skills', icon: GraduationCap, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
     { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },

@@ -2,13 +2,13 @@ import { defineSetting } from '@openagt/plugins'
 import { switchedOnByOf, type AutomationPicks, type AutomationsPicks, type SchedulePace } from './automation-picks.js'
 
 /**
- * scheduled-agents' (#2394, decision 9): the automations this computer runs, by the
+ * automations' (#2394, decision 9): the automations this computer runs, by the
  * project's id, each with when it was switched on here and the pace set here. Kept per computer:
  * each computer switches its own on. The queue reads whether `work-queue` starts by itself, and how
  * often. A part that is not valid reads as unset, and the rest stays.
  */
 export const AUTOMATIONS = defineSetting<Record<string, AutomationsPicks>>({
-  key: 'scheduled-agents.automations',
+  key: 'automations.picks',
   scope: 'computer',
   default: {},
   parse: value => {

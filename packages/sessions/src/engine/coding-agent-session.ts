@@ -51,7 +51,7 @@ export const BACKGROUND_WAITS =
   'Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`, or a loop that gives up after a set time. A wait with none keeps your session running after your turn ends, until someone stops it.'
 
 /** The plugin whose check finds what a session of the scheduler's is handed, by its package. */
-const SCHEDULER = '@openagt/scheduled-agents'
+const SCHEDULER = '@openagt/automations'
 
 /** The detail a stopped session's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'

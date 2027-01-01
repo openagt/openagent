@@ -207,7 +207,7 @@ test('removing a project with its files while a session of this computer is aliv
     await writeFile(join(folder, '.scheduler', 'state.json'), `${JSON.stringify({ pid: process.pid })}\n`)
     const outcome = await removeProject(project!.id, true)
     const cleanup = outcome.ok ? outcome.cleanup : undefined
-    assert.deepEqual(cleanup?.failed, [`scheduled-agents: the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop`])
+    assert.deepEqual(cleanup?.failed, [`automations: the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/automations stop`])
     assert.deepEqual(cleanup?.kept.filter(kept => kept.reason === 'a clean-up before it did not finish'), [
       { path: await dataDir(await dataScopeAt(folder)), reason: 'a clean-up before it did not finish' },
       { path: '.openagent', reason: 'a clean-up before it did not finish' },

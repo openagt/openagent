@@ -199,7 +199,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
   }
 })
 
-test("the skills the plugins on in the project give its sessions schedule automations too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their automations are the checks', a skill with no automation's too", async () => {
+test("the skills the plugins on in the project give its sessions schedule automations too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-plugins-'))
   const packages = await mkdtemp(join(tmpdir(), 'scheduler-plugin-packages-'))
   const write = async (root: string, name: string, frontMatter: string): Promise<string> => {
@@ -209,10 +209,10 @@ test("the skills the plugins on in the project give its sessions schedule automa
   }
   try {
     const skills = [
-      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  with-plugin: true\n  when: npx queue\n'), plugin: 'queue', label: 'Queue', automations: ['/pkgs/queue/bin'] },
+      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  with-plugin: true\n  when: npx queue\n'), plugin: 'queue', label: 'Queue', commands: ['/pkgs/queue/bin'] },
       { name: 'update-tickets', dir: await write(join(packages, 'tickets'), 'update-tickets', 'schedule:\n  every: 15m\n'), plugin: 'tickets', label: 'Tickets' },
       // A plugin's skill that schedules nothing, and one whose folder holds no skill file: neither gives an automation. The first's command is still a check's: update-tickets' runs `tickets`.
-      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', label: 'Tickets', automations: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
+      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', label: 'Tickets', commands: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
       { name: 'gone', dir: join(packages, 'gone'), plugin: 'gone', label: 'Gone' },
     ]
     const readSkills = async (at: string) => {

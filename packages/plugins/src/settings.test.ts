@@ -10,7 +10,7 @@ import { guestOf, ownedFor, ownsIt, readCallersWith, teamCallerOf, type TeamCall
 // Settings through the store: each scope's own file, the default until something is set, and a
 // file a person broke by hand that never stops a module.
 
-const pace = defineSetting<number>({ key: 'scheduled-agents.pace', scope: 'project', default: 6, parse: value => (typeof value === 'number' && value > 0 ? value : undefined) })
+const pace = defineSetting<number>({ key: 'automations.pace', scope: 'project', default: 6, parse: value => (typeof value === 'number' && value > 0 ? value : undefined) })
 const editor = defineSetting<string>({ key: 'projects.editor', scope: 'computer', default: 'code', parse: value => (typeof value === 'string' ? value : undefined) })
 const name = defineSetting<string>({ key: 'user-info.name', scope: 'person', default: '', parse: value => (typeof value === 'string' ? value : undefined) })
 
@@ -32,7 +32,7 @@ test("a setting is its default until it is set, and each scope keeps its own", a
   assert.equal(await settings.get(pace, P2), 6, 'another project has its own')
   assert.equal(await settings.get(editor), 'zed')
   assert.equal(await settings.get(name), 'Ada')
-  assert.deepEqual(store.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "scheduled-agents.pace": 2\n}\n' })
+  assert.deepEqual(store.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "automations.pace": 2\n}\n' })
   assert.deepEqual(Object.keys(store.files(COMPUTER)), [SETTINGS_FILE])
   assert.deepEqual(Object.keys(store.files(PERSON)), [SETTINGS_FILE])
   assert.deepEqual(
@@ -43,8 +43,8 @@ test("a setting is its default until it is set, and each scope keeps its own", a
 
 test('a setting kept per project needs its project', async () => {
   const { settings } = fresh()
-  await assert.rejects(settings.get(pace), /scheduled-agents.pace is kept per project/)
-  await assert.rejects(settings.set(pace, 3), /scheduled-agents.pace is kept per project/)
+  await assert.rejects(settings.get(pace), /automations.pace is kept per project/)
+  await assert.rejects(settings.set(pace, 3), /automations.pace is kept per project/)
 })
 
 test('nothing is saved over a file a person left torn, as the settings it holds would be lost: the save says why', async () => {
@@ -59,7 +59,7 @@ test('a value that is not valid reads as the default, and a broken file as no se
   const { settings } = fresh()
   const store = memoryStore()
   const broken = settingsIn(store)
-  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"scheduled-agents.pace": -1}' })
+  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"automations.pace": -1}' })
   assert.equal(await broken.get(pace, P1), 6)
   await store.save(projectScope(P1), { [SETTINGS_FILE]: '{ torn' })
   assert.equal(await broken.get(pace, P1), 6)

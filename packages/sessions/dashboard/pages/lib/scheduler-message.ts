@@ -6,7 +6,7 @@ import { fromScheduler } from './who-acted.js'
 
 // What the scheduler's message says, read back from the text it sent the agent, so the chat shows each thing it brought on
 // its own card: a comment, a red check, an issue that changed, the queue's entry a session works. The text is the scheduler's
-// opening sentence (`scheduled-agents`' `check.ts`), then what the automation's shell line printed, its output, which only the
+// opening sentence (`automations`' `check.ts`), then what the automation's shell line printed, its output, which only the
 // module whose automation it is shows as cards (`chat.promptCards`): github-auto-reply's `reply`, Tickets'
 // `update-tickets` and `work-queue`. An output no module shows as cards is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
 // the chat says it is a list, then each entry.
@@ -17,7 +17,7 @@ export type PromptCards = OptionPlaces['chat.promptCards']
 /** The scheduler's first sentence to the agent: it says what the text after it is. */
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 
-/** The line that ends a long print the scheduler cut after a whole line (`scheduled-agents`' `check.ts`). */
+/** The line that ends a long print the scheduler cut after a whole line (`automations`' `check.ts`). */
 const CUT = /\n\(cut: the check printed .*\)$/
 
 /** What the automation's check printed, in the text the scheduler sent: after its opening sentence, when it has one. */

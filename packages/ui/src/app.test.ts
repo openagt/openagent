@@ -189,7 +189,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
       { module: defineModule<UiPlugin>({ name: 'notifications-command', plugin: { scope: 'computer' }, ui: { lifecycle: lifecycle('notifications-command') } }) },
       {
         module: defineModule<UiPlugin>({
-          name: 'scheduled-agents',
+          name: 'automations',
           plugin: { scope: 'computer' },
           ui: {
             lifecycle: {
@@ -223,7 +223,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
     'auto-reply stopping to pause',
     'projects stopping to pause',
   ])
-  assert.deepEqual(messages(errors), ['scheduled-agents ui.lifecycle.started: no clock'])
+  assert.deepEqual(messages(errors), ['automations ui.lifecycle.started: no clock'])
 })
 
 test('once the app started, a plugin kept per person or per computer starts and stops with its switch, its signal aborted as it stops; one kept per project does not', async () => {
@@ -284,7 +284,7 @@ test('a project removed with its files: each module answers what it removed and 
           },
         }),
       },
-      { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle: { projectRemoved: () => ({ removed: ['.scheduler'], kept: [] }) } } }) },
+      { module: defineModule<UiPlugin>({ name: 'automations', ui: { lifecycle: { projectRemoved: () => ({ removed: ['.scheduler'], kept: [] }) } } }) },
     ],
     errors,
   )
@@ -345,7 +345,7 @@ test('a project a module refuses to have removed is not: the first reason is the
 test('a plugin switched on in a project: the modules on there are told it came on', async () => {
   const told: string[] = []
   const app = appOf([
-    { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
+    { module: defineModule<UiPlugin>({ name: 'automations', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
     { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' } }) },
   ])
   await app.switchPlugin('github-auto-reply', true, P1)
@@ -362,7 +362,7 @@ test('a project added tells the modules on in it of each plugin on there, as its
   const app = appOf([
     {
       module: defineModule<UiPlugin>({
-        name: 'scheduled-agents',
+        name: 'automations',
         ui: { lifecycle: { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
       }),
     },

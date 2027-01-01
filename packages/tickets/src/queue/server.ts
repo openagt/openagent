@@ -1,7 +1,7 @@
 import { commandReader } from '@openagt/command'
 import { nodeGitRunner } from '@openagt/git'
 import { projectId } from '@openagt/plugins'
-import { AUTOMATIONS, type SchedulePace } from '@openagt/scheduled-agents'
+import { AUTOMATIONS, type SchedulePace } from '@openagt/automations'
 import { read } from '@openagt/ui/rpc'
 import { QUEUE_COMMAND } from './module.js'
 import { QUEUE_FILE } from '../names.js'

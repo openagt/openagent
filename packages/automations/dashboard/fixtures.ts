@@ -18,7 +18,7 @@ export const OPENS_AS = { login: 'openagent-bot' }
 export function hostAnswering(answer: (projectId: string, args: string[]) => ModuleCommandResult, opensAs: () => ModuleCommandResult = () => ({ ok: true, output: OPENS_AS })) {
   const runCommand = vi.fn(async (projectId: string, args: string[]) => answer(projectId, args))
   const call = vi.fn(async (projectId: string, name: string, input: object) => (name === 'opensAs' ? opensAs() : name === 'scheduler' ? runCommand(projectId, (input as { args: string[] }).args) : answer(projectId, callWords(name, input))))
-  const host = fakeHost('@openagt/scheduled-agents', { call })
+  const host = fakeHost('@openagt/automations', { call })
   return { host, runCommand, call }
 }
 

@@ -332,7 +332,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
 
 /** The key every part of the page reads {@link readSchedulers} of these projects under (their ids, joined): one read for all of them. */
 export function schedulersKey(projectIds: string): string {
-  return `scheduled-agents:rows:${projectIds}`
+  return `automations:rows:${projectIds}`
 }
 
 /** The module's server part, called from the page: typed by its file. */

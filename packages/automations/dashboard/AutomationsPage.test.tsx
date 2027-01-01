@@ -335,7 +335,7 @@ describe('the Automations page: its rows', () => {
     // The next visit, after a reload: the read does not answer yet.
     let answer: (result: ModuleCommandResult) => void = () => {}
     const call = vi.fn(() => new Promise<ModuleCommandResult>(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents', { call }))
+    show(fakeHost('@openagt/automations', { call }))
     expect(screen.getByRole('listitem', { name: '/work-queue' })).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
     answer({ ok: true, output: STATUS })
@@ -372,7 +372,7 @@ describe('the Automations page: its rows', () => {
   test("a row's switch moves at the press and is held while it saves; one the command refused goes back, with why", async () => {
     let answer: (result: ModuleCommandResult) => void = () => {}
     const runCommand = vi.fn((_projectId: string, _args: string[]): Promise<ModuleCommandResult> => new Promise(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents', { call: async (projectId, name) => (name === 'scheduler' ? runCommand(projectId, []) : { ok: true, output: STATUS }) }))
+    show(fakeHost('@openagt/automations', { call: async (projectId, name) => (name === 'scheduler' ? runCommand(projectId, []) : { ok: true, output: STATUS }) }))
     await screen.findByRole('region', { name: 'gemstack' })
     const toggle = screen.getByRole('switch', { name: 'Run /work-queue by itself' })
     fireEvent.click(toggle)

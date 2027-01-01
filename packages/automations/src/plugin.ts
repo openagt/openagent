@@ -1,5 +1,5 @@
-// `@openagt/scheduled-agents/plugin`: what a plugin limits automations with (#3194). Types only, so a
-// plugin's module loads nothing of scheduled-agents.
+// `@openagt/automations/plugin`: what a plugin limits automations with (#3194). Types only, so a
+// plugin's module loads nothing of automations.
 import type { Settings } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 
@@ -30,9 +30,9 @@ export type AutomationRoom = { account?: string } | { reason: string }
 /** A plugin's limit on automations: asked before each session an automation starts by itself, never for one a person asked for. */
 export type AutomationLimit = (args: AutomationLimitArgs) => Promise<AutomationRoom>
 
-/** The functions a plugin gives scheduled-agents (#3220): `defineModule<ScheduledAgentsPlugin>({ ..., 'scheduled-agents': { automationLimit } })`. */
-export interface ScheduledAgentsPlugin {
-  'scheduled-agents': {
+/** The functions a plugin gives automations (#3220): `defineModule<AutomationsPlugin>({ ..., automations: { automationLimit } })`. */
+export interface AutomationsPlugin {
+  automations: {
     /**
      * Its limit on automations. Without any, an automation starts as a person's session does, on the first
      * account that is not at its limit; with one, it starts where the plugin finds room, or not.

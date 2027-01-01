@@ -17,7 +17,7 @@ test("a new project has the pages of the packages with no switch and of the plug
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const always = ['git-branches', 'github', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
+    const always = ['git-branches', 'github', 'saved-prompts', 'automations', 'skills', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
       computer: ['cleanup', 'computer-resources', 'discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),
@@ -43,7 +43,7 @@ test("a package's own command and its server's functions answer, this computer's
     assert.ok(reads['@openagt/projects']?.includes('repos'))
     // The pages of Tickets, Automations and Logs read through their server parts.
     await calls.sendSwitchPlugin('tickets', true, id)
-    for (const name of ['tickets', 'scheduled-agents', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
+    for (const name of ['tickets', 'automations', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
 
     // sessions' accounts, as this computer keeps them: no sign-in under way,
     // and, on Linux with no display, no browser to sign in with.

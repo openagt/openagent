@@ -100,7 +100,7 @@ test('what one reads on the Overview stays where it is as a card above it grows 
     await page.waitForLoadState('networkidle')
     // "At work" just above the screen.
     await page.evaluate(`scrollTo(0, document.querySelector('[data-card="@openagt/sessions/working"]').getBoundingClientRect().bottom + scrollY + 10)`)
-    const read = card(page, '@openagt/scheduled-agents/scheduler')
+    const read = card(page, '@openagt/automations/scheduler')
     /** How tall "At work" is, and where a card under it stands on the screen. */
     const measure = async () => ({ tall: await working.evaluate(element => element.getBoundingClientRect().height), top: await read.evaluate(element => Math.round(element.getBoundingClientRect().top)) })
     const rest = await measure()

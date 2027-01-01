@@ -1,4 +1,4 @@
-import type { AutomationLimit } from '@openagt/scheduled-agents/plugin'
+import type { AutomationLimit } from '@openagt/automations/plugin'
 import { whyNotOn } from './accounts.js'
 import { LINE } from './line.js'
 

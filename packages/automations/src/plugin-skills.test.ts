@@ -39,7 +39,7 @@ test("a plugin's skill that names its command is read with the folder of that co
     await writeFile(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/replies', bin: { replies: 'bin/replies' } }))
     await writeFile(join(pkg, 'bin', 'replies'), '#!/bin/sh\necho []\n')
     const read = await pluginSkills(dir, createPlugins([plugin('replies', () => [{ name: 'reply', dir: pkg, command: 'replies' }])], { store: memoryStore() }))
-    assert.deepEqual(read.skills, [{ name: 'reply', dir: pkg, plugin: 'replies', label: 'replies', automations: [join(pkg, 'bin')] }])
+    assert.deepEqual(read.skills, [{ name: 'reply', dir: pkg, plugin: 'replies', label: 'replies', commands: [join(pkg, 'bin')] }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

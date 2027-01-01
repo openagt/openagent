@@ -11,7 +11,7 @@ import { createApp } from '@openagt/ui/testing'
 import { memorySettings } from '@openagt/plugins/testing'
 import { removeRepo, testRepo } from './testing.js'
 import { schedulersLifecycle, type SchedulersDeps } from './lifecycle.js'
-import { followPlugins } from './plugin-rows.js'
+import { followPlugins } from './plugin-automations.js'
 import { readState, switchedOnBy, updateState, withSwitchedOff, withSwitchedOn } from './state.js'
 
 const project = (dir: string): ProjectRef => ({ id: dir.slice(1), name: dir.slice(1), dir })
@@ -155,7 +155,7 @@ test('a project added after a plugin was switched on for every project has the a
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
     const plugins = createPlugins([
-      { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle } }) },
+      { module: defineModule<UiPlugin>({ name: 'automations', ui: { lifecycle } }) },
       await plugin('github-auto-reply', { reply: '  every: 1d\n  with-plugin: true\n' }),
       await plugin('tickets', { triage: '  every: 1d\n' }),
       await plugin('logs', { report: '  every: 1d\n' }),
@@ -219,7 +219,7 @@ test('a project removed from the list with its files: what the scheduler left go
     await access(folder)
     // This test's own process is alive: a state naming it reads as a scheduler that runs.
     await ran(process.pid)
-    await assert.rejects(async () => lifecycle.projectRemoved!(project(repo), context, { files: true }), { message: `the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop` })
+    await assert.rejects(async () => lifecycle.projectRemoved!(project(repo), context, { files: true }), { message: `the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/automations stop` })
     await ran()
     assert.deepEqual(await lifecycle.projectRemoved!(project(repo), context, { files: true }), { removed: ['.scheduler'], kept: [] })
     await assert.rejects(access(folder))

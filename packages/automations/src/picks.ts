@@ -5,7 +5,7 @@ import type { PacePick } from './pace.js'
 
 /**
  * This computer's switches (when, and who switched each on) and paces of a project's automations (#2394, decision 9): kept in
- * OpenAgent's settings (`scheduled-agents.automations`, per computer, by the project's id), where the
+ * OpenAgent's settings (`automations.picks`, per computer, by the project's id), where the
  * queue reads them too, and not in the state file. A scheduler OpenAgent started has those settings,
  * and so have the dashboard's commands and a session's agent (`Handed`). A command run by hand outside
  * OpenAgent has none: it reads every automation off, and saves no switch or pace.

@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { isPidAlive } from '@openagt/agent-driver'
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { AppContext, AppLifecycle } from '@openagt/ui/plugin'
-import type { PluginRow } from './plugin-rows.js'
+import type { PluginAutomation } from './plugin-automations.js'
 
 /** How often the projects are looked at again: one an automation was switched on in starts its scheduler, one whose last automation was switched off stops it. */
 export const LOOK_AGAIN_MS = 60_000
@@ -22,7 +22,7 @@ export interface SchedulersDeps {
   /** How often the projects are looked at again. */
   everyMs: number
   /** Have the automations of `project` that come and go with their plugin stand as it does; answers those that are on. */
-  follow: (project: ProjectRef, now: Date, app: AppContext) => Promise<PluginRow[]>
+  follow: (project: ProjectRef, now: Date, app: AppContext) => Promise<PluginAutomation[]>
 }
 
 /**
@@ -49,7 +49,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     await sessions.sweep(repo, { plugins, host: hostname(), isAlive: isPidAlive, bootedAt: sessions.computerBooted(), log })
   })
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-  const follow = async (project: ProjectRef, app: AppContext): Promise<PluginRow[]> => {
+  const follow = async (project: ProjectRef, app: AppContext): Promise<PluginAutomation[]> => {
     try {
       return await (deps.follow ?? (await scheduler()).followPlugins)(project, new Date(), app)
     } catch (err) {
@@ -121,7 +121,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     async pluginSwitchedOn(name, project, app) {
       for (const one of project ? [project] : await app.projects()) {
         const repo = one.dir
-        if (!(await follow(one, app)).some(row => row.plugin === name)) continue
+        if (!(await follow(one, app)).some(one => one.plugin === name)) continue
         started.add(repo)
         // `start` leaves one that runs as it is: also one a person stopped, which this switch asks to run.
         await start(repo, app.settings).catch((err: unknown) => log(`[scheduler] could not start the scheduler of ${repo}: ${said(err)}`))
@@ -134,7 +134,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
       if (!files) return undefined
       // With its files: what the scheduler left in the project goes too, once it is stopped.
       const outcome = await (await scheduler()).cleanup(project.dir, app.settings)
-      if (!outcome.ok) throw new Error(`the scheduler is running here (pid ${outcome.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop`)
+      if (!outcome.ok) throw new Error(`the scheduler is running here (pid ${outcome.pid}): stop it first with npx @openagt/automations stop`)
       return { removed: outcome.removed, kept: outcome.kept }
     },
   }

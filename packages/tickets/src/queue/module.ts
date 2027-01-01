@@ -1,7 +1,7 @@
 // The rules of the queue's page and card (`../../dashboard/queue/`), kept apart from React so they
 // are unit-tested like the rest of the package: how a queue entry reads on screen, what the "Add to
 // queue" action runs for the links a dashboard page hands it, and how the card starts agents on entries.
-import type { SchedulePace } from '@openagt/scheduled-agents'
+import type { SchedulePace } from '@openagt/automations'
 
 /**
  * The command that works the queue by itself, as a person types it without its slash: the

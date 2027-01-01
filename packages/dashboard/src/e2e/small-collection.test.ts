@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/plugins'
-import type { Status } from '@openagt/scheduled-agents'
+import type { Status } from '@openagt/automations'
 import { makeFixtureRepo } from './fixture.js'
 
 const BIN = fileURLToPath(new URL('./small-collection-bin.js', import.meta.url))
@@ -58,12 +58,12 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
       ['@openagt/git-branches', [id]],
       ['@openagt/github', [id]],
       ['@openagt/github-auto-reply', [id]],
-      ['@openagt/scheduled-agents', [id]],
+      ['@openagt/automations', [id]],
       ['@openagt/skills', [id]],
     ])
     assert.equal((await fetch(url)).status, 200)
     // Automations came with it and works: the plugin's automation is on.
-    const status = await callPart<Status>('@openagt/scheduled-agents', 'status', id, {})
+    const status = await callPart<Status>('@openagt/automations', 'status', id, {})
     assert.deepEqual(status.schedule.map(row => [row.automation, row.withPlugin]), [['reply', 'GitHub replies']])
     assert.deepEqual(Object.keys(status.switches ?? {}), ['reply'])
   } finally {

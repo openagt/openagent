@@ -35,7 +35,7 @@ export interface AutomationPicks {
 /** A project's automations as a computer keeps them, by its name as a person types it, without the slash (`work-queue`). */
 export type AutomationsPicks = Record<string, AutomationPicks>
 
-/** Where a person changes {@link AUTOMATIONS}: scheduled-agents' page, by its segment and its name. */
+/** Where a person changes {@link AUTOMATIONS}: automations' page, by its segment and its name. */
 export const AUTOMATIONS_PAGE = { segment: 'automations', label: 'Automations' } as const
 
 /** Who switched an automation on, as far as `value` says it: its parts that are words, the rest left out; none for no map. */

@@ -64,7 +64,7 @@
     "@openagt/report-bug": "workspace:*",
     "@openagt/safe": "workspace:*",
     "@openagt/saved-prompts": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
+    "@openagt/automations": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/tickets": "workspace:*",

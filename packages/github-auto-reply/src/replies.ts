@@ -913,10 +913,10 @@ function redChecks(contexts: readonly Node[], number: number): Came[] {
 
 /** Whether a newer run of the workflow of `suite` is among the checks `contexts` of the same commit: GitHub cancelled the older one for it (`cancel-in-progress`), and says both. */
 function replaced(suite: Node | null | undefined, contexts: readonly Node[]): boolean {
-  const sessionOf = (of: Node | null | undefined) => of?.['workflowRun'] as { runNumber: number; workflow: { id: string } } | null | undefined
-  const run = sessionOf(suite)
+  const workflowRunOf = (of: Node | null | undefined) => of?.['workflowRun'] as { runNumber: number; workflow: { id: string } } | null | undefined
+  const run = workflowRunOf(suite)
   return run != null && contexts.some(check => {
-    const other = sessionOf(check['checkSuite'] as Node | null | undefined)
+    const other = workflowRunOf(check['checkSuite'] as Node | null | undefined)
     return other?.workflow.id === run.workflow.id && other.runNumber > run.runNumber
   })
 }
