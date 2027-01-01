@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts } from './accounts.js'
+import { accountsFor, addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, notePlace, noteWindows, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { testLogins } from './test-logins.js'
 
@@ -70,6 +70,39 @@ test('a run takes the first account not at a limit, or the one it was told to wh
   assert.equal(freesIn(NOW + 12 * 60_000, NOW), '12 min')
   assert.equal(freesIn(NOW, NOW), 'less than a minute')
   assert.equal(freesIn(NOW + 20 * 24 * HOUR, NOW), '20 days')
+}))
+
+test('runs take the account that resets first, by its week, or its month where its plan has no week, never its 5 hours; one with no reset to come known after them, a free plan after every paid one (#3418)', withFile(path => {
+  for (const name of ['Dani', 'Suleiman', 'Free', 'Month']) addAccount(name, name, path)
+  const order = (now = NOW) => accountsFor(readAccounts(path), undefined, now).map(a => a.name)
+  assert.deepEqual(order(), [OWN_NAME, 'Dani', 'Suleiman', 'Free', 'Month'], 'nothing said yet: as they were added')
+  const week = (inHours: number) => ({ window: 'seven_day', percentUsed: 12, resetsAt: NOW + inHours * HOUR })
+  // Said by a turn, or by its agent's own reading.
+  noteWindows('Dani', [{ window: 'five_hour', percentUsed: 1, resetsAt: NOW + HOUR }, week(72)], NOW, path)
+  notePlace('Suleiman', [week(48)], 'ultra', path)
+  notePlace('Free', [{ window: 'thirty_day', percentUsed: 1, resetsAt: NOW + HOUR }], 'free', path)
+  notePlace('Month', [{ window: 'thirty_day', percentUsed: 1, resetsAt: NOW + 60 * HOUR }], 'plus', path)
+  assert.deepEqual(order(), ['Suleiman', 'Month', 'Dani', OWN_NAME, 'Free'])
+  // Suleiman's week is over, and when the next one ends is not said yet.
+  assert.deepEqual(order(NOW + 49 * HOUR), ['Month', 'Dani', OWN_NAME, 'Suleiman', 'Free'])
+  // The one picked is first all the same, and a limit passes the first over.
+  const accounts = () => accountsFor(readAccounts(path), undefined, NOW)
+  assert.equal(pickAccount(accounts(), NOW, 'Dani')?.name, 'Dani')
+  assert.equal(pickAccount(accounts(), NOW, '')?.name, 'Suleiman', 'none picked')
+  markLimited('Suleiman', NOW + HOUR, NOW, path)
+  assert.equal(pickAccount(accounts(), NOW)?.name, 'Month')
+}))
+
+test('what the order goes by is written only once it changed: a reading that says the same reset to the minute writes nothing', withFile(path => {
+  addAccount('Dani', 'x', path)
+  notePlace('Dani', [{ window: 'seven_day', percentUsed: 12, resetsAt: NOW + HOUR }], 'max', path)
+  const written = statSync(path).ino
+  notePlace('Dani', [{ window: 'seven_day', percentUsed: 13, resetsAt: NOW + HOUR + 30_000 }], 'max', path)
+  notePlace('Dani', [{ window: 'five_hour', percentUsed: 13 }], undefined, path)
+  notePlace('Gone', [{ window: 'seven_day', percentUsed: 13, resetsAt: NOW + HOUR }], 'max', path)
+  assert.equal(statSync(path).ino, written)
+  notePlace('Dani', [], 'ultra', path)
+  assert.deepEqual(readAccounts(path).map(a => [a.name, a.resetsAt, a.plan]), [[OWN_NAME, undefined, undefined], ['Dani', NOW + HOUR, 'ultra']])
 }))
 
 test('whether an account is added is asked of the list\'s own file: the person\'s own login alone is none', () => {

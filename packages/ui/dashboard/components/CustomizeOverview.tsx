@@ -1,14 +1,14 @@
 import { isValidElement, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, X } from 'lucide-react'
-import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
+import { Check, ChevronLeft, ChevronRight, GripVertical, MoveHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ownPick, widthsFor, type CardWidth, type OverviewLayouts, type WidthPick } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
 import { OverviewFoot } from './OverviewFoot.js'
-import { CARD_FLEX, OverviewRows, type Placed } from './OverviewRows.js'
+import { cardFlex, OverviewRows, type Placed } from './OverviewRows.js'
 import { Button } from './ui/button.js'
 import type { SaveOutcome } from './ui/saved.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
@@ -37,12 +37,17 @@ function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, d
 
 const WIDTH_WORDS: Record<CardWidth, string> = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '3/4': '¾', '1': 'Full' }
 
-/** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not, so nothing moves as it does. */
+/** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not. */
 const HEADING_ROOM = '[&_section>div:first-child:has(>h2)]:pr-7.5'
 /** The same for Done, which is wider: what the heading has at its right, not drawn meanwhile, gives it its width and keeps its height, so the name is cut no sooner than it must. */
 const DONE_ROOM = '[&_section>div:first-child:has(>h2)]:pr-17 [&_section>div:first-child>h2~*]:w-0 [&_section>div:first-child>h2~*]:whitespace-nowrap'
-/** What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu open, shows it too. */
-const HEADING_WAITS = '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0'
+/**
+ * What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu
+ * open, shows it too. Meanwhile it takes no width, so it cuts no name (#3397): it runs out to its left, under the name,
+ * and so shows and fades where it stands.
+ */
+const HEADING_WAITS =
+  '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0 [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:w-0 [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:justify-end [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:whitespace-nowrap'
 
 /** Where a dragged card lands: beside a card, or at the end. */
 type Aim = { id: string; side: 'before' | 'after' } | 'end'
@@ -67,14 +72,14 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
 }
 
 /**
- * The Overview's cards in rows, each at its width, in their order, a row's cards filling it. The
+ * The Overview's cards in rows, each at its width, in their order, a row's responsive cards filling it. The
  * cards of one row are as tall as its tallest, their content at the top: three bottoms at three
  * heights read as unfinished.
  *
  * While the person arranges them (`arranging`), on the cards themselves (his pick over a list in a
  * panel): each card on the page is drawn as it stands, at its width, with a small bar on its top
  * edge — a handle it is dragged by (or moved with the arrow keys; on a touch screen, by the buttons
- * either side), the widths it fits, and ✕, which takes it off the page. While a card is dragged, the
+ * either side), the widths it fits, and a bin, which takes it off the page. While a card is dragged, the
  * cards stand still and a bar in a gap shows where it lands: wherever the pointer is, over the
  * sidebar too, beside the card nearest to it. The cards'
  * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again
@@ -127,7 +132,7 @@ export function OverviewCards({
     updatePreferences({
       overviewLayouts: {
         ...layouts,
-        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
+        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== ownPick(card) ? { width } : {}) })),
       },
     })
   }
@@ -195,7 +200,7 @@ export function OverviewCards({
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
       // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
-      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', CARD_FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', cardFlex({ card, width }), onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -218,7 +223,12 @@ export function OverviewCards({
             last={at === shown.length - 1}
             onStep={by => step(card.id, by)}
             onWidth={picked => write(changed(card.id, { width: picked }))}
-            onHide={() => write(changed(card.id, { hidden: true }))}
+            onHide={() => {
+              flushSync(() => write(changed(card.id, { hidden: true })))
+              // Its bin is gone with it: the keyboard goes to the bin of the card that took its place, or of the one before.
+              const bins = rows.current?.querySelectorAll<HTMLElement>('[role="toolbar"] > :last-child > button')
+              bins?.[Math.min(at, bins.length - 1)]?.focus()
+            }}
             // Where Done stands above the card, the bar ends before it.
             {...(onCustomize && card.headless && { className: 'right-17' })}
           />
@@ -280,62 +290,89 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
   )
 }
 
-/** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and ✕. */
-function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: CardWidth[]; width: CardWidth; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: CardWidth) => void; onHide: () => void; className?: string }) {
+/** A section of a card's bar: its presses on a ground of their own, apart from the next section's (Rom's pick, #3394). */
+const BAR_SECTION = 'flex items-center rounded-md bg-foreground/5'
+
+/** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and the bin. */
+function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: WidthPick[]; width: WidthPick; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: WidthPick) => void; onHide: () => void; className?: string }) {
   return (
     // On the card's frame, over its top edge and above the card: it covers none of the card, however narrow the card or
     // long its title, and the card keeps its place. Its ground hides the frame's line under it, nothing else.
-    <div role="toolbar" aria-label={label} className={cn('absolute right-0 bottom-full z-10 flex h-5 items-center gap-1 bg-background px-1 pointer-coarse:gap-6', className)}>
-      <button
-        type="button"
-        aria-label={`Move ${label}: arrow keys`}
-        onKeyDown={event => {
-          const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0
-          if (by === 0) return
-          event.preventDefault()
-          onStep(by)
-        }}
-        className="focus-ring not-pointer-coarse:flex size-5 cursor-grab items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:hidden"
-      >
-        <GripVertical className="h-4 w-4" aria-hidden />
-      </button>
-      {/* A touch screen drags nothing: there a card moves by a press. */}
-      <span className="not-pointer-coarse:hidden pointer-coarse:flex pointer-coarse:gap-6">
-        <BarButton label={`Move ${label} earlier`} disabled={first} onClick={() => onStep(-1)}>
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </BarButton>
-        <BarButton label={`Move ${label} later`} disabled={last} onClick={() => onStep(1)}>
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </BarButton>
-      </span>
+    <div role="toolbar" aria-label={label} className={cn('absolute right-0 bottom-full z-10 flex h-5 items-center gap-2 bg-background px-1 pointer-coarse:gap-6', className)}>
+      <div className={BAR_SECTION}>
+        {/* A cursor of its own: the card has the grab hand all over, so with that one too nothing would change on the handle. */}
+        <button
+          type="button"
+          aria-label={`Move ${label}: arrow keys`}
+          onKeyDown={event => {
+            const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0
+            if (by === 0) return
+            event.preventDefault()
+            onStep(by)
+          }}
+          className="focus-ring not-pointer-coarse:flex size-5 cursor-move items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:hidden"
+        >
+          <GripVertical className="h-4 w-4" aria-hidden />
+        </button>
+        {/* A touch screen drags nothing: there a card moves by a press. */}
+        <span className="not-pointer-coarse:hidden pointer-coarse:flex pointer-coarse:gap-6">
+          <BarButton label={`Move ${label} earlier`} disabled={first} onClick={() => onStep(-1)}>
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+          </BarButton>
+          <BarButton label={`Move ${label} later`} disabled={last} onClick={() => onStep(1)}>
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </BarButton>
+        </span>
+      </div>
       {widths.length > 1 && (
         // Not in a narrow column, where every part is full width.
-        <div role="group" aria-label={`Width of ${label}`} className="flex items-center text-xs @max-2xl:hidden">
-          {widths.map(option => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === width}
-              onClick={() => onWidth(option)}
-              className={cn('focus-ring h-5 min-w-5 rounded-md px-1.5 tabular-nums transition-colors', option === width ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
-            >
-              {WIDTH_WORDS[option]}
-            </button>
-          ))}
+        <div role="group" aria-label={`Width of ${label}`} className={cn(BAR_SECTION, 'text-xs @max-2xl:hidden')}>
+          {widths.map(option => {
+            const press = {
+              type: 'button' as const,
+              'aria-pressed': option === width,
+              onClick: () => onWidth(option),
+              className: cn('focus-ring h-5 min-w-5 rounded-md px-1 tabular-nums transition-colors', option === width ? 'bg-card text-foreground shadow-sm ring-1 ring-hairline' : 'text-muted-foreground hover:bg-accent hover:text-foreground'),
+            }
+            if (option !== 'responsive')
+              return (
+                <button key={option} {...press}>
+                  {WIDTH_WORDS[option]}
+                </button>
+              )
+            // An icon, close to its neighbors: its word would lay the bar of a card a quarter wide over the card beside it.
+            return (
+              <Tooltip key={option}>
+                <TooltipTrigger render={<button {...press} className={cn(press.className, 'px-0.5')} aria-label="Responsive" />}>
+                  <MoveHorizontal className="size-4" aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent>Responsive: fills the free space in its row</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </div>
       )}
-      <BarButton label={`Take ${label} off the page`} onClick={onHide}>
-        <X className="size-4" aria-hidden />
-      </BarButton>
+      <div className={BAR_SECTION}>
+        {/* No ✕: right above Done, it read as closing the bar. */}
+        <BarButton label={`Take ${label} off the Overview`} hint="Take off the Overview. Add cards puts it back." onClick={onHide}>
+          <Trash2 className="size-3.5" aria-hidden />
+        </BarButton>
+      </div>
     </div>
   )
 }
 
-function BarButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+/** A press of the bar, named `label`; its tooltip says `hint`, or else its name. */
+function BarButton({ label, hint = label, disabled = false, onClick, children }: { label: string; hint?: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    // Drawn as small as the bar is tall; under a finger it takes 44 px all round, beyond what it draws.
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="focus-ring relative flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-3">
-      {children}
-    </button>
+    <Tooltip>
+      {/* Drawn as small as the bar is tall; under a finger it takes 44 px all round, beyond what it draws. */}
+      <TooltipTrigger
+        render={<button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="focus-ring relative flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-3" />}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
   )
 }

@@ -1,5 +1,6 @@
 import type { AppLifecycle } from '@openagt/ui/plugin'
 import type { CleanDeps, CleanHost } from './clean.js'
+import type { CleanUp } from './history.js'
 
 /** How long after OpenAgent started the first look is: its start, and the sessions that go on with it, come first. */
 const FIRST_MS = 10 * 60_000
@@ -10,14 +11,27 @@ const DUE_MS = 23.5 * 60 * 60_000
 
 let cleaning: Promise<void> | undefined
 
+/** The last clean-up, where it failed as a whole: what stopped it, a full disk say, may keep it out of the history too. */
+let failed: CleanUp | undefined
+
+export const failedCleanUp = (): CleanUp | undefined => failed
+
+/** Aborted once Cleanup is switched off, or OpenAgent stops: a clean-up a person asked for ends then too. */
+let over: AbortSignal | undefined
+
 /** Whether a clean-up is under way. */
 export const isCleaning = (): boolean => cleaning !== undefined
 
 /** Clean up now, one at a time: asked while one is under way, that one. */
 export function cleanNow(host: CleanHost, deps: CleanDeps = {}): Promise<void> {
+  const at = new Date().toISOString()
   return (cleaning ??= import('./clean.js')
-    .then(({ clean }) => clean(host, deps))
-    .catch((err: unknown) => console.log(`[cleanup] the clean-up failed: ${err instanceof Error ? err.message : String(err)}`))
+    .then(({ clean }) => clean(host, { ...(over ? { signal: over } : {}), ...deps }))
+    .then(() => void (failed = undefined))
+    .catch((err: unknown) => {
+      failed = { at, error: `The cleanup stopped: ${err instanceof Error ? err.message : String(err)}` }
+      console.log(`[cleanup] ${failed.error}`)
+    })
     .finally(() => (cleaning = undefined)))
 }
 
@@ -33,6 +47,7 @@ async function look(host: CleanHost, deps: CleanDeps): Promise<void> {
 export function cleanupLifecycle(every: { firstMs: number; lookMs: number } = { firstMs: FIRST_MS, lookMs: LOOK_EVERY_MS }): Pick<AppLifecycle, 'started'> {
   return {
     started(app) {
+      over = app.signal
       const once = (): void => void look(app, { signal: app.signal }).catch((err: unknown) => console.log(`[cleanup] could not look whether a clean-up is due: ${err instanceof Error ? err.message : String(err)}`))
       const first = setTimeout(once, every.firstMs)
       const timer = setInterval(once, every.lookMs)

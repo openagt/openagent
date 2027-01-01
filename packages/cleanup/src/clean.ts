@@ -123,10 +123,13 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const uses = deps.inUse ?? inUse
   const isAlive = deps.isAlive ?? isPidAlive
   const at = now.toISOString()
-  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE), host.settings.get(ENTIRE_MONTHS)])
+  const readPeriods = () => Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE), host.settings.get(ENTIRE_MONTHS)])
+  let [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await readPeriods()
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
-  await changeHistory(history => ({ ...history, last: { at } }), store)
+  // On a full disk nothing can be written, and this is what makes room: it goes on, and is kept once it did.
+  const note = () => changeHistory(history => ({ ...history, last: history.last?.at === at ? history.last : { at } }), store)
+  const noted = await note().then(() => true, () => false)
   const parents = [...new Set(sessions.flatMap(session => session.folders.map(dirname)))]
   await removeGoing(parents)
 
@@ -181,6 +184,8 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     if (await working(session)) continue
     const { id } = session
     try {
+      // Read again for each session: what a person switches off while it cleans up stays from then on.
+      ;[rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await readPeriods()
       const deleted = (entire && (await deleteEntire(session))) || (whole && (await deleteFolder(session))) || (rebuildable && (await deleteRebuildable(session)))
       if (deleted) await changeHistory(history => ({ ...history, pnpmDue: true }), store)
     } catch (err) {
@@ -190,6 +195,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     }
   }
   await removeGoing(parents)
+  if (!noted) await note()
   await cleanPnpm(host, deps)
 }
 

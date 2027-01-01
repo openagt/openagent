@@ -208,7 +208,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
         }
       </Slot>
       {/* The selection bar's room at the list's end, 16 under it, kept whether or not a row is ticked, so ticking moves nothing. */}
-      {!board && <div aria-hidden className="h-13 max-md:h-38" />}
+      {!board && <div aria-hidden className="h-13 max-md:h-43" />}
       {barRows.length > 0 && (
         <SelectionBar
           leaving={!hasSelection}
@@ -232,7 +232,7 @@ function SelectionBar({ leaving, count, onSelectAll, onClear, children }: { leav
         role="region"
         aria-label="Selected tickets"
         className={cn(
-          'pointer-events-auto absolute bottom-0 flex items-center gap-1 menu-surface rounded-lg py-1 pr-1 pl-4 text-sm',
+          'pointer-events-auto absolute bottom-0 flex items-center gap-2 menu-surface rounded-lg py-1 pr-1 pl-4 text-sm',
           // In the middle of the column, as wide as what it holds. On a phone part of the page's foot, on the column's
           // edges as the list is, and a grid: the count, Select all and the close on its first line, each add on a
           // line of its own under them, its words whole.
@@ -243,13 +243,13 @@ function SelectionBar({ leaving, count, onSelectAll, onClear, children }: { leav
       >
         <span className="mr-2 font-medium tabular-nums">{count} selected</span>
         {onSelectAll && (
-          <Button variant="ghost" size="sm" onClick={onSelectAll} className="max-md:h-11 max-md:justify-self-start">
+          // On a phone 32 high, clear of the bar's edge, and a finger's 44 around it.
+          <Button variant="secondary" size="sm" onClick={onSelectAll} className="max-md:relative max-md:h-8 max-md:justify-self-start max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5">
             Select all
           </Button>
         )}
-        {/* On a phone the adds are the bar's rows, as a phone's menu draws them: 4 in from its sides, their words on the
-            first line's inset. */}
-        <div className="contents max-md:order-last max-md:col-span-full max-md:-mx-3 max-md:flex max-md:flex-col max-md:*:h-11 max-md:*:w-full max-md:*:justify-start max-md:*:px-3">
+        {/* On a phone the adds are the bar's rows, each as wide as the bar's inset leaves, 8 apart. */}
+        <div className="contents max-md:order-last max-md:col-span-full max-md:flex max-md:flex-col max-md:gap-2 max-md:pb-3 max-md:*:h-11 max-md:*:w-full">
           {children}
         </div>
         <Button variant="ghost" size="icon-sm" aria-label="Clear the selection" title="Clear the selection (Esc)" onClick={onClear} className="text-muted-foreground max-md:col-start-3 max-md:-mr-3 max-md:size-11">

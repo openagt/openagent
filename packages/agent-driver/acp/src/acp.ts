@@ -125,11 +125,14 @@ class AcpSession implements DriverSession {
   }
 
   async prompt(words: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
-    const emit = makeEmit(this.startOpts.onEvent, this.agent.id)
+    const emit = makeEmit(event => {
+      // Known as the turn starts: one that fails has a conversation to go on with too.
+      if (event.type === 'session') this.lastSessionId = event.sessionId
+      this.startOpts.onEvent?.(event)
+    }, this.agent.id)
     const resumeId = opts.resume ? this.lastSessionId : undefined
     const turnOn = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> => this.turnOn(words, opts, resumeId, emitFn)
     const turn = resumeId === undefined ? await turnOn(emit) : await continuingTurn(this.agent.id, resumeId, emit, isConversationGone, turnOn)
-    if (turn.sessionId !== undefined) this.lastSessionId = turn.sessionId
     return finishTurn(this, turn, opts, emit)
   }
 

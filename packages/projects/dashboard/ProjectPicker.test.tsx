@@ -21,7 +21,7 @@ vi.mock('./calls.js', () => ({
   newProject: (host: unknown, name: string) => newProject(host, name),
 }))
 
-const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, agentPicksDetail, repoDetail, shownAddress } = await import('./ProjectPicker.js')
+const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, repoDetail, shownAddress } = await import('./ProjectPicker.js')
 const { default: projectsUi } = await import('./index.js')
 
 const ALPHA: ProjectSummary = { id: 'alpha-1', path: '/home/me/alpha', addedAt: '2026-01-01T00:00:00.000Z', name: 'alpha' }
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const NO_PROJECT = { label: 'No project', tip: 'The session works in a folder of its own' }
+const NO_PROJECT = { label: 'No project' }
 
 /** The repos a module offers (`project.repos`), mounted as the dashboard mounts a computer's module's. */
 type Where = { id: string; label: string; loadingWords?: string; repos: () => Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }> }
@@ -109,17 +109,6 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(repoDetail({ path: '/home/me/blog', url: '/srv/git/blog.git' })).toBe('/home/me/blog')
     expect(repoDetail({ path: '/home/me/blog', url: 'file:///srv/git/blog.git' })).toBe('/home/me/blog')
     expect(repoDetail({ path: '/home/me/notes' })).toBe('/home/me/notes')
-  })
-
-  test("the agent's pick: its row says it whole, with its mark, the projects it picks from and that it asks", async () => {
-    const none = { label: 'Any projects', tip: 'The agent picks the project your task needs', row: { label: 'Any projects', detail: agentPicksDetail(['alpha']) }, agent: true }
-    renderPicker({ none })
-    const row = await screen.findByRole('option', { name: /^Any projects/ })
-    expect(row.textContent).toContain('From alpha, by your task. It asks you when it can\u2019t tell.')
-    expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
-    expect(agentPicksDetail(['shop', 'blog'])).toBe('From shop and blog, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail(['a', 'b', 'c', 'd', 'e'])).toBe('From a, b, c and 2 more, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail([])).toBe('From the projects you add, by your task. It asks you when it can\u2019t tell.')
   })
 
   test("a project's row leads with its mark: its logo, else its two letters on its colour; it says its given name, and its repository's address where nothing else is said", async () => {
@@ -268,6 +257,15 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(onPick).toHaveBeenLastCalledWith('alpha-1')
   })
 
+  test('a search lists what is called so first: every folder has the name of the home it is in', async () => {
+    readRepos.mockResolvedValue(reposRead(['notes', 'some-home', 'home-page'].map(name => ({ path: `/home/me/${name}`, name }))))
+    renderPicker({ projects: [] })
+    await openMenu(trigger())
+    await screen.findByRole('option', { name: /notes/ })
+    fireEvent.change(search(), { target: { value: 'home' } })
+    expect(options()).toEqual(['home-page/home/me/home-page', 'some-home/home/me/some-home', 'notes/home/me/notes'])
+  })
+
   test('with nothing typed only the first repos are listed, and the search reaches the rest', async () => {
     const many = Array.from({ length: REPOS_SHOWN + 5 }, (_, i) => ({ path: `/home/me/r${i}`, name: `r${i}` }))
     readRepos.mockResolvedValue(reposRead(many))
@@ -401,8 +399,10 @@ describe('ProjectList, the left column of the box\'s menu', () => {
         modulesWith(),
       )
     control({})
-    expect(screen.getAllByRole('option')[0]!.textContent).toMatch(/^Any projects/)
-    fireEvent.click(await screen.findByRole('option', { name: /^Any projects/ }))
+    const row = screen.getAllByRole('option')[0]!
+    expect(row.textContent).toBe('Any projectsBased on your prompt, the agent picks one project, several, or none. If unsure which, it asks you.')
+    expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
+    fireEvent.click(row)
     expect(pickProject).toHaveBeenLastCalledWith(undefined)
     cleanup()
     control({ in: 'session' })
@@ -534,6 +534,33 @@ describe('SidebarProject', () => {
     await waitFor(() => expect(newProject).toHaveBeenCalledWith(expect.anything(), 'my-app'))
     rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', addedAt: '2026-01-01T00:00:00.000Z', name: 'my-app' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('my-app-3'))
+  })
+
+  test('a new project that could not be made says why', async () => {
+    newProject.mockRejectedValue(new Error("EACCES: permission denied, mkdir '/home/me/projects/my-app'"))
+    renderAdd()
+    fireEvent.click(dialog().getByRole('option', { name: /^New project/ }))
+    fireEvent.change(dialog().getByLabelText(/Its name/), { target: { value: 'my-app' } })
+    fireEvent.click(dialog().getByRole('button', { name: 'Make the project' }))
+    expect(await dialog().findByText("EACCES: permission denied, mkdir '/home/me/projects/my-app'")).toBeTruthy()
+  })
+
+  test('with no account at GitHub, its list says how to have one, not that no repo has that name; a search GitHub does not answer says so', async () => {
+    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith())
+    fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))
+    expect(await dialog().findByText('No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.')).toBeTruthy()
+    cleanup()
+    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith(GITHUB([], { unreached: 'GitHub did not answer.' })))
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'zzz' } })
+    expect(await dialog().findByText('GitHub did not answer.')).toBeTruthy()
+  })
+
+  test('a search while this computer is still looked through says that it is looking, not that no repo has that name', async () => {
+    readRepos.mockResolvedValue(reposRead([], { loading: true }))
+    renderAdd()
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'blog' } })
+    expect(await dialog().findByText('Looking for repos on this computer…')).toBeTruthy()
+    expect(dialog().queryByText(/No repo by that name/)).toBeNull()
   })
 })
 

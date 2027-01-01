@@ -17,7 +17,8 @@ export function TicketsModulePage({ projects, projectId, path }: UiPageProps) {
   const route = routeOf(projectId, path)
   if (route.view === 'list') return <TicketsPage projects={projects} />
   if (route.view === 'new') return <NewTicketPage projectId={route.projectId} />
-  if (route.view === 'ticket') return <TicketDetailPage projectId={route.projectId} slug={route.file} />
+  // A page of its own per ticket: an edit form open on one never goes on to the next, whose text it would write over.
+  if (route.view === 'ticket') return <TicketDetailPage key={`${route.projectId}/${route.file}`} projectId={route.projectId} slug={route.file} />
   if (route.view === 'plan') return <TicketPlanPage projectId={route.projectId} slug={route.file} />
   return <UnknownPage />
 }

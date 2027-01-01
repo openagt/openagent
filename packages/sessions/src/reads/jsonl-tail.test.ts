@@ -86,6 +86,29 @@ test('JsonlTailer buffers a torn trailing line until its newline arrives', async
   }
 })
 
+test('JsonlTailer reads a character whole when a read ends in the middle of it', async () => {
+  const dir = await tmpWorkspace()
+  const path = join(dir, 'log.jsonl')
+  try {
+    const seen: string[] = []
+    const tailer = new JsonlTailer<Line>(path, e => void seen.push(e.message))
+    const bytes = Buffer.from(line('déjà vu 🎉'))
+    // Every place the write can be cut at, those inside a character among them.
+    for (let at = 1; at < bytes.length; at++) {
+      await writeFile(path, '')
+      await tailer.pull()
+      await writeFile(path, bytes.subarray(0, at))
+      await tailer.pull()
+      await appendFile(path, bytes.subarray(at))
+      await tailer.pull()
+    }
+    assert.deepEqual(new Set(seen), new Set(['déjà vu 🎉']))
+    assert.equal(seen.length, bytes.length - 1)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('JsonlTailer resets when the log is truncated by a fresh run', async () => {
   const dir = await tmpWorkspace()
   const path = join(dir, 'log.jsonl')

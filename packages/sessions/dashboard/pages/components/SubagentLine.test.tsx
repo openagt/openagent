@@ -31,3 +31,9 @@ test('several are one row that counts them and how they stand, opening to a row 
   expect(screen.getByRole('button', { name: 'Open the subagent: Map the pages' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Open the subagent: Read the theme tokens' })).toBeTruthy()
 })
+
+test('subagents the person stopped are counted as stopped, not failed', () => {
+  const ended = (key: string, status: 'stopped' | 'failed'): SubagentRow => ({ ...done(key, key), status, call: { id: key, status, calls: 1 } })
+  render(<SubagentSteps rows={[ended('a', 'stopped'), ended('b', 'stopped'), ended('c', 'failed')]} />)
+  expect(screen.getByRole('button', { name: '3 subagents' }).textContent).toBe('3 subagents1 failed · 2 stopped')
+})

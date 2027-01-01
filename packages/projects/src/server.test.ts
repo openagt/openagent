@@ -55,6 +55,13 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
     assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
     assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` })
+    // A home folder that is a repository, as with dotfiles kept in git: the project is one of its own, not a folder of that one.
+    execFileSync('git', ['init', '-q'], { cwd: home })
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'dotfiles'], { cwd: home })
+    const blog = join(home, 'projects', 'blog')
+    assert.deepEqual(await newProject(host, { name: 'blog' }), { ok: true, path: blog })
+    assert.equal(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: blog, encoding: 'utf8' }).trim(), blog)
+    assert.equal(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: home, encoding: 'utf8' }).trim(), 'dotfiles')
   } finally {
     if (before === undefined) delete process.env.HOME
     else process.env.HOME = before
@@ -77,6 +84,37 @@ test('an address asked for while another repository of the same name is still cl
   // The same repository again joins the first ask.
   assert.deepEqual(await add('https://github.com/OpenAgt/skills.git'), { waiting: true })
   assert.deepEqual(asked, ['https://github.com/brillout/skills', 'https://github.com/openagt/skills'])
+})
+
+test('an answer nobody waited for is not given to who adds the same address later: it is tried anew', async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'projects-home-')))
+  const before = process.env.HOME
+  process.env.HOME = home
+  try {
+    // Another project's folder is where the repository would go, so nothing is cloned: that is the answer.
+    await mkdir(join(home, 'projects', 'shop'), { recursive: true })
+    await writeFile(join(home, 'projects', 'shop', 'notes.md'), 'mine')
+    let asks = 0
+    let known = (): void => {}
+    const host = computerRpcHost({ plugins: fakePlugins<GitPlugin>({ git: { accounts: { git: () => (asks++, new Promise(resolve => (known = () => resolve(undefined)))) } } }) })
+    const add = () => addFromAddress(host, { address: 'github.com/acme/shop', waitMs: 1 })
+    assert.deepEqual(await add(), { waiting: true })
+    // The page is closed: the answer comes, and nobody takes it for ten seconds.
+    const rest = setTimeout
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    known()
+    for (let n = 0; n < 50; n++) {
+      await new Promise(resolve => rest(resolve, 10))
+      t.mock.timers.tick(10_000)
+    }
+    t.mock.timers.reset()
+    assert.deepEqual(await add(), { waiting: true })
+    assert.equal(asks, 2)
+  } finally {
+    if (before === undefined) delete process.env.HOME
+    else process.env.HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {

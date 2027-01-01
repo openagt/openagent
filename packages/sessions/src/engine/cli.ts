@@ -15,7 +15,7 @@ import { anyPick, profileNamed, runProfile, sessionPicksNamed } from './profile.
 import { hasImage, hasFile } from '@openagt/agent-driver'
 import { DISTRIBUTION_ENV, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
 import { NO_PUBLISH } from './records.js'
-import { parseWithTexts, readRunLine } from './run-line.js'
+import { givenLine, parseWithTexts, readRunLine } from './run-line.js'
 
 /**
  * The command line: JSON on stdout, one line for a person on stderr, and the exit code says how
@@ -78,8 +78,8 @@ export interface CliIo {
   stderr: (line: string) => void
 }
 
-export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner()): Promise<number> {
-  return runCommandLine(argv, io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io, git)
+export async function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner()): Promise<number> {
+  return runCommandLine(await givenLine(argv), io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io, git)
 }
 
 /**

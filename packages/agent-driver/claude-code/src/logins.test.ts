@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { DriverQuota } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
-import { claudeAccountsDir } from './claude-accounts.js'
+import { accountEnv, accountFolder, claudeAccountsDir } from './claude-accounts.js'
 import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'
 import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
@@ -73,6 +73,24 @@ test("the person's own login is there from the environment or Claude Code's own 
     assert.deepEqual(await logins.whoIs(own, { ...env, CLAUDE_CONFIG_DIR: join(env['HOME']!, 'elsewhere') }), {}, 'Claude Code keeps it where CLAUDE_CONFIG_DIR says')
   }))
 
+test("in a session on an added account, the person's own login is still theirs: who it is, and whether it is there", () =>
+  inDir(async (env, dir) => {
+    const logins = claudeLogins()
+    await signedInAs(env, { emailAddress: 'ada@example.com' })
+    const turn = accountEnv(ADDED, env)
+    await writeFile(join(accountFolder(ADDED, env), '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'work@example.com', accountUuid: 'work-uuid' } }))
+    assert.deepEqual(await logins.whoIs(OWN, turn), { email: 'ada@example.com' })
+    assert.equal(logins.ownLoginThere(turn), true)
+    assert.equal(accountEnv(OWN, turn)['CLAUDE_CONFIG_DIR'], undefined, 'and a turn on it runs on it')
+    // Kept somewhere of their choosing, it is read there.
+    const theirs = join(dir, 'their-claude')
+    await mkdir(theirs)
+    await writeFile(join(theirs, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'ada@elsewhere.example' } }))
+    const there = accountEnv(ADDED, { ...env, CLAUDE_CONFIG_DIR: theirs })
+    assert.deepEqual(await logins.whoIs(OWN, there), { email: 'ada@elsewhere.example' })
+    assert.equal(accountEnv(OWN, there)['CLAUDE_CONFIG_DIR'], theirs)
+  }))
+
 test('a login that reached its time limit is no login, though Claude Code still says who it was: an added account is signed out, and so is the person\'s own (#3179)', () =>
   inDir(async env => {
     const logins = claudeLogins()
@@ -108,7 +126,7 @@ function signsIn(uuid: string | false, asked: MintOptions[] = []) {
   }
 }
 
-test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is refused; taken off, it is logged out there and its folder goes", () =>
+test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is not kept twice; taken off, it is logged out there and its folder goes", () =>
   inDir(async env => {
     const asked: MintOptions[] = []
     const loggedOut: (string | undefined)[] = []
@@ -133,11 +151,10 @@ test("a new account signs in with Claude Code's own `claude auth login`, in a fo
     assert.equal(logins.isSignInCode('a-code_from#the.page~'), true)
     assert.equal(logins.isSignInCode('not a code!'), false)
 
-    // The same account again, as an added one or as the person's own: refused, and nothing of it kept.
-    const again = await claudeLogins({ mint: signsIn('work-uuid'), logOutIn }).signIn([work], {}, env)
-    assert.equal(again.ok, false)
-    await signedInAs(env, { accountUuid: 'own-uuid' })
-    assert.equal((await claudeLogins({ mint: signsIn('own-uuid'), logOutIn }).signIn([work], {}, env)).ok, false)
+    // The same account again, as an added one or as the person's own: which one is said, and nothing of it kept.
+    assert.deepEqual(await claudeLogins({ mint: signsIn('work-uuid'), logOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: work })
+    await signedInAs(env, { accountUuid: 'own-uuid', emailAddress: 'ada@example.com' })
+    assert.deepEqual(await claudeLogins({ mint: signsIn('own-uuid'), logOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: OWN })
     // A sign-in that went nowhere leaves no folder; nor does one stopped half-way, whose folder the next sign-in takes away.
     assert.equal((await claudeLogins({ mint: signsIn(false), logOutIn }).signIn([work], {}, env)).ok, false)
     assert.deepEqual(await readdirOr(claudeAccountsDir(env)), [login])
@@ -153,6 +170,16 @@ test("a new account signs in with Claude Code's own `claude auth login`, in a fo
     assert.equal(logins.addedLoginThere?.({ name: 'Old', login: 'sk-ant-oat01-old' }, env), false)
   }))
 
+test("the person's own account whose login has ended can be added: no run can use that login, and no list shows it (#3445)", () =>
+  inDir(async env => {
+    await signedInAs(env, { accountUuid: 'own-uuid', emailAddress: 'ada@example.com' })
+    const own = join(env['HOME']!, '.claude')
+    await mkdir(own, { recursive: true })
+    await writeFile(join(own, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', loginEnded: 'time_limit' } }))
+    const signed = await claudeLogins({ mint: signsIn('own-uuid'), logOutIn: () => Promise.resolve() }).signIn([OWN], {}, env)
+    assert.equal(signed.ok, true)
+  }))
+
 /** A folder's names, none when it is not there. */
 async function readdirOr(dir: string): Promise<string[]> {
   return (await import('node:fs/promises')).readdir(dir).catch((): string[] => [])
@@ -166,6 +193,12 @@ test("the person's own login is read with /usage: a session, a week and a single
       { window: 'five_hour', percentUsed: 2 },
       { window: 'seven_day_opus', percentUsed: 90 },
     ])
+  }))
+
+test("a single model's week goes by the model's name alone, however Claude Code words it", () =>
+  inDir(async env => {
+    const { logins } = counted(() => Promise.resolve({ available: true, windows: [{ label: 'Current week (Sonnet only)', kind: 'week-model', percentUsed: 3 }] }))
+    assert.deepEqual(await logins.usage(OWN, { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), [{ window: 'seven_day_sonnet', percentUsed: 3 }])
   }))
 
 test('the reading kept on this computer (by whoever read it: the poller, a card, a scheduler) serves a while, so Claude Code is not asked; then it is', () =>

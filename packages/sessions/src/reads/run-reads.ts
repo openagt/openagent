@@ -13,6 +13,7 @@ import type { RunOptions } from '../run-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { contextCapOf } from '../context-cap.js'
 import { logCardFile, logDiaryFile, type RunAgent } from '@openagt/agent-driver'
+import { byGivenName } from '../given-name.js'
 import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { fromDiaryLine } from './run-events.js'
 import { findRun, findRuns, keptRuns, readDiary } from '../record-store.js'
@@ -36,7 +37,8 @@ export interface RunFolder {
 
 /**
  * A run's card as it stands: its live card's facts over its record's, fact by fact, so a fact only
- * the record learned stays (the pull request a press opened once the run's process was gone). The
+ * the record learned stays (the pull request a press opened once the run's process was gone), and
+ * the name a person gave the run is its record's ({@link byGivenName}). The
  * one merge of the two: a resumed run has a record from its first leg and works again, and the
  * record alone would show it ended.
  */
@@ -44,7 +46,7 @@ export function standing(record: RunCard | undefined, live: RunCard | undefined)
   if (!live) return record
   if (!record) return live
   const pr = live.pr ?? record.pr
-  return { ...record, ...live, ...(pr ? { pr } : {}), caller: { ...record.caller, ...live.caller } }
+  return byGivenName({ ...record, ...live, ...(pr ? { pr } : {}), caller: { ...record.caller, ...live.caller } }, record)
 }
 
 /**

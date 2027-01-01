@@ -77,6 +77,12 @@ export function TeamSettings() {
   )
 }
 
+/** When a teammate last signed in. The first owner of before, since Team mode was turned off and on again by another, has signed in, but at no time kept. */
+function signedInWords({ signedIn, person }: TeamMember): string {
+  if (signedIn) return `signed in ${formatAge(signedIn)}`
+  return person ? 'not signed in' : 'invited, never signed in'
+}
+
 function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; members: TeamMember[]; isOwner: boolean; onChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | undefined>()
   const change = async (path: '/members/remove' | '/members/role', body: { login: string; owner?: boolean }) => {
@@ -93,7 +99,7 @@ function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; me
             key={member.login}
             {...(member.person ? { person: member.person } : {})}
             login={member.login}
-            detail={[member.owner ? 'owner' : undefined, member.signedIn ? `signed in ${formatAge(member.signedIn)}` : 'not signed in yet'].filter(Boolean).join(' · ')}
+            detail={`${member.owner ? 'owner' : 'member'} · ${signedInWords(member)}`}
             {...(isOwner
               ? {
                   menu: (

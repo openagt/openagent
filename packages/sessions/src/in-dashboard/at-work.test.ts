@@ -37,6 +37,11 @@ test('a session in the lists of two projects is listed once, in the first', asyn
   assert.deepEqual(active.map(agent => agent.projectId), ['a'])
 })
 
+test('a session at work says the coding agent and the account it is on, once its record does', async () => {
+  const active = await buildAtWork([project('a')], { agents: async () => [run('on', { driver: 'codex', codingAccount: 'Dani' }), run('starting')], sessions: none })
+  assert.deepEqual(active.map(agent => [agent.agentId, agent.driver, agent.codingAccount]), [['on', 'codex', 'Dani'], ['starting', undefined, undefined]])
+})
+
 test('a session with no project is listed, named by the projects it has a copy of, and is at work in each of them', async () => {
   const active = await buildAtWork([project('vike')], {
     agents: async () => [run('own')],

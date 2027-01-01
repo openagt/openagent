@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, quotaTone, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
-import { accountWindows, keptOutWords, timeUntil, type AccountWindow } from './accounts.js'
+import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
 import type { CountedAccount } from './advice.js'
 import { paceWords } from './pace.js'
 import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
+import { useAtWork } from './use-at-work.js'
 
-// The accounts each coding agent's runs try, in order: how much is left of each, adding one: the
+// The accounts each coding agent's runs try, in order, the one that resets first first (#3418): which ones
+// sessions are running on now, how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
 // the Usage card (#3361), one card (#3367): how all the accounts are used together at its top, then a part for each
 // agent, with how its own are beside them (`UsedTogether.tsx`); in Settings › Accounts, the accounts alone.
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
+// No account has a colour, even one used up or signed out: the colours are for how the accounts are used together (#3385).
 // Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
 // Which one a session starts on is picked beside its coding agent: under the message box, and for
 // every session in the Default profile.
@@ -32,6 +35,8 @@ const ADDING_EVERY_MS = 2_000
 const AGENTS = [
   {
     id: 'claude',
+    /** What a session's record names it by. */
+    driver: 'claude-code',
     name: 'Claude Code',
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
@@ -48,6 +53,7 @@ const AGENTS = [
   },
   {
     id: 'codex',
+    driver: 'codex',
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
@@ -93,6 +99,8 @@ interface Account {
   of?: string
   mine?: boolean
   shared?: true
+  /** The person's Default profile starts sessions on it. */
+  picked?: true
 }
 
 /** How full an account is, as `account-rotation usage` prints it. */
@@ -206,7 +214,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * What is known of an account beside what its row says, under the row as it opens (#2529): who its
  * login is at the agent's service, where it comes from, whose it is on a team, the moment each of its
  * limits resets and how its week is going (#3356), when that was read, a limit and when it was hit,
- * and its place in the order runs try them.
+ * and its place in the order runs try them, saying which one the next session starts on, and which one the Default profile puts first.
  */
 function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
   const who = account.signedInAs
@@ -218,7 +226,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
   const resetting = windows.filter(window => window.resetsAt !== undefined && window.resetsAt > now)
   return (
     <dl className="space-y-1 text-xs">
-      <Fact name="Signed in as">{account.signedOut ? <span className="text-warning">Signed out</span> : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
+      <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
       <Fact name="From">{from}</Fact>
       {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : account.of, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       {resetting.length > 0 && (
@@ -234,17 +242,17 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
       {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? <><Ago at={reads.at} />, by its last run</> : 'Now'}</Fact>}
       {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
-          <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
+          {`Resets ${moment(account.limitedUntil!, now)}`}
           {account.limitedAt !== undefined && <span className="text-muted-foreground">, hit <Ago at={account.limitedAt} /></span>}
         </Fact>
       )}
       {isLimited(account, now) && account.refused !== undefined && (
         <Fact name="Refused">
-          <span className="block text-warning"><Linked text={account.refused} /></span>
+          <span className="block"><Linked text={account.refused} /></span>
           <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
-      {place.of > 1 && <Fact name="Order">{`${ordinal(place.at)} of ${place.of}${next ? ' · next in line' : ''}`}</Fact>}
+      {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, ...(next ? ['next in line'] : []), ...(account.picked ? ['picked in the Default agent profile'] : [])].join(' · ')}</Fact>}
     </dl>
   )
 }
@@ -274,8 +282,8 @@ const isLimited = (account: Account, now: number): boolean => account.limitedUnt
 /** Whether no session can take it until the person does something: it is signed out, or its agent refuses it. */
 const isShut = (account: Account, now: number): boolean => isSignedOut(account) || (isLimited(account, now) && account.refused !== undefined)
 
-/** The accounts a limit does not keep out, in the order runs try them. */
-const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isLimited(each, now))
+/** The accounts a run can take now, signed in and kept out by no limit, in the order runs try them. */
+const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isSignedOut(each) && !isLimited(each, now))
 
 /** What a code Claude did not take is told as: its page still has the right one. */
 const REFUSED_WORDS = "Claude didn't take that code. Copy it whole from its page, and paste it again."
@@ -432,7 +440,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
         </p>
       )}
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
       </div>
@@ -453,11 +461,12 @@ const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px 
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'logout' }
 
-function AgentAccounts({ agent, accounts, usage, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
-  const free = freeOnes(accounts, now)
+  // The one the next session starts on, of two or more.
+  const next = accounts.length > 1 ? freeOnes(accounts, now)[0] : undefined
   const press = (args: string[]): void => {
     setOpen(undefined)
     onPress(args)
@@ -487,8 +496,8 @@ function AgentAccounts({ agent, accounts, usage, reading, apart, widest, names, 
               names={names}
               marked={!apart}
               now={now}
-              inUse={accounts.length > 1 && free[0] === account}
-              next={accounts.length > 1 && free[1] === account}
+              inUse={inUse.has(account.name)}
+              next={next === account}
               place={{ at: index, of: accounts.length }}
               open={open?.name === account.name ? open : undefined}
               onOpen={opened => setOpen(opened && { ...opened, name: account.name })}
@@ -516,19 +525,17 @@ const limitsNamed = (windows: readonly { window: string }[]): boolean => windows
  */
 function LimitLine({ window: { label, percent, resetsAt }, name, width, now }: { window: AccountWindow; name: string | undefined; width: number; now: number }) {
   const left = quotaLeft(percent)
-  // Gray, as a colour says how fast several accounts are used together; one all but used up is red.
-  const tone = left <= 5 ? quotaTone(left) : { bar: 'bg-foreground/45', barTrack: 'bg-foreground/10', text: '' }
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
     <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className="flex flex-wrap items-center gap-x-2 text-xs">
       {/* Between the two widths it stands under the account's name, as wide as that. */}
       {name !== undefined && <span className={cn('w-9 shrink-0 text-muted-foreground', name === '' ? '@min-[24rem]/account:@max-[30rem]/account:hidden' : '@min-[24rem]/account:@max-[30rem]/account:w-37')}>{name}</span>}
       <span className="min-w-0 flex-1">
-        <span data-capacity={width} style={{ width: `${width * 100}%` }} className={cn('block h-1.5 min-w-0.5 overflow-hidden rounded-full', tone.barTrack)}>
-          <span className={cn('block h-full rounded-full', tone.bar)} style={{ width: `${left}%` }} />
+        <span data-capacity={width} style={{ width: `${width * 100}%` }} className="block h-1.5 min-w-0.5 overflow-hidden rounded-full bg-foreground/10">
+          <span className="block h-full rounded-full bg-foreground/45" style={{ width: `${left}%` }} />
         </span>
       </span>
-      <span className={cn('w-14 shrink-0 text-right font-medium tabular-nums', tone.text)}>{`${left}% left`}</span>
+      <span className="w-14 shrink-0 text-right font-medium tabular-nums">{`${left}% left`}</span>
       {/* With none to say it keeps its room, so that the bars of all the rows end on one line. */}
       <span className={cn('w-full shrink-0 text-right whitespace-nowrap text-muted-foreground @[22rem]/account:w-24', resets === undefined && '@max-[22rem]/account:hidden')}>{resets}</span>
     </div>
@@ -567,11 +574,11 @@ function AccountRow({
   /** It stands among other agents' accounts: with its agent's mark, and hairlines around it. */
   marked: boolean
   now: number
-  /** Runs are on it now, of two accounts or more. */
+  /** A session is running on it now. */
   inUse: boolean
-  /** Runs go to it next, of two accounts or more. */
+  /** The next session starts on it, of two accounts or more. */
   next: boolean
-  /** Its place in the order runs try them, of how many: the first is first already. */
+  /** Its place in the order runs try them, of how many. */
   place: { at: number; of: number }
   /** Undefined while the row is closed. */
   open: Opened | undefined
@@ -622,12 +629,12 @@ function AccountRow({
           <div className={cn('min-w-0 space-y-1 @[30rem]/account:col-span-1', named ? '@max-[24rem]/account:col-span-full' : 'col-span-full @[24rem]/account:col-span-1')}>
             {shut ? (
               <div className="flex items-center gap-x-1">
-                <p className="mr-auto text-xs text-warning">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
+                <p className="mr-auto text-xs text-muted-foreground">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
                 {/* Over the press that covers the row. */}
-                <span className="relative flex shrink-0 items-center gap-1">
+                <span className="relative flex shrink-0 items-center gap-2">
                   {/* Where it has no room, and once the row is open, it is among the row's presses. */}
                   {refused && !isOpen && (
-                    <Button variant="ghost" size="sm" className="text-muted-foreground @max-[30rem]/account:hidden" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                    <Button variant="secondary" size="sm" className="@max-[30rem]/account:hidden" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
                       Check again
                     </Button>
                   )}
@@ -646,7 +653,7 @@ function AccountRow({
               </div>
             ) : (
               <>
-                {unsaidLimit && <p className="text-xs text-warning">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
+                {unsaidLimit && <p className="text-xs text-muted-foreground">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
                 {windows.map(window => (
                   <LimitLine key={window.window} window={window} name={named ? upperFirst(window.label) : names ? '' : undefined} width={plan.capacity / widest} now={now} />
                 ))}
@@ -677,36 +684,36 @@ function AccountRow({
                 <p className="text-xs text-muted-foreground">
                   {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
                 </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-1">
+                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
                   <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
                     {open.asking === 'logout' ? 'Log out' : 'Remove'}
                   </Button>
-                  <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
+                  <Button ref={cancel} size="sm" variant="secondary" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
                   </Button>
                 </div>
               </>
             ) : (
               <>
-              <div className="-ml-2 flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-2">
                 {refused && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                  <Button variant="secondary" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
                     Check again
                   </Button>
                 )}
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
+                  <Button variant="secondary" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
                     {account.shared ? 'Stop sharing' : 'Share with the team'}
                   </Button>
                 )}
                 {account.own && account.mine !== false && (
-                  <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
                     Log out
                   </Button>
                 )}
                 {!account.own && account.mine !== false && (
-                  <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
                     Remove
                   </Button>
                 )}
@@ -964,11 +971,13 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
 
   // Rotation does something only for an agent with two accounts or more.
   // The person's own login, logged out, is not one to list; an added one signed out is, with its way back in.
-  const shown = (agent: AgentId): Account[] => (list?.ok ? (list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
+  const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
   const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
   // An account is added with its agent's program: one not installed is offered no Add.
   const installed = (agent: AgentId): boolean => !(list?.ok && list.accounts.notInstalled?.includes(agent))
   const addable = AGENTS.filter(agent => installed(agent.id))
+  const { active } = useAtWork()
+  const runningOn = (driver: string): Set<string> => new Set(active.flatMap(session => (session.driver === driver && session.codingAccount !== undefined ? [session.codingAccount] : [])))
   const used = (agent: AgentId): Usage[] => (usage?.ok ? (usage.accounts[agent] ?? []) : [])
   const counted = (agent: (typeof AGENTS)[number]): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
   const counting = AGENTS.filter(agent => counted(agent).length > 0)
@@ -981,6 +990,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       agent={agent}
       accounts={shown(agent.id)}
       usage={used(agent.id)}
+      inUse={runningOn(agent.driver)}
       reading={usage === undefined}
       apart={overview && !none}
       widest={widest}
@@ -1001,10 +1011,10 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           {/* What this card's package does with them, said only where it does something: an agent with two accounts or more. */}
           {rotates && (
             <Tooltip>
-              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="What happens at an account's limit" className="text-muted-foreground" />}>
+              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Which account a session uses" className="text-muted-foreground" />}>
                 <Info className="size-4" aria-hidden />
               </TooltipTrigger>
-              <TooltipContent className="max-w-xs">When an account hits its limit, the next free one of the same agent takes the run over where it stopped.</TooltipContent>
+              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its limit, the next free one of the same agent takes the session over where it stopped.</TooltipContent>
             </Tooltip>
           )}
           {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}
@@ -1038,7 +1048,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
             overview && !none ? (
               <Panel className="grid-cols-1">
                 {counting.length > 1 && (
-                  <li className="px-4 py-4">
+                  <li className="px-4 py-3">
                     <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
                   </li>
                 )}
@@ -1050,7 +1060,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           )
         }
       </Slot>
-      {failed !== undefined && <p className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
+      {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
       {AGENTS.map(agent => {
         const why = adding?.[agent.id]?.failed

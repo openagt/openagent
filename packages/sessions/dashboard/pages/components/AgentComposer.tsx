@@ -1,5 +1,5 @@
 import { Linked, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile } from '@openagt/ui/module'
-import { DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
+import { DaemonDown, keepDraft, keepDraftAttachments, keepSending, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop, type ControlBox } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -24,7 +24,8 @@ const NOT_SENT: Record<NotSent, string> = {
   failed: 'Not sent: the session could not go on with it. Send it again to try once more.',
 }
 
-/** How long after an Esc that closed something a second Esc is still that press, said twice: a double press. */
+/** How long after a press a second one is still that press, said twice: an Esc after the one that closed something, a
+ *  click after the one on Send, whose place Stop takes. */
 const DOUBLE_PRESS_MS = 500
 
 /** A message sent to a working agent that it has not read yet: shown waiting until it lands. */
@@ -35,6 +36,8 @@ export interface QueuedMessage {
   later: boolean
   /** The images and files it goes with, by the names the dashboard kept them under (`attachments.ts`). */
   attachments?: string[] | undefined
+  /** Sent while a Stop was on its way: the run may have ended just before it, and then goes on with it. */
+  stopping?: true
 }
 
 // One composer for a session, live or finished (#1026). Nothing stands above the box but a message
@@ -155,6 +158,8 @@ export function AgentComposer({
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, by the button or by Esc.
   const down = useContext(DaemonDown)
+  const isDown = useRef(down)
+  isDown.current = down
   // The "Auto" menu, as the launcher's (his pick): how far the run takes its work. A pick goes with
   // the next message and holds from it on. Sent to a working run, it shows until the run's record
   // says it, which is when its turn ends and it takes the message. Sent to an ended run, the menu
@@ -184,9 +189,10 @@ export function AgentComposer({
   // The session shown now: a send's answer, back after another was picked, leaves that one's box and menus alone.
   const shown = useRef(agentId)
   shown.current = agentId
-  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. */
-  const say = async (text: string, later: boolean, attachments: string[]): Promise<boolean> => {
+  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
+  const say = async (text: string, later: boolean, attachments: string[], unreached: () => void): Promise<boolean> => {
     const wasLive = live
+    const wasStopping = stopping
     // An ended run's continuation takes seconds to write its first line; the message shows now.
     if (!wasLive) {
       if (attachments.length > 0) onSending?.(text, attachments)
@@ -198,7 +204,7 @@ export function AgentComposer({
     const send = () => projectSessions.message(projectId, { agentId, text, ...(picked !== null ? { publish: picked } : {}), ...(wasLive ? { id } : {}), ...(wasLive && later ? { later } : {}), ...extras })
     // Sent is sent: one that meets OpenAgent restarting goes once it is back, also after the page was left.
     const outcome = await run(
-      () => untilReached(send),
+      () => untilReached(() => send().catch((err: unknown) => (unreached(), Promise.reject(err)))),
       'Could not send. Your text is kept, try again.',
     )
     if (!outcome.ok) {
@@ -209,13 +215,21 @@ export function AgentComposer({
     // What the controls changed went with it: the record says it from here on, the model and the effort once the session took them.
     if (went !== undefined) keepSentPick(projectId, agentId, wasLive ? id : undefined, went, options)
     setNext(null)
-    if (wasLive) onQueued?.({ id, text, later, ...(attachments.length > 0 ? { attachments } : {}) })
+    if (wasLive) onQueued?.({ id, text, later, ...(wasStopping ? { stopping: true as const } : {}), ...(attachments.length > 0 ? { attachments } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
     else onContinued?.(text)
     return true
   }
 
+  // Stop stands where Send stood as soon as the box empties: the second click of a double click on Send lands on it,
+  // and is no Stop.
+  const sentAt = useRef(-Infinity)
+  const pressStop = () => {
+    if (Date.now() - sentAt.current >= DOUBLE_PRESS_MS) stopSession()
+  }
+
   const send = async (text: string, { later, attachments }: { later: boolean; attachments: string[] }): Promise<void> => {
+    sentAt.current = Date.now()
     // The box is emptied as the message goes, so what is typed meanwhile stays; a message refused comes back to it
     // as the same draft: its chips, and the Context it went with.
     const sent = contextSet?.context
@@ -226,7 +240,24 @@ export function AgentComposer({
     // The box takes the next message at once, after a click on Send too; the answer leaves its focus and caret alone.
     composerRef.current?.focus()
     const message = sent ? promptWithContext(text, sent) : text
-    const went = await say(message, later, attachments)
+    // The message goes back as it went, its Context line included, to the draft of the session it was written in, after
+    // what that holds, as its append puts them.
+    const toDraft = () => {
+      const draftKey = `${projectId}:${agentId}`
+      const kept = keptDraft(draftKey)
+      keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
+      keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
+    }
+    // While OpenAgent does not answer, only this page has the message: reloaded or closed, it leaves it in the draft.
+    let waits = false
+    const leaving = () => {
+      if (!waits && !isDown.current) return
+      toDraft()
+      keepSending(agentId, null)
+    }
+    window.addEventListener('pagehide', leaving)
+    const went = await say(message, later, attachments, () => (waits = true))
+    window.removeEventListener('pagehide', leaving)
     const box = shown.current === agentId ? composerRef.current : null
     if (box) {
       if (went) setNotSent(false)
@@ -235,17 +266,14 @@ export function AgentComposer({
         for (const path of sent ?? []) contextSet?.add(path)
       }
     } else if (!went) {
-      // The page is closed or shows another session by now: the message goes back as it went, its Context line included, to the
-      // draft of the session it was written in, after what that holds, as its append puts them.
-      const draftKey = `${projectId}:${agentId}`
-      const kept = keptDraft(draftKey)
-      keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
-      keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
+      // The page is closed or shows another session by now.
+      toDraft()
     }
   }
 
   // Esc stops the agent, as in Claude Code, also typed in the box, unless it closes something open
-  // first: a menu, a dialog, the box's own suggestions. Read before anything on the page takes the
+  // first: a menu, a dialog, the box's own suggestions; or is pressed in what has an Esc of its own
+  // (`data-own-escape`): the agent's browser, a design's canvas, a card the keyboard opened. Read before anything on the page takes the
   // key, while what it closes still reads open. An Esc straight after the one that closed something
   // is the same press to a person, and a key held down is no press: neither stops the agent.
   const closedAt = useRef(-Infinity)
@@ -253,7 +281,8 @@ export function AgentComposer({
     if (!live) return
     const onKey = (event: KeyboardEvent) => {
       if (!pressed(event, 'stop')) return
-      if (overlayOpen() || document.querySelector('.ProseMirror[aria-expanded="true"]')) return void (closedAt.current = Date.now())
+      const theirs = event.target instanceof Element && event.target.closest('[data-own-escape]') !== null
+      if (theirs || overlayOpen() || document.querySelector('.ProseMirror[aria-expanded="true"]')) return void (closedAt.current = Date.now())
       if (event.repeat || Date.now() - closedAt.current < DOUBLE_PRESS_MS || stopping || down) return
       stopSession()
     }
@@ -271,7 +300,7 @@ export function AgentComposer({
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={stopSession}
+            onClick={pressStop}
             loading={stopping}
             disabled={down}
             aria-label="Stop agent"

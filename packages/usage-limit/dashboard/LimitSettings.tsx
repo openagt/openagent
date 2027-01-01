@@ -31,14 +31,23 @@ export function LimitSettings() {
   useEffect(() => {
     if (moved !== undefined && read !== undefined && daysOf(read) === moved) setMoved(undefined)
   }, [read, moved])
-  useEffect(() => () => clearTimeout(timer.current), [])
+  // The last move, not saved yet: saved at once when the page is left before the line rested.
+  const waiting = useRef<(() => void) | undefined>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      waiting.current?.()
+    },
+    [],
+  )
   const days = moved ?? (read !== undefined ? daysOf(read) : undefined)
   const move = (next: number): void => {
     setMoved(next)
     reset()
     setError(undefined)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
+    waiting.current = () => {
+      waiting.current = undefined
       const save = async () => {
         const answer = await saveLine(host, pointsOf(next))
         if (!answer.ok) {
@@ -49,7 +58,8 @@ export function LimitSettings() {
         return answer
       }
       queue.current = queue.current.then(() => confirm(save()))
-    }, SAVE_DELAY_MS)
+    }
+    timer.current = setTimeout(waiting.current, SAVE_DELAY_MS)
   }
 
   return (

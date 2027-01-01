@@ -14,6 +14,9 @@ export const TEXT_LIMIT = 10_000
 /** How many elements a read lists. */
 export const ELEMENT_LIMIT = 300
 
+/** How much of what a field holds, and of a link's address, a read prints: a page's editor or a `data:` link holds a whole file. */
+const VALUE_LIMIT = 500
+
 const REF = 'data-browser-ref'
 
 /** Runs in the page: number the elements, and return the text and the list. */
@@ -26,6 +29,7 @@ const READ_SCRIPT = `(() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
   }
   const clean = s => (s || '').replace(/\\s+/g, ' ').trim().slice(0, 80)
+  const cut = s => s.length > ${VALUE_LIMIT} ? s.slice(0, ${VALUE_LIMIT}) + '…' : s
   const selector = 'a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem],[contenteditable=""],[contenteditable=true]'
   const items = []
   let n = 0
@@ -40,9 +44,11 @@ const READ_SCRIPT = `(() => {
     const kind = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'input' ? (type === 'text' ? 'input' : 'input[' + type + ']') : tag)
     const label = clean(el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText) || (tag === 'input' || tag === 'textarea' || tag === 'select' ? '' : el.innerText) || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || el.getAttribute('name'))
     let extra = ''
-    if (tag === 'a') extra = ' -> ' + el.getAttribute('href')
+    if (tag === 'a') extra = ' -> ' + cut(el.getAttribute('href'))
     else if (type === 'checkbox' || type === 'radio') extra = el.checked ? ' (checked)' : ' (not checked)'
-    else if (tag === 'input' || tag === 'textarea' || tag === 'select') extra = ' value=' + JSON.stringify(el.value)
+    // A person types theirs in the live view: that there is one, never what it is.
+    else if (type === 'password') extra = el.value ? ' (filled in)' : ' value=""'
+    else if (tag === 'input' || tag === 'textarea' || tag === 'select') extra = ' value=' + JSON.stringify(cut(el.value))
     if (el.disabled) extra += ' (disabled)'
     items.push('[' + n + '] ' + kind + ' ' + JSON.stringify(label) + extra)
   }
@@ -77,15 +83,16 @@ class Unserializable {
 
 /**
  * Wait until the page has loaded after an action: a short pause for a navigation to begin, then
- * until `document.readyState` is `complete` (a page mid-navigation throws, which is retried), then
+ * until `document.readyState` is `complete` (a page mid-navigation throws, which is retried, and a
+ * new tab is an empty `about:blank` until its address answers, complete as that is), then
  * a beat for a script-rendered page to draw. Gives up quietly after `timeoutMs`: a slow page is
  * still read as it stands.
  */
 export async function settle(page: CdpSession, timeoutMs = 10_000): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, 250))
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const state = await evaluate<string>(page, 'document.readyState').catch(() => 'loading')
+  while (Date.now() < deadline && page.open) {
+    const state = await evaluate<string>(page, `location.href === 'about:blank' && !document.body?.hasChildNodes() ? 'loading' : document.readyState`).catch(() => 'loading')
     if (state === 'complete') break
     await new Promise(resolve => setTimeout(resolve, 100))
   }
@@ -116,6 +123,8 @@ export function absoluteUrl(address: string): string {
 
 export async function navigate(page: CdpSession, address: string): Promise<void> {
   const res = await page.send<{ errorText?: string }>('Page.navigate', { url: absoluteUrl(address) })
+  // Chrome gives up the page it was asked for where the answer is no page: a file to download, or nothing at all.
+  if (res.errorText === 'net::ERR_ABORTED') throw new PageError(`${address} opened no page: it may be a file to download, or answer with nothing (${res.errorText})`)
   if (res.errorText) throw new PageError(`${address} did not open: ${res.errorText}`)
   await settle(page)
 }
@@ -127,8 +136,10 @@ async function locate(page: CdpSession, ref: number): Promise<{ x: number; y: nu
     `(() => {
       const el = document.querySelector('[${REF}="${ref}"]')
       if (!el) return null
-      el.scrollIntoView({ block: 'center', inline: 'center' })
-      const r = el.getBoundingClientRect()
+      // At once, also where the page scrolls smoothly: its place is read right after.
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+      // A link broken over two lines has a box on each, and the middle of both together is beside it: the largest is meant.
+      const r = [...el.getClientRects()].sort((a, b) => b.width * b.height - a.width * a.height)[0] || el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })()`,
   )

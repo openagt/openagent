@@ -47,6 +47,12 @@ describe('Markdown tables (#869)', () => {
     expect(screen.getAllByRole('cell').map(td => td.textContent)).toEqual(['z-test | t-test', 'a | b'])
   })
 
+  test('a row still being written is a row of the table already, before its last pipe', () => {
+    const { container } = render(<Markdown text={'| a | b |\n| --- | --- |\n| one | tw'} />)
+    expect(screen.getAllByRole('cell').map(td => td.textContent)).toEqual(['one', 'tw'])
+    expect(container.textContent).not.toContain('|')
+  })
+
   test('a short row leaves its missing cells empty instead of collapsing the column', () => {
     render(<Markdown text={'| a | b |\n| --- | --- |\n| only |'} />)
     expect(screen.getAllByRole('cell')).toHaveLength(2)
@@ -74,7 +80,7 @@ describe('Markdown tables (#869)', () => {
         },
       },
     })
-    render(<Markdown text={'| name | says |\n| --- | --- |\n| `a.ts` | **one**, <two> |\n| b "c" | three |'} />)
+    render(<Markdown text={'| name | says |\n| --- | --- |\n| `a.ts` | **one**, <two> |\n| b "c" | three<br>four |'} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: choice }))
     await waitFor(() => expect(written).toHaveLength(1))
@@ -88,12 +94,12 @@ describe('Markdown tables (#869)', () => {
     expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy as CSV', 'Copy as HTML', 'Copy as PNG'])
   })
 
-  test('Copy as CSV takes the words the table shows, a cell with a comma or a quote quoted', async () => {
-    expect(await copiedAs('Copy as CSV')).toEqual([{ 'text/plain': 'name,says\na.ts,"one, <two>"\n"b ""c""",three' }])
+  test('Copy as CSV takes the words the table shows, a cell with a comma, a quote or a line break quoted', async () => {
+    expect(await copiedAs('Copy as CSV')).toEqual([{ 'text/plain': 'name,says\na.ts,"one, <two>"\n"b ""c""","three\nfour"' }])
   })
 
   test('Copy as HTML takes a plain table of its words, as a table to a rich text and as its markup to a plain one', async () => {
-    const html = '<table><thead><tr><th>name</th><th>says</th></tr></thead><tbody><tr><td>a.ts</td><td>one, &lt;two&gt;</td></tr><tr><td>b "c"</td><td>three</td></tr></tbody></table>'
+    const html = '<table><thead><tr><th>name</th><th>says</th></tr></thead><tbody><tr><td>a.ts</td><td>one, &lt;two&gt;</td></tr><tr><td>b "c"</td><td>three<br>four</td></tr></tbody></table>'
     expect(await copiedAs('Copy as HTML')).toEqual([{ 'text/html': html, 'text/plain': html }])
   })
 
@@ -112,7 +118,7 @@ describe('Markdown tables (#869)', () => {
     for (const [on, name, value] of stubs) Object.defineProperty(on, name, { value, configurable: true, writable: true })
     try {
       expect(await copiedAs('Copy as PNG')).toEqual([{ 'image/png': 'image/png' }])
-      expect(drawn).toEqual(['name', 'says', 'a.ts', 'one', ',', '<two>', 'b', '"c"', 'three'])
+      expect(drawn).toEqual(['name', 'says', 'a.ts', 'one', ',', '<two>', 'b', '"c"', 'three', 'four'])
     } finally {
       stubs.forEach(([on, name], i) => (was[i] ? Object.defineProperty(on, name, was[i]) : Reflect.deleteProperty(on, name)))
     }
@@ -154,6 +160,17 @@ describe('Markdown links (#948)', () => {
     expect(document.body.textContent).toContain('See a.ts, LICENSE, Makefile, the UI and docs.')
   })
 
+  test('a server\'s own address in brackets is a link, whole; the scheme alone is none', () => {
+    render(<Markdown text={'It runs at http://[::1]:3000/a. An address opens with https:// here'} />)
+    expect(screen.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['http://[::1]:3000/a'])
+  })
+
+  test('a file in a folder whose name has parentheses is a file, with a place in it or without', () => {
+    const { container } = render(<Markdown text={'See [the page](src/app/(auth)/page.tsx) and [line 12](src/app/(auth)/page.tsx:12).'} />)
+    expect([...container.querySelectorAll('code')].map(code => code.title)).toEqual(['src/app/(auth)/page.tsx', 'src/app/(auth)/page.tsx:12'])
+    expect(container.textContent).toBe('See the page and line 12.')
+  })
+
   test('an address with a port, or with parentheses or a colon of its own, is a link', () => {
     const to = ['http://localhost:3000/settings', 'https://en.wikipedia.org/wiki/Set_(mathematics)', 'https://github.com/settings/apps/new?name=a:b']
     render(<Markdown text={to.map((href, i) => `[page ${i}](${href})`).join(' and ')} />)
@@ -174,6 +191,28 @@ describe('Markdown links (#948)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'app.ts' }))
     expect(opened).toEqual(['src/app.ts'])
+  })
+
+  test('an address between angle brackets, as one with a space in it is written, is the address without them', () => {
+    const opened: string[] = []
+    const { container } = render(
+      <FileLinks.Provider value={path => () => opened.push(path)}>
+        <Markdown
+          text={'See [the notes](<docs/my notes.md>), [line 12](<my app.ts:12> "There"), [the site](<https://a.test/x (1)>) and ![the chart](<my chart.png>).'}
+          images={{ 'my chart.png': '/_images/ccc.png' }}
+        />
+      </FileLinks.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'the notes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'line 12' }))
+    expect(opened).toEqual(['docs/my notes.md', 'my app.ts'])
+    expect(screen.getByRole('link', { name: 'the site' }).getAttribute('href')).toBe('https://a.test/x (1)')
+    const picture = container.querySelector('img[data-kept-image]')!
+    expect([picture.getAttribute('src'), picture.getAttribute('alt')]).toEqual(['/_images/ccc.png', 'the chart'])
+    expect(container.textContent).toBe('See the notes, line 12, the site and .')
+    cleanup()
+    render(<Markdown text={'[click](<javascript:alert(1)>)'} />)
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   test('a javascript: target stays plain text', () => {
@@ -252,11 +291,20 @@ describe('Markdown lists', () => {
   test('a list in a message is set as T3 Code sets one: 20px in, 4px between two items, and no room of its own under it; in a page it keeps its own', () => {
     render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} />)
     const list = screen.getByRole('list').className.split(' ')
-    for (const look of ['pl-5', 'space-y-1']) expect(list).toContain(look)
-    for (const look of ['ml-7', '[&:not(:last-child)]:mb-[21px]']) expect(list).not.toContain(look)
+    for (const look of ['ps-5', 'space-y-1']) expect(list).toContain(look)
+    for (const look of ['ms-7', '[&:not(:last-child)]:mb-[21px]']) expect(list).not.toContain(look)
     cleanup()
     render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} look="page" />)
-    for (const look of ['ml-7', '[&>li]:pl-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(screen.getByRole('list').className.split(' ')).toContain(look)
+    for (const look of ['ms-7', '[&>li]:ps-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(screen.getByRole('list').className.split(' ')).toContain(look)
+  })
+
+  test('a number left out of a list stays out: "do 4" means the one that was read', () => {
+    render(<Markdown text={'1. one\n3. three\n4. four\n4. again\n9. nine'} />)
+    expect(screen.getAllByRole('listitem').map(li => li.getAttribute('value'))).toEqual([null, '3', null, null, '9'])
+    cleanup()
+    // Written all alike, they count up, as Markdown has it.
+    render(<Markdown text={'1. one\n1. two\n1. three'} />)
+    expect(screen.getAllByRole('listitem').map(li => li.getAttribute('value'))).toEqual([null, null, null])
   })
 
   test('a numbered list keeps the number it starts at', () => {
@@ -290,6 +338,17 @@ describe('Markdown lists', () => {
     expect(screen.getByText('npm test').closest('li')).toBe(screen.getAllByRole('listitem')[0])
   })
 
+  test('a code block opened on the item\'s own line is the item\'s, and what is under it goes on', () => {
+    for (const look of ['chat', 'document'] as const) {
+      const { container } = render(<Markdown text={'- ```js\n  if (a) {\n    b()\n  }\n  ```\n  then this\n- two\n  - ```\n    deep\n    ```\n\nafter'} look={look} />)
+      expect([...container.querySelectorAll('pre')].map(pre => pre.textContent), look).toEqual(['if (a) {\n  b()\n}', 'deep'])
+      expect(screen.getAllByRole('listitem')).toHaveLength(3)
+      expect(screen.getByText('then this').closest('li'), look).toBe(container.querySelector('li'))
+      expect(screen.getByText('after').closest('li')).toBeNull()
+      cleanup()
+    }
+  })
+
   test('a code block under an item is the item\'s up to its closing fence, however it is indented', () => {
     // The code at the left edge, with a line that looks like an item, and the closing fence there too.
     render(<Markdown text={'1. Changed the title:\n   ```diff\n-<title>Hello</title>\n- one more\n```\n2. Next step\n\nAll done.\n\n```\nlater\n```'} />)
@@ -321,6 +380,8 @@ describe('Markdown lists', () => {
     const strip = block.firstElementChild!
     expect(strip.nextElementSibling!.tagName).toBe('PRE')
     expect(strip.firstElementChild!.textContent).toBe('ts')
+    // Text selected across the block takes its lines, not the language's name.
+    expect(strip.className.split(' ')).toContain('select-none')
     expect(Array.from(strip.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Wrap the lines', 'Copy the code'])
     fireEvent.click(screen.getByRole('button', { name: 'Copy the code' }))
     await waitFor(() => expect(written).toEqual(['npm test']))
@@ -576,6 +637,18 @@ describe('Markdown as a page', () => {
     expect(scrolled).toEqual(['Deploy'])
   })
 
+  test('a table of contents leads to each heading as GitHub names it: by the words it shows, also in another script, and the second of the same words', () => {
+    const scrolled: (string | null)[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent)
+      if (this.nextElementSibling) scrolled.push(this.nextElementSibling.textContent)
+    }
+    const contents = '[a](#the-run-command) [b](#caf%C3%A9) [c](#usage-1) [d](#100%)'
+    render(<Markdown text={`${contents}\n\n## The [\`run\`](https://a.b/c) *command*\n\n## Café\n\n## Usage\n\nfirst\n\n## Usage\n\nsecond`} look="document" />)
+    for (const name of ['a', 'b', 'c', 'd']) fireEvent.click(screen.getByRole('link', { name }))
+    expect(scrolled).toEqual(['The run command', 'Café', 'Café', 'Usage', 'Usage', 'second'])
+  })
+
   test('a table is a card whose header row is shaded and whose first column stays on one line', () => {
     const { container } = render(<Markdown text={'| Path | Purpose |\n| --- | --- |\n| `index.html` | The page |\n| `a.svg` | An icon |'} look="document" />)
     expect(container.querySelector('table')!.parentElement!.className).toContain('rounded-lg')
@@ -718,6 +791,13 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
     expect(container.textContent).toBe(' opus-5-5 gpt-5.5 big-pickle')
   })
 
+  test('in what a person typed, HTML reads as they wrote it, a tag alone on its line too', () => {
+    const said = ['<div>', '  <h1>Shop</h1>', 'one<br>two', '</div>']
+    const { container } = render(<Markdown text={said.join('\n')} typed />)
+    expect([...container.querySelectorAll('p')].map(p => p.textContent)).toEqual(said.map(line => line.trim()))
+    expect(container.querySelector('br')).toBeNull()
+  })
+
   test('in what a person typed, an image reads as they wrote it, not drawn', () => {
     const typed = '(1) ![logo](logo.svg) (2) <img src="https://example.test/a.png" alt="A"> (3) [![npm](https://img.shields.io/x.svg)](https://npmjs.com/x)'
     const { container } = render(<Markdown text={typed} images={kept} typed />)
@@ -734,6 +814,12 @@ describe('Markdown emphasis', () => {
     expect(container.textContent).toBe('the leaked GIT_AUTHOR_* and GIT_COMMITTER_* variables')
   })
 
+  test.each(['Both src/**/*.ts here.', 'src/**/*.ts and test/**/*.test.ts'])('the stars of a path stay: %s', text => {
+    const { container } = render(<Markdown text={text} />)
+    expect(container.querySelector('em, strong')).toBeNull()
+    expect(container.textContent).toBe(text)
+  })
+
   test('stars that hug their words still make italic and bold', () => {
     const { container } = render(<Markdown text="an *italic* word and a **bold** one" />)
     expect(container.querySelector('em')?.textContent).toBe('italic')
@@ -741,11 +827,32 @@ describe('Markdown emphasis', () => {
   })
 })
 
+describe('text written right to left', () => {
+  test('each block of the text runs its own way, what is inside one with it; code always runs left to right', () => {
+    const { container } = render(<Markdown text={'مرحبا بالعالم\n\n- أول\n  - داخل\n\n> [!NOTE]\n> ملاحظة\n\n> اقتباس `a/b.ts`\n\n```\nls\n```'} />)
+    const dirs = [...container.querySelectorAll('p, ul, blockquote, [role="note"], code, [role="note"] span')].map(each => [each.tagName, each.getAttribute('dir')])
+    expect(dirs).toEqual([
+      ['P', 'auto'],
+      ['UL', 'auto'],
+      ['UL', null],
+      ['DIV', 'auto'],
+      ['P', null],
+      ['SPAN', 'ltr'],
+      ['P', null],
+      ['BLOCKQUOTE', 'auto'],
+      ['P', null],
+      ['CODE', 'ltr'],
+      ['CODE', null],
+    ])
+    expect(container.querySelector('pre')!.closest('[dir]')!.getAttribute('dir')).toBe('ltr')
+  })
+})
+
 describe('the marks inside a line, as GitHub reads them', () => {
   /** The text as it is drawn, each mark by its element. */
   const drawn = (text: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) => {
     const { container } = render(<Markdown text={text} {...props} />)
-    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title|data-inline-code)="[^"]*"/g, '')
+    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title|dir|data-inline-code)="[^"]*"/g, '')
     cleanup()
     return html
   }
@@ -758,6 +865,12 @@ describe('the marks inside a line, as GitHub reads them', () => {
   test('what is struck through, and italics between underscores; an underscore inside a word is the word’s', () => {
     expect(drawn('~~Babysit AI~~ and _Reported by a person._')).toBe('<del>Babysit AI</del> and <em>Reported by a person.</em>')
     expect(drawn('snake_case_name, __init__.py, ~5 and ~10')).toBe('snake_case_name, __init__.py, ~5 and ~10')
+  })
+
+  test('bold holds code with two stars in it', () => {
+    const { container } = render(<Markdown text={'**all of `src/**` and `a**b`** but not this'} />)
+    expect(container.querySelector('strong')?.textContent).toBe('all of src/** and a**b')
+    expect(container.textContent).toBe('all of src/** and a**b but not this')
   })
 
   test('bold holds italics, and a star of its own', () => {
@@ -803,5 +916,103 @@ describe('fenced blocks', () => {
     render(<Markdown text={'```pnpm test``` runs them\nafter'} />)
     expect(document.querySelector('pre')).toBeNull()
     expect(screen.getByText('pnpm test').tagName).toBe('CODE')
+  })
+})
+
+describe('a link’s words', () => {
+  const drawn = (text: string, look: 'chat' | 'document' = 'chat') => render(<Markdown text={text} look={look} />).container
+
+  test('are read as any words: code is code, not backticks, and bold is bold', () => {
+    const { container } = render(<Markdown text="See [the `Protect main` ruleset](https://a.b/rules) and [**all**](https://a.b)" />)
+    const [rules, all] = [...container.querySelectorAll('a')]
+    expect(rules!.textContent).toBe('the Protect main ruleset')
+    expect(rules!.querySelector('code')!.textContent).toBe('Protect main')
+    expect(all!.querySelector('strong')!.textContent).toBe('all')
+  })
+
+  test('hold no link of their own: an address or an issue’s number in them is words', () => {
+    const { container } = render(
+      <IssueLinks.Provider value={number => `https://a.b/issues/${number}`}>
+        <Markdown text="[https://a.b/c](https://a.b/c) and [fixes #12](https://a.b/pull/1)" />
+      </IssueLinks.Provider>,
+    )
+    expect([...container.querySelectorAll('a')].map(a => a.textContent)).toEqual(['https://a.b/c', 'fixes #12'])
+  })
+
+  test('that hold many names in code are read at once, also where no link comes of them', () => {
+    const names = Array.from({ length: 40 }, (_, at) => `\`name${at}\``).join(', ')
+    const start = performance.now()
+    const { container } = render(<Markdown text={`[${names}]`} />)
+    expect(performance.now() - start).toBeLessThan(2000)
+    expect(container.querySelectorAll('code')).toHaveLength(40)
+  })
+
+  test('may hold brackets; a title after the address is not shown; an email address is a link', () => {
+    const at = (text: string) => [...drawn(text).querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])
+    expect(at('[read(path[, options])](https://a.b/read)')).toEqual([['read(path[, options])', 'https://a.b/read']])
+    cleanup()
+    expect(at('[`a[0]`](https://a.b "First")')).toEqual([['a[0]', 'https://a.b']])
+    cleanup()
+    expect(at('[write to us](mailto:me@a.b)')).toEqual([['write to us', 'mailto:me@a.b']])
+    cleanup()
+    expect(at('[no](javascript:alert(1)) and [no](data:text/html,x)')).toEqual([])
+  })
+
+  test('that are a file’s name have no backticks around it', () => {
+    expect(drawn('[`a.ts`](src/a.ts)').textContent).toBe('a.ts')
+  })
+})
+
+describe('what a README is written with', () => {
+  const page = (text: string) => render(<Markdown text={text} look="document" />).container
+
+  test('a word’s tag sets it: keys, raised and lowered, bold, code; a tag that only places its text is not shown', () => {
+    const c = page('Press <kbd>Ctrl</kbd> + <kbd>K</kbd>, H<sub>2</sub>O, <b>now **all**</b>, <code>a &lt; b</code>, <span align="center">here</span>')
+    expect([...c.querySelectorAll('kbd')].map(k => k.textContent)).toEqual(['Ctrl', 'K'])
+    expect(c.querySelector('sub')!.textContent).toBe('2')
+    expect(c.querySelector('strong')!.textContent).toBe('now all')
+    expect(c.querySelector('code')!.textContent).toBe('a < b')
+    expect(c.textContent).toBe('Press Ctrl + K, H2O, now all, a < b, here')
+  })
+
+  test('in a reply a tag is what the reply is about: it stays as written', () => {
+    const { container } = render(<Markdown text="Wrap it in a <div> or a <span>, and use <kbd>**K**</kbd>; Map<string, T> is a type" />)
+    expect(container.textContent).toBe('Wrap it in a <div> or a <span>, and use <kbd>K</kbd>; Map<string, T> is a type')
+  })
+
+  test('a sign written by its name is the sign, but in what a person typed', () => {
+    expect(page('&copy; A &amp; B &#39;x&#39; &nope;').textContent).toBe("© A & B 'x' &nope;")
+    cleanup()
+    expect(render(<Markdown text={'&copy; and <https://a.b>'} typed />).container.textContent).toBe('&copy; and <https://a.b>')
+  })
+
+  test('an address between angle brackets is the address', () => {
+    const c = page('See <https://a.b/c>.')
+    expect(c.textContent).toBe('See https://a.b/c.')
+    expect(c.querySelector('a')!.getAttribute('href')).toBe('https://a.b/c')
+  })
+
+  test('a link in HTML has its words read, and around an image it is the image', () => {
+    const c = page('<a href="https://a.b"><b>Docs</b></a> <a href="https://a.b">\n<img src="https://a.b/i.png" alt="Badge">\n</a> <a name="top"></a>')
+    expect(c.querySelector('a')!.querySelector('strong')!.textContent).toBe('Docs')
+    expect(c.querySelector('button')!.textContent).toBe('Badge')
+    expect(c.textContent!.trim()).toBe('Docs Badge')
+  })
+
+  test('a part kept folded opens on a click, and what is in it is drawn as the page is', () => {
+    const c = page('<details>\n<summary>More <b>ways</b></summary>\n\n- one\n\n```html\n</details>\n```\n\n<details><summary>Inner</summary>deep</details>\n\n</details>\n\nafter')
+    const [outer, inner] = [...c.querySelectorAll('details')]
+    expect(outer!.open).toBe(false)
+    expect(outer!.querySelector('summary')!.textContent).toBe('More ways')
+    expect(outer!.querySelector('li')!.textContent).toBe('one')
+    expect(outer!.querySelector('pre')!.textContent).toBe('</details>')
+    expect(inner!.textContent).toBe('Innerdeep')
+    expect(outer!.contains(screen.getByText('after'))).toBe(false)
+  })
+
+  test('a heading may be underlined, closed with its own marks, or be HTML over several lines', () => {
+    const c = page('Title\n=====\ntext\n\nPart\n---\n\n## Closed ##\n\n## About C#\n\n<h1 align="center">\n  <img src="https://a.b/i.png" alt="Logo">\n  Name\n</h1>\n\na\n\n---\n\nb')
+    expect([...c.querySelectorAll('h1, h2')].map(h => `${h.tagName} ${h.textContent!.replace(/\s+/g, ' ').trim()}`)).toEqual(['H1 Title', 'H2 Part', 'H2 Closed', 'H2 About C#', 'H1 Logo Name'])
+    expect(c.querySelectorAll('hr')).toHaveLength(1)
   })
 })

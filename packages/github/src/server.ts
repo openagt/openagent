@@ -21,6 +21,7 @@ import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
+import { isWatched } from './merge-watch.js'
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
 
 // github's server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
@@ -132,9 +133,6 @@ async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunSumm
   return run?.status === 'working' ? { refused: { ok: false, error: 'That session is still going; stop it first.' } } : { run }
 }
 
-/** The requests a merge pressed here left to this package's own watcher, which GitHub does not report as armed: said as merging once the checks pass. */
-const watched = new Set<string>()
-
 /** Whether the page named one of a run's requests: a number GitHub could have given one. */
 function isPrNumber(number: unknown): number is number {
   return typeof number === 'number' && Number.isInteger(number) && number > 0
@@ -152,7 +150,8 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
   const read = pr === undefined ? await readRunPr(host.root, agentId, run, repo).catch(() => undefined) : undefined
   const earlier = pr !== undefined ? await earlierPr(host, agentId, run, repo, pr).catch(() => undefined) : undefined
   const offered = pr === undefined ? await prHandoffOf(read) : earlierPrHandoff(earlier)
-  if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
+  // Left to this package's own watcher, which GitHub does not report as armed: it merges once the checks pass, while it still waits.
+  if (offered.merge && offered.pr && isWatched(read?.at.cwd ?? earlier?.cwd ?? host.root, offered.pr.number)) return { pr: offered.pr, armed: true }
   if (!offered.merge || !offered.pr) return offered
   // What it needs fixed first, when nothing hands it to the agent yet: the bar's first press asks it.
   const fix = await fixOf(host, agentId, run, offered.pr.url)
@@ -220,7 +219,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   if (!read || !offered.open || read.at.branch === undefined) return { ok: false, error: offered.pr ? `This session already has PR #${offered.pr.number}.` : 'This session has no work to open a pull request for.' }
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
   // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
   const pushed = await pushAsAccount(cwd, branch, git)
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushed.error}` }
@@ -252,7 +251,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const read = await readRunPr(host.root, agentId, ended.run, repo)
   if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(read.at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)
@@ -282,7 +281,6 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
     return { ok: false, error: `Could not merge the pull request: ${merged.error}` }
   }
   const outcome = (merged.output as { outcome?: unknown }).outcome
-  if (outcome === 'watching') watched.add(pr.url)
   if (outcome === 'merged' && read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'MERGED' })
   // Merged into the project's main branch: its folder comes up to it with the merge, where it can.
   if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, gitAccountsOf(host.plugins).git) }).catch(() => false)
@@ -302,7 +300,6 @@ export const closePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   if (pr.state !== 'OPEN') return { ok: false, error: `PR #${pr.number} is already ${pr.state.toLowerCase()}.` }
   const closed = await cliAnswer(['close', String(pr.number)], read.cwd)
   forgetRequests(read.cwd, read.branch)
-  watched.delete(pr.url)
   if (!closed.ok) return { ok: false, error: `Could not close the pull request: ${closed.error}` }
   if (read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'CLOSED' })
   return noted(host, agentId, `Pull request #${pr.number} closed`, { ok: true, said: `Closed PR #${pr.number}.` })
@@ -327,7 +324,7 @@ export const repositoryOffer = read(async (host: RpcHost): Promise<{ repository?
 export const createRepository = act(async (host: RpcHost): Promise<Pressed> => {
   if (!(await host.project())) return { ok: false, error: 'A session with no project has no repository to create.' }
   const created = await cliAnswer(['create'], host.root)
-  return created.ok ? { ok: true, said: `Created ${String((created.output as { repository?: unknown }).repository ?? 'the repository')}.` } : { ok: false, error: `Could not create the repository: ${created.error}` }
+  return created.ok ? { ok: true, said: `Created ${String((created.output as { repository?: unknown }).repository ?? 'the repository')}.` } : { ok: false, error: `${created.error.charAt(0).toUpperCase()}${created.error.slice(1)}` }
 })
 
 /**
@@ -418,7 +415,7 @@ export interface RunPr {
  * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
  * kept as its own (`keepOwner`) for the lists of runs, which mark
  * them on its row: its page, its Changes and its row in the sidebar show a request as soon as it is opened.
- * Read every few seconds while the run's page shows (`RunPrs`).
+ * Read every few seconds while the run's page shows (`ReadPrs`).
  */
 export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<RunPr[]> => {
   if (!isRunId(agentId)) return []

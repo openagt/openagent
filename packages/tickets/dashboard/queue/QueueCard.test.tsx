@@ -144,7 +144,12 @@ describe('QueueCard', () => {
   test('the count is the Queue page\'s control: typed in its box as well as stepped', async () => {
     render({ p1: [LOGIN, 'Tidy the loader', 'Third', 'Fourth'] })
     await screen.findByText('Login page')
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '4' } })
+    const count = screen.getByRole('spinbutton', { name: 'How many agents to start' })
+    fireEvent.change(count, { target: { value: '4' } })
+    // The wheel over it scrolls the page: the browser would step a number that has the keyboard.
+    count.focus()
+    fireEvent.wheel(count, { deltaY: 120 })
+    expect(document.activeElement).not.toBe(count)
     expect(screen.getByRole('button', { name: 'Start 4 agents' })).toBeTruthy()
   })
 

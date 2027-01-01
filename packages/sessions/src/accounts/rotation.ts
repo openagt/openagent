@@ -1,11 +1,11 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
-import { firstFree, stillLimited } from './recheck.js'
+import { firstFree, readingHasRoom, stillLimited } from './recheck.js'
 import type { TeamCaller } from '@openagt/team'
 import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
 
 // The rotation a driver is handed (`AccountRotation`): a turn runs on the first
-// free account of the list, and one its account's limit stops, or its agent refuses the account,
+// free account in the order the list is taken in, and one its account's limit stops, or its agent refuses the account,
 // goes on, the same conversation, with the next free one. The list and its order are
 // `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).
 
@@ -13,9 +13,9 @@ import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTur
 export interface AccountsOption {
   /** The file. Default the list's own {@link accountsPath} in the session's environment. */
   path?: string
-  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
+  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one, the one that resets first ({@link accountsFor}). */
   prefer?: string
-  /** The accounts this session may use, by name, in the file's order: a project's own few. All of them when unsaid, or when none of these is there any more. */
+  /** The accounts this session may use, by name: a project's own few. All of them when unsaid, or when none of these is there any more. */
   only?: readonly string[]
   /** On a machine shared by a team, who the run is for: only their accounts and the shared ones are taken. */
   caller?: TeamCaller
@@ -25,7 +25,7 @@ export interface AccountsOption {
   ownLoginThere?: (env: NodeJS.ProcessEnv) => boolean
 }
 
-/** Every account the session may use is at its limit: the turn cannot go on. */
+/** Every account the session may use is at its limit, or refused by its agent: the turn cannot go on. */
 export class UsageLimitError extends Error {
   override readonly name = 'UsageLimitError'
 }
@@ -45,11 +45,16 @@ export interface TurnOnAccounts extends RotatedTurn {
   stillLimited?: (account: AgentAccount) => Promise<boolean>
 }
 
-/** Why no account can take the turn: each is at its limit, and the first to free says when. */
-function allLimited(accounts: AgentAccount[], agent: string, now: number): string {
-  const first = accounts.filter(a => a.limitedUntil !== undefined).sort((a, b) => a.limitedUntil! - b.limitedUntil!)[0]
-  const count = accounts.length === 1 ? `The ${agent} account is` : `All ${accounts.length} ${agent} accounts are`
-  return `${count} at their limit${first?.limitedUntil !== undefined ? `: ${first.name}'s is free again in ${freesIn(first.limitedUntil, now)}` : ''}.`
+/** Why no account can take the turn: each is at its limit, and the first to free says when; or its agent refused it, which no wait ends. */
+function noneFree(accounts: AgentAccount[], agent: string, now: number): string {
+  const refused = accounts.filter(a => a.refused !== undefined)
+  const first = accounts.filter(a => a.limitedUntil !== undefined && a.refused === undefined).sort((a, b) => a.limitedUntil! - b.limitedUntil!)[0]
+  if (refused.length > 0) {
+    const limited = first?.limitedUntil !== undefined ? `, and ${first.name}'s is at its limit, free again in ${freesIn(first.limitedUntil, now)}` : ''
+    return `No ${agent} account can go on: ${agent} refused ${refused.map(a => `${a.name}'s`).join(' and ')}${limited}. Settings › Accounts says why.`
+  }
+  const count = accounts.length === 1 ? `The ${agent} account is at its` : `All ${accounts.length} ${agent} accounts are at their`
+  return `${count} limit${first?.limitedUntil !== undefined ? `: ${first.name}'s is free again in ${freesIn(first.limitedUntil, now)}` : ''}.`
 }
 
 /**
@@ -71,14 +76,15 @@ export function pickPassedOver(picked: string, on: string, agent: string, usable
  * due) is kept out the same, for a few hours, and passed over the same. An account a limit keeps
  * out is asked of its agent before it is passed over, as the limit may be gone (a bigger plan), but
  * not one this turn's own limit just stopped. Every account at its limit ends the turn. One account
- * is no choice: the turn tries it, as one always did, whatever a limit said of it before. An
+ * is no choice: the turn tries it, as one always did, whatever a limit said of it before; one at
+ * its limit, or refused, is kept out of unattended work alone, which waits for it. An
  * account the prompt picks ({@link DriverPromptOptions.account}) is the one the session is on from
  * this turn: asked of its agent first where a limit keeps it out, and passed over, saying why, where
  * it still is, or where the session may not use it.
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
-  const usable = (all: AgentAccount[]): AgentAccount[] => withLogin(usableAccounts(accountsFor(all, on.option.caller), on.option.only), on.ownThere ?? true, on.addedThere)
+  const usable = (all: AgentAccount[]): AgentAccount[] => withLogin(usableAccounts(accountsFor(all, on.option.caller, now()), on.option.only), on.ownThere ?? true, on.addedThere)
   const ended = (result: AccountTurn): DriverTurn => {
     if (result.turn === undefined) throw result.failure
     return result.turn
@@ -88,8 +94,10 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     // Which one it is on, for its record, as with two or more: the session's line says it, with how full it is (#2776).
     if (first[0] !== undefined) on.emit({ type: 'account', account: first[0].name })
     const result = await on.run(first[0]!, on.text, on.opts)
-    // One its agent refused is no choice either, but kept out as with two or more: unattended work waits for it rather than fail on it again.
-    if (result.refused !== undefined && first[0] !== undefined) markLimited(first[0].name, undefined, now(), on.path, result.refused)
+    // One at its limit, or that its agent refused, is no choice either, but kept out as with two or more: unattended work waits for it rather than fail on it again.
+    // Not for one model's own limit, with room for the others: with no other account to ask first, those would wait for it too.
+    const limited = result.limited && !on.stopped() && !(result.windows !== undefined && readingHasRoom(result.windows, now()))
+    if ((limited || result.refused !== undefined) && first[0] !== undefined) markLimited(first[0].name, result.refused === undefined ? result.resetsAt : undefined, now(), on.path, result.refused)
     return ended(result)
   }
   // An account a message picked: the session goes on on it from this turn on, where it is one the session may use.
@@ -103,7 +111,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   for (;;) {
     // The one the session is on, else the one it prefers, else the list's order.
     const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), on.option.prefer), on.current.account), stillOut, now())
-    if (account === undefined) throw new UsageLimitError(allLimited(usable(readAccounts(on.path)), on.agent, now()))
+    if (account === undefined) throw new UsageLimitError(noneFree(usable(readAccounts(on.path)), on.agent, now()))
     // The account picked, passed over: why, before the turn goes on on another.
     if (picked !== undefined && account.name !== picked && hit.size === 0) on.emit({ type: 'notice', message: pickPassedOver(picked, account.name, on.agent, first) })
     on.current.account = account.name
@@ -116,7 +124,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     hit.add(account.name)
     const next = await firstFree(usable(markLimited(account.name, refused ? undefined : result.resetsAt, now(), on.path, result.refused)), stillOut, now())
     const after = usable(readAccounts(on.path))
-    if (next === undefined) throw new UsageLimitError(allLimited(after, on.agent, now()))
+    if (next === undefined) throw new UsageLimitError(noneFree(after, on.agent, now()))
     const frees = after.find(a => a.name === account.name)?.limitedUntil
     on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}), ...(refused ? { refused: true as const } : {}) }) })
     on.current.account = next.name
@@ -135,8 +143,12 @@ export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | '
   const ownThere = (env: NodeJS.ProcessEnv): boolean => (option.ownLoginThere ?? logins.ownLoginThere)(env)
   const addedThere = (env: NodeJS.ProcessEnv) => (account: AgentAccount): boolean => logins.addedLoginThere?.(account, env) !== false
   return {
-    // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names.
-    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer),
+    // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names. One is no choice, as for a turn.
+    first: env => {
+      const now = (option.now ?? Date.now)()
+      const all = withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller, now), option.only), ownThere(env), addedThere(env))
+      return all.length < 2 ? all[0] : pickAccount(all, now, option.prefer)
+    },
     turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
   }
 }

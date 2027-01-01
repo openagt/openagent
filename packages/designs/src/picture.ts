@@ -8,6 +8,8 @@ import type { Board } from './design.js'
 
 /** How long Chrome may take to draw one page. */
 const SHOOT_MS = 60_000
+/** How long the processes of a Chrome that has drawn may take to go. */
+const GONE_MS = 2_000
 
 /** The hosts a board may load from, as the canvas would: Google Fonts' stylesheets and font files. */
 export const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'] as const
@@ -24,7 +26,9 @@ export const HOST_RULES = ['MAP * ~NOTFOUND', ...FONT_HOSTS.map(host => `EXCLUDE
 async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | { pdf: true }, env: NodeJS.ProcessEnv, beside: Readonly<Record<string, Buffer>> = {}): Promise<Buffer> {
   const chrome = resolveChromePath(env)
   if (chrome === undefined) throw new Error('no Chrome on this computer to draw the board with: set CHROME_PATH')
-  const dir = await mkdtemp(join(tmpdir(), 'designs-shoot-'))
+  // Short, and Chrome's own temporary folder too: it makes a socket there, and on Linux does not start where that
+  // socket's path is over 107 characters, as in a session's scratch folder under a long user name.
+  const dir = await mkdtemp(join(process.platform === 'linux' ? '/tmp' : tmpdir(), 'designs-shoot-'))
   try {
     const page = join(dir, 'board.html')
     const out = join(dir, 'png' in as ? 'out.png' : 'out.pdf')
@@ -42,22 +46,29 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
       ...('png' in as ? [`--window-size=${Math.round(as.png.w)},${Math.round(as.png.h)}`, `--screenshot=${out}`] : [`--print-to-pdf=${out}`, '--no-pdf-header-footer']),
       pathToFileURL(page).href,
     ]
+    const started = Date.now()
     const failed = await new Promise<(Error & { killed?: boolean }) | null>(resolve => {
-      const child = execFile(chrome, args, { timeout: SHOOT_MS }, err => resolve(err))
+      // Answered once Chrome's own processes are gone too: one left would write in the folder again after it is removed.
+      let written = false
+      const child = execFile(chrome, args, { timeout: SHOOT_MS, env: { ...process.env, TMPDIR: dir } }, err => resolve(written ? null : err))
       // Chrome says when the file is written. Closing itself after that is not waited for: with no screen to draw on, it takes ten seconds to give up.
       let said = ''
       child.stderr?.on('data', (chunk: Buffer | string) => {
         said = (said + String(chunk)).slice(-200)
         if (!said.includes('written to file')) return
-        resolve(null)
+        written = true
         child.kill('SIGKILL')
+        // One of its processes that will not go is waited for no longer than this.
+        setTimeout(() => resolve(null), GONE_MS).unref()
       })
     })
-    if (failed === null) return await readFile(out)
     // One that wrote the file whole and then failed to close drew it all the same; one stopped for taking too long did not.
-    const drawn = failed.killed ? undefined : await readFile(out).catch(() => undefined)
-    if (drawn === undefined || drawn.length === 0) throw failed
-    return drawn
+    const drawn = failed?.killed ? undefined : await readFile(out).catch(() => undefined)
+    if (drawn !== undefined && drawn.length > 0) return drawn
+    // Chrome told to stop may close as if all went well: how long it took says it was stopped.
+    if (Date.now() - started >= SHOOT_MS) throw new Error(`Chrome had not drawn it after ${SHOOT_MS / 1000} seconds: a script in it may never end`)
+    // What Chrome said last, after the line that holds the whole command.
+    throw new Error(`Chrome did not draw it: ${failed?.message.trim().split('\n').slice(1).at(-1) ?? 'it closed, and said nothing of why'}`)
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }

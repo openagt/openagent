@@ -10,11 +10,12 @@ async function paths(git: GitRunner, cwd: string, args: string[]): Promise<strin
 
 /**
  * Every file git sees in the checkout at `cwd` that is there on disk, tracked and untracked,
- * honoring .gitignore: repo-relative, each once, sorted. `[]` when `cwd` is not a repository.
+ * honoring .gitignore: repo-relative, each once, sorted. A repository of its own in it is one path,
+ * which git ends with a slash. `[]` when `cwd` is not a repository.
  */
 export async function listFiles(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   const [seen, deleted] = await Promise.all([paths(git, cwd, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']), paths(git, cwd, ['ls-files', '-z', '--deleted'])])
-  const files = new Set(seen)
+  const files = new Set(seen.map(path => path.replace(/\/$/, '')))
   for (const path of deleted) files.delete(path)
   return [...files].sort()
 }

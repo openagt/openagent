@@ -1,14 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
+import { isMobileScreen, pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
 import { keysUntaken } from '@openagt/ui/module/sessions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from 'tiptap-markdown'
 import { createDocument, type Editor, type JSONContent, type Range } from '@tiptap/core'
+import { Slice, type Node } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { bestFirst } from './prompt-editor/best-first.js'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
-import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
+import { Stars, TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { LeaveQuote } from './prompt-editor/leave-quote.js'
 import { Lists } from './prompt-editor/lists.js'
 import { Placeholder, placeholderChanged } from './prompt-editor/placeholder.js'
@@ -103,6 +105,18 @@ function onEdgeLine(view: EditorView, edge: 'up' | 'down'): boolean {
   }
 }
 
+/**
+ * Give a box that just opened the caret, at its end, unless the keyboard was taken meanwhile. Asked again in the very frame
+ * the caret moves in: the editor's own `focus` moves it a frame after it is told to, and a dialog opened in between lost it.
+ */
+function takeKeysUntaken(editor: Editor): void {
+  if (!keysUntaken()) return
+  editor.chain().setTextSelection(editor.state.doc.content.size).scrollIntoView().run()
+  requestAnimationFrame(() => {
+    if (!editor.isDestroyed && keysUntaken()) editor.view.focus()
+  })
+}
+
 /** Insert a token chip at the suggestion range, followed by a space. */
 function insertToken(editor: Editor, range: Range, spec: TokenSpec): void {
   editor
@@ -111,6 +125,28 @@ function insertToken(editor: Editor, range: Range, spec: TokenSpec): void {
     .deleteRange(range)
     .insertContent([{ type: 'token', attrs: { kind: spec.kind, label: spec.label, text: spec.text } }, { type: 'text', text: ' ' }])
     .run()
+}
+
+/**
+ * A text pasted or loaded into the box, as the box holds it: read as markdown where the box writes the same text
+ * back, else its lines as they are. What was read and written back otherwise went to the agent changed: a table, a
+ * diff, a line's indent, `select * from a`.
+ */
+function asWritten(editor: Editor, text: string): Node {
+  const { parser, serializer } = editor.storage.markdown
+  const lines = text.replace(/\r\n?/g, '\n').trimEnd()
+  const read = createDocument(parser.parse(lines), editor.schema)
+  if (serializer.serialize(read) === lines) return read
+  const words = lines.split('\n').flatMap((line, at) => [...(at > 0 ? [{ type: 'hardBreak' }] : []), ...(line !== '' ? [{ type: 'text', text: line }] : [])])
+  return editor.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: words }] })
+}
+
+/** Enter after a line of three backticks that ends a code block: the line goes, and the caret stands under the block. Any other Enter there is the editor's. */
+function closeCode(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection
+  const fence = /(?:^|\n)```$/.exec($from.parent.textContent)
+  if (!fence || !empty || $from.parentOffset !== $from.parent.content.size) return false
+  return editor.chain().deleteRange({ from: $from.pos - fence[0].length, to: $from.pos }).exitCode().run()
 }
 
 /** Where a loaded text leaves the caret: at its start, at its end, or not taken at all. */
@@ -122,8 +158,8 @@ type Caret = 'start' | 'end' | false
  * useEditor result is still null.
  */
 function applyTemplate(editor: Editor, text: string, caret: Caret = 'end'): void {
-  editor.commands.setContent(text)
-  // Parsing the text as markdown drops a trailing space; a command loads as `/<name> ` so the
+  editor.commands.setContent(asWritten(editor, text).toJSON())
+  // Reading the text drops a trailing space; a command loads as `/<name> ` so the
   // cursor waits after the space, where the `/` menu no longer matches and stays closed.
   if (/\s$/.test(text)) editor.commands.insertContentAt(Selection.atEnd(editor.state.doc).from, { type: 'text', text: ' ' })
   if (caret) editor.commands.focus(caret)
@@ -213,6 +249,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
 
   // The editor, for the key handler, whose closure is built before useEditor answers.
   const liveEditor = useRef<Editor | null>(null)
+  const shiftHeld = useRef(false)
   // The sent message ↑ or ↓ brought back, by its place among them, and the box as it showed it: an edit makes it a draft, which the keys leave alone.
   const recalled = useRef<{ at: number; shows: string } | null>(null)
   const emptyBox = (ed: Editor): void => {
@@ -255,13 +292,17 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       liveEditor.current = created
       // Its editor, and the code of its page, come after the page: a control that took the keyboard
       // meanwhile keeps it, such as the question a session's page opens on, which the keys answer.
-      if (autoFocus && keysUntaken()) created.commands.focus('end')
+      if (autoFocus) takeKeysUntaken(created)
     },
+    // All but the ones of bold and italics, which `Stars` has, and none on what is pasted: it is read whole (`asWritten`).
+    enableInputRules: ['blockquote', 'bulletList', 'code', 'codeBlock', 'heading', 'horizontalRule', 'lists', 'orderedList', 'stars', 'strike'],
+    enablePasteRules: false,
     extensions: [
       // The words and the line breaks go out as typed, never escaped (as-typed.ts).
       StarterKit.configure({ text: false, hardBreak: false }),
       TypedText,
       TypedBreak,
+      Stars,
       // Backspace on a quote's empty last line takes it out of the quote (#2538).
       LeaveQuote,
       // Shift+Enter in a list starts its next item (#3162).
@@ -270,7 +311,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       Placeholder.configure({ words: () => placeholderRef.current }),
       // breaks:true keeps a single newline as a hard break, so a saved prompt's line-per-line
       // block survives the markdown round-trip instead of collapsing into one paragraph.
-      Markdown.configure({ html: false, linkify: false, breaks: true, transformPastedText: true }),
+      Markdown.configure({ html: false, linkify: false, breaks: true }),
       Token,
       // `/` — the project's commands, then the saved prompts.
       makeTrigger({
@@ -281,7 +322,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
           // A command typed in full: nothing is left to pick, so the menu closes.
           if (entriesRef.current.some(entry => entry.label === `/${q}`)) return []
           // The commands, then the saved prompts (#626, #1025), each of these hinted with whose it is.
-          const found = entriesRef.current.filter(entry => entry.label.toLowerCase().includes(q))
+          const found = bestFirst(entriesRef.current, q, entry => entry.label.replace(/^\//, ''))
           const itemOf = (entry: MenuEntry): SuggestionItem => ({ id: itemId(entry), label: entry.label, ...(entry.description ? { title: entry.description } : {}), ...(entry.group !== undefined ? { hint: entry.group, group: 'Saved prompts' } : { group: 'Commands' }) })
           const items = [...found.filter(entry => entry.group === undefined), ...found.filter(entry => entry.group !== undefined)].map(itemOf)
           // "Save prompt…" to capture the current prompt (#722), only where the panel that saves it exists.
@@ -309,12 +350,11 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       // `@` — references: the registered projects, each by the name the dashboard shows, which no two share.
       makeTrigger({
         char: '@',
+        afterBracket: true,
         key: 'at',
         emptyNote: 'No projects to reference yet.',
         items: query =>
-          projectsRef.current
-            .map(p => ({ id: p.id, name: labelOfRef.current(p.id, p.name) }))
-            .filter(p => p.name.toLowerCase().includes(query))
+          bestFirst(projectsRef.current.map(p => ({ id: p.id, name: labelOfRef.current(p.id, p.name) })), query, p => p.name)
             .slice(0, 8)
             .map(p => ({ id: `project:${p.id}`, label: `@${p.name}`, hint: 'project', group: 'Projects' })),
         onSelect: (item, { editor: ed, range }) => {
@@ -330,11 +370,11 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       // files (git ls-files); picking one writes its path into the prompt and adds it to the Context.
       makeTrigger({
         char: '#',
+        afterBracket: true,
         key: 'hash',
         emptyNote: 'No files indexed here yet.',
         items: query =>
-          filesRef.current
-            .filter(f => f.toLowerCase().includes(query.toLowerCase()))
+          bestFirst(filesRef.current, query, f => f, { shorterFirst: true })
             .slice(0, 8)
             .map(f => ({ id: `file:${f}`, label: `#${f}`, path: f, hint: 'file', group: 'Files' })),
         onSelect: (item, { editor: ed, range }) => {
@@ -354,7 +394,27 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         'aria-label': label,
         'aria-placeholder': placeholder,
       },
+      clipboardTextParser: text => Slice.maxOpen(asWritten(liveEditor.current!, text).content),
+      // Copied out of the box, a list keeps its marks; words of one line are the words.
+      clipboardTextSerializer: (slice, { state: { selection } }) => (selection.$from.sameParent(selection.$to) ? '' : liveEditor.current!.storage.markdown.serializer.serialize(slice.content)),
+      handleDOMEvents: {
+        keydown: (_view, event) => void (shiftHeld.current = event.shiftKey),
+        // Cells of a spreadsheet and lines of a code editor are their text: read as HTML, the cells ran together and each line was a paragraph.
+        paste: (view, event) => {
+          const html = event.clipboardData?.getData('text/html') ?? ''
+          const text = event.clipboardData?.getData('text/plain') ?? ''
+          if (text === '' || html.includes('data-pm-slice') || !/<table\b|white-space:\s*pre(?!-)/i.test(html)) return false
+          event.preventDefault()
+          return view.pasteText(text, event)
+        },
+      },
       handleKeyDown: (view, event) => {
+        // On an iPhone, an iPad and Android the editor hands Enter over a moment later, as an event of its own, a new one
+        // for each that takes it, which does not say whether Shift was held.
+        if (!((event as Event) instanceof KeyboardEvent)) {
+          if (event.key === 'Enter' && shiftHeld.current) return liveEditor.current?.commands.keyboardShortcut('Shift-Enter') ?? false
+          Object.assign(event, { shiftKey: false })
+        }
         // ↑ and ↓ bring back the messages sent before; an open `/`, `@` or `#` menu keeps them for its own list.
         const step = pressed(event, 'earlierMessage') ? -1 : pressed(event, 'laterMessage') ? 1 : 0
         if (step !== 0 && view.dom.getAttribute('aria-expanded') !== 'true' && recall(view, step)) {
@@ -372,8 +432,10 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         // visibility), typing a newline in a code block, or confirming an IME composition.
         if (pressed(event, 'send')) {
           if (view.dom.getAttribute('aria-expanded') === 'true') return false
-          if (view.state.selection.$from.parent.type.name === 'codeBlock') return false
+          if (view.state.selection.$from.parent.type.name === 'codeBlock') return liveEditor.current !== null && closeCode(liveEditor.current)
           event.preventDefault()
+          // A phone's keyboard has no Shift+Enter: its Enter starts the new line, and the button beside the text sends.
+          if (isMobileScreen() && matchMedia('(pointer: coarse)').matches) return liveEditor.current?.commands.keyboardShortcut('Shift-Enter') ?? false
           onSubmitRef.current()
           return true
         }
@@ -412,8 +474,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       if (!editor || text === '') return
       if (editor.isEmpty) return void loadTemplateInto(editor, text, false)
       // Parsed as blocks, as a loaded text is: the insert command's own inline parse leaves `<` as `&lt;` in plain words.
-      const blocks = createDocument(editor.storage.markdown.parser.parse(text), editor.schema).content
-      editor.commands.insertContentAt(editor.state.doc.content.size, blocks, { updateSelection: false })
+      editor.commands.insertContentAt(editor.state.doc.content.size, asWritten(editor, text).content, { updateSelection: false })
     },
   }))
 
@@ -431,8 +492,9 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     if (!editor || seeded.current || !initialText) return
     seeded.current = true
     // The draft beneath is no step of its own, so the undo of the load ends on it, not on an empty box.
-    if (replacedText) editor.chain().setMeta('addToHistory', false).setContent(replacedText).run()
-    loadTemplateInto(editor, initialText, initialFocus && keysUntaken() && 'end')
+    if (replacedText) editor.chain().setMeta('addToHistory', false).setContent(asWritten(editor, replacedText).toJSON()).run()
+    loadTemplateInto(editor, initialText, false)
+    if (initialFocus) takeKeysUntaken(editor)
   }, [editor, initialText])
 
   // The placeholder says new words where the box is given them (a session's box says another once it waits on an answer).

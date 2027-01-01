@@ -40,6 +40,13 @@ test("a prompt saved as the person's is offered in every project and in a sessio
   assert.deepEqual(await at(undefined).settings.get(PERSON_PROMPTS), [review])
 })
 
+test('prompts saved and deleted at the same moment, from two tabs, are all saved and deleted', async () => {
+  const { in: at } = hosts()
+  const gone = await save(at(SHOP), { label: 'Gone', text: 'zero', whose: 'person' })
+  await Promise.all([save(at(SHOP), { label: 'One', text: 'one', whose: 'person' }), remove(at(SHOP), { whose: 'person', id: gone.id }), save(at(DOCS), { label: 'Two', text: 'two', whose: 'person' })])
+  assert.deepEqual((await prompts(at(SHOP), {})).person.map(prompt => prompt.label), ['One', 'Two'])
+})
+
 test("a deleted prompt is no longer offered, and only the one named goes; one already gone deletes nothing (#2394)", async () => {
   const { in: at } = hosts()
   const first = await save(at(SHOP), { label: 'First', text: 'one', whose: 'person' })

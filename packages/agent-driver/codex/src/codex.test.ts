@@ -216,6 +216,17 @@ test('a Codex turn says how full the conversation is after each model call, befo
   assert.ok(events.findIndex(e => e.type === 'context') < events.findIndex(e => e.type === 'text' && e.text === 'Created hello.txt'))
 })
 
+test('a reading Codex counted itself says how full the conversation is by its total: once compacted, and once it no longer fits', async () => {
+  const counted = (total: object, last: object) => {
+    const none = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0 }
+    return note('thread/tokenUsage/updated', { threadId: 'thread-1', turnId: 'turn-1', tokenUsage: { total: { ...none, ...total }, last: { ...none, ...last }, modelContextWindow: 272_000 } })
+  }
+  const events: DriverEvent[] = []
+  const turn = [usage('turn-1', 250_000, 0, 900), counted({ inputTokens: 250_000, outputTokens: 900, totalTokens: 250_900 }, { totalTokens: 21_400 }), counted({ totalTokens: 272_000 }, { totalTokens: 21_100 }), counted({}, {}), completed('completed')]
+  await (await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })).prompt('go')
+  assert.deepEqual(events.flatMap(e => (e.type === 'context' ? [e.tokens] : [])), [250_900, 21_400, 272_000])
+})
+
 test('a resumed Codex conversation counts only its new turn\'s tokens', async () => {
   // On resume, Codex first repeats the reading of the conversation's last turn.
   const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeSessionId: 'thread-0' })
@@ -293,10 +304,10 @@ test('a prompt with images starts its turn with each image by its file on this c
         { type: 'text', text: 'go', text_elements: [] },
       ],
     })
-    const { parser, written, answer } = talkedParser()
+    const { parser, written, answer, read } = talkedParser()
     parser.steer({ id: 'm1', text: 'And this?', words: 'And this?', images: [kept.name] })
     assert.deepEqual((written.at(-1)!['params'] as { input: unknown }).input, [{ type: 'localImage', path: file }, { type: 'text', text: 'And this?', text_elements: [] }])
-    assert.deepEqual(answer({}), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
+    assert.deepEqual([...answer({}), ...read('m1')], [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
     // With no words, the images go alone.
     parser.steer({ id: 'm2', text: '', words: '', images: [kept.name] })
     assert.deepEqual((written.at(-1)!['params'] as { input: unknown }).input, [{ type: 'localImage', path: file }])
@@ -478,12 +489,17 @@ test('a Codex app server that exits before its turn ends fails the turn', async 
 test('a Codex turn that fails keeps its session id on the log: a later resume continues the same thread', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-log-'))
   try {
-    const driver = new CodexDriver({ spawn: fakeAppServer({ turn: REAL_TURN.slice(0, 4), exitEarly: 1 }) })
+    let seen: Seen | undefined
+    const driver = new CodexDriver({ spawn: fakeAppServer({ turn: REAL_TURN.slice(0, 4), exitEarly: 1 }, s => (seen = s)) })
     const session = await driver.start({ cwd: dir, log: { dir, card: { id: 'r1' } } })
     await assert.rejects(session.prompt('build it'), /exited \(1\)/)
     await session.log!.settled()
     assert.equal(session.log!.card.caller?.['sessionId'], 'thread-1')
     assert.equal(session.log!.card.model, 'gpt-5.6-terra')
+    // The session's own next message goes on with it too.
+    await assert.rejects(session.prompt('go on', { resume: true }), /exited \(1\)/)
+    await session.log!.settled()
+    assert.equal((requests(seen!)[2]!.params as { threadId?: unknown }).threadId, 'thread-1')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -720,6 +736,8 @@ test('a Codex change to files that finished says each file it changed: lines add
       // An added file whose own content holds a line like a hunk's is content all the same.
       { path: '/ws/new.diff', kind: 'add', diff: 'notes\n@@ -1 +1 @@\n+x\n' },
       { path: '/ws/gone2.txt', kind: 'delete', diff: '@@ -1 +0,0 @@\n-bye\n' },
+      // A file moved is where it went.
+      { path: '/ws/from.txt', kind: { type: 'update', move_path: '/ws/to.txt' }, diff: patch },
       // No diff given: the file is named, with no size. No path: nothing to name.
       { path: '/ws/bare.txt', kind: 'update' },
       { kind: 'add', diff: 'x' },
@@ -746,14 +764,43 @@ test('a Codex change to files that finished says each file it changed: lines add
         { path: '/ws/gone.txt', added: 0, removed: 2 },
         { path: '/ws/new.diff', added: 3, removed: 0, created: true },
         { path: '/ws/gone2.txt', added: 0, removed: 1 },
+        { path: '/ws/to.txt', added: 3, removed: 2 },
         { path: '/ws/bare.txt', added: 0, removed: 0 },
       ],
     },
+    { type: 'output', id: 'fc_2', text: '', failed: true },
+    { type: 'output', id: 'fc_3', text: '', failed: true },
   ])
   await session.dispose()
 })
 
-/** A collab call item, with the field names and spellings of the app-server protocol (codex-cli 0.144.4). */
+test('a search of the web is said once it is over, by what it looked for or the page it opened: as it starts, Codex says neither', async () => {
+  const events: DriverEvent[] = []
+  const search = (done: boolean, id: string, fields: Record<string, unknown>) => item(!done, { type: 'webSearch', id, ...fields })
+  const turn = [
+    search(false, 'ws_1', { query: '', action: { type: 'other' } }),
+    search(true, 'ws_1', { query: 'vitest docs', action: { type: 'search', query: 'vitest docs', queries: ['vitest docs', 'vitest api'] } }),
+    search(false, 'ws_2', { query: '', action: { type: 'other' } }),
+    search(true, 'ws_2', { query: '', action: { type: 'search', query: null, queries: ['jsdom layout'] } }),
+    search(true, 'ws_3', { query: 'https://vitest.dev', action: { type: 'openPage', url: 'https://vitest.dev' } }),
+    search(true, 'ws_4', { query: "'pool' in https://vitest.dev", action: { type: 'findInPage', url: 'https://vitest.dev', pattern: 'pool' } }),
+    search(true, 'ws_5', { query: '', action: null }),
+    item(false, { type: 'agentMessage', id: 'msg_1', text: 'Done', phase: 'final_answer' }),
+    completed('completed'),
+  ]
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go')
+  assert.deepEqual(events.filter(e => e.type === 'action'), [
+    { type: 'action', label: 'webSearch', detail: 'vitest docs', id: 'ws_1' },
+    { type: 'action', label: 'webSearch', detail: 'jsdom layout', id: 'ws_2' },
+    { type: 'action', label: 'openPage', detail: 'https://vitest.dev', id: 'ws_3' },
+    { type: 'action', label: 'findInPage', detail: 'pool', id: 'ws_4' },
+    { type: 'action', label: 'webSearch', id: 'ws_5' },
+  ])
+  await session.dispose()
+})
+
+/** A collab call item, with the field names and spellings of the app-server protocol (codex-cli 0.179.0). */
 const collab = (done: boolean, fields: Record<string, unknown>) =>
   item(!done, { type: 'collabAgentToolCall', senderThreadId: 'thread-1', status: done ? 'completed' : 'inProgress', ...fields })
 
@@ -765,58 +812,24 @@ async function toolEvents(turn: Message[]): Promise<DriverEvent[]> {
   return events.filter(e => e.type === 'action' || e.type === 'output' || e.type === 'subagent')
 }
 
-test('a Codex collab call says a subagent for each agent it names, and a finished one no longer leaves its row live', async () => {
-  const two = {
-    id: 'collab-1',
-    tool: 'spawnAgent',
-    receiverThreadIds: ['agent-1', 'agent-2'],
-    prompt: 'Review the patch and report back.',
-    model: 'gpt-5.6-terra',
-    reasoningEffort: 'high',
-    // One call can concern several agents: the name and the role are per agent, here.
-    agentsStates: [
-      { agentNickname: 'reviewer', agentRole: 'reviewer', agentThreadId: 'agent-1' },
-      { agentNickname: 'scout', agentRole: 'explorer', agentThreadId: 'agent-2' },
-    ],
-  }
-  const waiting = { id: 'collab-2', tool: 'wait', agentsStates: [{ agentNickname: 'reviewer', agentRole: 'reviewer', agentThreadId: 'agent-1' }] }
-  const said = { type: 'subagent', status: 'working', model: 'gpt-5.6-terra', prompt: 'Review the patch and report back.' }
-  assert.deepEqual(await toolEvents([collab(false, two), collab(true, two), collab(false, waiting), collab(true, waiting)]), [
-    // The call's own row, which the agent's reader shows today: now with something beside the label.
-    { type: 'action', label: 'collabAgentToolCall', detail: 'spawnAgent reviewer, scout', id: 'collab-1' },
-    // One subagent per agent, keyed by the call and the agent's own thread: the item's id alone
-    // could not tell two agents of one call apart. Each names the call that started it.
-    { ...said, id: 'collab-1:agent-1', call: 'collab-1', name: 'reviewer', role: 'reviewer' },
-    { ...said, id: 'collab-1:agent-2', call: 'collab-1', name: 'scout', role: 'explorer' },
-    // The spawn itself is over — and the agents it started are not: their rows stay live.
-    { type: 'output', id: 'collab-1', text: '' },
-    { ...said, id: 'collab-1:agent-1', call: 'collab-1', name: 'reviewer', role: 'reviewer' },
-    { ...said, id: 'collab-1:agent-2', call: 'collab-1', name: 'scout', role: 'explorer' },
-    // A `wait` says nothing of a model or a prompt of its own, and absent is absent.
-    { type: 'action', label: 'collabAgentToolCall', detail: 'wait reviewer', id: 'collab-2' },
-    { type: 'subagent', id: 'collab-2:agent-1', call: 'collab-2', status: 'working', name: 'reviewer', role: 'reviewer' },
-    // `wait` comes back when the agent has answered: that row is over.
-    { type: 'output', id: 'collab-2', text: '' },
-    { type: 'subagent', id: 'collab-2:agent-1', call: 'collab-2', status: 'ended', name: 'reviewer', role: 'reviewer' },
+test('the agents a Codex collab call started are sub agents of the session, each said once with what it was asked, until its own turn is over', async () => {
+  const two = { id: 'collab-1', tool: 'spawnAgent', receiverThreadIds: ['agent-1', 'agent-2'], prompt: 'Review the patch and report back.', model: 'gpt-5.6-terra', agentsStates: { 'agent-1': { status: 'running' }, 'agent-2': { status: 'pendingInit' } } }
+  const waiting = { id: 'collab-2', tool: 'wait', receiverThreadIds: ['agent-1'], prompt: null, model: null, agentsStates: { 'agent-1': { status: 'completed', message: 'Fine.' } } }
+  const over = (threadId: string) => note('turn/completed', { threadId, turn: { id: `turn-of-${threadId}`, items: [], status: 'completed', error: null } })
+  const said = { type: 'subagent', model: 'gpt-5.6-terra', prompt: 'Review the patch and report back.' }
+  assert.deepEqual(await toolEvents([collab(false, { ...two, receiverThreadIds: [], agentsStates: {} }), collab(true, two), collab(false, waiting), over('agent-1'), collab(true, waiting), over('agent-2')]), [
+    { ...said, id: 'agent-1', status: 'working' },
+    { ...said, id: 'agent-2', status: 'working' },
+    // A wait on one is no agent of its own: its own thread says when it is over.
+    { ...said, id: 'agent-1', status: 'ended' },
+    { ...said, id: 'agent-2', status: 'ended' },
   ])
 })
 
-test('a Codex collab call that did not go through reads as failed, and a malformed one degrades quietly', async () => {
-  const refused = { id: 'collab-3', tool: 'spawnAgent', status: 'declined', agentsStates: [{ agentNickname: 'reviewer', agentRole: 'reviewer', agentThreadId: 'agent-1' }] }
-  // Nonsense in every field, and the core protocol's own name for the item (what `codex exec
-  // --json` calls it): neither throws, and what the item does say is still said.
-  const nonsense = { id: 'collab-4', tool: 'spawnAgent', agentsStates: 'nonsense', prompt: 42, model: null }
-  const older = { id: 'collab-5', type: 'collab_tool_call', tool: 'spawnAgent', agentsStates: [{ agentNickname: 'reviewer' }], status: 'completed' }
-  assert.deepEqual(await toolEvents([collab(true, refused), collab(true, nonsense), collab(true, older)]), [
-    // `declined` and `failed` are both "did not go through", as they are for a file change.
-    { type: 'output', id: 'collab-3', text: '', failed: true },
-    { type: 'subagent', id: 'collab-3:agent-1', call: 'collab-3', status: 'failed', name: 'reviewer', role: 'reviewer' },
-    // No agent to be read: one row for the call itself, with no name and no role invented for it.
-    { type: 'output', id: 'collab-4', text: '' },
-    { type: 'subagent', id: 'collab-4', status: 'working' },
-    { type: 'output', id: 'collab-5', text: '' },
-    { type: 'subagent', id: 'collab-5:reviewer', call: 'collab-5', status: 'working', name: 'reviewer' },
-  ])
+test('a Codex collab call that started no agent reads as failed, and a malformed one says nothing', async () => {
+  const none = { id: 'collab-3', tool: 'spawnAgent', status: 'failed', receiverThreadIds: [], prompt: 'Review.', agentsStates: {} }
+  const nonsense = { id: 'collab-4', tool: 'spawnAgent', receiverThreadIds: 'nonsense', agentsStates: 'nonsense', prompt: 42, model: null }
+  assert.deepEqual(await toolEvents([collab(true, none), collab(true, nonsense)]), [{ type: 'subagent', id: 'collab-3', status: 'failed', prompt: 'Review.' }])
 })
 
 test('an image Codex viewed is a call on its file, which gave the agent the file: the log keeps it', async () => {
@@ -845,6 +858,8 @@ test('a Codex command that finished says what it printed and its exit code, for 
     command('exec-2', { status: 'failed', aggregatedOutput: '', exitCode: 1 }),
     // Nothing printed and no failure: nothing to say.
     command('exec-3', { status: 'completed', aggregatedOutput: '', exitCode: 0 }),
+    // One the person or the sandbox did not allow never ran.
+    command('exec-4', { status: 'declined', aggregatedOutput: null, exitCode: null }),
     // A tool that is no command and changed no file reports no output.
     item(false, { type: 'mcpToolCall', id: 'mcp_1', server: 's', tool: 't', status: 'completed' }),
     item(false, { type: 'agentMessage', id: 'msg_1', text: 'Done', phase: 'final_answer' }),
@@ -858,7 +873,91 @@ test('a Codex command that finished says what it printed and its exit code, for 
     { type: 'output', id: 'exec-1', text: '12 passed', exitCode: 0 },
     { type: 'action', label: 'commandExecution', detail: 'pnpm test --run', whole: 'pnpm test\n  --run', id: 'exec-2' },
     { type: 'output', id: 'exec-2', text: '', failed: true, exitCode: 1 },
+    { type: 'output', id: 'exec-4', text: '', failed: true },
   ])
+})
+
+test('a Codex command is said as the agent wrote it, however Codex quoted it for the shell', async () => {
+  const commands = ['/bin/bash -lc pwd', "/bin/bash -lc 'git status'", `/bin/zsh -lc "grep \\"a b\\" \\$HOME"`, `bash -lc "it's "'$HOME'`, 'node build.mjs', "/bin/bash -lc 'ls' extra"]
+  const events = await toolEvents(commands.map((command, i) => item(true, { type: 'commandExecution', id: `exec-${i}`, command, status: 'inProgress' })))
+  assert.deepEqual(events.map(e => e.type === 'action' && e.detail), ['pwd', 'git status', 'grep "a b" $HOME', "it's $HOME", 'node build.mjs', "/bin/bash -lc 'ls' extra"])
+})
+
+test('what an MCP tool gave Codex is said: its words and its images, or why it failed', async () => {
+  const mcp = (id: string, fields: Record<string, unknown>) => item(false, { type: 'mcpToolCall', id, server: 'chrome', tool: 'shot', ...fields })
+  assert.deepEqual(
+    await toolEvents([
+      mcp('mcp-1', { status: 'completed', result: { content: [{ type: 'text', text: 'Took it.' }, { type: 'image', data: 'aGk=', mimeType: 'image/png' }] }, error: null }),
+      mcp('mcp-2', { status: 'failed', result: null, error: { message: 'No page is open.' } }),
+      mcp('mcp-3', { status: 'failed', result: null, error: null }),
+    ]),
+    [
+      { type: 'output', id: 'mcp-1', text: 'Took it.', seen: [{ mediaType: 'image/png', data: 'aGk=' }] },
+      { type: 'output', id: 'mcp-2', text: 'No page is open.', failed: true },
+      { type: 'output', id: 'mcp-3', text: '', failed: true },
+    ],
+  )
+})
+
+test('a picture Codex made is shown, from where Codex saved it', async () => {
+  const made = (id: string, fields: Record<string, unknown>) => [item(true, { type: 'imageGeneration', id, status: 'in_progress', result: '' }), item(false, { type: 'imageGeneration', id, result: '', ...fields })]
+  assert.deepEqual(await toolEvents([...made('ig-1', { status: 'completed', savedPath: '/ws/cat.png' }), ...made('ig-2', { status: 'failed' })]), [
+    { type: 'action', label: 'imageGeneration', id: 'ig-1' },
+    { type: 'output', id: 'ig-1', text: '', seen: [{ path: '/ws/cat.png' }] },
+    { type: 'action', label: 'imageGeneration', id: 'ig-2' },
+    { type: 'output', id: 'ig-2', text: '', failed: true },
+  ])
+})
+
+/** The notices of one turn. */
+async function notices(turn: Message[]): Promise<string[]> {
+  const events: DriverEvent[] = []
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn: [...turn, completed('completed')] }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go')
+  return events.flatMap(e => (e.type === 'notice' ? [e.message] : []))
+}
+
+test('Codex trying again by itself is said once it did a few times, or waits for the network, and once until it works again', async () => {
+  const retry = (message: string, additionalDetails: string | null = null, willRetry = true) => note('error', { threadId: 'thread-1', turnId: 'turn-1', willRetry, error: { message, additionalDetails, codexErrorInfo: null } })
+  const lost = 'Codex lost its connection and tries again by itself: '
+  assert.deepEqual(await notices([retry('Reconnecting... 1/5'), retry('Reconnecting... 2/5'), retry('It failed.', null, false)]), [])
+  assert.deepEqual(await notices([1, 2, 3, 4, 5].map(n => retry(`Reconnecting... ${n}/5`, 'stream disconnected before completion'))), [`${lost}stream disconnected before completion`])
+  const waits = retry('Reconnecting... waiting for network')
+  assert.deepEqual(await notices([waits, waits, item(true, { type: 'reasoning', id: 'rs_1' }), waits]), Array(2).fill(`${lost}Reconnecting... waiting for network`))
+})
+
+test('Codex waiting for a busy service, minutes maybe, is said at once', async () => {
+  const busy = (codexErrorInfo: unknown) => note('error', { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'Reconnecting... 1/5', additionalDetails: 'Our servers are overloaded', codexErrorInfo } })
+  for (const info of ['serverOverloaded', { responseStreamDisconnected: { httpStatusCode: 429 } }]) {
+    assert.deepEqual(await notices([busy(info), busy(info)]), ["Codex's service is busy: Codex waits, then tries again by itself: Our servers are overloaded"])
+  }
+  assert.deepEqual(await notices([busy({ responseStreamDisconnected: { httpStatusCode: null } })]), [])
+})
+
+test("a thought of Codex's has no empty comment at its end, and one that is only that is none", async () => {
+  const events: DriverEvent[] = []
+  const thought = (id: string, summary: string[]) => item(false, { type: 'reasoning', id, summary, content: [] })
+  const turn = [thought('rs_1', ['**Checking tests**\n\n<!-- -->']), thought('rs_2', ['<!-- -->']), completed('completed')]
+  await (await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })).prompt('go')
+  assert.deepEqual(events.flatMap(e => (e.type === 'thought' ? [e.text] : [])), ['**Checking tests**'])
+})
+
+test("a message one of the person's own hooks stopped is said, with the hook's words; a hook that let it through is not", async () => {
+  const hook = (fields: Record<string, unknown>) => note('hook/completed', { threadId: 'thread-1', turnId: 'turn-1', run: { id: 'h1', eventName: 'userPromptSubmit', status: 'completed', entries: [], ...fields } })
+  assert.deepEqual(await notices([hook({}), hook({ eventName: 'preToolUse', status: 'blocked' })]), [])
+  assert.deepEqual(await notices([hook({ status: 'blocked', entries: [{ kind: 'warning', text: 'slow' }, { kind: 'feedback', text: 'No secrets\nin a message.' }] })]), ["A hook of Codex's settings stopped this message, so Codex did not read it: No secrets in a message."])
+  assert.deepEqual(await notices([hook({ status: 'stopped' })]), ["A hook of Codex's settings stopped this message, so Codex did not read it"])
+})
+
+test('an empty message after the answer does not take its place', async () => {
+  const turn = [item(false, { type: 'agentMessage', id: 'msg_1', text: 'The answer', phase: 'final_answer' }), item(false, { type: 'agentMessage', id: 'msg_2', text: '', phase: 'final_answer' }), completed('completed')]
+  assert.equal((await (await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws' })).prompt('go')).text, 'The answer')
+})
+
+test('a conversation open in another Codex says so, and what to do', async () => {
+  const refuse = { method: 'thread/resume', message: 'thread thread-9 already has an active writer' }
+  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse }) }).start({ cwd: '/ws', resumeSessionId: 'thread-9' })
+  await assert.rejects(session.prompt('go', { resume: true }), /open in another Codex.*Close it there, then send your message again\./)
 })
 
 test('a ready prompt opens the conversation at once and starts the turn only when its words are sent', async () => {
@@ -1076,14 +1175,19 @@ function talkedParser() {
   answer({})
   answer({ thread: { id: 'thread-1' } })
   answer({ turn: { id: 'turn-1' } })
-  return { parser, written, answer }
+  // The agent reads a message handed over: Codex says it on the thread, by the id it was handed over with.
+  const read = (clientId: string) => parser.push(JSON.stringify(item(false, { type: 'userMessage', id: 'u2', clientId, content: [] })))
+  return { parser, written, answer, read }
 }
 
-test('a message handed over mid-turn is turn/steer on the turn under way, and has landed once Codex took it, the sentence after it named apart', () => {
-  const { parser, written, answer } = talkedParser()
+test('a message handed over mid-turn is turn/steer on the turn under way, and has landed once the agent read it, not once Codex took it, the sentence after it named apart', () => {
+  const { parser, written, answer, read } = talkedParser()
   assert.equal(parser.steer({ id: 'm1', text: 'Also the README.', words: 'Also the README.\n\nCommit your work.', added: 'Commit your work.' }), true)
-  assert.deepEqual(written.at(-1), { id: written.at(-1)!['id'], method: 'turn/steer', params: { threadId: 'thread-1', expectedTurnId: 'turn-1', input: [{ type: 'text', text: 'Also the README.\n\nCommit your work.', text_elements: [] }] } })
-  assert.deepEqual(answer({}), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
+  assert.deepEqual(written.at(-1), { id: written.at(-1)!['id'], method: 'turn/steer', params: { threadId: 'thread-1', expectedTurnId: 'turn-1', clientUserMessageId: 'm1', input: [{ type: 'text', text: 'Also the README.\n\nCommit your work.', text_elements: [] }] } })
+  assert.deepEqual(answer({}), [], 'taken: a turn interrupted now drops it')
+  assert.deepEqual(read('another'), [])
+  assert.deepEqual(read('m1'), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
+  assert.deepEqual(read('m1'), [], 'said once')
 })
 
 test('Codex is asked for its skills once its conversation opened, and says them, once the agent is at work, with the instruction files and the MCP servers it named, each with what the agent read of its instructions; the skills left out when it refuses', () => {
@@ -1147,6 +1251,14 @@ test('the person’s Stop is turn/interrupt, and the interrupted turn is stopped
   assert.equal(parser.stop(), true)
   assert.deepEqual(written.at(-1), { id: written.at(-1)!['id'], method: 'turn/interrupt', params: { threadId: 'thread-1', turnId: 'turn-1' } })
   parser.push(JSON.stringify({ method: 'turn/completed', params: { turn: { status: 'interrupted' } } }))
+  assert.equal(parser.failure(), undefined)
+  assert.equal(parser.result().stopped, true)
+})
+
+test('a Stop Codex refuses (it is too busy, its turn did not begin yet) stops the turn all the same', () => {
+  const { parser, written } = talkedParser()
+  parser.stop()
+  parser.push(JSON.stringify({ id: written.at(-1)!['id'], error: { code: -32600, message: 'no active turn to interrupt' } }))
   assert.equal(parser.failure(), undefined)
   assert.equal(parser.result().stopped, true)
 })

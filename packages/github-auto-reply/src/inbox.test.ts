@@ -65,10 +65,21 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
     ...(world.agentWrote !== undefined ? [words('octo-agent', 'agent', `<img alt="Claude Code"> · [@rom's session](${world.agentWrote}/r/${RUN})\n\nHi.\n\n<!-- openagent -->`, WROTE)] : []),
     ...said().filter(word => !/^(PRR|PRRC)_/.test(word.id)).map(word => words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID, word.edited)),
   ]
-  const reviews = (): Json[] => said().filter(word => word.id.startsWith('PRR_')).map(word => ({ ...words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID), submittedAt: word.at ?? SAID, state: 'COMMENTED', comments: { nodes: [] } }))
-  const thread = (): Json => ({
+  /** The reviews `query` asks for, the last ones, each with its first line comments: `PRRC_<review>_<n>` is a line comment of the review `<review>`. */
+  const reviews = (query: string): Json[] => {
+    const asked = (what: RegExp) => Number(what.exec(query)?.[1] ?? Infinity)
+    const review = (word: World['words'][number], id: string, body: string, comments: Json[]): Json => ({ ...words(word.by ?? 'rom', id, body, word.at ?? SAID), submittedAt: word.at ?? SAID, state: 'COMMENTED', comments: { nodes: comments.slice(0, asked(/comments\(first: (\d+)\)/)) } })
+    const lines = said().filter(word => word.id.startsWith('PRRC_'))
+    const reviewOf = (word: World['words'][number]) => word.id.split('_')[1]!
+    const all = [
+      ...said().filter(word => word.id.startsWith('PRR_')).map(word => review(word, word.id, word.body, [])),
+      ...[...new Set(lines.map(reviewOf))].map(id => lines.filter(word => reviewOf(word) === id)).map(its => review(its[0]!, `PRR_${reviewOf(its[0]!)}`, '', its.map(word => ({ ...words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID), path: 'a.ts', line: 1, replyTo: null })))),
+    ]
+    return all.slice(-Math.min(all.length || 1, asked(/reviews\(last: (\d+)\)/)))
+  }
+  const thread = (query = ''): Json => ({
     ...words(world.agentOpened ? 'octo-agent' : 'rom', 'T_7', 'Something.', OPENED), url, number: 7, title: 'Seven', state: world.closed ? 'CLOSED' : 'OPEN', closed: world.closed === true, isAnswered: false, updatedAt: new Date(now).toISOString(),
-    headRefName: 'elsewhere', isCrossRepository: false, reviews: { nodes: reviews() },
+    headRefName: 'elsewhere', isCrossRepository: false, reviews: { nodes: reviews(query) },
     comments: { pageInfo: { hasNextPage: false }, nodes: all().map(one => ({ ...one, replies: { nodes: [] } })) },
   })
   const rest = (node: Json): Json => ({ node_id: node['id'], user: node['author'], author_association: node['authorAssociation'], body: node['body'], created_at: node['createdAt'], html_url: node['url'], updated_at: node['lastEditedAt'] ?? node['createdAt'] })
@@ -97,9 +108,9 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
     if (query.includes('discussion(number:')) return JSON.stringify({ data: { repository: { discussion: thread() } } })
     if (query.includes('t0: ')) {
       if (unreadable) throw new Error('gh: HTTP 502')
-      return JSON.stringify({ data: { repository: { t0: world.gone ? null : thread() } } })
+      return JSON.stringify({ data: { repository: { t0: world.gone ? null : thread(query) } } })
     }
-    const listed = (kind: Kind) => ({ nodes: world.kind === kind ? [thread()] : [] })
+    const listed = (kind: Kind) => ({ nodes: world.kind === kind ? [thread(query)] : [] })
     if (query.includes('closedIssues:')) {
       const of = (kind: Kind, closed: boolean) => (world.hidden || (world.closed === true) !== closed ? { nodes: [] } : listed(kind))
       return JSON.stringify({ data: { repository: { url: 'https://github.com/o/r', issues: of('issue', false), closedIssues: of('issue', true), pullRequests: of('pull request', false), closedPullRequests: of('pull request', true), discussions: world.hidden ? { nodes: [] } : listed('discussion') } } })
@@ -167,6 +178,21 @@ test('a comment on every kind of thread, whoever opened it, open or closed, its 
           await f.done()
         }
       }
+    }
+  }
+})
+
+test("every line comment reaches the agent's session: a dozen written one by one, each a review of its own, and one review with 35 of them", async () => {
+  const [oneByOne, inOne] = [Array.from({ length: 12 }, (_, i) => `PRRC_r${i}_1`), Array.from({ length: 35 }, (_, i) => `PRRC_big_${i}`)]
+  for (const ids of [oneByOne, inOne]) {
+    const f = await fixture({ kind: 'pull request', agentOpened: true, words: ids.map(id => ({ id, body: `About ${id}.` })) }, {})
+    try {
+      await f.look(FIRST_LOOK)
+      const told = await f.look('2026-12-20T10:01:30Z')
+      assert.equal(told.length, 1)
+      assert.deepEqual(ids.filter(id => !told[0]!.text.includes(`About ${id}.`)), [])
+    } finally {
+      await f.done()
     }
   }
 })

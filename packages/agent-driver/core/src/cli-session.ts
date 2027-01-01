@@ -1,8 +1,8 @@
-import { createInterface } from 'node:readline'
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
-import { promptSent, startEvent, type PromptExtras } from './session-support.js'
-import { appendInbox, attachmentsOf, takeInbox } from './inbox.js'
+import { existsSync } from 'node:fs'
+import { cutOutput, promptSent, startEvent, type PromptExtras } from './session-support.js'
+import { appendInbox, attachmentsOf, putBack, takeInbox } from './inbox.js'
 import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine, type Sender } from './agent.js'
 import type { PartLength } from './told-part.js'
 
@@ -158,6 +158,17 @@ export function endedForNextLine(running: readonly string[]): string {
   return `The turn was ended here: the next message goes on with another model, effort or account, which a turn keeps to its end.${cut}`
 }
 
+/** Why a turn failed whose process was ended from outside, saying nothing: never the agent's last words, which are no reason. */
+function endedBySignal(signal: NodeJS.Signals): string {
+  return `Its process was ended from outside (${signal})${signal === 'SIGKILL' ? ': the computer may have run out of memory' : ''}.`
+}
+
+/** Why the agent's process could not start, in words: Node says `spawn claude ENOENT` alike where the program is missing and where the folder is. */
+function notStarted(err: Error, { bin, cwd }: { bin: string; cwd: string }): Error {
+  if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return err
+  return new Error(existsSync(cwd) ? `\`${bin}\` not found. Install it, or put it back on your PATH, then send your message again.` : `The folder this session works in is gone: ${cwd}`)
+}
+
 /**
  * A turn that failed: the coding agent's process exited with an error, or exited cleanly after its
  * output said the turn failed (code 0). The message says it all, `<driver> exited (<code>): <reason>`,
@@ -295,12 +306,11 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     child.on('error', err => {
       cleanup()
-      finish(() => rejectPromise(err))
+      finish(() => rejectPromise(notStarted(err, opts)))
     })
 
     if (child.stdout) {
-      const rl = createInterface({ input: child.stdout })
-      rl.on('line', line => {
+      const read = (line: string): void => {
         // The turn is over, and said so: what the CLI still prints as it is ended (a task it kills
         // on its way out) would land after the run's end in its log.
         if (settled) return
@@ -308,7 +318,20 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
           opts.emit(event)
         }
-      })
+      }
+      // A line ends at its newline alone: `readline` ends one at a U+2028 too, which JSON may hold as it is, and the message with it was lost.
+      let unfinished = ''
+      child.stdout
+        .setEncoding('utf8')
+        .on('data', (chunk: string) => {
+          const lines = chunk.split('\n')
+          lines[0] = unfinished + lines[0]!
+          unfinished = lines.pop()!
+          lines.forEach(read)
+        })
+        .on('end', () => {
+          if (unfinished !== '') read(unfinished)
+        })
     }
     if (child.stderr) {
       child.stderr.on('data', (chunk: Buffer | string) => stderrChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
@@ -330,9 +353,13 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
       // So is one ended for the message held for the next turn, also when it had to be killed (an agent that did not end its turn in time):
       // the turns after it go on, the message first.
       if ((code !== 0 || failure !== undefined) && turn.question === undefined && ended.stopped === undefined && !endedForNext) {
-        const detail = failure || Buffer.concat(stderrChunks).toString('utf8').trim() || (code === 0 ? 'the turn did not finish' : turn.text.trim() || `exit code ${code ?? 'null'}`)
+        // A real process names the signal that ended it; a test's may not.
+        const { signalCode: signal } = child as { signalCode?: NodeJS.Signals | null }
+        const detail = failure || cutOutput(Buffer.concat(stderrChunks).toString('utf8').trim()) || (signal ? endedBySignal(signal) : code === 0 ? 'the turn did not finish' : turn.text.trim() || `exit code ${code ?? 'null'}`)
         opts.emit({ type: 'error', message: detail })
-        finish(() => rejectPromise(new AgentExitError(agent, code, detail)))
+        // What it took from the inbox and its agent never read goes with the next turn.
+        const kept = opts.inbox !== undefined ? putBack(opts.inbox, held).catch(() => {}) : Promise.resolve()
+        void kept.then(() => finish(() => rejectPromise(new AgentExitError(agent, code, detail))))
         return
       }
       opts.emit({

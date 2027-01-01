@@ -4,8 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:f
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { probeCli, type AgentAccount, type AgentLogins, type DriverQuota, type LoginWho, type UsageWindow } from '@openagt/agent-driver'
-import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, loginEnded, personalClaudeDir } from './claude-accounts.js'
-import { ClaudeCodeDriver } from './claude-code.js'
+import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, loginEnded, ownEnv, personalClaudeDir } from './claude-accounts.js'
 import { claudeUsagePath, keptClaudeReading, readClaudeQuota } from './claude-code-quota.js'
 import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 
@@ -29,9 +28,9 @@ export const READING_KEPT_MS = 6 * 60_000
 /** How long Claude Code's logout gets: a page's call ends at 30 seconds. */
 const LOG_OUT_MS = 25_000
 
-/** A model's own week by the name a turn gives it: `Current week (Opus)` is `seven_day_opus`. */
+/** A model's own week by the name a turn gives it: `Current week (Opus)` is `seven_day_opus`, and `Current week (Sonnet only)` `seven_day_sonnet`. */
 function modelWeek(label: string): string | undefined {
-  const model = /\(([^)]+)\)/.exec(label)?.[1]?.trim().toLowerCase()
+  const model = /\(([^)]+?)(?: only)?\)/.exec(label)?.[1]?.trim().toLowerCase()
   return model ? `seven_day_${model}` : undefined
 }
 
@@ -47,7 +46,7 @@ function readingWindows(quota: DriverQuota): UsageWindow[] | undefined {
 
 /** Where Claude Code keeps the person's own login: where CLAUDE_CONFIG_DIR says, else the home. */
 function ownDir(env: NodeJS.ProcessEnv): string {
-  return env['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir()
+  return ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir()
 }
 
 /** Who the login kept in `dir` is, as Claude Code keeps it after a browser login: its account's display name, email and plan. */
@@ -115,7 +114,7 @@ function claudeLogOut(env: NodeJS.ProcessEnv): Promise<void> {
 /** Claude Code's accounts on this computer. */
 export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const mint = deps.mint ?? mintClaude
-  const quota = deps.quota ?? (() => new ClaudeCodeDriver().readQuota())
+  const quota = deps.quota ?? (() => readClaudeQuota({ env: ownEnv(process.env) }))
   const quotaIn = deps.quotaIn ?? ((env, keptIn) => readClaudeQuota({ env, keptIn }))
   const logOutIn = deps.logOutIn ?? claudeLogOut
   const now = deps.now ?? Date.now
@@ -128,7 +127,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const ownLoginThere = (env: NodeJS.ProcessEnv): boolean => {
     if (CLAUDE_ENV_LOGINS.some(name => env[name])) return true
     const who = whoIn(ownDir(env))
-    return (who.name !== undefined || who.email !== undefined) && !loginEnded(env['CLAUDE_CONFIG_DIR'] ?? join(ownDir(env), '.claude'))
+    return (who.name !== undefined || who.email !== undefined) && !loginEnded(personalClaudeDir(env))
   }
   return {
     list: 'claude',
@@ -138,7 +137,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
     ownLoginThere,
     whoIs: (account, env) => Promise.resolve(account.login === undefined ? whoIn(ownDir(env)) : isFolderAccount(account) ? whoIn(accountFolder(account, env)) : {}),
     async logOut(env) {
-      await claudeLogOut(env)
+      await claudeLogOut(ownEnv(env))
       // What was read of the login is not the next one's.
       rmSync(claudeUsagePath(env), { force: true })
     },
@@ -172,16 +171,24 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         ...(said.onRefused ? { onRefused: said.onRefused } : {}),
         ...(said.signal ? { signal: said.signal } : {}),
       })
-      const gone = async (error: string) => {
+      const drop = async () => {
         await logOutIn(folderEnv(folder, env)).catch(() => {})
         rmSync(folder, { recursive: true, force: true })
-        return { ok: false as const, error }
       }
-      if (!signed.ok) return gone(signed.error)
+      if (!signed.ok) {
+        await drop()
+        return { ok: false, error: signed.error }
+      }
       // The browser may have been signed in to an account on the list already, the person's own among them: that one is not added twice.
+      // The person's own once its login ended is none: Claude Code still says who it was, but no run can use it, and no list shows it (#3445).
+      const idOf = (account: AgentAccount): string | undefined =>
+        account.login === undefined ? (ownLoginThere(env) ? claudeAccountHere(env) : undefined) : isFolderAccount(account) ? folderAccountId(accountFolder(account, env)) : undefined
       const id = folderAccountId(folder)
-      const known = [claudeAccountHere(env), ...accounts.filter(isFolderAccount).map(account => folderAccountId(accountFolder(account, env)))]
-      if (id !== undefined && known.includes(id)) return gone('That account is on the list already. If the browser was signed in to it, copy the link into a private window and sign in to the other account there.')
+      const listed = id !== undefined ? accounts.find(account => idOf(account) === id) : undefined
+      if (listed) {
+        await drop()
+        return { ok: false, listed }
+      }
       return { ok: true, login }
     },
     isSignInCode,

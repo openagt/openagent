@@ -66,7 +66,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
         push: async (dir, branch) => {
           if (!(await onGithub(dir))) return undefined
           const access = await reach()
-          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+          if (!access) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
           return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
         },
       },

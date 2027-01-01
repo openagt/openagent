@@ -87,7 +87,7 @@ export function Dialog({
           className={cn(DIALOG_POPUP_CLASS, page ? 'md:w-[min(61rem,calc(100vw-2rem))]' : wide ? 'md:w-[min(46rem,calc(100vw-2rem))]' : 'md:w-[min(34rem,calc(100vw-2rem))]')}
         >
           <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
-            <BaseDialog.Title className="text-base font-semibold">{title}</BaseDialog.Title>
+            <BaseDialog.Title className="min-w-0 text-base font-semibold break-words">{title}</BaseDialog.Title>
             {/* Pulled out by its own padding, so its glyph ends on the inset. */}
             <BaseDialog.Close
               aria-label="Close"

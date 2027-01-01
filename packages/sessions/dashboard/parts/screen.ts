@@ -12,10 +12,23 @@ export async function watchScreen(projectId: string, agentId: string, signal: Ab
   return answer?.ok && answer.body ? answer.body : undefined
 }
 
-/** Send the session's live screen what the person did on it, as JSON; whether the screen took it. */
+/** The last input sent, once it is answered. */
+let before: Promise<unknown> = Promise.resolve()
+
+/**
+ * Send the session's live screen what the person did on it, as JSON; whether the screen took it.
+ * One after another: two letters sent side by side arrive in any order where the connection is
+ * slow. Only the pointer's moves and the wheel wait for nothing, as they come faster than answers.
+ */
 export function sendToScreen(projectId: string, agentId: string, input: unknown): Promise<boolean> {
-  return fetch(screenAddress('input', projectId, agentId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }).then(
-    answer => answer.ok,
-    () => false,
-  )
+  const send = (): Promise<boolean> =>
+    fetch(screenAddress('input', projectId, agentId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }).then(
+      answer => answer.ok,
+      () => false,
+    )
+  const { type } = input as { type?: string }
+  if (type === 'move' || type === 'scroll') return send()
+  const sent = before.then(send)
+  before = sent
+  return sent
 }

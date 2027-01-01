@@ -168,6 +168,8 @@ export async function runAdding(logins: AgentLogins, name: string, wiring: Login
   }
   const failed = await signIn(logins, name, wiring, { ...onScreen, ...(signal ? { signal } : {}) }).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
   clearInterval(looking)
+  // Cancelled, and another began meanwhile: the files are that one's.
+  if (signal?.aborted && readFile(path)?.pid !== pid) return
   rmSync(`${path}.code`, { force: true })
   if (failed !== undefined && !signal?.aborted) writeFile(path, { name, failed, at: wiring.now() })
   else rmSync(path, { force: true })

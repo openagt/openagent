@@ -11,7 +11,7 @@ import { checkoutDir, reclaimAgent, reclaimRefusalLine } from './agent-checkout.
 import { isAgentBranch, changedInFolder, worksInFolder } from '@openagt/sessions/folder'
 import { isAbsolute, join } from 'node:path'
 import { bringBranch } from './bring.js'
-import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
+import { checkoutRoot, errorMessage, gitReason, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
 import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
@@ -105,8 +105,17 @@ export const COMMIT_ASK = 'Commit your work.'
 /** The same to a run that works in the project's folder, where the person's own changes are too. */
 export const COMMIT_IN_FOLDER_ASK = 'Commit your work, on the branch the folder is on: the changes you made, and none of mine.'
 
-/** The runs asked to commit, by id, until they are seen not working again: what the bar says while the agent does it. */
-const commitAsked = new Set<string>()
+/** The runs asked to commit, by id, with when, until they are seen not working again: what the bar says while the agent does it. */
+const commitAsked = new Map<string, number>()
+
+/** How long a run just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
+const COMMIT_STARTING_MS = 30_000
+
+/** Whether the run was asked to commit and has not begun on it: a second press, here or in another tab, asks nothing more. */
+function commitWaits(agentId: string, run: RunSummary | undefined): boolean {
+  const asked = commitAsked.get(agentId)
+  return asked !== undefined && Date.now() - asked < COMMIT_STARTING_MS && Date.parse(run?.promptedAt ?? '') < asked
+}
 
 /**
  * Ask the run to commit what it left uncommitted: the agent commits, not the dashboard. It knows
@@ -115,11 +124,13 @@ const commitAsked = new Set<string>()
 export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
   if (!isRunId(agentId)) return { ok: false, error: 'Unknown session.' }
   try {
-    const inFolder = worksInFolder((await runOf(host, agentId))?.options)
-    await projectSessions(host).say(agentId, { kind: 'message', text: inFolder ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
-    commitAsked.add(agentId)
+    const run = await runOf(host, agentId)
+    if (commitWaits(agentId, run)) return { ok: true }
+    commitAsked.set(agentId, Date.now())
+    await projectSessions(host).say(agentId, { kind: 'message', text: worksInFolder(run?.options) ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
     return { ok: true }
   } catch (err) {
+    commitAsked.delete(agentId)
     return { ok: false, error: `Could not ask the agent to commit: ${errorMessage(err)}` }
   }
 })
@@ -130,8 +141,9 @@ export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }
  */
 export const committing = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<boolean> => {
   if (!isRunId(agentId) || !commitAsked.has(agentId)) return false
-  if ((await runOf(host, agentId))?.status === 'working') return true
-  commitAsked.delete(agentId)
+  const run = await runOf(host, agentId)
+  if (run?.status === 'working') return true
+  if (!commitWaits(agentId, run)) commitAsked.delete(agentId)
   return false
 })
 
@@ -146,7 +158,7 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
   const byHost = await gitAccountsOf(host.plugins).push(at.cwd, at.branch)
   if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
@@ -220,7 +232,7 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
     await git(['clean', '--quiet', '-fd'], checkout)
     return noted(host, agentId, repo !== undefined ? `${repo}'s uncommitted changes discarded` : 'Uncommitted changes discarded', { ok: true, said: 'Discarded the uncommitted changes.' })
   } catch (err) {
-    return { ok: false, error: `Could not discard the changes: ${errorMessage(err)}` }
+    return { ok: false, error: `Could not discard the changes: ${gitReason(err)}` }
   }
 })
 

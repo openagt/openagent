@@ -27,12 +27,14 @@ export interface BoxAttachment {
 
 /**
  * The files among what was dropped or pasted. A paste that carries words too (a copied page or
- * document, with a picture of itself beside them) is the words': only a paste of files alone is taken.
+ * document, with a picture of itself beside them) is the words', but for the names of the files themselves,
+ * which a Mac's Finder puts beside them.
  */
 export function droppedFiles(data: DataTransfer | null, { pasted = false }: { pasted?: boolean } = {}): File[] {
   if (!data) return []
-  if (pasted && data.types.includes('text/plain')) return []
-  return Array.from(data.files)
+  const files = Array.from(data.files)
+  const words = pasted ? data.getData('text/plain').split(/[\r\n]+/).filter(Boolean) : []
+  return words.every(line => files.some(file => file.name === line)) ? files : []
 }
 
 let made = 0
@@ -130,6 +132,8 @@ function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
 /** Keep `file` as it is: answers the name it was kept under, or why it was not. One past the bound is refused before it goes. */
 async function keepBoxFile(file: File): Promise<{ name: string } | { error: string }> {
   if (file.size > files.maxBytes) return { error: `The file is larger than ${formatBytes(files.maxBytes)}` }
+  // A dropped folder comes as a file too, one nothing can read: sent, it would fail as if OpenAgent were not there.
+  if (!(await file.slice(0, 1).arrayBuffer().catch(() => undefined))) return { error: 'This is a folder, or a file that cannot be read' }
   if (file.size === 0) return { error: 'The file is empty' }
   try {
     const kept = await files.keep({ name: file.name, data: file })
@@ -174,8 +178,15 @@ async function fit(file: File): Promise<Blob> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(bitmap.width * scale))
     canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const context = canvas.getContext('2d')!
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     for (const [as, quality] of [['image/png', undefined], ['image/jpeg', 0.9]] as const) {
+      if (as === 'image/jpeg') {
+        // A JPEG shows nothing through: what is transparent would be black, and black words on it gone.
+        context.globalCompositeOperation = 'destination-over'
+        context.fillStyle = '#fff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+      }
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, as, quality))
       if (blob && blob.size <= maxBytes) return blob
     }

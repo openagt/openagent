@@ -209,12 +209,45 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).toHaveBeenCalledTimes(1)
   })
 
+  test('the second click of a double click on Send lands on Stop, and stops nothing; a click later does', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    sendStop.mockResolvedValue({ ok: true })
+    const clock = vi.spyOn(Date, 'now')
+    try {
+      clock.mockReturnValue(10_000)
+      renderComposer({ agentId: 'run-double' })
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      clock.mockReturnValue(10_200)
+      fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+      expect(sendStop).not.toHaveBeenCalled()
+      clock.mockReturnValue(10_600)
+      fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
+      expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-double' })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
     sendStop.mockResolvedValue({ ok: false, error: 'It had already ended.' })
     renderComposer({ agentId: 'run-refused' })
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'It had already ended.')
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
+  })
+
+  test('a message sent while a Stop is on its way says so to the page, which waits before it takes it for one the run never read', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    sendStop.mockResolvedValue({ ok: true })
+    const onQueued = vi.fn()
+    renderComposer({ agentId: 'run-stopping', onQueued })
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+    await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+    await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(2))
+    expect(onQueued.mock.calls.map(([message]) => message.stopping)).toEqual([undefined, true])
   })
 
   test('the Stopping… latch releases when the stop lands, so a continued run gets a working Stop again', async () => {
@@ -268,6 +301,15 @@ describe('AgentComposer slot control (#1455)', () => {
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
     expect(sendStop).not.toHaveBeenCalled()
     question.unmount()
+    // What has an Esc of its own has the keyboard (the agent's browser, a design): the key is its.
+    const own = document.createElement('div')
+    own.setAttribute('data-own-escape', '')
+    own.innerHTML = '<button></button>'
+    vi.setSystemTime(Date.now() + 600)
+    document.body.appendChild(own)
+    fireEvent.keyDown(own.firstElementChild!, { key: 'Escape' })
+    expect(sendStop).not.toHaveBeenCalled()
+    own.remove()
     // The box's own suggestions are open: the key closes them, and stops nothing.
     const box = document.createElement('div')
     box.className = 'ProseMirror'
@@ -462,6 +504,23 @@ describe('AgentComposer, another session picked', () => {
     expect(sendMessage.mock.calls[1]).toEqual(['p1', { agentId: 'run-1', text: 'hello' }])
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
     expect(keptDraft('p1:run-1')).toBeUndefined()
+  })
+
+  test('a page reloaded while its message waits for OpenAgent leaves the message in the draft; one that is going, or went, does not', async () => {
+    const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
+    let answer: (outcome: unknown) => void = () => {}
+    sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} />)
+    fireEvent.click(screen.getByText('submit'))
+    // On its way, the browser sees it through.
+    fireEvent(window, new Event('pagehide'))
+    expect(keptDraft('p1:run-1')).toBeUndefined()
+    await act(async () => answer({ ok: true }))
+    sendMessage.mockRejectedValue(new Unreachable())
+    fireEvent.click(screen.getByText('submit'))
+    await act(async () => {})
+    fireEvent(window, new Event('pagehide'))
+    expect(keptDraft('p1:run-1')).toBe('hello')
   })
 
   test('a late successful Stop for A leaves B stoppable', async () => {

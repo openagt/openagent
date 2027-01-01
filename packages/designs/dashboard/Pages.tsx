@@ -19,6 +19,7 @@ import {
 } from '@openagt/ui/module'
 import type { CanvasPage } from '../src/design.js'
 import { Quiet } from './AnswerActions.js'
+import { withMod } from './lib/keys.js'
 import type { PageActs } from './lib/pages.js'
 
 // A design's pages, as claude.ai's canvas has them: a button that names the page open, and its
@@ -199,7 +200,7 @@ export function PagesMenu({
           open={deleting.asked}
           onOpenChange={asked => setDeleting({ ...deleting, asked })}
           title={`Delete ${deleting.page.title}?`}
-          body="Its boards will be deleted too. Undo (⌘Z) right after brings it back."
+          body={`Its boards will be deleted too. Undo (${withMod('Z')}) right after brings it back.`}
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           onConfirm={() => acts.remove(deleting.page.id)}
@@ -222,9 +223,9 @@ export function PageDeleted({ page, onUndo, onGone }: { page: CanvasPage; onUndo
   const { busy, error, run } = useAction()
   return (
     <div role="status" data-page-deleted className="absolute top-3 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-lg bg-foreground py-1.5 pr-1.5 pl-3 text-xs text-background shadow-md">
-      <span className="min-w-0 truncate">Deleted {page.title}. ⌘Z puts it back.</span>
+      <span className="min-w-0 truncate">Deleted {page.title}. {withMod('Z')} puts it back.</span>
       <Quiet label="Undo" disabled={busy} onClick={() => void run(onUndo, 'Could not put the page back')} className="shrink-0 font-medium text-background hover:text-background hover:underline" />
-      {error && <span className="shrink-0 text-danger">{error}</span>}
+      {error && <span role="alert" className="shrink-0 text-danger">{error}</span>}
       <button type="button" aria-label="Close" onClick={onGone} className="focus-ring flex size-5 shrink-0 items-center justify-center rounded-sm text-background opacity-70 hover:opacity-100">
         <X aria-hidden className="size-3.5" />
       </button>

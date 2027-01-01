@@ -159,6 +159,48 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
   assert.deepEqual(parseThreads({ errors: [{ message: 'no' }] }), [])
 })
 
+test("a review counts once it is sent, its line comments too, as of then; an approval is said as one", () => {
+  const review = (state: string, body: string, submittedAt: string | null, lines: string[] = []) => ({ id: `PRR_${state}`, author: { login: 'rom' }, authorAssociation: 'MEMBER', body, state, submittedAt, url: `u-${state}`, comments: { nodes: lines.map((text, i) => ({ ...comment('rom', text, BEFORE, 'MEMBER', `PRRC_${state}_${i}`), url: `u-line-${i}`, path: 'src/a.ts', line: i + 1 })) } })
+  const [read] = parseThreads(answer([pr(1, { reviews: { nodes: [review('PENDING', 'Overall I', null, ['Delete this whole fi']), review('APPROVED', 'Nice. Rename the flag, then go.', AFTER, ['This one.'])] } })]))
+  assert.deepEqual(read!.talk.map(c => [c.at, c.line, c.short]), [
+    [AFTER, '@rom approved (u-APPROVED):\nNice. Rename the flag, then go.', '@rom approved #1: Nice. Rename the flag, then go.'],
+    [AFTER, '@rom on src/a.ts line 1 (u-line-0):\nThis one.', '@rom on #1, src/a.ts line 1: This one.'],
+  ])
+})
+
+test("a review that calls the agent on someone else's pull request brings it the line comments sent with it, drafted before the call: to a new run, and to the one it calls", () => {
+  const review = { id: 'PRR_1', author: { login: 'rom' }, authorAssociation: 'MEMBER', body: '/agent fix what I wrote on the lines', state: 'CHANGES_REQUESTED', submittedAt: AFTER, url: 'u-r', comments: { nodes: [{ ...comment('rom', 'This leaks the handle.', '2026-10-19T10:40:00Z', 'MEMBER', 'PRRC_1'), url: 'u-1', path: 'a.ts', line: 3 }, { ...comment('rom', 'Off by one.', '2026-10-19T10:45:00Z', 'MEMBER', 'PRRC_2'), url: 'u-2', path: 'b.ts', line: 9 }] } }
+  const threads = parseThreads(answer([pr(1, { headRefName: 'dani-1', reviews: { nodes: [review] } })]))
+  const lines = ['@rom requested changes (u-r):\n/agent fix what I wrote on the lines', '@rom on a.ts line 3 (u-1):\nThis leaks the handle.', '@rom on b.ts line 9 (u-2):\nOff by one.']
+  for (const cards of [[], [forThread('r1', 'https://github.com/o/r/pull/1')]]) {
+    const [one, ...more] = answersFor(threads, cards, 'this-box', SINCE)
+    assert.deepEqual(more, [])
+    for (const line of lines) assert.ok(one!.text.includes(line), `${line}\nis not in\n${one!.text}`)
+  }
+})
+
+test("words under a quote of an agent's are the person's, by GitHub's Quote reply or by mail; an agent that quotes a person is an agent still", () => {
+  const said = (body: string) => {
+    const [read] = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', body, AFTER)] } })]))
+    return { talk: read!.talk.length, replies: read!.replies.length }
+  }
+  assert.deepEqual(said('> Fixes the menu.\n>\n> 🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nPlease also fix the footer.'), { talk: 1, replies: 0 })
+  assert.deepEqual(said('Use option B.\n\nOn Mon, Oct 19, 2026 at 10:00 AM octo-agent wrote:\n\n> Which one?\n>\n> <!-- openagent -->'), { talk: 1, replies: 0 })
+  assert.deepEqual(said('🤖 *automated*\n\n> Which one?\n\nOption B.'), { talk: 0, replies: 1 })
+  assert.deepEqual(said('> Which one?\n\nOption B.\n\n<!-- openagent -->'), { talk: 0, replies: 1 })
+})
+
+test('a run GitHub cancelled for a newer one of its workflow on the same commit wakes nobody; one cancelled with no newer one does; a red check is seen among a hundred', () => {
+  const job = (conclusion: string, runNumber: number, workflow = 'W_ci', name = 'test') => ({ __typename: 'CheckRun', name, conclusion, completedAt: AFTER, detailsUrl: `u-${runNumber}`, checkSuite: { id: `CS_${workflow}_${runNumber}`, status: 'COMPLETED', workflowRun: { runNumber, workflow: { id: workflow } } } })
+  // As many as the read asks for.
+  const asked = Number(/contexts\(first: (\d+)\)/.exec(repliesArgs().join(' '))![1])
+  const look = (contexts: unknown[]) => answersFor(parseThreads(answer([pr(1, { commits: { nodes: [{ commit: { oid: 'c1', statusCheckRollup: { contexts: { nodes: contexts.slice(0, asked) } } } }] } })])), [card('r1', 1)], 'this-box').map(a => a.text.split('\n').slice(1))
+  assert.deepEqual(look([job('CANCELLED', 41), job('SUCCESS', 42)]), [])
+  assert.deepEqual(look([job('CANCELLED', 41), job('SUCCESS', 7, 'W_docs')]), [['- The check "test" failed (u-41).']])
+  assert.deepEqual(look([job('FAILURE', 41), job('SUCCESS', 42)]), [['- The check "test" failed (u-41).']], 'red, not cancelled: as before')
+  assert.deepEqual(look(Array.from({ length: 70 }, (_, i) => job(i === 60 ? 'FAILURE' : 'SUCCESS', i, `W_${i}`, `test ${i}`))), [['- The check "test 60" failed (u-60).']])
+})
+
 test("a conflict or a red check already there when the run ended wakes it once, however often the base branch moves after; a new commit's conflict is new (#2885)", () => {
   // The run worked from 08:00 to 10:00; main moved at 09:00, while it worked, and the pull request it opened conflicted from the start.
   const conflicting = (moved: string, head = 'c1') => pr(1, { mergeable: 'CONFLICTING', baseRef: { name: 'main', target: { committedDate: moved } }, commits: { nodes: [{ commit: { oid: head, statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: BEFORE, detailsUrl: 'u-test' }] } } } }] } })

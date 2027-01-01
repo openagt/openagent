@@ -107,7 +107,7 @@ test('Add cards previews the cards off the page and puts several back in one go;
       const card = page.locator('[data-card]').nth(1)
       await card.hover()
       await card.locator('[data-customize]').click()
-      for (const name of names) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
+      for (const name of names) await page.getByRole('button', { name: `Take ${name} off the Overview` }).click()
       await page.keyboard.press('Escape')
     }
     // The prompt box takes the keyboard wherever it is drawn anew, but not from the dialog, nor from the press under the cards.

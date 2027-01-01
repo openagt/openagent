@@ -126,6 +126,19 @@ test('the pane shows the browser live: the address, the picture, and the mouse g
   expect(world.sent.slice(2)).toEqual([{ type: 'text', text: 'a' }, { type: 'key', key: 'Enter' }, { type: 'scroll', x: 0, y: 0, deltaY: 60 }])
 })
 
+test('a press of the right or the middle button is no click on the page', async () => {
+  const world = dashboard()
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
+  await world.says(FRAME, jpeg())
+  const view = await screen.findByRole('img', { name: "The agent's browser" })
+  for (const button of [1, 2]) {
+    fireEvent.pointerDown(view, { pointerId: 1, pointerType: 'mouse', button, clientX: 140, clientY: 150, detail: 1 })
+    fireEvent.pointerUp(view, { pointerId: 1, pointerType: 'mouse', button, clientX: 140, clientY: 150, detail: 1 })
+  }
+  expect(world.sent.filter(input => ['down', 'up'].includes((input as { type: string }).type))).toEqual([])
+})
+
 test('the mouse hovers, drags and leaves, and the pointer takes the shape the page gives it', async () => {
   const world = dashboard()
   render(show())
@@ -194,6 +207,35 @@ test('what the page has selected is copied out, what is pasted goes in, and sele
   fireEvent.keyDown(view, { key: 'r', metaKey: true })
   fireEvent.keyDown(view, { key: 'a', metaKey: true, altKey: true })
   expect(world.sent.filter(input => (input as { type: string }).type === 'selectAll')).toHaveLength(1)
+})
+
+test('on a Mac, a character typed with Option goes into the page; elsewhere a key held with Alt is the browser’s', async () => {
+  const world = dashboard()
+  render(show())
+  await world.says(STATE, state('http://localhost:3000/'))
+  await world.says(PULSE, new Uint8Array(0))
+  await world.says(FRAME, jpeg())
+  const view = await screen.findByRole('img', { name: "The agent's browser" })
+  const platform = vi.spyOn(navigator, 'platform', 'get')
+  try {
+    platform.mockReturnValue('MacIntel')
+    fireEvent.keyDown(view, { key: '@', code: 'KeyL', altKey: true })
+    expect(world.sent).toEqual([{ type: 'text', text: '@' }])
+    // Half a character: the key that comes after it types it.
+    fireEvent.keyDown(view, { key: 'Dead', code: 'KeyE', altKey: true })
+    fireEvent.keyDown(view, { key: 'ArrowLeft', altKey: true })
+    platform.mockReturnValue('Win32')
+    fireEvent.keyDown(view, { key: 'l', code: 'KeyL', altKey: true })
+    expect(world.sent).toHaveLength(1)
+  } finally {
+    platform.mockRestore()
+  }
+})
+
+test('Esc in the address is the field’s own: it does not stop the agent', () => {
+  dashboard()
+  render(show())
+  expect(screen.getByLabelText('Address').closest('[data-own-escape]')).toBeTruthy()
 })
 
 test("the agent's own pointer is drawn where it last acted, and goes with the page", async () => {

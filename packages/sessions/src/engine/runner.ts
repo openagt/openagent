@@ -20,10 +20,10 @@ import type { RunDeps } from './leg.js'
 import { namedAtStart, resumeRun, runCommand, type RunResult, type RunRequest } from './run.js'
 import { runIdFrom } from '../record.js'
 import { NAME_FILE_ENV, askName } from './title.js'
-import { readRunLine } from './run-line.js'
+import { handedLine, readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
 import type { Publish } from '../on-git-host.js'
-import { acquireRunLock, handOverRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
+import { acquireRunLock, handOverRunLock, releaseRunLock, runLinePath, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { AGENT_ID_ENV } from '../folder/agent-id.js'
 
@@ -245,8 +245,9 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
   readRunLine(args.slice(1))
   const stderrPath = runStderrPath(repo, id)
   mkdirSync(dirname(stderrPath), { recursive: true })
+  const line = await handedLine(args, runLinePath(repo, id))
   const fd = openSync(stderrPath, 'a')
-  const child = spawn(process.execPath, [BIN, ...args], {
+  const child = spawn(process.execPath, [BIN, ...line], {
     cwd: repo,
     detached: true,
     stdio: ['ignore', 'ignore', fd],
@@ -278,6 +279,16 @@ function belowDashboard(pid: number): void {
   }
 }
 
+/** When the last run this process started was started, by its id. */
+let lastStart = 0
+
+/** The id of a run started now. An id is a time to the millisecond: of two started within the same one, the second takes the next. */
+function newRunId(now: Date): string {
+  const at = now.getTime()
+  lastStart = at <= lastStart && lastStart - at < 1000 ? lastStart + 1 : at
+  return runIdFrom(new Date(lastStart).toISOString())
+}
+
 /**
  * A person's run, answered at once: the run's process spawned detached, the id returned. How this
  * computer's host starts a run (`host.ts`): the page needs the id back now, not when the agent
@@ -289,7 +300,7 @@ export async function detachRun(
   deps: { spawn?: typeof spawnRun } = {},
 ): Promise<{ id: string }> {
   const { now = () => new Date(), ...request } = opts
-  const id = runIdFrom(now().toISOString())
+  const id = newRunId(now())
   await (deps.spawn ?? spawnRun)(repo, { ...request, id, mark: true })
   return { id }
 }
@@ -421,7 +432,7 @@ export async function resumeProject(
   })
 }
 
-/** The account a run starts on, by name, when whoever started it picked one: a scheduler's pick, or the one picked for the session beside the message box. */
+/** The account a run starts on, by name, when whoever started it picked one: a scheduler's pick, or the one picked for the session beside the message box. Set to nothing ({@link AUTOMATIC_ACCOUNT}), it starts on none picked, its profile's neither. */
 export const ACCOUNT_ENV = 'OPENAGENT_ACCOUNT'
 
 /**
@@ -506,7 +517,7 @@ export function driverFor(agent: RunAgent, id: string | undefined, personal: Per
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !RUN_PICKS_ENV.includes(name)))
   if (id !== undefined) env[AGENT_ID_ENV] = id
   // On the computer's accounts of the agent's list, or the few the run's profile names, the next free one taking over at a limit; the one to start on, when whoever started the run said.
-  const prefer = process.env[ACCOUNT_ENV]?.trim() || first
+  const prefer = process.env[ACCOUNT_ENV]?.trim() ?? first
   const accounts = agent.accounts ? accountRotation(agent.accounts, { ...(prefer ? { prefer } : {}), ...(only ? { only } : {}), ...(caller ? { caller } : {}) }) : undefined
   return agent.driver({ env, personal, ...(accounts ? { accounts } : {}) })
 }

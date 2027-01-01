@@ -91,6 +91,25 @@ describe('a mermaid block', () => {
     expect(mermaid.render).toHaveBeenCalledTimes(1)
   })
 
+  test('after the library could not be loaded once, the connection lost, the next diagram asks for it again', async () => {
+    vi.resetModules()
+    const failed = vi.fn(() => {
+      throw new Error('Failed to fetch')
+    })
+    vi.doMock('mermaid', failed)
+    const { MermaidDiagram } = await import('./MermaidDiagram.js')
+    render(<MermaidDiagram content={'graph TD\n  c --> d'} />)
+    await act(async () => vi.advanceTimersByTimeAsync(DRAW_AFTER_MS))
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled())
+    await act(async () => vi.advanceTimersByTimeAsync(DRAW_AFTER_MS))
+    expect(diagram()).toBeUndefined()
+    cleanup()
+    vi.doMock('mermaid', () => ({ default: mermaid }))
+    render(<MermaidDiagram content={'graph TD\n  e --> f'} />)
+    await settle()
+    expect(diagram()).toBe('graph TD   e --> f')
+  })
+
   test('the page turning dark draws it again, dark', async () => {
     render(<MermaidDiagram content={'graph TD'} />)
     await settle()

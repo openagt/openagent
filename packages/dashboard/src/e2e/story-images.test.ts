@@ -79,8 +79,8 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: [`${'f'.repeat(64)}.png`] }), { ok: false, error: 'An image is no longer on this computer. Take it out and add it again.' })
     await assert.rejects(world.startAgent(project, 'Look', { images: [`${'f'.repeat(64)}.png`] }), /An image is no longer on this computer/)
     assert.equal((await world.hostCalls()).length, calls)
-    // Bytes that are no image of the kind they say are not kept.
-    assert.deepEqual(await keep('image/jpeg', PNG), { ok: false, error: 'This is not a JPG image' })
+    // Bytes that are no image are not kept.
+    assert.deepEqual(await keep('image/jpeg', 'd29yZHM='), { ok: false, error: 'This is not a JPG image' })
     assert.deepEqual(await keep('image/png', 'not base64!'), { ok: false, error: 'An image is sent as its kind and its bytes in base64.' })
     // A screenshot is kept up to the size the agent takes (#2439 let none past 16 KB through), and one past it is refused in the store's words.
     const sized = (bytes: number) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(bytes - Buffer.from(PNG, 'base64').length)]).toString('base64')

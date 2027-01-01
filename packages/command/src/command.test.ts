@@ -74,6 +74,10 @@ test('the arguments are read strictly: an unknown flag, or too few or too many p
   assert.throws(() => parseCommandArgs(['--nope'], {}, 0), UsageError)
   assert.throws(() => parseCommandArgs(['a', '--help'], { local: { type: 'boolean' } }, 1), { name: 'Error', message: 'unknown option: --help' })
   assert.throws(() => parseCommandArgs(['--local', '-x', 'a'], { local: { type: 'boolean' } }, 1), { message: 'unknown option: -x' })
+  // A text that opens with a dash, as a task of a list does, is no option.
+  assert.throws(() => parseCommandArgs(['- [ ] Fix the cart'], {}, 1), { message: 'a text that starts with a dash goes last, after "--": - [ ] Fix the cart' })
+  assert.deepEqual(parseCommandArgs(['--', '- [ ] Fix the cart'], {}, 1).positionals, ['- [ ] Fix the cart'])
+  assert.throws(() => parseCommandArgs(['--nope=a b'], {}, 1), { message: 'unknown option: --nope' })
   assert.throws(() => parseCommandArgs([], {}, 1), { name: 'Error', message: 'expected 1 argument(s), got 0' })
   assert.throws(() => parseCommandArgs(['a', 'b', 'c'], {}, 0, 2), { message: 'expected at most 2 argument(s), got 3' })
   assert.throws(() => parseCommandArgs(['a'], {}, 2, 3), { message: 'expected 2 to 3 argument(s), got 1' })

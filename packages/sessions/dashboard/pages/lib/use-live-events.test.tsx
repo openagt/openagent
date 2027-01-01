@@ -388,6 +388,18 @@ describe('useLiveEvents message being written', () => {
     await waitFor(() => expect(screen.getByText('2 events, writing: []')).toBeTruthy())
   })
 
+  test("a subagent's message leaves the one the agent is writing shown", async () => {
+    const ch = fakeChannel()
+    openEvents.mockResolvedValue(ch.channel)
+    render(<Writing />)
+    await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
+    act(() => ch.push({ kind: 'stream-sync' }))
+    ch.push({ kind: 'partial', text: 'Half a' })
+    await waitFor(() => expect(screen.getByText('0 events, writing: [Half a]')).toBeTruthy())
+    ch.push({ kind: 'driver', event: { type: 'text', text: 'Counted 12 files.', subagent: 'toolu_1' } })
+    await waitFor(() => expect(screen.getByText('1 events, writing: [Half a]')).toBeTruthy())
+  })
+
   test('a run that ends writes nothing more', async () => {
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)

@@ -53,6 +53,13 @@ test("an agent whose program is missing is installed by its package's command, s
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
 })
 
+test('an agent whose program is there and does not start is said with why, not as missing; installing it again is still its press', async () => {
+  const problem = '`codex` is on this computer but does not start: Error: Missing optional dependency @openai/codex-linux-x64.'
+  const broken: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem, fix: { kind: 'install', command: 'npm install -g @openai/codex', problem } }
+  const items = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, broken], NO_UPDATES)
+  assert.deepEqual(items, [{ kind: 'setup', scope: 'run', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])
+})
+
 test('with no coding agent that can run, the item about the run to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
   const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'run'))
   assert.equal(item?.step, 'connect')

@@ -332,7 +332,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   const landed = await run('/r', ['merge', '5'], { gh: gh({ state: 'OPEN', isDraft: true }) })
   assert.equal(landed.code, 0)
   assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'ready', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'ready', 'view', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
 
   const closed = await run('/r', ['merge', '5'], { gh: gh({ state: 'MERGED' }) })
   assert.equal(closed.code, 1)
@@ -537,6 +537,9 @@ test('create: only for a project with no origin; --check names the repository; t
   assert.deepEqual(created.out, { ok: true, repository: 'suleiman/shop', url: 'https://github.com/suleiman/shop', name: 'GitHub' })
   assert.deepEqual(calls[1], ['repo', 'create', 'suleiman/shop', '--private', '--source', '.', '--remote', 'origin', '--push'], 'private, set as origin, pushed')
 
+  // GitHub makes a dash of what its names cannot hold.
+  assert.deepEqual((await run('/work/my shop', ['create'], { gh, git: noOrigin })).out, { ok: true, repository: 'suleiman/my-shop', url: 'https://github.com/suleiman/my-shop', name: 'GitHub' })
+
   calls.length = 0
   const has = await run('/work/shop', ['create'], { gh, git: async () => 'origin\n' })
   assert.equal(has.code, 1)
@@ -549,6 +552,24 @@ test('create: only for a project with no origin; --check names the repository; t
   const taken = await run('/work/shop', ['create'], { gh: async args => (args[0] === 'api' ? 'suleiman\n' : Promise.reject(new Error('Name already exists on this account'))), git: noOrigin })
   assert.deepEqual(taken.out, { ok: false, reason: 'create-failed', detail: 'Name already exists on this account' })
   assert.equal(taken.err, 'the repository could not be created: Name already exists on this account')
+})
+
+test('create: a repository gh made and set as origin, and then could not push to, is not said to be no repository', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'github-create-'))
+  const shop = join(home, 'shop')
+  try {
+    execFileSync('git', ['init', '-q', shop])
+    const gh: GhRunner = async args => {
+      if (args[0] === 'api') return 'suleiman\n'
+      execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/suleiman/shop.git'], { cwd: shop })
+      throw new Error('File data.bin is 150.00 MB')
+    }
+    const unpushed = await run(shop, ['create'], { gh })
+    assert.deepEqual(unpushed.out, { ok: false, reason: 'not-pushed', repository: 'suleiman/shop', detail: 'File data.bin is 150.00 MB' })
+    assert.equal(unpushed.err, "the repository suleiman/shop was created and is the project's origin, but the project could not be pushed to it: File data.bin is 150.00 MB")
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test("profile: a GitHub user's public profile, read with no login at all; no such user, or no login word, is a refusal", async () => {
@@ -680,6 +701,11 @@ test('comment --attach: each picture is sent to GitHub, then shown where the tex
       assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[menu\]\(https:\/\/github\.com\/user-attachments\/assets\/menu\.png-id\)/)
     }
 
+    // A folder may have a `#` in its name: the alt text comes after the picture's extension.
+    await mkdir(join(dir, 'c#'))
+    await writeFile(join(dir, 'c#', 'shot.png'), 'x')
+    assert.equal((await run(dir, ['comment', '7', '--body', 'Here.', '--attach', `${join(dir, 'c#', 'shot.png')}#Nr. #1`], { gh, env: {} })).code, 0)
+    assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[Nr\. #1\]\(https:\/\/github\.com\/user-attachments\/assets\/shot\.png-id\)/)
     // The text names the file alone, --attach where it is (#3329). By path first, when two have the name.
     await mkdir(join(dir, 'before'))
     await writeFile(join(dir, 'before', 'menu.png'), 'x')

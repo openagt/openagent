@@ -1,12 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync, type ExecFileException } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { installCommand, nodeGhRunner } from './gh.js'
+import { ghFailure, installCommand, nodeGhRunner } from './gh.js'
 
 test('installCommand: Homebrew where it is, else GitHub’s build for this computer into ~/.local/bin; none where GitHub makes none', () => {
   assert.equal(installCommand(true), 'brew install gh')
@@ -26,6 +26,15 @@ test('the install, run for real in a home of its own, puts a working gh in its ~
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+})
+
+test('a call GitHub does not answer in time says so, not the command with the whole text it was given; gh\'s own words, and any other failure, as they are', async () => {
+  const failing = (script: string, options: object) => new Promise<[ExecFileException, string]>(resolve => execFile('sh', ['-c', script, 'the whole body'], options, (err, _stdout, stderr) => resolve([err!, String(stderr)])))
+  assert.equal(ghFailure(...(await failing('exec sleep 20', { timeout: 100 }))), 'GitHub did not answer within a minute')
+  assert.equal(ghFailure(...(await failing('echo "gh: Not Found (HTTP 404)" >&2; exit 1', {}))), 'gh: Not Found (HTTP 404)')
+  // The login is one of OpenAgent's: `gh auth login` in a terminal would sign in the person's own gh.
+  assert.equal(ghFailure(...(await failing('printf "HTTP 401: Bad credentials\\nTry authenticating with:  gh auth login\\n" >&2; exit 1', {}))), "HTTP 401: Bad credentials\nGitHub no longer takes this account's login: add it again in OpenAgent's Settings › Accounts")
+  assert.match(ghFailure(...(await failing('echo too much; sleep 20', { maxBuffer: 3 }))), /maxBuffer/)
 })
 
 test("an answer of gh's over Node's own limit of 1 MB is read whole: telefunc's reply check failed on one for days (#3040)", async () => {

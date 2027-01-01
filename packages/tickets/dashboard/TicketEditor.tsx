@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
-import { Button, Input, Label, Textarea, useModuleHost } from '@openagt/ui/module'
-import { newTicketFile, topicsIn, writeTicketFile, type TicketFields } from '../src/ticket-file.js'
+import { useEffect, useRef, useState } from 'react'
+import { Button, Input, Label, Textarea, rpcClient, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { newTicketFile, readTicketFile, topicsIn, writeTicketFile, type TicketFields } from '../src/ticket-file.js'
 import { listTickets, ticketsChanged } from './lib/list.js'
 import { focusTitleOnceShown } from './TicketHeader.js'
 
@@ -8,6 +8,13 @@ import { focusTitleOnceShown } from './TicketHeader.js'
 function refusal(output: unknown): string | undefined {
   const said = output as { ok?: unknown; reason?: unknown } | null
   return said && typeof said === 'object' && said.ok === false ? (typeof said.reason === 'string' ? said.reason : 'the ticket could not be saved') : undefined
+}
+
+/** Ticket `file` as it is now, a read of its own; throws when it is open no more: saved, it would be open again. */
+async function ticketNow(host: ModuleHost, projectId: string, file: string): Promise<TicketFields> {
+  const shown = await rpcClient<typeof import('../src/server.js')>(host).show(projectId, { file })
+  if (!shown || shown.ticket.closed) throw new Error('the ticket was closed or deleted meanwhile.')
+  return readTicketFile(shown.ticket.content)
 }
 
 /** Today on this computer, as a ticket's name starts: yyyy-mm-dd. */
@@ -28,6 +35,7 @@ export function TicketEditor({
   initial,
   issueLabel,
   workedBy,
+  onChange,
   onSaved,
   onCancel,
 }: {
@@ -39,10 +47,14 @@ export function TicketEditor({
   issueLabel?: string | undefined
   /** The run at work on the ticket, by its name: it started from the ticket as it was. */
   workedBy?: string | undefined
+  /** What is typed, as it changes: a new ticket keeps it. */
+  onChange?: ((fields: TicketFields) => void) | undefined
   onSaved: (file: string) => void
   onCancel: () => void
 }) {
   const host = useModuleHost()
+  // The ticket as the form opened on it: a field that still reads so was not changed here.
+  const [opened] = useState(initial)
   const [title, setTitle] = useState(initial.title)
   const [priority, setPriority] = useState(initial.priority)
   const [topics, setTopics] = useState(initial.topics.join(', '))
@@ -50,6 +62,7 @@ export function TicketEditor({
   const [body, setBody] = useState(initial.body)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useEffect(() => onChange?.({ ...opened, title, priority, topics: topicsIn(topics), waiting, body }), [title, priority, topics, waiting, body])
 
   const priorityOk = priority.trim() === '' || (/^\d+$/.test(priority.trim()) && Number(priority) <= 10)
   const untitled = title.trim() === ''
@@ -68,7 +81,16 @@ export function TicketEditor({
         if ('error' in listed) throw new Error(listed.error)
         name = newTicketFile(title, today(), new Set(listed.tickets.map(ticket => ticket.file)))
       }
-      const content = writeTicketFile({ priority: priority.trim(), topics: topicsIn(topics), waiting, title, body, kept: initial.kept })
+      // An agent or another tab may have written the ticket since: what was not changed here stays as it is there.
+      const now = file === undefined ? opened : await ticketNow(host, projectId, file)
+      const content = writeTicketFile({
+        priority: priority === opened.priority ? now.priority : priority.trim(),
+        topics: topics === opened.topics.join(', ') ? now.topics : topicsIn(topics),
+        waiting: waiting === opened.waiting ? now.waiting : waiting,
+        title: title === opened.title ? now.title : title,
+        body: body === opened.body ? now.body : body,
+        kept: now.kept,
+      })
       const result = await host.act(projectId, ['put', name], 'tickets', content)
       if (!result.ok) throw new Error(result.error)
       const refused = refusal(result.output)
@@ -171,7 +193,7 @@ export function TicketEditor({
       )}
       {/* Kept in view at the window's foot (on a phone, on the bar of pages) while the form is longer than the window, what scrolls under it fading at its edge, as the automation form's foot. */}
       <div className="sticky bottom-(--foot) -mx-3 flex justify-end gap-2 bg-background px-3 py-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-gradient-to-t before:from-background max-md:*:h-11 max-md:*:flex-1">
-        <Button type="button" variant="ghost" size="lg" onClick={onCancel} disabled={saving}>
+        <Button type="button" variant="secondary" size="lg" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
         <Button type="submit" size="lg" loading={saving}>

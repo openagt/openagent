@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { checkCliReady, type CliProbe, type CliSpec } from './ready.js'
+import { checkCliReady, probeCli, probeWithin, type CliProbe, type CliSpec } from './ready.js'
 
 /**
  * A probe that answers `--version` and the login question separately, so a test can say
@@ -40,6 +40,22 @@ test('a missing CLI is a problem naming its install, and its login is not asked'
   })
   assert.deepEqual(asked, [['agent', '--version']])
   assert.deepEqual(ready.problems, ['`agent` not found — install the agent: https://example.com/agent'])
+})
+
+test('a CLI that is there and does not start says why, and is not said to be missing', async () => {
+  const fixing: CliSpec = { ...spec, fixes: { install: 'install agent', login: 'agent login' } }
+  const ready = await checkCliReady(fixing, { ...notRoot, probe: probeFor({ version: { ok: false, output: "node: bad option '--x'\n    at main\n" } }) })
+  assert.deepEqual(ready.problems, ["`agent` is on this computer but does not start: node: bad option '--x'"])
+  assert.equal(ready.fix?.kind, 'install', 'installed again, it may start')
+  // A program that runs on Node: where it threw comes first, and what went wrong lines later.
+  const threw = await checkCliReady(spec, { ...notRoot, probe: probeFor({ version: { ok: false, output: 'file:///usr/lib/agent.js:3\n    throw new Error("x")\n    ^\n\nError: Missing optional dependency agent-linux-x64. Reinstall it.\n    at main\n' } }) })
+  assert.deepEqual(threw.problems, ['`agent` is on this computer but does not start: Error: Missing optional dependency agent-linux-x64. Reinstall it.'])
+})
+
+test('a CLI still busy when the probe gives up is there: a slow computer is no missing CLI', async () => {
+  assert.equal((await probeWithin(300, process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'])).ok, true)
+  assert.equal((await probeCli(process.execPath, ['-e', 'process.exit(1)'])).ok, false)
+  assert.equal((await probeCli('/nonexistent-openagent-test/agent', [])).ok, false)
 })
 
 test('a logged-out CLI is a problem naming the command that fixes it', async () => {

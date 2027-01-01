@@ -1804,10 +1804,10 @@ describe('EventList queued messages', () => {
     const { rerender } = render(<EventList events={[prompt, said]} working stick />)
     const viewport = () => screen.getByRole('region', { name: 'Agent output' })
     // Opened at its place at once: no glide through the history.
-    expect(viewport().className.split(' ')).not.toContain('scroll-smooth')
-    await waitFor(() => expect(viewport().className.split(' ')).toContain('scroll-smooth'))
+    expect(viewport().className.split(' ')).not.toContain('motion-safe:scroll-smooth')
+    await waitFor(() => expect(viewport().className.split(' ')).toContain('motion-safe:scroll-smooth'))
     rerender(<EventList events={[prompt, said, { kind: 'end', ok: true }]} stick />)
-    await waitFor(() => expect(viewport().className.split(' ')).not.toContain('scroll-smooth'))
+    await waitFor(() => expect(viewport().className.split(' ')).not.toContain('motion-safe:scroll-smooth'))
   })
 
   test('a message the agent read as it worked is my message where it landed, between its steps', () => {

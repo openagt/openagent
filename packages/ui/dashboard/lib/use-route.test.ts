@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { createElement } from 'react'
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
+import { FocusHome } from './focus-home.js'
 import { keysUntaken, useRoute } from './use-route.js'
 import { heardBuild, reloadWith, resetBuildWatch } from './build-watch.js'
 import { projectAddresses } from '../../src/project-address.js'
@@ -20,6 +22,19 @@ describe('useRoute', () => {
   it('reads the route from the live URL', () => {
     at('/my-repo/1-run')
     expect(renderHook(() => useRoute(projects)).result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' })
+  })
+
+  it('tells the keyboard a control was given, as the one that had it went, from one the person moved', async () => {
+    const page = (gone: boolean) => createElement(FocusHome, null, gone ? null : createElement('button', { id: 'gone' }), createElement('button', { id: 'near' }), createElement('button', { id: 'far' }))
+    const { rerender } = render(page(false))
+    document.getElementById('gone')!.focus()
+    rerender(page(true))
+    const near = document.getElementById('near')!
+    await waitFor(() => expect(document.activeElement).toBe(near))
+    expect(keysUntaken()).toBe(true)
+    act(() => document.getElementById('far')!.focus())
+    expect(keysUntaken()).toBe(false)
+    cleanup()
   })
 
   it('tells the keyboard left where the page was opened from, from one the person moved since', () => {

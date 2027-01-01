@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { AgentAccount } from '@openagt/agent-driver'
@@ -56,6 +56,15 @@ export function personalClaudeDir(env: NodeJS.ProcessEnv): string {
   return said ?? join(env['HOME'] || homedir(), '.claude')
 }
 
+/** `env` as the person's own login runs with: on an added account's turn, their own Claude folder back in its place. */
+export function ownEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const personal = personalClaudeDir(env)
+  if (!env['CLAUDE_CONFIG_DIR'] || env['CLAUDE_CONFIG_DIR'] === personal) return env
+  const { CLAUDE_CONFIG_DIR: _account, ...rest } = env
+  // Unsaid when it is Claude Code's own default: said, it would look for the login in it, not beside it.
+  return personal === join(env['HOME'] || homedir(), '.claude') ? rest : { ...rest, CLAUDE_CONFIG_DIR: personal }
+}
+
 /** Whether `dir` is in the folder added accounts are kept in. */
 function isAccountsPath(dir: string, env: NodeJS.ProcessEnv): boolean {
   const path = relative(claudeAccountsDir(env), resolve(dir))
@@ -63,7 +72,7 @@ function isAccountsPath(dir: string, env: NodeJS.ProcessEnv): boolean {
 }
 
 /** What an added account's folder shares with the person's: their conversations, always; their setup, which the run's switches load or leave as for any account. */
-const SHARED = ['projects', 'settings.json', 'CLAUDE.md', 'agents', 'commands', 'skills', 'plugins', 'output-styles', 'hooks']
+const SHARED = ['projects', 'settings.json', 'CLAUDE.md', 'rules', 'agents', 'commands', 'skills', 'plugins', 'output-styles', 'hooks']
 
 /**
  * Link what `folder` shares with the person's own Claude folder ({@link SHARED}), where they have
@@ -107,13 +116,28 @@ export function folderEnv(folder: string, env: NodeJS.ProcessEnv): NodeJS.Proces
   return { ...rest, CLAUDE_CONFIG_DIR: folder, [PERSONAL_CLAUDE_DIR_ENV]: personalClaudeDir(env) }
 }
 
-/** The environment a turn on `account` runs with: an added account's folder, linked to the person's own; the person's own login as `env` has it. */
+/**
+ * Claude Code stops before it goes on with another account's conversation (2.1.341). Whoever added an account wants just
+ * that, and has it here; whoever added none is still stopped, as when they sign in as someone else.
+ */
+const GOES_ON = { CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1' }
+
+/** Whether an account was added on this computer beside the person's own login. */
+function addedOne(env: NodeJS.ProcessEnv): boolean {
+  try {
+    return readdirSync(claudeAccountsDir(env)).some(name => FOLDER_LOGIN.test(name))
+  } catch {
+    return false
+  }
+}
+
+/** The environment a turn on `account` runs with: an added account's folder, linked to the person's own; the person's own login in their own folder ({@link ownEnv}). */
 export function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  if (account.login === undefined) return env
+  if (account.login === undefined) return addedOne(env) ? { ...ownEnv(env), ...GOES_ON } : ownEnv(env)
   const folder = accountFolder(account, env)
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   linkShared(folder, personalClaudeDir(env))
-  return folderEnv(folder, env)
+  return { ...folderEnv(folder, env), ...GOES_ON }
 }
 
 /** Who the login kept in a Claude folder is, as Claude Code keeps it after a sign-in; none when it keeps none. */
@@ -148,7 +172,7 @@ export function loginEnded(dir: string): boolean {
  */
 export function claudeAccountHere(env: NodeJS.ProcessEnv = process.env): string | undefined {
   try {
-    const kept = JSON.parse(readFileSync(join(env['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json'), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
+    const kept = JSON.parse(readFileSync(join(ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json'), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
     const id = kept.oauthAccount?.accountUuid
     return typeof id === 'string' && id.trim() !== '' ? id.trim() : undefined
   } catch {

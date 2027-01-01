@@ -133,7 +133,37 @@ test("add refuses the name the person's own login goes by, before they named it"
     assert.match(taken.err.join('\n'), /already/)
   }))
 
-test("adding on this computer's browser says the page to copy into a private window while it goes, and why the agent did not take the account", () =>
+test('signing in to an account the list has says which one it is, and what to do: to sign in to another again, to add another, or to that one, signed out (#3445)', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    addAccount('Rom', 'rom-login', path)
+    addAccount('Dani', 'dani-login', path)
+    const there = new Set(['dani-login'])
+    /** The person signs in to the account of the list named `name`. */
+    const signsInTo = (name: string): Pick<LoginWiring, 'logins'> =>
+      agents({
+        addedLoginThere: account => there.has(account.login ?? ''),
+        signIn: accounts => Promise.resolve({ ok: false, listed: accounts.find(account => account.name === name)! }),
+        whoIs: account => Promise.resolve(account.login === undefined ? { name: 'Ada', email: 'ada@example.com' } : account.login === 'dani-login' ? { email: 'dani@example.com' } : {}),
+      })
+    const failed = async (as: string, name: string): Promise<string | undefined> => {
+      await run(['add', 'claude', as], env, signsInTo(name))
+      return (await adding(env)).failed
+    }
+    assert.equal(
+      await failed('Rom', 'Dani'),
+      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. If Rom is another account, start again, open the page in a private window, and sign in to Rom there. If it is the same account, remove Rom: you need it only once.',
+    )
+    assert.match((await failed('Rom', OWN_NAME)) ?? '', /^The Claude account you signed in to \(ada@example\.com\) is already on the list, as this computer's own login, Ada\. If Rom is another account/)
+    assert.equal(
+      await failed('Work', 'Dani'),
+      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. To add another account, start again, open the page in a private window, and sign in to that account there.',
+    )
+    assert.equal(await failed('Work', 'Rom'), 'The Claude account you signed in to is already on the list, as Rom. It is signed out: sign in to Rom again instead of adding it.')
+    assert.deepEqual(readAccounts(path).map(a => [a.name, a.login]), [[OWN_NAME, undefined], ['Rom', 'rom-login'], ['Dani', 'dani-login']], 'the list stays as it was')
+  }))
+
+test("adding on this computer's browser says the page to copy into a private window while it goes, and why it did not go through", () =>
   inDir(async env => {
     let said: SignInSaid | undefined
     let during: AddingNow | undefined
@@ -142,13 +172,13 @@ test("adding on this computer's browser says the page to copy into a private win
         said = given
         given.onUrl?.('https://auth.example/sign-in')
         during = await adding(env, 'codex')
-        return { ok: false, error: 'That account is on the list already.' }
+        return { ok: false, error: 'Nobody signed in in time.' }
       },
     }
     await run(['add', 'codex', 'Dani'], env, agents({}, codex))
     assert.deepEqual(Object.keys(said!).sort(), ['onLink', 'onRefused', 'onUrl'], 'a browser here: its page, or one whose code comes back; no code to type')
     assert.deepEqual(during, { adding: { name: 'Dani', url: 'https://auth.example/sign-in' } })
-    assert.deepEqual(await adding(env, 'codex'), { failed: 'That account is on the list already.' })
+    assert.deepEqual(await adding(env, 'codex'), { failed: 'Nobody signed in in time.' })
   }))
 
 test("adding on this computer's browser still says the page whose code comes back, for a private window (#2756)", () =>
@@ -371,6 +401,26 @@ test('add-cancel stops the sign-in under way and forgets it, keeping nothing', (
     await signIn
     assert.deepEqual(await adding(env), {})
     assert.deepEqual(readAccounts(accountsPath('claude', env)).map(a => a.name), ['This computer'])
+  }))
+
+test('a cancelled sign-in that ends once another began leaves that one its files', () =>
+  inDir(async env => {
+    const stop = new AbortController()
+    const ends: (() => void)[] = []
+    const claude = testLogins('claude', { signIn: () => new Promise(resolve => ends.push(() => resolve({ ok: false, error: 'It ended.' }))) })
+    const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), logins: () => Promise.resolve([claude]), isRunning: () => true }
+    const first = runAdding(claude, 'Dani', wiring, stop.signal)
+    stop.abort()
+    // Another process's, as each sign-in is one.
+    const second = runAdding(claude, 'Rom', { ...wiring, ownPid: () => 4242 })
+    while (ends.length < 2) await new Promise(resolve => setImmediate(resolve))
+    ends[0]!()
+    await first
+    const under = await adding(env, 'claude', wiring)
+    ends[1]!()
+    await second
+    assert.deepEqual(under, { adding: { name: 'Rom' } })
+    assert.deepEqual(await adding(env, 'claude', wiring), { failed: 'It ended.' })
   }))
 
 test('--help is the usage on stdout, exit 0', () =>

@@ -7,7 +7,7 @@ import { userContent } from './claude-code-content.js'
 // its stdin, are the session's (`claude-code.ts`).
 
 /** The input keys, in order, whose value says what a tool call did; the first one present is the call's detail. */
-const DETAIL_KEYS = ['skill', 'command', 'file_path', 'notebook_path', 'path', 'url', 'pattern', 'query', 'description', 'prompt']
+const DETAIL_KEYS = ['skill', 'command', 'file_path', 'notebook_path', 'path', 'url', 'pattern', 'query', 'to', 'reason', 'description', 'prompt']
 
 /**
  * The tools Claude Code starts an in-process subagent with. `Agent` is its name today; `Task` is
@@ -80,6 +80,38 @@ function callSummary(input: unknown): { summary?: string } {
   return { summary: summary.replace(/\s+/g, ' ').trim() }
 }
 
+/**
+ * What a call was given, as its step says it. What the agent watches with Monitor is said by its own
+ * words for it, which the tool asks it for; the shell loop it watches by is what the step opens.
+ */
+function callGiven(tool: string, input: Record<string, unknown>): { detail?: string; whole?: string; summary?: string } {
+  const [command, words] = [input['command'], input['description']]
+  if (tool === 'Monitor' && typeof words === 'string' && words.trim() !== '') return { detail: oneLine(words), ...(typeof command === 'string' ? { whole: cutOutput(command) } : {}) }
+  return { ...callArgument(toolArgument(input)), ...callSummary(input) }
+}
+
+/** The try again of one request to Claude's API that the chat says: the first two come within two seconds, and most often do. */
+const RETRIES_SAID_AT = 3
+
+/** Why nothing comes for a while: Claude's API refuses the agent's request (it is overloaded), and Claude Code asks it again by itself, each time after a longer wait. */
+function retriesNotice(retry: Record<string, unknown>): string {
+  const status = typeof retry['error_status'] === 'number' ? ` ${retry['error_status']}` : ''
+  const why = typeof retry['error'] === 'string' && retry['error'] !== 'unknown' ? ` (${retry['error'].replace(/_/g, ' ')})` : ''
+  const most = typeof retry['max_retries'] === 'number' ? `, up to ${retry['max_retries']} times` : ''
+  return `${status !== '' ? `Claude's API answered${status}${why}` : `Claude's API gave no answer${why}`}: Claude Code asks it again by itself${most}`
+}
+
+/**
+ * A message one of the person's own hooks (`UserPromptSubmit`) stopped: Claude never reads it, and the turn ends at
+ * once, a success with nothing said. Why, in the hook's words; none for any other line of the CLI's own.
+ */
+function droppedNotice(line: Record<string, unknown>): string | undefined {
+  const outcome = line['prompt_submit_outcome']
+  if (typeof outcome !== 'object' || outcome === null || (outcome as Record<string, unknown>)['kind'] !== 'blocked_by_hook') return undefined
+  const reason = (outcome as Record<string, unknown>)['reason']
+  return `A hook of Claude Code's settings stopped this message, so Claude did not read it${typeof reason === 'string' && reason.trim() !== '' ? `: ${oneLine(reason)}` : ''}`
+}
+
 /** The ids of the requests for what the CLI loaded, and for its MCP servers. */
 const LOADED_REQUEST = 'loaded'
 const SERVERS_REQUEST = 'servers'
@@ -126,7 +158,7 @@ function withinSubagent(obj: Record<string, unknown>): string | undefined {
  * of blocks whose text ones hold it (an image block holds none).
  */
 function resultText(content: unknown): string {
-  if (typeof content === 'string') return content
+  if (typeof content === 'string') return content.replace(/^<tool_use_error>([\s\S]*)<\/tool_use_error>$/, '$1')
   if (!Array.isArray(content)) return ''
   return content
     .map(part => (typeof part === 'object' && part !== null && (part as Record<string, unknown>)['type'] === 'text' ? (part as Record<string, unknown>)['text'] : undefined))
@@ -186,10 +218,16 @@ export class StreamJsonParser {
   private model?: string
   /** The text or thinking block being written, as far as its pieces have got. */
   private partial = ''
+  /** The agent said something since the last result. */
+  private said = false
+  /** Why the turn failed, in the words of its `result`: a hook of the person's may have printed something else on stderr. Read by `talking`. */
+  private failed: string | undefined
   /** Whether the block being written is a thinking block. */
   private partialThought = false
   /** The subagents of this turn that have not ended yet, by their `Agent` call's id, as they were announced. */
   private readonly subagents = new Map<string, Extract<DriverEvent, { type: 'subagent' }>>()
+  /** The subagents that ended, by the task each ran as: a message of the agent's makes one go on. */
+  private readonly endedTasks = new Map<string, Extract<DriverEvent, { type: 'subagent' }>>()
   /**
    * The subagents the CLI runs in the background, by their call's id: the call answers at once that
    * the subagent began, and the CLI's `task_notification` says when it is over.
@@ -222,6 +260,8 @@ export class StreamJsonParser {
   private asked: Question | undefined
   /** The ids of the agent's AskUserQuestion calls: the question is the card, not a step. */
   private readonly askCalls = new Set<string>()
+  /** The step the conversation's compaction is said by, while Claude Code compacts it. */
+  private compacting: string | undefined
   /** The person asked for the turn to end ({@link stop}): an end that is not a success is that stop. */
   private stopping = false
   /** The turn's `result` said it succeeded. */
@@ -327,6 +367,27 @@ export class StreamJsonParser {
     this.answered = true
     this.io.end()
     return true
+  }
+
+  /**
+   * Claude Code makes a summary of the conversation, which takes it a while, and goes on with that
+   * in its place: a step of the agent's, said as it begins (`status: "compacting"`), or once it is
+   * done by a CLI that did not say it began (`compact_boundary`). One that failed says why.
+   */
+  private compaction(obj: Record<string, unknown>): DriverEvent[] {
+    const began = this.compacting
+    const id = typeof obj['uuid'] === 'string' ? obj['uuid'] : randomUUID()
+    if (obj['subtype'] === 'compact_boundary') {
+      this.compacting = undefined
+      return began === undefined ? [{ type: 'action', label: 'Compact', id }] : []
+    }
+    if (obj['status'] === 'compacting' && began === undefined) {
+      this.compacting = id
+      return [{ type: 'action', label: 'Compact', id }]
+    }
+    if (began === undefined || typeof obj['compact_result'] !== 'string' || obj['compact_result'] === 'success') return []
+    this.compacting = undefined
+    return [{ type: 'output', id: began, text: typeof obj['compact_error'] === 'string' ? cutOutput(obj['compact_error']) : '', failed: true }]
   }
 
   /** Every task the CLI runs in the background is stopped, as its ■ stops one: what the person's Stop ends with the turn. */
@@ -466,7 +527,7 @@ export class StreamJsonParser {
       return [] // Non-JSON noise (banners etc.); ignore.
     }
     // `null` parses, so the catch above lets it through and every field read below throws — from
-    // inside a readline handler, where nothing catches it. Noise is noise whatever it parses to.
+    // inside the handler of its output, where nothing catches it. Noise is noise whatever it parses to.
     if (typeof obj !== 'object' || obj === null) return []
 
     // Announced on the very first stream line, so it must not wait for `result`: a turn that is
@@ -480,10 +541,13 @@ export class StreamJsonParser {
     }
     const type = obj['type']
     // The agent writes or is written to: it is awake, and waits on nothing.
+    // A subagent that writes wakes nothing: the agent waits on it, from now again.
     if ((type === 'assistant' || type === 'stream_event' || type === 'user') && this.idle) {
-      this.idle = false
-      this.clearWait()
-      announced.push({ type: 'background', tasks: [] })
+      if (withinSubagent(obj) === undefined) {
+        this.idle = false
+        this.clearWait()
+        announced.push({ type: 'background', tasks: [] })
+      } else if (this.background.size > 0) this.waitOn()
     }
     // The CLI's first line names the model it resolved the pick to (`claude-opus-5-5` for `opus`),
     // or the one it chose when none was picked: what the turn runs on, said before it runs.
@@ -496,10 +560,24 @@ export class StreamJsonParser {
     // background is over when its task is, and its call's answer only said it began.
     // The calls the agent waits on, for Send now, by their task: one begins in the foreground, and
     // is over when its task is or when it goes on in the background.
+    if (type === 'system' && (obj['subtype'] === 'status' || obj['subtype'] === 'compact_boundary')) return this.compaction(obj)
+    if (type === 'system' && obj['subtype'] === 'api_retry') return obj['attempt'] === RETRIES_SAID_AT ? [{ type: 'notice', message: retriesNotice(obj) }] : []
+    if (type === 'system' && obj['subtype'] === 'informational') {
+      const message = droppedNotice(obj)
+      if (message === undefined) return announced
+      this.said = true
+      return [...announced, { type: 'notice', message }]
+    }
     if (type === 'system' && typeof obj['task_id'] === 'string') this.foregroundTask(obj['subtype'], obj['task_id'], obj)
     // The call a task runs, which may go in the background now or later (Send now).
     if (type === 'system' && obj['subtype'] === 'task_started' && typeof obj['task_id'] === 'string' && typeof obj['tool_use_id'] === 'string') {
       this.taskCommand(obj['task_id'], obj['tool_use_id'])
+      // A subagent that ended goes on, on a message to it: its task is the same, under the message's call.
+      const again = this.endedTasks.get(obj['task_id'])
+      if (again !== undefined) {
+        this.subagents.set(obj['tool_use_id'], again)
+        announced.push(again)
+      }
       // A subagent's task: what its row's ■ stops it by.
       announced.push(...this.subagentTask(obj['tool_use_id'], obj['task_id']))
     }
@@ -574,6 +652,10 @@ export class StreamJsonParser {
       announced.push(...this.saidLoaded())
       const result = obj['result']
       if (typeof result === 'string') this.finalText = result
+      // A skill that runs in a subagent of its own, started by its command, says its answer here and nowhere else.
+      if (typeof result === 'string' && result.trim() !== '' && !this.said && obj['is_error'] !== true) announced.push({ type: 'text', text: result })
+      this.said = false
+      this.failed = obj['is_error'] === true || String(obj['subtype'] ?? 'success') !== 'success' ? whyFailed(obj) : undefined
       const usage = parseUsage(obj)
       const window = contextWindowIn(obj, this.model)
       if (usage) this.usage = { ...usage, ...(this.context !== undefined ? { contextTokens: this.context } : {}), ...(window !== undefined ? { contextWindow: window } : {}) }
@@ -653,8 +735,10 @@ export class StreamJsonParser {
       if (typeof item !== 'object' || item === null) continue
       const block = item as Record<string, unknown>
       if (block['type'] === 'text' && typeof block['text'] === 'string') {
-        if (within === undefined) this.assistantText += block['text']
-        else this.saidBy.add(within)
+        if (within === undefined) {
+          this.assistantText += block['text']
+          this.said ||= block['text'].trim() !== ''
+        } else this.saidBy.add(within)
         events.push({ type: 'text', text: block['text'], ...tag })
       } else if (block['type'] === 'tool_use' && block['name'] === ASK_TOOL && within === undefined) {
         if (typeof block['id'] === 'string') this.askCalls.add(block['id'])
@@ -664,12 +748,12 @@ export class StreamJsonParser {
           this.commands.set(block['id'], oneLine(input['command']))
           this.unanswered.add(block['id'])
         }
-        events.push({ type: 'action', label: block['name'], ...callArgument(toolArgument(block['input'])), ...callSummary(block['input']), ...(typeof block['id'] === 'string' ? { id: block['id'] } : {}), ...tag })
+        events.push({ type: 'action', label: block['name'], ...callGiven(block['name'], input), ...(typeof block['id'] === 'string' ? { id: block['id'] } : {}), ...tag })
         // An `Agent` call is a subagent of its own: said beside its row, never instead of it. The
         // call's id is the subagent's, so its result ends the same row; a call without one cannot
-        // be paired with its result and is left as the plain row it always was. A subagent's own
-        // `Agent` call is one of its steps: the CLI starts no subagent of a subagent's.
-        if (within === undefined && AGENT_TOOLS.has(block['name']) && typeof block['id'] === 'string') {
+        // be paired with its result and is left as the plain row it always was. One a subagent
+        // started is said the same way, beside it.
+        if (AGENT_TOOLS.has(block['name']) && typeof block['id'] === 'string') {
           const started = claudeSubagent(block['id'], block['input'], 'working')
           this.subagents.set(block['id'], started)
           events.push(started)
@@ -744,6 +828,7 @@ export class StreamJsonParser {
     if (subagent === undefined) return []
     this.subagents.delete(id)
     this.backgrounded.delete(id)
+    if (subagent.task !== undefined) this.endedTasks.set(subagent.task, subagent)
     return [{ ...subagent, status }]
   }
 
@@ -859,6 +944,12 @@ export function contextWindowIn(result: Record<string, unknown>, model: string |
   return typeof window === 'number' && Number.isFinite(window) && window > 0 ? window : undefined
 }
 
+/** Why a turn failed, off its `result`: the errors it lists, the CLI's own diagnostics left out, else its text. */
+function whyFailed(result: Record<string, unknown>): string | undefined {
+  const listed = (Array.isArray(result['errors']) ? result['errors'] : []).filter(error => typeof error === 'string' && !error.startsWith('[ede_diagnostic]'))
+  return listed.join('\n').trim() || (typeof result['result'] === 'string' && result['result'].trim()) || undefined
+}
+
 /** What a CLI line answers, as its `origin` says: `task-notification` for the note of a task in the background. */
 function originOf(obj: Record<string, unknown>): unknown {
   const origin = obj['origin']
@@ -911,9 +1002,9 @@ function refusal(obj: Record<string, unknown>): boolean {
   return obj['error'] === 'authentication_failed' && (obj['api_error_params'] as Record<string, unknown> | undefined)?.['login_expired'] === true
 }
 
-/** When the limit an agent's "You've hit your limit" message is about frees, where the message's `apiErrorParams` say. */
+/** When the limit an agent's "You've hit your limit" message is about frees, where the message's `api_error_params` say. */
 function limitFrees(obj: Record<string, unknown>): { resetsAt?: number } {
-  const params = obj['apiErrorParams']
+  const params = obj['api_error_params']
   const info = typeof params === 'object' && params !== null ? (params as Record<string, unknown>)['rate_limit_info'] : undefined
   const resetsAt = typeof info === 'object' && info !== null ? (info as Record<string, unknown>)['resetsAt'] : undefined
   return typeof resetsAt === 'number' && Number.isFinite(resetsAt) ? { resetsAt: resetsAt * 1000 } : {}

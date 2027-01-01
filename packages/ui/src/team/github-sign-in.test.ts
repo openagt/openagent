@@ -14,6 +14,13 @@ function playGitHub(answers: Record<string, unknown>) {
   return { asked, fetchImpl }
 }
 
+test('a GitHub out of reach is said so, with what to do, not as "fetch failed"', async () => {
+  const offline = githubSignIn(async () => Promise.reject(new TypeError('fetch failed')), 'client')
+  const words = { message: 'GitHub did not answer. Is this computer online? Try again.' }
+  await assert.rejects(offline.start(), words)
+  await assert.rejects(offline.who('gho_identity'), words)
+})
+
 test('the sign-in asks GitHub for no scope at all, and its token only reads who the person is', async () => {
   const { asked, fetchImpl } = playGitHub({
     'https://github.com/login/device/code': { device_code: 'dev', user_code: 'K7QM-2XRD', verification_uri: 'https://github.com/login/device', expires_in: 900, interval: 5 },

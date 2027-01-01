@@ -1,10 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { appendFile, chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileChanges, readFileDiff } from './diff.js'
+import { readFileStatuses } from './status.js'
 import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
 
 const PATCH = [
@@ -52,6 +54,48 @@ test('a removed line that looks like a file header is still counted', async () =
 
 test('a file with no diff to show yields null, not an empty card', async () => {
   assert.equal(await readFileDiff('/repo', 'src/a.ts', 'modified', {}, fakeGit('')), null)
+})
+
+test('a change with no line in it says what it is: a file made executable, or no longer, an empty one added or deleted, a repository of its own', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-diff-no-line-'))
+  try {
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, stdio: ['ignore', 'pipe', 'ignore'] })
+    git(dir, 'init', '-q')
+    git(dir, 'config', 'core.fileMode', 'true')
+    for (const name of ['run.sh', 'plain.sh']) await writeFile(join(dir, name), 'echo hi\n')
+    await chmod(join(dir, 'plain.sh'), 0o755)
+    await writeFile(join(dir, 'gone'), '')
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-qm', 'a')
+    await chmod(join(dir, 'run.sh'), 0o755)
+    await chmod(join(dir, 'plain.sh'), 0o644)
+    await rm(join(dir, 'gone'))
+    await writeFile(join(dir, 'empty'), '')
+    git(dir, 'add', '-A')
+    git(dir, 'init', '-q', 'cloned')
+    git(join(dir, 'cloned'), 'commit', '-q', '--allow-empty', '-m', 'its own')
+    const statuses = await readFileStatuses(dir)
+    assert.deepEqual(statuses, { 'run.sh': 'modified', 'plain.sh': 'modified', gone: 'deleted', empty: 'added', cloned: 'untracked' })
+    const none = { patch: '', added: 0, removed: 0, truncated: false, binary: false }
+    const diff = (path: string) => readFileDiff(dir, path, statuses[path]!)
+    assert.deepEqual(await diff('run.sh'), { ...none, path: 'run.sh', status: 'modified', executable: true, lines: 1 })
+    assert.deepEqual(await diff('plain.sh'), { ...none, path: 'plain.sh', status: 'modified', executable: false, lines: 1 })
+    assert.deepEqual(await diff('empty'), { ...none, path: 'empty', status: 'added', lines: 0 })
+    assert.deepEqual(await diff('gone'), { ...none, path: 'gone', status: 'deleted' })
+    assert.deepEqual(await diff('cloned'), { ...none, path: 'cloned', status: 'untracked', repository: true })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a change too large for what is read of git shows its start, cut, not that there is none', async () => {
+  const stopped = async () => {
+    throw Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', stdout: ['--- a/dump.sql', '+++ b/dump.sql', '@@ -1 +1,900000 @@', ...Array.from({ length: 6000 }, (_, i) => `+line ${i}`)].join('\n') })
+  }
+  const diff = await readFileDiff('/repo', 'dump.sql', 'modified', {}, stopped)
+  assert.equal(diff?.truncated, true)
+  assert.equal(diff.patch.split('\n').length, MAX_PREVIEW_LINES)
+  assert.match(diff.patch, /^--- a\/dump\.sql\n/)
 })
 
 test('a binary change says so rather than dumping bytes', async () => {
@@ -115,7 +159,7 @@ test('an unsafe path is refused before any read', async () => {
   assert.equal(await readFileDiff('/repo', '../../etc/passwd', 'modified', {}, git), null)
 })
 
-const NUMSTAT = ['3\t1\tsrc/a.ts', '0\t7\tsrc/gone.ts', '-\t-\tlogo.png'].join('\n')
+const NUMSTAT = ['3\t1\tsrc/a.ts', '0\t7\tsrc/gone.ts', '-\t-\tlogo.png'].join('\0')
 
 test('readFileChanges counts every changed file from one numstat, not a diff each', async () => {
   let calls = 0
@@ -136,6 +180,54 @@ test('readFileChanges counts every changed file from one numstat, not a diff eac
   ])
 })
 
+test("the person's own git settings change nothing of what is read: their diff tool, their colors, a converter, how a submodule is said", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-settings-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
+    git('init', '-q')
+    await writeFile(join(dir, '.gitattributes'), '*.txt diff=shouted\n')
+    await writeFile(join(dir, 'a.txt'), 'one\ntwo\n')
+    git('add', '-A')
+    git('commit', '-qm', 'a')
+    await appendFile(join(dir, 'a.txt'), 'three\n')
+    const plain = await readFileDiff(dir, 'a.txt', 'modified')
+    assert.match(plain?.patch ?? '', /^@@ -1,2 \+1,3 @@\n one\n two\n\+three$/m)
+    const submodule = join(dir, 'lib')
+    const inside = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: submodule })
+    git('init', '-q', 'lib')
+    inside('commit', '-q', '--allow-empty', '-m', 'one')
+    git('add', 'lib')
+    git('commit', '-qm', 'lib', '--', 'lib')
+    inside('commit', '-q', '--allow-empty', '-m', 'two')
+    const moved = await readFileDiff(dir, 'lib', 'modified')
+    assert.match(moved?.patch ?? '', /^-Subproject commit [0-9a-f]+\n\+Subproject commit [0-9a-f]+$/m)
+    for (const [name, value] of [['diff.external', 'echo'], ['color.ui', 'always'], ['color.diff', 'always'], ['diff.shouted.textconv', 'tr a-z A-Z <'], ['status.showUntrackedFiles', 'no'], ['diff.submodule', 'log']] as const) git('config', name, value)
+    assert.deepEqual(await readFileDiff(dir, 'a.txt', 'modified'), plain)
+    assert.deepEqual(await readFileDiff(dir, 'lib', 'modified'), moved)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a name git would quote, or take for a pattern, is read as it is: its status, its counts and its diff', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-names-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
+    git('init', '-q')
+    // The last two: a name git would take for a pattern, and a file that pattern finds.
+    const names = ['café.txt', 'say "hi".txt', 'from -> to.txt', '[id].txt', 'i.txt']
+    for (const name of names) await writeFile(join(dir, name), 'one\n')
+    git('add', '-A')
+    git('commit', '-qm', 'a')
+    for (const name of names) await appendFile(join(dir, name), 'two\n')
+    const changes = await readFileChanges(dir, await readFileStatuses(dir))
+    assert.deepEqual(changes.map(({ path, status, added }) => ({ path, status, added })).sort((a, b) => a.path.localeCompare(b.path)), names.map(path => ({ path, status: 'modified', added: 1 })).sort((a, b) => a.path.localeCompare(b.path)))
+    for (const name of names) assert.equal((await readFileDiff(dir, name, 'modified'))?.added, 1, name)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('readFileChanges counts an untracked file, which no diff lists', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'file-changes-'))
   await writeFile(join(dir, 'new.ts'), 'a\nb\nc\n')
@@ -143,8 +235,24 @@ test('readFileChanges counts an untracked file, which no diff lists', async () =
   assert.deepEqual(changes, [{ path: 'new.ts', status: 'untracked', added: 3, removed: 0, binary: false }])
 })
 
+test('a new file longer than is read of one is counted whole, and one that is no text says so', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-'))
+  // 12 MB of lines, no newline after the last: a pane reads 10 MB of a file.
+  await writeFile(join(dir, 'run.log'), 'a line\n'.repeat(1_800_000) + 'the last')
+  await writeFile(join(dir, 'data.db'), Buffer.concat([Buffer.from('a\nb\n'), Buffer.alloc(200_000)]))
+  await writeFile(join(dir, 'empty.txt'), '')
+  await writeFile(join(dir, 'blank.txt'), '\n')
+  const changes = await readFileChanges(dir, { 'run.log': 'untracked', 'data.db': 'untracked', 'empty.txt': 'untracked', 'blank.txt': 'untracked', 'gone.txt': 'untracked' }, async () => '')
+  assert.deepEqual(
+    changes.map(change => [change.path, change.added, change.binary]),
+    [['blank.txt', 1, false], ['data.db', 0, true], ['empty.txt', 0, false], ['gone.txt', 0, false], ['run.log', 1_800_001, false]],
+  )
+  const diff = await readFileDiff(dir, 'run.log', 'untracked', {}, async () => '')
+  assert.deepEqual([diff?.added, diff?.truncated, diff?.binary], [1_800_001, true, false])
+})
+
 test('readFileChanges is sorted by path, so a live session does not reshuffle the list', async () => {
-  const git = async () => ['1\t0\tz.ts', '1\t0\ta.ts', '1\t0\tm.ts'].join('\n')
+  const git = async () => ['1\t0\tz.ts', '1\t0\ta.ts', '1\t0\tm.ts'].join('\0')
   const changes = await readFileChanges('/repo', { 'z.ts': 'modified', 'a.ts': 'modified', 'm.ts': 'modified' }, git)
   assert.deepEqual(
     changes.map(c => c.path),
@@ -166,16 +274,21 @@ test('readFileChanges on a clean checkout is empty and asks git nothing', async 
   assert.deepEqual(changes, [])
 })
 
-test('an untracked file reached through a symlink out of the repo is refused', async () => {
-  // The untracked branch reads the file itself rather than asking git, so it carries the
-  // containment duty itself and goes through the confined read (#828).
+test('a new link is one line, where it points, as git has it, and what is there is never read', async () => {
   const { mkdir, symlink } = await import('node:fs/promises')
   const dir = await mkdtemp(join(tmpdir(), 'file-diff-link-'))
   const outside = await mkdtemp(join(tmpdir(), 'file-diff-out-'))
   await writeFile(join(outside, 'secret.txt'), 'token')
   await mkdir(join(dir, 'src'))
   await symlink(join(outside, 'secret.txt'), join(dir, 'src', 'link.txt'))
-  assert.equal(await readFileDiff(dir, 'src/link.txt', 'untracked', {}, async () => ''), null)
+  await symlink('src', join(dir, 'folder'))
+  await symlink('nowhere', join(dir, 'gone'))
+  const patchOf = async (path: string) => (await readFileDiff(dir, path, 'untracked', {}, async () => ''))?.patch
+  assert.equal(await patchOf('src/link.txt'), `+${join(outside, 'secret.txt')}`)
+  assert.equal(await patchOf('folder'), '+src')
+  assert.equal(await patchOf('gone'), '+nowhere')
+  const changes = await readFileChanges(dir, { folder: 'untracked', gone: 'untracked', 'src/link.txt': 'untracked' }, async () => '')
+  assert.deepEqual(changes.map(change => [change.path, change.added, change.binary]), [['folder', 1, false], ['gone', 1, false], ['src/link.txt', 1, false]])
 })
 
 test('a blank unchanged line at the end of a change is kept: it is a line', async () => {

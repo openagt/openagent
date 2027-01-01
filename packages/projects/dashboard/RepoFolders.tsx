@@ -1,9 +1,15 @@
 import { useRef, useState } from 'react'
 import { FolderPlus, X } from 'lucide-react'
-import { Linked, Button, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import { PathStrip } from './PathStrip.js'
 import { readRepoFolders, removeFolderToSearch } from './calls.js'
 import { SearchFolderDialog } from './FolderBrowser.js'
+
+/** A refused read's answer: none. */
+function unlessUnreached(err: unknown): null {
+  if (isUnreachable(err)) throw err
+  return null
+}
 
 /**
  * Settings › Repos: where the project picker finds repos on this computer besides the projects
@@ -13,8 +19,8 @@ import { SearchFolderDialog } from './FolderBrowser.js'
 export function RepoFolders() {
   const host = useModuleHost()
   const [read, setRead] = useState(0)
-  // `undefined` is not read yet; a read that fails is `null`. A read again after a change keeps the list in place.
-  const folders = useLoaded<string[] | null | undefined>(() => readRepoFolders(host).then(answer => answer.folders, () => null), undefined, [read], 'previous')
+  // `undefined` is not read yet; a read that is refused is `null`, one that did not reach OpenAgent is made again until it does. A read again after a change keeps the list in place.
+  const folders = useLoaded<string[] | null | undefined>(() => readRepoFolders(host).then(answer => answer.folders, unlessUnreached), undefined, [read], 'previous')
   return (
     <Slot of={{ value: folders, state: folders === undefined ? 'unknown' : 'fresh' }} shape={<SettingsRowShapes />}>
       {folders =>
@@ -49,7 +55,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           heading's line of help, the three one group. */}
       <Section title="Folders searched on this computer" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">Your home folder, and the folders added here or with &ldquo;Search another folder&hellip;&rdquo; in the picker.</p>
-        <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
+        <Button variant="secondary" size="sm" className="max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
           <FolderPlus className="size-4" aria-hidden />
           Search another folder&hellip;
         </Button>
@@ -73,7 +79,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           )}
         </div>
       </Section>
-      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
+      {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
       {adding && <SearchFolderDialog opener={opener} onAdded={onChanged} onClose={() => setAdding(false)} />}
     </SettingsSection>
   )

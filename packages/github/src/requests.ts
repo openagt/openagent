@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git'
+import { errorMessage, nodeGitRunner } from '@openagt/git'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 
 /**
@@ -49,7 +49,7 @@ export interface RequestsQuery {
 /** The most requests one read answers. */
 export const REQUESTS_LIMIT = 50
 
-const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'
+const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions,isCrossRepository'
 
 /** The gh command line for a query: what the test checks, and what runs. */
 export function requestsArgs(query: RequestsQuery): string[] {
@@ -72,6 +72,7 @@ interface GhRequest {
   autoMergeRequest?: unknown
   additions?: unknown
   deletions?: unknown
+  isCrossRepository?: unknown
 }
 
 /** gh's OPEN / MERGED / CLOSED, lowercased; anything else reads as closed. */
@@ -115,11 +116,25 @@ export function sinceFilter(requests: Request[], query: RequestsQuery): Request[
 /**
  * The requests matching `query`, newest first as gh lists them. Throws when gh cannot answer
  * (not installed, not logged in, no remote): "none" and "could not tell" must not look alike to a
- * caller about to open a request, or keeping a baseline of what it announced.
+ * caller about to open a request, or keeping a baseline of what it announced. A branch's are this
+ * clone's own ({@link ofThisClone}).
  */
 export async function listRequests(repo: string, query: RequestsQuery, gh: GhRunner = nodeGhRunner()): Promise<Request[]> {
   if (query.numbers) return requestsNumbered(repo, query.numbers, query.repo, gh)
-  return sinceFilter(parseRequests(JSON.parse(await gh(requestsArgs(query), repo)) as unknown), query)
+  const rows = JSON.parse(await gh(requestsArgs(query), repo)) as unknown
+  return sinceFilter(parseRequests(query.branch && !query.repo ? await ofThisClone(repo, rows) : rows), query)
+}
+
+/**
+ * The rows of a branch's listing that are of the branch this clone has: GitHub lists by the branch's name alone, and a
+ * stranger's fork may have one of the same name. One from a fork counts where the clone at `cwd` holds the commit it is at,
+ * as after a push to the fork or a `gh pr checkout`.
+ */
+async function ofThisClone(cwd: string, rows: unknown): Promise<unknown> {
+  if (!Array.isArray(rows)) return rows
+  const git = nodeGitRunner()
+  const ours = await Promise.all((rows as (GhRequest | null)[]).map(row => row?.isCrossRepository !== true || git(['cat-file', '-e', `${String(row.headRefOid)}^{commit}`], cwd).then(() => true, () => false)))
+  return rows.filter((_row, at) => ours[at])
 }
 
 /** The most requests one GraphQL query asks for by their numbers. */

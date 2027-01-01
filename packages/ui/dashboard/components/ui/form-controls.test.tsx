@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
+import { Input } from './input.js'
 import { RadioGroup, RadioGroupItem, RadioGroupOption } from './radio-group.js'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select.js'
 import { PageLink } from './card.js'
@@ -137,5 +138,23 @@ describe('PageLink', () => {
     // Opening it in a new tab is the browser's to do.
     expect(fireEvent.click(link, { metaKey: true })).toBe(true)
     expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Input', () => {
+  test('a number lets the keyboard go as the wheel turns over it, so scrolling the page never steps it; words keep it', () => {
+    render(
+      <>
+        <Input type="number" aria-label="Days" defaultValue={14} />
+        <Input aria-label="Name" defaultValue="shop" />
+      </>,
+    )
+    const [days, name] = [screen.getByRole('spinbutton'), screen.getByRole('textbox')]
+    days.focus()
+    fireEvent.wheel(days, { deltaY: 120 })
+    expect(document.activeElement).toBe(document.body)
+    name.focus()
+    fireEvent.wheel(name, { deltaY: 120 })
+    expect(document.activeElement).toBe(name)
   })
 })

@@ -116,6 +116,33 @@ describe('the jump', () => {
     box.remove()
   })
 
+  test('nothing found is said once every module answered, or could not: until then it is still looking', async () => {
+    let answer = (_: UiJumpResult[]) => {}
+    const tickets = ticketsFinder(() => new Promise(resolve => (answer = resolve)))
+    const refused = ticketsFinder(() => Promise.reject(new Error('no')), { id: 'other' })
+    render(
+      <ModulesContext.Provider value={withSessions([tickets, refused])}>
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+      </ModulesContext.Provider>,
+    )
+    await openedJump()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Jump to' }), { target: { value: 'dark' } })
+    expect(await screen.findByText('Still looking…')).toBeTruthy()
+    expect(screen.queryByText(/Nothing matches/)).toBeNull()
+    await act(async () => answer([]))
+    expect(await screen.findByText('Nothing matches “dark”')).toBeTruthy()
+  })
+
+  test('Shift with Home or End selects what is typed, as in any field; alone, each goes to an end of the list', async () => {
+    draw()
+    await openedJump()
+    const input = screen.getByRole('combobox', { name: 'Jump to' })
+    for (const key of ['Home', 'End']) {
+      expect(fireEvent.keyDown(input, { key, shiftKey: true }), `Shift+${key} is the field's`).toBe(true)
+      expect(fireEvent.keyDown(input, { key }), `${key} is the list's`).toBe(false)
+    }
+  })
+
   test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
     const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })

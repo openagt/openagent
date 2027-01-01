@@ -98,6 +98,8 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     if (!named) throw new Refused({ ok: false, reason: 'invalid-path', path: positionals[0] }, `${positionals[0]} is no design file: <yyyy-mm-dd>_<slug>/${DESIGN_FILE}, or a board's <name>.html beside it`)
     const content = await ctx.io.stdin()
     const path = `${named.folder}/${named.file}`
+    // Nothing came in: a file that was not found, or no input at all. Written, it would empty the board there is.
+    if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', path }, `${path} is read from stdin, and nothing came: it is left as it is`)
     const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
     // A session's put is noted with its file: its chat draws the design's card by it.
     const put = async (data: string, text: string): Promise<void> => {
@@ -268,7 +270,8 @@ async function boardsAsked(data: string, folder: string, named: string | undefin
   const design = await designIn(data, folder).catch(() => undefined)
   if (!design) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
   const boards = named === undefined ? design.boards : design.boards.filter(board => [board.file, board.file.replace(/\.html$/, '')].includes(named))
-  if (boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: named }, `${named} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+  // Asked for all of them, a design may have none yet: a person started it, or deleted the page they were on.
+  if (named !== undefined && boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: named }, `${named} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ') || 'it has none yet'}`)
   return { design, boards }
 }
 

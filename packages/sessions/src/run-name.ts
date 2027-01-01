@@ -7,3 +7,11 @@
 export function runName(run: { title?: string | undefined; prompt?: string | undefined }, branch?: string): string | undefined {
   return run.title?.trim() || run.prompt?.trim() || branch?.trim() || undefined
 }
+
+/** The longest a name a person gives a run may be: a list shows less of it, and a paragraph is no name. */
+export const MAX_RUN_NAME = 100
+
+/** What a person typed as a run's name, as it is kept: on one line, no longer than {@link MAX_RUN_NAME}. Empty when it holds no word. */
+export function asRunName(typed: string): string {
+  return typed.replace(/\s+/g, ' ').trim().slice(0, MAX_RUN_NAME).trim()
+}

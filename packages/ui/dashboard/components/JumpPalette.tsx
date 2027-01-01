@@ -173,7 +173,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const mounted = useMountedModules()
   const finders = mounted.options['jump.places']
-  const [read, setRead] = useState<ReadonlyMap<string, { results: readonly UiJumpResult[]; for: string; before: ReadonlySet<string> }>>(new Map())
+  const [read, setRead] = useState<ReadonlyMap<string, { results: readonly UiJumpResult[]; for: string | undefined; before: ReadonlySet<string> }>>(new Map())
   const typed = useRef(query)
   typed.current = query
   const readOnce = useRef<unknown>(null)
@@ -190,7 +190,8 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
           const key = finderKey(finder)
           setRead(last => new Map(last).set(key, { results, for: typed.current, before: new Set(last.get(key)?.results.map(resultKey)) }))
         },
-        () => {},
+        // Refused: nothing is found in it, unless an earlier read stands.
+        () => shown && setRead(last => (last.has(finderKey(finder)) ? last : new Map(last).set(finderKey(finder), { results: [], for: undefined, before: new Set() }))),
       )
     }
     return () => {
@@ -205,6 +206,8 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     [finders, mounted.views, read],
   )
   const recents = useMemo(() => found.filter(({ finder }) => finder.recent), [found])
+  /** A finder's first answer is still out: what is typed may be in it. */
+  const looking = finders.some(finder => (finder.projects.length > 0 || finder.sessions) && !read.has(finderKey(finder)))
 
   // Every repo the modules offer (`project.repos`: this computer's, a module's accounts'), read at
   // each opening, and again shortly while one is still looking: listed last, so what comes in is
@@ -511,6 +514,8 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
                   className="h-5 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground max-md:text-base"
                   onKeyDown={event => {
                     across(event)
+                    // Held with Shift, they select what is typed, as in any field: Base UI would mark the first row, or the last.
+                    if (event.shiftKey && (event.key === 'Home' || event.key === 'End')) event.preventBaseUIHandler()
                     const place = marked.current
                     // Base UI leaves a key held with ⌘ or Ctrl to the page. A repo to add has no page.
                     if (!place?.to || !pressed(event, 'newTab')) return
@@ -587,7 +592,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
                     ))}
                 </Autocomplete.List>
                 {/* On the rows' edge, where the first row's mark would be. */}
-                <Autocomplete.Empty className="flex flex-1 items-start px-4 py-3 text-sm text-muted-foreground empty:hidden max-md:h-[min(26rem,60dvh)]">Nothing matches “{query}”</Autocomplete.Empty>
+                <Autocomplete.Empty className="flex flex-1 items-start px-4 py-3 text-sm text-muted-foreground empty:hidden max-md:h-[min(26rem,60dvh)]">{looking ? 'Still looking…' : `Nothing matches “${query}”`}</Autocomplete.Empty>
                 {/* On a wide screen, on the right, what the highlighted row is, on a grey of its own, apart from the lists; a screen reader has it in the row. */}
                 {highlighted !== undefined && count > 0 && (
                   <aside aria-hidden data-details className="hidden w-96 shrink-0 flex-col gap-4 overflow-y-auto border-l border-hairline bg-foreground/4 p-4 xl:flex">

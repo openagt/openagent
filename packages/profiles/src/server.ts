@@ -28,6 +28,16 @@ export type ProfileResult = { ok: true } | { ok: false; error: string }
 /** Every profile, Default first. */
 export const profiles = read(async (host: RpcComputerHost, _input: object): Promise<Profile[]> => profilesIn(await host.settings.get(PROFILES)))
 
+/** The saves, one after another: each reads the profiles kept, changes them and keeps them again, so two at once would keep one. */
+let saves: Promise<unknown> = Promise.resolve()
+
+function inTurn<T>(save: () => Promise<T>): Promise<T> {
+  const done = saves.then(save)
+  // A failed save must not stop the next; its caller still gets the error.
+  saves = done.catch(() => {})
+  return done
+}
+
 /**
  * Save a profile: a new one under the id its name gives, what changed of an existing one under its
  * own. The name must give an id no other profile has; else nothing is written and the reason is
@@ -37,20 +47,22 @@ export const profiles = read(async (host: RpcComputerHost, _input: object): Prom
 export const saveProfile = act(async (host: RpcComputerHost, change: ProfileChange): Promise<ProfileSaved> => {
   if (typeof change !== 'object' || change === null) return { ok: false, error: 'That is no agent profile.' }
   if (change.id !== undefined && !isProfileId(change.id)) return { ok: false, error: 'That is no agent profile id.' }
-  const saved = await host.settings.get(PROFILES)
-  const all = profilesIn(saved)
-  const was = change.id === undefined ? undefined : all.find(profile => profile.id === change.id)
-  if (change.id !== undefined && !was) return { ok: false, error: 'That agent profile is gone: make it again.' }
-  const asked = change.name ?? was?.name
-  if (!isProfileName(asked)) return { ok: false, error: 'An agent profile needs a name of a few words: letters and digits, at most 40 characters.' }
-  const name = asked.trim()
-  const id = was?.id ?? profileIdOf(name)
-  const taken = was ? undefined : all.find(profile => profile.id === id)
-  if (taken) return { ok: false, error: `There is an agent profile ${taken.name} already: pick another name.` }
-  if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.' }
-  const options = change.options === undefined && was ? was.options : optionsOf(change.options)
-  await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options }])
-  return { ok: true, id }
+  return inTurn(async () => {
+    const saved = await host.settings.get(PROFILES)
+    const all = profilesIn(saved)
+    const was = change.id === undefined ? undefined : all.find(profile => profile.id === change.id)
+    if (change.id !== undefined && !was) return { ok: false, error: 'That agent profile is gone: make it again.' }
+    const asked = change.name ?? was?.name
+    if (!isProfileName(asked)) return { ok: false, error: 'An agent profile needs a name of a few words: letters and digits, at most 40 characters.' }
+    const name = asked.trim()
+    const id = was?.id ?? profileIdOf(name)
+    const taken = was ? undefined : all.find(profile => profile.id === id)
+    if (taken) return { ok: false, error: `There is an agent profile ${taken.name} already: pick another name.` }
+    if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.' }
+    const options = change.options === undefined && was ? was.options : optionsOf(change.options)
+    await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options }])
+    return { ok: true, id }
+  })
 })
 
 /** Of `given`, what a profile holds: the modules' slices, each an object under a module's name, no profile among them, and how far the work goes. */
@@ -65,7 +77,9 @@ function optionsOf(given: unknown): ProfileOptions {
 export const removeProfile = act(async (host: RpcComputerHost, { id }: { id: string }): Promise<ProfileResult> => {
   if (!isProfileId(id)) return { ok: false, error: 'That is no agent profile id.' }
   if (id === DEFAULT_PROFILE) return { ok: false, error: 'Default stays.' }
-  const saved = await host.settings.get(PROFILES)
-  if (saved.some(profile => profile.id === id)) await host.settings.set(PROFILES, saved.filter(profile => profile.id !== id))
-  return { ok: true }
+  return inTurn(async () => {
+    const saved = await host.settings.get(PROFILES)
+    if (saved.some(profile => profile.id === id)) await host.settings.set(PROFILES, saved.filter(profile => profile.id !== id))
+    return { ok: true }
+  })
 })

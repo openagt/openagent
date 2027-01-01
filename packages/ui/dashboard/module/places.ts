@@ -94,7 +94,7 @@ export interface UiCardEntry {
   id: string
   /** Its name where the person arranges the Overview's cards. */
   label: string
-  /** How wide it stands until the person picks: half the Overview when unsaid. */
+  /** How wide it stands until the person picks, half the Overview when unsaid: Full (`'1'`), or, for any other, the least it takes, filling what its row has left. */
   width?: UiCardWidth
   /** The narrowest it fits: a third of the Overview when unsaid. */
   minWidth?: UiCardWidth

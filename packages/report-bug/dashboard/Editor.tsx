@@ -158,7 +158,7 @@ export function Editor({
               <TooltipContent>Undo</TooltipContent>
             </Tooltip>
             <span className="flex-1" />
-            <Button type="button" variant="ghost" className="text-muted-foreground" onClick={onAgain}>
+            <Button type="button" variant="secondary" onClick={onAgain}>
               Take it again
             </Button>
             <Button type="button" onClick={() => onAttach(marks)}>

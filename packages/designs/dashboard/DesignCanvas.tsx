@@ -43,6 +43,7 @@ import { Toolbar } from './Toolbar.js'
 import { Unwritten } from './Unwritten.js'
 import { AgentCursor, LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
+import { DELETE_KEY, withMod, withShift } from './lib/keys.js'
 import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, the
@@ -345,6 +346,8 @@ export function DesignCanvas({
   // The toolbar's Ask the agent opened its bar; and the bar's pointer button: the next element picked on a board is what the ask is about.
   const [askOpen, setAskOpen] = useState(false)
   const [pointing, setPointing] = useState(false)
+  // What was typed in the ask bar, and in each comment's thread, and not sent.
+  const [unsent] = useState(() => new Map<string, string>())
   const closeAsk = () => {
     setAskOpen(false)
     setPointing(false)
@@ -1256,7 +1259,7 @@ export function DesignCanvas({
     const file = picked?.file ?? drawings.all.find(each => each.id === selectedMark)?.file
     const board = file !== undefined ? boardOf(file) : undefined
     if (board) setView(fitView(board, size.w, size.h, MAX_SCALE, FIT_ROOM))
-    else setHint('Select a board first, by its title: then ⇧2 zooms to it.')
+    else setHint(`Select a board first, by its title: then ${withShift('2')} zooms to it.`)
   }
 
   /** Go to a board: on the canvas, the view fits it; shown alone, it is shown in its place. `follow`: the agent's change, which keeps the view following it. */
@@ -1370,7 +1373,7 @@ export function DesignCanvas({
     boards(onBoards?.remove(file), () => {
       history.did({ undo: () => boards(onBoards?.restore(file)), redo: () => boards(onBoards?.remove(file)) })
       setPicked(was => (was?.file === file ? null : was))
-      setHint(`Deleted ${title}. ⌘Z puts it back.`)
+      setHint(`Deleted ${title}. ${withMod('Z')} puts it back.`)
       // Its menu went with it, and the keyboard with the menu.
       if (document.activeElement === document.body) box.current?.focus({ preventScroll: true })
     })
@@ -1647,7 +1650,7 @@ export function DesignCanvas({
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="sm" aria-label={`Zoom ${percent(view.scale)}: to 100%`} className="w-14 justify-center tabular-nums" onClick={() => middle(1 / view.scale)} />}>{percent(view.scale)}</TooltipTrigger>
         <TooltipContent>
-          Zoom to 100% <kbd className="ml-1 font-sans text-muted-foreground">⇧0</kbd>
+          Zoom to 100% <kbd className="ml-1 font-sans text-muted-foreground">{withShift('0')}</kbd>
         </TooltipContent>
       </Tooltip>
       <Press label="Zoom in" onClick={() => middle(ZOOM_STEP)}>
@@ -1657,7 +1660,7 @@ export function DesignCanvas({
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="sm" onClick={fitAll} />}>Fit</TooltipTrigger>
           <TooltipContent>
-            Fit all boards <kbd className="ml-1 font-sans text-muted-foreground">⇧1</kbd>
+            Fit all boards <kbd className="ml-1 font-sans text-muted-foreground">{withShift('1')}</kbd>
           </TooltipContent>
         </Tooltip>
       )}
@@ -1672,6 +1675,7 @@ export function DesignCanvas({
       ref={box}
       tabIndex={-1}
       role="application"
+      data-own-escape
       aria-label={`${design.title}: its boards on ${pageBoard ? 'a page' : 'a canvas'}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -1848,11 +1852,11 @@ export function DesignCanvas({
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => duplicateBoard(where.file)}>
                       Duplicate
-                      <MenuKey>⌘D</MenuKey>
+                      <MenuKey>{withMod('D')}</MenuKey>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => deleteBoard(where.file)} className="text-destructive">
                       Delete
-                      <MenuKey>⌫</MenuKey>
+                      <MenuKey>{DELETE_KEY}</MenuKey>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -1969,6 +1973,7 @@ export function DesignCanvas({
           onClose={() => onFocus?.(undefined)}
           presses={presses?.(focusedComment.id)}
           working={work?.name}
+          unsent={unsent}
         />
       )}
       {(landed.length > 0 || hint !== null || work || askOpen) && (
@@ -2004,6 +2009,7 @@ export function DesignCanvas({
               onOpen={id => onFocus?.(id)}
               onAgain={onReply && ((id, text) => void onReply(id, text))}
               onClose={closeAsk}
+              unsent={unsent}
             />
           )}
         </div>

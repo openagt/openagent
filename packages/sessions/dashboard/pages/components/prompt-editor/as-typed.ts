@@ -1,3 +1,4 @@
+import { Extension, markInputRule } from '@tiptap/core'
 import Text from '@tiptap/extension-text'
 import HardBreak from '@tiptap/extension-hard-break'
 
@@ -50,6 +51,18 @@ export const TypedText = Text.extend({
         },
       },
     }
+  },
+})
+
+/**
+ * `**bold**` and `*italics*` as they are typed. The editor's own rules also took what is neither: `__init__.py` went to
+ * the agent as `**init**.py`, and `2 * 3 * 4` as `2 *3* 4`.
+ */
+export const Stars = Extension.create({
+  name: 'stars',
+  addInputRules() {
+    const { bold, italic } = this.editor.schema.marks
+    return [markInputRule({ find: /(?:^|\s)(\*\*(?![\s*])([^*]+)(?<!\s)\*\*)$/, type: bold! }), markInputRule({ find: /(?:^|\s)(\*(?![\s*])([^*]+)(?<!\s)\*)$/, type: italic! })]
   },
 })
 

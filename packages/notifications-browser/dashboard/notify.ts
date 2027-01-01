@@ -23,6 +23,10 @@ export interface NotificationSpec<T> {
   label: (item: T) => string
   /** Where a click goes: an external URL, opened in a new tab, else the run it is about, opened in this one; `undefined` only brings this tab forward. */
   opens: (first: T) => { url: string } | { projectId: string; agentId: string } | undefined
+  /** An item gone from the feed is over: its notification, if it is still there, closes. A feed of what happened, which only drops its oldest, has none. */
+  closes?: true
+  /** The key of what an item takes the place of: that is told again when it comes back, and its notification closes. */
+  ends?: (item: T) => string
 }
 
 /** Open a run of this dashboard in this tab. */
@@ -35,12 +39,18 @@ type OpenAgent = (projectId: string, agentId: string) => void
  */
 export const NOTIFICATION_ICON = '/logo.png'
 
-function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): void {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): Notification | undefined {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return undefined
   const first = items[0]
-  if (!first) return
+  if (!first) return undefined
   // Every open tab of the dashboard fires its own: one tag per item, so the system shows one.
-  const notification = new Notification(spec.title(first, items.length), { body: items.map(spec.label).join('\n'), tag: spec.keyOf(first), icon: NOTIFICATION_ICON })
+  let notification: Notification
+  try {
+    notification = new Notification(spec.title(first, items.length), { body: items.map(spec.label).join('\n'), tag: spec.keyOf(first), icon: NOTIFICATION_ICON })
+  } catch {
+    // Chrome on Android has notifications, and lets no page make one.
+    return undefined
+  }
   notification.onclick = () => {
     const opens = spec.opens(first)
     if (opens && 'url' in opens) window.open(opens.url, '_blank', 'noopener')
@@ -50,6 +60,7 @@ function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): v
     }
     notification.close()
   }
+  return notification
 }
 
 /**
@@ -62,8 +73,10 @@ export function useNewItemNotifications<T extends { projectId: string }>(read: P
   const open = useRef(openAgent)
   open.current = openAgent
   const tracker = useRef<SeenTracker<T> | undefined>(undefined)
-  tracker.current ??= new SeenTracker<T>(spec.keyOf, item => item.projectId)
+  tracker.current ??= new SeenTracker<T>(spec.keyOf, item => item.projectId, spec.ends)
   const lastRead = useRef<ProjectionRead<T> | undefined>(undefined)
+  // The notifications this tab made of what is not over yet, each with the items it told of.
+  const told = useRef<{ notification: Notification; items: T[] }[]>([])
 
   useEffect(() => {
     // A switch flipped re-runs this effect with the SAME feed, and observing it again would be
@@ -73,7 +86,21 @@ export function useNewItemNotifications<T extends { projectId: string }>(read: P
     // Observed whether or not the kind is on, which is what keeps switching it on from replaying the
     // backlog: what happened while it was off is still "already there".
     const fresh = tracker.current!.observe(read.items, read.whole)
-    if (enabled && fresh.length > 0) fire(fresh, spec, (projectId, agentId) => open.current(projectId, agentId))
+    if (spec.closes || spec.ends) {
+      // Answered here, on another device or by the agent: what the notification asks for is done. Only
+      // a project read whole says so, else the item may just not have been read.
+      const there = new Set(read.items.map(spec.keyOf))
+      const ended = new Set(read.items.map(item => spec.ends?.(item)))
+      const over = (item: T) => ended.has(spec.keyOf(item)) || (spec.closes === true && !there.has(spec.keyOf(item)) && read.whole.includes(item.projectId))
+      told.current = told.current.flatMap(one => {
+        const items = one.items.filter(item => !over(item))
+        if (items.length === 0) one.notification.close()
+        return items.length === 0 ? [] : [{ ...one, items }]
+      })
+    }
+    if (!enabled || fresh.length === 0) return
+    const notification = fire(fresh, spec, (projectId, agentId) => open.current(projectId, agentId))
+    if (notification && (spec.closes || spec.ends)) told.current.push({ notification, items: fresh })
     // The spec is a module const (stable identity), so the feed and the switch are the deps.
   }, [read, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -81,6 +108,7 @@ export function useNewItemNotifications<T extends { projectId: string }>(read: P
 /** What waits on the person: a question to answer, a pull request to review, work left. */
 export const WAITING: NotificationSpec<WaitingItem> = {
   keyOf: waitingKey,
+  closes: true,
   title: (first, count) => (count === 1 ? `Waiting on human · ${first.projectName}` : `${count} items waiting on human`),
   // Each by what it is about, as the list's rows: the run's name, what it needs, and what that adds (the question, the request's number, the work left).
   label: item => `${item.title ?? item.projectName} — ${item.detail !== undefined ? `${item.words}: ${item.detail}` : item.words}`,
@@ -90,16 +118,21 @@ export const WAITING: NotificationSpec<WaitingItem> = {
 
 /**
  * The stable identity of an activity item: its kind, project and run. The kind is part of the key
- * so a run's `started` and `finished` are two announcements, each made once.
+ * so a run's `started` and `finished` are two announcements, each made once until the other comes.
  */
-export function activityKey(item: ActivityItem): string {
+export function activityKey(item: Pick<ActivityItem, 'kind' | 'projectId' | 'agentId'>): string {
   return `${item.kind}:${item.projectId}:${item.agentId}`
 }
+
+/** How a run ended, in a word: one that failed, was stopped or waits is not said to have finished. */
+const ENDED: Partial<Record<NonNullable<ActivityItem['status']>, string>> = { failed: 'Failed', stopped: 'Stopped', waiting: 'Waiting' }
+const activityWord = ({ kind, status }: ActivityItem): string => (kind === 'started' ? 'Started' : ((status && ENDED[status]) ?? 'Finished'))
 
 /** A run that started or ended. */
 export const ACTIVITY: NotificationSpec<ActivityItem> = {
   keyOf: activityKey,
-  title: (first, count) => (count === 1 ? `${first.kind === 'started' ? 'Agent started' : 'Agent finished'} · ${first.projectName}` : `${count} agent updates`),
-  label: item => `${item.kind === 'started' ? 'Started' : 'Finished'}: ${item.title ?? 'a session'}`,
+  ends: item => activityKey({ ...item, kind: item.kind === 'started' ? 'finished' : 'started' }),
+  title: (first, count) => (count === 1 ? `Agent ${activityWord(first).toLowerCase()} · ${first.projectName}` : `${count} agent updates`),
+  label: item => `${activityWord(item)}: ${item.title ?? 'a session'}`,
   opens: first => ({ projectId: first.projectId, agentId: first.agentId }),
 }

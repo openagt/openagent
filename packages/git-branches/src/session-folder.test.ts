@@ -162,6 +162,46 @@ test("the copies made while a run went on are found by the folder they name; one
   }
 })
 
+test("a copy whose only work is a new file is kept, also for a person whose git hides new files (`status.showUntrackedFiles=no`)", async () => {
+  const at = await repoAhead()
+  try {
+    const home = join(at.dir, 'home')
+    await git(['checkout', '-q', 'main'], at.repo)
+    await addSessionRepos(home, 'run7', [], [at.repo], git)
+    const copy = join(home, 'run7', 'app')
+    await git(['config', 'status.showUntrackedFiles', 'no'], copy)
+    await writeFile(join(copy, 'draft.md'), 'not added to git yet\n')
+    assert.deepEqual(await dropUntouchedCopies(home, 'run7', git), [])
+    assert.equal(await exists(join(copy, 'draft.md')), true)
+  } finally {
+    await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
+test('a copy whose only work is in its stash, or in a commit on no branch, is kept; one never touched goes', async () => {
+  const at = await repoAhead()
+  try {
+    const home = join(at.dir, 'home')
+    await git(['checkout', '-q', 'main'], at.repo)
+    const copyOf = async (id: string): Promise<string> => {
+      await addSessionRepos(home, id, [], [at.repo], git)
+      return join(home, id, 'app')
+    }
+    await writeFile(join(await copyOf('run8'), 'README.md'), 'put aside\n')
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'stash', '-q'], join(home, 'run8', 'app'))
+    const detached = await copyOf('run9')
+    await git(['switch', '-q', '--detach'], detached)
+    const own = await commit(detached, 'mine.md', 'on no branch')
+    await copyOf('run10')
+    assert.deepEqual(await dropUntouchedCopies(home, 'run8', git), [])
+    assert.deepEqual(await dropUntouchedCopies(home, 'run9', git), [])
+    assert.equal(await headOf(detached), own)
+    assert.deepEqual(await dropUntouchedCopies(home, 'run10', git), ['app'])
+  } finally {
+    await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
 test("a repo is named by its top folder as it was given, the way the dashboard lists it; given by two ways to it, it counts once", async () => {
   const at = await repoAhead()
   try {

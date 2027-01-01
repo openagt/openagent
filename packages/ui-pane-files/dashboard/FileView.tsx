@@ -33,7 +33,13 @@ export function NoFileOpen() {
  * from the project's root; none for a link to no file of it.
  */
 export function linkedFile(files: readonly string[], from: string, name: string): string | undefined {
-  const clean = name.replace(/[#?].*$/, '')
+  let clean = name.replace(/[#?].*$/, '')
+  try {
+    // A space in it is written `%20`, as GitHub wants it.
+    clean = decodeURIComponent(clean)
+  } catch {
+    // Written with a bare `%`: the name as it is.
+  }
   if (clean === '') return undefined
   const folder = from.includes('/') ? from.slice(0, from.lastIndexOf('/') + 1) : ''
   const parts: string[] = []
@@ -106,6 +112,12 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
         {value =>
           !value ? (
             <PaneNote>This file is not here: it was deleted or moved, or it cannot be read.</PaneNote>
+          ) : value.repository ? (
+            <PaneNote>A Git repository of its own: what is in it is not listed here.</PaneNote>
+          ) : value.link !== undefined ? (
+            <PaneNote>
+              A link to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>
+            </PaneNote>
           ) : rendered && !value.binary && value.text ? (
             <div className="max-w-prose px-5 py-4">
               <FileLinks.Provider value={opens}>

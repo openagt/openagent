@@ -1,6 +1,6 @@
 import { readAgents } from '@openagt/sessions/parts'
 import { useState } from 'react'
-import { rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
+import { isUnreachable, rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
 import { holderAgent, withHolder } from '../../src/module.js'
 import { sessionsOf, type TicketSession } from '../TicketSessions.js'
 import { holdingRun } from './holding-run.js'
@@ -25,7 +25,11 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
       const [shown, agents] = await Promise.all([
         server.show(projectId, { file: slug }).then(
           shown => ({ shown }),
-          (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
+          (err: unknown) => {
+            // OpenAgent did not answer: the page keeps what it showed, a form open on it what is typed, and asks again.
+            if (isUnreachable(err)) throw err
+            return { error: err instanceof Error ? err.message : String(err) }
+          },
         ),
         readAgents(projectId).catch(() => []),
       ])

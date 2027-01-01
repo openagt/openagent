@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { RunEvent } from '../../../src/log/run-event.js'
 import { ChatNote, ChatPane } from '../../../../ui/dashboard/components/ChatPane.js'
 import { EventList } from './EventList.js'
@@ -394,6 +394,70 @@ describe('the chat follows what the agent writes until the person scrolls away',
     scrolled(view.scrollHeight - view.clientHeight)
     grow(40)
     expect(gap()).toBe(0)
+  })
+
+  test('text selected past its edge takes it up as a wheel does, and so does the middle button; a click never does', () => {
+    render(<EventList events={working} projectId="p1" working stick />)
+    const { view, grow, scrolled, gap } = laidOut()
+    const row = screen.getByText('On it.')
+    const toEnd = () => {
+      act(() => void view.dispatchEvent(new Event('wheel')))
+      scrolled(view.scrollHeight - view.clientHeight)
+      vi.setSystemTime(Date.now() + 2000)
+    }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    toEnd()
+    fireEvent.pointerDown(row)
+    fireEvent.pointerUp(row)
+    scrolled(view.scrollTop - 30)
+    grow(40)
+    expect(gap()).toBe(0)
+    toEnd()
+    fireEvent.pointerDown(row)
+    scrolled(200)
+    grow(40)
+    expect(view.scrollTop).toBe(200)
+    fireEvent.pointerUp(row)
+    toEnd()
+    fireEvent.pointerDown(row, { button: 1 })
+    fireEvent.pointerUp(row, { button: 1 })
+    scrolled(150)
+    grow(40)
+    expect(view.scrollTop).toBe(150)
+    vi.useRealTimers()
+  })
+
+  test('an agent that goes again by itself leaves a reader elsewhere where they are, and is followed by one at the end; a message sent goes to the end', () => {
+    const page = (stick: boolean, sending?: string) => <EventList events={working} projectId="p1" openAt="end" working={stick} stick={stick} sending={sending} />
+    const { rerender } = render(page(false))
+    const { grow, scrolled, view, gap } = laidOut()
+    act(() => void view.dispatchEvent(new Event('wheel', { bubbles: true })))
+    scrolled(100)
+    rerender(page(true))
+    grow(40)
+    expect(view.scrollTop).toBe(100)
+    rerender(page(true, 'and the footer'))
+    grow(40)
+    expect(gap()).toBe(0)
+    rerender(page(false))
+    scrolled(view.scrollHeight - view.clientHeight)
+    rerender(page(true))
+    grow(40)
+    expect(gap()).toBe(0)
+  })
+
+  test('brought to its end by "Jump to latest", it still follows once a wheel is turned on there', () => {
+    render(<EventList events={working} projectId="p1" working stick />)
+    const { view, grow, scrolled, gap } = laidOut()
+    act(() => void view.dispatchEvent(new Event('wheel')))
+    scrolled(100)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 2000)
+    scrolled(view.scrollHeight - view.clientHeight)
+    act(() => void view.dispatchEvent(new Event('wheel')))
+    grow(40)
+    expect(gap()).toBe(0)
+    vi.useRealTimers()
   })
 
   test('an ended chat opened away from its end stays where it opened as it grows', () => {

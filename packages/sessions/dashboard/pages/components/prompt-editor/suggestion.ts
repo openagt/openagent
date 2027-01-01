@@ -22,7 +22,13 @@ export interface TriggerConfig {
   /** Shown when the source is empty on a fresh trigger (nothing typed yet). Without it an
    *  unloaded/empty source makes the trigger look broken — nothing appears at all (#948). */
   emptyNote?: string
+  /** It opens after an opening bracket or quote too ("(see #jump"), and after the marks a text with no spaces has in their place. A `/` there is mostly a path's. */
+  afterBracket?: true
 }
+
+/** What a trigger may stand after, the start of a line aside. */
+const AFTER_SPACE = [' ']
+const AFTER_BRACKET = [...AFTER_SPACE, '(', '"', "'", '“', '‘', '（', '「', '『', '，', '、', '。', '：', '；']
 
 /** How wide the menu is: room for a file's folders before its name, and a phone's screen less a margin where that is narrower. */
 const MENU_WIDTH = 'min(20rem, calc(100vw - 1rem))'
@@ -175,6 +181,7 @@ export function makeTrigger(config: TriggerConfig): Extension {
           editor: this.editor,
           char: config.char,
           pluginKey: new PluginKey(config.key),
+          allowedPrefixes: config.afterBracket ? AFTER_BRACKET : AFTER_SPACE,
           items: ({ query }: { query: string }) => config.items(query.toLowerCase()),
           command: ({ editor, range, props }: { editor: Editor; range: Range; props: SuggestionItem }) =>
             config.onSelect(props, { editor, range }),

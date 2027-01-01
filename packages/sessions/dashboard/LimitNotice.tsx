@@ -66,7 +66,7 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
       <Hourglass className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         {said}
-        {error && <span className="block text-danger"><Linked text={error} /></span>}
+        {error && <span role="alert" className="block text-danger"><Linked text={error} /></span>}
       </span>
       {press && (
         <Button size="sm" disabled={going} onClick={() => void goOn()}>

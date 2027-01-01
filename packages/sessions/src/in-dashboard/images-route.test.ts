@@ -28,7 +28,7 @@ test('an image sent as base64 is kept and served at its address for good; a name
   try {
     const kept = await keepImage(computerRpcHost(), { type: 'image/png', data: PNG })
     assert.ok(kept.ok)
-    assert.deepEqual(await keepImage(computerRpcHost(), { type: 'image/jpeg', data: PNG }), { ok: false, error: 'This is not a JPG image' })
+    assert.deepEqual(await keepImage(computerRpcHost(), { type: 'image/jpeg', data: 'd29yZHM=' }), { ok: false, error: 'This is not a JPG image' })
     assert.deepEqual(await keepImage(computerRpcHost(), { type: 'image/png', data: 'not base64!' }), { ok: false, error: 'An image is sent as its kind and its bytes in base64.' })
 
     const served = await fetch(at(imageAddress(kept.name)))

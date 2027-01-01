@@ -1,3 +1,6 @@
+import { createReadStream } from 'node:fs'
+import { lstat, readlink } from 'node:fs/promises'
+import { join } from 'node:path'
 import { imageDataUrl, imageFileType } from '@openagt/ui/image-file'
 import { gitBlob, nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { FileGitStatus } from './status.js'
@@ -28,6 +31,10 @@ export interface FileDiff {
   truncated: boolean
   /** Nothing textual to show (git reports a binary change, or the file is not UTF-8 text). */
   binary: boolean
+  /** The change made the file one to run (`chmod +x`), or no longer one. */
+  executable?: boolean
+  /** A folder with a repository of its own in it, which git does not look into. */
+  repository?: boolean
   /** How many lines the file has now, so the pane knows whether lines are left under its last change; absent for a deleted file. */
   lines?: number
   /**
@@ -41,13 +48,45 @@ export interface FileDiff {
 /** How many lines a text has, a last line with no newline counted. */
 const linesIn = (text: string) => (text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0))
 
+/** A file longer than this is no text to git (its `core.bigFileThreshold`), whatever it holds. */
+const TEXT_MAX_BYTES = 512 * 1024 * 1024
+
+const NEWLINE = 10
+
+/**
+ * How many lines a file of the checkout has, as git counts them: none in one that is no text (a NUL in it, or too long a
+ * file), and one in a link, which is where it points, never what is there. Nothing for one that cannot be read.
+ *
+ * Read a piece at a time. The Changes list counts every new file, every few seconds: held whole, a log and a database left
+ * in a session's folder took gigabytes of memory each time, and OpenAgent answered nobody meanwhile.
+ */
+async function linesOnDisk(cwd: string, path: string): Promise<{ lines: number; binary: boolean } | undefined> {
+  const file = join(cwd, path)
+  const found = await lstat(file).catch(() => undefined)
+  if (found?.isSymbolicLink()) return { lines: 1, binary: false }
+  if (!found?.isFile()) return undefined
+  if (found.size > TEXT_MAX_BYTES) return { lines: 0, binary: true }
+  let lines = 0
+  let last = NEWLINE
+  try {
+    for await (const piece of createReadStream(file) as AsyncIterable<Buffer>) {
+      if (piece.includes(0)) return { lines: 0, binary: true }
+      for (let at = piece.indexOf(NEWLINE); at !== -1; at = piece.indexOf(NEWLINE, at + 1)) lines++
+      last = piece[piece.length - 1]!
+    }
+  } catch {
+    return undefined
+  }
+  return { lines: last === NEWLINE ? lines : lines + 1, binary: false }
+}
+
 /** One changed file in a session's Changes list (#817): what moved, and by how much. */
 export interface FileChange {
   path: string
   status: FileGitStatus
   added: number
   removed: number
-  /** Line counts are unavailable (a binary file, or an untracked one too large to count). */
+  /** No line counts: it is no text. */
   binary: boolean
 }
 
@@ -86,6 +125,21 @@ function asAllAdded(text: string): string {
   return lines.map(line => `+${line}`).join('\n')
 }
 
+/**
+ * A diff in git's own words, whatever the person's git is set to: not their diff tool's
+ * (`diff.external`), not the text a converter made of the file (`textconv`), whose line numbers are
+ * not the file's, with no color codes in it (`color.diff=always`), and a submodule as its two
+ * commits, not as their log (`diff.submodule=log`), which has no line of a diff.
+ */
+const PLAIN = ['--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short'] as const
+
+/** What git printed until it was stopped for printing too much: the start of a diff, more than is shown of one. Any other failure is thrown on. */
+function untilStopped(err: unknown): string {
+  const { code, stdout } = err as { code?: unknown; stdout?: unknown }
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && typeof stdout === 'string') return stdout
+  throw err
+}
+
 /** How a diff is read: between two commits rather than against the checkout, and with how many unchanged lines around each change. */
 export interface DiffOptions {
   range?: { from: string; to: string }
@@ -113,35 +167,43 @@ export async function readFileDiff(
   if (!safeRepoPath(path)) return null
 
   if (!range && status === 'untracked') {
+    // A link is where it points, as git has it: what is there is another file's, or a folder, or outside the checkout.
+    const target = await readlink(join(cwd, path)).catch(() => undefined)
+    if (target !== undefined) return { path, status, patch: asAllAdded(target), added: 1, removed: 0, truncated: false, binary: false }
+    if (await lstat(join(cwd, path)).then(found => found.isDirectory(), () => false)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: false, repository: true }
     const raw = await readConfinedFile(cwd, path)
-    if (!raw) return null
+    const size = raw && (await linesOnDisk(cwd, path))
+    if (!raw || !size) return null
     const after = imageDataUrl(path, raw)
     const images = imageFileType(path) !== undefined ? { images: after !== undefined ? { after } : {} } : {}
-    if (raw.includes(0)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
-    const all = asAllAdded(raw.toString('utf8'))
-    const { body: patch, truncated } = cutToPreview(all)
+    if (size.binary) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
+    const { body: patch, truncated } = cutToPreview(asAllAdded(raw.toString('utf8')))
     // Every line of an untracked file is an addition, so it is counted rather than parsed — and
     // counted over the whole file, not the cut preview: the Changes list reports the file's own
     // size, which a long new file used to report as exactly the preview limit.
-    return { path, status, patch, added: all ? all.split('\n').length : 0, removed: 0, truncated, binary: false, ...images }
+    return { path, status, patch, added: size.lines, removed: 0, truncated, binary: false, ...images }
   }
 
+  // The path as written, never a pattern: `[id].tsx` is a page's name in Next.js, and to git also every `i.tsx` and `d.tsx`.
+  const only = ['--', `:(literal)${path}`]
+  const read = (...between: string[]) => git(['diff', ...PLAIN, `--unified=${context}`, ...between, ...only], cwd).catch(untilStopped)
   // `HEAD` is missing in a repo with no commits yet; the working-tree diff is the honest answer
   // there rather than an error.
   const raw = range
-    ? await git(['diff', `--unified=${context}`, range.from, range.to, '--', path], cwd).catch(() => '')
-    : await git(['diff', `--unified=${context}`, 'HEAD', '--', path], cwd)
-        .catch(() => git(['diff', `--unified=${context}`, '--', path], cwd))
+    ? await read(range.from, range.to).catch(() => '')
+    : await read('HEAD')
+        .catch(() => read())
         .catch(() => '')
   if (!raw.trim()) return null
   const images = imageFileType(path) !== undefined ? { images: await imagesOf(cwd, path, status, range) } : {}
   if (/^Binary files /m.test(raw)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
 
+  // No hunk: an empty file, or one whose mode alone changed.
   const { body: patch, truncated } = cutToPreview(hunksOnly(raw))
-  if (!patch) return null
-  // The file as it is now: the range's last commit's copy, or the one on disk.
-  const now = status === 'deleted' ? undefined : range ? await git(['show', `${range.to}:${path}`], cwd).catch(() => undefined) : (await readConfinedFile(cwd, path))?.toString('utf8')
-  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(now !== undefined ? { lines: linesIn(now) } : {}), ...images }
+  const mode = /^new mode 100(\d+)$/m.exec(raw)?.[1]
+  // Of the file as it is now: the range's last commit's copy, or the one on disk.
+  const lines = status === 'deleted' ? undefined : range ? await git(['show', `${range.to}:${path}`], cwd).then(linesIn, () => undefined) : (await linesOnDisk(cwd, path))?.lines
+  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(mode !== undefined ? { executable: mode === '755' } : {}), ...(lines !== undefined ? { lines } : {}), ...images }
 }
 
 /**
@@ -165,13 +227,16 @@ export interface NumstatEntry {
   binary: boolean
 }
 
+/** What asks git for its counts of each file (`git diff`), for {@link parseNumstat}: a rename as a file gone and one new, and each name as it is. */
+export const NUMSTAT = ['--numstat', '--no-renames', '-z'] as const
+
 /**
- * Parse `git diff --numstat` output: `added<TAB>removed<TAB>path`, with `-` for both counts
+ * Parse `git diff --numstat -z` output: `added<TAB>removed<TAB>path`, with `-` for both counts
  * on a binary file. A path with a tab in it is joined back whole, not dropped.
  */
 export function parseNumstat(out: string): NumstatEntry[] {
   const entries: NumstatEntry[] = []
-  for (const line of out.split('\n')) {
+  for (const line of out.split('\0')) {
     const [added, removed, ...rest] = line.split('\t')
     const path = rest.join('\t')
     if (!path || added === undefined || removed === undefined) continue
@@ -198,8 +263,8 @@ export async function readFileChanges(
   const paths = Object.keys(statuses).filter(safeRepoPath)
   if (paths.length === 0) return []
 
-  const numstat = await git(['-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames', 'HEAD'], cwd)
-    .catch(() => git(['-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames'], cwd))
+  const numstat = await git(['diff', ...NUMSTAT, 'HEAD'], cwd)
+    .catch(() => git(['diff', ...NUMSTAT], cwd))
     .catch(() => '')
   const counted = new Map(parseNumstat(numstat).map(entry => [entry.path, entry]))
 
@@ -210,8 +275,8 @@ export async function readFileChanges(
       if (known) return { ...known, status }
       if (status !== 'untracked') return { path, status, added: 0, removed: 0, binary: false }
       // An untracked file is not in any diff, so its whole content is the addition.
-      const diff = await readFileDiff(cwd, path, status, {}, git).catch(() => null)
-      return { path, status, added: diff?.added ?? 0, removed: 0, binary: diff?.binary ?? false }
+      const size = await linesOnDisk(cwd, path)
+      return { path, status, added: size?.lines ?? 0, removed: 0, binary: size?.binary ?? false }
     }),
   )
   return changes.sort((a, b) => a.path.localeCompare(b.path))

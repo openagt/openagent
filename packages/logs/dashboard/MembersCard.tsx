@@ -1,35 +1,72 @@
-import { Facts, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, formatAge, formatDateTime, rpcClient, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
-import { RunMark, runWord } from '@openagt/sessions/parts'
+import { useRef } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, HEADING_PRESS_CLASS, MenuTick, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, formatAge, rpcClient, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
 import type { Member } from '../src/members.js'
 import { askAnywhere } from './sessions.js'
+import { TIMESPANS, useTimespan } from './timespan.js'
 
-// The Overview's Members card, on a computer shared by a team (Team mode) alone: the people in
-// Settings › Team, and nobody else (#3180). Each with the sessions they started in the last 30 days
-// in the project shown, or everywhere, what those cost, whether one works or waits on an answer
-// now, and when they started the last one. With Team mode off, no card.
+// The Overview's Members card, on a computer shared by a team (Team mode) alone: who uses how much
+// (#3380). The people in Settings › Team, and nobody else (#3180), but for whoever never signed in and
+// has no session to show (#3379), each with their share of what the sessions of all of them cost, in
+// the project shown, or everywhere: those they started in the timespan picked at the title's right. A bar
+// under the name is as long as the share: the longest is first and as wide as there is room, and none
+// has a track, which read as progress towards something. When a member started their last session is
+// under the pointer. With Team mode off, no card.
 
-/** How many days back the sessions count. */
-const DAYS = 30
+/** What the pointer over a member's row says: who they are on their git host, and when they last started a session. */
+function saidOf({ login, sessions, cost, lastAt }: Member): string {
+  return [`@${login}`, lastAt !== undefined && `last session started ${formatAge(lastAt)}`, sessions > 0 && cost === 0 && 'their coding agent has not said what the sessions cost'].filter(Boolean).join(' · ')
+}
 
-/** How many sessions of a member stand one way now, by their state's mark and word: "working", "needs answer", and counted "2 working", "2 need an answer". */
-function Going({ status, count }: { status: 'running' | 'waiting'; count: number }) {
+/** A share of the whole, 0 to 1, in words. */
+const percent = (share: number): string => (share < 0.005 ? '<1%' : `${Math.round(100 * share)}%`)
+
+/** The members, as the server part sorted them: whose cost the most first. */
+function Bars({ members }: { members: readonly Member[] }) {
+  const total = members.reduce((sum, { cost }) => sum + cost, 0)
+  const most = Math.max(...members.map(({ cost }) => cost))
   return (
-    <span className="flex items-center gap-1.5">
-      <RunMark status={status} className="size-3" />
-      {count === 1 ? runWord(status) : status === 'waiting' ? `${count} need an answer` : `${count} ${runWord(status)}`}
-    </span>
+    <Panel>
+      {members.map(member => (
+        <Tooltip key={member.login}>
+          {/* The panel's own columns: the shares take one width in every row, so the bars beside them have one scale. */}
+          <TooltipTrigger render={<li aria-label={member.name ?? member.login} className="relative grid grid-cols-subgrid items-center px-4 py-2 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline" />}>
+            <div className="flex min-w-0 items-center gap-3">
+              <PersonMark email={member.login} name={member.name} picture={member.avatar} you={member.you} />
+              <div className="min-w-0 flex-1">
+                <p className="flex min-w-0 items-center gap-1.5 text-sm">
+                  <span className="min-w-0 truncate font-medium">{member.name ?? member.login}</span>
+                  {member.you && <span className="shrink-0 text-xs text-faint-foreground">you</span>}
+                </p>
+                {member.cost > 0 && <div data-bar aria-hidden className="mt-1.5 h-2.5 min-w-0.5 rounded-[2px] bg-muted-foreground" style={{ width: `${(100 * member.cost) / most}%` }} />}
+              </div>
+            </div>
+            <div className="col-span-2 pl-4 text-right text-xs text-faint-foreground tabular-nums">
+              {member.cost > 0 && (
+                <p className="text-muted-foreground">
+                  <span className="text-sm font-semibold text-foreground">{percent(member.cost / total)}</span> usage
+                </p>
+              )}
+              <p>{member.sessions === 0 ? 'No sessions' : member.sessions === 1 ? '1 session' : `${member.sessions} sessions`}</p>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>{saidOf(member)}</TooltipContent>
+        </Tooltip>
+      ))}
+    </Panel>
   )
 }
 
 export function MembersCard({ projects }: UiCardProps) {
   const host = useModuleHost()
+  const [timespan, pick] = useTimespan()
   const everywhere = projects.length === useProjects().length
   const ids = projects.map(project => project.id)
   // Everywhere: the sessions with no project too.
   const asked = everywhere ? [NO_PROJECT, ...ids] : ids
-  const key = asked.join(',')
+  const key = `${timespan.id}:${asked.join(',')}`
   const { value: members, state } = usePolled<Member[] | null>(
-    () => askAnywhere(asked, place => rpcClient<typeof import('../src/server.js')>(host).members(place, { projects: asked, days: DAYS })),
+    () => askAnywhere(asked, place => rpcClient<typeof import('../src/server.js')>(host).members(place, { projects: asked, ...(timespan.days !== undefined ? { days: timespan.days } : {}) })),
     null,
     // A glance, not a feed.
     60_000,
@@ -37,48 +74,41 @@ export function MembersCard({ projects }: UiCardProps) {
     // Kept for the next visit: the page opens with the members as last read, faded until they are read again.
     { remember: `logs:team:${key}`, stored: true },
   )
-  // Nothing before the first read either: with Team mode off, no card shows and goes.
-  if (members === null) return null
+  // Nothing before the first read either: with Team mode off, no card shows and goes. Once there, it
+  // stays while another timespan is read.
+  const there = useRef(false)
+  if (members !== null || state !== 'unknown') there.current = members !== null
+  if (!there.current) return null
   return (
-    <PanelGroup bare title="Members" action={<PageLink href={host.settingsHref(TEAM_SETTINGS)} onOpen={() => host.openSettings(TEAM_SETTINGS)}>Team</PageLink>}>
-      <p className="-mt-2 mb-2 text-xs text-faint-foreground">{projects.length > 1 ? `Sessions of the last ${DAYS} days, all projects` : `Sessions of the last ${DAYS} days`}</p>
-      <Slot of={{ state, value: members }} shape={<PanelShape />}>
-        {() => (
-          <Panel>
-            {members.map(member => (
-              <li key={member.login} aria-label={member.name ?? member.login} className="relative flex min-w-0 items-center gap-3 px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
-                <PersonMark email={member.login} name={member.name} picture={member.avatar} you={member.you} />
-                <div className="min-w-0 flex-1">
-                  {/* The name, then how many of their sessions stand one way now at the line's end; where the card is too
-                      narrow for both, those go under the name's line, so the name is cut only where it alone is wider. */}
-                  <div className="flex flex-wrap items-center gap-x-3">
-                    <p className="flex min-w-0 items-center gap-1.5 text-sm">
-                      <span className="min-w-0 truncate font-medium" title={`@${member.login}`}>
-                        {member.name ?? member.login}
-                      </span>
-                      {member.you && <span className="shrink-0 text-xs text-faint-foreground">you</span>}
-                    </p>
-                    {(member.working > 0 || member.waiting > 0) && (
-                      <span className="ml-auto flex h-5 shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                        {member.working > 0 && <Going status="running" count={member.working} />}
-                        {member.waiting > 0 && <Going status="waiting" count={member.waiting} />}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 truncate text-xs text-faint-foreground tabular-nums">
-                    {member.sessions === 0 ? 'No sessions' : <Facts facts={[member.sessions === 1 ? '1 session' : `${member.sessions} sessions`, member.cost > 0 && `$${member.cost.toFixed(2)}`]} />}
-                  </p>
-                </div>
-                {member.lastAt !== undefined && member.working === 0 && member.waiting === 0 && (
-                  <Tooltip>
-                    <TooltipTrigger render={<span className="shrink-0 text-xs text-faint-foreground tabular-nums" />}>{formatAge(member.lastAt)}</TooltipTrigger>
-                    <TooltipContent>Last session started {formatDateTime(member.lastAt)}</TooltipContent>
-                  </Tooltip>
-                )}
-              </li>
-            ))}
-          </Panel>
-        )}
+    <PanelGroup
+      bare
+      title="Members"
+      action={
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger className={HEADING_PRESS_CLASS} aria-label={`Timespan: ${timespan.label}`}>
+              {timespan.label}
+              <ChevronDown className="size-3.5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-32">
+              <DropdownMenuRadioGroup value={timespan.id} onValueChange={(id: string) => pick(id)}>
+                {TIMESPANS.map(({ id, label }) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    <span className="flex-1">{label}</span>
+                    <MenuTick on={id === timespan.id} />
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <PageLink href={host.settingsHref(TEAM_SETTINGS)} onOpen={() => host.openSettings(TEAM_SETTINGS)}>
+            Team
+          </PageLink>
+        </>
+      }
+    >
+      <Slot of={{ state, value: members ?? [] }} shape={<PanelShape />} hold>
+        {read => <Bars members={read} />}
       </Slot>
     </PanelGroup>
   )

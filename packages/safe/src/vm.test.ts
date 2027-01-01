@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir, uptime } from 'node:os'
 import { join } from 'node:path'
 import { changeSafety, readSafety } from './safety.js'
+import { fetchLima } from './lima.js'
 import { fakeMachine } from './test-machine.js'
 import { deleteVm, removeLeftovers, resizeVm, setUpVm, startVm, stopVm, unpushedWork, vmState, type Step } from './vm.js'
 
@@ -112,4 +113,9 @@ test('one thing at a time: a second press while the first goes is refused, and a
   await writeFile(machine.places.setUp, JSON.stringify({ doing: 'start', pid: process.pid, since: Date.now() - (uptime() + 60) * 1000 }))
   assert.equal((await vmState(machine)).doing, undefined)
   await startVm(machine)
+})
+
+test('the VM set up with no connection says who did not answer, not "fetch failed"', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Promise.reject(new TypeError('fetch failed')))
+  await assert.rejects(fetchLima(fakeMachine(dir).machine.places, { url: 'https://github.com/lima-vm/lima/x.tar.gz', sha256: '' }), { message: 'GitHub did not answer, where Lima, which runs the VM, is downloaded from. Is this computer online? Try again.' })
 })

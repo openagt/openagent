@@ -133,6 +133,8 @@ test("an agent's push merges origin's latest default branch in first, so its pul
   try {
     const { path } = await createCheckout(repo, { agentId: 'm1' })
     await commitWork(path)
+    // Also for a person whose git merges only what is straight ahead.
+    await git(['config', 'merge.ff', 'only'], repo)
     // Main moves while the agent works, in another file.
     const moveMain = async (file: string, text: string) => {
       await writeFile(join(repo, file), text)
@@ -241,6 +243,39 @@ test('a timed-out push says so instead of reading like a rejected push (#997)', 
   assert.match(error, /push origin b/)
 })
 
+test("a push the host's rules declined says which rule, in the host's own words", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'd1' })
+    await commitWork(path)
+    const hook = join(repo, '..', 'origin.git', 'hooks', 'pre-receive')
+    await writeFile(hook, '#!/bin/sh\necho "error: GH001: Large files detected." >&2\necho >&2\necho "  ————————" >&2\necho "error: File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB" >&2\nexit 1\n', { mode: 0o755 })
+    const declined = await pushCheckout(path)
+    assert.equal(!declined.ok && declined.reason === 'push-failed' ? declined.detail : undefined, 'pre-receive hook declined: GH001: Large files detected. · File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("a push the repository's own pre-push hook stopped says so, with the last it printed", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'h1' })
+    await commitWork(path)
+    const hook = join(repo, '.git', 'hooks', 'pre-push')
+    await writeFile(hook, '#!/bin/sh\necho checking\necho "src/a.ts: 3 problems"\necho "Fix them, then push."\necho "husky - pre-push script failed (code 1)" >&2\nexit 1\n', { mode: 0o755 })
+    const stopped = await pushCheckout(path)
+    assert.equal(!stopped.ok && stopped.reason === 'push-failed' ? stopped.detail : undefined, "The repository's pre-push hook stopped it: src/a.ts: 3 problems · Fix them, then push. · husky - pre-push script failed (code 1)")
+    await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const silent = await pushCheckout(path)
+    assert.equal(!silent.ok && silent.reason === 'push-failed' ? silent.detail : undefined, "The repository's pre-push hook stopped it")
+    // An error of git's own is no hook's.
+    assert.equal(pushReason(new Error("Command failed: git push origin x\nerror: src refspec x does not match any\nerror: failed to push some refs to 'o'")), 'error: src refspec x does not match any')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true })
+  }
+})
+
 test("a refused push says why, from git's rejected line, not its last one; GitHub's workflow refusal in plain words, with what to do", async () => {
   // What git wrote when GitHub refused a branch that changes a workflow (2026-12-02).
   const workflow = [
@@ -258,8 +293,8 @@ test("a refused push says why, from git's rejected line, not its last one; GitHu
   assert.doesNotMatch(said, /failed to push some refs/)
   assert.match(said, /^GitHub refused it: the branch changes the workflow file \.github\/workflows\/ci\.yml/)
   assert.match(said, /gh auth refresh -s workflow/)
-  // Any other rejection: its reason, as git gives it.
-  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), 'fetch first')
+  // Someone else pushed to the branch: what to do is said.
+  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), "origin's branch has commits this one lacks: fetch and merge them, then push again (fetch first)")
   // A host that says why on its own lines.
   assert.equal(pushReason(new Error('remote: \nremote: error: GH006: Protected branch update failed for refs/heads/main.\nerror: failed to push some refs to \'x\'')), 'error: GH006: Protected branch update failed for refs/heads/main.')
   assert.equal(pushReason(new Error('fatal: could not read Username')), 'fatal: could not read Username')

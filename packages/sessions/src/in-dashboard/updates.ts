@@ -88,11 +88,14 @@ const npmLatest = async (pkg: string): Promise<string> => {
   return version
 }
 
-/** The last line a program printed, as what it said of a failure. */
-function lastLine(err: unknown): string {
-  const said = (err as { said?: unknown }).said
-  const line = typeof said === 'string' ? said.split('\n').map(l => l.trim()).filter(Boolean).pop() : undefined
-  return line ?? (err instanceof Error ? err.message : String(err))
+/** The last line of what a program printed. */
+const lastLine = (said: string): string | undefined => said.split('\n').map(l => l.trim()).filter(Boolean).pop()
+
+/** Why an update failed: the last line it printed, but for one stopped for taking too long, whose last line is only how far it got. */
+function whyFailed(err: unknown): string {
+  const { said, killed, code } = err as { said?: unknown; killed?: unknown; code?: unknown }
+  if (killed === true && code == null) return 'It took too long, and was stopped.'
+  return (typeof said === 'string' ? lastLine(said) : undefined) ?? (err instanceof Error ? err.message : String(err))
 }
 
 export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
@@ -135,17 +138,23 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
       if (!agent?.program) return { ok: false, error: 'unknown coding agent' }
       const { bin } = agent.program
       updating.add(id)
+      const shown = kept?.reading
+      let said: string
       try {
-        await run(bin, ['update'], UPDATE_TIMEOUT_MS)
+        said = await run(bin, ['update'], UPDATE_TIMEOUT_MS)
       } catch (err) {
-        return { ok: false, error: lastLine(err) }
+        return { ok: false, error: whyFailed(err) }
       } finally {
         updating.delete(id)
         kept = undefined
       }
       await agentModels(agent, { fresh: true }).catch(() => undefined)
       const version = await run(bin, ['--version'], 15_000).then(versionIn, () => undefined)
-      return version !== undefined ? { ok: true, version } : { ok: false, error: `${bin} --version said no version after the update` }
+      if (version === undefined) return { ok: false, error: `${bin} --version said no version after the update` }
+      // It can end well and update nothing: installed by a package manager, it only names the command to run instead.
+      const was = (await shown)?.find(one => one.agent === id)
+      if (was?.behind && was.installed === version) return { ok: false, error: lastLine(said) ?? 'It ended, and updated nothing.' }
+      return { ok: true, version }
     },
   }
 }

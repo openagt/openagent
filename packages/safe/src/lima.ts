@@ -35,7 +35,9 @@ export async function fetchLima(places: VmPlaces, release: { url: string; sha256
   const next = await mkdtemp(join(places.folder, 'lima-'))
   try {
     const archive = join(next, 'lima.tar.gz')
-    const answered = await fetch(release.url)
+    const answered = await fetch(release.url).catch(() => {
+      throw new Error('GitHub did not answer, where Lima, which runs the VM, is downloaded from. Is this computer online? Try again.')
+    })
     if (!answered.ok || !answered.body) throw new Error(`GitHub answered ${answered.status} for ${release.url}`)
     await pipeline(Readable.fromWeb(answered.body as Parameters<typeof Readable.fromWeb>[0]), createWriteStream(archive))
     const hash = createHash('sha256')

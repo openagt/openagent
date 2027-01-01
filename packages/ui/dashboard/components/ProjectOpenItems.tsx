@@ -29,7 +29,7 @@ export function ProjectOpenItems({ projectId }: { projectId: string }) {
           <PreferredEditorItems busy={busy} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      {error && <p className="px-2 py-1.5 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</p>}
     </>
   )
 }

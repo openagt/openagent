@@ -51,6 +51,8 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
   const onKey = (e: KeyboardEvent): void => {
     // Copy and paste are the browser's own events, below; select-all is not, so it is sent as
     // the command it stands for. Every other key with a hold on it belongs to the dashboard.
+    // On a Mac, Option is how many a character is typed: the @ of a German keyboard, the brackets of a French one.
+    const typed = e.key.length === 1 && e.altKey && !e.metaKey && !e.ctrlKey && /Mac|iPhone|iPad/.test(navigator.platform)
     if (e.metaKey || e.ctrlKey) {
       if (e.key === 'a' && !e.altKey) {
         send({ type: 'selectAll' })
@@ -58,7 +60,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
       }
       return
     }
-    if (e.altKey) return
+    if (e.altKey && !typed) return
     if (NAMED_KEYS.has(e.key)) send({ type: 'key', key: e.key })
     else if (e.key.length === 1) send({ type: 'text', text: e.key })
     else return
@@ -92,6 +94,8 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
+          // Esc leaves off editing the address: it never stops the agent.
+          data-own-escape
           disabled={!live}
           value={address}
           onChange={e => setAddress(e.target.value)}
@@ -108,6 +112,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
             tabIndex={0}
             role="img"
             aria-label="The agent's browser"
+            data-own-escape
             style={live ? { cursor } : undefined}
             className={live ? 'max-h-full max-w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'hidden'}
             onKeyDown={onKey}
@@ -454,6 +459,8 @@ function Hand({ canvas, send, children }: { canvas: RefObject<HTMLCanvasElement 
       finger.current = { id: e.pointerId, y: e.clientY, scrolled: false }
       return
     }
+    // The left button alone is passed on: the page would take any other as a click.
+    if (e.button > 0) return
     // The picture takes the keys from here on — the browser focuses it itself where it was
     // pressed, which a `focus()` of ours would turn into the ring a keyboard leaves — and keeps
     // the button's moves even off its edge.

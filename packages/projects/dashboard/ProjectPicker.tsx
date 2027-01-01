@@ -82,6 +82,16 @@ export function repoDetail(repo: { path: string; url?: string | undefined }): st
 
 const sameRow = (a: Row, b: Row): boolean => a.value === b.value
 
+/**
+ * How a row answers what is typed: 0 when its name, or its name after its owner's, starts with it, 1
+ * when its name has it, 2 when only its folder or its address does. A folder's path has the name of
+ * the person's home, and of the folder their projects are in: typed, it finds every row.
+ */
+const farOff = (row: Row, query: string): number => {
+  const at = row.label.toLowerCase().indexOf(query)
+  return at < 0 ? 2 : at === 0 || row.label[at - 1] === '/' ? 0 : 1
+}
+
 const matches = (row: Row, query: string): boolean => `${row.label}\n${row.search}`.toLowerCase().includes(query)
 
 /**
@@ -94,7 +104,7 @@ const matches = (row: Row, query: string): boolean => `${row.label}\n${row.searc
  */
 function pickerGroups(none: Row | null, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
   const query = typed.trim().toLowerCase()
-  const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)) : rows).slice(0, most)
+  const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)).sort((a, b) => farOff(a, query) - farOff(b, query)) : rows).slice(0, most)
   const address = typedRepository(typed)?.address
   const known = address !== undefined && [...projects, ...where.flatMap(group => group.items)].some(row => row.search.toLowerCase().includes(address))
   const add: Row[] = address !== undefined && !known ? [{ value: `address:${address}`, label: `Add ${address}`, detail: 'Cloned to this computer, as a project', pick: { kind: 'address', typed: typed.trim() }, search: '' }] : []
@@ -227,7 +237,6 @@ export async function reposHere(host: ModuleHost): Promise<{ repos: UiWhereRepo[
 /** What no project means where the list is: its words, and `agent` where the agent picks the project (Rom's words "Any projects", 11-28). */
 interface NoneRow {
   label: string
-  tip: string
   /** Its row in the list, where it says more than the button: its words and a line under them. */
   row?: { label: string; detail: string }
   agent?: boolean
@@ -530,7 +539,7 @@ export function AddProjectDialog({
   const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
   // The folder browser's field: kept here, so an add that failed returns to the folder it was on.
   const [browsed, setBrowsed] = useState(HOME_PATH)
-  const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
+  const none: NoneRow = { label: 'Add a project' }
   const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [view])
@@ -540,6 +549,7 @@ export function AddProjectDialog({
   const repoGroups = choices.groups.filter(group => view !== 'github' || group.value !== HERE)
   const groups: DialogGroup[] =
     view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
+  const hosted = choices.where.filter(one => `where:${one.key}` !== HERE)
   const back = () => {
     setTyped('')
     setView('start')
@@ -553,7 +563,7 @@ export function AddProjectDialog({
   const make = async (event: FormEvent) => {
     event.preventDefault()
     setMaking({ busy: true })
-    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
+    const made = await newProject(host, name).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : 'The project could not be made.' }))
     if (!made.ok) return setMaking({ busy: false, error: made.error })
     projectsChanged({ added: true })
     choices.madeProject(made.path)
@@ -589,9 +599,9 @@ export function AddProjectDialog({
                     Its name. OpenAgent makes an empty repository in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
                   </label>
                   <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
-                  {making.error && <p className="text-sm text-danger"><Linked text={making.error} /></p>}
+                  {making.error && <p role="alert" className="text-sm text-danger"><Linked text={making.error} /></p>}
                   <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={back}>
+                    <Button type="button" variant="secondary" onClick={back}>
                       Back
                     </Button>
                     <Button type="submit" disabled={making.busy || !name.trim()}>
@@ -620,7 +630,9 @@ export function AddProjectDialog({
                     <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                   </div>
                   <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
-                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
+                      {typed.trim() ? (choices.where.some(one => one.loading) ? '' : 'No repo by that name. Paste its address to add it.') : hosted.some(one => one.loading || one.unreached || one.hint) ? '' : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
+                    </Combobox.Empty>
                     <Combobox.List>
                       {(group: DialogGroup) => (
                         <Combobox.Group key={group.value} items={group.items}>
@@ -650,10 +662,8 @@ export function AddProjectDialog({
                         </Combobox.Group>
                       )}
                     </Combobox.List>
-                    {view === 'github' &&
-                      choices.where
-                        .filter(one => `where:${one.key}` !== HERE)
-                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
+                    {(view === 'github' || typed.trim()) &&
+                      (view === 'github' ? hosted : choices.where).map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
                   {effects && view === 'start' && !typed.trim() && (
                     <div className="min-h-0 overflow-y-auto overscroll-contain border-t border-hairline px-4 py-3">
@@ -774,21 +784,8 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
  * project: it has none.
  */
 export function ProjectControl({ in: box, projectId, pickProject }: UiComposerControlProps) {
-  const projects = useProjects()
-  const label = useProjectLabel()
   if (box !== 'launcher' || !pickProject) return null
-  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
-  const none: NoneRow = { label: 'Any projects', tip: 'Any of your projects: the agent picks the one your task needs, and asks you when it can’t tell', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
+  // The first pick, "Any projects" (Rom, 11-28): the agent picks the projects the task needs, from the person's, or none, and asks when it cannot tell which (Rom, 11-22; the words are Rom's pick, #3400).
+  const none: NoneRow = { label: 'Any projects', row: { label: 'Any projects', detail: 'Based on your prompt, the agent picks one project, several, or none. If unsure which, it asks you.' }, agent: true }
   return <ProjectList none={none} picked={projectId ?? null} onPick={id => pickProject(id ?? undefined)} />
-}
-
-/**
- * What the agent's pick says under its name (his pick C, 11-25): the projects it picks from, by
- * name, the first few and how many more, and that it asks when it cannot tell.
- */
-export function agentPicksDetail(names: readonly string[]): string {
-  if (names.length === 0) return 'From the projects you add, by your task. It asks you when it can’t tell.'
-  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : [...names]
-  const said = shown.length === 1 ? shown[0]! : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)!}`
-  return `From ${said}, by your task. It asks you when it can’t tell.`
 }

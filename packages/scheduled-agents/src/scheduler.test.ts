@@ -1,14 +1,15 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { writeRun } from '@openagt/sessions'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
-import { agentAccounts, agentReady, checkPath, runHome, runScheduler } from './scheduler.js'
-import { readState, switcherOf, updateState, withSwitchedOn } from './state.js'
+import { agentAccounts, agentReady, checkPath, hasDied, runHome, runScheduler } from './scheduler.js'
+import { DEFAULT_STATE, readState, switcherOf, updateState, withSwitchedOn, type KeptState, type State } from './state.js'
 import { removeRepo, testRepo, writeSkill } from './testing.js'
 
 test('a stop ends the scheduler after the tick in flight: ticks that outlasted the interval do not wait in a line it has to run first', async () => {
@@ -24,6 +25,51 @@ test('a stop ends the scheduler after the tick in flight: ticks that outlasted t
     await running
     assert.equal(ticks.filter(at => at > stoppedAt).length <= 1, true, `only the tick in flight ends after the stop, not ${ticks.filter(at => at > stoppedAt).length}`)
     assert.equal((await readState(repo, undefined)).pid, undefined)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a command whose session was deleted waits for its next time all the same: its last start is kept apart from the session's record", async () => {
+  const repo = await testRepo()
+  const settings = memorySettings()
+  try {
+    // One that were asked would find no work: no agent starts here.
+    await writeSkill(repo, 'nightly', "schedule:\n  every: 1d\n  when: echo '[]'\n")
+    await updateState(repo, settings, (s): KeptState => ({ ...withSwitchedOn(s, 'nightly', new Date(), switcherOf()), starts: { nightly: new Date(Date.now() - 3_600_000).toISOString() } }))
+    let ticked = false
+    const running = runScheduler(repo, { plugins: fakePlugins(), settings }, { log: line => void (ticked ||= line.startsWith('[scheduler] tick')) })
+    while (!ticked) await new Promise(resolve => setTimeout(resolve, 5))
+    process.emit('SIGINT', 'SIGINT')
+    await running
+    assert.deepEqual((await readState(repo, settings)).lastTick?.decisions.find(d => d.command === 'nightly'), { command: 'nightly', outcome: 'not due (last start 1h ago, every 1d)' })
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a scheduler whose project is moved or deleted ends, and does not make its folder again', async () => {
+  const repo = await testRepo()
+  try {
+    let ticks = 0
+    const running = runScheduler(repo, { plugins: fakePlugins() }, { everyMs: 500, log: line => void (line.startsWith('[scheduler] tick') && ticks++) })
+    while (ticks < 1) await new Promise(resolve => setTimeout(resolve, 5))
+    // Between two ticks: one under way writes its state a last time.
+    await removeRepo(repo)
+    await running
+    assert.equal(existsSync(repo), false)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a scheduler has died when it is on and its process is gone, not when it was stopped, never started or runs", async () => {
+  const repo = await testRepo()
+  const died = async (state: Partial<State>): Promise<boolean> => (await updateState(repo, undefined, () => ({ ...DEFAULT_STATE, ...state })), hasDied(repo, undefined))
+  try {
+    // No process has this one: it is past the most a pid can be.
+    const gone = 2 ** 22 + 1
+    assert.deepEqual([await died({ on: true, pid: gone }), await died({ on: true, pid: process.pid }), await died({ on: true }), await died({ on: false, pid: gone })], [true, false, false, false])
   } finally {
     await removeRepo(repo)
   }

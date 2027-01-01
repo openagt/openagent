@@ -21,6 +21,8 @@ export type CreateOutcome =
   | { ok: true; repository: string; url: string }
   | { ok: false; reason: 'has-remote' }
   | { ok: false; reason: 'not-logged-in' | 'create-failed'; detail: string }
+  /** The repository is there and the project's `origin`, but the project could not be pushed to it. */
+  | { ok: false; reason: 'not-pushed'; repository: string; detail: string }
 
 /** Whether the repository at `cwd` has an `origin` remote. */
 async function hasOrigin(cwd: string, git: GitRunner): Promise<boolean> {
@@ -38,7 +40,8 @@ export async function offerRepository(cwd: string, deps: { gh: GhRunner; git?: G
     return { ok: false, reason: 'not-logged-in', detail: errorMessage(err) }
   }
   if (!login) return { ok: false, reason: 'not-logged-in', detail: 'gh named no account' }
-  return { ok: true, repository: `${login}/${basename(cwd)}` }
+  // As GitHub writes a name: a folder called "my shop" is `my-shop` there.
+  return { ok: true, repository: `${login}/${basename(cwd).replace(/[^\w.-]+/g, '-')}` }
 }
 
 /** Create the private repository, set it as `origin`, and push the branch the project's folder is on. */
@@ -48,6 +51,8 @@ export async function createRepository(cwd: string, deps: { gh: GhRunner; git?: 
   try {
     await deps.gh(['repo', 'create', offer.repository, '--private', '--source', '.', '--remote', 'origin', '--push'], cwd)
   } catch (err) {
+    // gh creates it, sets it as `origin`, then pushes: with an `origin` there, only the push failed.
+    if (await hasOrigin(cwd, deps.git ?? nodeGitRunner())) return { ok: false, reason: 'not-pushed', repository: offer.repository, detail: errorMessage(err) }
     return { ok: false, reason: 'create-failed', detail: errorMessage(err) }
   }
   return { ok: true, repository: offer.repository, url: `https://github.com/${offer.repository}` }

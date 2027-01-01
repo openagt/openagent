@@ -72,6 +72,19 @@ test("put writes a design into the project's data, not the repository: design.js
   }
 })
 
+test('put with nothing on its input is refused, and the board there is stays: the file it was to read was not there', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
+    const put = await run(root, ['put', `${FOLDER}/a.html`], '')
+    assert.deepEqual([put.code, put.json.reason], [1, 'no-text'])
+    assert.equal(await readFile(join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER, 'a.html'), 'utf8'), '<h1>A</h1>')
+  } finally {
+    await cleanup()
+  }
+})
+
 test("a session's puts are noted, each with its file and when, wherever its command line had them: its chat draws the design's card by them; a put refused, or by no session, is not", async () => {
   const { root, cleanup } = await repo()
   try {
@@ -234,6 +247,24 @@ test('look draws the boards as they were put, each at its size and in its state,
     assert.match(drawn[1]!.html, /state: "tabs"/)
     assert.deepEqual(drawn[1]!.size, { w: 1280, h: 900 })
     assert.equal((await run(root, ['look', FOLDER, 'z'], '', env, { look })).json.reason, 'no-board')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a design with no board left, its page deleted by a person, is still read, so the agent can put it again', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    const data = await dataDir(await dataScopeAt(root))
+    await writeFile(join(data, 'designs', FOLDER, 'design.json'), JSON.stringify({ ...DESIGN, boards: [] }))
+    await noteByHand(data, FOLDER, 'design.json')
+    const got = await run(root, ['get', FOLDER], '', { TMPDIR: root })
+    assert.equal(got.code, 0, got.stderr)
+    assert.deepEqual(got.json.boards, [])
+    const named = await run(root, ['get', FOLDER, 'a'], '', { TMPDIR: root })
+    assert.equal(named.stderr, `a is none of the boards of ${FOLDER}: it has none yet`)
+    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))).code, 0)
   } finally {
     await cleanup()
   }

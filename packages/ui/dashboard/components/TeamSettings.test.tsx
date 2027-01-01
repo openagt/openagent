@@ -190,8 +190,8 @@ describe('Settings › Team', () => {
     inTeam(team, <TeamSettings />)
     const rows = screen.getAllByRole('listitem').map(row => row.textContent)
     expect(rows[0]).toContain('Dani@nitedani · owner')
-    expect(rows[1]).toMatch(/Suleiman Shahbari@suleimansh · signed in/)
-    expect(rows[2]).toContain('brillout@brillout · not signed in yet')
+    expect(rows[1]).toMatch(/Suleiman Shahbari@suleimansh · member · signed in/)
+    expect(rows[2]).toContain('brillout@brillout · member · invited, never signed in')
     expect((screen.getByRole('switch') as HTMLButtonElement).getAttribute('aria-disabled')).not.toBe('true')
     fireEvent.change(screen.getByRole('textbox', { name: 'GitHub username' }), { target: { value: 'jo-dev' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add teammate' }))
@@ -203,7 +203,10 @@ describe('Settings › Team', () => {
     answers['/members/remove'] = [{ ok: true }]
     const team: TeamState = { on: true, name: 'experiment', owners: [DANI, SULEIMAN, { login: 'ana', id: 4 }], person: SULEIMAN, owner: true, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', owner: true, person: SULEIMAN }, { login: 'ana', added: '2026-11-27T10:00:00Z', owner: true }, { login: 'brillout', added: '2026-11-27T10:00:00Z' }] }
     inTeam(team, <TeamSettings />)
-    expect(screen.getAllByRole('listitem').map(row => row.textContent)[2]).toContain('ana@ana · owner · not signed in yet')
+    const rows = screen.getAllByRole('listitem').map(row => row.textContent)
+    // The first owner of before, once Team mode was turned off and on again: signed in once, no time of it kept.
+    expect(rows[1]).toMatch(/Suleiman Shahbari@suleimansh · owner · not signed in$/)
+    expect(rows[2]).toContain('ana@ana · owner · invited, never signed in')
     expect(screen.getByRole('switch').getAttribute('aria-disabled') === 'true' || (screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('Only @nitedani turns this off.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'More for @nitedani' })).toBeNull()

@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, cn, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, quotaLeft, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
-import { ActivityPart as Part, ChatParts, EnvironmentRow, repoPath, type UiChatPartProps, RowsOfRun } from '@openagt/sessions/parts'
+import { ActivityPart as Part, ChatParts, EnvironmentRow, repoPath, type UiChatPartProps } from '@openagt/sessions/parts'
 import { Sheet, SheetContent, SheetTitle, useNow } from '@openagt/ui/module/sessions'
 import { setActivityShown, useActivityAsked, useActivityShown } from '../lib/panes.js'
 import { Bot, Folder, GitBranch, Laptop, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { lasted } from './BackgroundTasksPane.js'
+import { ChangesRows } from './ChangesRows.js'
 import { StopTask } from './StopTask.js'
 import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
 import { ContextSize, pickWords, type ContextChoice } from './ContextCaps.js'
@@ -159,11 +160,10 @@ export function ActivityPanel({
       )}
       <ChatParts at="activity" run={run} />
       <Part name="Changes">
-        <RowsOfRun run={run}>
-          <ChatParts at="work" run={run} />
-        </RowsOfRun>
-        {/* No row says anything: the session has no work to hand off. */}
-        <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row]))>&]:block">No changes yet.</p>
+        <ChangesRows run={run} />
+        {/* No row says anything, and none is still to be read: the session has no work to hand off. */}
+        <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row],[data-work-unread]))>&]:block">No changes yet.</p>
+        <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Reading what it changed…</p>
       </Part>
     </div>
   )

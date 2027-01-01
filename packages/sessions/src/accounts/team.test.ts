@@ -6,9 +6,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/team'
-import { accountsFor, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, accountsPath, addAccount, markLimited, notePlace, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
+import { signIn } from './login.js'
 import { testLogins } from './test-logins.js'
 import { listing } from './reads.js'
 import { loginWiring } from './wiring.js'
@@ -113,7 +114,16 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     )
   }))
 
-test("the account each teammate's sessions start on is theirs alone: listed first for them, the shared list as it was, and none that is another's own", () =>
+test("signing in to a teammate's account, not shared, says whose it is: the person's own list does not show it (#3445)", () =>
+  inDir(async env => {
+    seed(accountsPath('claude', env))
+    const claude = testLogins('claude', { signIn: accounts => Promise.resolve({ ok: false, listed: accounts.find(account => account.name === 'Dani 2')! }) })
+    const as = (caller: TeamCaller) => signIn(claude, 'Work', loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }))
+    assert.equal(await as(SULEIMAN), "The Claude account you signed in to is already on this computer, among @nitedani's accounts.")
+    assert.match((await as(DANI)) ?? '', /is already on the list, as Dani 2\./)
+  }))
+
+test("the account each teammate's sessions start on is theirs alone: said on their list, where it is one of it, and in its place there, as a session can be started on none picked (#3418)", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -122,7 +132,9 @@ test("the account each teammate's sessions start on is theirs alone: listed firs
     const logins = testLogins('claude')
     for (const [caller, picked, first] of [[DANI, 'Dani 2', 'Dani 2'], [SULEIMAN, 'This computer', 'This computer'], [SULEIMAN, 'Dani 2', 'Suleiman']] as const) {
       const wiring = { ...loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }), logins: async () => [logins] }
-      assert.equal(((await listing(wiring, { claude: picked }))['claude'] as { name: string }[])[0]?.name, first)
+      const said = (await listing(wiring, { claude: picked }))['claude'] as { name: string; picked?: true }[]
+      assert.deepEqual(said.filter(a => a.picked).map(a => a.name), first === picked ? [picked] : [])
+      assert.deepEqual(said.map(a => a.name), accountsFor(readAccounts(path), caller).map(a => a.name))
       assert.equal(accountRotation(logins, { path, caller, prefer: picked }).first(env)?.name, first)
     }
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
@@ -192,7 +204,10 @@ test("a teammate's run takes a shared account only once each of its person's own
     assert.equal(first(), 'Suleiman 2')
     markLimited('Suleiman 2', NOW + HOUR, NOW, path)
     assert.equal(first(), 'This computer')
+    // One of a teammate's that resets first is still a teammate's.
+    notePlace('Dani 2', [{ window: 'seven_day', percentUsed: 1, resetsAt: NOW + HOUR }], 'ultra', path)
+    assert.deepEqual(accountsFor(readAccounts(path), SULEIMAN, NOW).map(a => a.name), ['Suleiman', 'Suleiman 2', 'Dani 2', 'This computer'])
     // The owner's run is the same: their own first, then what Suleiman shares.
     shareAccount('Suleiman', true, SULEIMAN, path)
-    assert.deepEqual(accountsFor(readAccounts(path), DANI).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
+    assert.deepEqual(accountsFor(readAccounts(path), DANI, NOW).map(a => a.name), ['Dani 2', 'This computer', 'Suleiman'])
   }))

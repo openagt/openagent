@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { OpenAgentDown, fakeHost } from '@openagt/ui/module/testing'
 import { AutomationsPage } from './AutomationsPage.js'
@@ -825,6 +825,22 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog', { name: 'Editing /work-queue' })).toBeNull()
     expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--publish=merge']])
+  })
+
+  test('a save sends what was changed in the panel alone: what another tab set for the row meanwhile stays', async () => {
+    let status: unknown = STATUS
+    const { host, runCommand, call } = hostAnswering((_, args) => ({ ok: true, output: args[0] === 'status' ? status : { ok: true } }))
+    show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const editor = await edit('/post-merge-cleanup')
+    status = { ...STATUS, agents: { 'post-merge-cleanup': 3 } }
+    const reads = call.mock.calls.length
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(call.mock.calls.length).toBeGreaterThan(reads))
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    choose(publish(editor), MERGE)
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--publish=merge']]))
   })
 
   test('a skill that does not say what it does is said so', async () => {

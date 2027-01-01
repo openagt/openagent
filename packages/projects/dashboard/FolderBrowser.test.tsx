@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { browseTree, HOME_REFUSED } from './folder-tree.testing.js'
 
 const browseFolder = vi.hoisted(() => vi.fn())
@@ -11,7 +12,7 @@ vi.mock('./calls.js', () => ({
   addFolderToSearch: (_host: unknown, folder: string) => addFolderToSearch(folder),
 }))
 
-const { FolderBrowser, SearchFolderDialog, splitTyped } = await import('./FolderBrowser.js')
+const { completed, FolderBrowser, SearchFolderDialog, splitTyped } = await import('./FolderBrowser.js')
 
 afterEach(() => {
   cleanup()
@@ -42,6 +43,47 @@ describe('FolderBrowser (#2818)', () => {
     expect(splitTyped('~')).toEqual({ folder: '~', name: '' })
     expect(splitTyped('/')).toEqual({ folder: '/', name: '' })
     expect(splitTyped('C:\\Users\\me\\co')).toEqual({ folder: 'C:\\Users\\me\\', name: 'co' })
+  })
+
+  test('Tab makes of the start of a name the whole one, or as much as the names that start so have in common', () => {
+    expect(completed('co', ['Code', 'notes'])).toEqual({ name: 'Code', whole: true })
+    expect(completed('v', ['vike-react', 'Vike-vue', 'oss'])).toEqual({ name: 'vike-', whole: false })
+    expect(completed('vike-', ['vike-react', 'vike-vue'])).toBeUndefined()
+    // One name is the start of another: there is nothing to add to it.
+    expect(completed('vike', ['vike', 'vike-vue'])).toBeUndefined()
+    expect(completed('x', ['Code'])).toBeUndefined()
+    expect(completed('', ['Code'])).toBeUndefined()
+    // An emoji is taken whole or not at all.
+    expect(completed('a', ['a🎉x', 'a🎈y'])).toBeUndefined()
+  })
+
+  test('Tab completes the folder being typed and lists what is in it; with nothing to complete it goes on to the press', async () => {
+    shown()
+    await screen.findByRole('option', { name: 'oss' })
+    fireEvent.change(field(), { target: { value: '~/o' } })
+    expect(fireEvent.keyDown(field(), { key: 'Tab' }), 'the focus stays in the field').toBe(false)
+    expect(field().value).toBe('~/oss/')
+    await screen.findByRole('option', { name: /vike/ })
+    expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(true)
+    fireEvent.change(field(), { target: { value: '~/oss/v' } })
+    expect(fireEvent.keyDown(field(), { key: 'Tab', shiftKey: true }), 'Shift+Tab goes back, as anywhere').toBe(true)
+    expect(field().value).toBe('~/oss/v')
+    expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(false)
+    expect(field().value).toBe('~/oss/vike/')
+  })
+
+  test('opened while OpenAgent cannot be reached, it reads the folder again until it can', async () => {
+    shown()
+    cleanup()
+    browseFolder.mockRejectedValueOnce(new Unreachable())
+    renderWithHost(<Browser onChoose={() => {}} />, fakeHost('@openagt/projects'))
+    expect(await screen.findByRole('option', { name: 'oss' }, { timeout: 5_000 })).toBeTruthy()
+  })
+
+  test('Shift with Home or End selects the path, as in any field', async () => {
+    shown()
+    await screen.findByRole('option', { name: 'oss' })
+    for (const key of ['Home', 'End']) expect(fireEvent.keyDown(field(), { key, shiftKey: true })).toBe(true)
   })
 
   test('it opens at the home folder: the folder above first, then its folders, the hidden ones left out, a repo said so', async () => {

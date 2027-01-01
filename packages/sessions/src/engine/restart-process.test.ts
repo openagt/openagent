@@ -12,7 +12,7 @@ import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, takeInbox, isPidAlive } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { inboxPath } from './live-card.js'
-import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
+import { lockHolder, runLinePath, runsAlive, waitingPath } from './run-lock.js'
 import { pauseRuns, resumePaused } from './restart.js'
 import { spawnRun } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
@@ -26,10 +26,11 @@ import { removeRepo, testRepo } from './test-repo.js'
 /**
  * The stand-in agent's CLI: told `[slow]`, it says it works and waits to be interrupted; told
  * `[background]`, it idles on a command in the background, as Claude Code does: asked to stop that
- * command's task, it ends it, and its stdin closed, it exits. Else it answers at once.
+ * command's task, it ends it, and its stdin closed, it exits; told `[fail]`, it says it works, then
+ * exits with an error once the file `fail` is there. Else it answers at once.
  */
 const STAND_IN_CLI = `
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 const dir = process.env.STAND_IN_DIR
@@ -45,11 +46,14 @@ createInterface({ input: process.stdin }).on('line', raw => {
       background = spawn('sleep', ['300'], { stdio: 'ignore' })
       writeFileSync(dir + '/background.pid', String(background.pid))
       say({ type: 'idle', command: 'sleep 300' })
+    } else if (line.text.includes('[fail]')) {
+      say({ type: 'session' })
+      setInterval(() => existsSync(dir + '/fail') && process.exit(1), 20)
     } else if (line.text.includes('[slow]')) {
       working = true
       say({ type: 'text', text: 'working on it' })
     } else {
-      say({ type: 'text', text: 'done: ' + line.text })
+      say({ type: 'text', text: 'done: ' + line.text.slice(0, 1000) })
       say({ type: 'result' })
       process.exit(0)
     }
@@ -70,17 +74,20 @@ function distribution(): string {
 import { sessionsWith } from ${built('engine/module.js')}
 import { attachLog, finishTurn, makeEmit, runCliSession } from ${at('@openagt/agent-driver')}
 import { spawn } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
 
 const cli = process.env.STAND_IN_DIR + '/agent.mjs'
 
 // As Claude Code's parser does: a stop of an agent idle on a command in the background stops that
 // command and ends the turn there, stdin closed; the command is what the turn cut off.
 class Parser {
-  constructor(prompt) { this.prompt = prompt; this.text = ''; this.stoppedTurn = false; this.idleOn = undefined }
+  // Told \`[fail]\`, it has the inbox read while it works, and takes no message of it mid-turn: held for the turn's end.
+  constructor(prompt) { this.prompt = prompt; this.text = ''; this.stoppedTurn = false; this.idleOn = undefined; if (prompt.includes('[fail]')) this.steer = () => false }
   converse(io) { this.io = io; io.write(JSON.stringify({ type: 'prompt', text: this.prompt })) }
   push(raw) {
     const line = JSON.parse(raw)
     if (line.type === 'text') { this.text = line.text; return [{ type: 'text', text: line.text }] }
+    if (line.type === 'session') return [{ type: 'session', sessionId: 'stand-in-1' }]
     if (line.type === 'stopped') this.stoppedTurn = true
     if (line.type === 'idle') this.idleOn = line.command
     return []
@@ -108,6 +115,7 @@ class Session {
     this.cwd = opts.cwd
   }
   async prompt(text, opts = {}) {
+    appendFileSync(process.env.STAND_IN_DIR + '/resumed.jsonl', JSON.stringify(opts.resume === true) + '\\n')
     const emit = makeEmit(this.opts.onEvent, 'stand-in')
     const turn = await runCliSession({
       bin: process.execPath, args: [cli], cwd: this.cwd, env: process.env, prompt: text, spawn, emit,
@@ -192,6 +200,40 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     assert.deepEqual(await prompts(), ['[slow] work on the parser', restartedPrompt([]), 'Also update the docs.'], 'each said once, in order')
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
     assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
+  } finally {
+    await done()
+  }
+})
+
+test('a turn that fails loses no message sent while it ran: they go next, in the conversation it began', { timeout: 60_000 }, async () => {
+  const { repo, dir, prompts, done } = await setUp()
+  try {
+    const id = '2026-12-03T21-05-00-000Z'
+    await spawnRun(repo, { id, prompt: '[fail] work on the parser', driver: 'stand-in', mark: true })
+    await until('the agent to work', async () => (await prompts()).length === 1)
+    const inbox = inboxPath(worktreePath(repo, id))
+    await appendInbox(inbox, { kind: 'message', text: 'Also update the docs.', id: 'm1' })
+    await appendInbox(inbox, { kind: 'message', text: 'Then the changelog.', id: 'm2', later: true })
+    // Taken by the turn: held for its end.
+    await until('the turn to take them', async () => !existsSync(inbox))
+    await writeFile(join(dir, 'fail'), '')
+    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    assert.deepEqual(await prompts(), ['[fail] work on the parser', 'Also update the docs.', 'Then the changelog.'])
+    assert.equal(await readFile(join(dir, 'resumed.jsonl'), 'utf8'), 'false\ntrue\ntrue\n')
+  } finally {
+    await done()
+  }
+})
+
+test('a prompt longer than a command line may be, a log pasted into it, reaches the agent whole, and its file is gone', { timeout: 60_000 }, async () => {
+  const { repo, prompts, done } = await setUp()
+  try {
+    const id = '2026-12-03T20-30-00-000Z'
+    const prompt = `Why does this fail?\n${'a line of the log, with a ’ in it\n'.repeat(12_000)}`.trim()
+    await spawnRun(repo, { id, prompt, driver: 'stand-in', mark: true })
+    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    assert.deepEqual((await prompts()).map(said => said === prompt), [true])
+    assert.ok(!existsSync(runLinePath(repo, id)))
   } finally {
     await done()
   }

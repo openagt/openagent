@@ -40,6 +40,11 @@ test('buildActivity carries the terminal status so a stop reads differently from
   assert.deepEqual({ kind: items[0]!.kind, status: items[0]!.status }, { kind: 'finished', status: 'stopped' })
 })
 
+test('a run paused while OpenAgent restarts has not ended: it is told neither as finished, nor as started again once it goes on', async () => {
+  const { items } = await buildActivity([project('a', '/a')], { readAgents: async () => [agent({ status: 'paused' })] })
+  assert.deepEqual({ kind: items[0]!.kind, status: items[0]!.status }, { kind: 'started', status: undefined })
+})
+
 test('buildActivity emits one item per run across a project history', async () => {
   const readAgents = async (): Promise<AgentMeta[]> => [
     agent({ id: 'live', status: 'running', updatedAt: '2026-07-16T05:00:00Z' }),

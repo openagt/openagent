@@ -101,9 +101,9 @@ describe('the Overview', () => {
     show()
     await screen.findByText('Waiting on human')
     expect(drawn().map(card => card.id)).toEqual(ALL)
-    // Two columns once the page has the room: what needs the person two thirds wide, what is at work
+    // Each responsive, its row's cards filling it. Two columns once the page has the room: what needs the person two thirds wide, what is at work
     // and the usage a half each, side by side; in a middling column each is a half, in a narrow one the
-    // whole row; a half is a half from a middling column on; a row's cards fill it.
+    // whole row; a half is a half from a middling column on.
     expect(drawn()[1]!.spans).toContain('@max-2xl:basis-full')
     expect(drawn()[1]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
     expect(drawn()[1]!.spans).toContain('@4xl:basis-[calc(66.667%_-_0.667rem)]')
@@ -132,6 +132,18 @@ describe('the Overview', () => {
     show()
     await screen.findByText('the box')
     expect(screen.queryByText('onboarding')).toBeNull()
+  })
+
+  test('a card at a width picked for it takes none of what its row has left, a responsive one does', async () => {
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', width: '1/3' }, { id: '@x/usage', width: '1/2' }, { id: '@x/tickets/hot' }] } }
+    show()
+    await screen.findByText('Waiting on human')
+    const [notes, usage, hot] = drawn()
+    expect(notes!.spans).toContain('@4xl:basis-[calc(33.333%_-_1.333rem)]')
+    // Its own width, picked: exact as any other.
+    expect(usage!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
+    for (const { spans } of [notes!, usage!]) expect(spans).not.toMatch(/(^| )grow/)
+    expect(hot!.spans).toContain('grow-[6]')
   })
 
   test('a layout orders, sizes and hides the cards; one it does not name comes after, at its own width; a width narrower than a card fits is not kept', async () => {
@@ -167,7 +179,7 @@ describe('the Overview', () => {
     expect(press('Customize').textContent).toBe('')
   })
 
-  test("a card's Customize and what its heading has at its right wait for the pointer on the card, their room kept; the prompt box, with no heading, has its Customize above it", async () => {
+  test("a card's Customize and what its heading has at its right wait for the pointer on the card; the prompt box, with no heading, has its Customize above it", async () => {
     show()
     await screen.findByText('Waiting on human')
     const hot = pressOf('@x/tickets/hot', 'Customize')
@@ -188,6 +200,23 @@ describe('the Overview', () => {
     expect(hot.textContent).toBe('Done')
     expect(hiddenAtRest(hot.parentElement!)).not.toContain(hot)
     expect(card.className.split(' ')).toContain('[&_section>div:first-child:has(>h2)]:pr-17')
+  })
+
+  test('a card taken off gives the keyboard to the bin of the card that took its place, the last one to that of the one before', async () => {
+    const view = show('p1')
+    prefs.updatePreferences.mockImplementation(async change => {
+      prefs.value = { ...prefs.value, ...change }
+      view.rerender(overview('p1'))
+      return { ok: true }
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
+    const cards = () => screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))
+    for (const at of [1, -1]) {
+      const before = cards()
+      fireEvent.click(screen.getByRole('button', { name: `Take ${before.at(at)} off the Overview` }))
+      expect(cards()).toHaveLength(before.length - 1)
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(`Take ${at === 1 ? before[2] : before.at(-2)} off the Overview`)
+    }
   })
 
   test('Done on any card ends arranging', async () => {
@@ -348,7 +377,7 @@ describe('the Overview', () => {
     const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box: arrow keys' }), { key: 'ArrowDown' })
     expect(saved().map(place => place.id).slice(0, 2)).toEqual(['waiting-on-human', 'start'])
-    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the page' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the Overview' }))
     expect(saved()[0]).toEqual({ id: 'start', hidden: true })
     cleanup()
     // Off the page it is not drawn; + puts it back first, where it stood.
@@ -373,7 +402,7 @@ describe('the Overview', () => {
     expect(place()).toEqual(['start', 'notices', '@x/working'])
   })
 
-  test('Customize arranges the page on its cards: a width, ✕ to take one off, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
+  test('Customize arranges the page on its cards: a width, a bin to take one off, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/usage' }, { id: '@x/notes/recent', hidden: true }] } }
     show('p1')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
@@ -381,12 +410,21 @@ describe('the Overview', () => {
     expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Waiting on human', 'At work', 'Hot tickets'])
     // A width: only the ones it fits are offered, and they show without the pointer on the card (#2986).
     const widths = within(screen.getByRole('group', { name: 'Width of Hot tickets' }))
-    expect(widths.getAllByRole('button').map(button => button.textContent)).toEqual(['⅓', '½', '⅔', '¾', 'Full'])
+    expect(widths.getAllByRole('button').map(button => button.textContent)).toEqual(['⅓', '½', '⅔', '¾', 'Full', ''])
+    // Until one is picked, the card is responsive.
+    const picked = () => widths.getAllByRole('button', { pressed: true })
+    expect(picked()).toEqual([widths.getByRole('button', { name: 'Responsive' })])
     expect(hiddenAtRest(screen.getByRole('toolbar', { name: 'Hot tickets' }))).not.toContain(screen.getByRole('group', { name: 'Width of Hot tickets' }))
     fireEvent.click(widths.getByRole('button', { name: 'Full' }))
     expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot', width: '1' })
-    // ✕ takes a card off the page.
-    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the page' }))
+    // Its own width is a pick too: the card then keeps it.
+    fireEvent.click(widths.getByRole('button', { name: '½' }))
+    expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot', width: '1/2' })
+    // Responsive is how it is on its own: nothing to keep.
+    fireEvent.click(widths.getByRole('button', { name: 'Responsive' }))
+    expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot' })
+    // The bin takes a card off the page.
+    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the Overview' }))
     expect(written()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // Add cards brings one back, where it stood.
     const presses = await offered()
@@ -556,7 +594,7 @@ describe('the Overview', () => {
       show()
       fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
       fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-      fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the page' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the Overview' }))
       expect(slide).not.toHaveBeenCalled()
       standCards()
       const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }

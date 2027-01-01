@@ -34,11 +34,13 @@ export function isProfileId(id: unknown): id is string {
   return typeof id === 'string' && PROFILE_ID.test(id)
 }
 
-/** The id a profile's name gives: lower-case, every run of other characters one dash. */
+/** The id a profile's name gives: lower-case, its letters without their accents, every run of other characters one dash. */
 export function profileIdOf(name: string): string {
   return name
     .trim()
     .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }

@@ -85,16 +85,16 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={BACKDROP_CLASS} />
         <AlertDialog.Popup data-overlay="question" className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(26rem,calc(100vw-2rem))]')}>
-          <AlertDialog.Title className="text-base font-semibold">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-base font-semibold break-words">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
             {body}
           </AlertDialog.Description>
           {extra && <div className="mt-3">{extra}</div>}
-          {error && <p className="mt-2 text-xs text-danger"><Linked text={error} /></p>}
+          {error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               render={
-                <Button variant="ghost" disabled={busy}>
+                <Button variant="secondary" disabled={busy}>
                   Cancel
                 </Button>
               }

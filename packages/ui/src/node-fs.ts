@@ -24,6 +24,8 @@ export interface NodeFs {
   rename(from: string, to: string): Promise<void>
   /** Set a file's permission bits. Rejects when the path is absent, or the fs cannot express them. */
   chmod(path: string, mode: number): Promise<void>
+  /** Where `path` leads once every link is followed. Rejects when the file is absent. */
+  realpath(path: string): Promise<string>
 }
 
 /** The `node:fs/promises` implementation of {@link NodeFs}. */
@@ -64,6 +66,10 @@ export function nodeFs(): NodeFs {
     async chmod(path, mode) {
       const { chmod } = await import('node:fs/promises')
       await chmod(path, mode)
+    },
+    async realpath(path) {
+      const { realpath } = await import('node:fs/promises')
+      return realpath(path)
     },
   }
 }

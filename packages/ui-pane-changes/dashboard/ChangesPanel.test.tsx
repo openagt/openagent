@@ -477,6 +477,10 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     const base = { path: 'a.bin', status: 'modified', added: 0, removed: 0, truncated: false, binary: false }
     await say({ ...base, patch: '', binary: true }, 'Binary file, nothing to show.')
     await say({ ...base, status: 'untracked', patch: '' }, 'Empty file.')
+    await say({ ...base, status: 'deleted', patch: '' }, 'Empty file.')
+    await say({ ...base, patch: '', executable: true }, 'Made executable. No line changed.')
+    await say({ ...base, patch: '', executable: false }, 'No longer executable. No line changed.')
+    await say({ ...base, status: 'untracked', patch: '', repository: true }, 'A Git repository of its own: what is in it is not listed here.')
     await say({ ...base, patch: '@@ -1 +1 @@\n-a\n+b', truncated: true }, 'Cut here. The rest is in the worktree.')
     await say(null, 'No change to show.')
     await say(new Error('daemon restarted'), 'Loading…')
@@ -549,6 +553,20 @@ describe('rowsOf', async () => {
       { kind: 'del', text: 'y', number: 2 },
     ])
   })})
+
+describe('a diff heard rather than seen', async () => {
+  const { DiffView } = await import('./DiffView.js')
+  const show = (status: 'modified' | 'added', patch: string) => render(<DiffView diff={{ path: 'a.txt', status, patch, added: 1, removed: 1, binary: false, truncated: false }} wrap whole />)
+  test('a changed line is an insertion or a deletion, which its colour alone said', () => {
+    show('modified', '@@ -1,2 +1,2 @@\n same\n-old\n+new')
+    expect(screen.getAllByRole('deletion').map(line => line.textContent)).toEqual(['old'])
+    expect(screen.getAllByRole('insertion').map(line => line.textContent)).toEqual(['new'])
+  })
+  test('a new file is its lines', () => {
+    show('added', '+one\n+two')
+    expect(screen.queryAllByRole('insertion')).toEqual([])
+  })
+})
 
 describe('ChangesPanel, diffs kept up to date', () => {
   test('the agent doing something reads the diffs again, though their counts did not change', async () => {

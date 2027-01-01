@@ -158,6 +158,26 @@ describe('the Files pane’s reads (#815)', () => {
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
+  test('what a search finds shows at once, its folders open, and closed again once it is cleared; of very many files found, the folders alone', async () => {
+    readProject.mockResolvedValue(['src/lib/deep.ts', 'src/app.ts', ...Array.from({ length: 400 }, (_, i) => `many/m${i}.txt`)])
+    render(<FilesPane projectId="p1" context={context()} />)
+    await screen.findByText('src')
+    const search = (value: string) => fireEvent.change(screen.getByLabelText('Filter files'), { target: { value } })
+    expect(screen.queryByText('deep.ts')).toBeNull()
+    search('deep')
+    expect(screen.getByText('deep.ts')).toBeTruthy()
+    search('')
+    expect(screen.queryByText('deep.ts')).toBeNull()
+    search('many')
+    expect(screen.getByText('many')).toBeTruthy()
+    expect(screen.queryByText('m0.txt')).toBeNull()
+  })
+
+  test('Esc in the search is the field’s own: it does not stop the agent', async () => {
+    render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
+    expect((await screen.findByLabelText('Filter files')).closest('[data-own-escape]')).toBeTruthy()
+  })
+
   test('a folder’s contents are built only while it is open', async () => {
     // A repository's whole tree was ~18,000 page elements, closed folders included: the tab was
     // slow to open and every re-render of the page walked all of it.
@@ -219,6 +239,19 @@ describe('opening files, as Claude Code on the web does', () => {
     await waitFor(() => expect(screen.getByText('Open files appear here')).toBeTruthy())
   })
 
+  test('a middle click on a tab closes it, as in a browser; another button does not', async () => {
+    render(<FilesPane projectId="p1" context={context()} />)
+    fireEvent.doubleClick(await screen.findByTitle('README.md'))
+    await waitFor(() => expect(tabs()).toEqual([['README.md', 'true', 'kept']]))
+    const middle = (type: string, button: number) => fireEvent(within(screen.getByRole('tab')).getByTitle('README.md'), new MouseEvent(type, { bubbles: true, cancelable: true, button }))
+    middle('auxclick', 2)
+    expect(tabs()).toHaveLength(1)
+    // Answers false once its default, the page's own scrolling, is prevented.
+    expect(middle('mousedown', 1)).toBe(false)
+    middle('auxclick', 1)
+    await waitFor(() => expect(screen.getByText('Open files appear here')).toBeTruthy())
+  })
+
   test('the button in the header hides the tree, and the file fills the pane', async () => {
     render(<FilesPane projectId="p1" context={context()} />)
     fireEvent.click(await screen.findByTitle('README.md'))
@@ -246,13 +279,17 @@ describe('opening files, as Claude Code on the web does', () => {
   })
 
   test("a Markdown file's link to a file of the project opens it, by its place beside the Markdown file", async () => {
-    readTree.mockResolvedValue({ source: 'checkout', files: ['docs/guide.md', 'docs/setup.md', 'src/app.ts'] })
-    readContent.mockImplementation(async (_host: unknown, _projectId: string, path: string) => ({ path, text: path === 'docs/guide.md' ? 'See [setup](setup.md).' : `the text of ${path}`, truncated: false, binary: false }))
+    readTree.mockResolvedValue({ source: 'checkout', files: ['docs/guide.md', 'docs/setup.md', 'docs/My Notes 100%.md', 'src/app.ts'] })
+    readContent.mockImplementation(async (_host: unknown, _projectId: string, path: string) => ({ path, text: path === 'docs/guide.md' ? 'See [setup](setup.md) and [notes](My%20Notes%20100%25.md).' : `the text of ${path}`, truncated: false, binary: false }))
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
     fireEvent.click(await screen.findByText('docs'))
     fireEvent.click(await screen.findByTitle('docs/guide.md'))
     fireEvent.click(await screen.findByRole('button', { name: 'setup' }))
     await waitFor(() => expect(tabs()).toEqual([['setup.md', 'true', 'preview']]))
+    // A space in a link is written `%20`.
+    fireEvent.click(await screen.findByTitle('docs/guide.md'))
+    fireEvent.click(await screen.findByRole('button', { name: 'notes' }))
+    await waitFor(() => expect(tabs()).toEqual([['My Notes 100%.md', 'true', 'preview']]))
   })
 
   test('a file asked for from the chat opens, found in the tree by the end of its whole path; each ask once', async () => {
@@ -265,6 +302,16 @@ describe('opening files, as Claude Code on the web does', () => {
     expect(tabs()).toEqual([])
     rerender(<FilesPane projectId="p1" agentId="run-1" context={context()} show={{ path: '/elsewhere/README.md', at: 2 }} />)
     expect(tabs()).toEqual([])
+  })
+
+  test('a file asked for from the chat that the agent just made opens once the tree has it', async () => {
+    const at = 2.5
+    const { rerender } = render(<FilesPane projectId="p1" agentId="run-1" context={context()} activity={1} show={{ path: '/w/src/new.ts', at }} />)
+    await screen.findByText('README.md')
+    expect(tabs()).toEqual([])
+    readTree.mockResolvedValue({ source: 'checkout', files: [...files, 'src/new.ts'] })
+    rerender(<FilesPane projectId="p1" agentId="run-1" context={context()} activity={2} show={{ path: '/w/src/new.ts', at }} />)
+    await waitFor(() => expect(tabs().map(([name]) => name)).toEqual(['new.ts']))
   })
 
   test('an ask already taken is not taken again by a pane opened later', async () => {
@@ -405,6 +452,7 @@ describe('opening files, as Claude Code on the web does', () => {
     await say({ path: 'README.md', text: '', truncated: false, binary: true }, 'README.md', 'Binary file, nothing to show.')
     await say({ path: 'README.md', text: '# Long', truncated: true, binary: false }, 'README.md', 'Cut here. The rest is in the worktree.')
     await say(null, 'README.md', 'This file is not here: it was deleted or moved, or it cannot be read.')
+    await say({ path: 'README.md', text: '', truncated: false, binary: false, repository: true }, 'README.md', 'A Git repository of its own: what is in it is not listed here.')
   })
 
   test('an image is its picture; an SVG its picture over its lines', async () => {

@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
@@ -78,6 +78,26 @@ test('a continued run goes on in the checkout it kept, from the facts its record
     await git(['branch', '-D', 'agent-run3'], p.dir)
     const main = (await git(['rev-parse', 'main'], p.dir)).trim()
     assert.deepEqual((await makeCheckout(resume, git)).facts, { branch: 'agent-run3', baseCommit: main, again: true })
+  } finally {
+    await rm(p.dir, { recursive: true, force: true })
+  }
+})
+
+test("a continued run whose checkout went, and whose folder something wrote in since, gets its checkout back: never that folder, where git acts on the project's own branch", async () => {
+  const p = await project()
+  try {
+    const { workspace } = await makeCheckout({ id: 'run4', project: p, settings }, git)
+    await git(['worktree', 'remove', '--force', workspace], p.dir)
+    // A dev server left running writes its cache there again.
+    await mkdir(join(workspace, 'node_modules', '.vite'), { recursive: true })
+    await writeFile(join(workspace, 'node_modules', '.vite', 'deps.json'), '{}')
+    const again = await makeCheckout({ id: 'run4', project: p, resumed: { branch: 'agent-run4' }, settings }, git)
+    assert.equal(again.workspace, workspace)
+    assert.equal((await git(['rev-parse', '--show-toplevel'], workspace)).trim(), workspace)
+    assert.equal(await readBranch(workspace, 'agent-run4', git), 'agent-run4')
+    // What was in its place is moved aside, not deleted.
+    const [left] = (await readdir(join(workspace, '..'))).filter(name => name.startsWith('.left-'))
+    assert.ok(await exists(join(workspace, '..', left!, 'node_modules', '.vite', 'deps.json')))
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

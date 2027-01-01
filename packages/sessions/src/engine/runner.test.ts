@@ -50,6 +50,14 @@ test('run --detach spawns the run with its id, to write its own marker, and answ
   }
 })
 
+test('runs started within one millisecond are each a run of their own', async () => {
+  const at = new Date('2026-09-18T20:00:00.000Z')
+  const spawned: Array<{ id?: string; prompt: string }> = []
+  const start = (prompt: string) => detachRun('/repo', { prompt, now: () => at }, { spawn: async (_repo, run) => void spawned.push(run) })
+  await Promise.all(['one', 'two', 'three'].map(start))
+  assert.deepEqual(spawned.map(run => [run.id, run.prompt]), [['2026-09-18T20-00-00-000Z', 'one'], ['2026-09-18T20-00-00-001Z', 'two'], ['2026-09-18T20-00-00-002Z', 'three']])
+})
+
 test('run --detach --resume spawns the resume of a recorded run and answers its id at once; an unknown run is refused', async () => {
   const repo = await testRepo()
   try {
@@ -169,8 +177,8 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
   const personal = { memory: true, connectors: true, skills: true }
   const codex = testAgent('codex', { accounts: 'codex' })
   const claude = testAgent('claude-code', { accounts: 'claude' })
-  const on = async (agent: ReturnType<typeof testAgent>): Promise<string> => {
-    driverFor(agent, 'run-1', personal)
+  const on = async (agent: ReturnType<typeof testAgent>, profiled?: string): Promise<string> => {
+    driverFor(agent, 'run-1', personal, undefined, undefined, profiled)
     return takes(agent)
   }
   const before = process.env[ACCOUNT_ENV]
@@ -181,6 +189,11 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
     process.env[ACCOUNT_ENV] = ' Dani '
     assert.equal(await on(codex), 'Dani')
     assert.equal(await on(claude), 'Dani')
+    // Set to nothing, `Automatic`: its profile's is not taken either.
+    process.env[ACCOUNT_ENV] = ''
+    assert.equal(await on(codex, 'Dani'), 'This computer')
+    delete process.env[ACCOUNT_ENV]
+    assert.equal(await on(codex, 'Dani'), 'Dani')
   } finally {
     if (before === undefined) delete process.env[ACCOUNT_ENV]
     else process.env[ACCOUNT_ENV] = before

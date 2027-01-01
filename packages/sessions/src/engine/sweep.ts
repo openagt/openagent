@@ -9,10 +9,10 @@ import type { PackagePlugins } from '@openagt/plugins'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
-import { lockHolder, runStderrPath } from './run-lock.js'
+import { lockHolder, runStderrPath, waitingPath } from './run-lock.js'
 import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
 import { requestMerged } from './git-host.js'
-import { cutOffIn, parkForRestart } from './restart.js'
+import { cutOffIn, parkForRestart, queuedIn } from './restart.js'
 import { detachResume } from './runner.js'
 import { PAUSED_DETAIL } from './session.js'
 
@@ -75,7 +75,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     try {
       // Down before its agent took the run's own prompt: the prompt waits, with no turn to go on from (its giver is not on the record, nor its images and files: one with no words is lost).
       const untaken = card.intent && !diary.some(line => line.kind === 'start') ? { kind: 'message' as const, text: card.intent } : undefined
-      await parkForRestart(repo, id, [], cutOffIn(diary), untaken)
+      await parkForRestart(repo, id, queuedIn(diary), cutOffIn(diary), untaken)
       await (deps.resume ?? detachResume)(repo, { id, inbox: true })
     } catch (err) {
       deps.log?.(`[openagent] the run ${id}, at work when the machine went down, could not go on: ${err instanceof Error ? err.message : String(err)}`)
@@ -95,6 +95,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (sessions !== undefined && card.status !== 'running' && recorded.some(run => run.id === card!.id && run.status !== 'running')) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
     const wentDown = card.status === 'running' && legBegan(card) < booted
+    const died = card.status === 'running' && !wentDown
     if (card.status === 'running') card = wentDown ? await endLiveCard(entry.path, card, 'paused', PAUSED_DETAIL, now().toISOString(), { openagent: 'restart' }) : await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
     const diary = await readLiveDiary(entry.path, card.id)
     // A record that already says this end is not written again: a
@@ -104,6 +105,9 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       const written = await recordRun(repo, card, diary, logs)
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
       if (written.ok && wentDown) await goOn(card, diary)
+      // A message sent since its process died waits: no run could take it while its record said it worked.
+      const waits = died && (await readFile(waitingPath(repo, card.id), 'utf8').catch(() => '')) !== ''
+      if (written.ok && waits) await (deps.resume ?? detachResume)(repo, { id: card.id, inbox: true }).catch((err: unknown) => deps.log?.(`[openagent] the message sent to the run ${card!.id} could not go on with it: ${err instanceof Error ? err.message : String(err)}`))
     }
     if (sessions !== undefined) {
       result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })

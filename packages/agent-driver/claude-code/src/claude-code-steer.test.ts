@@ -236,6 +236,37 @@ test('an agent idle on a command in the background says which command it waits o
   assert.equal(parser.answered, true)
 })
 
+/** The lines of an agent that starts a subagent in the background and goes idle on it. */
+function idleOnSubagent(parser: StreamJsonParser): void {
+  push(parser, { type: 'assistant', message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_a', name: 'Agent', input: { description: 'Map the pages', run_in_background: true } }] }, session_id: 's1' })
+  push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'a1', task_type: 'local_agent', description: 'Map the pages' }], session_id: 's1' })
+  push(parser, { type: 'system', subtype: 'task_started', task_id: 'a1', tool_use_id: 'toolu_a', is_backgrounded: true, task_type: 'local_agent', session_id: 's1' })
+  push(parser, { type: 'result', subtype: 'success', is_error: false, result: 'I wait for it.', session_id: 's1' })
+}
+const subagentSays = (parser: StreamJsonParser, text: string) => push(parser, { type: 'assistant', parent_tool_use_id: 'toolu_a', message: { id: `msg_${text}`, content: [{ type: 'text', text }] }, session_id: 's1' })
+
+test('a subagent that writes does not wake the agent idle on it: a Stop ends the turn at once, and the wait begins again', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    const parser = new StreamJsonParser(60_000)
+    const io = recordingIo() as ReturnType<typeof recordingIo> & { ended?: boolean }
+    io.end = () => void (io.ended = true)
+    parser.talk(io)
+    idleOnSubagent(parser)
+    mock.timers.tick(50_000)
+    assert.deepEqual(subagentSays(parser, 'One'), [{ type: 'text', text: 'One', subagent: 'toolu_a' }], 'it still waits: nothing says it woke')
+    mock.timers.tick(50_000)
+    assert.equal(parser.answered, false, 'a subagent at work is waited on')
+    assert.equal(parser.stop(), true)
+    assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'stop_task', task_id: 'a1' }])
+    assert.equal(io.ended, true, 'stdin is closed: the CLI exits')
+    assert.equal(parser.result().stopped, true)
+    parser.over()
+  } finally {
+    mock.timers.reset()
+  }
+})
+
 test('work in the background that outlasts the wait is stopped, and the turn ends on the answer the agent gave', () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   try {

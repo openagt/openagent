@@ -23,6 +23,7 @@ import {
   useHighlightedIn,
   type UiMarkdownProps,
 } from '@openagt/ui/module'
+import { pageText } from './page-text.js'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 // OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
 // from these files, built into the module, never fetched from where the line points.
@@ -61,11 +62,13 @@ import opencodeLightMark from '@openagt/github/assets/opencode-light.svg'
 // of OpenAgent's own marks from the module's own file, one elsewhere on the web as a chip that
 // loads it on a click, and in what a person typed (`typed`), as they wrote it.
 export function Markdown({ text, look = 'chat', fade = false, images, typed = false }: UiMarkdownProps) {
-  const shown = useMemo(() => ({ images, typed, asWritten: typed || look === 'inline' }), [images, typed, look])
+  const page = look === 'page'
+  const document = look === 'document' || page
+  const shown = useMemo(() => ({ images, typed, asWritten: typed || look === 'inline', page: document }), [images, typed, look, document])
   // One line said by a tool (a check's problem, a hook's refusal): what it puts in backticks is code, and an address is a link.
   if (look === 'inline') return <Shown.Provider value={shown}>{inline(text)}</Shown.Provider>
-  const page = look === 'page'
-  const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page, chat: look === 'chat' })
+  const source = text.replace(/\r\n/g, '\n')
+  const blocks = renderBlocks((document ? pageText(source) : source).split('\n'), { compact: look === 'compact', document, wrap: page, chat: look === 'chat', typed })
   return (
     <Shown.Provider value={shown}>
       <div data-markdown data-streaming={fade ? '' : undefined} onDoubleClick={selectCode} className={LOOK_CLASS[look]}>
@@ -78,9 +81,10 @@ export function Markdown({ text, look = 'chat', fade = false, images, typed = fa
 /**
  * How the text's images are drawn: those kept on this computer, by their address as written, and
  * whether a person typed the text. `asWritten`: its backslashes are its own (typed by a person, or a
- * tool's line), where in Markdown one before a sign says the sign is no mark.
+ * tool's line), where in Markdown one before a sign says the sign is no mark. `page`: the text is a file's,
+ * whose HTML is there to set it; in a reply a tag is most often what the reply is about.
  */
-const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean }>({ typed: false, asWritten: false })
+const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean; page: boolean }>({ typed: false, asWritten: false, page: false })
 
 /** A double click on a name in code selects the whole of it, where the browser's own stops at a `/`, a `.` or a `-`. */
 function selectCode(event: MouseEvent<HTMLElement>) {
@@ -96,12 +100,13 @@ const LOOK_CLASS = {
   page: 'space-y-2.5 text-sm leading-[22px]',
 } as const
 
-/** How the text is set: a notch smaller (`compact`), as a page (`document`), its code wrapped rather than scrolled (`wrap`), or as an answer in the chat (`chat`). */
+/** How the text is set: a notch smaller (`compact`), as a page (`document`), its code wrapped rather than scrolled (`wrap`), or as an answer in the chat (`chat`); and whether a person typed it (`typed`). */
 interface Look {
   compact: boolean
   document: boolean
   wrap?: boolean
   chat?: boolean
+  typed?: boolean
 }
 
 /** The colour of one line of a `diff` block: what was added, what was removed, and where in the file. */
@@ -166,8 +171,9 @@ const SHELLS = new Set(['bash', 'sh', 'zsh', 'shell'])
 function ChatCodeBlock({ lines, language }: { lines: string[]; language: string }) {
   const [wrap, setWrap] = useState(true)
   return (
-    <div data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
-      <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3">
+    <div dir="ltr" data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
+      {/* No part of what is selected across the block: "js" is no line of the answer. */}
+      <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3 select-none">
         {SHELLS.has(language) ? (
           <Terminal role="img" aria-label={language} className="size-3 chat-label" />
         ) : (
@@ -195,9 +201,9 @@ function CodeBlock({ lines, language, document, wrap = false }: { lines: string[
   // it was fenced as beside the copy button, and its lines kept whole, the box scrolling sideways.
   const box = (
     // A surface a level above the page; its copy press shows under the pointer and the keyboard, always on touch.
-    <div className={cn('group/code relative max-w-full rounded-md border border-hairline bg-card', document ? 'w-full' : 'w-fit min-w-40')}>
+    <div dir="ltr" className={cn('group/code relative max-w-full rounded-md border border-hairline bg-card', document ? 'w-full' : 'w-fit min-w-40')}>
       <div className="absolute top-2 right-2 flex items-center gap-2 transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/code:opacity-100">
-        {document && language !== '' && <span className="text-xs text-muted-foreground">{language}</span>}
+        {document && language !== '' && <span className="text-xs text-muted-foreground select-none">{language}</span>}
         <CopyButton text={text} label="Copy the code" />
       </div>
       <pre className={cn('py-3 pl-4 text-chat-code', document && !wrap ? 'overflow-x-auto pr-20 whitespace-pre' : cn(document ? 'pr-20' : 'pr-12', 'break-words whitespace-pre-wrap'))}>
@@ -272,7 +278,7 @@ function isRule(line: string): boolean {
  * them; undefined for any other line, one that closes its backticks itself (code in a sentence) too.
  */
 function fenceOf(line: string): { marks: string; language: string } | undefined {
-  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+-]*)/.exec(line)
+  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+#-]*)/.exec(line)
   return fence ? { marks: fence[1]!, language: fence[2]!.toLowerCase() } : undefined
 }
 
@@ -303,13 +309,14 @@ const MAX_DEPTH = 12
 /**
  * Where the list that starts at `from` ends: the index of the first line past it. A list is its
  * items, what is indented under them (a list inside the list, a code block, more text), and the
- * blank lines between two items, which do not end it. A code block opened under an item is the
- * item's up to its closing fence, however its lines are indented.
+ * blank lines between two items, which do not end it. A code block opened under an item, or on its
+ * own line, is the item's up to its closing fence, however its lines are indented.
  */
 function listEnd(lines: string[], from: number): number {
-  const base = listMarker(lines[from]!)!.indent
+  const first = listMarker(lines[from]!)!
+  const base = first.indent
   let end = from + 1
-  let marks: string | undefined
+  let marks = fenceOf(first.text)?.marks
   for (let i = from + 1; i < lines.length; i++) {
     const line = lines[i]!
     if (marks !== undefined) {
@@ -319,9 +326,9 @@ function listEnd(lines: string[], from: number): number {
     }
     if (!line.trim()) continue
     const under = indentOf(line) >= base + 2
-    const item = listMarker(line) !== null && !isRule(line)
-    if (!under && !item) break
-    if (under) marks = fenceOf(line)?.marks
+    const marker = isRule(line) ? null : listMarker(line)
+    if (!under && !marker) break
+    marks = fenceOf(marker?.text ?? line)?.marks
     end = i + 1
   }
   return end
@@ -334,6 +341,10 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
   const first = listMarker(lines[0]!)!
   let ordered = first.ordered
   let start = first.start
+  // The number the item was written with, and the one the list has come to: a number left out stays out
+  // (`1. 3. 4.`), as whoever answers "do 3" means the one they read.
+  let number = start
+  let next = start
   let items: ReactNode[] = []
   let text: string | null = null
   let under: string[] = []
@@ -360,7 +371,7 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
     const nested = under.length > 0 ? renderBlocks(under.map((l, i) => cutIndent(l, cuts[i]!)), look, depth + 1) : null
     items.push(
       task ? (
-        <li key={items.length} className="list-none -ml-4 flex items-start gap-2">
+        <li key={items.length} className="list-none -ms-4 flex items-start gap-2">
           {/* The page's own checkbox, in the theme's primary colour, never the browser's. */}
           <Checkbox checked={task[1]!.toLowerCase() === 'x'} readOnly aria-label={task[1]!.toLowerCase() === 'x' ? 'Done' : 'To do'} className="mt-[3px]" />
           {nested ? (
@@ -373,12 +384,13 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
           )}
         </li>
       ) : (
-        <li key={items.length} className={nested ? 'space-y-1' : undefined}>
+        <li key={items.length} value={ordered && number > next ? number : undefined} className={nested ? 'space-y-1' : undefined}>
           {inlineLines(text)}
           {nested}
         </li>
       ),
     )
+    next = Math.max(next, number) + 1
     text = null
     under = []
     margin = Infinity
@@ -386,17 +398,17 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
   }
   // In an answer, as T3 Code sets a list: its words 20px in, 4px between two items. In a page, as
   // Claude Code on the web's file preview sets one: 35px in, 3px between two items, and twice the room under it.
-  const set = look.chat ? 'pl-5 space-y-1' : cn(compact ? 'ml-6 space-y-1 [&>li]:pl-1' : 'ml-7 space-y-[3px] [&>li]:pl-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
+  const set = look.chat ? 'ps-5 space-y-1' : cn(compact ? 'ms-6 space-y-1 [&>li]:ps-1' : 'ms-7 space-y-[3px] [&>li]:ps-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
   const closeList = () => {
     closeItem()
     if (items.length === 0) return
     lists.push(
       ordered ? (
-        <ol key={`${key}-${lists.length}`} start={start} className={cn('list-decimal', set)}>
+        <ol key={`${key}-${lists.length}`} dir={dirAt(depth)} start={start} className={cn('list-decimal', set)}>
           {items}
         </ol>
       ) : (
-        <ul key={`${key}-${lists.length}`} className={cn(depth > 0 ? 'list-[circle]' : 'list-disc', set)}>
+        <ul key={`${key}-${lists.length}`} dir={dirAt(depth)} className={cn(depth > 0 ? 'list-[circle]' : 'list-disc', set)}>
           {items}
         </ul>
       ),
@@ -418,17 +430,26 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
       if (marker.ordered !== ordered) {
         closeList()
         ordered = marker.ordered
-        start = marker.start
+        start = next = marker.start
       }
       closeItem()
+      number = marker.start
       text = marker.text
+      marks = fenceOf(text)?.marks
+      if (marks !== undefined) {
+        // A code block opened on the item's own line is the first thing under it.
+        margin = marker.indent + line.trimStart().length - text.length
+        under.push(' '.repeat(margin) + text)
+        fences.push({ from: 1 })
+        text = ''
+      }
     } else if (look.document && text !== null && under.length === 0 && line.trim() && !startsBlock(line)) {
       // In a page, a line right under the item's own words goes on with them, as a paragraph's does.
       text = `${text.trimEnd()}${lineBreak(lines[at - 1]!)}${line.trim()}`
     } else if (line.trim()) {
       under.push(line)
       margin = Math.min(margin, indentOf(line))
-      marks = fenceOf(line)?.marks
+      marks = fenceOf(marker?.text ?? line)?.marks
       if (marks !== undefined) fences.push({ from: under.length })
     } else if (under.length > 0) {
       // A blank line counts only between two lines that are under the item.
@@ -485,7 +506,7 @@ function PageTable({ header, body, align }: { header: string[]; body: string[][]
         <thead>
           <tr>
             {header.map((cell, i) => (
-              <th key={i} className={cn('border-b border-hairline bg-muted px-3 py-2 font-semibold', align[i] ?? 'text-start')}>
+              <th key={i} dir="auto" className={cn('border-b border-hairline bg-muted px-3 py-2 font-semibold', align[i] ?? 'text-start')}>
                 {inline(cell)}
               </th>
             ))}
@@ -495,7 +516,7 @@ function PageTable({ header, body, align }: { header: string[]; body: string[][]
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn('px-3 py-2 align-top', align[c], r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
+                <td key={c} dir="auto" className={cn('px-3 py-2 align-top', align[c], r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -522,7 +543,7 @@ function replyTable(header: string[], body: string[][], align: string[], look: L
         <thead>
           <tr>
             {header.map((text, i) => (
-              <th key={i} className={cn(cell, align[i] ?? 'text-start', chat ? 'py-[0.55rem] font-semibold' : 'font-medium')}>
+              <th key={i} dir="auto" className={cn(cell, align[i] ?? 'text-start', chat ? 'py-[0.55rem] font-semibold' : 'font-medium')}>
                 {inline(text)}
               </th>
             ))}
@@ -532,7 +553,7 @@ function replyTable(header: string[], body: string[][], align: string[], look: L
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn(cell, align[c], chat && 'max-w-96 py-[0.45rem] break-words')}>
+                <td key={c} dir="auto" className={cn(cell, align[c], chat && 'max-w-96 py-[0.45rem] break-words')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -606,12 +627,49 @@ function TableCopy() {
   )
 }
 
+/** The most lines a heading in HTML goes over: a README's title with its picture and its links. */
+const HEADING_LINES = 20
+
+/** A heading in HTML that starts at line `at` (`<h1 align="center">…</h1>`): its level, its text, and the line it ends on. In a page it may go over several lines. */
+function htmlHeading(lines: string[], at: number, page: boolean): { level: number; text: string; end: number } | undefined {
+  const open = /^\s*<h([1-6])\b[^>]*>/i.exec(lines[at]!)
+  if (!open) return undefined
+  const close = new RegExp(`</h${open[1]}>\\s*$`, 'i')
+  const last = Math.min(lines.length, at + (page ? HEADING_LINES : 1))
+  for (let end = at; end < last; end++) {
+    if (close.test(lines[end]!)) return { level: Number(open[1]), text: lines.slice(at, end + 1).join(' ').slice(open[0].length).replace(close, '').trim(), end }
+  }
+  return undefined
+}
+
+/** A part of a page kept folded (`<details>`) that starts at line `at`: its one line (`<summary>`), its text, and the line it ends on. None where it is never closed. */
+function detailsAt(lines: string[], at: number): { summary: string; inner: string[]; open: boolean; end: number } | undefined {
+  const start = /^\s*<details\b([^>]*)>/i.exec(lines[at]!)
+  if (!start) return undefined
+  let deep = 0
+  let marks: string | undefined
+  for (let end = at; end < lines.length; end++) {
+    const line = lines[end]!
+    if (marks !== undefined) {
+      if (closesFence(line, marks)) marks = undefined
+      continue
+    }
+    marks = fenceOf(line)?.marks
+    deep += (line.match(/<details\b/gi)?.length ?? 0) - (line.match(/<\/details>/gi)?.length ?? 0)
+    if (deep > 0) continue
+    const text = lines.slice(at, end + 1).join('\n').slice(start[0].length).replace(/<\/details>\s*$/i, '')
+    const summary = /^\s*<summary\b[^>]*>([^]*?)<\/summary>/i.exec(text)
+    return { summary: summary?.[1]!.replace(/\s+/g, ' ').trim() || 'Details', inner: text.slice(summary?.[0].length ?? 0).split('\n'), open: /\bopen\b/i.test(start[1]!), end }
+  }
+  return undefined
+}
+
 /** A heading as a link to it names it (`#deploy` for "Deploy"), as GitHub names one. */
 function slug(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-')
 }
 
@@ -623,14 +681,21 @@ function Heading({ level, text, page = false }: { level: number; text: string; p
     ? ['text-base font-semibold', 'text-base font-medium', 'text-sm font-semibold', 'text-sm font-medium', 'text-sm font-medium', 'text-sm font-medium'][level - 1]
     : ['text-2xl font-medium', 'text-xl font-medium', 'text-base font-semibold', 'font-semibold', 'font-semibold', 'font-semibold'][level - 1]
   return (
-    <Tag data-heading={slug(text)} className={cn(size, level > 1 && (page ? 'pt-5 first:pt-0' : 'pt-7 first:pt-0'))}>
+    <Tag dir="auto" data-heading className={cn(size, level > 1 && (page ? 'pt-5 first:pt-0' : 'pt-7 first:pt-0'))}>
       {inline(text)}
     </Tag>
   )
 }
 
+/**
+ * The way a block's text runs: right to left when its first letter does (Arabic, Hebrew), its bullets
+ * and its quote's line on that side too. Each block of the text decides for itself, and what is inside
+ * one goes its way. Code always runs left to right, and is not what decides.
+ */
+const dirAt = (depth: number): 'auto' | undefined => (depth === 0 ? 'auto' : undefined)
+
 function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
-  const { compact, document, wrap = false, chat = false } = look
+  const { compact, document, wrap = false, chat = false, typed = false } = look
   const blocks: ReactNode[] = []
   let code: { lines: string[]; language: string; marks: string } | null = null
   let table: string[] = []
@@ -648,7 +713,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       const align = tableAlign(rows[1]!)
       blocks.push(document ? <PageTable key={key++} header={header} body={body} align={align} /> : replyTable(header, body, align, look, key++))
     } else {
-      for (const row of rows) blocks.push(<p key={key++}>{inline(row)}</p>)
+      for (const row of rows) blocks.push(<p key={key++} dir={dirAt(depth)}>{inline(row)}</p>)
     }
   }
 
@@ -668,8 +733,9 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       continue
     }
 
-    // Consecutive `| … |` rows buffer into a table candidate; anything else flushes it.
-    if (/^\s*\|.*\|\s*$/.test(line)) {
+    // Consecutive `| … |` rows buffer into a table candidate; anything else flushes it. A table's row still being
+    // written has no `|` at its end yet.
+    if (/^\s*\|.*\|\s*$/.test(line) || (table.length > 1 && /^\s*\|/.test(line))) {
       table.push(line)
       continue
     }
@@ -677,9 +743,23 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 
     // HTML a README lays itself out with: a tag alone on its line that only places what follows
     // (`<p align="center">`, `</div>`, `<br clear="left" />`) is no text; a heading in HTML is a heading.
-    if (isLayoutTag(line)) continue
-    const htmlHeading = /^\s*<h([1-6])\b[^>]*>(.*?)<\/h\1>\s*$/i.exec(line)
-    const heading = htmlHeading ? ([line, '#'.repeat(Number(htmlHeading[1])), htmlHeading[2]!] as const) : /^(#{1,6})\s+(.*)$/.exec(line)
+    const folded = document && depth < MAX_DEPTH ? detailsAt(lines, i) : undefined
+    if (folded) {
+      blocks.push(
+        <details key={key++} dir={dirAt(depth)} open={folded.open}>
+          <summary className="cursor-pointer">{inline(folded.summary)}</summary>
+          <div className="space-y-3 pt-3 ps-4">{renderBlocks(folded.inner, look, depth + 1)}</div>
+        </details>,
+      )
+      i = folded.end
+      continue
+    }
+    // In what a person typed, it is what they wrote about.
+    if (!typed && isLayoutTag(line)) continue
+    const asHtml = typed ? undefined : htmlHeading(lines, i, document)
+    if (asHtml) i = asHtml.end
+    // A `#` that closes the line too is a mark of the heading's, not of its text.
+    const heading = asHtml ? ([line, '#'.repeat(asHtml.level), asHtml.text] as const) : /^(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/.exec(line)
     if (heading) {
       const level = heading[1]!.length
       if (document) {
@@ -692,7 +772,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
         ? ['text-sm', 'text-sm', 'text-xs', 'text-xs', 'text-xs', 'text-xs']
         : ['chat-h1', 'chat-h2', 'chat-h3', 'chat-h4', 'chat-h4', 'chat-h4']
       blocks.push(
-        <p key={key++} data-heading={slug(heading[2]!)} className={cn(sizes[level - 1], 'font-semibold', !compact && 'mb-2 text-foreground [&:not(:first-child)]:mt-5')}>
+        <p key={key++} dir={dirAt(depth)} data-heading className={cn(sizes[level - 1], 'font-semibold', !compact && 'mb-2 text-foreground [&:not(:first-child)]:mt-5')}>
           {inline(heading[2]!)}
         </p>,
       )
@@ -714,10 +794,10 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       if (callout) {
         const { name, icon: Icon, words, edge } = callout
         blocks.push(
-          <div key={key++} role="note" aria-label={name} className={cn('space-y-1.5 border-l-2 pl-4', edge, !compact && 'my-3 ml-2')}>
+          <div key={key++} dir={dirAt(depth)} role="note" aria-label={name} className={cn('space-y-1.5 border-s-2 ps-4', edge, !compact && 'my-3 ms-2')}>
             <p className={cn('flex items-center gap-1.5 font-medium', words)}>
               <Icon aria-hidden className="size-[1.1em] shrink-0" />
-              {name}
+              <span dir="ltr">{name}</span>
             </p>
             {renderBlocks(quoted.slice(1), look, depth + 1)}
           </div>,
@@ -726,7 +806,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       }
       blocks.push(
         // In a page the quote keeps the text's colour, as Claude Code on the web's file preview sets one; in a reply it is dimmed.
-        <blockquote key={key++} className={cn('space-y-1.5 border-l-2 border-border pl-4', document ? 'text-foreground' : 'text-muted-foreground', !compact && 'my-3 ml-2')}>
+        <blockquote key={key++} dir={dirAt(depth)} className={cn('space-y-1.5 border-s-2 border-border ps-4', document ? 'text-foreground' : 'text-muted-foreground', !compact && 'my-3 ms-2')}>
           {renderBlocks(quoted, look, depth + 1)}
         </blockquote>,
       )
@@ -743,8 +823,15 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     if (!line.trim()) continue
     // In a page, the lines up to a blank one or the start of another block are one paragraph.
     let paragraph = line.trim()
-    while (document && i + 1 < lines.length && lines[i + 1]!.trim() && !startsBlock(lines[i + 1]!)) paragraph = `${paragraph}${lineBreak(lines[i]!)}${lines[++i]!.trim()}`
-    blocks.push(<p key={key++}>{inlineLines(paragraph)}</p>)
+    while (document && i + 1 < lines.length && lines[i + 1]!.trim() && !startsBlock(lines[i + 1]!) && !/^ {0,3}=+\s*$/.test(lines[i + 1]!)) paragraph = `${paragraph}${lineBreak(lines[i]!)}${lines[++i]!.trim()}`
+    // A line of `=` or `-` right under them makes them a heading, of the first level or the second.
+    const under = document ? /^ {0,3}(=+|-{2,})\s*$/.exec(lines[i + 1] ?? '') : null
+    if (under) {
+      i++
+      blocks.push(<Heading key={key++} level={under[1]!.startsWith('=') ? 1 : 2} text={paragraph.replaceAll('\n', ' ')} page={wrap} />)
+      continue
+    }
+    blocks.push(<p key={key++} dir={dirAt(depth)}>{inlineLines(paragraph)}</p>)
   }
   flushTable()
   if (code !== null) blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} chat={chat} />)
@@ -759,7 +846,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 // (`snake_case`). Links render only for http(s) targets. A link to a file path (no scheme:
 // `/repo/a.md`, `src/a.ts`) is the file's name as inline code with the path on hover: the browser
 // cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. Anything else stays plain text.
-const LINK_CLASS = 'text-primary underline underline-offset-2 break-all'
+const LINK_CLASS = 'text-primary underline underline-offset-2 wrap-anywhere'
 // A name in the text (a file, a branch, a command) is on a faint fill, so it stands out from the
 // sentence around it, as Claude Code on the web sets one.
 const CODE_CLASS = 'rounded-xs border border-transparent bg-foreground/10 box-decoration-clone px-[0.35em] py-[0.1em] code-inline'
@@ -785,7 +872,7 @@ function InlineCode({ text }: { text: string }) {
   const opens = useContext(FileLinks)
   const open = text.includes('/') ? opens?.(text) : undefined
   if (open) return <FileButton label={text} path={text} open={open} />
-  return <code data-inline-code className={CODE_CLASS}>{text}</code>
+  return <code data-inline-code dir="ltr" className={CODE_CLASS}>{text}</code>
 }
 
 /** The names with no dot that are files, not folders: `LICENSE`, `Makefile`. */
@@ -817,7 +904,7 @@ function FileLink({ label, path }: { label: string; path: string }) {
   const open = useContext(FileLinks)?.(file)
   if (open) return <FileButton label={label} path={file} open={open} marked />
   return (
-    <code title={path} className={CODE_CLASS}>
+    <code title={path} dir="ltr" className={CODE_CLASS}>
       <PathMark path={file} />
       {label}
     </code>
@@ -833,6 +920,23 @@ function FileButton({ label, path, open, marked = false }: { label: string; path
   )
 }
 
+/** The heading of `page` a link to `#to` names, as GitHub names them: by the words it shows, the second of the same words `deploy-1`. */
+function headingAt(page: Element | null, to: string): HTMLElement | undefined {
+  const seen = new Map<string, number>()
+  let name = to
+  try {
+    name = decodeURIComponent(to)
+  } catch {
+    // Written with a bare `%`: the name as it is.
+  }
+  return [...(page?.querySelectorAll<HTMLElement>('[data-heading]') ?? [])].find(heading => {
+    const words = slug(heading.textContent)
+    const before = seen.get(words) ?? 0
+    seen.set(words, before + 1)
+    return (before === 0 ? words : `${words}-${before}`) === name.toLowerCase()
+  })
+}
+
 /** A link to a heading of the same text (`[Deploy](#deploy)`): scrolls to it. */
 function HeadingLink({ label, to }: { label: string; to: string }) {
   return (
@@ -840,12 +944,14 @@ function HeadingLink({ label, to }: { label: string; to: string }) {
       href={`#${to}`}
       onClick={event => {
         event.preventDefault()
-        const heading = [...(event.currentTarget.closest('[data-markdown]')?.querySelectorAll<HTMLElement>('[data-heading]') ?? [])].find(found => found.dataset.heading === to.toLowerCase())
-        heading?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        const heading = headingAt(event.currentTarget.closest('[data-markdown]'), to)
+        // At once for a person whose system asks for less motion: the browser glides through a `smooth` scroll all the same.
+        const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+        heading?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
       }}
       className={LINK_CLASS}
     >
-      {label}
+      {inline(label, true)}
     </a>
   )
 }
@@ -1018,9 +1124,77 @@ function Wrapper({ token }: { token: string }) {
 function link(href: string, label: string, key: number): ReactNode {
   return (
     <a key={key} href={href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-      {label}
+      {inline(label, true)}
     </a>
   )
+}
+
+/** A link's words without the marks of code around a name in them: what is drawn as a file's name is code already. */
+const unticked = (label: string): string => label.replace(/(?<!`)(`+)(?!`)([^]+?)(?<!`)\1(?!`)/g, '$2')
+
+/** A link in HTML (`<a href="…">words</a>`), its words read as any; around an image, the image, which leads there. One with no address is its words. */
+function htmlLink(token: string, key: number): ReactNode {
+  const href = attribute(token.slice(0, token.indexOf('>') + 1), 'href')
+  const label = token.replace(/^<a\s[^>]*>|<\/a>$/gi, '').trim()
+  const image = /<img\b[^>]*>/i.exec(label)?.[0]
+  if (image !== undefined) return <Picture key={key} token={token} alt={attribute(image, 'alt') ?? ''} src={attribute(image, 'src') ?? ''} href={href} width={attribute(image, 'width')} height={attribute(image, 'height')} />
+  if (href === undefined || label === '') return <Fragment key={key}>{inline(label, true)}</Fragment>
+  if (/^(?:https?:\/\/|mailto:)/.test(href)) return link(href, label, key)
+  if (href.startsWith('#')) return <HeadingLink key={key} label={label} to={href.slice(1)} />
+  return <FileLink key={key} label={unticked(label)} path={href} />
+}
+
+/** An address between `<` and `>`, which only say where it ends; in a text that is as it was written, they are its own. */
+function Address({ address }: { address: string }) {
+  const shown = <a href={address} target="_blank" rel="noreferrer" className={LINK_CLASS}>{address}</a>
+  return useContext(Shown).asWritten ? <>&lt;{shown}&gt;</> : shown
+}
+
+/** What each entity seen so far stands for. */
+const ENTITIES = new Map<string, string>()
+
+/** A sign written as HTML names it (`&copy;`, `&#39;`), as the sign; one that names none is itself. */
+function decoded(entity: string): string {
+  let sign = ENTITIES.get(entity)
+  // The browser's own list of them, read in a document apart from the page.
+  if (sign === undefined) ENTITIES.set(entity, (sign = new DOMParser().parseFromString(entity, 'text/html').documentElement.textContent ?? entity))
+  return sign
+}
+
+function Entity({ token }: { token: string }) {
+  return useContext(Shown).asWritten ? token : decoded(token)
+}
+
+/** The tags that set a word, each with how it is drawn. */
+const WORD_TAGS: Record<string, (words: ReactNode) => ReactNode> = {
+  b: words => <strong>{words}</strong>,
+  strong: words => <strong>{words}</strong>,
+  i: words => <em>{words}</em>,
+  em: words => <em>{words}</em>,
+  del: words => <del>{words}</del>,
+  s: words => <del>{words}</del>,
+  sub: words => <sub>{words}</sub>,
+  sup: words => <sup>{words}</sup>,
+  code: words => <code data-inline-code dir="ltr" className={CODE_CLASS}>{words}</code>,
+  kbd: words => <kbd className="rounded-sm border border-border px-1 font-mono text-[0.85em]">{words}</kbd>,
+}
+
+/** Words between two tags (`<kbd>Ctrl</kbd>`): in a page, as the tag sets them; elsewhere the tags are the text's own. */
+function Tagged({ token }: { token: string }) {
+  const { page } = useContext(Shown)
+  const [, open, tag, words, close] = /^(<(\w+)[^>]*>)([^]*)(<\/\w+>)$/.exec(token)! as unknown as [string, string, string, string, string]
+  if (page) return WORD_TAGS[tag]!(inline(words))
+  return <>{open}{inline(words)}{close}</>
+}
+
+/** A line's break (`<br>`); in what a person typed, as they wrote it. */
+function Break({ token }: { token: string }) {
+  return useContext(Shown).typed ? token : <br />
+}
+
+/** A tag that only places what is in it (`<p align="center">`, `<span>`), in the middle of a page's text: nothing. Elsewhere it is the text's own. */
+function Placing({ token }: { token: string }) {
+  return useContext(Shown).page ? null : <>{token}</>
 }
 
 /** A sign with a backslash before it (`\\*`): the sign, no mark of the text's; both, where the backslash is the text's own. */
@@ -1034,28 +1208,41 @@ function codeIn(token: string): string {
   return /^ [^]*[^ ][^]* $/.test(text) ? text.slice(1, -1) : text
 }
 
+/** A link's address without the angle brackets around one with a space in it (`<my notes.md>`). */
+const unbracketed = (address: string): string => address.replace(/^<(.*)>$/, '$1')
+
 /** The marks inside a line, each its own way of {@link inline}'s to be drawn, the first that fits taken. */
 const SPANS = [
   /\\[!-/:-@[-`{-~]/,
   // Between as many backticks as opened it, so code may hold fewer or more: ``a ` b``.
   /(?<!`)(?<ticks>`+)(?!`)[^]+?(?<!`)\k<ticks>(?!`)/,
-  /\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)/,
-  /!\[[^\]]*\]\([^\s)]+\)/,
-  /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>/,
+  // An address with a space in it stands between angle brackets: ![chart](<my chart.png>), [notes](<my notes.md>).
+  /\[!\[[^\]]*\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)/,
+  /!\[[^\]]*\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)/,
+  /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>(?:(?!<\/?a\b)[^])*<\/a>|<br\s*\/?>/,
+  /<https?:\/\/[^\s<>]+>/,
+  /<(?<tag>b|strong|i|em|del|s|sub|sup|code|kbd)(?:\s[^<>]*)?>(?:(?!<\k<tag>\b)[^])*?<\/\k<tag>>/,
+  /<\/?(?:p|div|center|span|font|small|a)(?:\s[^<>]*)?\/?>/,
+  /&(?:[a-zA-Z][a-zA-Z\d]{1,31}|#\d{1,7}|#[xX][\da-fA-F]{1,6});/,
   // To an address, the parentheses it opens its own; or to a file, with the place in it or without.
-  /\[[^\]]+\]\((?:https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)\)/,
+  // Its words may hold brackets of their own, in code or out of it: [`a[0]`](…), [read(path[, options])](…). A title after the address goes unsaid.
+  // A backtick is read one way only, code's or its own: read both ways, twenty names in code took seconds.
+  /\[(?:`[^`]+`|\[[^[\]]*\]|`(?![^`]+`)|[^[\]`])*\]\((?:<[^<>\n]+>|mailto:[^\s()]+|https?:\/\/(?:[^\s()]|\([^\s()]*\))+|(?:[^\s():]|\([^\s():]*\))+|(?=[^\s:]*[./])(?:[^\s():]|\([^\s():]*\))+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
   /~~(?!\s)[^~]+(?<!\s)~~/,
-  // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**.
-  /\*\*(?!\s)(?:[^*]|\*(?!\*)|\*(?=\*\*(?!\*)))+?(?<!\s)\*\*(?!\*)/,
-  /\*(?!\s)[^*]+(?<!\s)\*/,
+  // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**. Those in code are the code's: **`src/**`**.
+  // Stars that are a whole folder of a path are the path's: src/**/*.ts.
+  /(?!(?<=\/)\*\*\/)\*\*(?!\s)(?:`[^`]+`|`(?![^`]+`)|[^*`]|\*(?!\*)|\*(?=\*\*(?!\*)))+?(?<!\s)\*\*(?!\*)/,
+  /(?<!\*)\*(?!\s)[^*]+(?<!\s)\*(?!\*)/,
   /(?<!\w)_(?![\s_])[^_]+(?<!\s)_(?!\w)/,
-  /https?:\/\/[^\s<>\]]+/,
+  // A server's own address may be in brackets: http://[::1]:3000.
+  /https?:\/\/(?:\[[\da-fA-F:.]+\][^\s<>\]]*|[^\s<>\]]+)/,
   /(?<![\w/&#])#\d+\b/,
 ]
   .map(span => span.source)
   .join('|')
 
-function inline(text: string): ReactNode {
+/** A line's marks drawn. `inLink`: it is a link's words, where an address or a number leads nowhere of its own. */
+function inline(text: string, inLink = false): ReactNode {
   const parts: ReactNode[] = []
   const re = new RegExp(SPANS, 'g')
   let last = 0
@@ -1065,26 +1252,33 @@ function inline(text: string): ReactNode {
     if (m.index > last) parts.push(<Fragment key={key++}>{text.slice(last, m.index)}</Fragment>)
     const token = m[0]
     if (token.startsWith('\\')) parts.push(<Escaped key={key++} token={token} />)
-    else if (token.startsWith('`')) parts.push(<InlineCode key={key++} text={codeIn(token)} />)
+    else if (token.startsWith('&')) parts.push(<Entity key={key++} token={token} />)
+    else if (token.startsWith('`')) parts.push(inLink ? <code key={key++} data-inline-code dir="ltr" className={CODE_CLASS}>{codeIn(token)}</code> : <InlineCode key={key++} text={codeIn(token)} />)
     else if (token.startsWith('[![') || token.startsWith('![')) {
       // An image, alone or as a link's whole label: `![npm](…badge.svg)`, `[![npm](…)](…/package)`.
-      const image = /!\[([^\]]*)\]\(([^\s)]+)\)(?:\]\(([^\s)]+)\))?/.exec(token)!
-      parts.push(<Picture key={key++} token={token} alt={image[1]!} src={image[2]!} href={image[3]} />)
+      const image = /!\[([^\]]*)\]\((<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)(?:\]\((<[^<>\n]+>|[^\s)]+)[^)]*\))?/.exec(token)!
+      parts.push(<Picture key={key++} token={token} alt={image[1]!} src={unbracketed(image[2]!)} href={image[3] && unbracketed(image[3])} />)
     } else if (/^<img\b/i.test(token)) parts.push(<Picture key={key++} token={token} alt={attribute(token, 'alt') ?? ''} src={attribute(token, 'src') ?? ''} width={attribute(token, 'width')} height={attribute(token, 'height')} />)
     else if (/^<\/?(?:picture|source)\b/i.test(token)) parts.push(<Wrapper key={key++} token={token} />)
-    else if (/^<a\s/i.test(token)) {
-      const href = attribute(token, 'href')
-      const label = token.replace(/^<a\s[^>]*>|<\/a>$/gi, '')
-      parts.push(href && /^https?:\/\//.test(href) ? link(href, label, key++) : href ? <FileLink key={key++} label={label} path={href} /> : <Fragment key={key++}>{label}</Fragment>)
-    } else if (/^<br/i.test(token)) parts.push(<br key={key++} />)
+    else if (/^<a\s[^]*<\/a>$/i.test(token)) parts.push(htmlLink(token, key++))
+    else if (/^<br/i.test(token)) parts.push(<Break key={key++} token={token} />)
+    else if (/^<https?:/.test(token)) parts.push(<Address key={key++} address={token.slice(1, -1)} />)
+    else if (/^<\/?(?:p|div|center|span|font|small|a)\b/i.test(token)) parts.push(<Placing key={key++} token={token} />)
+    else if (token.startsWith('<')) parts.push(<Tagged key={key++} token={token} />)
     else if (token.startsWith('[')) {
-      const [, label, to] = /^\[([^\]]+)\]\((.+)\)$/.exec(token)! as unknown as [string, string, string]
-      if (/^https?:\/\//.test(to)) parts.push(link(to, label, key++))
+      const [, label, address] = /^\[((?:`[^`]+`|\[[^[\]]*\]|`(?![^`]+`)|[^[\]`])*)\]\((<[^<>\n]+>|\S+?)(?: +"[^"]*")?\)$/.exec(token)! as unknown as [string, string, string]
+      const to = unbracketed(address)
+      // One with no words leads somewhere a person could not press: a page's anchor.
+      if (label.trim() === '') parts.push(<Fragment key={key++} />)
+      else if (inLink) parts.push(<Fragment key={key++}>{inline(label, true)}</Fragment>)
+      else if (/^(?:https?:\/\/|mailto:)/.test(to)) parts.push(link(to, label, key++))
       else if (to.startsWith('#')) parts.push(<HeadingLink key={key++} label={label} to={to.slice(1)} />)
-      else parts.push(<FileLink key={key++} label={label} path={to} />)
-    } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2))}</del>)
-    else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2))}</strong>)
-    else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1))}</em>)
+      else parts.push(<FileLink key={key++} label={unticked(label)} path={to} />)
+    } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2), inLink)}</del>)
+    else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2), inLink)}</strong>)
+    else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1), inLink)}</em>)
+    // In a link's words, its own address or an issue's number is words.
+    else if (inLink) parts.push(<Fragment key={key++}>{token}</Fragment>)
     else if (token.startsWith('#')) parts.push(<IssueRef key={key++} number={token.slice(1)} />)
     else {
       // A bare address, as GitHub links it: the punctuation that ends the sentence, and a `)` it did not open, are the words after it.

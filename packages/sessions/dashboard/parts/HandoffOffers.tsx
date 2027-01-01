@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import {
   Button,
@@ -96,11 +96,16 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
     const timer = setTimeout(() => setSettling(null), SETTLE_MS)
     return () => clearTimeout(timer)
   }, [settling])
+  // The step shown now: a press done after another session was opened says nothing on that one's step.
+  const shownNow = useRef(shownAs)
+  shownNow.current = shownAs
   const { press, pending: running, overlay } = useRunOffer<'chat.handoff'>(on, (offered, result) => {
     const said = result.ok ? (result.said !== undefined ? { text: result.said, error: false } : null) : { text: result.error, error: true }
-    setSaid(said)
     setPressSaid(sessionOf(projectId, agentId), said ?? undefined)
-    setSettling(offered.key)
+    if (shownNow.current === shownAs) {
+      setSaid(said)
+      setSettling(offered.key)
+    }
     for (const again of stepShown.get(shownAs) ?? []) again()
   })
   const pending = running ?? settling

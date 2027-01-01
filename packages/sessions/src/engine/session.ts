@@ -326,6 +326,8 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       } catch (err) {
         end = { status: 'failed', error: errorMessage(err) }
         failure = err
+        // The conversation the failed turn began is the one what comes next goes on with.
+        resume ||= driverSession.log?.card.caller?.['sessionId'] !== undefined
       }
       // The copies its agent added on its own meanwhile (`add`) are the session's from here on.
       await repos.found()
@@ -350,16 +352,16 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       // hook, which waits for this process. What is in the inbox was written before: this
       // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
       // one keeps it, for when it goes on (`restart.ts`), with the prompts this process owed and never sent.
+      // The queue's prompts never sent (a pause, a turn that failed) came first: lines a resume or the inbox owed the agent before this turn took more.
+      const unsent = queue.slice(sentCount).flatMap(each => (each.line !== undefined ? [each.line] : []))
       if (end.status === 'paused') {
-        // The queue's prompts never sent came first: lines a resume or the inbox owed the agent before this turn took more.
-        const unsent = queue.slice(sentCount).flatMap(each => (each.line !== undefined ? [each.line] : []))
         leg.unread = [...unsent, ...held, ...(await takeInbox(inbox))]
         leg.cutOff = cutOff
       }
       if (end.status === 'stopped' || stopped.aborted) break
       // Then what was said to the run once its card said ended ({@link waitingPath}): after the inbox, which came first.
       const waiting = waitingPath(leg.repo, leg.id)
-      let lines = [...promptLines(await takeInbox(inbox)), ...promptLines(await takeInbox(waiting))]
+      let lines = [...promptLines([...unsent, ...(await takeInbox(inbox))]), ...promptLines(await takeInbox(waiting))]
       // A message queued for later answers no question: while only those wait, they wait on for the answer.
       if (end.status === 'waiting' && lines.every(line => line.kind === 'message' && line.later)) {
         for (const line of lines) await appendInbox(waiting, line)

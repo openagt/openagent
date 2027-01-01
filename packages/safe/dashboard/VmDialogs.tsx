@@ -33,7 +33,7 @@ export function SetUpVmDialog({ open, vm, reload, onClose }: { open: boolean; vm
 function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void>; onClose: () => void }) {
   const close = (
     <div className={cn('flex justify-end', DIALOG_PRESSES_CLASS)}>
-      <Button variant="ghost" onClick={onClose}>
+      <Button variant="secondary" onClick={onClose}>
         Close
       </Button>
     </div>
@@ -57,7 +57,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
         <p>OpenAgent in it is a fresh start: set it up there as you did here. It starts when you log in.</p>
         <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200. Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM.</p>
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
           <a href={VM_URL} target="_blank" rel="noreferrer" onClick={event => isPlainClick(event) && onClose()} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
@@ -128,7 +128,7 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
         </p>
       )}
       <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" loading={starting} disabled={wrong !== undefined || (said.password !== undefined && password === '')}>
@@ -199,7 +199,7 @@ export function ResizeVmDialog({ vm, size, reload, onClose }: { vm: VmRead; size
         {advice !== undefined && <p className="text-warning">{advice}</p>}
         {(wrong ?? (pressed?.ok === false ? pressed.error : undefined)) !== undefined && <p role="alert" className="text-danger">{wrong ?? (pressed?.ok === false ? pressed.error : '')}</p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} disabled={wrong !== undefined} onClick={() => void resize()}>
@@ -252,7 +252,7 @@ export function DeleteVmDialog({ reload, onClose }: { reload: () => Promise<void
         )}
         {pressed?.ok === false && <p role="alert" className="text-danger"><Linked text={pressed.error} /></p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="destructive" loading={busy} disabled={unpushed === undefined} onClick={() => void remove()}>

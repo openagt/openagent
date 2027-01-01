@@ -534,6 +534,8 @@ html[data-pinned] body {
 }
 .pe-prose p {
   margin: 0;
+  /* Each paragraph runs the way its first letter does: Arabic and Hebrew from the right. */
+  unicode-bidi: plaintext;
 }
 .pe-prose p + p,
 .pe-prose ul,
@@ -618,6 +620,35 @@ html[data-pinned] body {
 }
 .ProseMirror-selectednode.pe-token {
   outline: 2px solid var(--primary);
+}
+
+/* A high contrast theme (Windows' contrast themes) paints every fill in the page's own colour and drops every shadow, so
+   what those alone say is gone: which page, session, row, tab or pick is the one, and where a press or an open menu ends.
+   A line in the theme's colours says it instead, drawn over the edge, so nothing moves. A small round thing with nothing
+   in it, a dot, a switch's thumb or a meter's bar, is its colour and nothing else: it keeps it. */
+@media (forced-colors: active) {
+  [data-overlay],
+  button:is([data-variant='default'], [data-variant='secondary'], [data-variant='destructive']):not(:focus-visible) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+  [data-highlighted],
+  :is([aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true'], [role='radio'][data-checked]):not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .rounded-full:empty {
+    forced-color-adjust: none;
+  }
+  [role='switch'] > * {
+    background-color: ButtonText;
+  }
+  [role='switch'][data-checked] {
+    background-color: Highlight;
+  }
+  [role='switch'][data-checked] > * {
+    background-color: HighlightText;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { gitAccountsOf } from '@openagt/git/plugin'
-import { addressOfRemote, repositoryAddress } from '@openagt/git'
+import { addressOfRemote, nodeGitRunner, repositoryAddress } from '@openagt/git'
 import { anyOwner } from '@openagt/team'
 import { PROJECTS } from '@openagt/plugins'
 import { checkoutsOf, type Checkouts } from '@openagt/sessions/folder'
@@ -27,7 +27,10 @@ export const WAIT_MS = 15_000
 /** What a call that waits on a clone answers before it is done: ask again. */
 export type Waiting = { waiting: true }
 
-/** The answers on their way, by what they answer: a second ask joins the first. Kept until a call took the answer. */
+/** How long an answer nobody took is kept: a page asks again at once, a closed one never. */
+const KEPT_MS = 10_000
+
+/** The answers on their way, by what they answer: a second ask joins the first. Kept until a call took the answer, {@link KEPT_MS} at most. */
 const onTheirWay = new Map<string, Promise<unknown>>()
 
 /**
@@ -37,7 +40,13 @@ const onTheirWay = new Map<string, Promise<unknown>>()
  */
 async function answerOf<T>(key: string, start: () => Promise<T>, waitMs: number): Promise<T | Waiting> {
   let work = onTheirWay.get(key) as Promise<T> | undefined
-  if (!work) onTheirWay.set(key, (work = start()))
+  if (!work) {
+    const started = (work = start())
+    onTheirWay.set(key, started)
+    const forget = (): void => void (onTheirWay.get(key) === started && onTheirWay.delete(key))
+    // A later ask starts anew, and is not given what a page closed meanwhile never took, nor a failure again.
+    started.then(() => setTimeout(forget, KEPT_MS).unref(), forget)
+  }
   let timer: NodeJS.Timeout | undefined
   const waited = new Promise<Waiting>(resolve => (timer = setTimeout(() => resolve({ waiting: true }), waitMs)))
   const answer = await Promise.race([work.then(value => ({ value })), waited]).finally(() => clearTimeout(timer))
@@ -92,6 +101,8 @@ export const newProject = act(async (host: RpcComputerHost, { name }: { name: st
   const path = join(homedir(), 'projects', trimmed)
   if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` }
   await mkdir(path, { recursive: true })
+  // A repository of its own, also in a home folder that is one (a person's dotfiles): in that one, it would pass for a project already.
+  await nodeGitRunner()(['init', '-b', 'main'], path)
   return addFolder(host, path)
 })
 

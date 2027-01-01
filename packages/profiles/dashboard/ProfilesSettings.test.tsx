@@ -145,8 +145,17 @@ describe('Settings › Agent profiles', () => {
     await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', options: { plugins: { without: [] } } }]))
     listed = [DEFAULT, { ...REVIEWER, options: { plugins: { without: [] } } }]
     await act(async () => answer({ ok: true, output: { ok: true, id: 'reviewer' } }))
-    await waitFor(() => expect(sent('profiles')).toHaveLength(2))
+    // Read as the page opened, before the pick was saved, and after.
+    await waitFor(() => expect(sent('profiles')).toHaveLength(3))
     expect(pick.textContent).toBe('Every plugin')
+  })
+
+  test('a pick leaves what another device picked in the same profile since this page read it', async () => {
+    render()
+    const reviewer = await section('Reviewer')
+    listed = [DEFAULT, { ...REVIEWER, options: { plugins: { without: ['logs'] }, publish: 'commit' } }]
+    fireEvent.click(within(reviewer).getByRole('button', { name: /No account/ }))
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', options: { plugins: { without: ['logs'] }, publish: 'commit', github: { account: 'octo' } } }]))
   })
 
   test('a pick, "When it finishes" and a name each say "Saved" in their own row once they are stored, and nowhere else; one that could not be saved says nothing (#3142)', async () => {

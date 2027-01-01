@@ -201,8 +201,23 @@ test('put writes a ticket, a plan or meta.json from stdin, never a lock; close m
     assert.deepEqual(shown.json.ticket.pr, { label: '#7', url: 'https://github.com/o/r/pull/7' })
     assert.equal(shown.json.ticket.locked, undefined)
     assert.equal(shown.json.plan, 'Effort: 2\n\n# [Plan] C\n')
-    assert.equal((await run(a!, ['claim', '2026-08-31_c.md'])).json.reason, 'no-ticket')
-    assert.equal((await run(a!, ['close', '2026-08-31_c.md'])).json.reason, 'no-ticket')
+    for (const command of ['claim', 'close']) {
+      const refused = await run(a!, [command, '2026-08-31_c.md'])
+      assert.deepEqual(refused.json, { ok: false, reason: 'closed', file: '2026-08-31_c.md' }, command)
+      assert.equal(refused.stderr, 'tickets/2026-08-31_c.md is closed already: its work is done, or not wanted')
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('put with nothing on its input is refused, and the ticket there is stays: the file it was to read was not there', async () => {
+  const { agents, file, cleanup } = await rig(1)
+  try {
+    const put = await run(agents[0]!, ['put', '2026-08-30_a.md'], '\n')
+    assert.equal(put.code, 1)
+    assert.deepEqual(put.json, { ok: false, reason: 'no-text', file: '2026-08-30_a.md' })
+    assert.match((await file('2026-08-30_a.md'))!, /The first\./)
   } finally {
     await cleanup()
   }

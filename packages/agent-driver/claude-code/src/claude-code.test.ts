@@ -11,6 +11,42 @@ import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
 
+test('a compaction is a step of the agent, said as it begins; one that failed says why; one whose beginning was not said is said once done', () => {
+  const p = new StreamJsonParser()
+  const say = (fields: object) => p.push(JSON.stringify({ type: 'system', session_id: 's', ...fields }))
+  assert.deepEqual(say({ subtype: 'status', status: 'compacting', uuid: 'c1' }), [{ type: 'action', label: 'Compact', id: 'c1' }])
+  assert.deepEqual(say({ subtype: 'status', status: 'compacting', uuid: 'c2' }), [], 'said again, it is the same one')
+  assert.deepEqual(say({ subtype: 'status', status: null, compact_result: 'success', uuid: 'c3' }), [])
+  assert.deepEqual(say({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 160_000 }, uuid: 'c4' }), [])
+  assert.deepEqual(say({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 160_000 }, uuid: 'c5' }), [{ type: 'action', label: 'Compact', id: 'c5' }])
+  say({ subtype: 'status', status: 'compacting', uuid: 'c6' })
+  assert.deepEqual(say({ subtype: 'status', status: null, compact_result: 'failed', compact_error: 'The conversation is too short.', uuid: 'c7' }), [{ type: 'output', id: 'c6', text: 'The conversation is too short.', failed: true }])
+  assert.deepEqual(say({ subtype: 'status', status: null, uuid: 'c8' }), [], 'any other status is none')
+})
+
+test("Claude's API refusing a request again and again is said once, the first quick tries again are not", () => {
+  const p = new StreamJsonParser()
+  const retry = (attempt: number, fields: object = { error_status: 529, error: 'overloaded' }) => p.push(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 600, session_id: 's', ...fields }))
+  assert.deepEqual([1, 2, 3, 4, 5].flatMap(attempt => retry(attempt)), [{ type: 'notice', message: "Claude's API answered 529 (overloaded): Claude Code asks it again by itself, up to 10 times" }])
+  assert.deepEqual(retry(3, { error_status: null, error: 'unknown' }), [{ type: 'notice', message: "Claude's API gave no answer: Claude Code asks it again by itself, up to 10 times" }])
+})
+
+test("a message a hook of the person's stopped says so, with the hook's reason; the CLI's other lines of the kind are none of the chat's", () => {
+  // As Claude Code 2.1.356 says it: the turn is then over at once, a success with nothing said.
+  const line = (fields: object) => new StreamJsonParser().push(JSON.stringify({ type: 'system', subtype: 'informational', level: 'warning', content: 'UserPromptSubmit operation blocked by hook:\n[./check.sh]: Name a ticket\n\n\nOriginal prompt: hello', ...fields }))
+  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook', prompt_kept: false, reason: 'Name a\nticket' } }), [{ type: 'notice', message: "A hook of Claude Code's settings stopped this message, so Claude did not read it: Name a ticket" }])
+  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook' } }), [{ type: 'notice', message: "A hook of Claude Code's settings stopped this message, so Claude did not read it" }])
+  assert.deepEqual(line({ content: "Claude can't use thinking from another organization" }), [])
+})
+
+test('what the agent watches is said by its words for it, the command it watches by whole; a wake-up by its reason, a message by whom it is to', () => {
+  const p = new StreamJsonParser()
+  const call = (name: string, input: object) => p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: name, name, input }] } })).filter(e => e.type === 'action')
+  assert.deepEqual(call('Monitor', { command: 'until [ -s out.txt ]; do sleep 1; done', description: 'the tests’ output', timeout_ms: 1000 }), [{ type: 'action', label: 'Monitor', detail: 'the tests’ output', whole: 'until [ -s out.txt ]; do sleep 1; done', id: 'Monitor' }])
+  assert.deepEqual(call('ScheduleWakeup', { delaySeconds: 480, reason: 'CI takes about 8 minutes', prompt: '<<autonomous-loop-dynamic>>' }), [{ type: 'action', label: 'ScheduleWakeup', detail: 'CI takes about 8 minutes', id: 'ScheduleWakeup' }])
+  assert.deepEqual(call('SendMessage', { to: 'reviewer', message: 'Look again' }), [{ type: 'action', label: 'SendMessage', detail: 'reviewer', id: 'SendMessage' }])
+})
+
 test('StreamJsonParser surfaces assistant text + tool names, keeps the result', () => {
   const p = new StreamJsonParser()
   // The very first line announces the session id (#1322): surfaced immediately, not held for
@@ -77,6 +113,8 @@ test('StreamJsonParser gives each tool call its id, and what the call gave back 
   // A call that failed says so, even with nothing printed.
   assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_3', content: 'Exit code 1', is_error: true }])), [{ type: 'output', id: 'toolu_3', text: 'Exit code 1', failed: true }])
   assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_4', content: '', is_error: true }])), [{ type: 'output', id: 'toolu_4', text: '', failed: true }])
+  // Why Claude Code refused a call comes in a tag of its own.
+  assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_8', content: '<tool_use_error>File has not been read yet.</tool_use_error>', is_error: true }])), [{ type: 'output', id: 'toolu_8', text: 'File has not been read yet.', failed: true }])
   // Nothing printed, or no call named: nothing to say. A user line that is not a result is none either.
   assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_5', content: '' }, { type: 'tool_result', content: 'lost' }, { type: 'text', text: 'hello' }])), [])
   // A long output is cut: its start and its end are kept.
@@ -196,8 +234,21 @@ test('StreamJsonParser gives a subagent its own events, its model off its first 
   assert.deepEqual(p.push(task('task_progress', { tool_use_id: 'toolu_a', usage: { total_tokens: 15379, tool_uses: 1 } })), [{ ...named, status: 'working', task: 'a9c8', model: 'claude-haiku-5-5', tokens: 15379, toolUses: 1 }])
   // Its task is over: the row ends, with all it carried.
   assert.deepEqual(p.push(task('task_notification', { task_id: 'a9c8', tool_use_id: 'toolu_a', status: 'completed' })), [{ ...named, status: 'ended', task: 'a9c8', model: 'claude-haiku-5-5', tokens: 15379, toolUses: 1 }])
+  // The agent sends it a message: it goes on, on the same row, and ends again, now under the message's call.
+  const again = { ...named, status: 'working', task: 'a9c8', model: 'claude-haiku-5-5', tokens: 15379, toolUses: 1 }
+  assert.deepEqual(p.push(task('task_started', { task_id: 'a9c8', tool_use_id: 'toolu_m', is_backgrounded: true })), [again])
+  assert.deepEqual(p.push(result(null, [{ type: 'tool_result', tool_use_id: 'toolu_m', content: 'Message sent.' }])), [{ type: 'output', id: 'toolu_m', text: 'Message sent.' }])
+  assert.deepEqual(p.push(task('task_notification', { task_id: 'a9c8', tool_use_id: 'toolu_m', status: 'completed' })), [{ ...again, status: 'ended' }])
   // A task of a subagent that is no row of this turn ends nothing.
   assert.deepEqual(p.push(task('task_notification', { task_id: 'zz', tool_use_id: 'toolu_gone', status: 'completed' })), [])
+
+  // One a subagent started is a subagent too, whose row its call's answer ends.
+  assert.deepEqual(p.push(assistant('toolu_a', [{ type: 'tool_use', id: 'toolu_n', name: 'Agent', input: { description: 'Count' } }])).slice(-2), [
+    { type: 'action', label: 'Agent', detail: 'Count', id: 'toolu_n', subagent: 'toolu_a' },
+    { type: 'subagent', id: 'toolu_n', name: 'Count', status: 'working' },
+  ])
+  assert.deepEqual(p.push(assistant('toolu_n', [{ type: 'text', text: 'Three.' }])), [{ type: 'text', text: 'Three.', subagent: 'toolu_n' }])
+  assert.deepEqual(p.push(result('toolu_a', [{ type: 'tool_result', tool_use_id: 'toolu_n', content: 'Three.' }])).at(-1), { type: 'subagent', id: 'toolu_n', name: 'Count', status: 'ended' })
 
   // A report handed back is the subagent's text, when it said none of its own.
   p.push(assistant(null, [{ type: 'tool_use', id: 'toolu_h', name: 'Agent', input: { description: 'Hand back' } }]))
@@ -606,6 +657,30 @@ test('runCliSession with the Claude parser rejects on a non-zero exit even when 
   assert.ok(!events.some(e => e.type === 'result'))
 })
 
+test('a turn Claude Code says failed gives its reason, not what a hook printed nor the last thing the agent said', async () => {
+  const why = async (result: Record<string, unknown>, stderr = '') => {
+    const lines = [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Now I update the README.' }] } }), JSON.stringify({ type: 'result', ...result })]
+    const session = await new ClaudeCodeDriver({ spawn: fakeSpawn(lines, 1, stderr) }).start({ cwd: '/ws' })
+    return session.prompt('x').then(() => assert.fail('it failed'), (err: unknown) => (err as { reason: string }).reason)
+  }
+  const hook = 'SessionEnd hook [notify-send done] failed: notify-send: command not found'
+  assert.equal(await why({ subtype: 'success', is_error: true, result: 'API Error: 500 Internal server error' }, hook), 'API Error: 500 Internal server error')
+  assert.equal(await why({ subtype: 'error_during_execution', is_error: true, errors: ['[ede_diagnostic] result_type=user', 'Tool execution failed: EACCES'] }), 'Tool execution failed: EACCES')
+  // It says no reason: what it printed is one.
+  assert.equal(await why({ subtype: 'error_during_execution', is_error: true, errors: ['[ede_diagnostic] result_type=user'] }, 'Out of space.'), 'Out of space.')
+})
+
+test('an answer that comes only with the turn’s end is said: the one of a skill its command runs in a subagent', () => {
+  const p = new StreamJsonParser()
+  const done = (result: string, fields: object = {}) => p.push(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result, ...fields }))
+  assert.deepEqual(done('29 files.'), [{ type: 'text', text: '29 files.' }])
+  // Said already, or none, or why it failed, which the turn's error says.
+  p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'All done.' }] } }))
+  assert.deepEqual(done('All done.'), [])
+  assert.deepEqual(done(''), [])
+  assert.deepEqual(done('API Error: 500', { is_error: true }), [])
+})
+
 test('ClaudeCodeDriver builds correct CLI args (permission mode, system, model)', async () => {
   let captured: string[] = []
   const spawn: SpawnLike = (_cmd, args) => {
@@ -774,6 +849,18 @@ test('ClaudeCodeSession resumes the same session for a chat turn (#714)', async 
   assert.ok(!captured.includes('--append-system-prompt'))
 })
 
+test('a first turn that fails has begun a conversation, which the next message goes on with', async () => {
+  const seen: string[][] = []
+  const spawn: SpawnLike = (cmd, args, opts) => {
+    seen.push([...args])
+    return fakeSpawn([JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sess-1' }), JSON.stringify({ type: 'result', subtype: 'success', is_error: seen.length === 1, result: 'API Error: 529' })], seen.length === 1 ? 1 : 0)(cmd, args, opts)
+  }
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })
+  await assert.rejects(session.prompt('go'), /529/)
+  await session.prompt('go on', { resume: true })
+  assert.equal(seen[1]![seen[1]!.indexOf('--resume') + 1], 'sess-1')
+})
+
 test('ClaudeCodeSession seeds a given session id so the opening prompt resumes it (#720)', async () => {
   let captured: string[] = []
   const spawn: SpawnLike = (_cmd, args) => {
@@ -864,6 +951,13 @@ test('StreamJsonParser passes through rate-limit values it has never seen (#517)
   assert.deepEqual(events, [
     { type: 'rate-limit', limit: { status: 'allowed_warning', window: 'seven_day_opus', resetsAt: 1784079000_000 } },
   ])
+})
+
+test("a message that says the limit was hit says when it frees, with no rate_limit_event beside it", () => {
+  const p = new StreamJsonParser()
+  p.push(JSON.stringify({ type: 'assistant', error: 'rate_limit', message: { content: [{ type: 'text', text: "You've hit your limit" }] }, api_error_params: { rate_limit_info: { status: 'rejected', resetsAt: 1_795_000_000 } } }))
+  const { limited, resetsAt } = p.accountReading(true)
+  assert.deepEqual({ limited, resetsAt }, { limited: true, resetsAt: 1_795_000_000_000 })
 })
 
 test('StreamJsonParser stays silent on a malformed rate_limit_event (#517)', () => {

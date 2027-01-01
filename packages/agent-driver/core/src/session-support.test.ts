@@ -1,7 +1,16 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { OUTPUT_MAX, callArgument, cutOutput, hunkLines, lineCount, patchSize } from './session-support.js'
+import { OUTPUT_MAX, callArgument, cutOutput, hunkLines, lineCount, oneLine, patchSize } from './session-support.js'
+
+test('an emoji where a text is cut goes whole, never half of it', () => {
+  assert.equal(oneLine(`${'x'.repeat(198)}🎉 done`), `${'x'.repeat(198)}…`)
+  assert.equal(oneLine(`${'x'.repeat(197)}🎉 done`), `${'x'.repeat(197)}🎉…`)
+  const half = OUTPUT_MAX / 2
+  const cut = cutOutput(`${'a'.repeat(half - 1)}🎉${'b'.repeat(OUTPUT_MAX)}🎉${'c'.repeat(half - 1)}`)
+  assert.doesNotMatch(cut, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/, 'no half of a character')
+  assert.ok(cut.startsWith(`${'a'.repeat(half - 1)}\n…`) && cut.endsWith(`…\n${'c'.repeat(half - 1)}`))
+})
 
 test('an output that fits the limit is kept whole, without the blank end', () => {
   assert.equal(cutOutput('12 passed\n\n'), '12 passed')

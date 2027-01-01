@@ -57,6 +57,21 @@ test('the page: the computer, the verdict, and three graphs, each day said under
   expect(at('Agents at work at once', 0)).toBe('November 301 agent')
 })
 
+test('the page always says whether the computer is powerful enough: what by on its (i) when it is, and that it is still measured', async () => {
+  const past: Past = { cpus: 29, memory: 39 * 1024 ** 3, agentsKnown: true, verdict, days: days(1) }
+  show({ ...past, verdict: { enough: true, since: '2026-12-28T12:00:00.000Z', cpuShort: 0.004, memoryShort: 0, short: 0.004 } })
+  expect(await screen.findByText('The computer is powerful enough to run your agents')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Since December 28, work had to wait for a free CPU less than 1% of the time your agents were at work' })).toBeTruthy()
+  cleanup()
+  forgetRemembered()
+  show({ ...past, verdict: { cpuShort: 0, memoryShort: 0, short: 0 } })
+  expect(await screen.findByText('Still measuring whether the computer is powerful enough')).toBeTruthy()
+  cleanup()
+  forgetRemembered()
+  show({ ...past, verdict: { enough: false, cpuShort: 0.31, memoryShort: 0, short: 0.31 } })
+  expect(await screen.findByText('We recommend a more powerful computer')).toBeTruthy()
+})
+
 test('why: what is under 1% is not named', () => {
   const said = (cpuShort: number, memoryShort: number, short: number) => reason({ cpuShort, memoryShort, short })
   expect(said(0.31, 0.002, 0.312)).toBe('In the last 30 days, work had to wait for a free CPU 31% of the time your agents were at work')

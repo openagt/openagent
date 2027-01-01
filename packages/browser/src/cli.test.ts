@@ -3,10 +3,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { appendFile, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveChromePath } from '@openagt/util-chrome'
+import { launchChrome } from './chrome.js'
 import { runCli, stateFile } from './cli.js'
 import { AFTER_RUN_MS, shortAddress } from './host.js'
 import type { CdpSession } from './cdp.js'
@@ -35,17 +36,26 @@ const PAGES: Record<string, string> = {
     <script>setTimeout(() => { throw new TypeError('boom') }, 0)</script>
     <button onclick="console.error('clicked wrong')">Break</button>
     <a href="/two">Page two</a>`,
+  '/far': `<!doctype html><title>Far</title><style>html { scroll-behavior: smooth }</style><p id="out">not yet</p>
+    <input type="password" aria-label="Password" value="hunter2"><input type="password" aria-label="Again">
+    <div style="width: 300px; font: 16px/20px monospace"><span style="display: inline-block; width: 240px"></span><a href="/two">Page two</a></div>
+    <div style="height: 4000px"></div><button onclick="document.getElementById('out').textContent = 'pressed'">Far down</button>`,
   '/opener': `<!doctype html><title>Opener</title><p>first tab</p>
     <a href="/two" target="_blank">In a new tab</a>
     <button onclick="console.error('in the first tab')">Log</button>`,
+  '/slow-opener': '<!doctype html><title>Opener</title><a href="/slow" target="_blank">In a new tab</a>',
+  '/slow': '<!doctype html><title>Slow</title><p>here at last</p>',
+  '/long': `<!doctype html><title>Long</title><textarea aria-label="Editor">${'a'.repeat(3000)}</textarea>
+    <a href="data:text/plain,${'b'.repeat(3000)}">Save</a><input aria-label="Name" value="${'c'.repeat(500)}">`,
 }
 
 async function site(): Promise<{ url: string; server: Server }> {
   const server = createServer((req, res) => {
     // Chrome asks every site for its icon: this one has none to miss, so a console holds only what a test's page said.
     if (req.url === '/favicon.ico') return void res.writeHead(204).end()
+    if (req.url === '/notes.zip') return void res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment' }).end('PK')
     const page = PAGES[req.url ?? '']
-    res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? 'not found')
+    setTimeout(() => res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? 'not found'), req.url === '/slow' ? 1000 : 0)
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server }
@@ -149,6 +159,46 @@ test('the agent opens a page, reads it, types, picks, clicks and presses; the ch
   }
 })
 
+test('a password is read as filled in, never what it is; a button far down a page that scrolls smoothly and a link broken over two lines are clicked; back stops at the first page', needsChrome, async () => {
+  const { url, server } = await site()
+  const { diary, cli } = await project()
+  try {
+    const { out } = await cli('open', `${url}/far`)
+    assert.match(out, /\[1\] input\[password\] "Password" \(filled in\)$/m)
+    assert.match(out, /\[2\] input\[password\] "Again" value=""$/m)
+    assert.doesNotMatch(out, /hunter2/)
+    assert.match((await cli('click', '4')).out, /^pressed$/m)
+    assert.match((await cli('click', '3')).out, /^Title: Two$/m)
+
+    // The person goes back in the live view: to the first page, and not to the blank one the browser started on.
+    const view = new URL(String((await lines(diary))[0]?.['url']))
+    const back = () => fetch(`${view.origin}/input?t=${view.searchParams.get('t')}`, { method: 'POST', body: JSON.stringify({ type: 'back' }) })
+    await back()
+    assert.ok(await until(async () => /^Title: Far$/m.test((await cli('read')).out)), 'back on the first page')
+    await back()
+    await new Promise(resolve => setTimeout(resolve, 500))
+    assert.match((await cli('read')).out, /^Title: Far$/m)
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test('Chrome starts under a long temporary folder too, as a session has under a long user name', needsChrome, async () => {
+  const was = process.env['TMPDIR']
+  const long = join(await mkdtemp(join(tmpdir(), 'skill-browser-test-')), 'x'.repeat(80))
+  await mkdir(long)
+  process.env['TMPDIR'] = long
+  try {
+    const started = await launchChrome(chrome!)
+    await started.close()
+    assert.deepEqual(await readdir(long), [], 'and leaves nothing there')
+  } finally {
+    if (was === undefined) delete process.env['TMPDIR']
+    else process.env['TMPDIR'] = was
+  }
+})
+
 test('the browser outlives its run, for the person, and the diary says how long for', needsChrome, async () => {
   const { url, server } = await site()
   const { cwd, diary, cli } = await project()
@@ -183,6 +233,9 @@ test('a dialog never blocks the page: it is accepted and named; wrong input is r
   const { url, server } = await site()
   const { cli } = await project()
   try {
+    const file = await cli('open', `${url}/notes.zip`)
+    assert.equal(file.code, 1)
+    assert.match(file.err, /\/notes\.zip opened no page: it may be a file to download, or answer with nothing \(net::ERR_ABORTED\)/)
     await cli('open', `${url}/dialog`)
     const asked = await cli('click', '1')
     assert.equal(asked.code, 0, asked.err)
@@ -262,6 +315,34 @@ test('the page\'s console is kept: the agent is told of new errors and reads the
     assert.deepEqual(got.filter(line => line.level === 'went').map(line => line.text), [`${url}/`, `${url}/noisy`, `${url}/two`])
     assert.deepEqual(got.at(-1) && { level: got.at(-1)!.level, text: got.at(-1)!.text }, { level: 'debug', text: 'while watched' })
     assert.ok(got.every(line => Math.abs(line.at - Date.now()) < 120_000), 'each line says when it was said')
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test('a new tab that takes a second to answer is printed whole, not as an empty page', needsChrome, async () => {
+  const { url, server } = await site()
+  const { cli } = await project()
+  try {
+    await cli('open', `${url}/slow-opener`)
+    const clicked = (await cli('click', '1')).out
+    assert.match(clicked, /^Title: Slow$/m)
+    assert.match(clicked, /here at last/)
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test("a long text in a field and a link's long address are printed cut, and say so", needsChrome, async () => {
+  const { url, server } = await site()
+  const { cli } = await project()
+  try {
+    const { out } = await cli('open', `${url}/long`)
+    assert.ok(out.includes(`"Editor" value="${'a'.repeat(500)}…"`), out)
+    assert.ok(out.includes(` -> data:text/plain,${'b'.repeat(484)}…`), out)
+    assert.ok(out.includes(`"Name" value="${'c'.repeat(500)}"`), out)
   } finally {
     await cli('close')
     server.close()

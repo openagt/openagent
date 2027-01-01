@@ -18,12 +18,14 @@ const BUDGETS: { args: string[]; ms: number }[] = [
   { args: ['worktree', 'add', '/wt', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['clone', 'https://example.com/repo.git', '/dest'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['fetch', 'origin'], ms: GIT_SLOW_TIMEOUT_MS },
+  // The hook a repository runs after a merge may install its packages.
+  { args: ['merge', '--ff-only', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
   // Local mutations.
   { args: ['add', '-A'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['commit', '-m', 'msg', '--', 'path'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['init'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['checkout', 'branch', '--', 'TODO.md'], ms: GIT_WRITE_TIMEOUT_MS },
-  { args: ['worktree', 'remove', '--force', '/wt'], ms: GIT_WRITE_TIMEOUT_MS },
+  { args: ['worktree', 'remove', '--force', '/wt'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['worktree', 'prune'], ms: GIT_WRITE_TIMEOUT_MS },
   // Reads, which must stay short so a hung one does not hold the daemon for minutes.
   { args: ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], ms: GIT_READ_TIMEOUT_MS },
@@ -74,6 +76,42 @@ test("a status read writes no index: it takes no lock a git add of the agent's o
     assert.notDeepEqual(await readFile(join(repo, '.git', 'index')), before, 'a plain git status does write it: the test sees the difference')
   } finally {
     await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test("a checkout whose only work is a new file is not clean, and its name is read as it is, whatever the person's git is set to", async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'git-settings-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+    git('init', '-q')
+    git('config', 'status.showUntrackedFiles', 'no')
+    await writeFile(join(repo, 'café.txt'), 'new\n')
+    assert.equal(String(git('status', '--porcelain')), '', 'the setting hides it from a plain git status: the test sees the difference')
+    assert.equal(await nodeGitRunner()(['status', '--porcelain'], repo), '?? café.txt\n')
+    assert.equal(await nodeGitRunner()(['status', '--porcelain', '--untracked-files=no'], repo), '', 'a call that asks for none gets none')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test("a clone has an `origin`, and a branch says where it is pushed, whatever the person's git is set to", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'git-settings-'))
+  try {
+    await writeFile(join(home, 'settings'), '[user]\n\tname = t\n\temail = t@example.com\n[clone]\n\tdefaultRemoteName = upstream\n[push]\n\tdefault = nothing\n')
+    const env = { GIT_CONFIG_GLOBAL: join(home, 'settings') }
+    const plain = (cwd: string, ...args: string[]) => String(execFileSync('git', args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] }))
+    const git = nodeGitRunner(env)
+    plain(home, 'init', '-q', '--bare', '-b', 'main', 'shop.git')
+    await git(['clone', '--quiet', '--', join(home, 'shop.git'), join(home, 'shop')], home)
+    const shop = join(home, 'shop')
+    assert.equal(await git(['remote'], shop), 'origin\n')
+    plain(shop, 'commit', '-q', '--allow-empty', '-m', 'first')
+    plain(shop, 'push', '-q', '-u', 'origin', 'HEAD:main')
+    const where = ['for-each-ref', '--format=%(push)', 'refs/heads/main']
+    assert.equal(plain(shop, ...where), '\n', 'a plain git does not say: the test sees the difference')
+    assert.equal(await git(where, shop), 'refs/remotes/origin/main\n')
+  } finally {
+    await rm(home, { recursive: true, force: true })
   }
 })
 
@@ -136,6 +174,27 @@ test("a push failure shows git's reason, not the command echoed back", () => {
   const err = new Error("Command failed: git push origin b\nfatal: 'origin' does not appear to be a git repository\n")
   assert.equal(gitReason(err), "fatal: 'origin' does not appear to be a git repository")
   assert.equal(gitReason(new Error('something odd')), 'something odd')
+  assert.equal(gitReason(new Error('Command failed: git push origin b\n')), 'Command failed: git push origin b', 'when git printed nothing')
+  // A hook stopped it, and says why in words of its own, last.
+  const hook = "Command failed: git merge x\n⧗ input: Merge main\n✖ type may not be empty [type-empty]\n✖ found 1 problem, 0 warnings\nhusky - commit-msg script failed (code 1)\nNot committing merge; use 'git commit' to complete the merge.\n"
+  assert.equal(gitReason(new Error(hook)), '✖ type may not be empty [type-empty] · ✖ found 1 problem, 0 warnings · husky - commit-msg script failed (code 1)')
+})
+
+test('a refusal that names files under it is said with them, the first five', () => {
+  const refused = (files: string[]) => gitReason(new Error(`Command failed: git merge x\nerror: Your local changes to the following files would be overwritten by merge:\n${files.map(file => `\t${file}\n`).join('')}Please commit your changes or stash them before you merge.\nAborting\n`))
+  assert.equal(refused(['a.txt', 'b c.txt']), 'error: Your local changes to the following files would be overwritten by merge: a.txt, b c.txt')
+  assert.equal(refused(['1', '2', '3', '4', '5', '6', '7']), 'error: Your local changes to the following files would be overwritten by merge: 1, 2, 3, 4, 5 and 2 more')
+})
+
+test("git says its words in English, whatever the computer's language: they are read for why it refused", async () => {
+  const before = process.env['LANGUAGE']
+  process.env['LANGUAGE'] = 'de'
+  try {
+    assert.equal(await nodeGitRunner()(['-c', 'alias.language=!echo "$LANGUAGE"', 'language'], tmpdir()), 'C\n')
+  } finally {
+    if (before === undefined) delete process.env['LANGUAGE']
+    else process.env['LANGUAGE'] = before
+  }
 })
 
 test('a file in a commit is read as its bytes, not as text', async () => {

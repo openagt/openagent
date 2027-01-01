@@ -216,6 +216,25 @@ test("with one account a refused turn fails as before, and the account is kept o
   assert.equal(readAccounts(path).find(a => a.name === 'Dani')?.refused, REFUSED)
 }))
 
+test("with one account a turn its limit stops fails as before, and the account is kept out of unattended work until the limit frees; one model's own limit keeps nothing out", withFile(async (path, home) => {
+  const frees = NOW + 60 * HOUR
+  const accounts = accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW })
+  const limited = async (lines: string[]) => {
+    const session = await new ClaudeCodeDriver({ spawn: turns([{ lines, code: 1 }, { lines: DONE('fine') }], []), env: home.env, accounts }).start({ cwd: '/ws' })
+    await assert.rejects(session.prompt('go'), (err: unknown) => !(err instanceof UsageLimitError))
+    return session
+  }
+  // One model's week is used up, and the account's own windows have room: work on another model goes on.
+  const oneModel = LIMITED(frees).map(line => line.replace('"rateLimitType":"five_hour"', '"rateLimitType":"seven_day_opus"').replace('"utilization":1,', '"utilization":0.4,'))
+  await limited(oneModel)
+  assert.equal(readAccounts(path)[0]?.limitedUntil, undefined)
+  const session = await limited(LIMITED(frees))
+  assert.equal(readAccounts(path)[0]?.limitedUntil, frees)
+  // The person's own sessions still try it, and what is asked beside them is asked of it.
+  assert.equal(accounts.first(home.env)?.name, OWN_NAME)
+  assert.equal((await session.prompt('again')).text, 'fine')
+}))
+
 test('a message picks the account the session goes on on, the same conversation (#3017): one a limit keeps out is asked first, and passed over, said why, while it still is', withFile(async (path, home) => {
   home.add('Dani', DANI)
   renameAccount(OWN_NAME, 'Rom', path)
@@ -271,6 +290,20 @@ test('a run starts on the account it was told to; with every account at its limi
   // Nothing is started while every account is out.
   await assert.rejects(session.prompt('again'), UsageLimitError)
   assert.equal(seen.length, 2)
+}))
+
+test('with an account its agent refused among those that are out, the turn does not end as if each only had to wait', withFile(async (path, home) => {
+  home.add('Dani', DANI)
+  const driver = () => new ClaudeCodeDriver({ spawn: turns([], []), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) })
+  const says = async (words: string) => {
+    const session = await driver().start({ cwd: '/ws' })
+    await assert.rejects(session.prompt('go'), (err: unknown) => err instanceof UsageLimitError && (assert.equal(err.message, words), true))
+  }
+  markLimited(OWN_NAME, NOW + 3 * HOUR, NOW, path)
+  markLimited('Dani', undefined, NOW, path, REFUSED)
+  await says(`No Claude account can go on: Claude refused Dani's, and ${OWN_NAME}'s is at its limit, free again in 3 h. Settings › Accounts says why.`)
+  markLimited(OWN_NAME, undefined, NOW, path, REFUSED)
+  await says(`No Claude account can go on: Claude refused ${OWN_NAME}'s and Dani's. Settings › Accounts says why.`)
 }))
 
 test('a limit line on a turn that went through, a turn that failed on something else, and a stopped turn are no limit to switch over', withFile(async (path, home) => {

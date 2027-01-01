@@ -80,6 +80,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!isPutFile(file))
       throw new Refused({ ok: false, reason: 'invalid-path', file }, `${file} is not a file under ${TICKETS_DIR}/ this command writes: a ticket, its .plan.md, or ${META_FILE}`)
     const content = await io.stdin()
+    // Nothing came in: a file that was not found, or no input at all. Written, it would empty the ticket there is.
+    if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', file }, `${file} is read from stdin, and nothing came: it is left as it is`)
     await commandWrite(io.cwd, async dir => {
       await nodeDataFiles().write(join(dir, TICKETS_DIR, file), content)
     }, git)
@@ -102,7 +104,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       return { ok: true }
     }, git)
     if (!outcome.ok) {
-      if (outcome.reason === 'no-ticket') throw noTicket(file)
+      if (outcome.reason === 'no-ticket') throw await notOpen(file, io, git)
       throw new Refused({ ...outcome, file }, `${TICKETS_DIR}/${file} is claimed by ${outcome.holder ?? 'someone else'}, not by you`)
     }
     return { ok: true, file: `${TICKETS_DIR}/${file}` }
@@ -127,7 +129,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       const fs = nodeDataFiles()
       return (await holdsTicket(dir, file, fs)) ? applyClaim(dir, file, holder, fs) : undefined
     }, git)
-    if (!outcome) throw noTicket(file)
+    if (!outcome) throw await notOpen(file, io, git)
     if (!outcome.ok) throw new Refused({ ok: false, reason: 'claimed', ...(outcome.holder === undefined ? {} : { holder: outcome.holder }), file }, `${TICKETS_DIR}/${file} is claimed by ${outcome.holder ?? 'someone else'}: pick another ticket`)
     return { ok: true, file: `${TICKETS_DIR}/${file}`, holder, earlier: outcome.earlier }
   },
@@ -164,6 +166,12 @@ async function identity(cwd: string, git: GitRunner): Promise<string> {
 
 function noTicket(file: string): Refused {
   return new Refused({ ok: false, reason: 'no-ticket', file }, noTicketSaid(file))
+}
+
+/** Why a ticket that is not open is refused: it closed, or there is none. */
+async function notOpen(file: string, { cwd }: CliIo, git: GitRunner): Promise<Refused> {
+  if (!(await readShownTicket(TICKETS_DIR, file, await commandReader(cwd, git)))?.ticket.closed) return noTicket(file)
+  return new Refused({ ok: false, reason: 'closed', file }, `${TICKETS_DIR}/${file} is closed already: its work is done, or not wanted`)
 }
 
 /** Whether `put` writes a file: a ticket, a ticket's plan, or the meta file — never a lock: claims go through `claim`. */

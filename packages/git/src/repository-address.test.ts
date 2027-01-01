@@ -58,8 +58,20 @@ test('the host of a remote: scp-like, ssh and https addresses; none for a folder
 
 test("a repository's address as a person types it gives what git is given, the one address every machine knows it by, and its name; a search word gives none", () => {
   assert.deepEqual(typedRepository('github.com/ada/shop'), { url: 'https://github.com/ada/shop', address: 'github.com/ada/shop', name: 'shop' })
+  for (const www of ['https://www.github.com/ada/shop', 'www.github.com/ada/shop/pull/3', 'git clone https://WWW.GitHub.com/ada/shop'])
+    assert.equal(typedRepository(www)?.address, 'github.com/ada/shop', www)
+  assert.equal(typedRepository('https://www.example.com/ada/shop')?.address, 'www.example.com/ada/shop', 'another host may answer to one name alone')
   assert.deepEqual(typedRepository('git@github.com:ada/Shop.git'), { url: 'git@github.com:ada/Shop.git', address: 'github.com/ada/shop', name: 'Shop' })
+  assert.deepEqual(typedRepository('github.com/ada/.github'), { url: 'https://github.com/ada/.github', address: 'github.com/ada/.github', name: '.github' })
+  assert.equal(typedRepository('git@github.com:ada/.dotfiles.git')?.name, '.dotfiles')
+  for (const typed of ['github.com/ada/.git', 'github.com/ada/..', 'github.com/ada/..git', 'github.com/./shop']) assert.equal(typedRepository(typed), undefined, typed)
   assert.deepEqual(typedRepository('gitlab.example.com/Team/Sub/My.App'), { url: 'https://gitlab.example.com/Team/Sub/My.App', address: 'gitlab.example.com/team/sub/my.app', name: 'My.App' })
+  // The command that clones it, as its host's Code button and its README give it.
+  for (const typed of ['git clone https://github.com/ada/shop.git', '$ git clone "https://github.com/ada/shop.git"', 'git clone  https://github.com/ada/shop.git/']) assert.deepEqual(typedRepository(typed), { url: 'https://github.com/ada/shop.git', address: 'github.com/ada/shop', name: 'shop' }, typed)
+  assert.equal(typedRepository('git clone git@github.com:ada/shop.git')?.url, 'git@github.com:ada/shop.git')
+  assert.deepEqual(typedRepository('gh repo clone ada/shop'), { url: 'https://github.com/ada/shop', address: 'github.com/ada/shop', name: 'shop' })
+  // A command that asks for more than the repository, or for something not an address, is none.
+  for (const typed of ['git clone', 'git clone ada/shop', 'git clone https://github.com/ada/shop.git here', 'git clone --upload-pack=sh https://github.com/ada/shop', 'git clone -c', 'gh repo clone shop', 'gh repo clone -u/x']) assert.equal(typedRepository(typed), undefined, typed)
   for (const typed of ['', 'shop', 'ada/shop', '/Users/ada/shop', 'https://me:token@github.com/ada/shop', 'github.com/ada/../etc']) assert.equal(typedRepository(typed), undefined, typed)
 })
 

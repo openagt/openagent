@@ -1,4 +1,4 @@
-import { nodeGitRunner, gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
+import { nodeGitRunner, gitFoldersOf, keptGit, originDefaultBranch, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
 import { agentIdFromWorktreeDir } from '@openagt/sessions/folder'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -329,14 +329,14 @@ export function soft(git: GitRunner, cwd: string): (args: string[]) => Promise<s
 }
 
 /**
- * The project's default branch: what the remote points HEAD at, else the first local conventional
- * one. Read again only once the refs it is read from changed (`keptGit`): a run's page reads its
+ * The project's default branch: origin's ({@link originDefaultBranch}), which a session's branch
+ * starts from, else the first local conventional one. Read again only once the refs it is read from changed (`keptGit`): a run's page reads its
  * branch for two of its parts at once.
  */
 export async function detectBase(git: GitRunner, repo: string): Promise<string | undefined> {
+  const main = await originDefaultBranch(repo, git)
+  if (main !== undefined) return main
   const kept = (args: string[], ref: string): Promise<string> => keptGit(git, args, repo, folders => refFiles(folders.common, ref)).then(out => out.trim(), () => '')
-  const head = await kept(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], 'refs/remotes/origin/HEAD')
-  if (head) return head
   for (const name of ['main', 'master']) {
     if (await kept(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], `refs/heads/${name}`)) return name
   }

@@ -19,7 +19,7 @@ import { ShowSidebarButton } from './SidebarToggle.js'
 import { buttonVariants } from './ui/button.js'
 import { DIALOG_PRESSES_CLASS } from './ui/dialog.js'
 import { ScrollArea } from './ui/scroll-area.js'
-import { InSection } from './ui/section.js'
+import { SmallSections } from './ui/section.js'
 import { navRowClass } from './ui/nav-row.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
@@ -156,7 +156,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
       >
         {mark}
         {/* Beside a status, the name stays whole: the status is what is cut. */}
-        <span className={cn('truncate', status !== undefined && 'shrink-0')}>{title}</span>
+        <span title={status === undefined ? title : undefined} className={cn('truncate', status !== undefined && 'shrink-0')}>{title}</span>
         {status}
       </a>
     </li>
@@ -297,7 +297,7 @@ export function SettingsMain(props: SettingsProps) {
           {/* Keyed by the project too: an entry's reads and picks are of the project it was drawn for. */}
           <div key={`${current.id}/${project?.id ?? ''}`}>
             <SettingsFootContext.Provider value={foot}>
-              <InSection>{current.body({ projects: props.projects, item: current.id === entry ? openItem : undefined, onEntry })}</InSection>
+              <SmallSections>{current.body({ projects: props.projects, item: current.id === entry ? openItem : undefined, onEntry })}</SmallSections>
             </SettingsFootContext.Provider>
           </div>
         </div>

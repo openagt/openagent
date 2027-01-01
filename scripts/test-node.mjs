@@ -11,7 +11,8 @@
 //   a queue, and seven tests failed in every agent's checkout alone. Kept: `OPENAGENT_NETWORK_TESTS`,
 //   which a person sets to run the tests that reach the network. Nor a git identity in the
 //   environment (`GIT_AUTHOR_NAME`, …), which a person's shell may set: it outranks the name a
-//   test's repository is given, and a test that read its commit's author read the person's.
+//   test's repository is given, and a test that read its commit's author read the person's. Nor git
+//   settings handed over in it (`GIT_CONFIG_COUNT`, …), as a session's are, which outrank a repository's.
 // - No coding agent's own CLI: `claude`, `codex` and `opencode` are stand-ins first on PATH that refuse, as on
 //   CI where none is installed. A test that forgot its own stand-in (a `spawn`, a fake driver, a
 //   quota source) would start the person's real agent, with its MCP servers and its login: one run
@@ -29,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 
 const KEPT = new Set(['OPENAGENT_NETWORK_TESTS'])
 const GIT_IDENTITY = new Set(['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'])
-const dropped = name => ((name.startsWith('OPENAGENT_') || name === 'AGENT_ID') && !KEPT.has(name)) || GIT_IDENTITY.has(name)
+const dropped = name => ((name.startsWith('OPENAGENT_') || name === 'AGENT_ID') && !KEPT.has(name)) || GIT_IDENTITY.has(name) || /^GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)$/.test(name)
 
 const scratch = mkdtempSync(join(tmpdir(), 'openagent-test-'))
 const configHome = join(scratch, 'config')

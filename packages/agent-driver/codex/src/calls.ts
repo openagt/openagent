@@ -12,8 +12,14 @@ export const CODEX_CALLS: AgentCalls = {
     fileChange: { verb: 'Edited', doing: 'Editing', kind: 'edit', detail: 'path' },
     mcpToolCall: { verb: 'Called', doing: 'Calling', kind: 'other' },
     webSearch: { verb: 'Searched the web', doing: 'Searching the web', kind: 'web', detail: 'query' },
+    // What a search of the web does with what it found: a page it opened, words it looked for in one.
+    openPage: { verb: 'Fetched', doing: 'Fetching', kind: 'other' },
+    findInPage: { verb: 'Searched a page for', doing: 'Searching a page for', kind: 'web', detail: 'query' },
     imageView: { verb: 'Viewed', doing: 'Viewing', kind: 'read', detail: 'path' },
+    imageGeneration: { verb: 'Made a picture', doing: 'Making a picture', kind: 'other' },
     // One agent's message to another: a sub agent's report to the agent (`root`), or the agent's to a sub agent.
     message: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
+    contextCompaction: { verb: 'Compacted the conversation', doing: 'Compacting the conversation', kind: 'other' },
+    sleep: { verb: 'Waited', doing: 'Waiting', kind: 'other' },
   },
 }

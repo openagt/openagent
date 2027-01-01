@@ -164,7 +164,7 @@ export function AutomationForm({
       )}
       <FormFoot where={whereHint(draft, schedulerRuns)}>
         <Button
-          variant="ghost"
+          variant="secondary"
           disabled={saving}
           onClick={() => {
             forget()

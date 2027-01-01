@@ -37,6 +37,7 @@ vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => P
 // what Start would send. The two used to be assertable only together, which hid this exact bug: the
 // composer's own `prompt` state was set alongside the editor call, so a dropped `loadTemplate` still
 // submitted the right text while the user looked at an empty box and had nothing to edit.
+const boxFocused = vi.hoisted(() => vi.fn())
 vi.mock('./PromptEditor.js', async () => {
   const { forwardRef, useEffect, useImperativeHandle, useRef, useState } = await import('react')
   const PromptEditor = forwardRef((props: any, ref: any) => {
@@ -49,7 +50,7 @@ vi.mock('./PromptEditor.js', async () => {
     }
     useImperativeHandle(ref, () => ({
       clear: () => put(''),
-      focus: () => {},
+      focus: boxFocused,
       // Loading a command puts its text in the box, which is what makes it submittable.
       loadTemplate: (text: string) => {
         if (!ready) return false
@@ -725,6 +726,15 @@ describe('images', () => {
     URL.revokeObjectURL = vi.fn()
   })
 
+  test('an image copied as a file, its name beside it as a Mac\u2019s Finder puts it, is the image; with other words, the words are', () => {
+    sendImage.mockResolvedValue({ ok: true, name: kept(1) })
+    renderComposer({ inAgent: true })
+    paste([image('a table.png')], 'Q1 revenue')
+    expect(tiles()).toHaveLength(0)
+    paste([image('a.png'), image('b.png')], 'a.png\rb.png')
+    expect(tiles()).toHaveLength(2)
+  })
+
   test('a pasted screenshot is a tile in a row above the text, inside the box, kept at once; the send goes with its name', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(1) })
     const { onSubmit } = renderComposer({ inAgent: true })
@@ -742,6 +752,20 @@ describe('images', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
+  })
+
+  test('an image pasted in the middle of the text leaves the caret there; one dropped from elsewhere brings the keyboard to the box', () => {
+    sendImage.mockResolvedValue({ ok: true, name: kept(1) })
+    renderComposer({ inAgent: true })
+    boxFocused.mockClear()
+    screen.getByLabelText('prompt').focus()
+    paste([image()])
+    expect(tiles()).toHaveLength(1)
+    expect(boxFocused).not.toHaveBeenCalled()
+    screen.getByLabelText('prompt').blur()
+    drop([image('b.png')])
+    expect(tiles()).toHaveLength(2)
+    expect(boxFocused).toHaveBeenCalledOnce()
   })
 
   test('an image goes alone: the send is there with no words, in the place of a working agent\'s Stop, and gone once the image is taken out', async () => {
@@ -893,6 +917,16 @@ describe('files', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
+  })
+
+  test('a dropped folder says it is one, and is not sent', async () => {
+    renderComposer({ inAgent: true })
+    // What a browser hands over for a folder: a file by its name, which fails to read.
+    const folder = new File([], 'shop')
+    const unread = { arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')) }
+    drop([Object.defineProperties(folder, { size: { value: 4096 }, slice: { value: () => unread } })])
+    expect(await screen.findByRole('group', { name: 'shop: This is a folder, or a file that cannot be read' })).toBeTruthy()
+    expect(sendFile).not.toHaveBeenCalled()
   })
 
   describe('anywhere on the page', () => {

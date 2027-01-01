@@ -126,7 +126,8 @@ export function ReportBugPanel({
       role="dialog"
       aria-label="Report a bug"
       data-overlay="panel"
-      className="fixed bottom-3 z-40 flex max-h-[calc(100vh-1.5rem)] w-104 max-w-[calc(100vw-5.5rem)] flex-col rounded-lg bg-card text-sm shadow-lg ring-1 ring-hairline"
+      // On a phone the rail is in a sheet over the page: the panel stands over that sheet.
+      className="fixed bottom-3 z-40 max-md:z-50 flex max-h-[calc(100vh-1.5rem)] w-104 max-w-[calc(100vw-5.5rem)] flex-col rounded-lg bg-card text-sm shadow-lg ring-1 ring-hairline"
       style={{ left }}
       onKeyDown={onKeyDown}
     >
@@ -164,7 +165,7 @@ export function ReportBugPanel({
               <ExternalLink className="size-3.5" aria-hidden />
               Open on GitHub
             </ButtonLink>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={onAnother}>
+            <Button type="button" variant="secondary" size="sm" onClick={onAnother}>
               Report another bug
             </Button>
           </div>

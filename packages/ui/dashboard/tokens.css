@@ -20,7 +20,7 @@
   --muted: #e7e7e9;
   --muted-foreground: #5f6069;
   /* A row's second line, an age. */
-  --faint-foreground: #7d7e87;
+  --faint-foreground: #6c6d75;
   /* An edge is black at a tenth, as dark's is white at a tenth: it darkens whichever grey it lies on. */
   --border: rgb(0 0 0 / 10%);
   /* The edge of what a person types into or ticks, as shadcn's: the border's own colour in light,
@@ -43,6 +43,8 @@
   --warning: oklch(0.666 0.179 58.318);
   --danger: oklch(0.577 0.245 27.325);
   --info: oklch(0.546 0.245 262.881);
+  /* The blue of a whole bar, where --info, made for a mark or a word, is too loud (#3378). */
+  --info-calm: oklch(0.58 0.13 252);
   --merged: oklch(0.541 0.281 293.009);
 
   /* Code, a colour per kind of word (lib/highlight.tsx), in Claude Code on the web's own hues, read from its page. */
@@ -81,7 +83,7 @@
   --card-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --faint-foreground: oklch(0.58 0 0);
+  --faint-foreground: oklch(0.62 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --shadow-tint: #000000;
@@ -97,6 +99,7 @@
   --warning: oklch(0.828 0.189 84.429);
   --danger: oklch(0.704 0.191 22.216);
   --info: oklch(0.707 0.165 254.624);
+  --info-calm: oklch(0.72 0.11 250);
   --merged: oklch(0.702 0.183 293.541);
 
   /* Code, in Claude Code on the web's own dark hues. */

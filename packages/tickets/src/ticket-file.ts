@@ -64,6 +64,8 @@ export function newTicketFile(title: string, day: string, taken: ReadonlySet<str
     title
       .toLowerCase()
       .normalize('NFKD')
+      // A letter without its accent, which NFKD parted from it: `resume`, not `re-sume`.
+      .replace(/\p{M}+/gu, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 60)

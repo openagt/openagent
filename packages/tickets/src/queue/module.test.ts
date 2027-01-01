@@ -7,6 +7,8 @@ test('entryLabel shows a leading link\'s text, opens only an absolute http(s) ta
   assert.deepEqual(entryLabel('[Login page](tickets/2026-08-01_login-page.md) — needs the cookie first'), { text: 'Login page' })
   assert.deepEqual(entryLabel('[Upstream bug](https://github.com/x/y/issues/1)'), { text: 'Upstream bug', url: 'https://github.com/x/y/issues/1' })
   assert.deepEqual(entryLabel('  Tidy the loader  '), { text: 'Tidy the loader' })
+  // A title may hold brackets of its own.
+  assert.deepEqual(entryLabel('[[Bug] Crash on start](tickets/2026-08-03_crash.md)'), { text: '[Bug] Crash on start' })
   // A link further in is part of a sentence, not the entry's name.
   assert.deepEqual(entryLabel('Read [the spec](README.md) first'), { text: 'Read [the spec](README.md) first' })
 })
@@ -63,6 +65,7 @@ test('a link already on the queue is left as it is: by its target when it points
   assert.equal(alreadyQueued(open, { text: 'Create tickets/2026-08-01_login-page.plan.md' }), false)
   // A plain text is not matched by a link's text: the two are different lines on the queue.
   assert.equal(alreadyQueued(open, { text: 'Login page' }), false)
+  assert.equal(alreadyQueued(['[[Bug] Crash on start](tickets/2026-08-03_crash.md)'], { text: '[Bug] Crash on start', href: 'tickets/2026-08-03_crash.md' }), true)
 
   const { queue, seen } = queueOf(open)
   assert.deepEqual(

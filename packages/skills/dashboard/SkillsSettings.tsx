@@ -210,9 +210,9 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
         </label>
       }
       actions={
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-2">
           {source && (
-            <Button size="sm" variant="ghost" loading={updating.busy} onClick={() => void updating.run(async () => {
+            <Button size="sm" variant="secondary" loading={updating.busy} onClick={() => void updating.run(async () => {
               setUpToDate(undefined)
               const answer = await sendUpdate(host, skill.name)
               if (answer.ok && !answer.changed) setUpToDate(answer.ref)
@@ -223,7 +223,7 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
             </Button>
           )}
           <ConfirmDialog
-            trigger={<Button size="sm" variant="ghost">Remove</Button>}
+            trigger={<Button size="sm" variant="secondary">Remove</Button>}
             title={`Remove ${skill.name}?`}
             body="No run gets it after this, whatever its agent profile or its session says. A run already going keeps it until it ends."
             confirmLabel="Remove"
@@ -363,7 +363,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={installing.error} /></p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-              <AlertDialog.Close render={<Button variant="ghost" disabled={installing.busy}>Cancel</Button>} />
+              <AlertDialog.Close render={<Button variant="secondary" disabled={installing.busy}>Cancel</Button>} />
               <Button variant="outline" disabled={installing.busy} onClick={() => install(false)}>
                 No, only where turned on
               </Button>

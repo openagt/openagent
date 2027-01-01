@@ -29,8 +29,9 @@ interface Seen {
 }
 
 /** An ACP agent that answers every prompt with "Done", and ends once stdin closes. */
-function scripted({ refuse, dies }: Scripted = {}, runs: Seen[] = []): SpawnLike {
+function scripted(script: Scripted = {}, runs: Seen[] = []): SpawnLike {
   return (_command, args, { env }) => {
+    const { refuse, dies } = script
     const seen: Seen = { args, env, asked: [] }
     runs.push(seen)
     const [stdin, stdout, stderr] = [new PassThrough(), new PassThrough(), new PassThrough()]
@@ -126,6 +127,16 @@ test('a session started to resume a conversation goes on with it; one the agent 
   const resumed = await prompted({ resume: true }, { resumeSessionId: 'old' })
   assert.deepEqual([resumed.asked('session/resume')[0]!['sessionId'], resumed.turn.sessionId], ['old', 'old'])
   await assert.rejects(prompted({ resume: true }, { resumeSessionId: 'old' }, { refuse: { method: 'session/resume', message: 'Session not found: old' } }), ConversationGoneError)
+})
+
+test('a turn that failed leaves its conversation to go on with', async () => {
+  const runs: Seen[] = []
+  const script: Scripted = { refuse: { method: 'session/prompt', message: 'Overloaded' } }
+  const session = await new AcpDriver(AGENT, { spawn: scripted(script, runs), env: {} }).start({ cwd: '/ws' })
+  await assert.rejects(session.prompt('go'), /Overloaded/)
+  delete script.refuse
+  assert.equal((await session.prompt('go on', { resume: true })).text, 'Done')
+  assert.deepEqual(runs[1]!.asked.map(one => one.method), ['initialize', 'session/resume', 'session/prompt'])
 })
 
 test('an image no longer kept here is said in words, and the message still goes', async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { CornerLeftUp, Folder, FolderGit2, FolderOpen, X } from 'lucide-react'
-import { BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import type { Browsed } from '../src/browse-folder.js'
 import { addFolderToSearch, browseFolder } from './calls.js'
 
@@ -32,6 +32,22 @@ export function splitTyped(typed: string): { folder: string; name: string } {
   const cut = Math.max(typed.lastIndexOf('/'), typed.lastIndexOf('\\'))
   if (cut < 0) return typed === '~' ? { folder: '~', name: '' } : { folder: HOME_PATH, name: typed }
   return { folder: typed.slice(0, cut + 1), name: typed.slice(cut + 1) }
+}
+
+/**
+ * What Tab makes of the start of a name, as a shell's does: the whole name of the one folder that starts so (`whole`),
+ * or as much as all of those that do have in common. None when that adds nothing.
+ */
+export function completed(name: string, folders: readonly string[]): { name: string; whole: boolean } | undefined {
+  const starting = name === '' ? [] : folders.filter(one => one.toLowerCase().startsWith(name.toLowerCase()))
+  const [first, ...others] = starting
+  if (first === undefined) return undefined
+  if (others.length === 0) return { name: first, whole: true }
+  const letters = [...first]
+  let shared = 0
+  while (shared < letters.length && others.every(one => [...one][shared]?.toLowerCase() === letters[shared]!.toLowerCase())) shared++
+  const common = letters.slice(0, shared).join('')
+  return common.length > name.length ? { name: common, whole: false } : undefined
 }
 
 /** A folder's path as the field holds it: the home folder written `~`, a separator at its end, so its folders are listed. */
@@ -77,7 +93,15 @@ export function FolderBrowser({
   const { folder, name } = splitTyped(typed)
   // Each answer says which folder it lists: the one before stays in place while the next is read.
   const loaded = useLoaded<{ folder: string; answer: Browsed } | null>(
-    () => browseFolder(host, folder).then(answer => ({ folder, answer }), () => ({ folder, answer: { ok: false as const, error: 'Could not reach the daemon.' } })),
+    () =>
+      browseFolder(host, folder).then(
+        answer => ({ folder, answer }),
+        (err: unknown) => {
+          // OpenAgent not reached: the read is made again until it is, and the page's banner says so meanwhile.
+          if (isUnreachable(err)) throw err
+          return { folder, answer: { ok: false as const, error: err instanceof Error ? err.message : 'The folder could not be read.' } }
+        },
+      ),
     null,
     [folder],
     'previous',
@@ -117,7 +141,19 @@ export function FolderBrowser({
     else go(entry.path)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: () => void }) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing) return
+    // Held with Shift, they select what is typed, as in any field: Base UI would mark the first row, or the last.
+    if (event.shiftKey && (event.key === 'Home' || event.key === 'End')) return event.preventBaseUIHandler?.()
+    if (event.key === 'Tab' && !event.shiftKey && listing && current) {
+      const more = completed(name, listing.folders.map(one => one.name))
+      // Nothing to complete: Tab goes on to the press, as anywhere.
+      if (!more) return
+      event.preventDefault()
+      event.preventBaseUIHandler?.()
+      onTyped(`${folder}${more.name}${more.whole ? listing.separator : ''}`)
+      return
+    }
+    if (event.key !== 'Enter') return
     if (!(event.metaKey || event.ctrlKey) && highlighted.current !== undefined) return
     event.preventDefault()
     event.preventBaseUIHandler?.()
@@ -157,7 +193,7 @@ export function FolderBrowser({
           {press}
         </Button>
       </div>
-      {problem && <p className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}>{problem}</p>}
+      {problem && <p role={error ? 'alert' : undefined} className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}>{problem}</p>}
       <div className="max-h-[min(24rem,calc(100dvh-14rem))] overflow-y-auto overscroll-contain p-1.5">
         {loaded === null ? (
           <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
@@ -183,6 +219,9 @@ export function FolderBrowser({
       <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
         <span>
           <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+        </span>
+        <span>
+          <Kbd>Tab</Kbd> complete
         </span>
         <span>
           <Kbd>Enter</Kbd> open

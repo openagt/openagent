@@ -153,13 +153,13 @@ test('the sign-in page is read whole off the link Claude Code draws, however its
 test('with no browser here, the sign-in page is handed over, and the code pasted back reaches Claude Code, which then shows the login', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'claude-mint-'))
   try {
-    // Stands in for Claude Code with no browser: it draws the link, and takes the code typed into its terminal.
+    // Stands in for Claude Code with no browser: it draws the link, whole only when asked to, and takes the code typed into its terminal.
     const stub = join(dir, 'stub.mjs')
     await writeFile(
       stub,
       `if (!process.stdout.isTTY || !process.stdin.isTTY) { console.log('no terminal'); process.exit(1) }
 process.stdin.setRawMode(true)
-process.stdout.write(${JSON.stringify(linkScreen)})
+process.stdout.write(process.env.CLAUDE_CODE_FULL_SIGN_IN_LINK === '1' ? ${JSON.stringify(linkScreen)} : 'Open the short link: https://claude.ai/s/abc')
 let typed = ''
 let waiting = false
 process.stdin.on('data', key => {

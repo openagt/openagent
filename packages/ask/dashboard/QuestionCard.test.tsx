@@ -13,7 +13,11 @@ let host: FakeHost
 beforeEach(() => {
   host = fakeHost('@openagt/ask')
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  // An answer not sent is kept there, for the next look at the question.
+  localStorage.clear()
+})
 
 /** The server part answers the call so: what the agent was told, or why nothing was. */
 const answers = (answered: { ok: true; said: string } | { ok: false; error: string }) => host.call.mockResolvedValue({ ok: true, output: answered })
@@ -124,6 +128,62 @@ describe('QuestionCard', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
+  test('a number pressed while a menu or a dialog is open over the page is that one’s: it picks no answer behind it', () => {
+    render(<>{panel({ active: true })}<div role="menu" data-overlay="menu" data-testid="menu" /></>)
+    fireEvent.keyDown(screen.getByTestId('menu'), { key: '2' })
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
+  test('what is picked and typed is still there after a look at another session or a reload, until it is sent', async () => {
+    const first = render(panel({ question: call }))
+    fireEvent.click(option(/SQLite/))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tests' }))
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Other' })[1]!)
+    fireEvent.change(screen.getByLabelText('Your own answer'), { target: { value: 'Members, then everyone' } })
+    first.unmount()
+
+    // Another session's question of the same id is its own.
+    const other = render(panel({ question: call, agentId: 'r2' }))
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
+    other.unmount()
+
+    answers({ ok: true, said: 'You paused to ask 3 questions.' })
+    const again = render(panel({ question: call }))
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('checkbox', { name: 'Tests' }).getAttribute('aria-checked')).toBe('true')
+    expect((screen.getByLabelText('Your own answer') as HTMLTextAreaElement).value).toBe('Members, then everyone')
+    fireEvent.click(button('Submit'))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: 'lite', next: [{ words: 'Members, then everyone' }, { picked: ['tests'] }] })))
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
+    again.unmount()
+    render(panel({ question: call }))
+    expect(option(/SQLite/).getAttribute('aria-checked'), 'sent, nothing of it is kept').toBe('false')
+  })
+
+  test('an answer refused is still kept, and one given another way is let go', async () => {
+    answers({ ok: false, error: 'The session is not there.' })
+    const first = render(panel())
+    fireEvent.click(option(/SQLite/))
+    fireEvent.click(button('Submit'))
+    await screen.findByText('The session is not there.')
+    first.unmount()
+    const again = render(panel())
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    again.unmount()
+    render(panel({ answered: 'message' })).unmount()
+    render(panel())
+    expect(option(/Postgres/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('a number held down picks once', () => {
+    render(panel({ question: several, active: true }))
+    fireEvent.keyDown(window, { key: '2' })
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: '2', repeat: true })
+    expect(screen.getByRole('checkbox', { name: 'Tests' }).getAttribute('aria-checked')).toBe('true')
+  })
+
   test('a single question has no number', () => {
     render(panel())
     expect(screen.getByRole('heading').textContent).toBe('Which database?')
@@ -228,6 +288,25 @@ describe('QuestionCard', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('this project has no resume hook'))
     expect(screen.queryByRole('status')).toBeNull()
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  test('refused, the keyboard is back in the field the answer was typed in', async () => {
+    let answer = (_: unknown) => {}
+    host.call.mockImplementation(() => new Promise(resolve => (answer = resolve as typeof answer)))
+    render(panel({ active: true }))
+    fireEvent.click(option(/Other/))
+    const field = screen.getByLabelText('Your own answer') as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'DuckDB' } })
+    field.focus()
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await screen.findByRole('status')
+    // A browser takes the keyboard off a field that is turned off; jsdom leaves it there.
+    const elsewhere = document.body.appendChild(document.createElement('button'))
+    elsewhere.focus()
+    elsewhere.remove()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => answer({ ok: true, output: { ok: false, error: 'The session is not there.' } }))
+    expect([document.activeElement, field.value]).toEqual([field, 'DuckDB'])
   })
 
   test('while OpenAgent is not answering, no answer is sent, by Submit or the keys, and the pick stays', async () => {

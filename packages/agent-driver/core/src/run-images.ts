@@ -29,10 +29,10 @@ const SLACK_MS = 1000
 
 /**
  * The addresses of the images a message in markdown names that may be files (`![alt](src)`,
- * `<img src="…">`): any address but one with a scheme, a `file:` one aside.
+ * `![alt](<a name with spaces.png>)`, `<img src="…">`): any address but one with a scheme, a `file:` one aside.
  */
 export function namedImages(text: string): string[] {
-  const named = [...text.matchAll(/!\[[^\]]*\]\(([^\s)]+)\)/g)].map(found => found[1]!)
+  const named = [...text.matchAll(/!\[[^\]]*\]\((?:<([^<>\n]+)>|([^\s)]+))(?: +"[^"]*")?\)/g)].map(found => found[1] ?? found[2]!)
   for (const tag of text.match(/<img\b[^>]*>/gi) ?? []) {
     const src = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag)
     if (src) named.push(src[1] ?? src[2]!)

@@ -12,7 +12,7 @@ import { cardSurface } from './ui/card.js'
 import { STEP_ROW, StepNumber } from './ui/panel.js'
 import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
 import { InlineMarkdown } from './Markdown.js'
-import { useRunOffer, type Offered } from './Places.js'
+import { useRunOfferOf, type Offered } from './Places.js'
 
 // What needs the person (`ui.attention`), as the shell's own chrome draws it: each item's words,
 // what it is about, and the press that fixes it — one of the module's own actions
@@ -36,6 +36,9 @@ export function attentionDetail(item: Attention): string | undefined {
 /** What a fix is read off: an item that needs the person, or a warning of what agents reach. */
 type Fixable = Pick<Attention, 'module' | 'id' | 'fix'>
 
+/** What a fix is told it is on: the project, unless the page is of no one's, and the item. */
+const fixedOn = (projectId: string | undefined, item: string | undefined) => ({ ...(projectId !== undefined && projectId !== SESSIONS_ID ? { projectId } : {}), ...(item !== undefined ? { item } : {}) })
+
 /**
  * What fixes the items of a list: for each, what a press does (the module's action the item names,
  * its dialog opened or its run run; or the page or the Settings entry it names), or nothing for an item with no fix, or
@@ -50,8 +53,8 @@ export function useAttentionFixes(
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const actions = useMountedModules().actions['attention.fix']
   const [item, setItem] = useState<string | undefined>()
-  const on = useMemo(() => ({ ...(projectId !== undefined && projectId !== SESSIONS_ID ? { projectId } : {}), ...(item !== undefined ? { item } : {}) }), [projectId, item])
-  const { press, pending, overlay } = useRunOffer<'attention.fix'>(on, (_offered, result: UiActionResult) => onFixed?.(result))
+  const on = useMemo(() => fixedOn(projectId, item), [projectId, item])
+  const { press, pending, overlay } = useRunOfferOf<'attention.fix'>(on, (_offered, result: UiActionResult) => onFixed?.(result))
   const fixOf = (attention: Fixable): (() => void) | undefined => {
     const fix = attention.fix
     if (!fix) return undefined
@@ -68,7 +71,7 @@ export function useAttentionFixes(
     const offered: Offered<'attention.fix'> = { key: `${action.package}/${action.id}`, action, offer: {} }
     return () => {
       setItem(attention.id)
-      press(offered)
+      press(offered, fixedOn(projectId, attention.id))
     }
   }
   const hrefOf = (attention: Fixable): string | undefined => {

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { runDaemon, DEFAULT_DAEMON_PORT, type RunDaemonOptions } from '../daemon.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
@@ -10,7 +11,7 @@ import type { CliCommand, UiPlugin } from '../plugin.js'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/command'
 import { launchedOf } from '../update/install.js'
 import type { UpdateSource } from '../update/source.js'
-import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
+import { launch, LAUNCHER_ENV, RESTART_CODE, RESTARTED_ENV } from '../update/launcher.js'
 import { runUpdateCommand } from '../update/update-command.js'
 
 export type { DashboardDistribution } from '../distribution-packages.js'
@@ -137,6 +138,9 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
   // Set in this process's own environment before anything: everything the dashboard starts
   // inherits it, and it says which package OpenAgent is, and so its version.
   handDownDistribution(process.env, opts.distribution)
+  // Homebrew runs node from a folder of its version, which its next upgrade deletes: what is started from here on takes the path that leads to the one installed.
+  const node = process.execPath.replace(/\/Cellar\/([^/]+)\/[^/]+\//, '/opt/$1/')
+  if (existsSync(node)) process.execPath = node
   const at = argv.indexOf('--uninstall')
   if (at !== -1 && opts.uninstall) return uninstall(argv.filter((_, i) => i !== at), opts.uninstall, io)
   // A word, not an option: one a module adds (`ui.commands`), else told as unknown.
@@ -173,6 +177,9 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
+  // Started again after an update, it was typed long ago: a project removed since stays removed, and no page opens. Not handed down to what the dashboard starts.
+  const again = process.env[RESTARTED_ENV] !== undefined
+  delete process.env[RESTARTED_ENV]
   let ended: Awaited<ReturnType<typeof runDaemon>>
   try {
     let url = ''
@@ -185,15 +192,14 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
         io.out('  Ctrl+C to stop the dashboard. Server logs stream below.')
         printStartupFooter(io)
       },
-      project,
       // Outside a repository there is no project to open: the Overview, where one is added.
-      onProject: (started: StartedProject | undefined) => (started ? openProject(url, started, io) : openInBrowser(url)),
+      ...(again ? {} : { project, onProject: (started: StartedProject | undefined) => (started ? openProject(url, started, io) : openInBrowser(url)) }),
     })
   } catch (err) {
     // Another dashboard has the port (#2141): this one hands it the folder rather than failing.
     // An ephemeral port never collides, so it never joins.
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && port !== 0) return joinRunning(port, project, io)
-    io.err(`could not start the dashboard (${err instanceof Error ? err.message : String(err)}).`)
+    io.err(`could not start the dashboard: ${whyNot(err, port)}`)
     return 1
   }
   if (ended === 'restart') {
@@ -202,6 +208,14 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
   }
   io.out('◆ dashboard stopped.')
   return 0
+}
+
+/** Why the dashboard did not start, in words where they are plain. */
+function whyNot(err: unknown, port: number): string {
+  const { code, syscall, path } = err as NodeJS.ErrnoException
+  if (code === 'EACCES' && syscall === 'listen') return `your user may not use port ${port}. Pass --port <n> with one from 1024 up.`
+  if (code === 'EACCES' && path !== undefined) return `your user may not write ${path}. Give your user its folder, then run this again.`
+  return err instanceof Error ? err.message : String(err)
 }
 
 /**

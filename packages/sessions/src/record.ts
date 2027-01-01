@@ -50,8 +50,10 @@ export interface RunCard {
   status: CardStatus
   /** What the agent was asked to do. */
   intent?: string
-  /** The run's short name, two to five words, as a list of runs shows it. */
+  /** The run's short name, as a list of runs shows it: the two to five words a small model gave it, or the name a person gave it ({@link renamed}). */
   title?: string
+  /** A person gave the run its {@link title}: it stays, whatever name the run's own process has for it (`given-name.ts`). */
+  renamed?: true
   /** The agent program that ran: `claude-code`, `codex`, … as the writer names it. */
   driver?: string
   model?: string
@@ -84,8 +86,10 @@ export interface RunCard {
 /** A card as a list of runs says it: with the person it is kept under, by their email, the folder its files are in. */
 export type ListedRun = RunCard & { person: string }
 
-/** The two late facts a writer patches onto a card once the run's process is gone. */
+/** What is patched onto a card from outside the run's process: two late facts, once that is gone, and the name a person gives the run, at any time. */
 export type RunPatch = Partial<Pick<RunCard, 'branch' | 'pr'>> & {
+  /** The name a person gave the run: the card keeps it as its title, marked `renamed`. */
+  name?: string
   /**
    * The run's work was merged and its branch deleted: `commit` is the branch's last commit and
    * `from` the commit its work began at. The card loses its branch and keeps the two commits under
@@ -184,7 +188,7 @@ export function personDir(email: string | undefined): string {
 }
 
 /** The fields this package knows; every other field on a card is the writer's and passes through. */
-const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'promptedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'backgroundSince', 'caller', 'projectDir']
+const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'promptedAt', 'status', 'intent', 'title', 'renamed', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'backgroundSince', 'caller', 'projectDir']
 
 /**
  * A card read back from its file: the package's fields, each kept only when it has the right
@@ -209,6 +213,7 @@ export function parseRunCard(json: string): RunCard | undefined {
   for (const key of ['endedAt', 'turnStartedAt', 'promptedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'backgroundSince', 'projectDir'] as const) {
     if (typeof r[key] === 'string') card[key] = r[key]
   }
+  if (r['renamed'] === true) card.renamed = true
   if (typeof r['cost'] === 'number') card.cost = r['cost']
   if (typeof r['contextTokens'] === 'number') card.contextTokens = r['contextTokens']
   if (typeof r['contextWindow'] === 'number') card.contextWindow = r['contextWindow']
@@ -227,8 +232,8 @@ export function parseRunCard(json: string): RunCard | undefined {
  * pretty, one trailing newline.
  */
 export function formatRunCard(card: RunCard): string {
-  const { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
-  const ordered = { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
+  const { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, renamed, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
+  const ordered = { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, renamed, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
 }
 

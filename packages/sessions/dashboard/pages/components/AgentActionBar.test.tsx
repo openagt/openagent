@@ -44,6 +44,8 @@ describe('AgentActionBar', () => {
   test('the run\'s state stands after its name, in the run table\'s word on its soft fill', () => {
     const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" stands={{ state: 'running', word: 'working' }} />)
     expect(container.textContent).toBe('[Dark mode ⌄]Working')
+    // Told to a screen reader as it changes.
+    expect(screen.getByRole('status', { name: 'State' }).textContent).toBe('Working')
     // The mark is drawn in the pill's own colour, the state's.
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-current')
     expect(container.querySelector('svg')!.parentElement!.className).toContain('text-info')
@@ -56,6 +58,8 @@ describe('AgentActionBar', () => {
       expect(container.textContent).toBe('[Dark mode ⌄]In background · 19m')
       act(() => void vi.advanceTimersByTime(60_000))
       expect(container.textContent).toBe('[Dark mode ⌄]In background · 20m')
+      // Not told again with each minute.
+      expect(screen.getByText(/20m/).closest('[aria-live="off"]')).toBeTruthy()
     } finally {
       vi.useRealTimers()
     }

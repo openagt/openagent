@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas, type HandWritten } from './DesignCanvas.js'
+import { DELETE_KEY, withMod } from './lib/keys.js'
 import { forgetFontSheets } from './lib/fonts.js'
 import { designsHost } from './test-host.js'
 import type { Comment } from '../src/thread.js'
@@ -306,11 +307,13 @@ describe('marking a board up', () => {
     expect(words.getAttribute('placeholder')).toBe('Describe a change')
     expect(document.activeElement, 'typed in at once').toBe(words)
     expect(bar.textContent).toContain('About the whole design')
-    // Escape closes it, and the keyboard is the canvas's again.
+    // Escape closes it, and the keyboard is the canvas's again; what was typed is there when it is opened again.
+    fireEvent.change(words, { target: { value: 'Use the brand' } })
     fireEvent.keyDown(words, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Ask the agent' })).toBeNull()
     fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
-    const again = within(await screen.findByRole('region', { name: 'Ask the agent' })).getByRole('textbox', { name: 'Describe a change' })
+    const again = within(await screen.findByRole('region', { name: 'Ask the agent' })).getByRole('textbox', { name: 'Describe a change' }) as HTMLTextAreaElement
+    expect(again.value).toBe('Use the brand')
     fireEvent.change(again, { target: { value: 'Use the brand green everywhere' } })
     fireEvent.keyDown(again, { key: 'Enter' })
     await waitFor(() => expect(onSend).toHaveBeenCalled())
@@ -318,6 +321,8 @@ describe('marking a board up', () => {
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', text: 'Use the brand green everywhere', whole: true, marks: [] })
     expect((onSend.mock.calls[0]![0] as { element?: object }).element).toBeUndefined()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' }), 'sent: the bar is gone').toBeNull())
+    fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
+    expect(((await screen.findByRole('textbox', { name: 'Describe a change' })) as HTMLTextAreaElement).value, 'sent: nothing is left of it').toBe('')
   })
 
   test("the bar's pointer button points at one element first: the next click on a board picks it, the bar names it, and the ask is about it", async () => {
@@ -839,6 +844,16 @@ describe('a thread open', () => {
     await waitFor(() => expect(presses.onResolve).toHaveBeenCalledWith(true))
   })
 
+  test('a reply closed before it is sent is there when the comment is opened again', async () => {
+    const { rerender, canvas } = opened()
+    const reply = () => screen.findByRole('textbox', { name: 'Reply to the agent' }) as Promise<HTMLTextAreaElement>
+    fireEvent.change(await reply(), { target: { value: 'Greener' } })
+    rerender(canvas(undefined))
+    expect(screen.queryByRole('textbox', { name: 'Reply to the agent' })).toBeNull()
+    rerender(canvas('c1'))
+    expect((await reply()).value).toBe('Greener')
+  })
+
   test('a reply goes with Enter, @agent ready on an ask; ✕, Escape and a click on the empty canvas close it', async () => {
     const { onReply, onFocus } = opened()
     const thread = await screen.findByRole('region', { name: /^Thread: Make it green/ })
@@ -1081,7 +1096,7 @@ describe('one board alone, and the keys', () => {
       fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
       return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
     }
-    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', 'Duplicate⌘D', 'Delete⌫'])
+    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', `Duplicate${withMod('D')}`, `Delete${DELETE_KEY}`])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as HTML' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('<p>a.html</p>'))
     expect(await screen.findByText('Copied as HTML.')).toBeTruthy()
@@ -1118,7 +1133,7 @@ describe('one board alone, and the keys', () => {
     fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
     fireEvent.keyDown(window, { key: 'Backspace' })
     await waitFor(() => expect(onBoards.remove).toHaveBeenLastCalledWith('a.html'))
-    expect(await screen.findByText('Deleted A · Side. ⌘Z puts it back.')).toBeTruthy()
+    expect(await screen.findByText(`Deleted A · Side. ${withMod('Z')} puts it back.`)).toBeTruthy()
     fireEvent.keyDown(window, { key: 'z', metaKey: true })
     await waitFor(() => expect(onBoards.restore).toHaveBeenLastCalledWith('a.html'))
     // One the design refuses is said.

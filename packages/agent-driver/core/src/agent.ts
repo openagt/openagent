@@ -643,6 +643,7 @@ export interface BackgroundTask {
 /**
  * One file a tool call changed, as the call's own CLI reports it: the path as the CLI names it,
  * how many lines the call added and how many it removed, and `created` when the call made the file.
+ * A file it moved is said by its new path.
  */
 export interface FileChange {
   path: string
@@ -771,9 +772,8 @@ export type DriverEvent =
    * whose one call can start several subagents gives each an id of its own and the call's as
    * `call`. On Claude Code `id` is the `Agent` call's `tool_use` id — one call is one subagent. On
    * Codex it is the sub agent's own thread id, with no `call` (multi-agent v2's `subAgentActivity`:
-   * its name off its path, `/root/review` is `review`, and the model it resolved); on an older Codex,
-   * the `collabAgentToolCall` item's id and the agent's own thread id (its nickname, or its place in
-   * the list, when the item names no thread) joined by a colon, and `call` the item's.
+   * its name off its path, `/root/review` is `review`, and the model it resolved; on an older
+   * Codex, a `collabAgentToolCall` item's `receiverThreadIds`).
    *
    * `status` is the only part a reader may gate a row on: `working` while it runs, `ended` once it
    * is over, `failed` when it did not go through (Codex's `declined` reads as `failed` too). A
@@ -782,8 +782,7 @@ export type DriverEvent =
    * Everything else is whatever the CLI happened to say and is **absent** when it said nothing,
    * never guessed or defaulted. Claude Code gives the name (the call's `description`), the `role`
    * (its `subagent_type`), the `prompt`, and a `model` only when the call overrode the parent's.
-   * Codex gives each agent's name and role (off the item's `agentsStates`) and the item's `model`
-   * and `prompt`; it never says which model an agent that takes the parent's runs on either.
+   * An older Codex gives the item's `model` and `prompt`, and no name.
    * `prompt` is cut to the size limit of an output (`cutOutput`).
    *
    * Emitted **beside** the `action` and `output` events of the same call, which both drivers go on
@@ -1042,6 +1041,10 @@ export interface AgentAccount {
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
   windowsAt?: number
+  /** When its week resets, its month for a plan with no week, epoch milliseconds, as its agent last said: runs take the account that resets first. */
+  resetsAt?: number
+  /** Its plan, by its service's own word ("free", "pro"), as its agent last said. */
+  plan?: string
   /** On a machine shared by a team, who added it, by GitHub username; none: from before, every owner's. */
   owner?: string
   /** Shared with the team by its owner: everyone's runs may use it. */
@@ -1131,8 +1134,8 @@ export interface LoginWho {
   plan?: string
 }
 
-/** What a sign-in came to: the login an added account keeps, or why there is none. */
-export type SignedIn = { ok: true; login: string } | { ok: false; error: string }
+/** What a sign-in came to: the login an added account keeps, the account given to it that the person signed in to once more (`listed`), or why there is none. */
+export type SignedIn = { ok: true; login: string } | { ok: false; listed: AgentAccount } | { ok: false; error: string }
 
 /** A coding agent's accounts on this computer, as only the agent knows them. */
 export interface AgentLogins {
@@ -1150,7 +1153,7 @@ export interface AgentLogins {
   whoIs(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<LoginWho>
   /** Log the person's own login out, with the agent's own logout: their terminal is logged out with it. */
   logOut(env: NodeJS.ProcessEnv): Promise<void>
-  /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` already is refused, where the agent can tell who an account is. */
+  /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` is not kept a second time: which one is answered (`listed`), where the agent can tell who an account is. The person's own is one only while its login is there ({@link ownLoginThere}). */
   signIn(accounts: readonly AgentAccount[], said: SignInSaid, env: NodeJS.ProcessEnv): Promise<SignedIn>
   /** Whether `code` is the kind of code its sign-in page gives to bring back ({@link SignInSaid.onLink}). */
   isSignInCode(code: string): boolean

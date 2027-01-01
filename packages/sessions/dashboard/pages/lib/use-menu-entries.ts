@@ -14,8 +14,10 @@ export type MenuEntry = UiMenuEntry & { from: string; removable?: true }
 export interface MenuEntries {
   /** What the modules offer: each module's in its own order, the modules in theirs. */
   list: MenuEntry[]
-  /** Delete one, through the module that offers it, then read them again. */
-  remove(entry: MenuEntry): Promise<void>
+  /** Every module answered what it offers: with one still read, or refused, none of its entries is not said to be none there. */
+  known: boolean
+  /** Delete one, through the module that offers it, then read them again; why it was refused, when it was. */
+  remove(entry: MenuEntry): Promise<string | undefined>
   /** The panel that saves what the box holds, with its package: the first module's. None where no module has one. */
   saver: { Save: ComponentType<UiPromptSaveProps>; package: string } | undefined
   /** Read them again now: one was saved. */
@@ -57,11 +59,13 @@ export function useMenuEntries(projectId: string | null): MenuEntries {
   const saver = offering.find(({ option }) => option.Save !== undefined)?.option
   return {
     list: offering.length === 0 ? NONE : value,
+    known: offering.every(({ from }) => listed.current.has(`${projectId} ${from}`)),
     async remove(entry) {
       const of = offering.find(({ from }) => from === entry.from)
-      if (projectId === null || !of?.option.remove) return
-      await of.option.remove(of.host, projectId, entry.id)
+      if (projectId === null || !of?.option.remove) return undefined
+      const removed = await of.option.remove(of.host, projectId, entry.id).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
       await reload()
+      return removed.ok ? undefined : removed.error
     },
     saver: saver?.Save && { Save: saver.Save, package: saver.package },
     reload: () => void reload(),
