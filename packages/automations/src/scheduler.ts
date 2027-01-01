@@ -4,12 +4,12 @@ import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
-import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
+import { isPidAlive, type AgentAccount, type DriverReadiness } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
-import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
+import { AGENTS, AGENT_LABELS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
 import { inFlight, lastSessions, lastStart, type LastSession } from './records.js'
 import { readSchedule, type Schedule, type Automation, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedAutomation, type State, type TickRecord } from './state.js'
@@ -94,9 +94,13 @@ export async function sessionHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
+/** The list each coding agent's accounts are kept in; an agent without one runs on its own logins. */
+const ACCOUNT_LISTS: Partial<Record<AgentName, Parameters<typeof accountsPath>[0]>> = { 'claude-code': 'claude', codex: 'codex' }
+
+/** A coding agent's accounts on this computer, none for one that keeps no list of them, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
 export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
-  return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
+  const list = ACCOUNT_LISTS[agent]
+  return list === undefined ? [] : preferredFirst(accountsFor(readAccounts(accountsPath(list)), caller), first)
 }
 
 /** What the Default profile of the person whose OpenAgent started this scheduler gives a session on `agent`, or the teammate's a session is for: nothing outside OpenAgent, where there are no settings. */
@@ -108,6 +112,12 @@ async function defaultsOf(settings: Settings | undefined, agent: AgentName, call
 async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
   const on = (await codingAgents(plugins)).find(one => one.id === agent)
   return on ? startsOn(on, named, repo) : named
+}
+
+/** Whether a session on `agent` can start in `repo`, asked as {@link readyToRun} asks it. An agent no plugin that is on gives says so: a row stays on it while its plugin is off. */
+export async function agentReady(plugins: PackagePlugins, repo: string, agent: AgentName, asked?: Parameters<typeof readyToRun>[3]): Promise<DriverReadiness> {
+  if ((await codingAgents(plugins)).some(one => one.id === agent)) return readyToRun(plugins, repo, agent, asked)
+  return { problems: [`${AGENT_LABELS[agent]} is switched off: switch its plugin on in Settings › Plugins.`], warnings: [] }
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a session of `agent-runner` per start. */
@@ -130,7 +140,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     inFlight: automation => inFlight(repo, automation, schedule, host),
     findSession: async id => findSession(await sessionHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await sessionHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: (agent, { caller, profile }) => readyToRun(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
+    ready: (agent, { caller, profile }) => agentReady(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a session that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),

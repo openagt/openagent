@@ -76,7 +76,7 @@ describe('a new automation', () => {
     // With a time of day, which this computer holds: at that time by time alone, from that time beside a shell line.
     expect(draftSentence(draft({ pace: every('2', 'd', '10:00') }))).toBe('Every 2 days at 10:00')
     expect(draftSentence(draft({ pace: every('1', 'w', '09:30'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('When someone commented, at most every week, not before 09:30')
-    expect(draftRow(draft({ pace: every('2', 'd', '10:00') }))).toEqual({ automation: 'answer-comments', on: false, publish: 'pr', every: '2d', pace: { every: '2d', at: '10:00', since: '' }, home: 'claude-code', able: ['claude-code', 'codex'] })
+    expect(draftRow(draft({ pace: every('2', 'd', '10:00') }))).toEqual({ automation: 'answer-comments', on: false, publish: 'pr', every: '2d', pace: { every: '2d', at: '10:00', since: '' }, home: 'claude-code', able: ['claude-code', 'codex', 'opencode'] })
     expect(draftRow(draft({ pace: WORK }))).toBeUndefined()
     // Before a name is typed the sentence is already there: it does not name the automation.
     expect(draftSentence({ ...EMPTY_DRAFT })).toBe('Every day')

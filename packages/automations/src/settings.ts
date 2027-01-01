@@ -1,5 +1,5 @@
 import { Refused, UsageError } from '@openagt/command'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents } from './names.js'
+import { AGENTS, AGENT_LABELS, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents, skillsDirsOf } from './names.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { ableAgents, homeAgent, type Automation } from './schedule.js'
 import { agentAccounts } from './scheduler.js'
@@ -48,7 +48,7 @@ export const SETTINGS = {
     if (to === 'skill') return s => withAgent(s, name, undefined)
     if (!isAgent(to)) throw new UsageError(`${to} is none of skill, ${AGENTS.join(', ')}`)
     const automation = await scheduled()
-    if (!ableAgents(automation).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', automation: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${AGENT_SKILLS_DIR[to]}, and the skill of ${name} is only under ${automation.dirs.join(' and ')}`)
+    if (!ableAgents(automation).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', automation: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${skillsDirsOf(to)}, and the skill of ${name} is only under ${automation.dirs.join(' and ')}`)
     // The agent the automation is made for is no pick to keep: the automation then follows its skill again. The model picked for the automation goes either way: a model is one agent's.
     return s => withAgent(s, name, to === homeAgent(automation) ? undefined : to)
   },

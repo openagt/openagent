@@ -98,9 +98,9 @@ function offeredNewestAndMore(models: readonly ModelOption[]): { newest: ModelOp
   return { newest, more }
 }
 
-/** A word every one of the models' names starts with ("GPT-"), which a row of them leaves out; none for one model. */
+/** What every one of the models' names starts with, a word ("GPT-") or the provider they are of ("OpenCode / "), which a row of them leaves out; none for one model. */
 export function sharedStart(models: readonly ModelOption[]): string {
-  const start = models.length > 1 ? (/^[a-z]+[- ]/i.exec(models[0]!.label)?.[0] ?? '') : ''
+  const start = models.length > 1 ? (/^.+? \/ |^[a-z]+[- ]/i.exec(models[0]!.label)?.[0] ?? '') : ''
   return models.every(model => model.label.startsWith(start) && model.label.length > start.length) ? start : ''
 }
 

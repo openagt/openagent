@@ -1,6 +1,6 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions/parts'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
+import { AGENTS, AGENT_LABELS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, skillsDirsOf, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 
 // What the module shows of each project's scheduler: the server part's `status`, as the command's
@@ -536,10 +536,10 @@ function waitingWords(automation: AutomationStatus, now: Date): string | undefin
   return nextStart(automation, now)
 }
 
-/** That a session of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its sessions are on, or, a shared automation, not yet where a session's copy starts. Nothing for a row that can run. */
+/** That a session of a row would start nothing, for a person: the coding agent its sessions are on reads no folder its skill is in, or, a shared automation, not yet where a session's copy starts. Nothing for a row that can run. */
 export function cannotRun(automation: Pick<AutomationStatus, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(automation)
-  if (!automation.able.includes(agent)) return notThere(AGENT_LABELS[agent], AGENT_SKILLS_DIR[agent])
+  if (!automation.able.includes(agent)) return notThere(AGENT_LABELS[agent], skillsDirsOf(agent))
   if (automation.notOn !== undefined) return notYet(automation.notOn, true)
   return undefined
 }
@@ -572,7 +572,7 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   // A row with each says why of each session it did not resume or start: the reason is said as any other.
   const notGone = /^(?:session \S+ not resumed|no session for \S+): (.*)$/.exec(outcome)
   if (notGone) return outcomeWords(notGone[1]!)
-  const elsewhere = /^not an automation of (.+?): its skill is only under .+, not (\S+)$/.exec(outcome)
+  const elsewhere = /^not an automation of (.+?): its skill is only under .+?, not (.+)$/.exec(outcome)
   if (elsewhere) return notThere(elsewhere[1]!, elsewhere[2]!)
   // The latest look's, not the last session's: that session may well have had work.
   if (outcome === 'not due') return 'Nothing waiting now'

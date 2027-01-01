@@ -342,6 +342,10 @@ test("a session starts with its profile's context and repos, Default's for what 
     assert.deepEqual(await run({ profile: 'blog' }), ['full', ['blog']])
     assert.deepEqual(await run({ context: 200_000, repos: [] }), [200_000, []])
     assert.deepEqual(await run({ repos: [from(blog, 'blog')] }), ['full', ['blog']])
+    // An agent that takes no cap holds the full window, whatever was picked: its record says what the session got.
+    const uncapped: CodingAgent = { ...testAgent('uncapped'), driver: () => Object.assign(new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-2' }), { fullWindowOnly: true }) }
+    const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'uncapped', context: 200_000 }, testSession({ also: [defineModule<SessionPlugin>({ name: 'uncapped', sessions: { agents: [uncapped] } })] }))
+    assert.equal(runnerMark((await findSession(repo, id))!)?.context, 'full')
   } finally {
     await settings.set(PROFILES, [])
     await Promise.all([repo, notes, blog].map(removeRepo))

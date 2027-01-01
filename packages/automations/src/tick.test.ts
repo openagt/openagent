@@ -47,10 +47,10 @@ const CLAUDE = '.claude/skills'
 const CODEX = '.agents/skills'
 
 /** What the tick lists of a skill in Claude Code's folder alone beside what the skill says: the agent it is made for, and the agents that can run it. */
-const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code'] } as const
+const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code', 'opencode'] } as const
 
 /** The same for an automation kept on this computer: made for Claude Code, and any agent can run it. */
-const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as const
+const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex', 'opencode'] } as const
 
 interface Seen {
   markers: SessionCard[]
@@ -619,7 +619,7 @@ test("an automation on Codex, by this computer's pick or because its skill says 
   assert.deepEqual(probed, ['codex'], 'each agent is asked once per tick, and only the ones a session would be on')
   assert.deepEqual(limit.asked.map(args => args.agent), ['codex', 'codex'])
   // What the skills say is listed, not this computer's picks: the agent each is made for, its model when it names one, and who can run it.
-  assert.deepEqual(record.schedule.map(c => [c.automation, c.agent, c.model, c.able]), [['update-tickets', 'claude-code', undefined, ['claude-code', 'codex']], ['review', 'codex', undefined, ['claude-code', 'codex']], ['work-queue', 'claude-code', undefined, ['claude-code', 'codex']]])
+  assert.deepEqual(record.schedule.map(c => [c.automation, c.agent, c.model, c.able]), [['update-tickets', 'claude-code', undefined, ['claude-code', 'codex', 'opencode']], ['review', 'codex', undefined, ['claude-code', 'codex', 'opencode']], ['work-queue', 'claude-code', undefined, ['claude-code', 'codex', 'opencode']]])
 
   // A model for Codex, named by the skill or picked here, goes with the session.
   const named = deps({ automations: [automation('review', { every: every('1d'), dirs: both, agent: 'codex', model: 'gpt-5.5' }), automation('audit', { every: every('1d'), dirs: both, agent: 'codex', model: 'gpt-5.5' })], stateOver: { switches: { review: ON, audit: ON }, models: { audit: { agent: 'codex', model: 'gpt-5.6-luna' } } } })
@@ -628,12 +628,26 @@ test("an automation on Codex, by this computer's pick or because its skill says 
   assert.deepEqual(named.seen.markers.map(m => [m.driver, m.model]), [['codex', 'gpt-5.5'], ['codex', 'gpt-5.6-luna']])
 })
 
+test('an automation picked to run on OpenCode, which reads both folders, starts on it: its skill is asked for in the folder it is in', async () => {
+  const asked: string[] = []
+  const { deps: d, seen } = deps({
+    automations: [automation('codex-only', { when: 'x', dir: CODEX }), automation('work-queue')],
+    stateOver: { switches: { 'codex-only': ON, 'work-queue': ON }, runsOn: { 'codex-only': 'opencode', 'work-queue': 'opencode' } },
+    atStart: async file => (asked.push(file), { ref: 'origin/main', reached: true, there: true }),
+  })
+  await tick(d)
+  assert.deepEqual(seen.spawned.map(({ prompt, driver }) => [prompt, driver]), [['/codex-only', 'opencode'], ['/work-queue', 'opencode']])
+  assert.deepEqual(asked, ['.agents/skills/codex-only/SKILL.md', '.claude/skills/work-queue/SKILL.md'])
+  const nowhere = deps({ automations: [automation('odd', { when: 'x', dir: '.cursor/skills' })], stateOver: { switches: { odd: ON }, runsOn: { odd: 'opencode' } } })
+  assert.deepEqual((await tick(nowhere.deps)).decisions.map(x => x.outcome), ['not an automation of OpenCode: its skill is only under .cursor/skills, not .claude/skills or .agents/skills'])
+})
+
 test("a skill that is only in Codex's folder runs on Codex where nobody says otherwise; one Codex cannot start on says so like any agent, and an automation on Claude Code beside it still starts", async () => {
   const automations = [automation('codex-only', { when: 'x', dir: CODEX }), automation('work-queue')]
   const { deps: d, seen } = deps({ automations })
   await tick(d)
   assert.deepEqual(seen.spawned.map(({ prompt, driver, model }) => [prompt, driver, model]), [['/codex-only', 'codex', undefined], ['/work-queue', 'claude-code', 'opus']])
-  assert.deepEqual((await tick(d)).schedule.map(c => [c.automation, c.agent, c.able]), [['codex-only', 'codex', ['codex']], ['work-queue', 'claude-code', ['claude-code']]])
+  assert.deepEqual((await tick(d)).schedule.map(c => [c.automation, c.agent, c.able]), [['codex-only', 'codex', ['codex', 'opencode']], ['work-queue', 'claude-code', ['claude-code', 'opencode']]])
 
   const probed: string[] = []
   const signedOut = deps({ automations: [...automations, automation('review', { when: 'y', dir: CODEX })], ready: async agent => (probed.push(agent), { problems: agent === 'codex' ? ['`codex` is not signed in.'] : [], warnings: [] }) })

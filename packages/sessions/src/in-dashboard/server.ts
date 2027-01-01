@@ -61,6 +61,8 @@ export interface AgentOffered {
   /** Its accounts' list, where it has one: `claude`, `codex`. */
   list?: string
   models: AgentModels
+  /** Its sessions hold their model's full window: no cap is picked for them. */
+  fullWindowOnly?: true
   /** How its tool calls read in the chat. */
   calls?: AgentCalls
   /** The account its models were asked on, where it has a list of them: a model it does not offer says whose plan leaves it out. */
@@ -83,6 +85,7 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
         ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
         ...(agent.accounts ? { list: agent.accounts.list } : {}),
         models,
+        ...(agent.fullWindowOnly ? { fullWindowOnly: true as const } : {}),
         ...(agent.calls !== undefined ? { calls: agent.calls } : {}),
         ...(account ? { account } : {}),
       }

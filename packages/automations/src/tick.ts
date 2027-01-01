@@ -4,11 +4,11 @@ import type { Publish } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 import type { DataWrite } from '@openagt/local-data'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
-import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
+import { AGENT_LABELS, DEFAULT_AGENT, NOW_READY_MS, isAgent, skillsDirsOf, type AgentName } from './names.js'
 import type { LastSession } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
-import { ableAgents, promptOf, skillFile, type Schedule, type Automation } from './schedule.js'
+import { ableAgents, promptOf, skillFile, skillsDirFor, type Schedule, type Automation } from './schedule.js'
 import type { StartPoint } from './start-point.js'
 import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
 
@@ -254,7 +254,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
   // that is not there is no command to the agent. Asked only now, when a session would start: it fetches.
   // A plugin's skill is linked into the copy by the session itself.
   if (automation.text === undefined && automation.plugin === undefined) {
-    const start = await deps.atStart(skillFile(automation, AGENT_SKILLS_DIR[agent]))
+    const start = await deps.atStart(skillFile(automation, skillsDirFor(automation, agent)))
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a session's copy starts from ${start.ref}, and the automation's skill is not there` }
   }
   const may = await mayStart(deps, agent, model, held, byHand, account, caller)
@@ -415,7 +415,7 @@ function usageOf(deps: TickDeps, held: Readings, agent: AgentName, account: Agen
 }
 
 function notACommandOf(automation: Automation, agent: AgentName): string {
-  return `not an automation of ${AGENT_LABELS[agent]}: its skill is only under ${automation.dirs.join(' and ')}, not ${AGENT_SKILLS_DIR[agent]}`
+  return `not an automation of ${AGENT_LABELS[agent]}: its skill is only under ${automation.dirs.join(' and ')}, not ${skillsDirsOf(agent)}`
 }
 
 /** Why an automation's cap holds a session back: how many of its sessions are in flight, and which. */

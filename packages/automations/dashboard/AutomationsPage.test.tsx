@@ -2030,6 +2030,27 @@ describe('what a row runs on', () => {
     expect(await inForce('/say-pear')).toContain('Codex, GPT-5.5.')
   })
 
+  test('OpenCode is offered while its plugin is on, and stays shown where it is picked already; its skills are read from both folders, and it has no usage to read', async () => {
+    const { sessionsServer } = await import('../../sessions/dashboard/parts/server.js')
+    const { host } = runs({ schedule: [...RUNS.schedule, { automation: 'odd', every: '1d', agent: 'claude-code', able: ['claude-code'] }], runsOn: { tidy: 'opencode' } })
+    const view = show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const picked = await edit('tidy')
+    expect(await offered(menu(picked, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false], ['OpenCode', false]])
+    expect(within(picked).getByText("OpenCode does not report how much usage is left, so its sessions start without that check.")).toBeTruthy()
+    view.unmount()
+
+    vi.mocked(sessionsServer.agents).mockResolvedValueOnce([
+      { id: 'claude-code', label: 'Claude Code', models: { models: [] } },
+      { id: 'opencode', label: 'OpenCode', models: { models: [{ id: 'openai/gpt-5.5', name: 'GPT-5.5' }] } },
+    ])
+    show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const panel = await edit('/odd')
+    await waitFor(async () => expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['OpenCode', true]]))
+    expect(within(panel).getByText(/OpenCode cannot run this automation/).textContent).toBe("OpenCode cannot run this automation: its skill is not in .claude/skills or .agents/skills.")
+  })
+
   test('the agent is saved with the number of agents and the publish pick; when it is not taken nothing is saved, and the panel says why; a model the agent does not list stays the pick', async () => {
     const answers: ModuleCommandResult[] = [{ ok: false, error: 'Codex reads a project\'s skills from .agents/skills, and the skill of tidy is only under .claude/skills' }]
     const { host, runCommand } = runs({ models: { tidy: { agent: 'claude-code', model: 'claude-opus-9' } } }, () => answers.shift() ?? { ok: true, output: { ok: true } })

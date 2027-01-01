@@ -771,11 +771,12 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
     expect(screen.getByText('the logo', { selector: 'span' })).toBeTruthy()
   })
 
-  test("OpenAgent's marks of Claude Code and Codex are drawn from the module's own files, at the size asked, never from where the text points", () => {
+  test("OpenAgent's marks of the coding agents are drawn from the module's own files, at the size asked, never from where the text points", () => {
     const assets = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets'
     const byline = [
       `<img src="${assets}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5`,
       `<picture><source media="(prefers-color-scheme: dark)" srcset="${assets}/codex-dark.svg"><img src="${assets}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.5`,
+      `<picture><source media="(prefers-color-scheme: dark)" srcset="${assets}/opencode-dark.svg"><img src="${assets}/opencode-light.svg" width="16" height="16" align="top" alt="OpenCode"></picture> big-pickle`,
     ].join('\n')
     const { container } = render(<Markdown text={byline} />)
     const marks = [...container.querySelectorAll<HTMLImageElement>('img[data-own-mark]')]
@@ -783,9 +784,11 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
       ['claude', 'Claude Code', '16'],
       ['codex', 'Codex', '16'],
       ['codex', 'Codex', '16'],
+      ['opencode', 'OpenCode', '16'],
+      ['opencode', 'OpenCode', '16'],
     ])
     for (const mark of marks) expect(mark.getAttribute('src')).not.toContain('jsdelivr')
-    expect(container.textContent).toBe(' opus-5-5 gpt-5.5')
+    expect(container.textContent).toBe(' opus-5-5 gpt-5.5 big-pickle')
   })
 
   test('in what a person typed, HTML reads as they wrote it, a tag alone on its line too', () => {

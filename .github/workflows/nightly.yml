@@ -1,7 +1,7 @@
 name: Nightly
 # What a pull request's CI cannot see, once a day: the whole suite where agents run it, as root in a
-# container, with the coding agents' own CLIs installed. The wire tests of `claude` and `codex` check
-# protocols neither one documents, and skip where the CLI is missing, which is every pull request's
+# container, with the coding agents' own CLIs installed. The wire tests of `claude`, `codex` and `opencode` check
+# protocols that change with their releases, and skip where the CLI is missing, which is every pull request's
 # runner: a release that changes what the drivers read, or a test that only passes when not root,
 # shows up here.
 on:
@@ -26,6 +26,6 @@ jobs:
       - run: pnpm install
       - run: pnpm build
       # The latest of each, on purpose: the point is to hear of the release that changes them.
-      - run: npm install -g @anthropic-ai/claude-code@latest @openai/codex@latest
-      - run: claude --version && codex --version
+      - run: npm install -g @anthropic-ai/claude-code@latest @openai/codex@latest @opencode/cli@latest
+      - run: claude --version && codex --version && opencode --version
       - run: pnpm test

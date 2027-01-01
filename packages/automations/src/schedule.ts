@@ -4,7 +4,7 @@ import { parse as parseYaml } from 'yaml'
 import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { automationOf, isPlainFile, standsAlone } from './automation-file.js'
 import { agentsByComputer } from './room.js'
-import { AGENTS, AGENT_SKILLS_DIR, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
+import { AGENTS, AGENT_SKILLS_DIRS, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, type Interval } from './pace.js'
 import type { PackagePlugins } from '@openagt/plugins'
 import { pluginSkills } from './plugin-skills.js'
@@ -312,7 +312,7 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
   for (const skill of given.skills) {
     if (files.has(skill.name) || !SKILL.test(skill.name)) continue
     const md = await readFile(join(skill.dir, SKILL_FILE), 'utf8').catch(() => undefined)
-    if (md !== undefined) files.set(skill.name, { md, dir: SESSION_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, label: skill.label })
+    if (md !== undefined) files.set(skill.name, { md, dir: SESSION_SKILLS_DIR, dirs: [...new Set(AGENTS.flatMap(agent => AGENT_SKILLS_DIRS[agent]))], plugin: skill.plugin, label: skill.label })
   }
   const commandDirs = [...new Set(given.skills.flatMap(skill => skill.commands ?? []))]
   const schedule: Schedule = { automations: [], unreadable: [], ...(commandDirs.length > 0 ? { commandDirs } : {}) }
@@ -385,12 +385,17 @@ export function skillFile(automation: Pick<Automation, 'name' | 'dir'>, dir: str
   return `${dir}/${automation.name.split(' ')[0]}/${SKILL_FILE}`
 }
 
+/** The folder a coding agent reads an automation's skill from; nothing when it reads none the skill is in. */
+export function skillsDirFor(automation: Pick<Automation, 'dirs'>, agent: AgentName): string | undefined {
+  return AGENT_SKILLS_DIRS[agent].find(dir => automation.dirs.includes(dir))
+}
+
 /**
- * The coding agents that can run an automation: those whose own skills folder holds its skill. An
+ * The coding agents that can run an automation: those that read a folder its skill is in. An
  * automation kept on this computer is no skill: a session is handed its text, so any agent can.
  */
 export function ableAgents(automation: Pick<Automation, 'dirs' | 'text'>): AgentName[] {
-  return AGENTS.filter(agent => automation.text !== undefined || automation.dirs.includes(AGENT_SKILLS_DIR[agent]))
+  return AGENTS.filter(agent => automation.text !== undefined || skillsDirFor(automation, agent) !== undefined)
 }
 
 /**

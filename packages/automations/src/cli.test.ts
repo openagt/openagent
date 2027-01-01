@@ -46,7 +46,7 @@ test('status reads the state; stop turns it off; every answer is one JSON object
     const fresh = await run(repo, 'status')
     assert.equal(fresh.code, 0)
     // Each coding agent's accounts by name: the person's own login, until they add others.
-    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'] } })
+    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'], opencode: [] } })
 
     const stopped = await run(repo, 'stop')
     assert.equal(stopped.code, 0)
@@ -429,7 +429,7 @@ test("model writes, with an automation and a word, the model this computer's ses
     type Rows = { schedule: Record<string, unknown>[] }
     const listed = async (): Promise<unknown[]> => ((await run(repo, 'status')).out as Rows).schedule.map(c => [c['automation'], c['agent'], c['model'], c['able']])
     // What the skills say: the agent each is made for, its model when it names one, and who can run it.
-    assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
+    assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex', 'opencode']], ['update-tickets', 'claude-code', 'haiku', ['claude-code', 'opencode']]])
 
     // An automation and a model: that automation's, on this computer. One word alone sets no model: a session named by none is on the person's own pick.
     assert.equal((await run(repo, 'model', 'sonnet')).code, 2)
@@ -442,7 +442,7 @@ test("model writes, with an automation and a word, the model this computer's ses
     for (const word of ['review', 'update-tickets', 'skill']) assert.equal((await run(repo, 'model', word)).code, 2, word)
     assert.equal((await run(repo, 'model', 'review', ' ')).code, 2)
     // What the skills say is listed as before: this computer's picks are the state's.
-    assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
+    assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex', 'opencode']], ['update-tickets', 'claude-code', 'haiku', ['claude-code', 'opencode']]])
 
     // An agent picked: the model picked for the automation goes with it, since a model is one agent's.
     const codex = await run(repo, 'agent', 'review', 'codex')
@@ -753,12 +753,12 @@ test("status lists the schedule as the project's files say it at that moment, wi
     assert.deepEqual(added.schedule, [
       // Each with the coding agent it is made for and the ones that can run it: a shared one's skill is in Claude Code's folder alone, one kept on this computer is handed to any.
       // A shared one is not yet where a session's copy starts, nor in git at all: nothing is committed for the person.
-      { automation: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code'], untracked: true, notOn: 'origin/main' },
-      { automation: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] },
+      { automation: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code', 'opencode'], untracked: true, notOn: 'origin/main' },
+      { automation: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex', 'opencode'] },
     ])
     // Saved again: its new words and its new pace at once.
     assert.equal((await run(repo, 'edit', 'tidy', '--prompt', 'Tidy up, gently.', '--every', '2d')).code, 0)
-    assert.deepEqual((await status()).schedule[1], { automation: 'tidy', every: '2d', description: 'Tidy up, gently.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] })
+    assert.deepEqual((await status()).schedule[1], { automation: 'tidy', every: '2d', description: 'Tidy up, gently.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex', 'opencode'] })
     // A skill of the project counts the same, with how many at once when its skill says more than one.
     await writeSkill(repo, 'triage', 'description: Put the ready tickets on the queue.\nschedule:\n  every: 6h\n  agents: 2\n')
     assert.deepEqual((await status()).schedule.map(c => [c['automation'], c['agents'], c['editable']]), [['answer-comments', undefined, true], ['triage', 2, undefined], ['tidy', undefined, true]])
@@ -891,7 +891,7 @@ test('tick on a project with the scheduler off: the branch is pulled, nothing is
     assert.equal(out.note, 'off')
     assert.deepEqual(out.decisions, [])
     // The tick lists the automations the project's skills schedule, on or off: what a dashboard draws.
-    assert.deepEqual(out.schedule, [{ automation: 'work-queue', when: 'echo []', waitsFor: 'when the queue holds a task', agent: 'claude-code', able: ['claude-code'] }])
+    assert.deepEqual(out.schedule, [{ automation: 'work-queue', when: 'echo []', waitsFor: 'when the queue holds a task', agent: 'claude-code', able: ['claude-code', 'opencode'] }])
     assert.equal((await readState(repo, settings)).lastTick?.note, 'off')
   } finally {
     await removeRepo(repo)

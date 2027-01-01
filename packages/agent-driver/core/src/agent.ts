@@ -38,7 +38,7 @@ export type Sender = object
  * per place it can run — `claude-code` locally, `github-actions` on a runner — which is why this is
  * wider than the user's driver choice.
  */
-export type DriverImplId = 'claude-code' | 'github-actions' | 'codex' | 'fake'
+export type DriverImplId = 'claude-code' | 'github-actions' | 'codex' | 'opencode' | 'fake'
 
 /** A wrapped coding-agent CLI. Boots {@link CodingAgentSession}s bound to a workspace. */
 export interface Driver {
@@ -54,6 +54,8 @@ export interface Driver {
    * teaches another way to ask: it would ask that way instead.
    */
   readonly ownQuestionTool?: boolean
+  /** It has no way to cap a conversation ({@link DriverPromptOptions.contextCap}): its sessions hold their model's full window. */
+  readonly fullWindowOnly?: boolean
   /** A small, quick model of the agent's, which a session's short name is asked of; none, and its sessions are not named. */
   readonly namingModel?: string
   /** Boot a coding agent session bound to a workspace directory. */
@@ -101,6 +103,8 @@ export interface CodingAgent {
   readonly program?: { readonly bin: string; readonly npm: string }
   /** It asks the person with a tool of its own ({@link Driver.ownQuestionTool}): its sessions get no skill that teaches asking. */
   readonly ownQuestionTool?: boolean
+  /** Its sessions hold their model's full window, whatever cap is picked ({@link Driver.fullWindowOnly}): no cap is offered for them. */
+  readonly fullWindowOnly?: boolean
   /** How its tool calls read in the chat, by the labels its `action` events give them: none, each is said by its label. */
   readonly calls?: AgentCalls
   /**

@@ -30,6 +30,8 @@ import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 import claudeMark from '@openagt/github/assets/claude.svg'
 import codexDarkMark from '@openagt/github/assets/codex-dark.svg'
 import codexLightMark from '@openagt/github/assets/codex-light.svg'
+import opencodeDarkMark from '@openagt/github/assets/opencode-dark.svg'
+import opencodeLightMark from '@openagt/github/assets/opencode-light.svg'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -1033,23 +1035,30 @@ function KeptPicture({ src, alt, name, path }: { src: string; alt: string; name:
 }
 
 /** Where OpenAgent serves its own pictures, on its repository's branch (`@main`) or any other ref: the coding agents' marks. */
-const OWN_MARK = /^https:\/\/cdn\.jsdelivr\.net\/gh\/openagt\/openagent@[^/]+\/packages\/github\/assets\/(claude|codex-light|codex-dark)\.svg$/
+const OWN_MARK = /^https:\/\/cdn\.jsdelivr\.net\/gh\/openagt\/openagent@[^/]+\/packages\/github\/assets\/(claude|codex|opencode)(?:-light|-dark)?\.svg$/
 
-/** The mark of OpenAgent's an address names: Claude Code's, or Codex's, which has one for each theme. */
-function ownMark(src: string): 'claude' | 'codex' | undefined {
-  const mark = OWN_MARK.exec(src)?.[1]
-  return mark === undefined ? undefined : mark === 'claude' ? 'claude' : 'codex'
+/** Each coding agent's mark on a light page and on a dark one: Claude Code's is the same on both. */
+const OWN_MARKS = {
+  claude: { light: claudeMark, dark: claudeMark },
+  codex: { light: codexLightMark, dark: codexDarkMark },
+  opencode: { light: opencodeLightMark, dark: opencodeDarkMark },
+}
+
+/** The mark of OpenAgent's an address names. */
+function ownMark(src: string): keyof typeof OWN_MARKS | undefined {
+  return OWN_MARK.exec(src)?.[1] as keyof typeof OWN_MARKS | undefined
 }
 
 /** One of OpenAgent's marks, at the size the text asked for, else a letter's, on the line as a letter is. */
-function OwnMark({ mark, alt, width, height }: Omit<PictureProps, 'token'> & { mark: 'claude' | 'codex' }) {
+function OwnMark({ mark, alt, width, height }: Omit<PictureProps, 'token'> & { mark: keyof typeof OWN_MARKS }) {
   const size = { width: width ?? '16', height: height ?? width ?? '16' }
   const at = 'inline-block align-[-0.2em]'
-  if (mark === 'claude') return <img data-own-mark="claude" src={claudeMark} alt={alt} {...size} className={at} />
+  const { light, dark } = OWN_MARKS[mark]
+  if (light === dark) return <img data-own-mark={mark} src={light} alt={alt} {...size} className={at} />
   return (
     <>
-      <img data-own-mark="codex" src={codexLightMark} alt={alt} {...size} className={cn(at, 'dark:hidden')} />
-      <img data-own-mark="codex" src={codexDarkMark} alt={alt} {...size} className={cn(at, 'hidden dark:inline-block')} />
+      <img data-own-mark={mark} src={light} alt={alt} {...size} className={cn(at, 'dark:hidden')} />
+      <img data-own-mark={mark} src={dark} alt={alt} {...size} className={cn(at, 'hidden dark:inline-block')} />
     </>
   )
 }

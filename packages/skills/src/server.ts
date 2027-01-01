@@ -83,15 +83,20 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   const skillsIn = ({ name }: ModuleDefinition): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
   return {
     always: modules.filter(module => !module.plugin).flatMap(skillsIn),
-    // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one).
+    // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one). One that only gives coding agents does nothing in a session on another.
     plugins: modules.flatMap(module => {
       const skills = skillsIn(module)
-      return module.plugin && (skills.length > 0 || 'sessions' in module) ? [{ name: module.name, label: module.plugin.label ?? module.name, skills }] : []
+      return module.plugin && (skills.length > 0 || doesSteps(module)) ? [{ name: module.name, label: module.plugin.label ?? module.name, skills }] : []
     }),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
   }
 })
+
+/** Whether a module does something in a session, whichever coding agent it is on. */
+function doesSteps(module: ModuleDefinition): boolean {
+  return 'sessions' in module && Object.keys(module.sessions as object).some(part => part !== 'agents')
+}
 
 /** An installed skill, as every project has it, and the projects that differ (#3062). */
 export interface ListedSkill extends InstalledSkill {

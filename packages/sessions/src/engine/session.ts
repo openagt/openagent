@@ -173,11 +173,11 @@ export async function runSession(repo: string, opts: RunSessionOptions): Promise
   const here = sessionProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? sessionIdFrom(startedAt)
-  // The context it starts with is kept whatever was picked: a record with none is a session from before sessions were capped.
+  // The context it starts with is kept whatever was picked: a record with none is a session from before sessions were capped. An agent that takes no cap holds its model's full window.
   // With no module that makes copies, it works in the project's own folder, where nothing goes past a commit.
   const copies = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
   const lasts = lasting(copies ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
-  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
+  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: opts.driver.fullWindowOnly ? 'full' : startingContext(lasts.context) }
 
   return withSessionLock(repo, id, here, async () => {
     // A person's session marks itself once it works as its accounts (`steps.ts`);
