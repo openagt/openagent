@@ -10,7 +10,7 @@ import type { Driver, DriverSession, ReadyPrompt } from '@openagt/agent-driver'
 // often a paragraph — so a list of runs read as a column of first lines.
 //
 // Neither coding agent hands us a name to use instead. A headless Claude Code run emits none and
-// writes none to its transcript (nor does any of the 21,155 on this machine); Codex does keep a
+// writes none to its transcript (nor does any of the 21,155 on this computer); Codex does keep a
 // `title` per thread, in `~/.codex/state_*.sqlite`, and in all 129 threads here it is the first
 // user message truncated — the column of first lines again. So the name is asked of the
 // same coding agent the run is on, in one throwaway session with that agent's small, fast model and
