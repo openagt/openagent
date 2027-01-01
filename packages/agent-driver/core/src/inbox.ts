@@ -2,21 +2,21 @@ import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { continuationPrompt } from './answers.js'
 import { joinParts } from './told-part.js'
-import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from './agent.js'
+import type { DriverPromptOptions, CodingAgentSession, DriverTurn, InboxLine, PromptLine, Question } from './agent.js'
 import { promptSent } from './session-support.js'
 import { isAgentImage } from './images.js'
 import { isFileName } from './files.js'
-import type { SteeredMessage } from './cli-session.js'
+import type { SteeredMessage } from './coding-agent-turn.js'
 
 /**
  * The inbox: what reaches a running agent from outside, a file at a path the caller gives, one
  * JSON line per message or answer. Whoever shows the agent (a dashboard) appends lines. While a
- * turn runs, the driver reads them as they come (`cli-session.ts`) and hands each message to
+ * turn runs, the driver reads them as they come (`coding-agent-turn.ts`) and hands each message to
  * the agent at once, which reads it between two of its steps, as Claude Code's own chat does; a
  * message sent for later, or one the agent could not take, waits for the turn's end. When a turn
  * ends, the driver sends what waits as the next prompts of the same session, in order, until the
- * file is empty. Then the prompt returns and the run ends: no process waits for a line that may
- * never come. A line written later is for a new run that resumes the session by its id.
+ * file is empty. Then the prompt returns and the session ends: no process waits for a line that may
+ * never come. A line written later is for a later resume of the session by its id.
  *
  * Taking the lines is rename-then-read: the file is moved aside in one step, so a line appended
  * meanwhile lands in a fresh file for the next take and none is lost or read twice.
@@ -46,7 +46,7 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
       const parsed = JSON.parse(line) as InboxLine
       if (isInboxLine(parsed)) lines.push(parsed)
     } catch {
-      // A torn line is skipped: a bad write must never end a run.
+      // A torn line is skipped: a bad write must never end a session.
     }
   }
   return lines
@@ -116,7 +116,7 @@ export function promptOf(line: PromptLine): string {
  * Resolves with the last turn.
  */
 export async function finishTurn(
-  session: DriverSession,
+  session: CodingAgentSession,
   turn: DriverTurn,
   opts: DriverPromptOptions,
   emit: (event: { type: 'question'; question: Question }) => void,
@@ -127,7 +127,7 @@ export async function finishTurn(
   if (!opts.inbox || turn.stopped || opts.drain === false) return turn
   // What waits, taken again before each prompt: a message taken back while the one before it ran is not sent.
   let waiting: InboxLine[] = [...(turn.held ?? []), ...(await takeInbox(opts.inbox))]
-  // A message queued for later answers no question: while only those wait, they are put back for the run's process,
+  // A message queued for later answers no question: while only those wait, they are put back for the session's process,
   // which keeps them for after the answer.
   if (question && promptLines(waiting).every(line => line.kind === 'message' && line.later)) {
     for (const line of waiting) await appendInbox(opts.inbox, line)

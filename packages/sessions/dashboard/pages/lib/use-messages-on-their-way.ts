@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { useAction } from '@openagt/ui/module'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '@openagt/ui/module/sessions'
 import { isPrompt } from '../../../src/browser.js'
-import type { GiveBack, QueuedMessage } from '../components/AgentComposer.js'
+import type { GiveBack, QueuedMessage } from '../components/SessionComposer.js'
 import type { WaitingMessage } from '../components/ChatMessages.js'
 import type { QueuedRow } from '../components/QueuedBar.js'
 import { projectSessions } from '../../parts/server.js'
@@ -11,15 +11,15 @@ import { messageWords } from './attachments.js'
 import { queuedInLog } from './queued-log.js'
 import { dropSentPick, sentPickRead, useSentPick } from './next-options.js'
 
-/** How long a message stays shown once its run's record says the run went on and ended without it: the lines of a leg that began on it may come after that record. */
+/** How long a message stays shown once its session's record says the session went on and ended without it: the lines of a leg that began on it may come after that record. */
 const QUEUED_UNREAD_MS = 5_000
-/** What a Send now the run refused says. */
+/** What a Send now the session refused says. */
 const NOT_SENT_NOW = 'Could not send it now.'
 const NOT_TAKEN_BACK = 'Could not take it back: the agent may still read it.'
 
 /** A message sent to a working agent, with how many prompts its log held then: a later prompt of its text is it, read. */
 type Queued = QueuedMessage & { prompts: number }
-/** A message sent to continue an ended run: how many prompts the run had then, when its record said it ended then, and when it was sent. */
+/** A message sent to continue an ended session: how many prompts the session had then, when its record said it ended then, and when it was sent. */
 type Sending = { text: string; attachments?: string[]; prompts: number; endedAt: string | null; at: string }
 
 function onVisibilityChange(changed: () => void): () => void {
@@ -35,11 +35,11 @@ function onVisibilityChange(changed: () => void): () => void {
  */
 export function useMessagesOnTheirWay(
   projectId: string,
-  agentId: string,
-  shown: readonly RunEvent[],
-  /** How many prompts the run's log holds before the lines shown. */
+  sessionId: string,
+  shown: readonly SessionEvent[],
+  /** How many prompts the session's log holds before the lines shown. */
   turnsBefore: number,
-  /** The run is known to have ended: the list of runs says so and its feed is in. */
+  /** The session is known to have ended: the list of sessions says so and its feed is in. */
   ended: boolean,
   /** Its record says it was stopped: what it had not read, it never will. A failed leg's process still sends its inbox as the next turn. */
   stopped: boolean,
@@ -56,25 +56,25 @@ export function useMessagesOnTheirWay(
   sentAt: string | undefined
   onSending: (text: string | null, attachments?: string[]) => void
   waiting: WaitingMessage[]
-  /** The messages queued for after the turn, as the bar over the box shows them; a send now of one is on its way; why the run refused it. */
+  /** The messages queued for after the turn, as the bar over the box shows them; a send now of one is on its way; why the session refused it. */
   queuedRows: QueuedRow[]
   queuedBusy: boolean
   queuedRefused: string | undefined
   onQueued: (message: QueuedMessage) => void
   /** Set by the composer to what puts a text back in its box: Cancel and edit on a waiting message. */
   editInBox: MutableRefObject<((text: string, attachments?: string[]) => void) | null>
-  /** Set by the composer to what hands its box the messages the run never sent, with their images and files, and why. */
+  /** Set by the composer to what hands its box the messages the session never sent, with their images and files, and why. */
   giveBack: MutableRefObject<GiveBack | null>
 } {
-  // The message just sent to an ended run, shown at the end of the feed until its own prompt line
+  // The message just sent to an ended session, shown at the end of the feed until its own prompt line
   // arrives: the continuation writes that line only once its coding agent answers, seconds later.
-  // Kept per run in this browser, as the waiting ones are, so a reload shows it too.
-  const [sent, setSent] = useState(() => ({ run: agentId, message: keptSending<Sending>(agentId) }))
-  const sending = sent.run === agentId ? sent.message : keptSending<Sending>(agentId)
-  const setSending = useCallback((message: Sending | null) => setSent({ run: agentId, message }), [agentId])
+  // Kept per session in this browser, as the waiting ones are, so a reload shows it too.
+  const [sent, setSent] = useState(() => ({ session: sessionId, message: keptSending<Sending>(sessionId) }))
+  const sending = sent.session === sessionId ? sent.message : keptSending<Sending>(sessionId)
+  const setSending = useCallback((message: Sending | null) => setSent({ session: sessionId, message }), [sessionId])
   useEffect(() => {
-    if (sent.run === agentId) keepSending(agentId, sent.message)
-  }, [sent, agentId])
+    if (sent.session === sessionId) keepSending(sessionId, sent.message)
+  }, [sent, sessionId])
   // Counted in the whole log: the lines shown are its end, and more of it is shown on a scroll up.
   const prompts = turnsBefore + shown.filter(isPrompt).length
   useEffect(() => {
@@ -87,21 +87,21 @@ export function useMessagesOnTheirWay(
   // The messages sent while the agent works that it has not read yet, each shown waiting until the
   // agent reads it: at its next step, where its `steered` line lands, or, sent for later or not
   // taken in time, as the prompt of its next turn. A turn that ended without reading one is no
-  // reason to hand it back: its run goes on with it as soon as it can, as with one queued for after
-  // the turn, and it waits shown until then. Only a run that will not send it gives its words back
-  // to the box: one the person stopped, or one that went on and ended again without it. Kept per run in
-  // this browser, so a visit or a reload shows them too, until the run's events say they are read,
-  // and each tab open on the run takes the list another tab keeps, so a send there adds to it.
-  const [kept, setKept] = useState(() => ({ run: agentId, messages: keptWaiting<Queued>(agentId) }))
-  const queued = kept.run === agentId ? kept.messages : keptWaiting<Queued>(agentId)
+  // reason to hand it back: its session goes on with it as soon as it can, as with one queued for after
+  // the turn, and it waits shown until then. Only a session that will not send it gives its words back
+  // to the box: one the person stopped, or one that went on and ended again without it. Kept per session in
+  // this browser, so a visit or a reload shows them too, until the session's events say they are read,
+  // and each tab open on the session takes the list another tab keeps, so a send there adds to it.
+  const [kept, setKept] = useState(() => ({ session: sessionId, messages: keptWaiting<Queued>(sessionId) }))
+  const queued = kept.session === sessionId ? kept.messages : keptWaiting<Queued>(sessionId)
   const setQueued = useCallback(
-    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ run: agentId, messages: next(was.run === agentId ? was.messages : keptWaiting<Queued>(agentId)) })),
-    [agentId],
+    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ session: sessionId, messages: next(was.session === sessionId ? was.messages : keptWaiting<Queued>(sessionId)) })),
+    [sessionId],
   )
   useEffect(() => {
-    if (kept.run === agentId) keepWaiting(agentId, kept.messages)
-  }, [kept, agentId])
-  useEffect(() => onKeptWaiting<Queued>(agentId, messages => setKept({ run: agentId, messages })), [agentId])
+    if (kept.session === sessionId) keepWaiting(sessionId, kept.messages)
+  }, [kept, sessionId])
+  useEffect(() => onKeptWaiting<Queued>(sessionId, messages => setKept({ session: sessionId, messages })), [sessionId])
   const isRead = useMemo(() => {
     const steered = new Set(shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'steered' && e.event.id !== undefined ? [e.event.id] : [])))
     const starts = shown.filter(isPrompt).map(e => e.event.prompt)
@@ -111,11 +111,11 @@ export function useMessagesOnTheirWay(
   // The model and the effort the last message picked are settled once the session read it: one it did not take is no longer shown.
   // A message this page saw waiting and waits on no longer was read.
   const seenWaiting = useRef(new Set<string>())
-  const sentPick = useSentPick(projectId, agentId)
+  const sentPick = useSentPick(projectId, sessionId)
   useEffect(() => {
     for (const message of queued) seenWaiting.current.add(message.id)
-    sentPickRead(projectId, agentId, id => seenWaiting.current.has(id) && !queued.some(message => message.id === id && !isRead(message)), prompts)
-  }, [projectId, agentId, queued, isRead, prompts, sentPick])
+    sentPickRead(projectId, sessionId, id => seenWaiting.current.has(id) && !queued.some(message => message.id === id && !isRead(message)), prompts)
+  }, [projectId, sessionId, queued, isRead, prompts, sentPick])
   useEffect(() => {
     if (unread.length !== queued.length) setQueued(() => unread)
   }, [unread.length, queued.length]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,7 +124,7 @@ export function useMessagesOnTheirWay(
   unreadNow.current = queued
   // With the session open in two tabs, the words go to the one the person looks at.
   const onScreen = useSyncExternalStore(onVisibilityChange, () => document.visibilityState !== 'hidden', () => true)
-  // How many of the run's legs ended after each count of prompts: the leg a message was sent to ends once after
+  // How many of the session's legs ended after each count of prompts: the leg a message was sent to ends once after
   // the prompts it had then; a second end with no prompt since is a leg that went on, or tried to, without it.
   const ends = useMemo(() => {
     const after = new Map<number, number>()
@@ -135,8 +135,8 @@ export function useMessagesOnTheirWay(
     }
     return after
   }, [shown, turnsBefore])
-  // Once the run no longer works: a stopped run sends nothing it had not read. Else a message with a turn begun after it
-  // was sent was taken, by its words or not, and is never handed back as not sent: the person sent it once. One the run
+  // Once the session no longer works: a stopped session sends nothing it had not read. Else a message with a turn begun after it
+  // was sent was taken, by its words or not, and is never handed back as not sent: the person sent it once. One the session
   // went on without goes back to the box, said why.
   const fateOf = useCallback(
     (message: Queued, promptsThen: number, endsThen: ReadonlyMap<number, number>): 'taken' | 'stopped' | 'failed' | 'waits' => {
@@ -151,7 +151,7 @@ export function useMessagesOnTheirWay(
   const endsNow = useRef(ends)
   endsNow.current = ends
   const settled = ended ? queued.filter(message => fateOf(message, prompts, ends) !== 'waits').length : 0
-  // One sent as the run was stopping may have come once it had ended: it then goes on with it a moment later, and is not handed back.
+  // One sent as the session was stopping may have come once it had ended: it then goes on with it a moment later, and is not handed back.
   const atOnce = stopped && !queued.some(message => message.stopping)
   useEffect(() => {
     if (settled === 0 || !onScreen) return
@@ -166,10 +166,10 @@ export function useMessagesOnTheirWay(
     )
     return () => clearTimeout(timer)
   }, [settled, stopped, atOnce, onScreen, fateOf, setQueued])
-  // A run whose record ended again since the message was sent, and whose feed shows no prompt of it
+  // A session whose record ended again since the message was sent, and whose feed shows no prompt of it
   // five seconds on, as for the messages waiting above, never began on it: its words go back to the box.
   // The record can end before this page reads the lines of the leg that began on it. Again, not
-  // later: the record's times are the daemon's clock, and this browser's may be another device's.
+  // later: the record's times are OpenAgent's clock, and this browser's may be another device's.
   useEffect(() => {
     if (!sending || endedAt === undefined || endedAt === sending.endedAt || !ended || !onScreen) return
     const timer = setTimeout(() => {
@@ -182,19 +182,19 @@ export function useMessagesOnTheirWay(
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
   const editInBox = useRef<((text: string, attachments?: string[]) => void) | null>(null)
-  // The messages sent with Enter are in the chat. Send now has the run read every one it has not yet at
-  // once: one press, under the last of them, which says how it went, in that run.
-  const now = useAction(agentId)
-  const queuedNow = useAction(`${agentId}:queued`)
-  // Taken back, a message's pick of the model and the effort is not the session's. A run that was not told still
+  // The messages sent with Enter are in the chat. Send now has the session read every one it has not yet at
+  // once: one press, under the last of them, which says how it went, in that session.
+  const now = useAction(sessionId)
+  const queuedNow = useAction(`${sessionId}:queued`)
+  // Taken back, a message's pick of the model and the effort is not the session's. A session that was not told still
   // reads the message: it is shown again (`again`), and why is said where its presses are.
   const withdraw = (id: string, said: typeof now, again: () => void) => {
-    void said.run(() => projectSessions.withdraw(projectId, { agentId, id }), NOT_TAKEN_BACK).then(done => {
-      if (done.ok) dropSentPick(projectId, agentId, id)
+    void said.run(() => projectSessions.withdraw(projectId, { sessionId, id }), NOT_TAKEN_BACK).then(done => {
+      if (done.ok) dropSentPick(projectId, sessionId, id)
       else again()
     })
   }
-  // Take a message back from the run; edited, it goes back into the box.
+  // Take a message back from the session; edited, it goes back into the box.
   const takeBack = (message: Queued, edit: boolean, again?: () => void) => {
     setQueued(was => was.filter(other => other.id !== message.id))
     withdraw(message.id, message.later ? queuedNow : now, () => {
@@ -205,28 +205,28 @@ export function useMessagesOnTheirWay(
   }
   const inChat = unread.filter(message => !message.later)
   const last = inChat.at(-1)?.id
-  // Its turn over unread, it is the prompt the run goes on with: no step is left to hurry it to.
+  // Its turn over unread, it is the prompt the session goes on with: no step is left to hurry it to.
   const next = ended && !stopped
   const waiting: WaitingMessage[] = inChat.map(message => ({
     id: message.id,
     text: message.text,
     ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
-    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => projectSessions.sendNow(projectId, { agentId }), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
+    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => projectSessions.sendNow(projectId, { sessionId }), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
-  // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the run's log says
+  // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the session's log says
   // it holds, wherever they were queued from (another device, a check of the project's: GitHub's comments), and
-  // the ones this page queued with ⌘Enter that the log has not said yet. A send now of one has the run hand it to
+  // the ones this page queued with ⌘Enter that the log has not said yet. A send now of one has the session hand it to
   // the agent at its next step; this page's own then waits in the chat as the others do until it is read.
   const logged = useMemo(() => queuedInLog(shown), [shown])
   // Taken back or sent from this page: gone from the bar at once, not when the log says so a moment later.
   const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set())
-  useEffect(() => setHandled(new Set()), [agentId])
+  useEffect(() => setHandled(new Set()), [sessionId])
   const handle = (id: string) => setHandled(was => new Set([...was, id]))
   const unhandle = (id: string) => setHandled(was => new Set([...was].filter(other => other !== id)))
-  // A send now of one: this page's own (`own`), once the run took it, waits in the chat as the others do.
+  // A send now of one: this page's own (`own`), once the session took it, waits in the chat as the others do.
   const sendQueuedNow = (id: string, own: boolean, sent?: () => void) => () =>
-    void queuedNow.run(() => projectSessions.sendNow(projectId, { agentId, id }), NOT_SENT_NOW).then(done => {
+    void queuedNow.run(() => projectSessions.sendNow(projectId, { sessionId, id }), NOT_SENT_NOW).then(done => {
       if (!done.ok) return
       sent?.()
       if (own) setQueued(was => was.map(other => (other.id === id ? { ...other, later: false } : other)))
@@ -265,10 +265,10 @@ export function useMessagesOnTheirWay(
       }
     })
   const queuedRows = [...loggedRows, ...ownRows]
-  // The message sent to the ended run, until its prompt line is in.
+  // The message sent to the ended session, until its prompt line is in.
   const pending = sending && prompts <= sending.prompts ? sending : undefined
   return {
-    // A run just started writes its prompt line only once its record is saved and its checkout made.
+    // A session just started writes its prompt line only once its record is saved and its copy made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
     // later: for that one frame the message was in the chat twice.
     sending: pending?.text ?? (startedWith !== undefined && prompts === 0 ? startedWith : undefined),

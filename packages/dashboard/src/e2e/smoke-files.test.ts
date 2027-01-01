@@ -1,12 +1,12 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/sessions'
+import type { SessionEvent } from '@openagt/sessions'
 import { needsChrome, smoke } from './smoke.js'
 
 // A file that is no image, picked with the message box's +, in a real browser (smoke.ts): the page
 // sends its bytes to sessions' route as it goes into the box, which shows it as a tile by its
-// name and size; the Start names it, the run goes with it, and the chat's tile downloads it as it was.
+// name and size; the Start names it, the session goes with it, and the chat's tile downloads it as it was.
 
 const { demo, flow, start, runIn } = smoke()
 
@@ -22,8 +22,8 @@ test('a PDF picked with the + is a tile in the box, goes with the Start, and its
     await box.getByRole('link', { name: 'Download spec.pdf' }).waitFor()
     assert.ok(await box.getByText(`${SPEC.length} B`).isVisible(), 'its size is said')
     await start(page, 'read the spec')
-    const run = await runIn('read the spec', ['done'])
-    const log = await demo().callPart<{ events: RunEvent[] }>('@openagt/sessions', 'log', demo().project.id, { agentId: run.id })
+    const session = await runIn('read the spec', ['done'])
+    const log = await demo().callPart<{ events: SessionEvent[] }>('@openagt/sessions', 'log', demo().project.id, { sessionId: session.id })
     assert.ok('events' in log)
     const files = log.events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? (e.event.files ?? []) : []))
     assert.equal(files.length, 1)

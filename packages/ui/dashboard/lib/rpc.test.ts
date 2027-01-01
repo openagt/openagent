@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { CHANGE_BACK_MS, READ_MOST_MS, isUnreachable, knowModuleReads, rpc } from './rpc.js'
 
-// What reaches the daemon for an optional argument left out. JSON writes a trailing `undefined` as
+// What reaches OpenAgent for an optional argument left out. JSON writes a trailing `undefined` as
 // `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
 
 afterEach(() => {
@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-/** The argument list the daemon would parse, for one call. */
+/** The argument list OpenAgent would parse, for one call. */
 async function sent(call: () => Promise<unknown>): Promise<unknown> {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ret: null })))
   vi.stubGlobal('fetch', fetchMock)
@@ -18,7 +18,7 @@ async function sent(call: () => Promise<unknown>): Promise<unknown> {
   return JSON.parse(init.body as string)
 }
 
-const check = rpc<(ctx: never, projectId: string, agentId?: string) => Promise<null>>('onWorking')
+const check = rpc<(ctx: never, projectId: string, sessionId?: string) => Promise<null>>('onWorking')
 
 test('a trailing argument left out is not sent', async () => {
   expect(await sent(() => check('p1', undefined))).toEqual(['p1'])
@@ -146,7 +146,7 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   }
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
   const agents = rpc<(ctx: never, projectId: string) => Promise<{ n: number; list: number[] }>>('onWorking')
-  const stop = rpc<(ctx: never, projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
+  const stop = rpc<(ctx: never, projectId: string, sessionId: string) => Promise<unknown>>('sendStartedAgain')
   const repos = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
   const addProject = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)
 

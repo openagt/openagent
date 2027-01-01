@@ -43,13 +43,13 @@ const DESIGN = { title: 'Checkout page', boards: [{ file: 'a.html', title: 'A ·
 test("put writes a design into the project's data, not the repository: design.json completed with who asked, the session and when, and each board whole", async () => {
   const { root, cleanup } = await repo()
   try {
-    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'run-1' })
+    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { OPENAGENT_SESSION_ID: 'session-1' })
     assert.equal(put.code, 0, put.stderr)
     const data = join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER)
     const written = JSON.parse(await readFile(join(data, 'design.json'), 'utf8'))
     assert.ok(!existsSync(join(root, 'designs')), 'nothing in the repository')
-    assert.equal(written.asked, 'Sam Person', "the person's own name in git, on a machine of one person")
-    assert.equal(written.session, 'run-1')
+    assert.equal(written.asked, 'Sam Person', "the person's own name in git, on a computer of one person")
+    assert.equal(written.session, 'session-1')
     assert.equal(written.status, 'open')
     assert.match(written.made, /^\d{4}-\d{2}-\d{2}T/)
     assert.equal((await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')).code, 0)
@@ -63,9 +63,9 @@ test("put writes a design into the project's data, not the repository: design.js
     // Picked by the person; the agent puts its design.json again, saying nothing of where it stands.
     const picked = await run(root, ['pick', FOLDER, 'b'])
     assert.equal(picked.json.design.picked, 'b.html')
-    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { AGENT_ID: 'run-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, first: true, owners: ['octo'] }) })
+    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { OPENAGENT_SESSION_ID: 'session-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, first: true, owners: ['octo'] }) })
     assert.equal(again.json.design.status, 'picked', 'the pick is kept')
-    assert.equal(again.json.design.session, 'run-1', 'and so is the session that made it')
+    assert.equal(again.json.design.session, 'session-1', 'and so is the session that made it')
     assert.equal(again.json.design.made, written.made)
   } finally {
     await cleanup()
@@ -89,25 +89,25 @@ test("a session's puts are noted, each with its file and when, wherever its comm
   const { root, cleanup } = await repo()
   try {
     const before = Date.now()
-    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'run-1' })
-    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>', { AGENT_ID: 'run-1' })
-    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>', { AGENT_ID: 'run-2' })
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { OPENAGENT_SESSION_ID: 'session-1' })
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>', { OPENAGENT_SESSION_ID: 'session-1' })
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>', { OPENAGENT_SESSION_ID: 'session-2' })
     // By a person, at their own terminal; and one the command refused.
     await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, by hand</h1>')
-    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { AGENT_ID: 'run-1' })).code, 1)
+    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { OPENAGENT_SESSION_ID: 'session-1' })).code, 1)
     const data = await dataDir(await dataScopeAt(root))
-    const puts = await sessionPuts(data, 'run-1')
+    const puts = await sessionPuts(data, 'session-1')
     assert.deepEqual(puts.map(put => [put.folder, put.file]), [[FOLDER, 'design.json'], [FOLDER, 'a.html']])
     for (const put of puts) assert.ok(Date.parse(put.at) >= before && Date.parse(put.at) <= Date.now(), put.at)
-    assert.deepEqual((await sessionPuts(data, 'run-2')).map(put => put.file), ['b.html'])
-    assert.deepEqual(await sessionPuts(data, 'run-3'), [])
+    assert.deepEqual((await sessionPuts(data, 'session-2')).map(put => put.file), ['b.html'])
+    assert.deepEqual(await sessionPuts(data, 'session-3'), [])
     assert.deepEqual(Object.keys((await run(root, ['show', FOLDER])).json.written), ['a.html', 'b.html'], 'the note is no board')
   } finally {
     await cleanup()
   }
 })
 
-test('who asked is the caller on a machine shared by a team', async () => {
+test('who asked is the caller on a computer shared by a team', async () => {
   const { root, cleanup } = await repo()
   try {
     const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: false, owners: ['boss'] }) })
@@ -208,14 +208,14 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
       ['c2', false],
     ])
     await run(root, ['put', `${FOLDER}/b.html`], '<h1 style="font-size:4em">B</h1>')
-    const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { AGENT_ID: 'run-1' })
+    const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { OPENAGENT_SESSION_ID: 'session-1' })
     assert.equal(answered.code, 0, answered.stderr)
-    assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'run-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
-    assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo takes out')
+    assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'session-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
+    assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo removes')
     assert.equal((await run(root, ['comments', FOLDER])).json.comments[0].owed, false)
     assert.equal((await run(root, ['answer', FOLDER, 'c9'], 'x')).json.reason, 'no-comment')
     assert.equal((await run(root, ['answer', FOLDER, 'c1'], '  ')).json.reason, 'no-text')
-    // The thread shows words plain: the marks of markdown are taken out.
+    // The thread shows words plain: the marks of markdown are removed.
     const marked = await run(root, ['answer', FOLDER, 'c1'], 'Made **B** bigger, with `font-size` and __more__ room.')
     assert.equal(marked.json.comment.replies.at(-1).text, 'Made B bigger, with font-size and more room.')
   } finally {

@@ -4,9 +4,9 @@ import { MODULE_NAME, defineSetting, settingsAs, type Settings } from '@openagt/
 import { installedPicksOf } from './skills-options.js'
 import { isProfileId, profileOf, type Profile, type ProfileOptions } from './profiles.js'
 import type { TeamCaller } from '@openagt/team'
-import { contextPickOf, type AgentPicks } from './run-options.js'
+import { contextPickOf, type AgentPicks } from './session-options.js'
 
-/** profiles': the profiles the person made, and Default once it was changed: on a machine shared by a team, each person's own. One that is no profile reads as none. */
+/** profiles': the profiles the person made, and Default once it was changed: on a computer shared by a team, each person's own. One that is no profile reads as none. */
 export const PROFILES = defineSetting<Profile[]>({
   key: 'profiles.saved',
   scope: 'person',
@@ -16,7 +16,7 @@ export const PROFILES = defineSetting<Profile[]>({
 })
 
 /**
- * The GitHub account the Default profile names, `caller`'s on a machine shared by a team: the one
+ * The GitHub account the Default profile names, `caller`'s on a computer shared by a team: the one
  * their sessions work as where nothing else is picked. It may be one this computer no longer has.
  */
 export async function defaultLogin(settings: Settings, caller?: TeamCaller): Promise<string | undefined> {
@@ -26,7 +26,7 @@ export async function defaultLogin(settings: Settings, caller?: TeamCaller): Pro
 
 /**
  * A saved profile, read: each module's slice as it was saved, so a profile keeps whatever the
- * modules' controls put in it. The fields the run engine takes from a profile as they are, the
+ * modules' controls put in it. The fields the session engine takes from a profile as they are, the
  * coding agent with its model and effort, the accounts, the repos, the skills and plugins picks and
  * how far the work goes, are read strictly: one that is not as it should be is left out, and so is
  * a slice left with nothing.

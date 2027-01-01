@@ -23,30 +23,30 @@ import {
 } from '@openagt/ui/module'
 import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions/parts'
 import { inWords } from './in-words.js'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { SkillsOptions } from '@openagt/sessions'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
-// profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off, and the list's press beside them counts the other skills on ("+3 more"). The plugins on in the project that give its runs something, each
-// ticked, tickable off: the run goes without it, so it gets none of its skills nor its steps; then
+// profile's: what a session gets. In the launcher each plugin is a chip of its own, one press on or off, and the list's press beside them counts the other skills on ("+3 more"). The plugins on in the project that give its sessions something, each
+// ticked, tickable off: the session goes without it, so it gets none of its skills nor its steps; then
 // the skills installed on the computer, each ticked as it is on, tickable on and off (#2847); then
 // the project's own skills, all, none or each; all as the profile in force has them until a pick
 // here, an installed skill the profile names none of as its project has it. Then the project's
-// plugins and the skills in Settings. The picks are the run's options (`plugins.without`,
+// plugins and the skills in Settings. The picks are the session's options (`plugins.without`,
 // `skills.installed`, `skills.project`), which its record keeps, so a resume applies them again. In
-// the launcher they are the next run's alone: the run after starts from its profile's again. In a
+// the launcher they are the next session's alone: the session after starts from its profile's again. In a
 // session they are said as its record keeps them, the skills by name (Rom, #2853: "`9` isn't
 // helpful"); in a profile's editor they are the profile's own.
 // A session with no project, and a profile, which is for any project, name no skill of a project.
 
-/** Which of the project's own skills a run gets: every one when absent. */
-type ProjectPick = NonNullable<RunOptions['skills']>['project']
+/** Which of the project's own skills a session gets: every one when absent. */
+type ProjectPick = NonNullable<SessionOptions['skills']>['project']
 
-/** Which of the installed skills a run gets or goes without, by name, over each one's default. */
+/** Which of the installed skills a session gets or goes without, by name, over each one's default. */
 type InstalledPick = SkillsOptions['installed']
 
-/** What a run's picks are, over what they start from. */
+/** What a session's picks are, over what they start from. */
 interface Picks {
   without: readonly string[]
   project: ProjectPick | undefined
@@ -56,22 +56,22 @@ interface Picks {
 /** What holds where nothing is picked: a session's profile's, Default's in a profile's editor. */
 type Under = Partial<Picks>
 
-/** The skills a run gets of its modules': those of the modules with no switch, then those of each plugin it does not go without. */
+/** The skills a session gets of its modules': those of the modules with no switch, then those of each plugin it does not go without. */
 export function sessionSkills(choices: Pick<SkillChoices, 'always' | 'plugins'>, without: readonly string[]): string[] {
   return [...choices.always, ...choices.plugins.filter(plugin => !without.includes(plugin.name)).flatMap(plugin => plugin.skills)]
 }
 
-/** The project's skills a run gets, among the ones it holds. */
+/** The project's skills a session gets, among the ones it holds. */
 function projectKept(held: readonly string[], project: ProjectPick | undefined): string[] {
   return project === undefined || project === 'all' ? [...held] : project === 'none' ? [] : held.filter(name => project.includes(name))
 }
 
-/** The installed skills a run gets: each its pick names on, each it does not name that is on by default. */
+/** The installed skills a session gets: each its pick names on, each it does not name that is on by default. */
 export function installedKept(installed: SkillChoices['installed'], pick: InstalledPick): string[] {
   return installed.filter(skill => pick?.[skill.name] ?? skill.on).map(skill => skill.name)
 }
 
-/** The skills a run gets, by name: its modules', the installed ones, then the project's; a project skill of the same name takes the place of a module's or an installed one's, so the run has it once. */
+/** The skills a session gets, by name: its modules', the installed ones, then the project's; a project skill of the same name takes the place of a module's or an installed one's, so the session has it once. */
 function skillNames(choices: SkillChoices, picks: Picks): string[] {
   return [...new Set([...sessionSkills(choices, picks.without), ...installedKept(choices.installed, picks.installed), ...projectKept(choices.project, picks.project)])]
 }
@@ -81,7 +81,7 @@ function projectSaid(project: ProjectPick | undefined): string {
   return project === undefined || project === 'all' ? 'every project skill' : project === 'none' ? 'no project skill' : `the project skills ${inWords(project)}`
 }
 
-/** What a run's picks say, in a few words for a hover: the plugins it goes without, the installed skills it gets, and which project skills. */
+/** What a session's picks say, in a few words for a hover: the plugins it goes without, the installed skills it gets, and which project skills. */
 export function skillPicksSaid(picks: Picks, choices: Pick<SkillChoices, 'plugins' | 'installed'>): string {
   const installed = installedKept(choices.installed, picks.installed)
   // Said only where skills are installed: a computer with none has nothing to say of them.
@@ -179,7 +179,7 @@ function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
 
 /**
  * The line's list: the plugins, the installed skills, the project's skills, then the plugins in
- * Settings and Settings › Skills. A pick is written whole where it says something the run would not
+ * Settings and Settings › Skills. A pick is written whole where it says something the session would not
  * get otherwise: what it starts from (the profile's) is no pick.
  */
 function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: Under }) {
@@ -187,19 +187,19 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
   const editor = where === 'profile'
   const held = choices.project
   const kept = projectKept(held, picks.project)
-  const withPlugins = (without: string[]): RunOptions => {
+  const withPlugins = (without: string[]): SessionOptions => {
     const { plugins: _was, ...rest } = options
     return without.length === 0 && under.without === undefined ? rest : { ...rest, plugins: { ...options.plugins, without } }
   }
-  // The skills slice with `field` set, or left out where it says nothing the run would not get otherwise.
-  const withSkills = <K extends keyof SkillsOptions>(field: K, value: SkillsOptions[K] | undefined): RunOptions => {
+  // The skills slice with `field` set, or left out where it says nothing the session would not get otherwise.
+  const withSkills = <K extends keyof SkillsOptions>(field: K, value: SkillsOptions[K] | undefined): SessionOptions => {
     const { skills: was, ...rest } = options
     const { [field]: _field, ...others } = was ?? {}
     const skills: SkillsOptions = value === undefined ? others : { ...others, [field]: value }
     return Object.keys(skills).length > 0 ? { ...rest, skills } : rest
   }
-  const withProject = (project: ProjectPick | undefined): RunOptions => {
-    // Every one is what a run gets unless its profile names its own.
+  const withProject = (project: ProjectPick | undefined): SessionOptions => {
+    // Every one is what a session gets unless its profile names its own.
     const all = project === undefined || project === 'all'
     return withSkills('project', all && (under.project === undefined || under.project === 'all') ? undefined : all ? 'all' : project)
   }

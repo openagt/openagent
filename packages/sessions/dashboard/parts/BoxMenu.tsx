@@ -6,8 +6,8 @@ import {
   MENU_SURFACE_CLASS,
   PackageLogo,
   ProjectMark,
-  QuotaDot,
-  quotaLeft,
+  UsageDot,
+  usageLeft,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -23,7 +23,7 @@ import type { UiSaidEntry } from './places.js'
 import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
 
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
-// says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
+// says what the next session uses, one icon before each entry so the line reads at a glance (#2501):
 // the project with its mark, then the model and its effort after the coding agent's mark, the
 // account after a person's, then a gear for the rest (what the agent does when it finishes is a
 // set-once pick, said in the menu and on the button's hover, not on its face: #2675), and one press opens one menu with everything a session starts with. On a
@@ -73,7 +73,7 @@ function Entry({ entry }: { entry: UiSaidEntry }) {
   const Icon = entry.icon
   return (
     <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
-      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <QuotaDot left={quotaLeft(entry.share)} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <UsageDot left={usageLeft(entry.share)} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{entry.words}</span>
     </span>
   )
@@ -81,7 +81,7 @@ function Entry({ entry }: { entry: UiSaidEntry }) {
 
 /** An entry's words as the button's name says them: with its share, which only its ring shows. */
 function entryWords(entry: UiSaidEntry): string {
-  return entry.share !== undefined ? `${entry.words}, ${quotaLeft(entry.share)}% left` : entry.words
+  return entry.share !== undefined ? `${entry.words}, ${usageLeft(entry.share)}% left` : entry.words
 }
 
 /**
@@ -125,7 +125,7 @@ export function BoxMenu({
     }),
     [phone, text],
   )
-  const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
+  const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.sessionId}`)
   const lines = Object.values(said)
   const entries = lines.flatMap(line => line.short ?? [])
   const tip = [...lines.map(line => line.words), setup.said].filter(Boolean).join(' · ')
@@ -307,7 +307,7 @@ function DesktopMenu({ side, wide, box, over, open, button, back, children }: { 
 /** Between the menu and what it stands by. */
 const MENU_GAP = 6
 
-/** The menu's width on the New session page, where the page has the room: each row's picks on one line. The box's tray takes it too while the menu is open (`StartAgentForm`, #3369). */
+/** The menu's width on the New session page, where the page has the room: each row's picks on one line. The box's tray takes it too while the menu is open (`StartSessionForm`, #3369). */
 const MIDDLE_WIDTH = 896
 
 /**

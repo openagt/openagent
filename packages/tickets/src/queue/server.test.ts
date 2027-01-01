@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { projectId } from '@openagt/plugins'
 import { writeData, writeFileWhole, dataScopeAt } from '@openagt/local-data'
-import { SCHEDULED_COMMANDS } from '@openagt/scheduled-agents'
+import { AUTOMATIONS } from '@openagt/automations'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { QUEUE_FILE } from '../names.js'
@@ -20,10 +20,10 @@ test("who takes from the queue is the scheduler's switch and pace for work-queue
   const host = rpcHost({ root: '/work/shop', settings })
   assert.deepEqual(await queueTaker(host, {}), { on: false }, 'nothing switched on')
   const on = '2026-10-03T08:00:00.000Z'
-  await settings.set(SCHEDULED_COMMANDS, { [projectId('/work/shop')]: { 'work-queue': { on, pace: { every: '6h', since: on } }, triage: { on } }, [projectId('/work/other')]: { 'work-queue': { on } } })
+  await settings.set(AUTOMATIONS, { [projectId('/work/shop')]: { 'work-queue': { on, pace: { every: '6h', since: on } }, triage: { on } }, [projectId('/work/other')]: { 'work-queue': { on } } })
   assert.deepEqual(await queueTaker(host, {}), { on: true, pace: { every: '6h', since: on } })
   // A pace set while it is off: still off.
-  await settings.set(SCHEDULED_COMMANDS, { [projectId('/work/shop')]: { 'work-queue': { pace: { work: true } } } })
+  await settings.set(AUTOMATIONS, { [projectId('/work/shop')]: { 'work-queue': { pace: { work: true } } } })
   assert.deepEqual(await queueTaker(host, {}), { on: false, pace: { work: true } })
 })
 

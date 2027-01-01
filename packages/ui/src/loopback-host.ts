@@ -7,7 +7,7 @@
 const LOOPBACK_V4 = /^127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 
 /**
- * True when `host` is a loopback address the browser reaches without leaving the machine.
+ * True when `host` is a loopback address the browser reaches without leaving the computer.
  * A bind-all (`0.0.0.0`, `::`) or a routable address is not.
  *
  * The IPv4 check matches the whole `127.0.0.0/8` range but only as an address: a bare

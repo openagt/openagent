@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
 import { changesSoFar, isUnreachable } from './rpc.js'
 
-// Every panel here reads the same way: ask the daemon, hold the answer, drop it on the
+// Every panel here reads the same way: ask OpenAgent, hold the answer, drop it on the
 // floor if the component moved on. That was written out 12 times, and only the usage
-// panel remembered to catch — so a daemon restart made every other tick an unhandled
+// panel remembered to catch — so an OpenAgent restart made every other tick an unhandled
 // rejection. These two hooks are that pattern, once.
 //
 // A read is never asked again while its answer is on its way: on a server with one core every
@@ -18,7 +18,7 @@ import { changesSoFar, isUnreachable } from './rpc.js'
  * - `'previous'`: the last answer, whatever it was for. For a read whose target barely matters
  *   to the eye (the git host page of a project), where blanking would only flicker.
  * - `{ remember: key }`: the last answer read under this key, marked loaded, or nothing when no
- *   answer was. For a page a person goes back and forth between (a run's facts): going back shows
+ *   answer was. For a page a person goes back and forth between (a session's facts): going back shows
  *   what was read last time at once, and the read is made again all the same, so it is replaced
  *   the moment the fresh answer lands. The key names the target, so no other target's answer is
  *   ever shown. Every read under one key is one read: the Overview's tile and card asking the
@@ -46,7 +46,7 @@ const STORED_PREFIX = 'openagent:read:'
 const STORED_MAX = 100_000
 /**
  * How long a stored answer stands for the next visit, from when it was last read: a page opened
- * later shows none, as one opened first. Home opened in the morning showed the runs and waits of
+ * later shows none, as one opened first. Home opened in the morning showed the sessions and waits of
  * three hours before, at full strength, as if they were how things stood, until the reads came in.
  */
 export const STORED_STANDS_MS = 10 * 60_000
@@ -232,7 +232,7 @@ export type Again = (read: (change: number) => void) => () => void
 
 /**
  * What each poll does when the tab is shown again: read at once, once what the page streams has
- * opened again. The browser sends six requests to an address at a time, and a run's live stream
+ * opened again. The browser sends six requests to an address at a time, and a session's live stream
  * asked after a dozen reads waited behind them, then came in pieces after its deadline (#2472's
  * tab back in sight: the chat in view cut, and drawn again, 22 s on).
  */
@@ -303,7 +303,7 @@ function useAsyncValue<T>(
   const [first] = useState(() => kept(keyOf()))
   const [value, setValue] = useState<T>(() => (first ? first.value : initial))
   // Only a successful read makes the state fresh, so a caller that reads absence as a fact ("is
-  // this session gone, or just not fetched yet?", #784) never mistakes a daemon hiccup for an answer.
+  // this session gone, or just not fetched yet?", #784) never mistakes an OpenAgent hiccup for an answer.
   const [state, setState] = useState<ReadState>(first?.state ?? 'unknown')
   const [failing, setFailing] = useState(false)
   // Captured once, like useState's own initial: it is also what a dep change resets to,
@@ -369,7 +369,7 @@ function useAsyncValue<T>(
       } else if (failed) setFailing(true)
       next()
       // A read with no poll that never reached OpenAgent (it restarted, the connection dropped) is
-      // asked again until it does: else what waits on it waited for good, as an ended run's page on
+      // asked again until it does: else what waits on it waited for good, as an ended session's page on
       // its log, "Loading session…" until a reload. One OpenAgent answered with a refusal is not.
       if (failed && unreached && every.current === null) {
         unreachedWait = Math.min(unreachedWait * 2 || UNREACHED_FIRST_MS, UNREACHED_MOST_MS)

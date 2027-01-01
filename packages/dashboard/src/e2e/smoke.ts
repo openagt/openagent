@@ -1,15 +1,15 @@
 // What the browser smoke stories share (smoke-*.test.ts, see README.md): the demo's real dashboard
 // in a real browser, for the flows a person goes through most. The page as it is laid out and run,
-// its calls to the daemon over HTTP, the sessions, a run's own files: what the jsdom tests (no
+// its calls to OpenAgent over HTTP, the sessions, a session's own files: what the jsdom tests (no
 // layout, the calls stubbed) and the backend stories (the calls made directly) each stop short of.
-// A flow that fails leaves a screenshot in test-results/. Skipped on a machine with no Chrome; the
+// A flow that fails leaves a screenshot in test-results/. Skipped on a computer with no Chrome; the
 // demo needs `pnpm build`.
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { after, before } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import type { ModuleAgent } from '@openagt/sessions/server'
+import type { ModuleSession } from '@openagt/sessions/server'
 import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()
@@ -35,8 +35,8 @@ const LOST_FOCUS = `(() => {
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, check, true)
 })()`
 
-/** The options of a smoke story: skipped where the machine has no Chrome. */
-export const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
+/** The options of a smoke story: skipped where the computer has no Chrome. */
+export const needsChrome = chrome ? {} : { skip: 'no Chrome on this computer' }
 
 /** "When it finishes" picked in the launcher's box menu, for the next session alone, the menu shut again: Commit takes a branch of its own. */
 export async function pickFinish(page: Page, level: string): Promise<void> {
@@ -56,15 +56,15 @@ export interface Smoke {
    * stands in for one read by its address.
    */
   flow(name: string, steps: (page: Page) => Promise<void>, options?: { callsEach?: true }): Promise<void>
-  /** Start a run from the launcher, as a person does. */
+  /** Start a session from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
-  /** The project's runs, as the daemon lists them. */
-  runs(): Promise<ModuleAgent[]>
+  /** The project's sessions, as OpenAgent lists them. */
+  sessions(): Promise<ModuleSession[]>
   /**
-   * Wait until the run whose prompt this was is listed in one of `states`. The page shows a run's
-   * first lines from its diary a moment before the list has the run.
+   * Wait until the session whose prompt this was is listed in one of `states`. The page shows a session's
+   * first lines from its diary a moment before the list has the session.
    */
-  runIn(prompt: string, states: ModuleAgent['status'][]): Promise<ModuleAgent>
+  runIn(prompt: string, states: ModuleSession['status'][]): Promise<ModuleSession>
 }
 
 /** A demo and a browser for the stories of the file that calls this, stood up before them and taken down after. */
@@ -86,11 +86,11 @@ export function smoke(): Smoke {
     if (!demo) throw new Error('no demo: the stories run only once it is up')
     return demo
   }
-  const runs = (): Promise<ModuleAgent[]> => theDemo().agentsOf(theDemo().project.id)
+  const sessions = (): Promise<ModuleSession[]> => theDemo().sessionsOf(theDemo().project.id)
 
   return {
     demo: theDemo,
-    runs,
+    sessions,
 
     async flow(name, steps, options) {
       const page = await browser!.newPage({ viewport: { width: 1280, height: 800 } })
@@ -121,11 +121,11 @@ export function smoke(): Smoke {
 
     async runIn(prompt, states) {
       const deadline = Date.now() + 30_000
-      let last: ModuleAgent | undefined
+      let last: ModuleSession | undefined
       for (;;) {
-        last = (await runs()).find(agent => agent.ask === prompt)
+        last = (await sessions()).find(session => session.ask === prompt)
         if (last && states.includes(last.status)) return last
-        if (Date.now() > deadline) throw new Error(`the run "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
+        if (Date.now() > deadline) throw new Error(`the session "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
         await new Promise(r => setTimeout(r, 200))
       }
     },

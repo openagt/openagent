@@ -3,17 +3,17 @@ import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/u
 import type { Handoff } from '../src/handoff.js'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type WorkOn } from './calls.js'
 
-// The next steps of an ended run's work, in the bar above its message box (`chat.handoff`): for
-// the run's own checkout, and for each of its copies of repos (`repo`). Each action says, through
+// The next steps of an ended session's work, in the bar above its message box (`chat.handoff`): for
+// the session's own copy, and for each of its copies of repos (`repo`). Each action says, through
 // its offer, whether it is offered now and how, from what the branch holds (`../src/handoff.ts`).
 //
-// Uncommitted work comes before every other step: a push would be refused while the checkout is
+// Uncommitted work comes before every other step: a push would be refused while the copy is
 // unclean, and a merge would leave the newest work behind. The work is named, and the agent is
 // asked to commit it: it knows what it changed and writes the message, and nothing is committed on
-// its behalf. A branch with no remote reaches the project's own folder by a merge on this machine,
+// its behalf. A branch with no remote reaches the project's own folder by a merge on this computer,
 // and a copy of a repo with no remote goes back to the folder it was copied from. A branch with a
 // remote is published, by a push: what goes further, a pull request, is the git host's module's,
-// whose press comes first where it has one, this one then under its arrow. A run that changed
+// whose press comes first where it has one, this one then under its arrow. A session that changed
 // nothing offers nothing: silence says it. A reason is said only where something was left behind
 // the person may act on.
 //
@@ -28,7 +28,7 @@ export type StepId = 'commit' | 'discard' | 'merge' | 'only-add' | 'push' | 'set
 /** What each step offers now, for what the branch holds; a step left out is not offered. */
 export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Record<StepId, UiOffer>> {
   if (!handoff) return {}
-  // Merged into the project's main branch on this machine: the work is in, and its branch went with it.
+  // Merged into the project's main branch on this computer: the work is in, and its branch went with it.
   if (handoff.landed) return { merge: { noteOnly: true, note: 'Merged into the main branch.' } }
   const paths = handoff.pendingFiles ?? []
   // The project's own folder: the person's changes are there too, so none is said to be the session's, and nothing is offered to discard.
@@ -48,7 +48,7 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
       },
     }
   }
-  // A branch the run's own tool deleted because it held nothing is no loss, so it too is silent.
+  // A branch the session's own tool deleted because it held nothing is no loss, so it too is silent.
   if (!handoff.exists) return handoff.unchanged ? {} : { push: { noteOnly: true, note: 'The branch no longer exists: nothing to publish.' } }
   // Commits that undo each other: there is work, and none of it is left to take. Said, so the missing press does not read as a fault.
   if (handoff.empty) return handoff.commits.length > 0 ? { push: { noteOnly: true, note: `Nothing to ${handoff.hasRemote ? 'publish' : 'merge'}: the commits cancel out.` } } : {}
@@ -93,7 +93,7 @@ function pressed(on: WorkOn, answer: Pressed): UiActionResult {
   return answer
 }
 
-/** One step's action: offered as {@link nextSteps} says, for the run's branch as it is read now. */
+/** One step's action: offered as {@link nextSteps} says, for the session's branch as it is read now. */
 function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id' | 'offer'>): UiActionAt<'chat.handoff'> {
   return {
     place: 'chat.handoff',
@@ -106,16 +106,16 @@ function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id
 
 /** The bar's steps, the first offered being its press and the others under its arrow. */
 export const handoffActions: UiActionAt<'chat.handoff'>[] = [
-  step('commit', { label: 'Commit', busyLabel: 'Asking…', icon: GitCommitHorizontal, run: async (host, on) => pressed(on, await server(host).commit(on.projectId, { agentId: on.agentId })) }),
+  step('commit', { label: 'Commit', busyLabel: 'Asking…', icon: GitCommitHorizontal, run: async (host, on) => pressed(on, await server(host).commit(on.projectId, { sessionId: on.sessionId })) }),
   step('merge', {
     label: 'Merge',
     busyLabel: 'Merging…',
     icon: GitMerge,
     run: async (host, on) =>
-      pressed(on, on.repo === undefined ? await server(host).merge(on.projectId, { agentId: on.agentId }) : await server(host).bring(on.projectId, { agentId: on.agentId, repo: on.repo, merge: true })),
+      pressed(on, on.repo === undefined ? await server(host).merge(on.projectId, { sessionId: on.sessionId }) : await server(host).bring(on.projectId, { sessionId: on.sessionId, repo: on.repo, merge: true })),
   }),
-  step('only-add', { label: 'Only add the branch', busyLabel: 'Adding…', icon: GitBranchPlus, run: async (host, on) => pressed(on, await server(host).bring(on.projectId, { agentId: on.agentId, repo: on.repo ?? '' })) }),
-  step('push', { label: 'Publish branch', busyLabel: 'Publishing…', icon: Upload, run: async (host, on) => pressed(on, await server(host).push(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
-  step('set-aside', { label: 'Discard', busyLabel: 'Discarding…', icon: Archive, run: async (host, on) => pressed(on, await server(host).setAside(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
-  step('discard', { label: 'Discard changes', busyLabel: 'Discarding…', icon: Undo2, run: async (host, on) => pressed(on, await server(host).discard(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('only-add', { label: 'Only add the branch', busyLabel: 'Adding…', icon: GitBranchPlus, run: async (host, on) => pressed(on, await server(host).bring(on.projectId, { sessionId: on.sessionId, repo: on.repo ?? '' })) }),
+  step('push', { label: 'Publish branch', busyLabel: 'Publishing…', icon: Upload, run: async (host, on) => pressed(on, await server(host).push(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('set-aside', { label: 'Discard', busyLabel: 'Discarding…', icon: Archive, run: async (host, on) => pressed(on, await server(host).setAside(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('discard', { label: 'Discard changes', busyLabel: 'Discarding…', icon: Undo2, run: async (host, on) => pressed(on, await server(host).discard(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
 ]

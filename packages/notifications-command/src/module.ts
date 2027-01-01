@@ -1,20 +1,20 @@
 import { homedir } from 'node:os'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND } from './command.js'
 import { newsOf, runCommandFor } from './notify.js'
 
 export { NOTIFY_COMMAND } from './command.js'
 
 /**
- * notifications-command, a plugin kept per computer (#2394): when a run on this computer ends
+ * notifications-command, a plugin kept per computer (#2394): when a session on this computer ends
  * waiting on a question, or ends done with a pull request it did not have, the person's command
- * runs (`notify.ts`), at the run's last step. It starts off: switched on, with a command typed in
- * its Settings entry, every run here that needs the person runs it.
+ * runs (`notify.ts`), at the session's last step. It starts off: switched on, with a command typed in
+ * its Settings entry, every session here that needs the person runs it.
  */
 export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleDefinition & SessionPlugin {
-  // The pull request each leg of a run started with: one it has at its end is news only when it is another.
-  const atStart = new WeakMap<RunContext, string | undefined>()
+  // The pull request each leg of a session started with: one it has at its end is news only when it is another.
+  const atStart = new WeakMap<SessionContext, string | undefined>()
   return defineModule<SessionPlugin>({
     name: 'notifications-command',
     plugin: { scope: 'computer', label: 'Notification command', about: 'Runs your own command when an agent asks you a question or opens a pull request.' },

@@ -48,7 +48,7 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
 
 /** The modules of a distribution: github's skill, and plugins that give a skill, only a step, or nothing. All on, but what `off` names. */
 function modulesOf(off: readonly string[] = []): Plugins {
-  const giving = (name: string): SkillsPlugin => ({ skills: { runSkills: () => [{ name, dir: `/skills/${name}` }] } })
+  const giving = (name: string): SkillsPlugin => ({ skills: { sessionSkills: () => [{ name, dir: `/skills/${name}` }] } })
   const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, ...gives }, on: !off.includes(name) })
   return createPlugins(
     [
@@ -67,7 +67,7 @@ test('the reads only read; installing, updating, removing and switching act', ()
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
-test("a session picks from the plugins on that give its runs a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
+test("a session picks from the plugins on that give its sessions a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
   const { root, done } = await repository()
   try {
     await skill(root, 'plan', true)

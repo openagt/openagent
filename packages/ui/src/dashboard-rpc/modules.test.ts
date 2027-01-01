@@ -16,7 +16,7 @@ import { forgetKept } from '../dashboard/kept-reads.js'
 import { installPackages, pagePackage, withDistribution, type TestPackage } from '../test-distribution.js'
 import { distributionApp } from '../distribution-app.js'
 
-// The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
+// The host's capabilities, wired as OpenAgent wires them (D3); a test that needs other ones wires its own.
 const ctx = testDashboardContext()
 // On a busy computer a slow read is answered by the last one: the test's before.
 beforeEach(() => forgetKept())

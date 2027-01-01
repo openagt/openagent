@@ -28,12 +28,12 @@ function inWords(until: number, now: number): string {
 }
 
 /** The strip, on a session that has ended; nothing on one at work. */
-export function LimitNotice({ ended, projectId, agentId }: Pick<UiChatPartProps, 'ended' | 'projectId' | 'agentId'>) {
-  return ended ? <Stopped projectId={projectId} agentId={agentId} /> : null
+export function LimitNotice({ ended, projectId, sessionId }: Pick<UiChatPartProps, 'ended' | 'projectId' | 'sessionId'>) {
+  return ended ? <Stopped projectId={projectId} sessionId={sessionId} /> : null
 }
 
-function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'agentId'>) {
-  const { value: stop, reload } = usePolled(() => projectSessions.limitStop(projectId, { agentId }).catch(() => null), null, EVERY_MS, [projectId, agentId])
+function Stopped({ projectId, sessionId }: Pick<UiChatPartProps, 'projectId' | 'sessionId'>) {
+  const { value: stop, reload } = usePolled(() => projectSessions.limitStop(projectId, { sessionId }).catch(() => null), null, EVERY_MS, [projectId, sessionId])
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
@@ -54,7 +54,7 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
   const goOn = async () => {
     setGoing(true)
     setError(null)
-    const result = await projectSessions.goOn(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    const result = await projectSessions.goOn(projectId, { sessionId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     setGoing(false)
     if (!result.ok) setError(result.error)
     else reload()

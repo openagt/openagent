@@ -3,53 +3,53 @@ import { rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Driver, DriverSession, ReadyPrompt } from '@openagt/agent-driver'
+import type { Driver, CodingAgentSession, ReadyPrompt } from '@openagt/agent-driver'
 
-// A run's short name, the way Claude Code on the web names a session: "README.md condensing" for
+// A session's short name, the way Claude Code on the web names a session: "README.md condensing" for
 // "make readme.md shorter". The person's own words are the whole prompt — too long for a list and
-// often a paragraph — so a list of runs read as a column of first lines.
+// often a paragraph — so a list of sessions read as a column of first lines.
 //
 // Neither coding agent hands us a name to use instead. A headless Claude Code run emits none and
-// writes none to its transcript (nor does any of the 21,155 on this machine); Codex does keep a
+// writes none to its transcript (nor does any of the 21,155 on this computer); Codex does keep a
 // `title` per thread, in `~/.codex/state_*.sqlite`, and in all 129 threads here it is the first
 // user message truncated — the column of first lines again. So the name is asked of the
-// same coding agent the run is on, in one throwaway session with that agent's small, fast model and
-// no tools at all: it is never the run's own session (nothing is added to what the agent was
+// same coding agent the session is on, in one throwaway call with that agent's small, fast model and
+// no tools at all: it is never the session's own conversation (nothing is added to what the agent was
 // asked), and it runs beside the first turn, so nothing waits for it. Where a long-lived process
-// starts the run (the dashboard), that session was started before the run was, and the run is
+// starts the session (the dashboard), it makes that call before it starts the session, and the session is
 // handed the name it got (`ready-naming.ts`, {@link NAME_FILE_ENV}).
 //
-// What it costs, measured: a fifth of a cent a run as it was first written, a thirtieth of one with
+// What it costs, measured: a fifth of a cent a session as it was first written, a thirtieth of one with
 // the tools off — the tools and the servers behind them were twenty thousand of the twenty-three
 // thousand tokens such a turn sent, to be answered in seven. Codex goes the same way and not as
 // far — ~11,300 tokens to ~8,800, since what is left there is its own base instructions — and it
 // reports counts, never a price. A person who would rather not pay at all turns naming off in
-// Settings, on either agent, and the run keeps their own words.
+// Settings, on either agent, and the session keeps their own words.
 //
-// The session is given an empty directory of its own, not the run's checkout. A coding agent in a
-// checkout reads it: asked in the run's own folder, Haiku looked around and answered "The file is
+// The call is given an empty directory of its own, not the session's copy. A coding agent in a
+// copy reads it: asked in the session's own folder, Haiku looked around and answered "The file is
 // `hello.sh` in the branch agent-2026-10-14T06-27…" — a sentence about the work, not a name. With
 // nothing to look at, the prompt is all it has.
 //
 // The empty folder is only half of it. A prompt that names files ("Read .claude/skills/question/
 // SKILL.md and follow it…") reads to a small model as a job to do, and in an empty folder the job
 // cannot be done: it answered "I couldn't do this yet because the files you named aren't in the
-// working directory", a paragraph, and the run went unnamed — about half of them. So the words are
+// working directory", a paragraph, and the session went unnamed — about half of them. So the words are
 // handed over as *quoted text to name*, said to be another agent's request and not this one's, and
 // the system line says the empty folder is on purpose.
 //
 // A bare command (`/work-queue`, `/triage quick`) says nothing of the work: the command's skill picks
-// it inside the run, so asked from those words the model made up a different name each
-// time ("Work queue setup", "Work Queue Command") and none said what was worked on. Such a run
+// it inside the session, so asked from those words the model made up a different name each
+// time ("Work queue setup", "Work Queue Command") and none said what was worked on. Such a session
 // keeps its command while it works, and is named once, from what its agent reported at the end.
 //
-// A run started with images or files alone has no words to be named from: it is named from its
+// A session started with images or files alone has no words to be named from: it is named from its
 // report too.
 //
 // Not a bare command started for a task that is known already (`run --task`): the scheduler hands
-// `/work-queue` the queue entry it is to work, and the run is named after that as it starts. Nor
+// `/work-queue` the queue entry it is to work, and the session is named after that as it starts. Nor
 // one started for the items it works on (`run --item`): the scheduler hands `/plan-tickets` and
-// `/triage` the tickets they queue work for, and the run is named after its command and them.
+// `/triage` the tickets they queue work for, and the session is named after its command and them.
 //
 // Not a bare command run for a thread on the git host (`/reply`): it is handed what was written
 // there, a question or an ask, and its report tells mostly of its own bookkeeping, so it was named
@@ -65,7 +65,7 @@ export const TITLE_SYSTEM = [
   'You answer with the name alone: two to five words in sentence case (only the first word and proper names start with a capital), no quotes, no full stop, nothing else.',
 ].join(' ')
 
-/** The most words a name may have: beyond this the model wrote a sentence, and a run keeps the person's own words. */
+/** The most words a name may have: beyond this the model wrote a sentence, and a session keeps the person's own words. */
 export const MAX_TITLE_WORDS = 8
 
 /** The longest a name may be: a list row shows about this much, and the model is asked for far less. */
@@ -73,24 +73,24 @@ export const MAX_TITLE = 60
 
 /**
  * An ask that is a slash command and at most one word after it, the command's mode: what it names
- * is the command, not the work, so the run is named from its report instead.
+ * is the command, not the work, so the session is named from its report instead.
  */
 export function isBareCommand(prompt: string): boolean {
   return /^\/[\w:.-]+(?:[ \t]+[\w-]+)?$/.test(prompt.trim())
 }
 
 /**
- * Whether an ask says nothing of the work, so the run is named from its report: a bare command
+ * Whether an ask says nothing of the work, so the session is named from its report: a bare command
  * ({@link isBareCommand}), or images and files sent with no words.
  */
 export function namesNoWork(prompt: string): boolean {
   return prompt.trim() === '' || isBareCommand(prompt)
 }
 
-/** What a run's name is asked from: what the person asked, what a bare command was handed with it (`/reply`'s comment), the task it is started for (`/work-queue`'s entry), its command and the items that command works on (`/plan-tickets`' tickets, {@link itemsToName}), or what the run's agent reported at its end. */
+/** What a session's name is asked from: what the person asked, what a bare command was handed with it (`/reply`'s comment), the task it is started for (`/work-queue`'s entry), its command and the items that command works on (`/plan-tickets`' tickets, {@link itemsToName}), or what the session's agent reported at its end. */
 export type NamedFrom = 'ask' | 'handed' | 'task' | 'items' | 'report'
 
-/** What a run started for the items its command works on is named from: the command on the first line, then each item on its own. */
+/** What a session started for the items its command works on is named from: the command on the first line, then each item on its own. */
 export function itemsToName(command: string, items: readonly string[]): string {
   return [command.trim(), ...items].join('\n')
 }
@@ -98,7 +98,7 @@ export function itemsToName(command: string, items: readonly string[]): string {
 /** What the small model is asked, from `prompt`: the text `from` says it is. */
 export function titlePrompt(prompt: string, from: NamedFrom = 'ask'): string {
   // The person's words are fenced off and the instruction repeated under them: a request that names
-  // files, read as a job rather than as text, is what left half the runs unnamed.
+  // files, read as a job rather than as text, is what left half the sessions unnamed.
   return [
     'Name this coding session in two to five words, the way a list of sessions names one:',
     'a short phrase for the subject of the work, in sentence case ("Git markdown cheat sheet", not "Git Markdown Cheat Sheet"), no quotes, no full stop, no prefix.',
@@ -137,7 +137,7 @@ const NAMING_WORDS = [/\bsessions?\b/i, /\bnam(?:e|es|ed|ing)\b/i, /\btitl(?:e|e
  * The word the ask calls the work by, put after the name: "Log wording test session" for a test of
  * a log's wording, asked to "name this coding session". The name is what is before it. About half
  * of Haiku's names of one prompt ended so, and were thrown away whole for the naming word in them:
- * the run kept the person's whole prompt as its name.
+ * the session kept the person's whole prompt as its name.
  */
 const SESSION_AT_END = /\s+(?:coding\s+)?sessions?$/i
 
@@ -146,7 +146,7 @@ const SESSION_AT_END = /\s+(?:coding\s+)?sessions?$/i
  * given): its first non-empty line, free of the wrapping a model adds on its own (quotes, a
  * trailing stop, a "Session naming:" lead-in). `undefined` when nothing usable came back, when what
  * came back is a sentence rather than a name, or when it is about the naming rather than the work —
- * a run keeps the person's own words then.
+ * a session keeps the person's own words then.
  */
 export function titleOf(said: string, named: string): string | undefined {
   const line = said
@@ -167,7 +167,7 @@ export function titleOf(said: string, named: string): string | undefined {
   const words = named.replace(/_/g, ' ')
   const name = NAMING_WORDS[0]!.test(words) ? quoted : quoted.replace(SESSION_AT_END, '')
   if (name.length === 0) return undefined
-  // A sentence is not a name. Cutting one leaves a row that reads as a broken thought, so the run
+  // A sentence is not a name. Cutting one leaves a row that reads as a broken thought, so the session
   // keeps the person's own words instead.
   if (name.split(/\s+/).length > MAX_TITLE_WORDS || name.length > MAX_TITLE) return undefined
   if (NAMING_WORDS.some(word => word.test(name) && !word.test(words))) return undefined
@@ -175,9 +175,9 @@ export function titleOf(said: string, named: string): string | undefined {
   return label ? name.charAt(0).toUpperCase() + name.slice(1) : name
 }
 
-/** A session that names runs, and how to end it. */
+/** A session that names sessions, and how to end it. */
 export interface NamingSession {
-  session: DriverSession
+  session: CodingAgentSession
   /** What each of its prompts goes with: the agent's small model. */
   on: { model: string }
   /** End the session and remove its folder. Never throws. */
@@ -189,7 +189,7 @@ export const NAMING_DIR_PREFIX = 'openagent-naming-'
 
 /**
  * How old a naming folder left in the temp folder may be before it is taken for one nobody
- * removed: a naming session lives five minutes at most, waiting for its run, and one more answering.
+ * removed: a naming session lives five minutes at most, waiting for its session, and one more answering.
  */
 export const NAMING_DIR_STALE_MS = 60 * 60_000
 
@@ -235,7 +235,7 @@ export async function sweepNamingDirs(parent: string = tmpdir(), staleMs: number
 
 /**
  * Start a naming session: the coding agent on its small model, with no tools, in an empty folder of
- * its own (the top of this file says why). Never inside the run's checkout either: an untracked
+ * its own (the top of this file says why). Never inside the session's copy either: an untracked
  * folder there is a dirty tree, and the branches rule never reclaims one. `undefined` for an agent
  * with no small model ({@link Driver.namingModel}); a session that cannot start rejects, its folder already gone.
  */
@@ -265,11 +265,11 @@ export async function startNaming(driver: Driver, signal?: AbortSignal): Promise
 }
 
 /**
- * Ask the coding agent for the run's short name. One session, one prompt, disposed straight after.
- * Never throws and never takes long: an agent that cannot say, is not logged in, or is slow leaves
- * the run with the person's own words, which is what every run had before.
+ * Ask the coding agent for the session's short name. One session, one prompt, disposed straight after.
+ * Never throws and never takes long: an agent that cannot say, is not signed in, or is slow leaves
+ * the session with the person's own words, which is what every session had before.
  */
-export async function nameRun(
+export async function nameFor(
   driver: Driver,
   opts: { prompt: string; from?: NamedFrom; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<string | undefined> {
@@ -283,7 +283,7 @@ export async function nameRun(
     naming = await startNaming(driver, stop.signal)
     if (!naming) return undefined
     // Through a ready prompt where the driver has one: the same fresh turn, over at its answer
-    // rather than when the agent's process is gone (`DriverSession.ready`).
+    // rather than when the agent's process is gone (`CodingAgentSession.ready`).
     const asked = titlePrompt(opts.prompt, opts.from)
     ready = naming.session.ready?.(naming.on)
     return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked, naming.on)).text, opts.prompt)
@@ -299,39 +299,39 @@ export async function nameRun(
 }
 
 /**
- * Where a run finds the name its starter asked for it (`ready-naming.ts`): a file the starter
- * writes once the name is in, `{"title": …}`, or `{}` when it could not get one and the run is to
- * ask itself. Read from the environment the run's process is started in, and taken out of it, so
- * the agent and anything it starts never wait on a file meant for this run.
+ * Where a session finds the name its starter asked for it (`ready-naming.ts`): a file the starter
+ * writes once the name is in, `{"title": …}`, or `{}` when it could not get one and the session is to
+ * ask itself. Read from the environment the session's process is started in, and removed from it, so
+ * the agent and anything it starts never wait on a file meant for this session.
  */
 export const NAME_FILE_ENV = 'OPENAGENT_NAME_FILE'
 
-/** How long a run waits for the name its starter is asking for, as long as an ask of its own may take. */
+/** How long a session waits for the name its starter is asking for, as long as an ask of its own may take. */
 const GIVEN_NAME_WAIT_MS = 60_000
 
-/** How often a run looks for that name: the file is local, and the person is watching the row. */
+/** How often a session looks for that name: the file is local, and the person is watching the row. */
 const GIVEN_NAME_EVERY_MS = 50
 
-/** A run's name, asked for: the name to come, and how to stop asking. */
+/** A session's name, asked for: the name to come, and how to stop asking. */
 export interface AskedName {
   title: Promise<string | undefined>
   stop: AbortController
 }
 
 /**
- * Ask for the run's name: the one its starter is getting it ({@link NAME_FILE_ENV}), or, without
- * one or when the starter could not get one, of the coding agent here ({@link nameRun}).
+ * Ask for the session's name: the one its starter is getting it ({@link NAME_FILE_ENV}), or, without
+ * one or when the starter could not get one, of the coding agent here ({@link nameFor}).
  */
 export function askName(driver: Driver, prompt: string): AskedName {
   const stop = new AbortController()
   const file = process.env[NAME_FILE_ENV]
   delete process.env[NAME_FILE_ENV]
-  const asked = () => nameRun(driver, { prompt, signal: stop.signal })
+  const asked = () => nameFor(driver, { prompt, signal: stop.signal })
   const title = file === undefined ? asked() : givenName(file, stop.signal).then(given => (given === 'ask' ? asked() : given))
   return { title, stop }
 }
 
-/** The name in the starter's file once it is written; `'ask'` when the starter got none. Nothing when it never comes, or the run stops first. */
+/** The name in the starter's file once it is written; `'ask'` when the starter got none. Nothing when it never comes, or the session stops first. */
 export async function givenName(file: string, signal?: AbortSignal, waitMs = GIVEN_NAME_WAIT_MS): Promise<string | undefined | 'ask'> {
   const until = Date.now() + waitMs
   while (Date.now() < until && !signal?.aborted) {
@@ -352,27 +352,27 @@ export async function givenName(file: string, signal?: AbortSignal, waitMs = GIV
   return undefined
 }
 
-/** How long a name handed to a run waits for it there: a run that never comes for it leaves no file behind. */
+/** How long a name handed to a session waits for it there: a session that never comes for it leaves no file behind. */
 const HANDED_NAME_KEPT_MS = 2 * 60_000
 
-/** A run's short name, as whoever starts the run is asking for it; `false` where runs are not named (the person's setting). */
+/** A session's short name, as whoever starts the session is asking for it; `false` where sessions are not named (the person's setting). */
 export type StartName = Promise<string | undefined> | false
 
 /**
- * How a run started in a process of its own gets its name: not at all, where runs are not named;
+ * How a session started in a process of its own gets its name: not at all, where sessions are not named;
  * from the ask of whoever starts it, handed over in a file the process waits on ({@link givenName});
  * or by asking itself. `env` is the process's; `started` is called once it is spawned.
  */
 export function nameHandOver(title: StartName | undefined): { env: Record<string, string>; started: () => void } {
-  if (title === false) return { env: { OPENAGENT_NAME_RUN: '0' }, started: () => {} }
+  if (title === false) return { env: { OPENAGENT_NAME_SESSION: '0' }, started: () => {} }
   if (title === undefined) return { env: {}, started: () => {} }
   const file = join(tmpdir(), `openagent-name-${randomUUID()}.json`)
   return { env: { [NAME_FILE_ENV]: file }, started: () => void title.then(name => handName(file, name), () => handName(file, undefined)) }
 }
 
 /**
- * Hand the run the name asked for it: written whole, then renamed into place, so the run never
- * reads half of one. `{}` when none came: the run asks on its own then.
+ * Hand the session the name asked for it: written whole, then renamed into place, so the session never
+ * reads half of one. `{}` when none came: the session asks on its own then.
  */
 async function handName(file: string, title: string | undefined): Promise<void> {
   await writeFile(`${file}.part`, JSON.stringify(title !== undefined ? { title } : {}))

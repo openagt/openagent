@@ -5,7 +5,7 @@ import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction,
 import { somethingChanged } from './kept-reads.js'
 import type { App } from '../app.js'
 
-// The daemon's side of a module's server part (`@openagt/ui/rpc`): the host a function is given
+// OpenAgent's side of a module's server part (`@openagt/ui/rpc`): the host a function is given
 // (the settings, the registered projects, the modules on and the app's word to the modules; for a
 // project's module, the project's folder and the project) and the one way a function is called.
 
@@ -26,14 +26,14 @@ export type AppOfHost = Pick<App, 'lifecycle' | 'plugins'>
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
- * taken off the list is told to every module through `app`.
+ * removed from the list is told to every module through `app`.
  */
 export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcComputerHost {
   return {
     settings: app.plugins.settings,
     projects: deps.projects,
     plugins: app.plugins,
-    // Who the call is for, on a machine shared by a team (team/caller.ts).
+    // Who the call is for, on a computer shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),
     lifecycle: {
       added: project => app.lifecycle.added(project),
@@ -52,10 +52,10 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
   }
 }
 
-/** One function of a server part, as the daemon calls it: with the host of the call it is, a project's or the computer's. */
+/** One function of a server part, as OpenAgent calls it: with the host of the call it is, a project's or the computer's. */
 type ServerFunction = RpcFunction<object, unknown, RpcComputerHost>
 
-/** What each server part exports, imported once per daemon, by its file. */
+/** What each server part exports, imported once per OpenAgent process, by its file. */
 const imported = new Map<string, Promise<Record<string, unknown> | undefined>>()
 
 function exportsOf(file: string): Promise<Record<string, unknown> | undefined> {
@@ -99,7 +99,7 @@ export const MAX_CALL_INPUT = 16 * 1024
 /**
  * How long one call may take before it answers an error instead. One that changes something has
  * longer: a Stop waits half a minute for a session that is just starting, and a Delete removes a
- * whole checkout.
+ * whole copy.
  */
 export const CALL_TIMEOUT_MS: Readonly<Record<RpcKind, number>> = { read: 20_000, act: 60_000 }
 
@@ -111,7 +111,7 @@ export type ModuleCallResult = { ok: true; output: unknown } | { ok: false; erro
  * did not load, a function it does not have, an input that is not an object or is larger than the
  * function takes (its `maxInput`, else {@link MAX_CALL_INPUT}). A
  * function that throws or runs past `timeoutMs` ({@link CALL_TIMEOUT_MS}) answers an error; nothing a
- * function does stops the daemon. `changed` is told once one that changes something is done.
+ * function does stops OpenAgent. `changed` is told once one that changes something is done.
  */
 export async function callModuleFunction(file: string, name: string, host: RpcComputerHost, input: unknown, { timeoutMs, changed }: { timeoutMs?: number; changed?: () => void } = {}): Promise<ModuleCallResult> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'a call takes an object' }

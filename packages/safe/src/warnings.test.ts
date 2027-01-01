@@ -105,7 +105,7 @@ test('what an account reaches: every private repository, then the public ones of
     { name: 'ann-agent/notes', private: true, writes: true, own: true },
     { name: 'vikejs/vike', private: false, writes: true, own: false },
   ])
-  assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a run of it does')
+  assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a session of it does')
 })
 
 test("on a computer whose VM is on, every page says that agents run here aren't in it, with a way to the VM", () => {
@@ -118,11 +118,11 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
   assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')
 })
 
-test("once `gh` is logged out of a login here, its warning goes at once, with no new look; the others stay", async () => {
+test("once `gh` is signed out of a login here, its warning goes at once, with no new look; the others stay", async () => {
   let looks = 0
   const warnings = githubWarnings({ ...nothing, own: async () => (looks++, [{ place: 'gh', login: 'ann' }, { place: 'gh', login: 'ann-work' }, { place: 'ssh', login: 'ann' }]) })
   assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann', 'gh:ann-work', 'ssh:ann'])
-  warnings.loggedOut('Ann')
+  warnings.signedOut('Ann')
   assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann-work', 'ssh:ann'])
   assert.equal(looks, 1)
 })

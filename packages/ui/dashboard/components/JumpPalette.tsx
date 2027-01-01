@@ -28,7 +28,7 @@ import { JumpDetails, jumpState, waitsOn, type JumpAbout } from './JumpDetails.j
 import { useSettingsEntries, type Entry as SettingsEntry } from './SettingsPage.js'
 import { isMobileScreen } from '../lib/use-mobile.js'
 
-// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page, the
+// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the session, the page, the
 // project or the repo meant. The recent sessions and the projects have short keys (#2628): `0`
 // and Enter is the newest session, `v` and Enter the project vike, and so are the letters on its mark
 // in the rail, `vi` (#2782). What this page has read already
@@ -49,9 +49,9 @@ type RepoToAdd = { folder: string } | { address: string }
 
 /** A place to jump to, with where it takes the page, or the repo it offers to add as a project. */
 type Place = JumpRow & {
-  /** Before the name, in a 16 square: a run's state, a page's icon, a project's mark. */
+  /** Before the name, in a 16 square: a session's state, a page's icon, a project's mark. */
   mark: ReactNode
-  /** Quieter, at the right: the project, what the run waits on, its pull request. */
+  /** Quieter, at the right: the project, what the session waits on, its pull request. */
   meta?: (string | undefined)[]
   /** What the details say of it while the highlight is on it. */
   about: JumpAbout
@@ -60,7 +60,7 @@ type Place = JumpRow & {
 /** A page's or a project's icon, as the sidebar draws it, in a row's mark. */
 const iconMark = (Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>): ReactNode => <Icon className="size-4 text-muted-foreground" aria-hidden />
 
-/** Where the runs last opened are kept, newest first, in this browser. */
+/** Where the sessions last opened are kept, newest first, in this browser. */
 const OPENED_KEY = 'oa.jump-opened'
 const OPENED_KEPT = 20
 
@@ -77,7 +77,7 @@ function keepOpened(key: string): void {
   try {
     localStorage.setItem(OPENED_KEY, JSON.stringify([key, ...readOpened().filter(kept => kept !== key)].slice(0, OPENED_KEPT)))
   } catch {
-    // A browser that keeps nothing lists the newest runs as the recent ones.
+    // A browser that keeps nothing lists the newest sessions as the recent ones.
   }
 }
 
@@ -89,10 +89,10 @@ export function openJump(): void {
   for (const open of openers) open()
 }
 
-const runKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
+const sessionKey = (projectId: string, sessionId: string): string => `${projectId}/${sessionId}`
 
-/** What tells a result from the others: the place it opens. A session's is its run's key, by which what waits on the person and the runs last opened are known too. */
-const resultKey = ({ projectId, opens }: UiJumpResult): string => ('session' in opens ? runKey(projectId, opens.session) : [`page:${projectId}`, opens.page, ...(opens.path ?? [])].join('/'))
+/** What tells a result from the others: the place it opens. A session's is its session's key, by which what waits on the person and the sessions last opened are known too. */
+const resultKey = ({ projectId, opens }: UiJumpResult): string => ('session' in opens ? sessionKey(projectId, opens.session) : [`page:${projectId}`, opens.page, ...(opens.path ?? [])].join('/'))
 
 /** One of the modules' `jump.places`. */
 type Finder = MountedOption<'jump.places'>
@@ -103,7 +103,7 @@ const finderKey = (finder: Finder): string => `${finder.package}/${finder.id}`
 /** The heading of a finder's recent results: "Recent sessions". */
 const recentLabel = (finder: Finder): string => `Recent ${finder.label.toLowerCase()}`
 
-/** How many of a finder's recent results the jump lists before anything is typed, the runs last opened first: the first finder's keyed `0` to `4`. */
+/** How many of a finder's recent results the jump lists before anything is typed, the sessions last opened first: the first finder's keyed `0` to `4`. */
 const RECENT_SHOWN = 5
 
 /** The heading of what waits on the person. */
@@ -141,8 +141,8 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
   projects: readonly ProjectSummary[]
   /** The project picked in the sidebar, or none. */
   scope: string | null
-  /** The run on the page now. */
-  here: { projectId: string | null; agentId: string | null }
+  /** The session on the page now. */
+  here: { projectId: string | null; sessionId: string | null }
   hrefOf: (to: Route) => string
   go: (to: Route) => void
 }) {
@@ -162,7 +162,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const hereKey = here.projectId !== null && here.agentId !== null ? runKey(here.projectId, here.agentId) : null
+  const hereKey = here.projectId !== null && here.sessionId !== null ? sessionKey(here.projectId, here.sessionId) : null
   useEffect(() => {
     if (hereKey !== null) keepOpened(hereKey)
   }, [hereKey])
@@ -238,7 +238,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     const project = addedAt !== null ? projects.find(one => one.path === addedAt) : undefined
     if (!project) return
     setAddedAt(null)
-    go({ projectId: null, agentId: null, scope: project.id })
+    go({ projectId: null, sessionId: null, scope: project.id })
   }, [addedAt, projects, go])
 
   const label = useProjectLabel()
@@ -261,7 +261,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
       ...(also !== undefined ? { also } : {}),
       meta: [scope === null && projectId !== SESSIONS_ID ? project.name : undefined, note],
       about: { kind: 'result', name, icon: Icon, project, state, asks: waits?.detail, date, facts, text },
-      to: 'session' in opens ? { projectId, agentId: opens.session } : { projectId: null, agentId: null, page: opens.page, ...(opens.path?.length ? { pagePath: opens.path } : {}), scope: projectId },
+      to: 'session' in opens ? { projectId, sessionId: opens.session } : { projectId: null, sessionId: null, page: opens.page, ...(opens.path?.length ? { pagePath: opens.path } : {}), scope: projectId },
     }
   }
 
@@ -280,21 +280,21 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
     })
     const known = new Map(found.flatMap(({ icon, results }) => results.map(result => [resultKey(result), { result, icon }] as const)))
     const waitingRows = waiting.flatMap((item): Place[] => {
-      if (item.run === undefined) return []
-      const key = runKey(item.projectId, item.run)
+      if (item.session === undefined) return []
+      const key = sessionKey(item.projectId, item.session)
       const own = known.get(key)
       const name = item.title ?? item.words
       // One no module lists is known by what waits on it alone.
-      const row = resultPlace(own?.result ?? { projectId: item.projectId, name, opens: { session: item.run } }, own?.icon ?? Blocks, item)
+      const row = resultPlace(own?.result ?? { projectId: item.projectId, name, opens: { session: item.session } }, own?.icon ?? Blocks, item)
       return [{
         ...row,
         name,
-        // Found by what the run's own row is found by (its branch, its request), and by what waits.
+        // Found by what the session's own row is found by (its branch, its request), and by what waits.
         also: [...(row.also ?? []), ...(item.detail !== undefined ? [item.detail] : [])],
         meta: [scope === null ? label(item.projectId, item.projectName) : undefined, item.words],
       }]
     })
-    // The runs last opened, then the others in their finder's order, of the picked project, not the
+    // The sessions last opened, then the others in their finder's order, of the picked project, not the
     // one on the page; one that waits on the person drawn as it waits.
     const waits = new Map(waitingRows.map(place => [place.key, place]))
     const recentRows = foundRows.filter(({ finder }) => finder.recent)
@@ -312,9 +312,9 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
         mark: iconMark(page.icon ?? Blocks),
         name: page.label,
         about: { kind: 'page', name: page.label, icon: page.icon ?? Blocks },
-        to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
+        to: page.segment ? { projectId: null, sessionId: null, page: page.segment } : { projectId: null, sessionId: null },
       })),
-      { key: 'page:settings', mark: iconMark(Settings), name: 'Settings', about: { kind: 'page', name: 'Settings', icon: Settings }, to: { projectId: null, agentId: null, settings: '' } },
+      { key: 'page:settings', mark: iconMark(Settings), name: 'Settings', about: { kind: 'page', name: 'Settings', icon: Settings }, to: { projectId: null, sessionId: null, settings: '' } },
     ]
     // Settings' entries: the person's, then each project's tabs, the picked project's alone while one is picked, as its sessions are.
     const entryRow = (entry: SettingsEntry, project?: ProjectSummary): Place => {
@@ -326,7 +326,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
         also: ['Settings', ...(at ? [at.name] : [])],
         ...(at ? { meta: [at.name] } : {}),
         about: { kind: 'result', name: entry.title, icon: entry.icon, project: at, facts: [{ label: 'In', text: 'Settings' }] },
-        to: { projectId: null, agentId: null, settings: entry.id, ...(at ? { settingsItem: at.id } : {}) },
+        to: { projectId: null, sessionId: null, settings: entry.id, ...(at ? { settingsItem: at.id } : {}) },
       }
     }
     const settingsRows = [
@@ -344,7 +344,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
         name,
         ...hotkeys.get(project.id),
         about: { kind: 'project', project, name, hotkey: hotkeys.get(project.id)?.hotkey },
-        to: { projectId: null, agentId: null, scope: project.id },
+        to: { projectId: null, sessionId: null, scope: project.id },
       }
     })
     // A project's repos open it: its own, and those added beside it in its sessions.
@@ -353,7 +353,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
       [project.remote, ...(project.repos ?? [])].flatMap((address): Place[] =>
         address === undefined
           ? []
-          : [{ key: `repo:${address.toLowerCase()}`, mark: repoMark, name: repoName(address), also: [address], meta: [label(project.id, project.name)], about: { kind: 'repo', name: repoName(address), address, project: { id: project.id, name: label(project.id, project.name) }, icon: FolderGit2 }, to: { projectId: null, agentId: null, scope: project.id } }],
+          : [{ key: `repo:${address.toLowerCase()}`, mark: repoMark, name: repoName(address), also: [address], meta: [label(project.id, project.name)], about: { kind: 'repo', name: repoName(address), address, project: { id: project.id, name: label(project.id, project.name) }, icon: FolderGit2 }, to: { projectId: null, sessionId: null, scope: project.id } }],
       ),
     )
     // The others are offered to be added, where something adds them: one here by its folder, one only at an address cloned. An

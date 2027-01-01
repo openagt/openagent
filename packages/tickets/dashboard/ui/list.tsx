@@ -23,7 +23,7 @@ const coverClass = 'outline-none after:absolute after:inset-0 after:rounded-md f
 export function Row({ leading, title, detail, meta, actions, href, onClick, stackOnPhone = false, className }: {
   leading?: ReactNode
   title: ReactNode
-  /** Under the title, quieter, cut to the row: what a run was asked, what an agent starts with. */
+  /** Under the title, quieter, cut to the row: what a session was asked, what an agent starts with. */
   detail?: ReactNode
   /** At the right, quieter: an age, a count, a state. */
   meta?: ReactNode

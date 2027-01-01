@@ -38,7 +38,7 @@ after(async () => {
 const batch = (calls: unknown, headers: Record<string, string> = {}): Promise<Response> =>
   fetch(`${url}/_rpc/_batch`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(calls) })
 
-test('each call is answered on its line as soon as it is ready, with the time it took on the daemon, gzipped, a refusal as it would have been alone', async () => {
+test('each call is answered on its line as soon as it is ready, with the time it took on OpenAgent, gzipped, a refusal as it would have been alone', async () => {
   // fetch asks for gzip and unpacks it: the lines are flushed through it one by one.
   const res = await batch([
     ['onSlowForTest', []],
@@ -75,7 +75,7 @@ test('each call is answered on its line as soon as it is ready, with the time it
   release()
   const slow = parseBatchLine((await lines(4))[3]!)!
   assert.deepEqual({ at: slow.at, status: slow.status, body: slow.body }, { at: 0, status: 200, body: '{"ret":"slow"}' })
-  // Each line says how long its call took on the daemon: the slow one was held, the others were not.
+  // Each line says how long its call took on OpenAgent: the slow one was held, the others were not.
   assert.ok(slow.ms >= heldFor - 5, `the slow call's ${slow.ms} ms`)
   assert.ok(ready.every(answer => answer.ms < slow.ms), JSON.stringify(ready.map(answer => answer.ms)))
   assert.equal((await reader.read()).done, true)

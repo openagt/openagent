@@ -161,7 +161,7 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
       {underWay && (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>Sign in there with the account your agents should use. Your own {p.name} login on this computer stays as it is.</p>
-          {/* Rom's advice, where the account is chosen: an agent's own account limits what a run can reach. */}
+          {/* Rom's advice, where the account is chosen: an agent's own account limits what a session can reach. */}
           <p>A separate account for your agents is safer: give it access only to what they need, and a name like you-agent.</p>
         </div>
       )}

@@ -11,14 +11,14 @@ vi.mock('../../parts/server.js', () => ({ projectSessions: { docs } }))
 vi.mock('./NewSessionBar.js', () => ({ NewSessionBar: () => <h1>New agent session</h1> }))
 const says = vi.hoisted(() => ({ errors: true, items: true }))
 vi.mock('../../../../ui/dashboard/components/ProjectErrorLines.js', () => ({ ProjectErrorLines: () => (says.errors ? <p>what holds p1 back</p> : null) }))
-// The form says what would stop a run in the box's notes, where the page lays them (`BoxNotes`), else right above its box.
-vi.mock('./StartAgentForm.js', async () => {
+// The form says what would stop a session in the box's notes, where the page lays them (`BoxNotes`), else right above its box.
+vi.mock('./StartSessionForm.js', async () => {
   const { useContext } = await import('react')
   const { createPortal } = await import('react-dom')
   const { BoxNotes } = await import('../../../../ui/dashboard/components/ComposerFrame.js')
   const note = <p role="alert">OpenAgent has no GitHub account</p>
   return {
-    StartAgentForm: () => {
+    StartSessionForm: () => {
       const notes = useContext(BoxNotes)
       return (
         <div>
@@ -93,7 +93,7 @@ describe('ProjectHome', () => {
     expect(classes(screen.getByRole('heading', { level: 2 }))).toContain('mb-6')
   })
 
-  test("from 768px up what would stop a run stands between the question and the box, in one stack with the question, which it lifts and never covers", () => {
+  test("from 768px up what would stop a session stands between the question and the box, in one stack with the question, which it lifts and never covers", () => {
     render(page())
     const question = screen.getByRole('heading', { level: 2 })
     const note = screen.getByRole('alert')

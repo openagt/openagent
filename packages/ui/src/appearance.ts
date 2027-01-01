@@ -1,5 +1,5 @@
 // How the dashboard looks, beyond light or dark: the colour of its buttons and links,
-// and its three fonts, each a pick from a short list. The lists are shared by the daemon, which
+// and its three fonts, each a pick from a short list. The lists are shared by OpenAgent, which
 // keeps only a known pick in the person's preferences, and by the page, which offers and applies
 // them. No pick is the first of each list: the dashboard's own look.
 

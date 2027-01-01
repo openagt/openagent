@@ -6,21 +6,21 @@ import { useSyncExternalStore } from 'react'
 const shown = new Map<string, string>()
 const listeners = new Set<() => void>()
 
-const keyOf = (projectId: string, agentId: string) => `${projectId}/${agentId}`
+const keyOf = (projectId: string, sessionId: string) => `${projectId}/${sessionId}`
 
 /** Show this design in the session's Designs tab. */
-export function showDesign(projectId: string, agentId: string, folder: string): void {
-  shown.set(keyOf(projectId, agentId), folder)
+export function showDesign(projectId: string, sessionId: string, folder: string): void {
+  shown.set(keyOf(projectId, sessionId), folder)
   for (const listener of listeners) listener()
 }
 
 /** The design the session's Designs tab shows, if one was picked. */
-export function useShownDesign(projectId: string, agentId: string): string | undefined {
+export function useShownDesign(projectId: string, sessionId: string): string | undefined {
   return useSyncExternalStore(
     listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    () => shown.get(keyOf(projectId, agentId)),
+    () => shown.get(keyOf(projectId, sessionId)),
   )
 }

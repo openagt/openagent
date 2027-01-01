@@ -22,10 +22,10 @@ const openPr: MountedAction<'chat.handoff'> = {
   module: 'github',
   projects: ['p1'],
 }
-const draw = (agentId: string) =>
+const draw = (sessionId: string) =>
   render(
     <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [openPr] } })}>
-      <HandoffOffers projectId="p1" agentId={agentId} repo="oa-newuser" />
+      <HandoffOffers projectId="p1" sessionId={sessionId} repo="oa-newuser" />
     </ModulesContext.Provider>,
   )
 
@@ -48,7 +48,7 @@ describe('the next step of a session', () => {
     const action = (id: string, label: string, rank: number, offer: UiOffer = {}): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, offer: () => ({ rank, ...offer }), package: '@openagt/github', module: 'github', projects: ['p1'] })
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [action('close-pr', 'Close PR', 70, { danger: true }), action('merge-pr', 'Merge PR', 20), action('pr-page', 'Open on GitHub', 60)] } })}>
-        <HandoffOffers projectId="p1" agentId="r3" />
+        <HandoffOffers projectId="p1" sessionId="r3" />
       </ModulesContext.Provider>,
     )
     expect(await screen.findByRole('button', { name: 'Merge PR' })).toBeTruthy()
@@ -63,7 +63,7 @@ describe('the next step of a session', () => {
     const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', offer: () => ({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 }), run: async () => (ran++, { ok: true }), package: '@openagt/github', module: 'github', projects: ['p1'] }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [merge] } })}>
-        <HandoffOffers projectId="p1" agentId="r-conflict" />
+        <HandoffOffers projectId="p1" sessionId="r-conflict" />
       </ModulesContext.Provider>,
     )
     const press = await screen.findByRole('button', { name: 'Merge PR' })
@@ -80,7 +80,7 @@ describe('the next step of a session', () => {
       render(
         <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [openPr] } })}>
           <WorkRowPlace.Provider value={place}>
-            <HandoffOffers projectId="p1" agentId={`r-${place}`} />
+            <HandoffOffers projectId="p1" sessionId={`r-${place}`} />
           </WorkRowPlace.Provider>
         </ModulesContext.Provider>,
       )
@@ -108,7 +108,7 @@ describe('the next step of a session', () => {
         <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': steps } })}>
           <WorkRowPlace.Provider value={place}>
             <StepsInMenu.Provider value>
-              <HandoffOffers projectId="p1" agentId={`r-menu-${place}`} />
+              <HandoffOffers projectId="p1" sessionId={`r-menu-${place}`} />
             </StepsInMenu.Provider>
           </WorkRowPlace.Provider>
         </ModulesContext.Provider>,
@@ -136,8 +136,8 @@ describe('the next step of a session', () => {
     const open: MountedAction<'chat.handoff'> = { ...openPr, id: 'open-pr', offer: () => (opened ? { label: 'Merge PR' } : {}), run: async () => ((opened = true), { ok: true }) }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [open] } })}>
-        <div data-testid="panel"><HandoffOffers projectId="p1" agentId="r-both" repo="oa-newuser" /></div>
-        <div data-testid="line"><HandoffOffers projectId="p1" agentId="r-both" repo="oa-newuser" /></div>
+        <div data-testid="panel"><HandoffOffers projectId="p1" sessionId="r-both" repo="oa-newuser" /></div>
+        <div data-testid="line"><HandoffOffers projectId="p1" sessionId="r-both" repo="oa-newuser" /></div>
       </ModulesContext.Provider>,
     )
     const [inPanel] = await screen.findAllByRole('button', { name: 'Open PR' })
@@ -148,11 +148,11 @@ describe('the next step of a session', () => {
   test("a question, a step going on and what it said are the session's they were pressed in: another session shown has none of them, and a yes there runs nothing", async () => {
     const ran: string[] = []
     let done = () => {}
-    const discard: MountedAction<'chat.handoff'> = { ...openPr, id: 'discard', label: 'Discard changes', offer: () => ({ rank: 1, confirm: { title: 'Discard?', confirmLabel: 'Discard' } }), run: async (_host, on) => (ran.push(`discard ${on.agentId}`), { ok: true }) }
-    const publish: MountedAction<'chat.handoff'> = { ...openPr, id: 'publish', label: 'Publish', busyLabel: 'Publishing…', offer: () => ({ rank: 0 }), run: (_host, on) => new Promise(resolve => (done = () => resolve({ ok: true, said: `Published ${on.agentId}.` }))) }
-    const page = (agentId: string, action: MountedAction<'chat.handoff'>) => (
+    const discard: MountedAction<'chat.handoff'> = { ...openPr, id: 'discard', label: 'Discard changes', offer: () => ({ rank: 1, confirm: { title: 'Discard?', confirmLabel: 'Discard' } }), run: async (_host, on) => (ran.push(`discard ${on.sessionId}`), { ok: true }) }
+    const publish: MountedAction<'chat.handoff'> = { ...openPr, id: 'publish', label: 'Publish', busyLabel: 'Publishing…', offer: () => ({ rank: 0 }), run: (_host, on) => new Promise(resolve => (done = () => resolve({ ok: true, said: `Published ${on.sessionId}.` }))) }
+    const page = (sessionId: string, action: MountedAction<'chat.handoff'>) => (
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [action] } })}>
-        <HandoffOffers projectId="p1" agentId={agentId} />
+        <HandoffOffers projectId="p1" sessionId={sessionId} />
       </ModulesContext.Provider>
     )
     const asked = render(page('r-a', discard))
@@ -187,7 +187,7 @@ describe('the next step of a session', () => {
     }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [merge] } })}>
-        <HandoffOffers projectId="p1" agentId="r-settle" />
+        <HandoffOffers projectId="p1" sessionId="r-settle" />
       </ModulesContext.Provider>,
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Merge PR' }))

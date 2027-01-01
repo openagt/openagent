@@ -310,7 +310,7 @@ export function SettingsMain(props: SettingsProps) {
   )
 }
 
-/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, OpenAgent's update, the keys. */
+/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this computer, the plugins, OpenAgent's update, the keys. */
 const OWN_ENTRIES: Entry[] = [
   {
     id: 'appearance',

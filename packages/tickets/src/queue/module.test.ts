@@ -96,23 +96,23 @@ test('a fan-out takes the top of the queue, at least one and never more than the
   assert.equal(fanOutLabel(3), 'Start 3 agents working on the top 3 entries')
 })
 
-test('fanOut starts one run per entry in order, each on its own entry, and stops at the first refusal with its reason', async () => {
+test('fanOut starts one session per entry in order, each on its own entry, and stops at the first refusal with its reason', async () => {
   const prompts: string[] = []
   const ok = await fanOut(async prompt => {
     prompts.push(prompt)
-    return { ok: true, agentId: `run-${prompts.length}` }
+    return { ok: true, sessionId: `session-${prompts.length}` }
   }, ['a', 'b'])
-  assert.deepEqual(ok, { started: ['run-1', 'run-2'] })
+  assert.deepEqual(ok, { started: ['session-1', 'session-2'] })
   assert.deepEqual(prompts, [workOnEntryPrompt('a'), workOnEntryPrompt('b')])
 
   const seen: string[] = []
   const stopped = await fanOut(async prompt => {
     seen.push(prompt)
-    return seen.length === 2 ? { ok: false, error: 'the daemon refused' } : { ok: true, agentId: `run-${seen.length}` }
+    return seen.length === 2 ? { ok: false, error: 'OpenAgent refused' } : { ok: true, sessionId: `session-${seen.length}` }
   }, ['a', 'b', 'c'])
-  assert.deepEqual(stopped, { started: ['run-1'], error: 'the daemon refused' })
+  assert.deepEqual(stopped, { started: ['session-1'], error: 'OpenAgent refused' })
   assert.equal(seen.length, 2, 'the third entry is never tried')
-  assert.deepEqual(await fanOut(async () => ({ ok: true, agentId: 'x' }), []), { started: [] })
+  assert.deepEqual(await fanOut(async () => ({ ok: true, sessionId: 'x' }), []), { started: [] })
 })
 
 test('the page adds a typed task with `queue add` at the priority picked, trimmed', () => {

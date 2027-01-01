@@ -3,7 +3,7 @@ import type { UiMenuEntry } from '@openagt/sessions/parts'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project each
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's,
-// but whether a project's runs get it by default can be.
+// but whether a project's sessions get it by default can be.
 // Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
 export type { InstalledChoice, ListedSkill, PluginChoice, SkillChoices, SkillStanding } from '../src/server.js'
@@ -13,7 +13,7 @@ export const SKILLS_SETTINGS = 'skills'
 
 const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
-/** The names of the project's own skills, as a run started now gets them. */
+/** The names of the project's own skills, as a session started now gets them. */
 export const readProjectSkills = (host: ModuleHost, projectId: string) => server(host).projectSkills(projectId, {})
 
 /** What the Skills line picks from in the project (none: a session with no project, or with `every` a profile's editor). */
@@ -32,7 +32,7 @@ export const readProjectInstalled = (host: ModuleHost, projectId: string) => ser
 /** Where an installed skill's commit stands on the branch its Update follows; null where it has none, or GitHub cannot be read. */
 export const readStanding = (host: ModuleHost, name: string) => server(host).skillStanding(NO_PROJECT, { name })
 
-/** Install a skill from its address on GitHub, or its `SKILL.md` pasted; every run getting it by default (`on`), or none. */
+/** Install a skill from its address on GitHub, or its `SKILL.md` pasted; every session getting it by default (`on`), or none. */
 export const sendInstall = (host: ModuleHost, ask: ({ address: string } | { text: string }) & { on: boolean }) => server(host).installSkill(NO_PROJECT, ask)
 
 /** Update an installed skill from where it came from: whether its files changed, and the branch, tag or commit they are from. */
@@ -41,5 +41,5 @@ export const sendUpdate = (host: ModuleHost, name: string) => server(host).updat
 /** Remove an installed skill. */
 export const sendRemove = (host: ModuleHost, name: string) => server(host).removeSkill(NO_PROJECT, { name })
 
-/** Switch whether runs get an installed skill by default: the project's, or with none, those of every project that has no switch of its own. */
+/** Switch whether sessions get an installed skill by default: the project's, or with none, those of every project that has no switch of its own. */
 export const sendSwitch = (host: ModuleHost, name: string, on: boolean, projectId?: string) => server(host).switchSkill(projectId ?? NO_PROJECT, { name, on })

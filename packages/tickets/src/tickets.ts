@@ -5,7 +5,7 @@ import { lockHolder } from './locks.js'
 /**
  * The read side: what a ticket says about itself, and what the plan and the claim beside it add.
  * Reads a directory of tickets through a small filesystem seam, so the same reader serves a
- * checkout on disk and a branch read straight off git.
+ * copy on disk and a branch read straight off git.
  */
 
 /** One ticket, as its row: the head of its markdown plus what its siblings add. */

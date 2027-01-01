@@ -154,7 +154,7 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
       label="VM"
       description={
         <>
-          <p>👉 Run your agents in a Virtual Machine to protect your personal data.</p>
+          <p>👉 Run your agents in a Virtual Computer to protect your personal data.</p>
           <p className="mt-1 text-xs">Not needed if this computer is only for your agents.</p>
         </>
       }

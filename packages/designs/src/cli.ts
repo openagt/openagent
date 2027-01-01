@@ -1,4 +1,4 @@
-import { projectRoot, AGENT_ID_ENV } from '@openagt/sessions/folder'
+import { projectRoot, SESSION_ID_ENV } from '@openagt/sessions/folder'
 import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { callerFromEnv } from '@openagt/team'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
@@ -24,7 +24,7 @@ import { completeDesign, designIn, markBuilt, pickBoard, writeDesignFile } from 
 /**
  * The command line over the project's designs: what an agent writes a design with, and reads it
  * back with. The designs are kept in the project's data on this computer, never in the repository:
- * everyone on this OpenAgent sees them as they are written, from whichever checkout of the project.
+ * everyone on this OpenAgent sees them as they are written, from whichever copy of the project.
  */
 
 export const USAGE = `usage: designs <command>
@@ -100,7 +100,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const path = `${named.folder}/${named.file}`
     // Nothing came in: a file that was not found, or no input at all. Written, it would empty the board there is.
     if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', path }, `${path} is read from stdin, and nothing came: it is left as it is`)
-    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    const session = ctx.env[SESSION_ID_ENV]?.trim() || undefined
     // A session's put is noted with its file: its chat draws the design's card by it.
     const put = async (data: string, text: string): Promise<void> => {
       await writeDesignFile(data, named.folder, named.file, text)
@@ -122,7 +122,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       throw invalid(path, new DesignError(`design.json is no JSON: ${err instanceof Error ? err.message : String(err)}`))
     }
     const caller = callerFromEnv(ctx.env)
-    // The person's own name, not the run's: a run commits as its git account, set for its process alone.
+    // The person's own name, not the session's: a session commits as its git account, set for its process alone.
     const asked = caller?.login ?? ((await ctx.git(['config', '--global', 'user.name'], ctx.io.cwd).catch(() => '')).trim() || undefined)
     const design = await designWrite(ctx, path, async data => {
       const next = completeDesign(said, await designIn(data, named.folder).catch(() => undefined), {
@@ -148,7 +148,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const folder = folderArg(positionals[0]!)
     const { design, boards } = await boardsAsked(await dataOf(ctx), folder, positionals[1])
     const out = await mkdtemp(join(ctx.env['TMPDIR'] || tmpdir(), `designs-get-${folder}-`))
-    // Read and taken off the list of those changed by hand in one go: a change by hand meanwhile is on the list again.
+    // Read and removed from the list of those changed by hand in one go: a change by hand meanwhile is on the list again.
     const got = await write(ctx, async data => {
       const byHand = await boardsByHand(data, folder)
       const read = []
@@ -209,7 +209,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const folder = folderArg(positionals[0]!)
     const text = plainText((await ctx.io.stdin()).trim())
     if (text === '') throw new Refused({ ok: false, reason: 'no-text' }, 'the answer is read from stdin: say what you changed')
-    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    const session = ctx.env[SESSION_ID_ENV]?.trim() || undefined
     const comment = await write(ctx, async data => {
       const read = await readDesign(data, folder)
       const answered = await changeComment(data, folder, positionals[1]!, comment => {
@@ -218,7 +218,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
         const changed = Object.entries(read.written).filter(([, stamp]) => Number(stamp.split(':')[0]) > asked).map(([file]) => file)
         return { ...comment, replies: [...comment.replies, { by: { name: 'Agent', ...(session !== undefined ? { session } : {}) }, at: new Date().toISOString(), text, agent: true as const, ...(changed.length > 0 ? { changed } : {}) }] }
       }).catch(err => (err instanceof DesignError ? err : Promise.reject(err)))
-      // The boards as the answer leaves them, beside those kept before its ask: what its Undo takes out.
+      // The boards as the answer leaves them, beside those kept before its ask: what its Undo removes.
       const kept = answered instanceof DesignError ? undefined : asksOf(answered).at(-1)?.kept
       if (isKept(kept)) await keepBoards(data, folder, keptIn(kept, 'after'))
       return answered

@@ -30,11 +30,11 @@ import {
   useSessionsAt,
   type WaitingItem,
 } from '@openagt/ui/module'
-import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesRuns, usePinnedRuns, type MenuAt } from '@openagt/sessions/parts'
+import { SessionRowMenu, sessionLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesSessions, usePinnedSessions, type MenuAt } from '@openagt/sessions/parts'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'
-import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from './recents-sort.js'
+import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupSessions, sortSessions, type RecentsGroup, type RecentsSort } from './recents-sort.js'
 import { SessionRow, type Showing } from './SessionRow.js'
 import { sessionKey, useNeeds, useProjectsOf, useSessionList, useSessionPeople, type ListedSession } from './sessions.js'
 import { usePresses } from './unchanged.js'
@@ -44,7 +44,7 @@ type Row = ListedSession & { key: string; need: WaitingItem | undefined; project
 
 /**
  * The sidebar's list of sessions, a part of the sidebar (`app.sidebar`): the ones the person pinned, then the Log, every
- * other one, a run each: its mark, its name, its age. The same sessions as the Logs page, which says
+ * other one, a session each: its mark, its name, its age. The same sessions as the Logs page, which says
  * more of each. What waits on the person stays in
  * its place, its mark saying so, and stands first when the list is cut by state; the Overview lists what waits.
  */
@@ -71,27 +71,27 @@ export function SidebarLog() {
   // and, cut by project, a row in each one's group. It opens on its own page all the same.
   const projectsOf = useProjectsOf()
   const needs = useNeeds()
-  const rows: Row[] = sortRuns(
-    sessions.flatMap((session): Row[] => {
-      const key = sessionKey(session.projectId, session.agent.id)
-      const row = { ...session, key, need: needs.get(key) }
+  const rows: Row[] = sortSessions(
+    sessions.flatMap((listed): Row[] => {
+      const key = sessionKey(listed.projectId, listed.session.id)
+      const row = { ...listed, key, need: needs.get(key) }
       if (!everyProject) return [row]
-      const projects = projectsOf(session)
+      const projects = projectsOf(listed)
       if (projects.length === 0) return [row]
-      if (groupBy === 'project' && session.projectId === NO_PROJECT) return projects.map(project => ({ ...row, key: `${row.key}:${project.id}`, project: project.label }))
+      if (groupBy === 'project' && listed.projectId === NO_PROJECT) return projects.map(project => ({ ...row, key: `${row.key}:${project.id}`, project: project.label }))
       return [{ ...row, project: projects.map(project => project.label).join(', ') }]
     }),
     order,
   )
-  // The run just started, until its own row is in.
-  const standsIn = starting !== null && !rows.some(row => row.agent.id === starting.agentId)
-  const isOpen = (row: Row) => open !== null && row.agent.id === open.agentId && row.projectId === open.projectId
+  // The session just started, until its own row is in.
+  const standsIn = starting !== null && !rows.some(row => row.session.id === starting.sessionId)
+  const isOpen = (row: Row) => open !== null && row.session.id === open.sessionId && row.projectId === open.projectId
   // The ones the person pinned, in the order they pinned them, each once: cut by project, a session listed under two has two rows.
-  const pins = usePinnedRuns()
-  const pinned = pins.flatMap(id => rows.find(row => row.agent.id === id) ?? [])
-  const logged = rows.filter(row => !pins.includes(row.agent.id))
+  const pins = usePinnedSessions()
+  const pinned = pins.flatMap(id => rows.find(row => row.session.id === id) ?? [])
+  const logged = rows.filter(row => !pins.includes(row.session.id))
   const stuck = useStuckParts(list, `${pinned.length > 0}`)
-  const groups = groupRuns(logged, groupBy, order)
+  const groups = groupSessions(logged, groupBy, order)
   // The first rows alone are drawn, and more as the Log is scrolled to its end (`log-shown.ts`).
   const inOrder = groups.flatMap(group => group.rows)
   const { shown, more } = useLogShown(scope ?? 'every project', inOrder.findIndex(isOpen))
@@ -101,7 +101,7 @@ export function SidebarLog() {
 
   const personOf = useSessionPeople(sessions, 'sidebar:people')
   const codingAgents = useAgents()
-  const namesRuns = useNamesRuns()
+  const namesSessions = useNamesSessions()
 
   // A row is drawn again only when what it shows changed (`unchanged.ts`): its presses are the same functions at every draw.
   const rowOf = new Map(rows.map(row => [row.key, row]))
@@ -109,51 +109,51 @@ export function SidebarLog() {
     const row = rowOf.get(key)
     return row && ((...args: A) => press(row, ...args))
   }
-  const pressOf = usePresses(onRow(row => host.openAgent(row.projectId, row.agent.id)))
+  const pressOf = usePresses(onRow(row => host.openSession(row.projectId, row.session.id)))
   // What a session's page shows first is read before the click, so it opens drawn.
-  const nearOf = usePresses(onRow(row => readSessionAhead(row.projectId, row.agent.id, row.agent.status !== 'running')))
+  const nearOf = usePresses(onRow(row => readSessionAhead(row.projectId, row.session.id, row.session.status !== 'running')))
   // The rows' one menu: the row it was last opened for, and where. Its row says the session as it stands now, while it is listed.
   const [menu, setMenu] = useState<{ row: Row; at: MenuAt; open: boolean; opened: number } | null>(null)
   const menuRow = menu && (rowOf.get(menu.row.key) ?? menu.row)
   const menuOf = usePresses(onRow((row, at: MenuAt) => setMenu(was => ({ row, at, open: true, opened: (was?.opened ?? 0) + 1 }))))
-  const menuNearOf = usePresses(onRow(row => readSessionMenuAhead(row.projectId, row.agent.id)))
+  const menuNearOf = usePresses(onRow(row => readSessionMenuAhead(row.projectId, row.session.id)))
   // Until the person's pins are read, a row has no place to travel from: a pinned one goes to "Pinned" at once, not across the list at each load.
   const pinsRead = usePreferencesLoaded()
 
   const renderRow = (row: Row, part: 'pinned' | 'log') => {
-    const { agent } = row
+    const { session } = row
     return (
       <SessionRow
-        menu={{ id: agent.id, open: menu?.open === true && menu.row.key === row.key }}
+        menu={{ id: session.id, open: menu?.open === true && menu.row.key === row.key }}
         onMenu={menuOf(row.key)}
         onMenuNear={menuNearOf(row.key)}
         part={part}
-        status={agent.status}
+        status={session.status}
         show={show}
-        glide={pinsRead ? sessionKey(row.projectId, agent.id) : undefined}
-        saving={agent.saving === true}
+        glide={pinsRead ? sessionKey(row.projectId, session.id) : undefined}
+        saving={session.saving === true}
         // Its agent's turn over, idle on commands in the background: since when, and the minute it is read at, which "In background · 19m" counts to.
-        {...(agent.backgroundSince !== undefined ? { backgroundSince: agent.backgroundSince, now: Math.floor(Date.now() / 60_000) * 60_000 } : {})}
-        intent={agentLabel(agent)}
+        {...(session.backgroundSince !== undefined ? { backgroundSince: session.backgroundSince, now: Math.floor(Date.now() / 60_000) * 60_000 } : {})}
+        intent={sessionLabel(session)}
         // A name is seconds away: the row holds the place rather than printing the whole prompt and
         // swapping it for the name a moment later.
-        naming={awaitingName(agent, namesRuns)}
-        driver={agent.driver}
-        scheduled={agent.scheduled}
-        startedBy={agent.startedBy}
-        codingAccount={agent.codingAccount}
-        {...(agent.scheduled === undefined ? { person: agent.person, ...personOf(row) } : {})}
-        model={agent.model ? modelName(agentOf(codingAgents, agent.driver), agent.model) : undefined}
-        effort={agent.effort}
-        base={agent.base}
+        naming={awaitingName(session, namesSessions)}
+        driver={session.driver}
+        scheduled={session.scheduled}
+        startedBy={session.startedBy}
+        codingAccount={session.codingAccount}
+        {...(session.scheduled === undefined ? { person: session.person, ...personOf(row) } : {})}
+        model={session.model ? modelName(agentOf(codingAgents, session.driver), session.model) : undefined}
+        effort={session.effort}
+        base={session.base}
         project={row.project}
-        subtitle={formatRelative(dateOf(agent, order))}
-        age={formatSince(dateOf(agent, order))}
+        subtitle={formatRelative(dateOf(session, order))}
+        age={formatSince(dateOf(session, order))}
         active={isOpen(row)}
-        startedOn={agent.elsewhere}
-        prs={agent.prs}
+        startedOn={session.elsewhere}
+        prs={session.prs}
         need={row.need}
-        href={host.agentHref(row.projectId, agent.id)}
+        href={host.sessionHref(row.projectId, session.id)}
         onClick={pressOf(row.key)}
         onNear={nearOf(row.key)}
       />
@@ -189,24 +189,24 @@ export function SidebarLog() {
             and its fade, 32 + 16, so the label never covers the row it is about. */}
         <SidebarGroupContent className="[&_:is(a,button)]:scroll-mt-12">
           <SidebarMenu className="gap-0.5">
-            {/* A just-started run, until its own row is in the list — highlighted while following it. */}
+            {/* A just-started session, until its own row is in the list — highlighted while following it. */}
             {standsIn && (
               <SidebarMenuItem>
-                {/* Drawn as the run's own row will be a few seconds on (the same marks, not
+                {/* Drawn as the session's own row will be a few seconds on (the same marks, not
                     dimmed), so that row taking its place changes nothing on screen. With naming
                     on that row will carry a name, so this one holds the place rather than
                     printing the prompt and having it swapped a second later. */}
                 <SessionRow
                   status="running"
-                  intent={namesRuns ? undefined : starting.intent}
-                  naming={namesRuns}
+                  intent={namesSessions ? undefined : starting.intent}
+                  naming={namesSessions}
                   project={everyProject ? starting.projectName : undefined}
                   subtitle="just now"
                   age="now"
                   show={show}
                   active={starting.open}
                   standIn
-                  onClick={() => host.openAgent(starting.projectId, starting.agentId)}
+                  onClick={() => host.openSession(starting.projectId, starting.sessionId)}
                 />
               </SidebarMenuItem>
             )}
@@ -233,18 +233,18 @@ export function SidebarLog() {
       </SidebarGroup>
       {menu && menuRow && (
         <SessionRowMenu
-          key={sessionKey(menuRow.projectId, menuRow.agent.id)}
+          key={sessionKey(menuRow.projectId, menuRow.session.id)}
           projectId={menuRow.projectId}
-          agentId={menuRow.agent.id}
-          live={menuRow.agent.status === 'running'}
-          inFolder={menuRow.agent.inFolder === true}
-          name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
-          onDeleted={() => deleted(menuRow.projectId, menuRow.agent.id)}
+          sessionId={menuRow.session.id}
+          live={menuRow.session.status === 'running'}
+          inFolder={menuRow.session.inFolder === true}
+          name={sessionLabel(menuRow.session)?.trim() || menuRow.session.id}
+          onDeleted={() => deleted(menuRow.projectId, menuRow.session.id)}
           at={menu.at}
           open={menu.open}
           opened={menu.opened}
           onOpenChange={open => setMenu(was => was && { ...was, open })}
-          returnTo={() => list.current?.querySelector<HTMLElement>(`[data-row-menu="${menuRow.agent.id}"]`) ?? null}
+          returnTo={() => list.current?.querySelector<HTMLElement>(`[data-row-menu="${menuRow.session.id}"]`) ?? null}
         />
       )}
     </div>

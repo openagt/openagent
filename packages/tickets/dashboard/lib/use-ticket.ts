@@ -1,15 +1,15 @@
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { useState } from 'react'
-import { isUnreachable, rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
-import { holderAgent, withHolder } from '../../src/module.js'
+import { isUnreachable, rpcClient, sessionsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
+import { holderSession, withHolder } from '../../src/module.js'
 import { sessionsOf, type TicketSession } from '../TicketSessions.js'
-import { holdingRun } from './holding-run.js'
+import { holdingSession } from './holding-session.js'
 import type { WorkspaceTicketDetail } from './types.js'
 
 /**
- * One ticket as its pages read it: the ticket with its holder resolved against the project's runs
- * (a lock names a run's id, so a claim a run made links to its page and reads as its session name),
- * its plan, how the run holding its claim stands, and the sessions that planned and worked it.
+ * One ticket as its pages read it: the ticket with its holder resolved against the project's sessions
+ * (a lock names a session's id, so a claim a session made links to its page and reads as its session name),
+ * its plan, how the session holding its claim stands, and the sessions that planned and worked it.
  * `ticket` is null for a ticket that is not there (deleted since the list read, a stale link).
  */
 export type TicketRead =
@@ -22,7 +22,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
   const server = rpcClient<typeof import('../../src/server.js')>(host)
   const { value: polled, state, reload } = usePolled<TicketRead | null>(
     async () => {
-      const [shown, agents] = await Promise.all([
+      const [shown, sessions] = await Promise.all([
         server.show(projectId, { file: slug }).then(
           shown => ({ shown }),
           (err: unknown) => {
@@ -31,29 +31,29 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
             return { error: err instanceof Error ? err.message : String(err) }
           },
         ),
-        readAgents(projectId).catch(() => []),
+        readSessions(projectId).catch(() => []),
       ])
       if ('error' in shown) return shown
       if (!shown.shown) return { ticket: null, plan: null, sessions: [] }
-      const holder = holderAgent(agents, shown.shown.ticket.lockedBy)
+      const holder = holderSession(sessions, shown.shown.ticket.lockedBy)
       return {
-        ticket: withHolder(shown.shown.ticket, holdingRun(holder)),
+        ticket: withHolder(shown.shown.ticket, holdingSession(holder)),
         plan: shown.shown.plan ?? null,
         ...(holder ? { holderStatus: holder.status } : {}),
-        sessions: sessionsOf(agents, shown.shown.ticket),
+        sessions: sessionsOf(sessions, shown.shown.ticket),
       }
     },
     null,
     10_000,
     [projectId, slug],
     { remember: `tickets:ticket:${projectId}/${slug}`, stored: true },
-    runsAgain(projectId),
+    sessionsAgain(projectId),
   )
   const [releasedFrom, setReleasedFrom] = useState<string | null>(null)
   const ticket = polled && 'ticket' in polled ? polled.ticket : null
   let read = polled
   if (polled && 'ticket' in polled && ticket?.locked && ticket.lockedBy === releasedFrom) {
-    const { lockedBy: _by, lockedByAgent: _agent, ...free } = ticket
+    const { lockedBy: _by, lockedBySession: _agent, ...free } = ticket
     const { holderStatus: _status, ...rest } = polled
     read = { ...rest, ticket: { ...free, locked: false } }
   }

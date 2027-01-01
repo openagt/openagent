@@ -1,15 +1,15 @@
 import { limitGoOn, limitWindowWords, restartOf } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from '@openagt/ui/module'
 
 /**
- * The chat's own words for the rows that are neither a message, a step, nor a card: how a run
- * ended, what it reported, where its work is, what the model's quota is doing.
+ * The chat's own words for the rows that are neither a message, a step, nor a card: how a session
+ * ended, what it reported, where its work is, where the usage limit stands.
  *
  * The terminal writes those lines for a terminal — `■ stopped`, `  branch: fix-the-thing`,
- * `✗ quota exhausted (five_hour), resets 2026-10-16T18:30:00.000Z` — with a glyph for the kind,
- * two spaces for depth and a machine's spelling of a time. In a chat none of that reads: there is
+ * `✗ usage limit reached (five_hour), resets 2026-10-16T18:30:00.000Z` — with a glyph for the kind,
+ * two spaces for depth and a computer's spelling of a time. In a chat none of that reads: there is
  * no column to indent into, nobody is told what ■ means, and a reader wants the time on their own
  * clock. So each kind says itself here in the shape the rest of the chat already uses: a grey word
  * for what happened and, when there is one, the thing it happened to in the page's own colour,
@@ -34,7 +34,7 @@ export function isOpenAgentsPrompt(prompt: string): boolean {
 }
 
 /** The chat's words for one event, or nothing when the terminal's line is what it says. */
-export function rowWords(e: RunEvent): RowWords | undefined {
+export function rowWords(e: SessionEvent): RowWords | undefined {
   switch (e.kind) {
     case 'end':
       // A clean end and an end waiting on an answer are no rows at all: the chat drops them
@@ -65,8 +65,8 @@ export function rowWords(e: RunEvent): RowWords | undefined {
 
 function driverWords(event: DriverEvent): RowWords | undefined {
   switch (event.type) {
-    // OpenAgent's own prompt to a run a usage limit stopped: its note, where the person's message would be. The one
-    // to a run it paused to restart is said by the rule of that stop (`restart-stop.ts`).
+    // OpenAgent's own prompt to a session a usage limit stopped: its note, where the person's message would be. The one
+    // to a session it paused to restart is said by the rule of that stop (`restart-stop.ts`).
     case 'start': {
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined
@@ -78,8 +78,8 @@ function driverWords(event: DriverEvent): RowWords | undefined {
     case 'error':
       return { said: 'The agent reported an error', detail: event.message }
     case 'rate-limit': {
-      // The reading is a row only when the quota is tight (EventList drops the rest), and the
-      // time it comes back is said on the reader's own clock, not in the machine's spelling.
+      // The reading is a row only when the usage limit is almost reached or reached (EventList drops the rest), and the
+      // time it comes back is said on the reader's own clock, not in the computer's spelling.
       const window = limitWindowWords(event.limit.window)
       const resets = formatResetMoment(event.limit.resetsAt)
       if (event.limit.status === 'rejected') return { said: `The ${window} usage limit was reached. It resets`, thing: resets }

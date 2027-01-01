@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * The browser's Chrome: the machine's own Chrome, which `@openagt/util-chrome` finds, headless,
- * on a throwaway profile, with its debugging port open on loopback only. Headless so a run never
- * puts a window on the screen of the person at the machine; the throwaway profile so the agent
+ * The browser's Chrome: the computer's own Chrome, which `@openagt/util-chrome` finds, headless,
+ * on a throwaway profile, with its debugging port open on loopback only. Headless so a session never
+ * puts a window on the screen of the person at the computer; the throwaway profile so the agent
  * never sees their logins.
  */
 
@@ -37,7 +37,7 @@ export interface Chrome {
 
 /**
  * Launch Chrome and wait until its debugging port answers. Throws with a sentence when it cannot.
- * A first start on a busy machine can take past 20 seconds (seen on a CI runner), so the wait is a
+ * A first start on a busy computer can take past 20 seconds (seen on a CI runner), so the wait is a
  * minute: a slow start still succeeds, and a healthy one answers as soon as the port does.
  */
 export async function launchChrome(chromePath: string, timeoutMs = 60_000): Promise<Chrome> {

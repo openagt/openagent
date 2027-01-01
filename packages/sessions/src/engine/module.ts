@@ -1,4 +1,4 @@
-import { filesDir, imagesDir, skillFilesDir, type RunAgent } from '@openagt/agent-driver'
+import { filesDir, imagesDir, skillFilesDir, type CodingAgent } from '@openagt/agent-driver'
 import { claudeCodeAgent, claudeUsagePath } from '@openagt/agent-driver-claude-code'
 import { codexAgent, driverStateDir } from '@openagt/agent-driver-codex'
 import { sessionsHome } from '@openagt/local-data'
@@ -11,7 +11,7 @@ import type { SessionPlugin } from '../plugin.js'
 /** What the module works with; the real ones when absent. */
 export interface SessionsDeps extends DashboardDeps {
   /** The coding agents a session can be on, the first the one a session names none: Claude Code and Codex. */
-  agents?: readonly RunAgent[]
+  agents?: readonly CodingAgent[]
   /** How this computer's sessions are opened: a demo scripts their processes. */
   open?: SessionPlugin['sessions']['open']
 }

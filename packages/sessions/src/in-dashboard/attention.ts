@@ -1,13 +1,13 @@
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import type { AgentState } from './setup.js'
-import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
+import { CONNECT_ITEM, agentItem, signedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from '../profile-agent.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`ui.attention`, #2394): on this computer, a coding
-// agent to run sessions on, as long as none can run; and above the box that would start a run,
+// agent to run sessions on, as long as none can run; and above the box that would start a session,
 // what stops the agent its picks would run on, with the press that fixes it. Each is fixed by one
 // of sessions' own actions (`attention.fix`): `connect` opens the window an account is added
 // in, `install` installs the agent's program with the command its package declared. And a coding
@@ -39,7 +39,7 @@ export function updateNote(update: AgentUpdate): AttentionItem {
 
 /** What is in the way of the agent, in words. */
 export function agentWords(state: AgentState): string {
-  return notInstalled(state) ? `${state.label} is not installed.` : loggedOut(state) ? `${state.label} is not signed in.` : (state.problem ?? `${state.label} cannot start.`)
+  return notInstalled(state) ? `${state.label} is not installed.` : signedOut(state) ? `${state.label} is not signed in.` : (state.problem ?? `${state.label} cannot start.`)
 }
 
 /** The names of the agents, as a sentence lists them: "Claude Code or Codex". */
@@ -48,33 +48,33 @@ function either(states: readonly AgentState[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? 'a coding agent')
 }
 
-/** The item of the agent a run would be on, where it cannot run: what is in the way, and the press that fixes it. */
-function runItem(state: AgentState): AttentionItem {
+/** The item of the agent a session would be on, where it cannot run: what is in the way, and the press that fixes it. */
+function sessionItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
-  if (state.fixing) return { kind: 'setup', scope: 'run', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
-  // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
-  if (loggedOut(state) && state.list !== undefined) {
-    return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
+  if (state.fixing) return { kind: 'setup', scope: 'session', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
+  // Signed out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
+  if (signedOut(state) && state.list !== undefined) {
+    return { kind: 'setup', scope: 'session', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }
   const fix = state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
   const words = agentWords(state)
   // The command an install runs is said under its words, so the person sees what is done on their computer; why the last one failed, after it.
   const detail = [fix?.action === 'install' ? `\`${state.fix!.command}\`` : state.problem !== words ? state.problem : undefined, state.failed].filter(Boolean).join(' ')
-  return { kind: 'setup', scope: 'run', id, words, ...(detail ? { detail } : {}), ...(fix ? { fix } : {}) }
+  return { kind: 'setup', scope: 'session', id, words, ...(detail ? { detail } : {}), ...(fix ? { fix } : {}) }
 }
 
 /**
  * What the coding agents need of the person: with no coding agent that can run here, one to
- * connect (about this computer, asked with no project); with run options asked (the launcher's), what stops the agent they
+ * connect (about this computer, asked with no project); with session options asked (the launcher's), what stops the agent they
  * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
-export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { options?: RunOptions }, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
-  // Asked about this computer alone (no project, no run to start): its agents' newer versions.
+export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { options?: SessionOptions }, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
+  // Asked about this computer alone (no project, no session to start): its agents' newer versions.
   const [all, versions] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
   const items: AttentionItem[] = versions.filter(update => update.behind).map(updateNote)
   if (all.length === 0) return items
-  // The step of this computer's, asked about it: a project's pages say what stops a run there by the item about the run to start.
+  // The step of this computer's, asked about it: a project's pages say what stops a session there by the item about the session to start.
   if (args.project === undefined && !all.some(state => state.ready)) {
     items.push({
       kind: 'setup',
@@ -89,7 +89,7 @@ export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { op
     const named = args.options['agent-driver']?.driver ?? (await profileAgent(settings, args.options.profiles?.profile)).driver
     const state = all.find(one => one.agent === named) ?? all[0]!
     // With no agent that can run, it is the step of connecting one, said again.
-    if (!state.ready) items.push({ ...runItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })
+    if (!state.ready) items.push({ ...sessionItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })
   }
   return items
 }

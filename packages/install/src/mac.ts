@@ -72,7 +72,7 @@ function places(env: NodeJS.ProcessEnv) {
 
 const uid = () => process.getuid?.() ?? 0
 
-/** The launch agent taken out of launchd, which stops the dashboard; whether it was in. */
+/** The launch agent removed from launchd, which stops the dashboard; whether it was in. */
 const bootoutDashboard = () => succeeds('launchctl', ['bootout', `gui/${uid()}/${DASHBOARD_LABEL}`])
 
 export const mac: Platform = {

@@ -2,14 +2,11 @@ import { execFile } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { checkoutRoot, errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
-import { sessionFolder, agentBranchName, type SessionProject } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV, sessionFolder, agentBranchName, type SessionProject } from '@openagt/sessions/folder'
 import { addSessionRepos, foundCopies } from './session-folder.js'
 
 /** The agent's environment: the projects its session may bring in, as a JSON list of {@link SessionProject}. */
 export const PROJECTS_ENV = 'OPENAGENT_PROJECTS'
-
-/** The agent's environment: its session's id, whose folder `add` copies a project into. */
-export const SESSION_ENV = 'OPENAGENT_SESSION'
 
 /** The projects an environment hands the agent: none for anything that is not such a list. */
 export function projectsOf(env: Readonly<Record<string, string | undefined>>): SessionProject[] {
@@ -26,8 +23,8 @@ export function projectsOf(env: Readonly<Record<string, string | undefined>>): S
 
 /**
  * The agent's environment: what makes a copy `add` makes ready, as a JSON list of command lines,
- * each a list of its words: a module's run step adds its own (github points the copy's pushes at
- * the account's fork, as it does a project's checkout). Each runs in the new copy, in the agent's
+ * each a list of its words: a module's session step adds its own (github points the copy's pushes at
+ * the account's fork, as it does a project's folder). Each runs in the new copy, in the agent's
  * environment, before `add` answers: the copy is ready before the agent does anything in it.
  */
 export const COPY_READY_ENV = 'OPENAGENT_COPY_READY'
@@ -111,7 +108,7 @@ export async function addProject(home: string, id: string | undefined, projects:
 
 /** The line a refusal of `add` says. */
 export function addRefusalLine(outcome: Extract<AddOutcome, { ok: false }>): string {
-  if (outcome.reason === 'no-session') return `add runs in a session OpenAgent started: ${SESSION_ENV} names none`
+  if (outcome.reason === 'no-session') return `add runs in a session OpenAgent started: ${SESSION_ID_ENV} names none`
   return outcome.projects.length === 0 ? `no project named ${outcome.project}: this session was handed none` : `no project named ${outcome.project}; the projects are ${outcome.projects.join(', ')}`
 }
 

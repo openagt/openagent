@@ -1,7 +1,7 @@
 import type { Store } from '@openagt/local-data'
 import { readHours, saveHours, together, type Hour } from './history.js'
 import { KEPT_MS, readLooks, saveLooks, type Look } from './last-hour.js'
-import type { CpuLook, Machine } from './machine.js'
+import type { CpuLook, Computer } from './computer.js'
 import type { Use } from './processes.js'
 
 /** How often the tasks that have work to do are counted: their number jumps from one moment to the next. */
@@ -16,7 +16,7 @@ const SAVE_EVERY_MINUTES = 5
 const MEMORY_SHORT = 0.95
 
 export interface MonitorDeps {
-  machine: Machine
+  computer: Computer
   /** What each session used since it was last asked ({@link processLooks}). */
   uses: () => Promise<Map<string, Use>>
   /** How many agents are at work now. */
@@ -62,7 +62,7 @@ export class Monitor {
 
   /** One count, and the look or the minute it completes. */
   async count(): Promise<void> {
-    const cpu = await this.deps.machine.cpu()
+    const cpu = await this.deps.computer.cpu()
     if (this.before === undefined) {
       // The first of all: what the next look is told apart from.
       this.before = cpu
@@ -74,7 +74,7 @@ export class Monitor {
   }
 
   private async look(cpu: CpuLook, before: CpuLook): Promise<void> {
-    const [memory, uses] = await Promise.all([this.deps.machine.memory(), this.deps.uses()])
+    const [memory, uses] = await Promise.all([this.deps.computer.memory(), this.deps.uses()])
     const passed = Math.max(1, cpu.total - before.total)
     const busy = Math.min(1, Math.max(0, (cpu.busy - before.busy) / passed))
     const sessions = new Map([...uses].map(([id, use]) => [id, { cpu: Math.min(1, use.cpu / passed), memory: use.memory }]))

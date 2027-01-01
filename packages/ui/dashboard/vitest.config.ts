@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 // Unit tests for the dashboard's hooks and components. Deliberately NOT vite.config.ts:
-// that one carries the dev-daemon and Tailwind plugins, which serve the app and only get in the
+// that one carries the plugins of OpenAgent and Tailwind, which serve the app and only get in the
 // way here. All the unit tests need is the JSX transform.
 export default defineConfig({
   // Pinned for the same reason as vite.config.ts: the dashboard is a directory in a package whose

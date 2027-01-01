@@ -27,8 +27,8 @@
       "default": "./dist/index.js"
     },
     "./record": {
-      "types": "./dist/run-record.d.ts",
-      "default": "./dist/run-record.js"
+      "types": "./dist/session-record.d.ts",
+      "default": "./dist/session-record.js"
     },
     "./module": {
       "types": "./dist/engine/module.d.ts",
@@ -42,9 +42,9 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
-    "./testing/run": {
-      "types": "./dist/testing-run.d.ts",
-      "default": "./dist/testing-run.js"
+    "./testing/session": {
+      "types": "./dist/testing-session.d.ts",
+      "default": "./dist/testing-session.js"
     },
     "./folder": {
       "types": "./dist/folder/index.d.ts",

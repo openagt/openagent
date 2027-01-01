@@ -28,7 +28,7 @@ test("the summary says its repository's address, origin's; a project with no rem
   assert.equal('remote' in (await summarizeProject(RECORD, { remote: async () => Promise.reject(new Error('no git')) })), false)
 })
 
-test('a summary reads none of the project\'s runs: a project is found by its id without them', async () => {
+test('a summary reads none of the project\'s sessions: a project is found by its id without them', async () => {
   assert.equal('lastActivityAt' in (await summarizeProject(RECORD, { name: async () => 'shop' })), false)
 })
 

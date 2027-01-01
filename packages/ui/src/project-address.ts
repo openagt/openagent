@@ -4,7 +4,7 @@
 // A project's address is its folder's name: the id with its `-<hash>` off. The id itself is the
 // address only where the name cannot be one: a project before it in the registry has the same
 // folder name, or the name is a page's word. Only the address is a name: the id stays what
-// preferences, records and other machines know the project by, and it still opens the project.
+// preferences, records and other computers know the project by, and it still opens the project.
 //
 // Pure and browser-safe: the dashboard imports it, and so does the server.
 
@@ -18,7 +18,7 @@ export const SETTINGS_SEGMENT = 'settings'
 
 /**
  * The id the sessions with no project go by where a project's id would be, and their address:
- * `/session` is the "New agent session" page with no project, `/session/<agentId>` one of those
+ * `/session` is the "New agent session" page with no project, `/session/<sessionId>` one of those
  * sessions. A project's id always ends in `-<hash>`, so no project has it, and no project's
  * address or module's page takes the word.
  */

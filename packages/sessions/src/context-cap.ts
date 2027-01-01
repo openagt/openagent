@@ -1,4 +1,4 @@
-import type { ContextPick } from './run-options.js'
+import type { ContextPick } from './session-options.js'
 
 // How much conversation a session holds, by the pick made for it (`ContextPick`): the caps a person
 // picks among, in words, and what a pick puts on a session. Node-free: the pages show them.
@@ -28,15 +28,15 @@ export function holdsFullWindow(pick: ContextPick, window: number | undefined): 
   return pick === 'full' || (window !== undefined && pick >= window)
 }
 
-/** The pick a run starts with and its record keeps: the one picked, else {@link DEFAULT_CONTEXT_CAP}. */
+/** The pick a session starts with and its record keeps: the one picked, else {@link DEFAULT_CONTEXT_CAP}. */
 export function startingContext(pick: ContextPick | undefined): ContextPick {
   return pick ?? DEFAULT_CONTEXT_CAP
 }
 
 /**
- * The cap in tokens a run's recorded pick puts on its session: none for the model's full window.
- * A run records the pick it started with ({@link startingContext}), so a record with none is of a
- * run from before sessions were capped, which ran on the full window, and goes on with it.
+ * The cap in tokens a session's recorded pick puts on its session: none for the model's full window.
+ * A session records the pick it started with ({@link startingContext}), so a record with none is of a
+ * session from before sessions were capped, which ran on the full window, and goes on with it.
  */
 export function contextCapOf(pick: ContextPick | undefined): number | undefined {
   return typeof pick === 'number' ? pick : undefined

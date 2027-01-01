@@ -4,8 +4,8 @@ import { runCli } from '@openagt/ui/cli'
 import { DEMO_UPDATES_ENV, demoUpdates } from './fake-updates.js'
 
 // The demo's `openagent` (`demo.ts`): the dashboard's command (`@openagt/ui`) as a distribution runs it, with the demo's
-// distribution, whose runs are scripted (`distribution.ts`), and its updates scripted too
-// (`fake-updates.ts`): a git checkout's, or an install from npm's. Exited outright once the command
+// distribution, whose sessions are scripted (`distribution.ts`), and its updates scripted too
+// (`fake-updates.ts`): a git copy's, or an install from npm's. Exited outright once the command
 // is done, as OpenAgent's own is (`bin.ts`).
 const install = process.env[DEMO_UPDATES_ENV]
 runCli(process.argv.slice(2), {

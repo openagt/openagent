@@ -1,0 +1,29 @@
+// An agent's "Open session" link — offered only when it actually opens the agent. A headless session
+// of a coding agent may have no per-session URL, only its product's generic entry, which opens the
+// product page, not the session, so it isn't worth an action (the session id is still visible in
+// the event log). A link is returned only when the URL genuinely encodes the id —
+// a per-session deep link the user configured via `--session-link "…/{codingAgentSessionId}"`.
+
+/** The minimal shape of `sessionInfo(events)` this needs, kept structural so it never
+ *  couples to OpenAgent's exact type. */
+export interface SessionLike {
+  codingAgentSessionLink?: string | undefined
+  codingAgentSessionId?: string | undefined
+}
+
+export interface CodingAgentSessionLinkView {
+  /** A real per-session deep link to open. */
+  href: string
+  /** The link text. */
+  label: string
+}
+
+/** An agent's per-session deep link, or null when there is none worth showing. */
+export function describeCodingAgentSessionLink(session?: SessionLike | null): CodingAgentSessionLinkView | null {
+  const href = session?.codingAgentSessionLink
+  const id = session?.codingAgentSessionId
+  // Only a URL that actually encodes the id opens *this* session; anything else (a product's
+  // generic entry, or a literal link) is a dead end, so show nothing.
+  if (!href || !id || !href.includes(id)) return null
+  return { href, label: `Open session (${id}) ↗` }
+}

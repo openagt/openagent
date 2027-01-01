@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { excludeFromGit, unexcludeFromGit } from './exclude.js'
 import { nodeGitRunner } from './run.js'
 
-// The exclude file of a real repository: a rule written once, and taken back out without
+// The exclude file of a real repository: a rule written once, and removed without
 // touching any other line.
 
 const git = nodeGitRunner()
@@ -20,7 +20,7 @@ async function repository(): Promise<string> {
 
 const excludeOf = (repo: string): Promise<string> => readFile(join(repo, '.git', 'info', 'exclude'), 'utf8')
 
-test('a rule taken back out leaves every other line as it was, a person\'s own included', async () => {
+test('a rule removed leaves every other line as it was, a person\'s own included', async () => {
   const repo = await repository()
   try {
     await writeFile(join(repo, '.git', 'info', 'exclude'), '# mine\n/notes.txt\n')

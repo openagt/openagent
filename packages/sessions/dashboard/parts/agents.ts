@@ -10,18 +10,18 @@ import { sessionsServer } from './server.js'
 
 export type { AgentOffered }
 
-/** The coding agents of the distribution, in its order; `undefined` until the daemon has answered. */
+/** The coding agents of the distribution, in its order; `undefined` until OpenAgent has answered. */
 export function useAgents(): AgentOffered[] | undefined {
   return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [], { remember: 'agents-said', stored: true })
 }
 
-/** The agent a run's record names, by its id; none for one the distribution does not have. */
+/** The agent a session's record names, by its id; none for one the distribution does not have. */
 export function agentOf(agents: readonly AgentOffered[] | undefined, id: string | undefined): AgentOffered | undefined {
   return id === undefined ? undefined : agents?.find(agent => agent.id === id)
 }
 
-/** How the calls of a run on the agent its record names read in the chat; none until the daemon has answered, or for an agent that words none. */
-export function useRunCalls(id: string | undefined): AgentCalls | undefined {
+/** How the calls of a session on the agent its record names read in the chat; none until OpenAgent has answered, or for an agent that words none. */
+export function useSessionCalls(id: string | undefined): AgentCalls | undefined {
   return agentOf(useAgents(), id)?.calls
 }
 
@@ -33,7 +33,7 @@ function listed(agent: AgentOffered | undefined, id: string) {
 
 /**
  * A model's name as its agent shows it ("Opus 5.5" for `opus`). A model the agent does not list,
- * or an agent not answered yet, is named by the id itself: that is what the run was given or ran.
+ * or an agent not answered yet, is named by the id itself: that is what the session was given or ran.
  */
 export function modelName(agent: AgentOffered | undefined, id: string): string {
   return listed(agent, id)?.name ?? id
@@ -75,7 +75,7 @@ export interface CodingAgent {
 
 /**
  * Every coding agent with the models it lists (#1902), for a module that lets a person pick one
- * or names the one a run was on, so what it says is what the agent says.
+ * or names the one a session was on, so what it says is what the agent says.
  */
 export function useCodingAgents(): CodingAgent[] {
   return (useAgents() ?? []).map(agent => ({
@@ -87,7 +87,7 @@ export function useCodingAgents(): CodingAgent[] {
   }))
 }
 
-/** Whether each run started on this computer is named as it starts (a setting of the sessions package's): a list holds a new run's place for its name. */
-export function useNamesRuns(): boolean {
-  return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'names-runs', stored: true })
+/** Whether each session started on this computer is named as it starts (a setting of the sessions package's): a list holds a new session's place for its name. */
+export function useNamesSessions(): boolean {
+  return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'name-sessions', stored: true })
 }

@@ -137,8 +137,8 @@ test('against real git: a folder made a repository starts on main, though git is
   }
 })
 
-/** `body` on a git that reads no name or email of this machine's: no global or system config, none of git's identity variables. */
-async function withoutMachineIdentity(body: () => Promise<void>): Promise<void> {
+/** `body` on a git that reads no name or email of this computer's: no global or system config, none of git's identity variables. */
+async function withoutComputerIdentity(body: () => Promise<void>): Promise<void> {
   const saved = { ...process.env }
   try {
     process.env.GIT_CONFIG_GLOBAL = '/dev/null'
@@ -153,7 +153,7 @@ async function withoutMachineIdentity(body: () => Promise<void>): Promise<void> 
 }
 
 test('against real git: a repository with no commit, on a git never given a name or email, gets its first commit as OpenAgent', async () => {
-  await withoutMachineIdentity(async () => {
+  await withoutComputerIdentity(async () => {
     // Nor a guess from the user and host names, which git makes on a host whose name has a domain.
     Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' })
     await withRealRepo(async (repo, git) => {
@@ -169,7 +169,7 @@ test('against real git: a repository with no commit, on a git never given a name
 })
 
 test('against real git: a git with a name, and an email from the EMAIL variable, makes the first commit with them', async () => {
-  await withoutMachineIdentity(async () => {
+  await withoutComputerIdentity(async () => {
     process.env.EMAIL = 'mail@example.com'
     await withRealRepo(async (repo, git) => {
       git('config', '--unset', 'user.email')

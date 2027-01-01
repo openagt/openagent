@@ -5,7 +5,7 @@ import type { PageFeedEvent } from '../../../src/log/stream.js'
 /**
  * A live feed of one session's events: `listen` per event, and `onClose` telling a clean end (the
  * server is done: a session that is not here) apart from a dropped one (retry with backoff). That
- * distinction is the whole reason the feed can say "the daemon is not answering" instead of looking
+ * distinction is the whole reason the feed can say "OpenAgent is not answering" instead of looking
  * like a quiet agent.
  */
 export interface EventChannel {
@@ -27,8 +27,8 @@ export interface EventChannel {
  * `from`: the place in the session's log of the first line the page holds; the feed replays the lines
  * from there on. Without it, the log's end: its last turn or so.
  */
-export async function openEvents(projectId: string, agentId: string, from?: number): Promise<EventChannel> {
-  const address = eventsAddress({ ...(projectId !== SESSIONS_ID ? { projectId } : {}), agentId, ...(from !== undefined ? { from } : {}) })
+export async function openEvents(projectId: string, sessionId: string, from?: number): Promise<EventChannel> {
+  const address = eventsAddress({ ...(projectId !== SESSIONS_ID ? { projectId } : {}), sessionId, ...(from !== undefined ? { from } : {}) })
   const controller = new AbortController()
   // Heard nothing for too long: given up as dropped, never as the caller's own close. Before the
   // answer, its request is let go; after, the stream too, closed as one that died.
@@ -55,7 +55,7 @@ export async function openEvents(projectId: string, agentId: string, from?: numb
 
   let onEvent: ((event: PageFeedEvent) => void) | undefined
   // What comes before anyone listens: the stream is read from the moment it opens, and a server
-  // that has the run's first lines already sends them at once. Dropped, the prompt went missing.
+  // that has the session's first lines already sends them at once. Dropped, the prompt went missing.
   const held: PageFeedEvent[] = []
   let onClosed: ((err?: Error) => void) | undefined
   let closed = false

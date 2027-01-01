@@ -1,7 +1,7 @@
 // The rules of the queue's page and card (`../../dashboard/queue/`), kept apart from React so they
 // are unit-tested like the rest of the package: how a queue entry reads on screen, what the "Add to
 // queue" action runs for the links a dashboard page hands it, and how the card starts agents on entries.
-import type { SchedulePace } from '@openagt/scheduled-agents'
+import type { SchedulePace } from '@openagt/automations'
 
 /**
  * The command that works the queue by itself, as a person types it without its slash: the
@@ -171,9 +171,9 @@ export async function addToQueue(queue: { entries: () => Promise<string[]>; run:
 
 /**
  * The prompt an agent is started with for one open entry, from the card's play button and its
- * fan-out: work that one entry through the `queue` skill, take it off the queue once the work is
+ * fan-out: work that one entry through the `queue` skill, remove it from the queue once the work is
  * published, and start no other. The raw entry line, not its label: the agent must name exactly
- * this entry to take it off, and the line's link is how it opens what the entry names.
+ * this entry to remove it, and the line's link is how it opens what the entry names.
  */
 export function workOnEntryPrompt(entry: string): string {
   return `Use the \`queue\` skill: work on this one open queue entry only, and when the work is done and published run \`queue done "<the entry>"\`. Do not start any other entry. The entry:\n\n${entry}`
@@ -197,11 +197,11 @@ export function fanOutLabel(count: number): string {
   return count === 1 ? 'Start an agent working on the top entry' : `Start ${count} agents working on the top ${count} entries`
 }
 
-/** What starting one run answered: OpenAgent's `StartRunResult`, by structure. */
-export type StartOutcome = { ok: true; agentId: string } | { ok: false; error: string }
+/** What starting one session answered: OpenAgent's `StartSessionResult`, by structure. */
+export type StartOutcome = { ok: true; sessionId: string } | { ok: false; error: string }
 
 /**
- * Start one run per entry, in order, each pinned to its own entry: several agents told "the first
+ * Start one session per entry, in order, each pinned to its own entry: several agents told "the first
  * open entry" would all implement the same one. One after another, since each start answers an id
  * of its own; the batch ends at the first refusal, whose reason is the outcome's, and whatever
  * refused this start is not going to take the next one a moment later.
@@ -211,7 +211,7 @@ export async function fanOut(start: (prompt: string) => Promise<StartOutcome>, e
   for (const entry of entries) {
     const result = await start(workOnEntryPrompt(entry))
     if (!result.ok) return { started, error: result.error }
-    started.push(result.agentId)
+    started.push(result.sessionId)
   }
   return { started }
 }

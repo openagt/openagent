@@ -1,6 +1,6 @@
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
-// The files git lists for the Files pane's tree: a checkout's, as they are on disk, or a commit's.
+// The files git lists for the Files pane's tree: a copy's, as they are on disk, or a commit's.
 
 /** One NUL-separated list of paths from git, each exactly as git names it; none when git refuses. */
 async function paths(git: GitRunner, cwd: string, args: string[]): Promise<string[]> {
@@ -9,7 +9,7 @@ async function paths(git: GitRunner, cwd: string, args: string[]): Promise<strin
 }
 
 /**
- * Every file git sees in the checkout at `cwd` that is there on disk, tracked and untracked,
+ * Every file git sees in the copy at `cwd` that is there on disk, tracked and untracked,
  * honoring .gitignore: repo-relative, each once, sorted. A repository of its own in it is one path,
  * which git ends with a slash. `[]` when `cwd` is not a repository.
  */

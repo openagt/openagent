@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { PROJECTS } from '@openagt/plugins'
-import { isRunId } from '../record.js'
+import { isSessionId } from '../record.js'
 import { sessionsOf } from '../engine/sessions-of.js'
 import type { AppContext, AppRoute } from '@openagt/ui/plugin'
-import { NO_PROJECT } from './module-agents.js'
+import { NO_PROJECT } from './module-sessions.js'
 import { SCREEN_ROUTE, type ScreenCall } from './screen-address.js'
 
 /**
@@ -12,8 +12,8 @@ import { SCREEN_ROUTE, type ScreenCall } from './screen-address.js'
  * in the session's diary names where the screen answers, on this computer's loopback. That address is
  * reached by nothing but this OpenAgent, which passes on two calls and no other:
  *
- * - `GET  /_screen/stream?project=<id>&run=<id>`: what the screen shows, as the screen's own bytes.
- * - `POST /_screen/input?project=<id>&run=<id>`: what the person did on it, as JSON.
+ * - `GET  /_screen/stream?project=<id>&session=<id>`: what the screen shows, as the screen's own bytes.
+ * - `POST /_screen/input?project=<id>&session=<id>`: what the person did on it, as JSON.
  *
  * What a screen answers is written by whatever the agent ran. So it is never a page here: the bytes are answered as bytes no
  * browser renders or runs, and the answer to an input is its status alone. What draws the screen
@@ -32,19 +32,19 @@ export function screenRoute(now: () => number = Date.now): AppRoute {
       const call = screenCallOf(pathname)
       if (!call) return end(res, 404, 'not found')
       const projectId = searchParams.get('project')
-      const agentId = searchParams.get('run')
-      if (!projectId || !agentId) return end(res, 400, 'missing project or run')
-      if (!isRunId(agentId)) return end(res, 400, 'not a run')
-      return passToScreen(req, res, call, await known(`${projectId}\n${agentId}`, () => screenOf(app, projectId, agentId)).catch(() => undefined))
+      const sessionId = searchParams.get('session')
+      if (!projectId || !sessionId) return end(res, 400, 'missing project or session')
+      if (!isSessionId(sessionId)) return end(res, 400, 'not a session')
+      return passToScreen(req, res, call, await known(`${projectId}\n${sessionId}`, () => screenOf(app, projectId, sessionId)).catch(() => undefined))
     },
   }
 }
 
 /** Where the live screen of a session on this computer answers; nothing when it has none, or its project is not on the list. */
-async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'settings'>, projectId: string, agentId: string): Promise<string | undefined> {
-  if (projectId === NO_PROJECT) return sessionsOf(plugins).screen({ id: agentId })
+async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'settings'>, projectId: string, sessionId: string): Promise<string | undefined> {
+  if (projectId === NO_PROJECT) return sessionsOf(plugins).screen({ id: sessionId })
   const project = (await settings.get(PROJECTS)).find(record => record.id === projectId)
-  return project && sessionsOf(plugins).screen({ id: agentId, project: { id: project.id, dir: project.path } })
+  return project && sessionsOf(plugins).screen({ id: sessionId, project: { id: project.id, dir: project.path } })
 }
 
 /** The most an input may be: a text the person pasted, which their browser cuts at 32,768 characters, however many bytes each takes. */
@@ -89,16 +89,16 @@ const KEPT_MS = 2_000
  * at the same moment: it changes only when a browser opens or closes. Only a screen that is there is
  * kept: an ask that found none is asked again, and keeps nothing.
  */
-function keptScreens(now: () => number): (run: string, find: () => Promise<string | undefined>) => Promise<string | undefined> {
+function keptScreens(now: () => number): (session: string, find: () => Promise<string | undefined>) => Promise<string | undefined> {
   const answers = new Map<string, { screen: Promise<string | undefined>; until: number }>()
-  return (run, find) => {
-    const answer = answers.get(run)
+  return (session, find) => {
+    const answer = answers.get(session)
     if (answer && answer.until > now()) return answer.screen
     for (const [old, { until }] of answers) if (until <= now()) answers.delete(old)
     const screen = find()
-    answers.set(run, { screen, until: now() + KEPT_MS })
+    answers.set(session, { screen, until: now() + KEPT_MS })
     const drop = (): void => {
-      if (answers.get(run)?.screen === screen) answers.delete(run)
+      if (answers.get(session)?.screen === screen) answers.delete(session)
     }
     void screen.then(found => (found === undefined ? drop() : undefined), drop)
     return screen

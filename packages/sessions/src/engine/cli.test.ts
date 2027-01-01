@@ -39,7 +39,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     const byHand = await run(repo, 'run', 'Read the docs', '--driver', 'codex')
     assert.equal(byHand.code, 1)
     assert.match(byHand.err, /no distribution was handed down to this process/)
-    // A driver the distribution has no coding agent for, and a driver named for a run that already has one.
+    // A driver the distribution has no coding agent for, and a driver named for a session that already has one.
     const handBack = await handDownAgents(elsewhere)
     try {
       const unknown = await run(repo, 'run', 'Read the docs', '--driver', 'pi')
@@ -58,13 +58,13 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.equal(relabelled.code, 2)
     assert.match(relabelled.err, /--resume takes no --id/)
     // An image is named by its name in the image store, one this computer keeps: never a path.
-    // Nobody asked for a run a row started: said with the row, and of a new run nobody's words called for.
-    for (const argv of [['--scheduled'], ['--row', 'reply', '--called-by', 'rom', '--scheduled'], ['--resume', '2026-09-17T20-00-00-000Z', '--row', 'reply', '--scheduled']]) {
+    // Nobody asked for a session an automation started: said with the automation, and of a new session nobody's words called for.
+    for (const argv of [['--scheduled'], ['--automation', 'reply', '--called-by', 'rom', '--scheduled'], ['--resume', '2026-09-17T20-00-00-000Z', '--automation', 'reply', '--scheduled']]) {
       const unasked = await run(repo, 'run', 'go on', ...argv)
       assert.equal(unasked.code, 2, argv.join(' '))
-      assert.match(unasked.err, /--scheduled says, with --row and no --called-by, that nobody asked for a new run/)
+      assert.match(unasked.err, /--scheduled says, with --automation and no --called-by, that nobody asked for a new session/)
     }
-    const byAgent = await run(repo, 'run', 'go on', '--row', 'reply', '--by-agent')
+    const byAgent = await run(repo, 'run', 'go on', '--automation', 'reply', '--by-agent')
     assert.equal(byAgent.code, 2)
     assert.match(byAgent.err, /--by-agent says, with --called-by/)
     const pathed = await run(repo, 'run', 'What does it say?', '--image', '/etc/passwd')
@@ -84,25 +84,25 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.equal(fileUnkept.code, 2)
     assert.match(fileUnkept.err, /the file .* is not kept on this computer/)
     const commanded = await run(repo, 'run', 'Read the docs', '--command', 'x')
-    assert.equal(commanded.code, 2, 'a run names no command: a scheduler reads the command off the prompt')
+    assert.equal(commanded.code, 2, 'a session names no command: a scheduler reads the command off the prompt')
     const retargeted = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--pr-base', 'login-page')
     assert.equal(retargeted.code, 2)
     assert.match(retargeted.err, /--resume takes no --pr-base/)
-    // The session's account at the git host is for a new run: a resumed one goes on as its record says.
+    // The session's account at the git host is for a new session: a resumed one goes on as its record says.
     process.env['OPENAGENT_GIT_ACCOUNT'] = 'octo-agent'
     try {
       const reaccounted = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
       assert.equal(reaccounted.code, 2)
-      assert.match(reaccounted.err, /OPENAGENT_GIT_ACCOUNT is for a new run/)
+      assert.match(reaccounted.err, /OPENAGENT_GIT_ACCOUNT is for a new session/)
     } finally {
       delete process.env['OPENAGENT_GIT_ACCOUNT']
     }
-    // So is the profile: a resumed run goes on with the one its record names; and a word that is no profile id is refused.
+    // So is the profile: a resumed session goes on with the one its record names; and a word that is no profile id is refused.
     process.env['OPENAGENT_PROFILE'] = 'reviewer'
     try {
       const reassigned = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
       assert.equal(reassigned.code, 2)
-      assert.match(reassigned.err, /OPENAGENT_PROFILE is for a new run/)
+      assert.match(reassigned.err, /OPENAGENT_PROFILE is for a new session/)
       process.env['OPENAGENT_PROFILE'] = 'Not An Id'
       const misnamed = await run(repo, 'run', 'Read the docs')
       assert.equal(misnamed.code, 2)
@@ -110,12 +110,12 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     } finally {
       delete process.env['OPENAGENT_PROFILE']
     }
-    // And the session's picks: a resumed run goes on with the ones its record keeps; a word that is no plugin's name is refused.
+    // And the session's picks: a resumed session goes on with the ones its record keeps; a word that is no plugin's name is refused.
     process.env['OPENAGENT_PLUGINS_WITHOUT'] = 'tickets'
     try {
       const repicked = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
       assert.equal(repicked.code, 2)
-      assert.match(repicked.err, /OPENAGENT_PLUGINS_WITHOUT, OPENAGENT_PROJECT_SKILLS and OPENAGENT_INSTALLED_SKILLS are for a new run/)
+      assert.match(repicked.err, /OPENAGENT_PLUGINS_WITHOUT, OPENAGENT_PROJECT_SKILLS and OPENAGENT_INSTALLED_SKILLS are for a new session/)
       process.env['OPENAGENT_PLUGINS_WITHOUT'] = 'Not A Plugin'
       const misnamed = await run(repo, 'run', 'Read the docs')
       assert.equal(misnamed.code, 2)
@@ -125,7 +125,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
       process.env['OPENAGENT_INSTALLED_SKILLS'] = 'style:on'
       const installed = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
       assert.equal(installed.code, 2)
-      assert.match(installed.err, /are for a new run/)
+      assert.match(installed.err, /are for a new session/)
       process.env['OPENAGENT_INSTALLED_SKILLS'] = 'style'
       const unsaid = await run(repo, 'run', 'Read the docs')
       assert.equal(unsaid.code, 2)
@@ -139,7 +139,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     const unknownLevel = await run(repo, 'run', 'Read the docs', '--publish', 'push')
     assert.equal(unknownLevel.code, 2)
     assert.match(unknownLevel.err, /unknown publish level "push"; the levels are commit, branch, pr, merge/)
-    // A resume may give the run a level from there on, or take it away with `nothing`; a new run has none to take away.
+    // A resume may give the session a level from there on, or take it away with `nothing`; a new session has none to take away.
     const relevelled = await run(repo, 'run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--publish', 'push')
     assert.equal(relevelled.code, 2)
     assert.match(relevelled.err, /unknown publish level "push"; the levels are commit, branch, pr, merge, or nothing/)
@@ -163,28 +163,28 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.match(emptyHanded.err, /--attach needs a text/)
     const rowless = await run(repo, 'run', 'Read the docs', '--called-by', 'brillout')
     assert.equal(rowless.code, 2)
-    assert.match(rowless.err, /--called-by names, with --row, the username on the git host whose words called for the run/)
-    const nobody = await run(repo, 'run', 'Read the docs', '--row', 'reply', '--called-by', 'two words')
+    assert.match(rowless.err, /--called-by names, with --automation, the username on the git host whose words called for the session/)
+    const nobody = await run(repo, 'run', 'Read the docs', '--automation', 'reply', '--called-by', 'two words')
     assert.equal(nobody.code, 2)
     assert.match(nobody.err, /--called-by names/)
-    for (const line of [['run', 'Read the docs', '--row', 'reply', '--plugin', 'replies'], ['run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--plugin', 'replies']]) {
+    for (const line of [['run', 'Read the docs', '--automation', 'reply', '--plugin', 'replies'], ['run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--plugin', 'replies']]) {
       const pluginNoRow = await run(repo, ...line)
       assert.equal(pluginNoRow.code, 2)
-      assert.match(pluginNoRow.err, /--plugin names, on a resume with --row, the plugin whose skill gives the row/)
+      assert.match(pluginNoRow.err, /--plugin names, on a resume with --automation, the plugin whose skill gives the automation/)
     }
-    const unnamed = await run(repo, 'run', 'Read the docs', '--row', ' ')
+    const unnamed = await run(repo, 'run', 'Read the docs', '--automation', ' ')
     assert.equal(unnamed.code, 2)
-    assert.match(unnamed.err, /--row names the scheduler's row that starts or resumes a run/)
+    assert.match(unnamed.err, /--automation names the automation that starts or resumes a session/)
     const restarted = await run(repo, 'run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--started', '2026-10-09T10:00:00.000Z')
     assert.equal(restarted.code, 2)
     assert.match(restarted.err, /--resume takes no --started/)
     const noTime = await run(repo, 'run', 'Read the docs', '--id', 'r1', '--started', 'this morning')
     assert.equal(noTime.code, 2)
-    assert.match(noTime.err, /--started is the time a run spawned with --id was asked for/)
+    assert.match(noTime.err, /--started is the time a session spawned with --id was asked for/)
     const noId = await run(repo, 'run', 'Read the docs', '--started', '2026-10-09T10:00:00.000Z')
     assert.equal(noId.code, 2)
-    assert.match(noId.err, /--started is the time a run spawned with --id was asked for/)
-    // A run that continues keeps the branch its record names.
+    assert.match(noId.err, /--started is the time a session spawned with --id was asked for/)
+    // A session that continues keeps the branch its record names.
     const rebased = await run(repo, 'run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--base', 'main')
     assert.equal(rebased.code, 2)
     assert.match(rebased.err, /--resume takes no --base/)
@@ -214,7 +214,7 @@ test('a text may open with a dash: only one of the command\'s own flags is a fla
   // A text that opens like a flag and goes on, and a lone dash: texts. One word behind a dash that is no flag of the command stays where the reader refuses it.
   assert.deepEqual(withTextsApart(['--force push it', '-x y', '-', '--model=fast'], options), ['--model=fast', '--', '--force push it', '-x y', '-'])
   assert.deepEqual(withTextsApart(['do it', '--help', '-h', '--detatch', '--constructor'], options), ['--help', '-h', '--detatch', '--constructor', '--', 'do it'])
-  // A flag that takes a text does not take another of the command's flags for it: a prompt that is a flag's name starts no run under another prompt.
+  // A flag that takes a text does not take another of the command's flags for it: a prompt that is a flag's name starts no session under another prompt.
   assert.deepEqual(withTextsApart(['fix it', '--model', '--detach'], options), ['--model', '--detach', '--', 'fix it'])
   assert.deepEqual(withTextsApart(['--detach', '--attach', '--model', 'opus'], options), ['--detach', '--attach', '--model=opus', '--'])
   // An answer and a text that both open with a dash stay what they are.
@@ -224,7 +224,7 @@ test('a text may open with a dash: only one of the command\'s own flags is a fla
   // A flag that takes a text and is given none stays as it is, for the reader to refuse.
   assert.deepEqual(withTextsApart(['x', '--model'], options), ['--model', '--', 'x'])
 
-  // Through the command line: such a prompt is read, and the run is refused for where it was asked, not for how it was typed.
+  // Through the command line: such a prompt is read, and the session is refused for where it was asked, not for how it was typed.
   const elsewhere = await mkdtemp(join(tmpdir(), 'not-a-repo-'))
   try {
     for (const argv of [['run', '--detach', '- fix the tests'], ['run', '--detach', '--resume', 'r1', '--answer', '- yes', '-- and more']]) {

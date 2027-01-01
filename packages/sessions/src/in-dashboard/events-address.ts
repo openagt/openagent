@@ -3,9 +3,9 @@
 /** Where the app streams a session's events (`ui.routes`). */
 export const EVENTS_ROUTE = '/_session-events'
 
-/** Where the page follows the session `agentId`: of a project, or with none a session with no project; `from`, the place in its log of the first line the page holds. */
-export function eventsAddress({ projectId, agentId, from }: { projectId?: string; agentId: string; from?: number }): string {
-  return `${EVENTS_ROUTE}?${new URLSearchParams({ ...(projectId !== undefined ? { projectId } : {}), agentId, ...(from !== undefined ? { from: String(from) } : {}) }).toString()}`
+/** Where the page follows the session `sessionId`: of a project, or with none a session with no project; `from`, the place in its log of the first line the page holds. */
+export function eventsAddress({ projectId, sessionId, from }: { projectId?: string; sessionId: string; from?: number }): string {
+  return `${EVENTS_ROUTE}?${new URLSearchParams({ ...(projectId !== undefined ? { projectId } : {}), sessionId, ...(from !== undefined ? { from: String(from) } : {}) }).toString()}`
 }
 
 /** How often a stream says it is still there while its session writes nothing. */

@@ -51,7 +51,7 @@ export async function excludeFromGit(
 }
 
 /**
- * Take one ignore rule back out of the repository's `info/exclude`: the undo of
+ * Remove one ignore rule from the repository's `info/exclude`: the undo of
  * {@link excludeFromGit}, for a tool that removes what the rule hid. Only a line that is exactly
  * the rule goes; every other line, a person's own included, stays as it was. A rule that is not
  * there, and a repository with no exclude file, change nothing. Answers whether a line went.
@@ -75,9 +75,9 @@ export async function unexcludeFromGit(
 }
 
 /**
- * Every checkout of the repository `repo` belongs to, by its root: the main one and each linked
- * worktree, an agent's included. They all read the one exclude file, so a tool asks this before
- * it takes a rule out: a rule goes only when no checkout holds what it hides.
+ * Every copy of the repository `repo` belongs to, by its root: the main one and each linked
+ * copy, an agent's included. They all read the one exclude file, so a tool asks this before
+ * it removes a rule: a rule goes only when no copy holds what it hides.
  */
 export async function repositoryCheckouts(repo: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   const list = await git(['worktree', 'list', '--porcelain'], repo)

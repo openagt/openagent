@@ -3,15 +3,15 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
 // Codex homes: the folder Codex keeps a login and its conversations in (`CODEX_HOME`). The
-// person's own; the one kept on this machine for runs with `skills` off, which links to the
+// person's own; the one kept on this computer for sessions with `skills` off, which links to the
 // person's login; and an added account's (`codex-accounts.ts`), which links to its own.
 
-/** Where this package keeps what it makes on this machine: `$XDG_STATE_HOME/agent-driver`, or under `~/.local/state`. */
+/** Where this package keeps what it makes on this computer: `$XDG_STATE_HOME/agent-driver`, or under `~/.local/state`. */
 export function driverStateDir(env: NodeJS.ProcessEnv = process.env): string {
   return join(env['XDG_STATE_HOME'] || join(env['HOME'] || homedir(), '.local', 'state'), 'agent-driver')
 }
 
-/** The Codex home kept on this machine for every project: `$XDG_STATE_HOME/agent-driver/codex-home`, or under `~/.local/state`. */
+/** The Codex home kept on this computer for every project: `$XDG_STATE_HOME/agent-driver/codex-home`, or under `~/.local/state`. */
 export function defaultCodexHome(env: NodeJS.ProcessEnv = process.env): string {
   return join(driverStateDir(env), 'codex-home')
 }
@@ -45,7 +45,7 @@ export function inCodexHome(home: string, env: NodeJS.ProcessEnv): NodeJS.Proces
 
 /**
  * Make `home` a Codex home that starts with only a link to the login in `personal`, so a session
- * started there is logged in as the person and loads none of their files. Created on first use;
+ * started there is signed in as the person and loads none of their files. Created on first use;
  * the conversations Codex saves there are kept. A link that is missing or points elsewhere is put
  * back. A plain file in its place is a login Codex saved over the link: when it is newer than the
  * person's own, it is copied onto theirs first, so a refreshed login is never lost.

@@ -1,5 +1,5 @@
 // The demo's designs (see README.md): what the demo project "shop" keeps in its data's `designs/`
-// folder, and the design a `design` run's agent puts board by board, each board a whole
+// folder, and the design a `design` session's agent puts board by board, each board a whole
 // HTML page of the shop, self-contained, as the designs skill asks an agent for.
 
 /** A board of a demo design: its file, title, place and size, and its page. */
@@ -168,7 +168,7 @@ export const SHOP_DESIGNS: DemoDesign[] = [
   },
 ]
 
-/** The design a `design` run's agent puts, board by board: the cart page's options. */
+/** The design a `design` session's agent puts, board by board: the cart page's options. */
 export const CART_DESIGN: Omit<DemoDesign, 'folder'> & { slug: string } = {
   slug: 'cart-page',
   facts: { title: 'Cart page options', asked: 'demo', made: '', status: 'open' },

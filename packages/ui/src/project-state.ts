@@ -4,7 +4,7 @@ import { cachedRead } from './dashboard/cache.js'
 import { distributionApp } from './distribution-app.js'
 
 /**
- * What a project's page and its row in the picker say of it beside its runs (#1500): what the
+ * What a project's page and its row in the picker say of it beside its sessions (#1500): what the
  * person has to fix there, and how it stands where nothing is wrong. Read as the projects are,
  * from what knows it: the modules on in the project say what needs setting up (the `setup` items
  * of `ui.attention`: a shared project whose data does not converge with its remote is one,
@@ -72,7 +72,7 @@ const STATE_TTL_MS = 30_000
 const FIRST_READ_MS = 2_000
 
 /**
- * The daemon's reader: each project's state through the dashboard's read cache (`cache.ts`), so the
+ * OpenAgent's reader: each project's state through the dashboard's read cache (`cache.ts`), so the
  * list of projects, which the page also asks every five seconds to know OpenAgent answers, answers
  * at once, and each state is read again at most every half a minute.
  */

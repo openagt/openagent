@@ -5,10 +5,10 @@ import { forgetRemembered, PROJECT_SETTINGS, type ProjectSummary } from '@openag
 
 const readAbout = vi.hoisted(() => vi.fn())
 const readIdentityRights = vi.hoisted(() => vi.fn())
-const readCheckouts = vi.hoisted(() => vi.fn())
+const readCopies = vi.hoisted(() => vi.fn())
 vi.mock('./calls.js', () => ({
   readAbout: (_host: unknown, projectIds: string[]) => readAbout(projectIds),
-  readCheckouts: (_host: unknown, projectIds: string[]) => readCheckouts(projectIds),
+  readCopies: (_host: unknown, projectIds: string[]) => readCopies(projectIds),
   readIdentityRights: () => readIdentityRights(),
 }))
 
@@ -35,7 +35,7 @@ const row = (name: string) => screen.getByRole('listitem', { name })
 beforeEach(() => {
   readAbout.mockResolvedValue({ about: { 'tp-2': { text: 'Sells tickets to events.', from: 'README.md' } } })
   readIdentityRights.mockResolvedValue({ mayChange: true })
-  readCheckouts.mockResolvedValue({ checkouts: { 'shop-1': { count: 67, bytes: 1.7 * 1024 ** 3 }, 'tp-2': { count: 1 }, 'notes-3': { count: 0, bytes: 0 } } })
+  readCopies.mockResolvedValue({ copies: { 'shop-1': { count: 67, bytes: 1.7 * 1024 ** 3 }, 'tp-2': { count: 1 }, 'notes-3': { count: 0, bytes: 0 } } })
 })
 afterEach(() => {
   cleanup()
@@ -109,7 +109,7 @@ test("on a project's page, that one alone, titled Project; with no project, no c
 test("a row says how many folders its sessions keep and the disk they take; none for a project with none (#2608)", async () => {
   shown([SHOP, PLATFORM, LOCAL])
   await waitFor(() => expect(within(row('The shop')).getByText('67 session folders take 1.7 GB')).toBeTruthy())
-  expect(readCheckouts).toHaveBeenCalledWith(['shop-1', 'tp-2', 'notes-3'])
+  expect(readCopies).toHaveBeenCalledWith(['shop-1', 'tp-2', 'notes-3'])
   // Not measured: the count alone.
   expect(within(row('ticket-platform')).getByText('1 session folder')).toBeTruthy()
   expect(within(row('notes')).queryByText(/session folder/)).toBeNull()

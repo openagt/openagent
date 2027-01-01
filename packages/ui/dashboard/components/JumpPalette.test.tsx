@@ -21,9 +21,9 @@ const asked = (prompt: string): Partial<UiJumpResult> => ({ also: [prompt], text
 const SHOP = { id: 'shop', path: '/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
 const BLOG = { id: 'blog', path: '/blog', addedAt: '2026-01-01T00:00:00.000Z', name: 'blog' }
 
-const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'run', run: 'r-ask', words: 'Needs answer', title: 'Pick a colour', mark: 'question' }
+const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'session', session: 'r-ask', words: 'Needs answer', title: 'Pick a colour', mark: 'question' }
 
-/** Every run there is, the last prompted first. */
+/** Every session there is, the last prompted first. */
 const SESSIONS = [
   session('shop', 'r-cart', 'Cart page', { also: ['feat/cart', '#12', 'Keep the basket between visits'], note: '#12' }),
   session('shop', 'r-ask', 'Pick a colour'),
@@ -49,8 +49,8 @@ function draw(props: Partial<Parameters<typeof JumpPalette>[0]> = {}) {
         pages={[{ segment: 'tickets', label: 'Tickets' }]}
         projects={[SHOP, BLOG]}
         scope={null}
-        here={{ projectId: null, agentId: null }}
-        hrefOf={to => `/${to.projectId ?? ''}${to.agentId ? `/${to.agentId}` : ''}${to.page ? to.page : ''}`}
+        here={{ projectId: null, sessionId: null }}
+        hrefOf={to => `/${to.projectId ?? ''}${to.sessionId ? `/${to.sessionId}` : ''}${to.page ? to.page : ''}`}
         go={go}
         {...props}
       />
@@ -122,7 +122,7 @@ describe('the jump', () => {
     const refused = ticketsFinder(() => Promise.reject(new Error('no')), { id: 'other' })
     render(
       <ModulesContext.Provider value={withSessions([tickets, refused])}>
-        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
     await openedJump()
@@ -144,7 +144,7 @@ describe('the jump', () => {
   })
 
   test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
-    const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
+    const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', session: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })
     await openedJump()
     await screen.findByRole('listbox')
@@ -182,14 +182,14 @@ describe('the jump', () => {
     expect(shown()).toEqual({ Projects: ['vike'], 'Recent sessions': ['Move the cart'], Pages: ['Overview'], Settings: ['Plugins'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0]!.id)
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'vike' })
+    expect(go).toHaveBeenCalledWith({ projectId: null, sessionId: null, scope: 'vike' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     await openedJump()
     const again = await screen.findByRole('combobox')
     fireEvent.change(again, { target: { value: '1' } })
     expect(shown()).toEqual({ 'Recent sessions': ['Second thing'] })
     fireEvent.keyDown(again, { key: 'Enter' })
-    expect(go).toHaveBeenLastCalledWith({ projectId: 'shop', agentId: 'r-two' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: 'shop', sessionId: 'r-two' })
   })
 
   test('the letters on a project’s mark go to it too, though its row shows its first letter (#2782)', async () => {
@@ -203,7 +203,7 @@ describe('the jump', () => {
     // Its row shows the key it has, not the letters typed.
     expect(screen.getByRole('option', { name: /telefunc-playground/ }).querySelector('kbd kbd')?.textContent).toBe('t')
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'tp' })
+    expect(go).toHaveBeenCalledWith({ projectId: null, sessionId: null, scope: 'tp' })
   })
 
   test('with a project picked, a session with no project is listed where it has a copy of it, and nowhere else', async () => {
@@ -216,11 +216,11 @@ describe('the jump', () => {
     expect(shown()['Recent sessions']).toEqual(['Copy of the shop'])
     expect(shown().Sessions).toBeUndefined()
     fireEvent.click(screen.getByRole('option', { name: /Copy of the shop/ }))
-    expect(go).toHaveBeenCalledWith({ projectId: 'session', agentId: 's-shop' })
+    expect(go).toHaveBeenCalledWith({ projectId: 'session', sessionId: 's-shop' })
   })
 
   test('where no module lists the sessions, it finds none, and still lists what waits on the person', async () => {
-    render(<JumpPalette waiting={[WAITING]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />)
+    render(<JumpPalette waiting={[WAITING]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />)
     await openedJump()
     const input = await screen.findByRole('combobox')
     expect(shown()).toEqual({ 'Waiting on human': ['Pick a colour'], Projects: ['shop'], Pages: ['Overview', 'Settings'] })
@@ -252,8 +252,8 @@ describe('the jump', () => {
     expect(document.querySelector('[data-whose]')?.textContent).toBe('All projects')
   })
 
-  test('a run waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
-    const merge: Waiting = { ...WAITING, module: 'github', run: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
+  test('a session waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
+    const merge: Waiting = { ...WAITING, module: 'github', session: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
     draw({ waiting: [WAITING, merge] })
     await openedJump()
     const list = await screen.findByRole('listbox')
@@ -263,16 +263,16 @@ describe('the jump', () => {
     expect(row('Pick a colour').querySelector('.text-warning')).not.toBeNull()
   })
 
-  test('the runs last opened come first among the recent ones, and the one on the page is not among them', async () => {
-    draw({ here: { projectId: 'blog', agentId: 'r-post' } })
+  test('the sessions last opened come first among the recent ones, and the one on the page is not among them', async () => {
+    draw({ here: { projectId: 'blog', sessionId: 'r-post' } })
     cleanup()
-    draw({ waiting: [], here: { projectId: 'shop', agentId: 'r-cart' } })
+    draw({ waiting: [], here: { projectId: 'shop', sessionId: 'r-cart' } })
     await openedJump()
     await screen.findByRole('listbox')
     expect(shown()['Recent sessions']).toEqual(['First post', 'Pick a colour'])
   })
 
-  test('typed into, a run is found by its title, its branch, its pull request’s number and title, the best match first', async () => {
+  test('typed into, a session is found by its title, its branch, its pull request’s number and title, the best match first', async () => {
     draw()
     await openedJump()
     const input = await screen.findByRole('combobox')
@@ -292,14 +292,14 @@ describe('the jump', () => {
     expect(screen.getByText('Nothing matches “nothing like it”')).toBeTruthy()
   })
 
-  test('each row leads with its mark, a run its state and a page its icon, and what was typed stands out in its name', async () => {
+  test('each row leads with its mark, a session its state and a page its icon, and what was typed stands out in its name', async () => {
     draw()
     await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'pa ca' } })
     const cart = screen.getByRole('option', { name: /Cart page/ })
     expect([...cart.querySelectorAll('strong')].map(found => found.textContent)).toEqual(['Ca', 'pa'])
-    // A run's hexagon, not an icon.
+    // A session's hexagon, not an icon.
     expect(cart.querySelector('svg')).toBeTruthy()
     expect(cart.querySelector('svg.lucide')).toBeNull()
     fireEvent.change(input, { target: { value: 'tick' } })
@@ -331,7 +331,7 @@ describe('the jump', () => {
     everySession = async () => [session('shop', 'r-seat', 'Seat map venue ticket')]
     render(
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
     await openedJump()
@@ -342,7 +342,7 @@ describe('the jump', () => {
     fireEvent.change(input, { target: { value: 'seat' } })
     await waitFor(() => expect(shown()).toEqual({ 'Recent sessions': ['Seat map venue ticket'], Tickets: ['Venues with a seat map: pick your seat'] }))
     fireEvent.click(screen.getByRole('option', { name: /pick your seat/ }))
-    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, page: 'tickets', pagePath: ['seat.md'], scope: 'shop' })
+    expect(go).toHaveBeenCalledWith({ projectId: null, sessionId: null, page: 'tickets', pagePath: ['seat.md'], scope: 'shop' })
   })
 
   test('Settings is among the pages, and its entries are found once something is typed: the person’s, and each project’s by its name too (#2845)', async () => {
@@ -354,17 +354,17 @@ describe('the jump', () => {
     fireEvent.change(input, { target: { value: 'acc' } })
     expect(shown()).toEqual({ Settings: ['Accounts'] })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'accounts' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, sessionId: null, settings: 'accounts' })
     await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'blog plug' } })
     expect(shown()).toEqual({ Settings: ['Plugins'] })
     expect(screen.getByRole('option', { name: /Plugins/ }).textContent).toContain('blog')
     fireEvent.click(screen.getByRole('option', { name: /Plugins/ }))
-    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'plugins', settingsItem: 'blog' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, sessionId: null, settings: 'plugins', settingsItem: 'blog' })
     await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'sett' } })
     fireEvent.click(screen.getByRole('option', { name: /^Settings/ }))
-    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: '' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, sessionId: null, settings: '' })
   })
 
   test('with a project picked, only its tabs of Settings are listed, beside the person’s entries (#2845)', async () => {
@@ -398,7 +398,7 @@ describe('the jump', () => {
     const shop = { ...SHOP, remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
     const palette = (projects: ProjectSummary[]) => (
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} pages={[]} projects={projects} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={projects} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
       </ModulesContext.Provider>
     )
     const view = render(palette([shop, BLOG]))
@@ -411,7 +411,7 @@ describe('the jump', () => {
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'vike' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'shop' })
+    expect(go).toHaveBeenCalledWith({ projectId: null, sessionId: null, scope: 'shop' })
     await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'notes' } })
     const notes = screen.getByRole('option', { name: /notes/ })
@@ -423,7 +423,7 @@ describe('the jump', () => {
     // The projects read again have it: the page goes to it.
     const notesProject = { id: 'notes', path: '/code/notes', addedAt: '2026-12-01T00:00:00.000Z', name: 'notes' }
     view.rerender(palette([shop, BLOG, notesProject]))
-    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, scope: 'notes' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, sessionId: null, scope: 'notes' })
   })
 
   test('a repository’s address pasted, or a page’s of it, finds its repo; one no row has is offered to be added by what was pasted (#2684)', async () => {
@@ -441,7 +441,7 @@ describe('the jump', () => {
     })
     render(
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
       </ModulesContext.Provider>,
     )
     await openedJump()
@@ -459,11 +459,11 @@ describe('the jump', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
-  test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
+  test('every other session is read as it opens, and what it adds comes under what is shown, never among it', async () => {
     let answer: (sessions: UiJumpResult[]) => void = () => {}
     // Five recent ones, and a sixth, read as the page came up.
-    const runs = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
-    everySession = async () => runs
+    const found = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
+    everySession = async () => found
     draw({ waiting: [] })
     await act(async () => {})
     everySession = () => new Promise(resolve => (answer = resolve))
@@ -471,14 +471,14 @@ describe('the jump', () => {
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'post' } })
     expect(shown()).toEqual({ Sessions: ['An old post'] })
-    await act(async () => answer([session('blog', 'r-new', 'Post about posts'), ...runs]))
+    await act(async () => answer([session('blog', 'r-new', 'Post about posts'), ...found]))
     // Read while "post" stood: under it, though it matches better.
     expect(shown()).toEqual({ Sessions: ['An old post', 'Post about posts'] })
     fireEvent.change(input, { target: { value: 'post ' } })
     expect(shown()).toEqual({ Sessions: ['Post about posts', 'An old post'] })
   })
 
-  test('a thousand runs are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
+  test('a thousand sessions are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
     everySession = async () => Array.from({ length: 1000 }, (_, at) => session('shop', `r${at}`, `Run number ${at}`))
     draw()
     await openedJump()
@@ -517,7 +517,7 @@ describe('the jump', () => {
     everySession = async () => [session('shop', 'r-stop', 'Update stop shown in chat')]
     render(
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
     await openedJump()
@@ -603,7 +603,7 @@ describe('the jump', () => {
     ]
     render(
       <ModulesContext.Provider value={mountedOf({ options: { 'jump.places': [ticketsFinder(list)] } })}>
-        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
     await act(async () => {})
@@ -626,7 +626,7 @@ describe('the jump', () => {
     const list = async () => [ticket('shop', 'old.md', 'Old one', at(1)), ticket('shop', 'new.md', 'New one', { ...at(2), state: { mark: 'working', word: 'working' } })]
     render(
       <ModulesContext.Provider value={withSessions([ticketsFinder(list, { recent: true })])}>
-        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, sessionId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
     await act(async () => {})
@@ -642,7 +642,7 @@ describe('the jump', () => {
   })
 
   test('a session at work is marked so though its work waits to be merged; one that ended is marked as it waits', async () => {
-    const merge = (run: string, title: string): Waiting => ({ ...WAITING, module: 'github', run, words: 'Needs merge', title, mark: 'pull-request' })
+    const merge = (session: string, title: string): Waiting => ({ ...WAITING, module: 'github', session, words: 'Needs merge', title, mark: 'pull-request' })
     everySession = async () => [session('shop', 'r-on', 'Goes on', { state: { mark: 'working', word: 'working' } }), session('shop', 'r-over', 'Is over')]
     draw({ waiting: [merge('r-on', 'Goes on'), merge('r-over', 'Is over')] })
     await openedJump()
@@ -674,7 +674,7 @@ describe('the jump', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(second.id)
     expect(second.getAttribute('href')).toBe('/shop/r-ask')
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: 'shop', agentId: 'r-ask' })
+    expect(go).toHaveBeenCalledWith({ projectId: 'shop', sessionId: 'r-ask' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
   })
 

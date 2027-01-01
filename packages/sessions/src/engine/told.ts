@@ -13,24 +13,24 @@ export class Told {
   private sentence: string | undefined
 
   /**
-   * What the conversation `sessionId` was told in the record's earlier messages: each message is
-   * that conversation's when the `session` line after it names it. None named: a fresh one.
+   * What the conversation `codingAgentSessionId` was told in the record's earlier messages: each message is
+   * that conversation's when the `coding-agent-session` line after it names it. None named: a fresh one.
    */
-  static from(diary: readonly AnyDiaryLine[], sessionId: string | undefined): Told {
+  static from(diary: readonly AnyDiaryLine[], codingAgentSessionId: string | undefined): Told {
     const told = new Told()
-    if (sessionId === undefined) return told
+    if (codingAgentSessionId === undefined) return told
     // The messages from one start to the next, taken in once the conversation they went to is named.
     let lines: AnyDiaryLine[] = []
     let named: string | undefined
     const close = (): void => {
-      if (named === sessionId) for (const line of lines) told.take(line)
+      if (named === codingAgentSessionId) for (const line of lines) told.take(line)
       lines = []
       named = undefined
     }
     for (const line of diary) {
       if (line.kind === 'start') close()
       if (line.kind === 'start' || line.kind === 'steered') lines.push(line)
-      if (line.kind === 'session' && named === undefined && typeof line['sessionId'] === 'string') named = line['sessionId']
+      if (line.kind === 'coding-agent-session' && named === undefined && typeof line['codingAgentSessionId'] === 'string') named = line['codingAgentSessionId']
     }
     close()
     return told

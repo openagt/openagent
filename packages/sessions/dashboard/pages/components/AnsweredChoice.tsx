@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
-import type { ChoiceRequest } from '../../../src/log/run-event.js'
+import type { ChoiceRequest } from '../../../src/log/session-event.js'
 import { cn } from '@openagt/ui/module'
 import { pickedIds } from '../../../src/browser.js'
 
@@ -8,7 +8,7 @@ import { pickedIds } from '../../../src/browser.js'
 // visible and expandable instead of vanishing under the cursor, but takes no more of the page
 // than a row. Used by the transcript's resolved `choice` rows. A person's pick is in a bubble's
 // colour on the right, as all a person did is (the rule at the top of `EventList.tsx`); one a
-// headless run made itself (`auto`) is an outlined card on the left.
+// headless session made itself (`auto`) is an outlined card on the left.
 export function AnsweredChoice({
   choice,
   pick,

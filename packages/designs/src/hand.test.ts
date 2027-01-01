@@ -41,7 +41,7 @@ test('a line of words is written with what is set among them, and nothing that r
   // An icon among the words stays, its shapes with it.
   const button: HandTarget = { path: [0, 1], tag: 'a', said: 'See the menu' }
   assert.equal(handEdit(HERO, button, { kind: 'words', html: 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>' }), HERO.replace('See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg>', 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>'))
-  // Whatever a page sends: what runs is taken out whole, a block is taken out with its words staying, a handler and a script's address go.
+  // Whatever a page sends: what runs is removed whole, a block is removed with its words staying, a handler and a script's address go.
   assert.equal(lineOf('Hi <script>alert(1)</script><em onclick="x()" class="a">there</em><div>and <b>more</b></div><img src=x onerror=alert(1)><a href="java\tscript:alert(1)" title="t">go</a>'), 'Hi <em class="a">there</em>and <b>more</b><a title="t">go</a>')
   assert.equal(lineOf('<svg onload="x()"><script>x()</script><foreignObject><iframe src="x"></iframe></foreignObject><circle r="2" onclick="x()"></circle><a href="javascript:x()"><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text'), '<svg><circle r="2"></circle><a><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text')
   assert.equal(lineOf('<style>*{x:y}</style><iframe src="x"></iframe><span contenteditable="true" style="color: red">x</span>'), '<span style="color: red">x</span>')

@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { configFile, writePrivate, type AgentAccount, type DriverRateWindow, type UsageWindow } from '@openagt/agent-driver'
 import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
-// The accounts an agent's runs may use, when a person has more than one: their own login, which the
+// The accounts an agent's sessions may use, when a person has more than one: their own login, which the
 // agent keeps where it always does, and the ones added beside it. What an added account's login is,
-// and how a turn runs on it, is the agent's own (`RunAgent.accounts`, and its driver): the list,
+// and how a turn runs on it, is the agent's own (`CodingAgent.accounts`, and its driver): the list,
 // its order, and the next free one taking over at a limit are the same for all. The person's
 // terminal never changes account.
 //
@@ -30,7 +30,7 @@ export function accountsPath(list: string, env: NodeJS.ProcessEnv = process.env)
 /**
  * The accounts, in order, the person's own always among them: first when the file does not say
  * otherwise. The person's own is the one with no login, and there is one: another with none is no
- * account a run can use, and is left out.
+ * account a session can use, and is left out.
  */
 export function readAccounts(path: string): AgentAccount[] {
   let accounts: AgentAccount[] = []
@@ -65,7 +65,7 @@ export function nameRefused(name: string, accounts: AgentAccount[]): string | un
   return undefined
 }
 
-/** An added account, last in the order, with who it is when that is known, and whose (`owner`, on a machine shared by a team). Refused when the name is taken or empty. */
+/** An added account, last in the order, with who it is when that is known, and whose (`owner`, on a computer shared by a team). Refused when the name is taken or empty. */
 export function addAccount(name: string, login: string, path: string, now: Date = new Date(), accountId?: string, owner?: string): AgentAccount[] {
   return changeAccounts(accounts => {
     const refused = nameRefused(name, accounts)
@@ -120,8 +120,8 @@ export function isLimited(account: AgentAccount, now: number): boolean {
 
 /**
  * The accounts that have a login: the person's own is on the list whether or not the agent has one,
- * and an added one whose login is gone (`addedThere`) too, and a run on one it does not have dies
- * at once, while the next account is free. With no account that has one the list stays: the run
+ * and an added one whose login is gone (`addedThere`) too, and a session on one it does not have dies
+ * at once, while the next account is free. With no account that has one the list stays: the session
  * says what is wrong.
  */
 export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedThere: (account: AgentAccount) => boolean = () => true): AgentAccount[] {
@@ -129,17 +129,17 @@ export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedTher
   return there.length > 0 ? there : accounts
 }
 
-/** The accounts a run may use, in the order given: the ones its agent profile ticks (`only`), all of them when it ticks none. None where none of those ticked is there: a run never takes an account that was left out (#3453). */
+/** The accounts a session may use, in the order given: the ones its agent profile ticks (`only`), all of them when it ticks none. None where none of those ticked is there: a session never takes an account that was left out (#3453). */
 export function usableAccounts(accounts: AgentAccount[], only: readonly string[] | undefined): AgentAccount[] {
   return only === undefined ? accounts : accounts.filter(a => only.includes(a.name))
 }
 
-/** Why a run on `agent` cannot go here: its agent profile, `profile` where its name is known, ticks only accounts this computer does not have. */
+/** Why a session on `agent` cannot go here: its agent profile, `profile` where its name is known, ticks only accounts this computer does not have. */
 export function noneTicked(agent: string, only: readonly string[], profile?: string): string {
   return `This computer has none of the ${agent} accounts ticked in ${profile !== undefined ? `the agent profile ${profile}` : "this session's agent profile"}: ${only.join(', ')}. Tick one it has in Settings › Agent profiles.`
 }
 
-/** The account a run uses: `prefer` when it is free, else the first free one in the order. None when every one is at a limit. */
+/** The account a session uses: `prefer` when it is free, else the first free one in the order. None when every one is at a limit. */
 export function pickAccount(accounts: AgentAccount[], now: number, prefer?: string): AgentAccount | undefined {
   const preferred = prefer !== undefined ? accounts.find(a => a.name === prefer && !isLimited(a, now)) : undefined
   return preferred ?? accounts.find(a => !isLimited(a, now))
@@ -212,8 +212,8 @@ export function freesIn(until: number, now: number): string {
 }
 
 /**
- * The accounts as a page shows them: everything but the logins. On a machine shared by a team,
- * only the caller's and the shared ones, in the order their runs try them ({@link accountsFor}),
+ * The accounts as a page shows them: everything but the logins. On a computer shared by a team,
+ * only the caller's and the shared ones, in the order their sessions try them ({@link accountsFor}),
  * each saying whose it is in words (`of`) and whether the caller may change it (`mine`).
  */
 export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
@@ -236,7 +236,7 @@ export function shareAccount(name: string, shared: boolean, caller: TeamCaller, 
 }
 
 /**
- * The accounts a run started for `caller` may use, in the order it tries them: theirs, then the
+ * The accounts a session started for `caller` may use, in the order it tries them: theirs, then the
  * ones teammates share ({@link inTurnFor}), each in turn by {@link firstToReset}. A teammate's
  * account is taken only when all of the caller's own are at a limit (or past their line, for
  * unattended work). All of them with no caller.
@@ -247,7 +247,7 @@ export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undef
 
 /**
  * The accounts, the one that resets first first (#3418): what is left of an account is lost as it
- * resets. One with no reset to come known goes after them: its week begins with its next run, or
+ * resets. One with no reset to come known goes after them: its week begins with its next session, or
  * nothing said it yet. A free plan goes after every paid one, whenever it resets: its agent offers
  * it few of its models. In the order given where two are alike.
  */

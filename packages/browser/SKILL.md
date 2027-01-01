@@ -5,7 +5,7 @@ description: A real browser you drive from the shell, to see or act on a web pag
 
 # The browser
 
-A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, which is on your PATH: run it as `browser`, never through `npx` (it is not on npm). It needs Chrome on the machine, or `CHROME_PATH` set to a Chrome or Chromium executable.
+A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, which is on your PATH: run it as `browser`, never through `npx` (it is not on npm). It needs Chrome on the computer, or `CHROME_PATH` set to a Chrome or Chromium executable.
 
 ```
 browser open <address>       open the address, starting the browser if none is open
@@ -33,8 +33,8 @@ The browser belongs to the project the command runs in (its git root): run every
 
 A refusal exits 1 with the reason on stderr. An error page such as a 404 is no refusal: it prints like any page.
 
-A person watching your run sees this browser live, with its console, and can click, type and paste in it too: if the page is not what your last print showed, read it again.
+A person watching your session sees this browser live, with its console, and can click, type and paste in it too: if the page is not what your last print showed, read it again.
 
 What a page asks of a person is theirs to give, not yours to get around: a sign-in, a "prove you are a human" check, a code from their phone, a card number. Never type someone's password, and never try to get past a check that is there to tell a person from a program. Say what the page is asking for, and ask the person for it, ending your reply there. Your browser stays open while you wait and they do it themselves in the live view; their answer brings you back, and you read the page again and go on from where they left it. When nobody will answer you, say which page needs a person and stop there.
 
-Close it when the page is of no more use to anyone — but leave it open when the person may want to see what you saw: the end of your run is when they are most likely to look. Left open, it closes itself 10 minutes after your run ends, longer while someone is still watching it, and after 30 minutes unused while your run is still going. A run that stops to ask a question keeps it for the answer.
+Close it when the page is of no more use to anyone — but leave it open when the person may want to see what you saw: the end of your session is when they are most likely to look. Left open, it closes itself 10 minutes after your session ends, longer while someone is still watching it, and after 30 minutes unused while your session is still going. A session that stops to ask a question keeps it for the answer.

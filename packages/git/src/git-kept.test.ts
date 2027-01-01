@@ -21,7 +21,7 @@ async function withRepo(run: (dir: string, repo: string, git: (...args: string[]
   }
 }
 
-/** git as the daemon runs it, counting the times it is asked. */
+/** git as OpenAgent runs it, counting the times it is asked. */
 function countedGit(): { git: GitRunner; asked: () => number } {
   let asked = 0
   const git: GitRunner = (args, cwd) => {

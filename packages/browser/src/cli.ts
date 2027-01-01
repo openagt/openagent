@@ -92,7 +92,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     }
     if (name !== 'open') return refuse('No browser is open. Start one with `browser open <address>`.')
     const chromePath = resolveChromePath(io.env)
-    if (!chromePath) return refuse('No Chrome on this machine: install Google Chrome, or set CHROME_PATH to a Chrome or Chromium executable.')
+    if (!chromePath) return refuse('No Chrome on this computer: install Google Chrome, or set CHROME_PATH to a Chrome or Chromium executable.')
     const started = await startHost(file, chromePath, io.env)
     if ('error' in started) return refuse(`The browser could not start: ${started.error}`)
     state = started

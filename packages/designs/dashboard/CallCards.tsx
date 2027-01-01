@@ -35,38 +35,38 @@ export function designsPut(calls: UiCallProps['calls'], puts: readonly SessionPu
 }
 
 /**
- * The designs that opened the Designs tab, by their run and folder: each opens it once in the page's
+ * The designs that opened the Designs tab, by their session and folder: each opens it once in the page's
  * life, so a card drawn again (its turn folded) or the design's next board opens nothing, and a tab
  * the person closed stays closed.
  */
 const opened = new Set<string>()
 
-export function DesignCallCards({ projectId, agentId, working, calls, live, answer }: UiCallProps) {
+export function DesignCallCards({ projectId, sessionId, working, calls, live, answer }: UiCallProps) {
   const host = useModuleHost()
   // One read for every row of the chat, again every few seconds while the session works, and at once when a step of this row ends.
-  const { value: puts, refresh } = usePolled<SessionPut[]>(() => designsClient(host).puts(projectId, { agentId }), [], working ? 3_000 : null, [projectId, agentId], { remember: `designs:puts:${projectId}:${agentId}` })
+  const { value: puts, refresh } = usePolled<SessionPut[]>(() => designsClient(host).puts(projectId, { sessionId }), [], working ? 3_000 : null, [projectId, sessionId], { remember: `designs:puts:${projectId}:${sessionId}` })
   useAskOn(calls.length, refresh)
   const folders = designsPut(calls, puts, answer === true)
   // The turn going on put a file of a design: the Designs tab opens beside the chat, once for each design.
-  const opens = live ? designsPut(calls, puts, true).map(folder => `${agentId}:${folder}`).filter(key => !opened.has(key)).join('\n') : ''
+  const opens = live ? designsPut(calls, puts, true).map(folder => `${sessionId}:${folder}`).filter(key => !opened.has(key)).join('\n') : ''
   useEffect(() => {
     if (opens === '') return
     const keys = opens.split('\n')
     for (const key of keys) opened.add(key)
-    showDesign(projectId, agentId, keys.at(-1)!.slice(agentId.length + 1))
-    host.openPane(projectId, agentId, 'designs')
-  }, [opens, host, projectId, agentId])
+    showDesign(projectId, sessionId, keys.at(-1)!.slice(sessionId.length + 1))
+    host.openPane(projectId, sessionId, 'designs')
+  }, [opens, host, projectId, sessionId])
   if (folders.length === 0) return null
   return (
     <div className="mt-2 flex flex-col gap-2">
       {folders.map(folder => (
-        <DesignCallCard key={folder} projectId={projectId} agentId={agentId} working={working} folder={folder} />
+        <DesignCallCard key={folder} projectId={projectId} sessionId={sessionId} working={working} folder={folder} />
       ))}
     </div>
   )
 }
 
-function DesignCallCard({ projectId, agentId, working, folder }: { projectId: string; agentId: string; working: boolean; folder: string }) {
+function DesignCallCard({ projectId, sessionId, working, folder }: { projectId: string; sessionId: string; working: boolean; folder: string }) {
   const host = useModuleHost()
   const { value: read } = usePolled<DesignRead | null | undefined>(
     () => designsClient(host).design(projectId, { folder }),
@@ -84,8 +84,8 @@ function DesignCallCard({ projectId, agentId, working, folder }: { projectId: st
         if (event.metaKey || event.ctrlKey || event.shiftKey) return
         // Beside the chat, as claude.ai opens a card's canvas; the Designs page a ⌘-click or the tab's own link away.
         event.preventDefault()
-        showDesign(projectId, agentId, folder)
-        host.openPane(projectId, agentId, 'designs')
+        showDesign(projectId, sessionId, folder)
+        host.openPane(projectId, sessionId, 'designs')
       }}
       className="focus-ring group flex max-w-md items-center gap-3 rounded-lg bg-card p-2 font-sans shadow-sm ring-1 ring-hairline hover:ring-hairline-strong"
     >

@@ -3,8 +3,8 @@ import { InlineMarkdown, type UiQuestionProps } from '@openagt/ui/module'
 import { ModuleSlot, renderFor, useMountedModules } from '@openagt/ui/module/sessions'
 
 /**
- * A question a run stopped on, in the chat: drawn by the module that asks (`ui.render`, kind
- * `question`, ask's card), in its slot, where it is on in the run's project. Where none is, the
+ * A question a session stopped on, in the chat: drawn by the module that asks (`ui.render`, kind
+ * `question`, ask's card), in its slot, where it is on in the session's project. Where none is, the
  * question in words, what it asks and what it offers: the person replies with a message. `otherwise`:
  * what stands there instead of those words; `around`: what the module's card is drawn in.
  */

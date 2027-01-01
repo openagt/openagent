@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { RPC_HANDLERS } from './index.js'
 
-// The page calls the daemon by name (`dashboard/rpc/*.ts`): a name the daemon does not list answers
+// The page calls OpenAgent by name (`dashboard/rpc/*.ts`): a name OpenAgent does not list answers
 // "no such RPC", which no type catches, as an RPC added to its file but not to the list once did.
 
 /** The names the page calls, from its typed stubs. */
@@ -18,15 +18,15 @@ async function pageCalls(): Promise<string[]> {
   return names
 }
 
-test('every RPC the page calls is one the daemon answers', async () => {
+test('every RPC the page calls is one OpenAgent answers', async () => {
   const names = await pageCalls()
   assert.ok(names.length > 20, 'the page calls are found')
   assert.deepEqual(names.filter(name => !(name in RPC_HANDLERS)), [])
 })
 
-test('every RPC the daemon answers is one something calls: the page, or a program by its path', async () => {
+test('every RPC OpenAgent answers is one something calls: the page, or a program by its path', async () => {
   // The table is every function the RPC modules export, so a helper one of them exports for a
-  // neighbour or a test is answered as a call too: one more way into the daemon, for nobody.
+  // neighbour or a test is answered as a call too: one more way into OpenAgent, for nobody.
   // A second `openagent` calls one by its path (join-dashboard.ts).
   const sources = fileURLToPath(new URL('../', import.meta.url))
   const byPath: string[] = []

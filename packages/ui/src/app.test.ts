@@ -5,7 +5,7 @@ import { createPlugins, defineModule, type DistributionEntry, type PluginError, 
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp } from './app.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
-import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
+import type { AppContext, AppLifecycle, AttentionSession, UiPlugin } from './plugin.js'
 
 // The app: what the modules give ui called in the distribution's order, a plugin's only where it is
 // on, and one that throws told and gone past.
@@ -34,14 +34,14 @@ test('where something works is what every module on says, each project once; one
   assert.deepEqual(messages(errors), ['broken ui.working: no idea'])
 })
 
-test('what is known of the runs is what every module on says; one that throws is told, and they are not read whole', async () => {
+test('what is known of the sessions is what every module on says; one that throws is told, and they are not read whole', async () => {
   const errors: PluginError[] = []
-  const knows = (name: string, runs: () => Promise<Map<string, AttentionRun>>) => ({ module: defineModule<UiPlugin>({ name, ui: { runs } }) })
+  const knows = (name: string, sessions: () => Promise<Map<string, AttentionSession>>) => ({ module: defineModule<UiPlugin>({ name, ui: { sessions } }) })
   const sessions = knows('sessions', async () => new Map([['r1', { working: true }]]))
-  assert.deepEqual(await appOf([sessions]).runs(P1), { runs: new Map([['r1', { working: true }]]), whole: true })
+  assert.deepEqual(await appOf([sessions]).sessions(P1), { sessions: new Map([['r1', { working: true }]]), whole: true })
   const app = appOf([sessions, knows('broken', async () => Promise.reject(new Error('no idea')))], errors)
-  assert.deepEqual(await app.runs(undefined), { runs: new Map([['r1', { working: true }]]), whole: false })
-  assert.deepEqual(messages(errors), ['broken ui.runs: no idea'])
+  assert.deepEqual(await app.sessions(undefined), { sessions: new Map([['r1', { working: true }]]), whole: false })
+  assert.deepEqual(messages(errors), ['broken ui.sessions: no idea'])
 })
 
 test('while someone follows the changes, the modules watch: each change said is told, and no answer read before it stands in; the last one gone, they stop', async () => {
@@ -86,7 +86,7 @@ test('a project was last active at the latest any module says; one that throws i
   assert.equal(await appOf([]).lastActive(P1), undefined)
 })
 
-test('a run goes without the plugins its options name: nothing they say needs the person', async () => {
+test('a session goes without the plugins its options name: nothing they say needs the person', async () => {
   const app = appOf([{ module: defineModule<UiPlugin>({ name: 'browser', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }] } }) }])
   await app.switchPlugin('browser', true, P1)
   assert.deepEqual(await app.attention({ project: P1, options: {} }), { items: [{ kind: 'setup', scope: 'project', words: 'Chrome is missing', module: 'browser' }], whole: true })
@@ -119,8 +119,8 @@ test('asked about this computer, a plugin kept per project is asked where it is 
 })
 
 test('asked about this computer, a plugin kept per project that the distribution starts on is asked, as on in no project yet', async () => {
-  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'ask', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer' }] } }), on: true }])
-  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
+  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'ask', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'waiting', scope: 'session', session: 's1', words: 'Needs answer' }] } }), on: true }])
+  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'session', session: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
 })
 
 test('a function that throws is told, and the others are still asked', async () => {
@@ -141,7 +141,7 @@ test('a function that throws is told, and the others are still asked', async () 
         module: defineModule<UiPlugin>({
           name: 'notifications-command',
           ui: {
-            attention: () => [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
+            attention: () => [{ kind: 'waiting', scope: 'session', session: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
           },
         }),
       },
@@ -149,7 +149,7 @@ test('a function that throws is told, and the others are still asked', async () 
     errors,
   )
   // The module that threw gave nothing, and says the read is not whole: its items are not known to be gone.
-  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
+  assert.deepEqual(await app.attention({}), { items: [{ kind: 'waiting', scope: 'session', session: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
   assert.deepEqual(messages(errors), ['broken ui.attention: no idea'])
 })
 
@@ -189,7 +189,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
       { module: defineModule<UiPlugin>({ name: 'notifications-command', plugin: { scope: 'computer' }, ui: { lifecycle: lifecycle('notifications-command') } }) },
       {
         module: defineModule<UiPlugin>({
-          name: 'scheduled-agents',
+          name: 'automations',
           plugin: { scope: 'computer' },
           ui: {
             lifecycle: {
@@ -223,7 +223,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
     'auto-reply stopping to pause',
     'projects stopping to pause',
   ])
-  assert.deepEqual(messages(errors), ['scheduled-agents ui.lifecycle.started: no clock'])
+  assert.deepEqual(messages(errors), ['automations ui.lifecycle.started: no clock'])
 })
 
 test('once the app started, a plugin kept per person or per computer starts and stops with its switch, its signal aborted as it stops; one kept per project does not', async () => {
@@ -278,22 +278,22 @@ test('a project removed with its files: each module answers what it removed and 
           ui: {
             lifecycle: {
               projectRemoved: () => {
-                throw new Error('a run is still working here')
+                throw new Error('a session is still working here')
               },
             },
           },
         }),
       },
-      { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle: { projectRemoved: () => ({ removed: ['.scheduler'], kept: [] }) } } }) },
+      { module: defineModule<UiPlugin>({ name: 'automations', ui: { lifecycle: { projectRemoved: () => ({ removed: ['.scheduler'], kept: [] }) } } }) },
     ],
     errors,
   )
   assert.deepEqual(await app.lifecycle.removed(P1, { files: true }), {
     removed: ['.branches', '.scheduler'],
     kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }],
-    failed: ['sessions: a run is still working here'],
+    failed: ['sessions: a session is still working here'],
   })
-  assert.deepEqual(await app.lifecycle.removed(P1, { files: false }), { removed: ['.scheduler'], kept: [], failed: ['sessions: a run is still working here'] })
+  assert.deepEqual(await app.lifecycle.removed(P1, { files: false }), { removed: ['.scheduler'], kept: [], failed: ['sessions: a session is still working here'] })
   assert.deepEqual(said, [true, false])
 })
 
@@ -345,7 +345,7 @@ test('a project a module refuses to have removed is not: the first reason is the
 test('a plugin switched on in a project: the modules on there are told it came on', async () => {
   const told: string[] = []
   const app = appOf([
-    { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
+    { module: defineModule<UiPlugin>({ name: 'automations', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
     { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' } }) },
   ])
   await app.switchPlugin('github-auto-reply', true, P1)
@@ -362,7 +362,7 @@ test('a project added tells the modules on in it of each plugin on there, as its
   const app = appOf([
     {
       module: defineModule<UiPlugin>({
-        name: 'scheduled-agents',
+        name: 'automations',
         ui: { lifecycle: { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
       }),
     },

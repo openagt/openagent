@@ -29,7 +29,7 @@ if ! command -v node >/dev/null; then
   cd /
   rm -rf "$dir"
 fi
-# The person's services, OpenAgent among them, run from the VM's start on, with nobody logged in.
+# The person's services, OpenAgent among them, run from the VM's start on, with nobody signed in.
 sudo loginctl enable-linger "$USER"
 npm_config_update_notifier=false npx --yes @openagt/install@latest ${IN_VM}
 `

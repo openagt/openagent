@@ -13,7 +13,7 @@ test('while a login is under way every ask is read anew, and the account the yes
   let approved = false
   accountsWiring.read = async () => {
     reads++
-    return (approved ? { accounts: [{ login: 'octo', ok: true, runs: true }] } : { accounts: [], loggingIn: { code: 'ABCD-1234', url: 'https://github.com/login/device' } }) as unknown as GithubAccounts
+    return (approved ? { accounts: [{ login: 'octo', ok: true, forSessions: true }] } : { accounts: [], loggingIn: { code: 'ABCD-1234', url: 'https://github.com/login/device' } }) as unknown as GithubAccounts
   }
   try {
     accountsChanged()

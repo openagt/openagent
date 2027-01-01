@@ -1,18 +1,18 @@
 import type { PromptLine } from '@openagt/agent-driver'
-import { contextPickOf, type ContextPick, type RunOptions } from '../run-options.js'
+import { contextPickOf, type ContextPick, type SessionOptions } from '../session-options.js'
 
-// What a message gives the session from it on: its options are OpenAgent's (`RunOptions`), one slice per
+// What a message gives the session from it on: its options are OpenAgent's (`SessionOptions`), one slice per
 // module, and its driver hands them back with the line. Whoever can write to a session's inbox can name
 // anything in them, so each is taken only as far as it is what it should be.
 
 /** The options a line came with: none for an answer, or a message that changes nothing. */
-function optionsOf(line: PromptLine): RunOptions {
-  return line.kind === 'message' ? ((line.options ?? {}) as RunOptions) : {}
+function optionsOf(line: PromptLine): SessionOptions {
+  return line.kind === 'message' ? ((line.options ?? {}) as SessionOptions) : {}
 }
 
 /**
  * The repos a message gives the session, by their folders: the ones its options name (the session
- * box's Repos), which the run copies into the session's folder; the ones it has already add nothing.
+ * box's Repos), which the session copies into the session's folder; the ones it has already add nothing.
  */
 export function givenRepos(line: PromptLine): string[] {
   const repos = optionsOf(line)['git-branches']?.repos

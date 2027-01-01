@@ -1,13 +1,13 @@
 import { act, openFolder, read, type OpenResult, type OpenTarget, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
 import { buildActivity, type ActivityRead } from './activity.js'
-import { atWorkHere, type ActiveAgent } from './at-work.js'
-import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
+import { atWorkHere, type ActiveSession } from './at-work.js'
+import { sessionsHere, type ModuleSession, type ModuleSessionsWanted } from './module-sessions.js'
 import { callerEnv } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import { projectSessions, sessionsOf } from '../engine/sessions-of.js'
-import { metaOf, type AgentMeta } from '../rows/row.js'
+import { metaOf, type SessionMeta } from '../rows/row.js'
 import { sessionRow } from '../rows/rows.js'
-import { NAME_RUNS } from '../name-runs.js'
+import { NAME_SESSIONS } from '../name-sessions.js'
 import { defaultFirst } from '../profile-agent.js'
 import { codingAgents } from '../agents.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
@@ -19,16 +19,16 @@ import { readPersonal } from '../engine/config.js'
 import { limitStopOf, type LimitStop } from '../engine/limit-stop.js'
 import { agentDefaults } from '../starts-on.js'
 import { scanProcesses, type SeenProcess } from '../leftovers.js'
-import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftRun, type RunPlace } from '../engine/left-running.js'
-import { isRunId } from '../record.js'
+import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftSession, type SessionPlace } from '../engine/left-running.js'
+import { isSessionId } from '../record.js'
 import type { ProfileOptions } from '../profiles.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import type { CallDetail, LogWindow } from '../log/log-window.js'
 import type { AgentDefaults } from '../in-force.js'
 import { ROOM_AGAIN_PROMPT } from '../browser.js'
 import { deleteSession, messageSession, renameSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { readDocs, type WorkspaceDoc } from './docs.js'
-import type { AgentDoing } from './log/doing.js'
+import type { SessionDoing } from './log/doing.js'
 import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder, type SessionMenuFacts } from './log/reads.js'
 import { projectFiles } from './project-files.js'
 import { profileStart, projectRemote, startCheck as startCheckHere, startPlace, startSession, type ProjectRemote, type SessionStart, type SessionStarted, type StartPlace } from './start.js'
@@ -36,7 +36,7 @@ import type { PublishPick } from './publish-levels.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
 import { keepImage as keepImageHere, type AgentCalls } from '@openagt/agent-driver'
 import { lowDisks, type LowDisk } from './disk.js'
-import { checkoutsOf } from '../folder/checkouts-size.js'
+import { copiesSize } from '../folder/copies-size.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
@@ -44,13 +44,13 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
 // (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
 // own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
-// with their models, the accounts each agent's runs take (read and changed as the
+// with their models, the accounts each agent's sessions take (read and changed as the
 // `account-rotation` command does it for an agent), how full the account is against its
 // boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
 // for its message; what sessions left running here, and a disk almost full (#2608).
 
 export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
-export type { AgentDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
+export type { SessionDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
 
 /** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -70,7 +70,7 @@ export interface AgentOffered {
 /**
  * The coding agents of the distribution, in its order, each with the models it offers on the
  * account a session takes first, and that account (#2523): for `driver`, the one picked for the
- * session, `account`; on a machine shared by a team, one of the caller's.
+ * session, `account`; on a computer shared by a team, one of the caller's.
  */
 export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
   Promise.all(
@@ -101,12 +101,12 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
   return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
-/** Whether each run started on this computer is named by a small model: `naming`. */
-export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
+/** Whether each session started on this computer is named by a small model: `naming`. */
+export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_SESSIONS))
 
 /** Name each session started on this computer, or not: `setNaming`. */
 export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean }): Promise<boolean> => {
-  await host.settings.set(NAME_RUNS, input.on === true)
+  await host.settings.set(NAME_SESSIONS, input.on === true)
   return input.on === true
 })
 
@@ -119,23 +119,23 @@ export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wi
 /** Check again, now, whether each account a limit keeps out is still at it: one with room again is freed. How full each is, as `usage` says it: `recheck`. */
 export const recheck = act((host: RpcComputerHost, _input: object) => takeReading(wiringFor(host), callerKey(host), true))
 
-/** Whose readings a call's are: on a machine shared by a team, the caller's. */
+/** Whose readings a call's are: on a computer shared by a team, the caller's. */
 function callerKey(host: RpcComputerHost): string {
   return JSON.stringify(host.caller ?? null)
 }
 
-/** The environment of the caller, on a machine shared by a team: what is listed and changed in it is theirs. */
+/** The environment of the caller, on a computer shared by a team: what is listed and changed in it is theirs. */
 function envFor(host: RpcComputerHost): NodeJS.ProcessEnv {
   return { ...process.env, ...callerEnv(host.caller) }
 }
 
-/** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
+/** The logins as the caller has them: on a computer shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
   return loginWiring(host.plugins, envFor(host))
 }
 
 /** The commands of `account-rotation` that a press on the accounts card runs. */
-const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share'])
+const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'sign-out', 'rename', 'share'])
 
 /** Change the accounts as `account-rotation` does, such as `['rename', 'claude', 'work', 'home']`; `code` is the sign-in's, which `add-code` hands over: `changeAccounts`. */
 export const changeAccounts = act(async (host: RpcComputerHost, input: { args: string[]; code?: string }): Promise<unknown> => {
@@ -178,10 +178,10 @@ const WORDS_CALL_INPUT = 5 * 1024 * 1024
 export const start = act((host: RpcHost, input: SessionStart): Promise<SessionStarted> => startSession(sessionsOf(host.plugins), host, input), { maxInput: WORDS_CALL_INPUT })
 
 /** What would stop a session on these picks, asked before its start: `startCheck`. */
-export const startCheck = read((host: RpcHost, input: { options?: RunOptions }) => startCheckHere(sessionsOf(host.plugins), host, input))
+export const startCheck = read((host: RpcHost, input: { options?: SessionOptions }) => startCheckHere(sessionsOf(host.plugins), host, input))
 
 /** Where a session on these picks would work, or null where there is nothing to say of it: `worksIn`. */
-export const worksIn = read((host: RpcHost, input: { options?: RunOptions; publish?: PublishPick }): Promise<StartPlace | null> => startPlace(sessionsOf(host.plugins), host, input))
+export const worksIn = read((host: RpcHost, input: { options?: SessionOptions; publish?: PublishPick }): Promise<StartPlace | null> => startPlace(sessionsOf(host.plugins), host, input))
 
 /** What a session on the profile `profile` starts with, Default where none is named: what its box shows as picked where the session picks nothing: `profileDefaults`. */
 export const profileDefaults = read((host: RpcComputerHost, input: { profile?: string }): Promise<ProfileOptions> => profileStart(host, typeof input.profile === 'string' ? input.profile : undefined))
@@ -193,107 +193,107 @@ export const remote = read((host: RpcHost, _input: object): Promise<ProjectRemot
 export const message = act((host: RpcHost, input: SessionMessage): Promise<Done> => messageSession(sessionsOf(host.plugins), host, input), { maxInput: WORDS_CALL_INPUT })
 
 /** Take back a message a session has not read yet: `withdraw`. */
-export const withdraw = act((host: RpcHost, input: { agentId: string; id: string }): Promise<Done> => withdrawMessage(sessionsOf(host.plugins), host, input))
+export const withdraw = act((host: RpcHost, input: { sessionId: string; id: string }): Promise<Done> => withdrawMessage(sessionsOf(host.plugins), host, input))
 
 /** Have a session read a message at its next step, or with no `id` every one it was handed: `sendNow`. */
-export const sendNow = act((host: RpcHost, input: { agentId: string; id?: string }): Promise<Done> => sendMessageNow(sessionsOf(host.plugins), host, input))
+export const sendNow = act((host: RpcHost, input: { sessionId: string; id?: string }): Promise<Done> => sendMessageNow(sessionsOf(host.plugins), host, input))
 
 /** Stop a session where it is; a message goes on with it: `stop`. */
-export const stop = act((host: RpcHost, input: { agentId: string }): Promise<Done> => stopSession(sessionsOf(host.plugins), host, input.agentId))
+export const stop = act((host: RpcHost, input: { sessionId: string }): Promise<Done> => stopSession(sessionsOf(host.plugins), host, input.sessionId))
 
 /** Stop one task of a session, which goes on without it: `stopTask`. */
-export const stopTask = act((host: RpcHost, input: { agentId: string; task: string }): Promise<Done> => stopSessionTask(sessionsOf(host.plugins), host, input))
+export const stopTask = act((host: RpcHost, input: { sessionId: string; task: string }): Promise<Done> => stopSessionTask(sessionsOf(host.plugins), host, input))
 
 /** Give a session the name a person calls it by: `rename`. */
-export const rename = act((host: RpcHost, input: { agentId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
+export const rename = act((host: RpcHost, input: { sessionId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
 
-/** Delete a session that is not working, its record and its checkout with it: `remove`. */
-export const remove = act((host: RpcHost, input: { agentId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.agentId))
+/** Delete a session that is not working, its record and its copy with it: `remove`. */
+export const remove = act((host: RpcHost, input: { sessionId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.sessionId))
 
 /** A session as its page shows it, the same as its row in a list; null for one that is not there: `session`. */
-export const session = read(async (host: RpcHost, input: { agentId: string }): Promise<AgentMeta | null> => (await sessionRow(host, await host.project(), input.agentId)) ?? null)
+export const session = read(async (host: RpcHost, input: { sessionId: string }): Promise<SessionMeta | null> => (await sessionRow(host, await host.project(), input.sessionId)) ?? null)
 
 export type { ActivityRead } from './activity.js'
-export type { ActiveAgent } from './at-work.js'
-export type { ModuleAgent } from './module-agents.js'
+export type { ActiveSession } from './at-work.js'
+export type { ModuleSession } from './module-sessions.js'
 
 /** The sessions of the project, or the ones with no project, for a module that shows some of them, all or the ones it names: `listed`. */
-export const listed = read((host: RpcHost, input: ModuleAgentsWanted): Promise<ModuleAgent[]> => agentsHere(host, Array.isArray(input.ids) ? { ids: input.ids } : {}))
+export const listed = read((host: RpcHost, input: ModuleSessionsWanted): Promise<ModuleSession[]> => sessionsHere(host, Array.isArray(input.ids) ? { ids: input.ids } : {}))
 
 /** What started or ended lately in every project: `activity`. */
-export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readAgents: async project => (await sessionsOf(host.plugins).list(project)).map(metaOf) }))
+export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readSessions: async project => (await sessionsOf(host.plugins).list(project)).map(metaOf) }))
 
 /** The sessions at work on this computer, in every project and in none, the most recently updated first: `atWork`. */
-export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveAgent[]> => atWorkHere(host))
+export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveSession[]> => atWorkHere(host))
 
 /** The end of a session's log, as its page opens on it: `log`. */
-export const log = read((host: RpcHost, input: { agentId: string }): Promise<LogWindow> => logEnd(sessionsOf(host.plugins), host, input.agentId))
+export const log = read((host: RpcHost, input: { sessionId: string }): Promise<LogWindow> => logEnd(sessionsOf(host.plugins), host, input.sessionId))
 
 /** The batch of a session's log before the place `before` in it, as its page is scrolled up: `logBefore`. */
-export const logBefore = read((host: RpcHost, input: { agentId: string; before: number; upTo?: number }): Promise<LogWindow> => logBatch(sessionsOf(host.plugins), host, input))
+export const logBefore = read((host: RpcHost, input: { sessionId: string; before: number; upTo?: number }): Promise<LogWindow> => logBatch(sessionsOf(host.plugins), host, input))
 
 /** What one call of a session printed, read as its row is opened: `callDetail`. */
-export const callDetail = read((host: RpcHost, input: { agentId: string; callId: string }): Promise<CallDetail> => printedBy(sessionsOf(host.plugins), host, input))
+export const callDetail = read((host: RpcHost, input: { sessionId: string; callId: string }): Promise<CallDetail> => printedBy(sessionsOf(host.plugins), host, input))
 
 /** A text a session's log only names (a skill's SKILL.md), as it was for the session: `kept`. */
-export const kept = read((host: RpcHost, input: { agentId: string; name: string }): Promise<string | null> => textKept(sessionsOf(host.plugins), host, input))
+export const kept = read((host: RpcHost, input: { sessionId: string; name: string }): Promise<string | null> => textKept(sessionsOf(host.plugins), host, input))
 
 /** What each of these sessions is doing now, by id: `doing`. */
-export const doing = read((host: RpcHost, input: { agentIds: string[] }): Promise<Record<string, AgentDoing>> => doingNow(sessionsOf(host.plugins), host, input.agentIds))
+export const doing = read((host: RpcHost, input: { sessionIds: string[] }): Promise<Record<string, SessionDoing>> => doingNow(sessionsOf(host.plugins), host, input.sessionIds))
 
 /** What a session's menu says of it beyond its row in a list: `menuFacts`. */
-export const menuFacts = read((host: RpcHost, input: { agentId: string }): Promise<SessionMenuFacts | null> => menuFactsOf(sessionsOf(host.plugins), host, input.agentId))
+export const menuFacts = read((host: RpcHost, input: { sessionId: string }): Promise<SessionMenuFacts | null> => menuFactsOf(sessionsOf(host.plugins), host, input.sessionId))
 
 /** The folder a session's work is in while it is there, or null: `folder`. */
-export const folder = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => (await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? null)
+export const folder = read(async (host: RpcHost, input: { sessionId: string }): Promise<string | null> => (await workFolder(sessionsOf(host.plugins), host, input.sessionId)) ?? null)
 
 /**
  * Open the folder a session works in, in the file manager or the caller's editor (#798): what the agent is doing is
  * there, not in the project's folder, which is opened once the session's own is gone.
  */
-export const open = act(async (host: RpcHost, input: { agentId: string; target: OpenTarget }): Promise<OpenResult> =>
-  openFolder((await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? host.root, input.target === 'editor' ? 'editor' : 'files'))
+export const open = act(async (host: RpcHost, input: { sessionId: string; target: OpenTarget }): Promise<OpenResult> =>
+  openFolder((await workFolder(sessionsOf(host.plugins), host, input.sessionId)) ?? host.root, input.target === 'editor' ? 'editor' : 'files'))
 
 /** The plan and backlog documents at the root of the project: `docs`. */
 export const docs = read((host: RpcHost, _input: object): Promise<WorkspaceDoc[]> => readDocs(host.root))
 
-/** The files a message box's `#` offers: those git sees where the session `agentId` works, or in the project with none: `files`. */
-export const files = read(async (host: RpcHost, input: { agentId?: string }): Promise<string[]> =>
-  projectFiles((input.agentId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.agentId) : undefined) ?? host.root),
+/** The files a message box's `#` offers: those git sees where the session `sessionId` works, or in the project with none: `files`. */
+export const files = read(async (host: RpcHost, input: { sessionId?: string }): Promise<string[]> =>
+  projectFiles((input.sessionId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.sessionId) : undefined) ?? host.root),
 )
 
-/** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
-export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
+/** Whether the session `sessionId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
+export const limitStop = read(async (host: RpcHost, input: { sessionId: string }): Promise<LimitStop | null> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return null
+  return (await limitStopOf(host.plugins, host.root, input.sessionId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
-/** The runs told here to go on after a limit, by id, with when. */
+/** The sessions told here to go on after a limit, by id, with when. */
 const toldToGoOn = new Map<string, number>()
 
-/** How long a run just told is taken to be starting, not working yet: a second press, here or in another tab, tells it nothing more. */
+/** How long a session just told is taken to be starting, not working yet: a second press, here or in another tab, tells it nothing more. */
 const GO_ON_STARTING_MS = 30_000
 
-/** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
-export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+/** Have a session its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
+export const goOn = act(async (host: RpcHost, input: { sessionId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return { ok: false, error: 'No such session.' }
   try {
     // It went on already, pressed in another tab say.
-    if (!(await limitStopOf(host.plugins, host.root, input.agentId))) return { ok: true }
-    const [run] = await projectSessions(host).runs({ ids: [input.agentId] })
-    const told = toldToGoOn.get(input.agentId)
-    if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(run?.promptedAt ?? '') < told) return { ok: true }
-    toldToGoOn.set(input.agentId, Date.now())
-    await projectSessions(host).say(input.agentId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
+    if (!(await limitStopOf(host.plugins, host.root, input.sessionId))) return { ok: true }
+    const [session] = await projectSessions(host).sessions({ ids: [input.sessionId] })
+    const told = toldToGoOn.get(input.sessionId)
+    if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(session?.promptedAt ?? '') < told) return { ok: true }
+    toldToGoOn.set(input.sessionId, Date.now())
+    await projectSessions(host).say(input.sessionId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
     return { ok: true }
   } catch (err) {
-    toldToGoOn.delete(input.agentId)
+    toldToGoOn.delete(input.sessionId)
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 })
 
-/** Where this computer's runs are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
-async function runPlaces(host: RpcComputerHost): Promise<RunPlace[]> {
+/** Where this computer's sessions are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
+async function sessionPlaces(host: RpcComputerHost): Promise<SessionPlace[]> {
   return [...(await host.projects()).map(project => ({ dir: project.dir, projectId: project.id })), { dir: sessionsHome() }]
 }
 
@@ -308,25 +308,25 @@ function recentScan(): Promise<SeenProcess[]> {
 
 /**
  * What the sessions of this computer left running (#2608): each session's processes that live on
- * outside its run's own, and what its agent waits on in the background while it works, and the
- * sessions it could not read this time; with `agentId`, that session's alone: `leftRunning`.
+ * outside its session's own, and what its agent waits on in the background while it works, and the
+ * sessions it could not read this time; with `sessionId`, that session's alone: `leftRunning`.
  */
-export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRead> => {
-  const only = typeof input?.agentId === 'string' ? input.agentId : undefined
-  if (only !== undefined && !isRunId(only)) return { runs: [], unread: [] }
-  return leftRunningHere(await runPlaces(host), only, { scan: recentScan })
+export const leftRunning = read(async (host: RpcComputerHost, input: { sessionId?: string }): Promise<LeftRead> => {
+  const only = typeof input?.sessionId === 'string' ? input.sessionId : undefined
+  if (only !== undefined && !isSessionId(only)) return { sessions: [], unread: [] }
+  return leftRunningHere(await sessionPlaces(host), only, { scan: recentScan })
 })
 
 /**
- * Stop what the session `agentId` left running: the process named by its pid and start time, or
+ * Stop what the session `sessionId` left running: the process named by its pid and start time, or
  * every one with neither. Only a process the session's mark still names is ever signalled: `stopLeftRunning`.
  */
-export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+export const stopLeftRunning = act(async (host: RpcComputerHost, input: { sessionId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return { ok: false, error: 'No such session.' }
   const named = Number.isInteger(input.pid) && Number.isInteger(input.startTicks)
   if ((input.pid !== undefined || input.startTicks !== undefined) && !named) return { ok: false, error: 'A process is named by its pid and its start time.' }
   try {
-    const stopped = await stopLeft(await runPlaces(host), input.agentId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
+    const stopped = await stopLeft(await sessionPlaces(host), input.sessionId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
     lastScan = undefined
     return stopped > 0 ? { ok: true, stopped } : { ok: false, error: 'It is no longer running.' }
   } catch (err) {
@@ -334,7 +334,7 @@ export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentI
   }
 })
 
-/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' checkouts take: `lowDisk`. */
+/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' copies take: `lowDisk`. */
 export const lowDisk = read(async (host: RpcComputerHost, _input: object): Promise<LowDisk[]> =>
-  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { checkouts: checkoutsOf }),
+  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { copies: copiesSize }),
 )

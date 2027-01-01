@@ -1,7 +1,7 @@
-// What a run tells its agent with a message, beside the person's words: each part with who tells it. The agent reads
-// them as one text; a run's log keeps that text whole, and how long each part of it is, so a reader says who put what there (#2820).
+// What a session tells its agent with a message, beside the person's words: each part with who tells it. The agent reads
+// them as one text; a session's log keeps that text whole, and how long each part of it is, so a reader says who put what there (#2820).
 
-/** One text a run tells its agent. */
+/** One text a session tells its agent. */
 export interface ToldPart {
   text: string
   /** The plugin that tells it, by its package (`@openagt/ask`); none for OpenAgent's own. */

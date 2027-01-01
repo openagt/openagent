@@ -5,7 +5,7 @@ import { projectUrl } from './comment.js'
  * Everything an agent posts on GitHub links its session (#3035): its reader follows it up there,
  * and a comment on it finds the session. The link is in the header `github open` and
  * `github comment` write; the agent is told, as its session starts, to put the same header on what
- * it posts any other way (`gh issue create`), as `github header` prints it (#3052). Only a run that
+ * it posts any other way (`gh issue create`), as `github header` prints it (#3052). Only a session that
  * works as an account of OpenAgent's is told: what another posts is the person's own.
  */
 

@@ -37,7 +37,7 @@ test('a repository worked in lately, one within another, and a link are left as 
     await files(join(old, '.branches', 'second'), ['node_modules/a/index.js'])
     await symlink(join(fresh, 'node_modules'), join(dir, 'node_modules'))
     await aged(dir, daysAgo(20))
-    // A commit, a checkout or an add writes the index.
+    // A commit, a copy or an add writes the index.
     await utimes(join(fresh, '.git', 'index'), daysAgo(3), daysAgo(3))
     assert.deepEqual(await found(dir), ['old/.branches/second/node_modules', 'old/node_modules'])
   }))

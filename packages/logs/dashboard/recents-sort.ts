@@ -1,8 +1,8 @@
 import { formatDay, type Preferences, type WaitingItem } from '@openagt/ui/module'
-import { STATE_GROUPS, agentLabel, stateGroupOf } from '@openagt/sessions/parts'
+import { STATE_GROUPS, sessionLabel, stateGroupOf } from '@openagt/sessions/parts'
 import type { SessionRow } from './sessions.js'
 
-/** An order the sidebar's list of runs offers. */
+/** An order the sidebar's list of sessions offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
 
 /** The orders, as the sidebar's menu lists them: the default first. */
@@ -24,43 +24,43 @@ export const RECENTS_GROUP_LABELS: Readonly<Record<RecentsGroup, string>> = {
   day: 'Day',
 }
 
-/** What a group of runs with no project is called. */
+/** What a group of sessions with no project is called. */
 export const NO_PROJECT_LABEL = 'No project'
 
 /**
- * The date of a run that the list is ordered by, which its row's age and its day say too: its last
+ * The date of a session that the list is ordered by, which its row's age and its day say too: its last
  * prompt, its last update, or its start; by name, its start.
  */
-export function dateOf(agent: SessionRow, order: RecentsSort): string {
-  return order === 'prompted' ? agent.promptedAt : order === 'updated' ? agent.updatedAt : agent.startedAt
+export function dateOf(session: SessionRow, order: RecentsSort): string {
+  return order === 'prompted' ? session.promptedAt : order === 'updated' ? session.updatedAt : session.startedAt
 }
 
 /**
- * The runs in one of the orders. By the last prompt, the default of the sidebar and the Logs page's
- * order, the run last prompted is first, whoever or whatever prompted it (a person, the scheduler, a
- * comment): it keeps its place while it works and when it ends. By creation, a run never moves. By
- * the last update, the run that did something last is first. By name, as the rows say it.
+ * The sessions in one of the orders. By the last prompt, the default of the sidebar and the Logs page's
+ * order, the session last prompted is first, whoever or whatever prompted it (a person, the scheduler, a
+ * comment): it keeps its place while it works and when it ends. By creation, a session never moves. By
+ * the last update, the session that did something last is first. By name, as the rows say it.
  */
-export function sortRuns<R extends { agent: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
+export function sortSessions<R extends { session: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
   const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0)
-  const byCreated = (a: R, b: R) => newestFirst(a.agent.startedAt, b.agent.startedAt) || newestFirst(a.agent.id, b.agent.id)
-  if (order === 'name') return [...rows].sort((a, b) => agentLabel(a.agent).localeCompare(agentLabel(b.agent), undefined, { sensitivity: 'base', numeric: true }) || byCreated(a, b))
-  return [...rows].sort((a, b) => newestFirst(dateOf(a.agent, order), dateOf(b.agent, order)) || byCreated(a, b))
+  const byCreated = (a: R, b: R) => newestFirst(a.session.startedAt, b.session.startedAt) || newestFirst(a.session.id, b.session.id)
+  if (order === 'name') return [...rows].sort((a, b) => sessionLabel(a.session).localeCompare(sessionLabel(b.session), undefined, { sensitivity: 'base', numeric: true }) || byCreated(a, b))
+  return [...rows].sort((a, b) => newestFirst(dateOf(a.session, order), dateOf(b.session, order)) || byCreated(a, b))
 }
 
 /**
- * The ordered runs cut into the groups the person picked, each under its line: by state, what waits
- * on the person first, then what works, then what is done, runs all alike staying one list; by project, a project's runs together where its first stands, the runs with none under "No project"; by day,
+ * The ordered sessions cut into the groups the person picked, each under its line: by state, what waits
+ * on the person first, then what works, then what is done, sessions all alike staying one list; by project, a project's sessions together where its first stands, the sessions with none under "No project"; by day,
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */
-export function groupRuns<R extends { agent: SessionRow; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
+export function groupSessions<R extends { session: SessionRow; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
   if (by === 'none' || (by === 'day' && order === 'name')) return [{ rows: [...rows] }]
   if (by === 'state') {
-    const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent, row.need) === label) })).filter(group => group.rows.length > 0)
+    const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.session, row.need) === label) })).filter(group => group.rows.length > 0)
     return cut.length > 1 ? cut : [{ rows: [...rows] }]
   }
-  const labelOf = (row: R) => (by === 'project' ? (row.project ?? NO_PROJECT_LABEL) : formatDay(dateOf(row.agent, order), now))
+  const labelOf = (row: R) => (by === 'project' ? (row.project ?? NO_PROJECT_LABEL) : formatDay(dateOf(row.session, order), now))
   const groups = new Map<string, R[]>()
   for (const row of rows) groups.set(labelOf(row), [...(groups.get(labelOf(row)) ?? []), row])
   return [...groups].map(([label, rows]) => ({ label, rows }))

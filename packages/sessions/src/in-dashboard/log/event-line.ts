@@ -1,20 +1,20 @@
 import { pickedIds } from '../../browser.js'
-import type { ChoiceOption, RunEvent } from '../../log/run-event.js'
+import type { ChoiceOption, SessionEvent } from '../../log/session-event.js'
 import { actWords } from './by-words.js'
 import type { DriverEvent, DriverRateLimit } from '@openagt/agent-driver'
 
 // A session's event as one line of text, for the rows of its log that have no drawing of their own.
 // Node-free: the page shows it.
 
-/** Render a {@link RunEvent} as one line a person reads. */
-export function formatRunEvent(event: RunEvent): string {
+/** Render a {@link SessionEvent} as one line a person reads. */
+export function formatSessionEvent(event: SessionEvent): string {
   switch (event.kind) {
     case 'session':
       return `◆ ${event.fake ? 'fake' : event.driver}${event.model ? ` (${event.model})` : ''} in ${event.workspace}${
-        event.sessionLink ? ` — ${event.sessionLink}` : ''
+        event.codingAgentSessionLink ? ` — ${event.codingAgentSessionLink}` : ''
       }`
-    case 'session-update':
-      return `  session ${event.sessionId}${event.sessionLink ? ` — ${event.sessionLink}` : ''}`
+    case 'coding-agent-session':
+      return `  coding agent session ${event.codingAgentSessionId}${event.codingAgentSessionLink ? ` — ${event.codingAgentSessionLink}` : ''}`
     case 'screen':
       return `◆ ${event.label}`
     case 'log':
@@ -68,8 +68,8 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  › no longer queued`
     // Normally consumed by telemetry before it reaches a stream (#1322); rendered anyway so a
     // stray one reads as what it is rather than crashing the formatter.
-    case 'session':
-      return `  session ${event.sessionId}`
+    case 'coding-agent-session':
+      return `  coding agent session ${event.codingAgentSessionId}`
     case 'model':
       return `  model ${event.model}`
     case 'account':
@@ -108,12 +108,12 @@ function formatDriverEvent(event: DriverEvent): string {
   }
 }
 
-/** Quiet on the happy path: only worth a line when the quota is actually tight. */
+/** Quiet on the happy path: only worth a line when the usage limit is near or reached. */
 function formatRateLimit(limit: DriverRateLimit): string {
   const resets = new Date(limit.resetsAt).toISOString()
-  if (limit.status === 'rejected') return `✗ quota exhausted (${limit.window}), resets ${resets}`
-  if (limit.status === 'allowed_warning') return `! quota running low (${limit.window}), resets ${resets}`
-  return `· quota ${limit.status} (${limit.window}), resets ${resets}`
+  if (limit.status === 'rejected') return `✗ usage limit reached (${limit.window}), resets ${resets}`
+  if (limit.status === 'allowed_warning') return `! usage limit almost reached (${limit.window}), resets ${resets}`
+  return `· usage limit ${limit.status} (${limit.window}), resets ${resets}`
 }
 
 function truncate(text: string, max = 100): string {

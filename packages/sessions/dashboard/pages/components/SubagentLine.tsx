@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Bot, ChevronRight } from 'lucide-react'
 import { cn, Facts } from '@openagt/ui/module'
 import { formatElapsed } from '@openagt/ui/module/sessions'
-import { anyModelName, runTone, runWord, useAgents } from '@openagt/sessions/parts'
+import { anyModelName, sessionTone, sessionWord, useAgents } from '@openagt/sessions/parts'
 import type { SubagentRow } from '../lib/subagents.js'
 import { OpenChevron, Seconds, StepIcon } from './ToolCalls.js'
 
@@ -30,7 +30,7 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
       {/* Its mark, with a dot for how it stands: working, ended well, ended otherwise. */}
       <span className="relative flex shrink-0">
         <StepIcon icon={Bot} />
-        <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', runTone(row.working ? 'running' : row.status))} />
+        <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', sessionTone(row.working ? 'running' : row.status))} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -49,7 +49,7 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
           : result !== undefined && <span className="min-w-0 truncate text-xs">{result}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums" title={`Started ${new Date(row.startedAt).toLocaleString()}`}>
-        {row.working ? <span className="text-shimmer">Running</span> : row.status !== 'done' && <span className={runTone(row.status)}>{runWord(row.status)}</span>}
+        {row.working ? <span className="text-shimmer">Running</span> : row.status !== 'done' && <span className={sessionTone(row.status)}>{sessionWord(row.status)}</span>}
         <Facts facts={[row.working ? <Seconds since={row.startedAt} /> : row.endedAt !== undefined && formatElapsed(Date.parse(row.endedAt) - Date.parse(row.startedAt))]} />
         <ChevronRight aria-hidden className="size-3.5 opacity-60" />
       </span>
@@ -84,7 +84,7 @@ export function SubagentSteps({ rows, reports, onOpen }: { rows: readonly Subage
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={count} className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground">
         <span className="relative flex shrink-0">
           <StepIcon icon={Bot} />
-          <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', runTone(working ? 'running' : (rows.find(row => row.status !== 'done')?.status ?? 'done')))} />
+          <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', sessionTone(working ? 'running' : (rows.find(row => row.status !== 'done')?.status ?? 'done')))} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn('truncate text-foreground', working && 'text-shimmer')}>{count}</span>

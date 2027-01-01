@@ -6,11 +6,11 @@ import { quoted } from './run.js'
  * The `openagent` command the install puts on the PATH (#2394, decision 40): a script that runs
  * the copy of the dashboard the computer starts at login, so a terminal and the login service run
  * the same version, and nothing goes into the person's global npm. Written as the administrator,
- * in a folder every PATH has, Mac and Linux alike; `openagent --uninstall` takes it off with the rest.
+ * in a folder every PATH has, Mac and Linux alike; `openagent --uninstall` removes it with the rest.
  */
 export const LAUNCHER = '/usr/local/bin/openagent'
 
-/** The line that says the launcher is the install's: the uninstall takes off no other `openagent`. */
+/** The line that says the launcher is the install's: the uninstall removes no other `openagent`. */
 export const LAUNCHER_MARK = '# OpenAgent: put here by `npx @openagt/install`'
 
 /** What the launcher runs: the node that ran the install, on the dashboard the login service runs. */
@@ -23,7 +23,7 @@ export interface Launcher {
 export function launcherScript({ node, dashboard }: Launcher): string {
   return `#!/bin/sh
 ${LAUNCHER_MARK}, to run the dashboard OpenAgent starts at login.
-# \`openagent --uninstall\` takes OpenAgent off this computer, this command with it.
+# \`openagent --uninstall\` removes OpenAgent from this computer, this command with it.
 exec ${quoted(node)} ${quoted(dashboard)} "$@"
 `
 }
@@ -43,7 +43,7 @@ export function addLauncherLines(launcher: Launcher, at: string = LAUNCHER): str
   ].join('\n')
 }
 
-/** A shell line that takes the launcher off, when it is the install's. */
+/** A shell line that removes the launcher, when it is the install's. */
 export function removeLauncherLine(at: string = LAUNCHER): string {
   return `if grep -qF ${quoted(LAUNCHER_MARK)} ${quoted(at)} 2>/dev/null; then rm -f ${quoted(at)}; fi`
 }

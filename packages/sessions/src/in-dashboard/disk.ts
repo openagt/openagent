@@ -1,11 +1,11 @@
 import { stat, statfs } from 'node:fs/promises'
-import type { Checkouts } from '../folder/checkouts-size.js'
+import type { CopiesSize } from '../folder/copies-size.js'
 
 /**
  * Whether a disk OpenAgent works on is almost full (#2608): each disk holding a project's folder or
  * the sessions home, read with one `statfs`. Nothing else reads it, so nothing would warn before a
  * session's install or build fails for want of room. A disk is low with under {@link LOW_SHARE} of
- * it free, or under {@link LOW_BYTES}; the warning names the disk space each project's checkouts take.
+ * it free, or under {@link LOW_BYTES}; the warning names the disk space each project's copies take.
  */
 
 /** Under this share of a disk free, it is almost full. */
@@ -19,20 +19,20 @@ export interface WorkFolder {
   name?: string
 }
 
-/** A disk almost full, by the first folder found on it, with the checkouts of each project on it. */
+/** A disk almost full, by the first folder found on it, with the copies of each project on it. */
 export interface LowDisk {
   path: string
   totalBytes: number
   freeBytes: number
-  /** Each project on it with checkouts, the largest first. */
-  checkouts: { name: string; bytes: number }[]
+  /** Each project on it with copies, the largest first. */
+  copies: { name: string; bytes: number }[]
 }
 
 export interface DiskDeps {
   /** The disk `path` is on, as an id; and its size and free room, in bytes. */
   device?: (path: string) => Promise<number>
   room?: (path: string) => Promise<{ total: number; free: number }>
-  checkouts?: (path: string) => Promise<Checkouts>
+  copies?: (path: string) => Promise<CopiesSize>
 }
 
 const device = async (path: string): Promise<number> => (await stat(path)).dev
@@ -62,10 +62,10 @@ export async function lowDisks(folders: readonly WorkFolder[], deps: DiskDeps = 
   for (const on of byDisk.values()) {
     const space = await roomOf(on[0]!.path).catch(() => undefined)
     if (space === undefined || !isLow(space.total, space.free)) continue
-    const measured = deps.checkouts
-      ? await Promise.all(on.filter(folder => folder.name !== undefined).map(async folder => ({ name: folder.name!, bytes: (await deps.checkouts!(folder.path).catch(() => undefined))?.bytes ?? 0 })))
+    const measured = deps.copies
+      ? await Promise.all(on.filter(folder => folder.name !== undefined).map(async folder => ({ name: folder.name!, bytes: (await deps.copies!(folder.path).catch(() => undefined))?.bytes ?? 0 })))
       : []
-    low.push({ path: on[0]!.path, totalBytes: space.total, freeBytes: space.free, checkouts: measured.filter(one => one.bytes > 0).sort((a, b) => b.bytes - a.bytes) })
+    low.push({ path: on[0]!.path, totalBytes: space.total, freeBytes: space.free, copies: measured.filter(one => one.bytes > 0).sort((a, b) => b.bytes - a.bytes) })
   }
   return low
 }

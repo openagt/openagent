@@ -1,5 +1,5 @@
 import { restartOf, isPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { formatElapsed } from '@openagt/ui/module/sessions'
 
 // OpenAgent stopping a session to start again (#2452), as the chat shows it: a restart alone, a slim
@@ -21,13 +21,13 @@ export interface RestartStop {
  * Each stop OpenAgent made to restart, by the row that shows it: the paused end, or the prompt it
  * went on with when the log has no paused end before it (the lines read start there). `said`: the
  * rows of no row of their own: the prompts shown by their stop's row, and an update's paused end
- * and the prompt it went on with. A run paused before its agent took its own prompt goes on with
+ * and the prompt it went on with. A session paused before its agent took its own prompt goes on with
  * that prompt, which is its own row: the stop went on there all the same.
  */
-export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent, RestartStop>; said: Set<RunEvent> } {
-  const stops = new Map<RunEvent, RestartStop>()
-  const said = new Set<RunEvent>()
-  let paused: RunEvent | undefined
+export function restartStops(events: readonly SessionEvent[]): { stops: Map<SessionEvent, RestartStop>; said: Set<SessionEvent> } {
+  const stops = new Map<SessionEvent, RestartStop>()
+  const said = new Set<SessionEvent>()
+  let paused: SessionEvent | undefined
   for (const e of events) {
     if (e.kind === 'end' && e.paused) {
       paused = e
@@ -59,7 +59,7 @@ export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent
 }
 
 /** Whether `e` is the prompt OpenAgent went on with after it started again: its turn continues the one it stopped. */
-export function wentOnFrom(e: RunEvent | undefined): boolean {
+export function wentOnFrom(e: SessionEvent | undefined): boolean {
   return isPrompt(e) && restartOf(e.event.prompt) !== undefined
 }
 

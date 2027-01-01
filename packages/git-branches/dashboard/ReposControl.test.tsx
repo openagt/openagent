@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { loadingLines } from '@openagt/sessions/parts/testing'
@@ -9,7 +9,7 @@ import { folderName } from '../src/repo-names.js'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 
 // The repos a session works with, under the message box (`composer.control` at `context`): the
-// launcher's menu that picks them into the run's options, and a session's, which adds to the ones it has.
+// launcher's menu that picks them into the session's options, and a session's, which adds to the ones it has.
 
 const onRepos = vi.fn()
 
@@ -49,7 +49,7 @@ const READ = { hosted: [], reposLoading: false, hostedLoading: false }
 const context = () => screen.getByRole('combobox', { name: /^Repos/ })
 
 describe("the session's repos", () => {
-  test("a copy is named by the repo folder's own name, as the run names it", () => {
+  test("a copy is named by the repo folder's own name, as the session names it", () => {
     expect(folderName('/home/me/oss/vike')).toBe('vike')
     expect(folderName('/home/me/oss/vike/')).toBe('vike')
     expect(folderName('C:\\code\\site')).toBe('site')
@@ -83,7 +83,7 @@ describe("the session's repos", () => {
     expect(repoGroups([], repos, [], 'home')[0]!.items.map(item => item.label)).toEqual(['home-page', 'some-home', 'notes'])
   })
 
-  test('a picked repo past the first ones listed is on top, so it can be taken off without a search', () => {
+  test('a picked repo past the first ones listed is on top, so it can be removed without a search', () => {
     const repos = Array.from({ length: 80 }, (_, n) => row(`/home/me/r${n}`))
     const shown = repoGroups([], repos, [], '')[0]!.items.length
     expect(shown).toBeLessThan(80)
@@ -109,7 +109,7 @@ describe("the session's repos", () => {
     expect(reposLabel('shop', [])).toEqual({ first: 'shop', more: 0 })
   })
 
-  test("the picked ones are on top with a × and their tick, every other row has its +; a press adds one or takes it off without closing the menu", async () => {
+  test("the picked ones are on top with a × and their tick, every other row has its +; a press adds one or removes it without closing the menu", async () => {
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/oss/vike', name: 'vike' }, { path: '/home/me/notes', name: 'notes' }], ...READ })
     const onChange = vi.fn()
     render(<ReposMenu picked={[{ from: '/home/me/notes', name: 'notes' }]} projects={[]} busy={false} onChange={onChange} />)
@@ -194,7 +194,7 @@ describe("the session's repos", () => {
 })
 
 describe('the control', () => {
-  const props = (box: 'launcher' | 'session' | 'profile', options: RunOptions, onChange = vi.fn(), defaults: RunOptions = {}) => ({ in: box, projectId: 'p', options, defaults, onChange, busy: false, say: () => {} })
+  const props = (box: 'launcher' | 'session' | 'profile', options: SessionOptions, onChange = vi.fn(), defaults: SessionOptions = {}) => ({ in: box, projectId: 'p', options, defaults, onChange, busy: false, say: () => {} })
 
   test("the launcher's pick is written to git-branches' slice, its other picks kept, and the slice goes when it holds nothing", async () => {
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/notes', name: 'notes' }], ...READ })

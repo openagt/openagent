@@ -8,7 +8,7 @@ import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuS
 /**
  * The project's folder and its editor, the first items of the project's menu (the project's name at
  * the head of the sidebar's column), above what the modules offer there. The editor keeps its
- * preferred-editor submenu, as a session's menu has it (AgentActionsMenu). The menu stays open
+ * preferred-editor submenu, as a session's menu has it (SessionActionsMenu). The menu stays open
  * until the folder opened (`onOpened` closes it), so why it could not is read where it was asked.
  */
 export function ProjectOpenItems({ projectId, onOpened }: { projectId: string; onOpened: () => void }) {

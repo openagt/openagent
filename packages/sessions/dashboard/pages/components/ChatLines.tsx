@@ -57,7 +57,7 @@ export function ChatRule({ words, icon, hover, className = '' }: { words: string
 /**
  * A row the chat says in its own words (row-words.ts): what happened in grey, and the thing it
  * happened to beside it, in the page's own colour — a branch, a pull request's number, when a
- * quota comes back. The first half wraps, since a log line is a sentence; the second is one line,
+ * usage limit comes back. The first half wraps, since a log line is a sentence; the second is one line,
  * since it is a name. A failure paints the whole row, so the thing beside it is not lit against
  * the red.
  */

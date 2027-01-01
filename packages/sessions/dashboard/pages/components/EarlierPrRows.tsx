@@ -13,27 +13,27 @@ import { ChatParts, HandoffOffers, WorkRow, type UiChatPartProps } from '@openag
 type EarlierPr = NonNullable<UiChatPartProps['earlierPrs']>[number]
 
 /** The rows of a session's work: its earlier pull requests', then the modules' (`chat.part` at `work`). */
-export function WorkRows({ run }: { run: UiChatPartProps }) {
+export function WorkRows({ session }: { session: UiChatPartProps }) {
   return (
     <>
-      <EarlierPrRows {...run} />
-      <ChatParts at="work" run={run} />
+      <EarlierPrRows {...session} />
+      <ChatParts at="work" session={session} />
     </>
   )
 }
 
 /** A row per pull request the session opened before its last, the oldest first. */
-export function EarlierPrRows({ projectId, agentId, ended, projectName, earlierPrs = [] }: UiChatPartProps) {
+export function EarlierPrRows({ projectId, sessionId, ended, projectName, earlierPrs = [] }: UiChatPartProps) {
   return (
     <>
       {earlierPrs.map(pr => (
-        <EarlierPrRow key={pr.url} projectId={projectId} agentId={agentId} ended={ended} name={projectName || 'This project'} pr={pr} />
+        <EarlierPrRow key={pr.url} projectId={projectId} sessionId={sessionId} ended={ended} name={projectName || 'This project'} pr={pr} />
       ))}
     </>
   )
 }
 
-function EarlierPrRow({ projectId, agentId, ended, name, pr }: { projectId: string; agentId: string; ended: boolean; name: string; pr: EarlierPr }) {
+function EarlierPrRow({ projectId, sessionId, ended, name, pr }: { projectId: string; sessionId: string; ended: boolean; name: string; pr: EarlierPr }) {
   // Asked again as the request moves: one just merged offers no merge; one that conflicts, its merge greyed.
   const again = useMemo(() => ({}), [pr.state, pr.conflictsWith])
   const open = pr.state === 'open' || pr.state === 'draft'
@@ -44,7 +44,7 @@ function EarlierPrRow({ projectId, agentId, ended, name, pr }: { projectId: stri
       branch={pr.branch}
       summary={pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />}
       pr={pr}
-      actions={ended && open ? <HandoffOffers projectId={projectId} agentId={agentId} pr={pr.number} again={again} /> : undefined}
+      actions={ended && open ? <HandoffOffers projectId={projectId} sessionId={sessionId} pr={pr.number} again={again} /> : undefined}
     />
   )
 }

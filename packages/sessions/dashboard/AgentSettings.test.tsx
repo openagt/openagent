@@ -5,7 +5,7 @@ import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { checked } from '../../ui/dashboard/test-controls.js'
 import { AgentSettings } from './AgentSettings.js'
 
-// Settings › Coding agent: whether runs are named. The agent and model a session is on are its profile's (#3072).
+// Settings › Coding agent: whether sessions are named. The agent and model a session is on are its profile's (#3072).
 
 afterEach(() => {
   cleanup()

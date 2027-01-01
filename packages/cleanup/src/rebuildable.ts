@@ -11,7 +11,7 @@ const BUILT = new Set(['node_modules', 'dist', 'build', 'target', 'coverage', '.
 /** The file a tool puts in a folder to say it is a cache (https://bford.info/cachedir): Cargo's `target`, a virtual environment of uv's. */
 const CACHE_TAG = 'CACHEDIR.TAG'
 
-/** How deep repositories are looked for: a session's folder holds copies of repos, and a copy the worktrees its agent made (`<copy>/.branches/<name>`). */
+/** How deep repositories are looked for: a session's folder holds copies of repos, and a copy the ones its agent made in it (`<copy>/.branches/<name>`). */
 const DEPTH = 5
 
 /** The repositories in a folder, itself one or not, and the `node_modules` in it that are in none. */
@@ -42,7 +42,7 @@ async function builtIn(repo: string, git: GitRunner): Promise<string[]> {
   return folders.filter((_, at) => built[at])
 }
 
-/** When git's index of the repository at `repo` was last written: a commit, a checkout or an add. */
+/** When git's index of the repository at `repo` was last written: a commit, a copy or an add. */
 async function lastUsed(repo: string, git: GitRunner): Promise<number> {
   const index = await git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], repo).then(out => out.trim(), () => '')
   return stat(index).then(found => found.mtimeMs, () => 0)

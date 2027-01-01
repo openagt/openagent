@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { HostPerson } from '@openagt/git/plugin'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import type { Team } from '@openagt/team'
 import { rpcKind } from '@openagt/ui/rpc'
 import { rpcHost } from '@openagt/ui/testing'
@@ -27,9 +27,9 @@ const TEAM: Team = {
 }
 const ROM = '2+brillout@users.noreply.github.com'
 
-const session = (id: string, person: string | undefined, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-12-10T00:00:00Z', prompt: `do ${id}`, ...(person !== undefined ? { person } : {}), ...over })
+const session = (id: string, person: string | undefined, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt: '2026-12-10T00:00:00Z', prompt: `do ${id}`, ...(person !== undefined ? { person } : {}), ...over })
 
-function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[] }, over: Partial<MembersDeps> = {}): MembersDeps {
+function deps(of: { shop?: SessionSummary[]; blog?: SessionSummary[]; none?: SessionSummary[] }, over: Partial<MembersDeps> = {}): MembersDeps {
   return {
     projects: async () => [SHOP, BLOG],
     sessions: async project => (project === undefined ? of.none : project.id === SHOP.id ? of.shop : of.blog) ?? [],
@@ -58,7 +58,7 @@ test('everyone on the team and nobody else, each with the sessions they started 
 })
 
 test('someone added who never signed in is listed only with a session to show: one they called an agent for on GitHub', async () => {
-  const logins = async (shop: RunSummary[]) => (await teamMembers([SHOP.id], SINCE, deps({ shop })))!.map(({ login }) => login)
+  const logins = async (shop: SessionSummary[]) => (await teamMembers([SHOP.id], SINCE, deps({ shop })))!.map(({ login }) => login)
   assert.deepEqual(await logins([]), ['suleimansh', 'brillout'])
   assert.deepEqual(await logins([session('a', 'nitedani@users.noreply.github.com')]), ['nitedani', 'suleimansh', 'brillout'])
 })

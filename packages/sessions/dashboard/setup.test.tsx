@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 const CLAUDE_MISSING = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
-const CODEX_OUT = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix: { kind: 'log-in', command: 'codex login', problem: '`codex` is not logged in.' } }
+const CODEX_OUT = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.', fix: { kind: 'sign-in', command: 'codex login', problem: '`codex` is not signed in.' } }
 
 function hostAnswering(answers: Record<string, unknown>) {
   const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => (name in answers ? { ok: true, output: answers[name] } : { ok: false, error: `no ${name}` }))
@@ -22,7 +22,7 @@ function hostAnswering(answers: Record<string, unknown>) {
 }
 
 describe('the fixes of the coding agents’ items', () => {
-  test('an item about the run to start installs the agent it names, with the command its package declared', async () => {
+  test('an item about the session to start installs the agent it names, with the command its package declared', async () => {
     const { host, callComputer } = hostAnswering({ install: { ok: true } })
     expect(await installFix.run!(host, { item: 'agent:claude-code' })).toEqual({ ok: true })
     expect(callComputer).toHaveBeenCalledWith('install', { agent: 'claude-code' })

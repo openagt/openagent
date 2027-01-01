@@ -6,7 +6,7 @@ import { callerNow } from '@openagt/team'
 
 // The read model behind the dashboard (#405): where something works, and what waits on
 // the person, across the projects, each backed by the readers that own the files, so the dashboard stays a
-// projection of the same files. They live beside the daemon rather than in the browser's own tree so
+// projection of the same files. They live beside OpenAgent rather than in the browser's own tree so
 // it can serve them in-process; the dashboard calls them by name over `POST /_rpc/<name>`. What a
 // session's own page reads of it (its log, its live stream) is `@openagt/sessions`'s.
 

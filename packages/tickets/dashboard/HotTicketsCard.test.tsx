@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
@@ -17,7 +17,7 @@ beforeEach(() => {
 })
 
 // The card on the Overview, rendered from nothing but this package: a host answering the tickets
-// command and the project's runs, and, unless a test mounts one, no other module. Whether a row
+// command and the project's sessions, and, unless a test mounts one, no other module. Whether a row
 // leads to a queue is the installed modules' business, not the card's.
 
 const alpha = { id: 'p1', name: 'alpha', remote: 'github.com/me/project' }
@@ -26,8 +26,8 @@ const beta = { id: 'p2', name: 'beta', remote: 'github.com/me/project' }
 const ticket = (file: string, over: Record<string, unknown> = {}) => ({ file, title: file.replace(/\.md$/, ''), summary: '', date: '2026-08-01T00:00:00.000Z', planned: false, ...over })
 
 let host: FakeHost
-const render = (answers: Answers, agents: Parameters<typeof fakeHost>[1] = {}, modules: MountedModules = NO_MODULES) => {
-  host = fakeHost(answers, agents)
+const render = (answers: Answers, sessions: Parameters<typeof fakeHost>[1] = {}, modules: MountedModules = NO_MODULES) => {
+  host = fakeHost(answers, sessions)
   return renderWithHost(<HotTicketsCard projects={[alpha, beta]} />, host, modules)
 }
 
@@ -43,7 +43,7 @@ describe('HotTicketsCard', () => {
     expect(screen.getByText('urgent')).toBeTruthy()
     expect(screen.getByText('also-urgent')).toBeTruthy()
     expect(screen.queryByText('later')).toBeNull()
-    // Held by no run of the project's: held for nobody, and who claimed it said on its mark.
+    // Held by no session of the project's: held for nobody, and who claimed it said on its mark.
     expect(screen.getByLabelText('No session works on it, claimed by someone')).toBeTruthy()
     // A priority reads as it does on Tickets: in the same words and the same tone.
     expect(screen.getByLabelText('Priority 9').className).toContain(priorityTone('9'))
@@ -52,9 +52,9 @@ describe('HotTicketsCard', () => {
     expect(screen.getAllByText(/alpha/)).toHaveLength(2)
     expect(screen.getByText(/beta/)).toBeTruthy()
     expect(host.call).toHaveBeenCalledWith('p1', 'list', {})
-    // Only the runs holding a claim are asked for; a project with none claimed asks for no run.
-    expect(readAgents).toHaveBeenCalledWith('p1', { ids: ['someone'] })
-    expect(readAgents).toHaveBeenCalledTimes(1)
+    // Only the sessions holding a claim are asked for; a project with none claimed asks for no session.
+    expect(readSessions).toHaveBeenCalledWith('p1', { ids: ['someone'] })
+    expect(readSessions).toHaveBeenCalledTimes(1)
   })
 
   test('a high-priority ticket in review stays off the card; a waiting one, of any priority, is in Waiting with what it waits on', async () => {
@@ -80,36 +80,36 @@ describe('HotTicketsCard', () => {
     expect(within(screen.getByRole('region', { name: 'Waiting' })).getAllByRole('listitem')).toHaveLength(2)
   })
 
-  test('a row opens the ticket\'s page; a claim held by one of the project\'s runs opens that run', async () => {
+  test('a row opens the ticket\'s page; a claim held by one of the project\'s sessions opens that session', async () => {
     render(
-      { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'run-1' })] }, p2: { list: [] } },
-      { p1: [{ id: 'run-1', name: 'login-page', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'session-1' })] }, p2: { list: [] } },
+      { p1: [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     fireEvent.click(await screen.findByText('held'))
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['held.md'], 'p1')
     expect(screen.getByRole('link', { name: 'held' }).getAttribute('href')).toBe('/p1/tickets/held.md')
-    // The run at work opens from the mark that says so.
+    // The session at work opens from the mark that says so.
     fireEvent.click(screen.getByRole('link', { name: 'Its session is working, claimed by login-page: open the session' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-1')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-1')
   })
 
-  test('a claim is told apart by its run: one at work, or waiting on an answer, is being worked on; one whose run stopped holds the ticket for nobody', async () => {
+  test('a claim is told apart by its session: one at work, or waiting on an answer, is being worked on; one whose session stopped holds the ticket for nobody', async () => {
     render(
       {
         p1: {
           list: [
-            ticket('busy.md', { locked: true, lockedBy: 'run-1' }),
-            ticket('asking.md', { locked: true, lockedBy: 'run-2' }),
-            ticket('left.md', { locked: true, lockedBy: 'run-3' }),
+            ticket('busy.md', { locked: true, lockedBy: 'session-1' }),
+            ticket('asking.md', { locked: true, lockedBy: 'session-2' }),
+            ticket('left.md', { locked: true, lockedBy: 'session-3' }),
           ],
         },
         p2: { list: [] },
       },
       {
         p1: [
-          { id: 'run-1', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' },
-          { id: 'run-2', status: 'waiting', startedAt: '2026-08-01T00:00:00.000Z' },
-          { id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-1', status: 'running', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-2', status: 'waiting', startedAt: '2026-08-01T00:00:00.000Z' },
+          { id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' },
         ],
       },
     )
@@ -118,20 +118,20 @@ describe('HotTicketsCard', () => {
     expect(working).toContain('busy')
     expect(working).toContain('asking')
     expect(screen.getByRole('region', { name: 'Claimed, session stopped' }).textContent).toContain('left')
-    expect(screen.getByLabelText('Its session waits on your answer, claimed by run-2: open the session')).toBeTruthy()
+    expect(screen.getByLabelText('Its session waits on your answer, claimed by session-2: open the session')).toBeTruthy()
     // The claims held for nobody come first: they are the ones a person has to act on.
     expect(within(screen.getByRole('region', { name: 'Hot tickets' })).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Claimed, session stopped')
   })
 
-  test('a claim whose run stopped is gone on with in its run, or let go: the claim is lifted, whoever holds it, and the card reads again; it is not offered to the queue meanwhile', async () => {
+  test('a claim whose session stopped is gone on with in its session, or let go: the claim is lifted, whoever holds it, and the card reads again; it is not offered to the queue meanwhile', async () => {
     render(
-      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })], 'release left.md --force': { ok: true } }, p2: { list: [] } },
-      { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'session-3' })], 'release left.md --force': { ok: true } }, p2: { list: [] } },
+      { p1: [{ id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     await screen.findByText('left')
     expect(screen.queryByRole('button', { name: 'Add to queue' })).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'Continue' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-3')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-3')
     const reads = host.call.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', 'left.md', '--force'], 'tickets'))
@@ -140,8 +140,8 @@ describe('HotTicketsCard', () => {
 
   test('a release that is refused says why on a line of its own, under the title and the presses', async () => {
     render(
-      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })] }, p2: { list: [] } },
-      { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
+      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'session-3' })] }, p2: { list: [] } },
+      { p1: [{ id: 'session-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
     )
     await screen.findByText('left')
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))

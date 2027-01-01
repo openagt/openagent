@@ -37,7 +37,7 @@ export async function sendStartedAgain(ctx: DashboardContext, folder: string | n
 }
 
 /**
- * Open a project's folder in the OS file manager or an editor (#490). Localhost-only: the daemon
+ * Open a project's folder in the OS file manager or an editor (#490). Localhost-only: OpenAgent
  * spawns a local command against the project's own registered path. A project with no folder
  * here returns an error rather than spawning anything.
  */

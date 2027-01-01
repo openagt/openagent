@@ -15,7 +15,7 @@ import { constants as zlib, createGzip } from 'node:zlib'
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
  * header to every cross-site request, so we reject any POST whose Origin is not this
  * same server — otherwise a page on `evil.com` could `fetch()` the localhost dashboard and start or
- * steer a run, and so could a page another program serves on this computer: an app an agent made,
+ * steer a session, and so could a page another program serves on this computer: an app an agent made,
  * on another port of `localhost` or another address of this computer's. An
  * absent Origin means a non-browser caller (curl, the test suite) with no ambient session to abuse,
  * so it passes. Lives here beside the mount, its only caller.
@@ -87,7 +87,7 @@ export function moduleCallOf(path: string): { pkg: string; name: string } | unde
 }
 
 /**
- * The most a call's body may be, so a bad caller cannot make the daemon buffer without limit: room
+ * The most a call's body may be, so a bad caller cannot make OpenAgent buffer without limit: room
  * for an image a message goes with, sent whole as base64, a third more than its bytes.
  */
 const BODY_LIMIT = 6 * 1024 * 1024
@@ -123,7 +123,7 @@ async function answer(ctx: DashboardContext, name: string, args: unknown[]): Pro
     const ret = moduleCall ? await callModule(ctx, args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await callRpc(ctx, name, args)
     return { status: 200, body: { ret } }
   } catch (err) {
-    // An RPC that throws is a failed call, not a dead daemon: answered, and the daemon stays up.
+    // An RPC that throws is a failed call, not a dead OpenAgent: answered, and OpenAgent stays up.
     return { status: 500, body: { error: errorMessage(err) } }
   }
 }
@@ -201,9 +201,9 @@ async function serveBatch(ctx: DashboardContext, req: IncomingMessage, res: Serv
 }
 
 /**
- * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
+ * Mount the dashboard's RPC surface (#405) on OpenAgent's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/ui/rpc`), sent
- * `[projectId, input]`. It runs in the daemon process, and acts through
+ * `[projectId, input]`. It runs in the process of OpenAgent, and acts through
  * `context`.
  *
  * Cross-origin POSTs are rejected (CSRF: a page on evil.com must not steer or start a session), as
@@ -219,7 +219,7 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
   return async (req, res) => {
     // A fixed base, like every other request parse here: only the path and the query are read,
     // and a request carrying an empty or malformed `Host` made this throw — outside the handler's
-    // own try, so the daemon died of the unhandled rejection rather than answering the request.
+    // own try, so OpenAgent died of the unhandled rejection rather than answering the request.
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (url.pathname !== RPC_PREFIX && !url.pathname.startsWith(`${RPC_PREFIX}/`)) return false
     if (!isSameOriginRequest(req)) {
@@ -259,7 +259,7 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
       if (typeof change === 'string') unanswered.add(sent)
       await sent.finally(() => unanswered.delete(sent))
     } catch (err) {
-      // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without
+      // An RPC that throws is a failed call, not a dead OpenAgent: answer it and stay up. Without
       // this a rejected promise inside the mount became an unhandled rejection. A body left
       // unread (one past the bound) ends the connection with the answer: what is left of it is
       // no next request, and a connection kept for one would stay open waiting for it.

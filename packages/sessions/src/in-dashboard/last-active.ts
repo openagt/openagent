@@ -9,10 +9,10 @@ import type { AppContext } from '@openagt/ui/plugin'
  * entry, a committed re-narration of the same sessions that could only ever be older.
  */
 export async function lastActive(project: ProjectRef, { plugins }: Pick<AppContext, 'plugins'>): Promise<string | undefined> {
-  const runs = await readRows(sessionsOf(plugins), project)
+  const sessions = await readRows(sessionsOf(plugins), project)
   // ISO timestamps sort chronologically.
-  return runs
-    .map(run => run.updatedAt || run.startedAt)
+  return sessions
+    .map(session => session.updatedAt || session.startedAt)
     .filter(Boolean)
     .sort()
     .at(-1)

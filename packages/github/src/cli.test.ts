@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import { dataDir, writeFileWhole, dataScopeAt } from '@openagt/local-data'
 import { excludeFromGit, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { projectId } from '@openagt/plugins'
@@ -25,13 +25,13 @@ interface Ran {
   err: string
 }
 
-/** A run's environment: the account it was given, one of OpenAgent's, so gh works as it. */
-const IN_A_RUN = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
+/** A session's environment: the account it was given, one of OpenAgent's, so gh works as it. */
+const IN_A_SESSION = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
 
 async function run(cwd: string, argv: string[], deps: CliDeps = {}): Promise<Ran> {
   const outLines: string[] = []
   const errLines: string[] = []
-  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_RUN, ...deps.env } })
+  const code = await runCli(argv, { cwd, stdout: line => outLines.push(line), stderr: line => errLines.push(line) }, { ...deps, env: { ...IN_A_SESSION, ...deps.env } })
   return { code, out: outLines.length ? JSON.parse(outLines.join('\n')) : undefined, err: errLines.join('\n') }
 }
 
@@ -51,7 +51,7 @@ test('no command: the usage; an unknown command, a bad flag: what was wrong and 
   assert.equal((await run('/r', ['requests', '--state', 'draft'])).code, 2)
 })
 
-test("fork: a session's checkout is pointed at the fork; any other clone is not, and the answer says where to push and how to open (#3121)", async () => {
+test("fork: a session's copy is pointed at the fork; any other clone is not, and the answer says where to push and how to open (#3121)", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-fork-')))
   try {
     const clone = join(root, 'r')
@@ -65,11 +65,11 @@ test("fork: a session's checkout is pointed at the fork; any other clone is not,
     assert.match(left.err, /`git push https:\/\/github\.com\/octo\/r-1\.git <branch>`.*`github open --fork octo\/r-1`/)
     assert.equal(git(clone, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/o/r.git')
 
-    const checkout = join(clone, '.branches', 'agent-x')
-    git(clone, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
-    const pointed = await run(checkout, ['fork'], { gh })
+    const copy = join(clone, '.branches', 'agent-x')
+    git(clone, 'worktree', 'add', '-q', '-b', 'agent-x', copy)
+    const pointed = await run(copy, ['fork'], { gh })
     assert.deepEqual([pointed.out, pointed.err], [{ ok: true, fork: 'octo/r-1' }, ''])
-    assert.equal(git(checkout, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/octo/r-1.git')
+    assert.equal(git(copy, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/octo/r-1.git')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -128,7 +128,7 @@ test('open: on the current branch or --branch, with the words given; --merge arm
     const first = await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.', '--merge'], { gh, env: {}, watch: async (_r, n) => void watched.push(n) })
     assert.equal(first.code, 0)
     assert.deepEqual(first.out, { ok: true, branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, existing: false, merge: { outcome: 'watching' } })
-    // The body opens with the line a comment opens with: here no run record, so the 🤖 line.
+    // The body opens with the line a comment opens with: here no session record, so the 🤖 line.
     assert.deepEqual(calls[1], ['pr', 'create', '--head', 'agent-fix', '--title', 'Fix it', '--body', '🤖 *automated*\n\nFixed.'])
     assert.deepEqual(watched, [42])
 
@@ -149,7 +149,7 @@ test('open: on the current branch or --branch, with the words given; --merge arm
   }
 })
 
-test("open, pressed in the dashboard for a session: the body is signed with the session's agent, as the agent signs a request it opens itself, over any run record", async () => {
+test("open, pressed in the dashboard for a session: the body is signed with the session's agent, as the agent signs a request it opens itself, over any session record", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -171,22 +171,22 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     assert.equal(opened.code, 0)
     assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort)\n\n${body}`)
 
-    // With the automation that opened it, a link to its run on the dashboard, the project by its folder's name. The dashboard is where people
+    // With the automation that opened it, a link to its session on the dashboard, the project by its folder's name. The dashboard is where people
     // reach it: the name its secure address's certificate is for, here a Tailscale name. The tickets it closes are the body's, as the agent
     // wrote them: the command links none (#3003).
     const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     const closing = 'Fixed.\n\nCloses tickets/2026-12-06_fix-it.md\nCloses #7'
-    const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'work-queue' } } })
+    const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', session: 'r9', started: { automation: 'work-queue' } } })
     assert.equal(automatic.code, 0, automatic.err)
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
     assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\n${closing}`)
-    // A person's session, by their username on a machine shared by a team; with no secure address here, the reader's own dashboard.
-    await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
+    // A person's session, by their username on a computer shared by a team; with no secure address here, the reader's own dashboard.
+    await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('https://experiment.tail928322.ts.net', 'http://localhost:4200')
     assert.equal(created[2]!.at(-1), `🤖 *automated* · [@rom's session](${installed}/r10)\n\n${closing}`)
-    // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
-    await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
+    // A session whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
+    await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
     await rm(config, { recursive: true, force: true })
   } finally {
@@ -217,7 +217,7 @@ test('open: an issue named after "does not close" in a sentence stays open, in t
   }
 })
 
-test("open --merge and merge, in an agent's run, arm whatever the body or a ticket's plan says of the uncertainty: when an agent may merge is its skills' to say, not the git host's (#3003)", async () => {
+test("open --merge and merge, in an agent's session, arm whatever the body or a ticket's plan says of the uncertainty: when an agent may merge is its skills' to say, not the git host's (#3003)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -241,8 +241,8 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
       if (args[1] === 'merge') return ''
       throw new Error(`unexpected ${args.join(' ')}`)
     }
-    const inRun = { AGENT_DIARY: join(dir, 'r1.jsonl') }
-    const writer = { driver: 'claude-code', run: 'r1' }
+    const sessionEnv = { AGENT_DIARY: join(dir, 'r1.jsonl') }
+    const writer = { driver: 'claude-code', session: 'r1' }
     const merges = (): number => calls.filter(c => c[1] === 'merge').length
     const automation = { ...writer, started: { automation: 'work-queue' } }
     const inSession = { ...writer, started: { person: true as const, login: 'rom' } }
@@ -250,10 +250,10 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
       for (const body of ['Closes tickets/2026-12-17_unsure.md', '**Uncertainty after the work: 2/10**', 'Fixed.']) {
         open = undefined
         const before = merges()
-        const opened = await run(dir, ['open', '--title', 'Fix it', '--body', body, '--merge'], { gh, env: inRun, writer: by })
+        const opened = await run(dir, ['open', '--title', 'Fix it', '--body', body, '--merge'], { gh, env: sessionEnv, writer: by })
         assert.equal(opened.code, 0, opened.err)
         assert.ok(!open!.body.includes('Waits for a review'), open!.body)
-        const landing = await run(dir, ['merge', '42'], { gh, env: inRun, writer: by })
+        const landing = await run(dir, ['merge', '42'], { gh, env: sessionEnv, writer: by })
         assert.equal(landing.code, 0, landing.err)
         assert.equal(merges() - before, 2, body)
       }
@@ -261,14 +261,14 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
     // Opened for review, nothing is armed.
     open = undefined
     const before = merges()
-    assert.equal((await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.'], { gh, env: inRun, writer: automation })).code, 0)
+    assert.equal((await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.'], { gh, env: sessionEnv, writer: automation })).code, 0)
     assert.equal(merges(), before)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test("open, in an agent's run, from a clone outside its session: the request is noted beside the run's log, once, so the session lists it after the clone is gone (#2664)", async () => {
+test("open, in an agent's session, from a clone outside its session: the request is noted beside the session's log, once, so the session lists it after the clone is gone (#2664)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -302,9 +302,9 @@ test("open, in an agent's run, from a clone outside its session: the request is 
     ])
     assert.deepEqual(await readOpened(note), lines)
 
-    // A press of the dashboard's records its request itself, and a person's open is no run's: neither is noted.
+    // A press of the dashboard's records its request itself, and a person's open is no session's: neither is noted.
     listed.length = 0
-    await run(clone, ['open', '--title=Bump'], { gh, env, writer: { run: 'r9' } })
+    await run(clone, ['open', '--title=Bump'], { gh, env, writer: { session: 'r9' } })
     listed.length = 0
     await run(clone, ['open', '--title=Bump'], { gh })
     assert.equal((await readOpened(note)).length, 2)
@@ -344,7 +344,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   assert.match(stuck.err, /could not be landed: Pull request is not mergeable/)
 })
 
-test("merge and watch, in an agent's run: a request for an issue opened by someone who cannot write to the project is refused, said with the issue; a person's merge, outside any run, is armed", async () => {
+test("merge and watch, in an agent's session: a request for an issue opened by someone who cannot write to the project is refused, said with the issue; a person's merge, outside any session, is armed", async () => {
   const gh: GhRunner = async args => {
     if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) return JSON.stringify({ url: 'https://github.com/o/r/pull/5', body: 'Closes #9' })
     if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
@@ -353,12 +353,12 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
     if (args[1] === 'merge') return ''
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
-  const inRun = { AGENT_DIARY: '/runs/r1.jsonl' }
-  const refused = await run('/r', ['merge', '5'], { gh, env: inRun })
+  const sessionEnv = { AGENT_DIARY: '/sessions/r1.jsonl' }
+  const refused = await run('/r', ['merge', '5'], { gh, env: sessionEnv })
   assert.equal(refused.code, 1)
   assert.deepEqual(refused.out, { ok: false, reason: 'merge-refused', number: 5, issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
   assert.equal(refused.err, 'pull request 5 does not merge by itself: it closes an issue opened by someone who cannot write to the project (#9 by @dani): a person with write access merges it')
-  const watched = await run('/r', ['watch', '5'], { gh, env: inRun })
+  const watched = await run('/r', ['watch', '5'], { gh, env: sessionEnv })
   assert.deepEqual([watched.code, (watched.out as { reason?: string }).reason], [1, 'merge-refused'])
   const pressed = await run('/r', ['merge', '5'], { gh })
   assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
@@ -409,8 +409,8 @@ test("merge: a pull request merged at once brings the project's folder, clean an
     await git(['push', '-q', 'origin', 'HEAD:main'], github)
     const folder = join(root, 'project')
     await clone(folder)
-    const checkout = join(folder, '.branches', 'agent-x')
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
+    const copy = join(folder, '.branches', 'agent-x')
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copy], folder)
     await excludeFromGit(folder, '/.branches', undefined, git)
     const url = 'https://github.com/o/r/pull/5'
     // GitHub merges the request: main has its squashed commit.
@@ -428,10 +428,10 @@ test("merge: a pull request merged at once brings the project's folder, clean an
     // The plugins on in the project are told, Tickets closing the ticket the pull request is for (ticket-platform's PR #11, 2026-12-03).
     const told: PullRequestMergedArgs[] = []
     const merged = async (args: PullRequestMergedArgs) => (told.push(args), ['2026-12-03_clean-event-urls.md'])
-    const landed = await run(checkout, ['merge', '5'], { gh, merged })
+    const landed = await run(copy, ['merge', '5'], { gh, merged })
     assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closed: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    assert.deepEqual(told.map(({ project, pullRequest }) => [project.id, project.dir, pullRequest]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the checkout')
+    assert.deepEqual(told.map(({ project, pullRequest }) => [project.id, project.dir, pullRequest]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the copy')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
@@ -442,7 +442,7 @@ test("merged: a pull request merged otherwise than by merge (GitHub's auto-merge
   const git = nodeGitRunner()
   try {
     await git(['init', '-q', '-b', 'main', folder], folder)
-    // The run that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
+    // The session that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
     const told: string[] = []
     const merged = async ({ pullRequest }: PullRequestMergedArgs) => (told.push(`#${pullRequest.number} ${pullRequest.body}`), pullRequest.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
     let state = 'OPEN'
@@ -470,13 +470,13 @@ test("merged: a pull request merged otherwise than by merge (GitHub's auto-merge
   }
 })
 
-test("merged tells the plugins whether a session at work opened the pull request: `github open` noted it in the session's checkout, so Tickets closes the ticket that session holds", async () => {
+test("merged tells the plugins whether a session at work opened the pull request: `github open` noted it in the session's copy, so Tickets closes the ticket that session holds", async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-held-')))
   const id = '2026-12-18T14-18-07-017Z'
   try {
     await nodeGitRunner()(['init', '-q', '-b', 'main', folder], folder)
     const merged = async ({ openedBy }: PullRequestMergedArgs) => ((await openedBy(id)) ? ['a.md'] : [])
-    const note = openedNoteIn(worktreePath(folder, id), id)
+    const note = openedNoteIn(copyPath(folder, id), id)
     await mkdir(dirname(note), { recursive: true })
     await noteOpened(note, { number: 7, url: 'https://github.com/o/r/pull/7' }, 'agent-seat-map')
     const gh: GhRunner = async args => JSON.stringify({ state: 'MERGED', url: `https://github.com/o/r/pull/${args[2]}`, body: 'Closes tickets/a.md' })
@@ -547,8 +547,8 @@ test('create: only for a project with no origin; --check names the repository; t
   assert.equal(has.err, 'this project already has an origin remote')
   assert.deepEqual(calls, [], 'GitHub is not asked for a project that is already somewhere')
 
-  const loggedOut = await run('/work/shop', ['create', '--check'], { gh: async () => Promise.reject(new Error('gh: not logged in')), git: noOrigin })
-  assert.deepEqual(loggedOut.out, { ok: false, reason: 'not-logged-in', detail: 'gh: not logged in' })
+  const signedOut = await run('/work/shop', ['create', '--check'], { gh: async () => Promise.reject(new Error('gh: not logged in')), git: noOrigin })
+  assert.deepEqual(signedOut.out, { ok: false, reason: 'not-signed-in', detail: 'gh: not logged in' })
   const taken = await run('/work/shop', ['create'], { gh: async args => (args[0] === 'api' ? 'suleiman\n' : Promise.reject(new Error('Name already exists on this account'))), git: noOrigin })
   assert.deepEqual(taken.out, { ok: false, reason: 'create-failed', detail: 'Name already exists on this account' })
   assert.equal(taken.err, 'the repository could not be created: Name already exists on this account')
@@ -617,7 +617,7 @@ test("people: GitHub's own address for an account says the account, with no comm
   const people = await run('/r', ['people', '1005638+brillout@users.noreply.github.com', 'someone@users.noreply.github.com'], { gh })
   assert.deepEqual(people.out, [
     { email: '1005638+brillout@users.noreply.github.com', login: 'brillout', avatar: 'https://avatars.githubusercontent.com/u/1005638' },
-    // Its older form, with no number: a guest's runs are kept under it.
+    // Its older form, with no number: a guest's sessions are kept under it.
     { email: 'someone@users.noreply.github.com', login: 'someone', avatar: 'https://github.com/someone.png' },
   ])
 })
@@ -631,13 +631,13 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   const posted = await run('/r', ['comment', '7', '--body', 'Working on it'], { gh, env: {} })
   assert.equal(posted.code, 0)
   assert.deepEqual(posted.out, { ok: true, id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
-  assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/issues/7/comments', '-f', 'body=🤖 *automated*\n\nWorking on it\n\n<!-- openagent -->'], 'no run record: the 🤖 line first; the hidden mark after the text')
+  assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/issues/7/comments', '-f', 'body=🤖 *automated*\n\nWorking on it\n\n<!-- openagent -->'], 'no session record: the 🤖 line first; the hidden mark after the text')
   // Out of a project no ticket is linked: its line stays, the only place that names it.
   await run('/r', ['comment', '7', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_x.md'], { gh, env: {} })
   assert.equal(asked[1]![3], 'body=🤖 *automated*\n\nTicket made.\n\nTicket: tickets/2026-12-08_x.md\n\n<!-- openagent -->')
   asked.length = 1
 
-  // An agent a runner started: the run record beside its log says the coding agent, the model and the effort.
+  // An agent a runner started: the session record beside its log says the coding agent, the model and the effort.
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'claude-code', model: 'claude-sonnet-5-5', effort: 'high' }))
@@ -744,7 +744,7 @@ test("comment in a project: the first line links the session that wrote it on th
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }
-    const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'reply' } }
+    const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', session: 'r9', started: { automation: 'reply' } }
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
     const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)`
     assert.equal((await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer })).code, 0)
@@ -752,7 +752,7 @@ test("comment in a project: the first line links the session that wrote it on th
     // A body naming a ticket closes none: a comment links no ticket.
     await run(dir, ['comment', '7', '--reply-to', '123', '--body', 'Closes tickets/2026-12-06_fix-it.md'], { gh, env, writer })
     assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
-    // No run behind it: what wrote it alone.
+    // No session behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
     // A ticket the text names is the agent's to link, as the tickets skill says: the text is posted as it is (#3003).
     const tickets = join(await dataDir(await dataScopeAt(dir)), 'tickets')
@@ -766,36 +766,36 @@ test("comment in a project: the first line links the session that wrote it on th
   }
 })
 
-test("comment from a run's copy of a repo its project adds: the first line links the session in the run's project, not in one named as the copy (#2657)", async () => {
+test("comment from a session's copy of a repo its project adds: the first line links the session in the session's project, not in one named as the copy (#2657)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   try {
     const git = nodeGitRunner()
     const vike = join(dir, 'vike')
-    const checkout = join(vike, '.branches', 'agent-r9')
+    const vikeCopy = join(vike, '.branches', 'agent-r9')
     const config = join(dir, 'config')
     const sessions = join(config, 'openagent-sessions')
     const copy = join(sessions, 'r9', 'vike-react')
-    for (const repo of [vike, checkout, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
+    for (const repo of [vike, vikeCopy, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
-    // The run's log is kept in its checkout of the project, its record beside it.
-    mkdirSync(join(checkout, '.openagent'))
-    writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
+    // The session's log is kept in its copy of the project, its record beside it.
+    mkdirSync(join(vikeCopy, '.openagent'))
+    writeFileSync(join(vikeCopy, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
+    writeFileSync(join(vikeCopy, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'reply' } })}\n`)
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
-    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(checkout, '.openagent', 'r9.jsonl') }
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(vikeCopy, '.openagent', 'r9.jsonl') }
     assert.equal((await run(copy, ['comment', '7', '--body', 'Done'], { gh, env })).code, 0)
     const project = 'https://experiment.tail928322.ts.net/vike'
     assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
     // The dashboard's Open PR names the project itself.
-    await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
+    await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { session: 'r9', project: vike } })
     assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
     // A session with no project keeps its log in its own folder: its copy is no project's, and its own page is linked.
     const own = join(sessions, 'r10', 'vike-react')
     mkdirSync(join(sessions, 'r10', '.openagent'), { recursive: true })
     mkdirSync(own)
     await git(['init', '-q', '-b', 'main'], own)
-    await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { run: 'r10' } })
+    await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { session: 'r10' } })
     assert.equal(asked[2]![3], `body=🤖 *automated* · [session](https://experiment.tail928322.ts.net/session/r10)\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -819,7 +819,7 @@ test("comment and open from a session with no project: the first line links the 
     await git(['commit', '-q', '--allow-empty', '-m', 'init'], clone)
     const diary = join(session, '.openagent', '2026-12-13T08-00-00-000Z.jsonl')
     writeFileSync(diary.replace(/\.jsonl$/, '.json'), JSON.stringify({ id: '2026-12-13T08-00-00-000Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(diary, `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply', for: 'suleimansh' } })}\n`)
+    writeFileSync(diary, `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'reply', for: 'suleimansh' } })}\n`)
     const asked: string[][] = []
     const created: string[][] = []
     const gh: GhRunner = onIssues(async args => {
@@ -853,7 +853,7 @@ test("header: what a comment opens with, for what an agent posts any other way, 
     mkdirSync(logs)
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     writeFileSync(join(logs, 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-6', effort: 'high' }))
-    writeFileSync(join(logs, 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'work-queue' } })}\n`)
+    writeFileSync(join(logs, 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'work-queue' } })}\n`)
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(logs, 'r9.jsonl') }
@@ -957,18 +957,18 @@ test("a comment's text, as an agent wrote it: without the first line and the mar
   assert.equal(commentText('  Looks good.\n\n🤖 Generated with Claude Code\n'), 'Looks good.\n\n🤖 Generated with Claude Code')
 })
 
-test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
+test("who started the session that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'started-by-'))
   try {
     const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))
     const title = { kind: 'title', text: 'A name', at: '2026-12-07T00:00:00.000Z' }
-    assert.deepEqual(await startedIn(await log('a', title, { kind: 'start', prompt: '/work-queue', by: { openagent: 'scheduler', row: 'work-queue' } }, { kind: 'start', prompt: 'more', by: { login: 'rom' } })), { automation: 'work-queue' })
+    assert.deepEqual(await startedIn(await log('a', title, { kind: 'start', prompt: '/work-queue', by: { openagent: 'scheduler', automation: 'work-queue' } }, { kind: 'start', prompt: 'more', by: { login: 'rom' } })), { automation: 'work-queue' })
     assert.deepEqual(await startedIn(await log('t', { kind: 'start', prompt: 'fix it', by: { login: 'rom', name: 'Rom' } })), { person: true, login: 'rom' })
     assert.deepEqual(await startedIn(await log('p', { kind: 'start', prompt: 'fix it' })), { person: true })
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom', scheduled: true } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', automation: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, session: 'w', started: { person: true, login: 'rom', scheduled: true } })
     assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })

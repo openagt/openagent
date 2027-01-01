@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 describe('GitHub users and organizations', () => {
-  test('names one to list repos from, and takes one off', async () => {
+  test('names one to list repos from, and removes one', async () => {
     renderWithHost(<RepoOwnersSettings />, host)
     expect(await screen.findByText('vikejs')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('GitHub user or organization'), { target: { value: 'brillout' } })

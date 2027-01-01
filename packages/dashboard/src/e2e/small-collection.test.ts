@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/plugins'
-import type { Status } from '@openagt/scheduled-agents'
+import type { Status } from '@openagt/automations'
 import { makeFixtureRepo } from './fixture.js'
 
 const BIN = fileURLToPath(new URL('./small-collection-bin.js', import.meta.url))
@@ -22,7 +22,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
   await mkdir(shop)
   await mkdir(join(home, 'tmp'))
   await makeFixtureRepo(shop, { 'README.md': '# shop\n' }, { origin: join(home, 'origin.git'), folders: foldersOf({ XDG_CONFIG_HOME: config }) })
-  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OPENAGENT_') && name !== 'AGENT_ID'))
+  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OPENAGENT_') && name !== 'OPENAGENT_SESSION_ID'))
   const cli = spawn(process.execPath, [BIN, '--port', '0'], { cwd: home, env: { ...own, HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') }, stdio: ['ignore', 'pipe', 'pipe'] })
   const exited = once(cli, 'exit')
   try {
@@ -55,16 +55,16 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
     assert.deepEqual(modules.map(module => [module.package, module.computer === true ? 'computer' : module.projects]), [
       ['@openagt/projects', 'computer'],
       ['@openagt/sessions', 'computer'],
+      ['@openagt/automations', [id]],
       ['@openagt/git-branches', [id]],
       ['@openagt/github', [id]],
       ['@openagt/github-auto-reply', [id]],
-      ['@openagt/scheduled-agents', [id]],
       ['@openagt/skills', [id]],
     ])
     assert.equal((await fetch(url)).status, 200)
     // Automations came with it and works: the plugin's automation is on.
-    const status = await callPart<Status>('@openagt/scheduled-agents', 'status', id, {})
-    assert.deepEqual(status.schedule.map(row => [row.command, row.withPlugin]), [['reply', 'GitHub replies']])
+    const status = await callPart<Status>('@openagt/automations', 'status', id, {})
+    assert.deepEqual(status.schedule.map(row => [row.automation, row.withPlugin]), [['reply', 'GitHub replies']])
     assert.deepEqual(Object.keys(status.switches ?? {}), ['reply'])
   } finally {
     cli.kill('SIGINT')

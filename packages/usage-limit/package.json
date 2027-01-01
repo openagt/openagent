@@ -35,8 +35,8 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
+    "@openagt/automations": "workspace:*",
     "@openagt/plugins": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/ui": "workspace:*"
   },

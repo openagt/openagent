@@ -26,7 +26,7 @@ export interface Tile {
 
 const TILE = 'relative size-[120px] shrink-0 overflow-hidden rounded-[10px]'
 
-/** The tiles in a row, 8 apart; each with its X to take it out, when `onRemove` is given. */
+/** The tiles in a row, 8 apart; each with its X to remove it, when `onRemove` is given. */
 export function ImageTiles({ tiles, onRemove, className }: { tiles: Tile[]; onRemove?: ((key: string) => void) | undefined; className?: string | undefined }) {
   const [shown, setShown] = useState<Tile | null>(null)
   if (tiles.length === 0) return null
@@ -104,7 +104,7 @@ function TileFile({ tile, file }: { tile: Tile; file: NonNullable<Tile['file']> 
 
 /**
  * An image large, over the page, its name under it when it has one: its X, Esc or a click beside it
- * closes it. One that is a file the run's pane of files shows has a small button beside its name
+ * closes it. One that is a file the session's pane of files shows has a small button beside its name
  * (`onOpenFile`), as T3 Code's has: it opens the file there, as it is now, and closes the image.
  */
 export function ImageViewer({ src, name, onOpenFile, onClose }: { src: string | undefined; name?: string | undefined; onOpenFile?: (() => void) | undefined; onClose: () => void }) {

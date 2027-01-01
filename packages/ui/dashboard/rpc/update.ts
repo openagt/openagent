@@ -13,6 +13,6 @@ export const onUpdateList = rpc<typeof impl.onUpdateList>('onUpdateList')
 export const followUpdateBranch = rpc<typeof impl.followUpdateBranch>('followUpdateBranch')
 // The updates from one to another: "What changed" on the gear.
 export const updateChanges = rpc<typeof impl.updateChanges>('updateChanges')
-// Whether the machine updates OpenAgent by itself, and its owner's switch.
+// Whether the computer updates OpenAgent by itself, and its owner's switch.
 export const onUpdateAutomatically = rpc<typeof impl.onUpdateAutomatically>('onUpdateAutomatically')
 export const setUpdateAutomatically = rpc<typeof impl.setUpdateAutomatically>('setUpdateAutomatically')

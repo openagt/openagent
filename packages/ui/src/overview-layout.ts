@@ -3,7 +3,7 @@
 // project and one for "All projects" (his pick); a project never arranged is laid out as all
 // projects are, without the cards it does not have. A card a layout does not name (a package
 // installed after it was saved) comes after the ones it names, shown, at its own width: a new
-// card is seen. Node-free: the daemon keeps the layouts with the preferences, the page arranges by
+// card is seen. Node-free: OpenAgent keeps the layouts with the preferences, the page arranges by
 // them.
 
 /** How wide a card stands, as a share of the Overview's column. */

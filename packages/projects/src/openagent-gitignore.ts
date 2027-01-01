@@ -4,8 +4,8 @@ import { OPENAGENT_DIR } from '@openagt/plugins'
 /**
  * The `.openagent/.gitignore` (#313): one file, one content, written at install.
  *
- * Everything under `.openagent/` is this machine's or transient: a run's live files. The
- * lasting records (the runs, the `logs` skill's) live in the person's own folder
+ * Everything under `.openagent/` is this computer's or transient: a session's live files. The
+ * lasting records (the sessions, the `logs` skill's) live in the person's own folder
  * (#1582/#1769), so nothing is tracked, this file included: git shows no trace of the directory.
  */
 

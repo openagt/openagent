@@ -15,7 +15,7 @@ import { createContext, useContext } from 'react'
 import type { ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import { callModule, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
+import { OpenAgentDownContext } from '../lib/use-openagent-health.js'
 import type { LiveConnection, LivePerson } from '../lib/live.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
@@ -32,21 +32,21 @@ export { ACCOUNTS_SETTINGS, CARD_ORDER, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM
  */
 export const NO_PROJECT = SESSIONS_ID
 
-/** What starting a run answered: the run's id, or in words why there is none. */
-type StartRunResult = { ok: true; agentId: string } | { ok: false; error: string }
+/** What starting a session answered: the session's id, or in words why there is none. */
+type StartSessionResult = { ok: true; sessionId: string } | { ok: false; error: string }
 
 /**
  * What the dashboard gives the module it is rendering. Every service is generic — a project, a
- * run, a page, a command — and none names a skill: what a module composes out of them is its own.
+ * session, a page, a command — and none names a skill: what a module composes out of them is its own.
  */
 export interface ModuleHost {
-  /** The package the module came from: the one whose commands {@link runCommand} runs. */
+  /** The package the module came from: the one whose commands {@link runSession} runs. */
   package: string
   /**
    * Run one of the module package's own commands in one project and get its JSON output: the
    * same command an agent runs (`npx <command> …`). `command` names one when the package has several.
    */
-  runCommand(projectId: string, args: string[], command?: string): Promise<ModuleCommandResult>
+  runSession(projectId: string, args: string[], command?: string): Promise<ModuleCommandResult>
   /**
    * The same, for a command that changes the project's data (a claim released, an entry added):
    * the dashboard then forgets what it had read, so the change shows at once instead of at the
@@ -57,8 +57,8 @@ export interface ModuleHost {
   /**
    * Call one of the functions of the module's own server part (its package's `./server`, each a
    * `read` or an `act` of `@openagt/ui/rpc`) in one project, with `input`, a JSON object;
-   * `input.agentId` names the run the call is about, when it is about one. Answered in the
-   * daemon's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
+   * `input.sessionId` names the session the call is about, when it is about one. Answered in the
+   * OpenAgent's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
    * the server file.
    */
   call(projectId: string, name: string, input: object): Promise<ModuleCallResult>
@@ -76,9 +76,9 @@ export interface ModuleHost {
    */
   live(projectId: string, name: string, room: string): LiveConnection
   /** Open one agent's page in the dashboard: its live feed while it runs, its record after. */
-  openAgent(projectId: string, agentId: string): void
+  openSession(projectId: string, sessionId: string): void
   /** The address of one agent's page: a link's `href`, for a link that also opens in a new tab. */
-  agentHref(projectId: string, agentId: string): string
+  sessionHref(projectId: string, sessionId: string): string
   /**
    * Open a page a module adds (this one's or another's), at a sub-path, in the project picked in
    * the dashboard, or in `projectId`, which is then the one picked: `openPage('tickets', [file], projectId)`.
@@ -113,27 +113,27 @@ export interface ModuleHost {
   /** The address `openSettings` with the same arguments goes to (`/settings/skills`): a link's `href`, for a link that also opens in a new tab. */
   settingsHref(entry: string, item?: string): string
   /**
-   * Start a run in one project with this prompt, on the person's Default profile (which tool, which
+   * Start a session in one project with this prompt, on the person's Default profile (which tool, which
    * model, how far its work goes), and land on it, unless `land` is false: then the dashboard stays where
-   * it is, for a module that starts several runs in a row. With a `title`, the run goes by that name
-   * rather than one a small model makes of the prompt: a module that knows what the run is about
-   * (a ticket's title) names it. Answers the run's id, or why there is none.
+   * it is, for a module that starts several sessions in a row. With a `title`, the session goes by that name
+   * rather than one a small model makes of the prompt: a module that knows what the session is about
+   * (a ticket's title) names it. Answers the session's id, or why there is none.
    */
-  startRun(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartRunResult>
+  startSession(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartSessionResult>
   /**
-   * Stop a run where it is, as the session's own Stop button does: its agent ends the turn it is
-   * in, and a message goes on with it. For a module that shows a run working outside its page (a
+   * Stop a session where it is, as the session's own Stop button does: its agent ends the turn it is
+   * in, and a message goes on with it. For a module that shows a session working outside its page (a
    * design's canvas, while the agent answers a comment). Answers why where there is nothing to stop.
    */
-  stopRun(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
+  stopSession(projectId: string, sessionId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
-  configureRun(projectId: string, prompt: string): void
+  configureSession(projectId: string, prompt: string): void
   /**
-   * Open one of the module's own panes (`chat.pane`, by its id) beside a run's chat: its tab opened
-   * and shown, the side panel open, kept for the run's page as a person's own pick is. A card in the
+   * Open one of the module's own panes (`chat.pane`, by its id) beside a session's chat: its tab opened
+   * and shown, the side panel open, kept for the session's page as a person's own pick is. A card in the
    * chat opens its pane by itself when the turn going on made what the pane shows (`live` of `chat.call`).
    */
-  openPane(projectId: string, agentId: string, pane: string): void
+  openPane(projectId: string, sessionId: string, pane: string): void
 }
 
 /** A person of a project, as its git host knows them. */
@@ -204,9 +204,9 @@ export function useModuleHost(): ModuleHost {
   return host
 }
 
-/** Whether OpenAgent is not answering right now, as the page's banner says: a press that starts a run is off while it is true. */
+/** Whether OpenAgent is not answering right now, as the page's banner says: a press that starts a session is off while it is true. */
 export function useOpenAgentDown(): boolean {
-  return useContext(DaemonDown)
+  return useContext(OpenAgentDownContext)
 }
 
 // The dashboard's own building blocks, so a module looks like the rest of the page.
@@ -217,15 +217,15 @@ export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
 export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
-export { QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
+export { UsageDot, usageLeft, usageTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
 // A part of a page named in its address (`#default`): named there, and kept in its place while what stands over it is drawn.
 export { nameInAddress } from '../lib/use-route.js'
 export { placeWhileDrawn } from '../lib/place-while-drawn.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
-/** For a read of runs: read again the moment the runs of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
-export { runsAgain } from '../lib/runs-changed.js'
+/** For a read of sessions: read again the moment the sessions of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
+export { sessionsAgain } from '../lib/sessions-changed.js'
 export { useKeptDraft } from '../lib/draft-handoff.js'
 export { FadeWhileStale } from '../components/FadeWhileStale.js'
 export { Badge } from '../components/ui/badge.js'
@@ -280,8 +280,8 @@ export { Segmented, segmentClass } from '../components/ui/segmented.js'
 export { ProjectMark } from '../components/ProjectMark.js'
 // What fills a place, for the package that declares it to draw.
 export { useViewsAt, useOptionsAt } from '../components/Places.js'
-/** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
-export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
+/** For a read of what a pick for every next session of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
+export { nextSessionAgain, tellNextSessionPicked } from '../lib/next-session-picked.js'
 // The projects the shell lists, and the word a module that changes the list sends it (`projects`'s).
 export { useProjects, projectsChanged } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'

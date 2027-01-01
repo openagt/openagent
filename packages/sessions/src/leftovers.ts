@@ -1,7 +1,7 @@
 import { readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AGENT_ID_ENV } from './folder/agent-id.js'
-import { isRunId } from './record.js'
+import { SESSION_ID_ENV } from './folder/session-id.js'
+import { isSessionId } from './record.js'
 
 /**
  * What sessions leave running on this computer (#2608): the processes their agents started that
@@ -9,10 +9,10 @@ import { isRunId } from './record.js'
  * them when a turn ends, since leaving one running is sometimes wanted: they are shown, and stopped
  * when a person asks or when their session is deleted.
  *
- * A session's processes are found by the `AGENT_ID` its run's process is started with
+ * A session's processes are found by the `OPENAGENT_SESSION_ID` its session's process is started with
  * (`runner.ts`): every process the agent starts inherits it, whatever process group or session it
  * moved to. One started with an emptied environment (`env -i`, `systemd-run --user`) loses it and
- * is not seen. Every run works as the dashboard's own user, so `/proc` shows each one's environment;
+ * is not seen. Every session works as the dashboard's own user, so `/proc` shows each one's environment;
  * another user's processes cannot be read, and are never listed nor stopped.
  *
  * Linux only, through `/proc`: elsewhere nothing is found.
@@ -36,11 +36,11 @@ export interface SeenProcess {
   startedAt: string
   /** Its command line, its arguments joined by spaces. */
   command: string
-  /** The run whose agent started it, by the id it carries in {@link AGENT_ID_ENV}; none for a process no run started, or one whose environment cannot be read. */
-  runId?: string
+  /** The session whose agent started it, by the id it carries in {@link SESSION_ID_ENV}; none for a process no session started, or one whose environment cannot be read. */
+  sessionId?: string
   /** The folder it works in, when it can be read. */
   cwd?: string
-  /** What it listens on: read only for a process a run started. */
+  /** What it listens on: read only for a process a session started. */
   ports: Listening[]
   /** It is in a network of its own (`netns-run`): its ports are not this computer's. */
   ownNetwork: boolean
@@ -79,20 +79,20 @@ async function hasProc(proc: ProcRoot): Promise<boolean> {
   )
 }
 
-/** The run id a process's environment carries, when it can be read and carries one. */
+/** The session id a process's environment carries, when it can be read and carries one. */
 function markIn(environ: string): string | undefined {
   for (const pair of environ.split('\0')) {
-    if (!pair.startsWith(`${AGENT_ID_ENV}=`)) continue
-    const id = pair.slice(AGENT_ID_ENV.length + 1)
-    return isRunId(id) ? id : undefined
+    if (!pair.startsWith(`${SESSION_ID_ENV}=`)) continue
+    const id = pair.slice(SESSION_ID_ENV.length + 1)
+    return isSessionId(id) ? id : undefined
   }
   return undefined
 }
 
 /** The session this process was started from, if any: its own processes are not what a session left. */
-const OWN_MARK = process.env[AGENT_ID_ENV]
+const OWN_MARK = process.env[SESSION_ID_ENV]
 
-/** One IPv4 address as `/proc/net/tcp` writes it: 8 hex digits, the bytes in the machine's order (little-endian). */
+/** One IPv4 address as `/proc/net/tcp` writes it: 8 hex digits, the bytes in the computer's order (little-endian). */
 function ipv4(hex: string): string {
   const bytes = [0, 2, 4, 6].map(at => parseInt(hex.slice(at, at + 2), 16))
   return bytes.reverse().join('.')
@@ -149,18 +149,18 @@ async function portsOf(proc: ProcRoot, pid: number): Promise<Listening[]> {
 }
 
 /**
- * The run that marked the process `pid` of `proc`, or one of the processes it comes from: none for a process no run started, one
- * that is gone, and everywhere but on Linux. Another user's environment cannot be read: such a process is no run's. Nor
+ * The session that marked the process `pid` of `proc`, or one of the processes it comes from: none for a process no session started, one
+ * that is gone, and everywhere but on Linux. Another user's environment cannot be read: such a process is no session's. Nor
  * is one of the session this dashboard was started from (a dashboard run from a session, by a test or by hand): that
  * session's processes are the dashboard's own, itself among them, never offered to stop.
  */
-async function runIn(proc: ProcRoot, pid: number): Promise<string | undefined> {
+async function sessionIn(proc: ProcRoot, pid: number): Promise<string | undefined> {
   const mark = markIn(await readFile(join(proc.root, String(pid), 'environ'), 'utf8').catch(() => ''))
   return pid === process.pid || mark === OWN_MARK ? undefined : mark
 }
 
-/** The run that started a process of this computer, or one of the processes it comes from ({@link runIn}). */
-export const runOfProcess = (pid: number): Promise<string | undefined> => runIn(PROC, pid)
+/** The session that started a process of this computer, or one of the processes it comes from ({@link runIn}). */
+export const sessionOfProcess = (pid: number): Promise<string | undefined> => sessionIn(PROC, pid)
 
 /** One process as `/proc` shows it now; undefined when it is gone, or its stat cannot be read. */
 async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: string | undefined): Promise<SeenProcess | undefined> {
@@ -178,8 +178,8 @@ async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: st
     ports: [],
     ownNetwork: false,
   }
-  const runId = await runIn(proc, pid)
-  if (runId === undefined) return seen
+  const sessionId = await sessionIn(proc, pid)
+  if (sessionId === undefined) return seen
   const [cmdline, cwd, ports, net] = await Promise.all([
     readFile(join(dir, 'cmdline'), 'utf8').catch(() => ''),
     readlink(join(dir, 'cwd')).catch(() => undefined),
@@ -188,7 +188,7 @@ async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: st
   ])
   return {
     ...seen,
-    runId,
+    sessionId,
     command: cmdline.split('\0').filter(Boolean).join(' '),
     ...(cwd !== undefined ? { cwd } : {}),
     ports,
@@ -197,7 +197,7 @@ async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: st
 }
 
 /**
- * Every process of this computer, each a run started with what it is and listens on: one look at
+ * Every process of this computer, each a session started with what it is and listens on: one look at
  * `/proc`. A process that ends while it is read is left out. `[]` where there is no `/proc`; a
  * look that fails throws, so a reader never takes it for nothing running.
  */
@@ -213,28 +213,28 @@ export async function scanProcesses(proc: ProcRoot = PROC): Promise<SeenProcess[
   return seen.filter(one => one !== undefined)
 }
 
-/** What of a run the scan is told: the process its card names (its runner's), and whether the card says it works. */
-export interface RunAlive {
+/** What of a session the scan is told: the process its card names (its runner's), and whether the card says it works. */
+export interface SessionAlive {
   id: string
-  /** The process the run's card names: its own, which runs its agent. */
+  /** The process the session's card names: its own, which runs its agent. */
   pid?: number
   /** Its card says it works. */
   working?: boolean
 }
 
 /**
- * The processes `run` left running among those seen: the ones its id marks, but its own process
- * (the one its card names, while that one is still its) and what runs under it, which are the run
- * at work, its agent's commands with them. Once the run's process has ended, everything it marked
+ * The processes `session` left running among those seen: the ones its id marks, but its own process
+ * (the one its card names, while that one is still its) and what runs under it, which are the session
+ * at work, its agent's commands with them. Once the session's process has ended, everything it marked
  * is left over.
  */
-export function leftOf(processes: readonly SeenProcess[], run: RunAlive): SeenProcess[] {
+export function leftOf(processes: readonly SeenProcess[], session: SessionAlive): SeenProcess[] {
   const byPid = new Map(processes.map(one => [one.pid, one] as const))
-  const own = run.pid !== undefined ? byPid.get(run.pid) : undefined
-  // A pid of the card's taken since by a process another run started is no longer its. One with no
-  // mark is the run's own while its card says it works: `agent-runner run` started by hand has
+  const own = session.pid !== undefined ? byPid.get(session.pid) : undefined
+  // A pid of the card's taken since by a process another session started is no longer its. One with no
+  // mark is the session's own while its card says it works: `agent-runner run` started by hand has
   // none, though its agent has.
-  const live = own !== undefined && (own.runId === run.id || (own.runId === undefined && run.working === true)) ? own.pid : undefined
+  const live = own !== undefined && (own.sessionId === session.id || (own.sessionId === undefined && session.working === true)) ? own.pid : undefined
   const underLive = (one: SeenProcess): boolean => {
     if (live === undefined) return false
     const passed = new Set<number>()
@@ -244,7 +244,7 @@ export function leftOf(processes: readonly SeenProcess[], run: RunAlive): SeenPr
     }
     return false
   }
-  return processes.filter(one => one.runId === run.id && !underLive(one))
+  return processes.filter(one => one.sessionId === session.id && !underLive(one))
 }
 
 /** The signals a stop sends, and how long it waits between them. */
@@ -263,7 +263,7 @@ function signallable(pid: number): boolean {
 }
 
 /**
- * Stop processes a run left running, each told SIGTERM, then SIGKILL after {@link STOP_GRACE_MS}
+ * Stop processes a session left running, each told SIGTERM, then SIGKILL after {@link STOP_GRACE_MS}
  * for one still there (the same pid and start time). A process leading a group whose every member
  * is among them is told as its group, so what it started goes with it. Only processes of `left` are
  * ever signalled: the caller hands what {@link leftOf} found in a scan made just now.
@@ -291,6 +291,6 @@ export async function stopProcesses(left: readonly SeenProcess[], again: () => P
   tell(left, 'SIGTERM')
   await wait(deps.graceMs ?? STOP_GRACE_MS)
   const after = await again()
-  const still = left.filter(one => after.some(now => now.pid === one.pid && now.startTicks === one.startTicks && now.runId === one.runId))
+  const still = left.filter(one => after.some(now => now.pid === one.pid && now.startTicks === one.startTicks && now.sessionId === one.sessionId))
   if (still.length > 0) tell(still, 'SIGKILL')
 }

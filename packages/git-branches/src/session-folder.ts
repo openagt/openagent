@@ -32,10 +32,10 @@ export async function sessionRepos(folders: readonly string[], git: GitRunner = 
 }
 
 /**
- * The repos a run's options name, as its steps may take them: each named by one folder's name,
+ * The repos a session's options name, as its steps may take them: each named by one folder's name,
  * no two alike, and copied from a repository's own top folder on this computer. Whoever wrote the
  * options named them; a name that would climb out of the session's folder, or a folder that is no
- * repository's top, refuses the run, saying which.
+ * repository's top, refuses the session, saying which.
  */
 export async function checkedRepos(repos: readonly SessionRepo[], git: GitRunner = nodeGitRunner()): Promise<SessionRepo[]> {
   for (const [i, repo] of repos.entries()) {
@@ -48,7 +48,7 @@ export async function checkedRepos(repos: readonly SessionRepo[], git: GitRunner
   return [...repos]
 }
 
-/** How long a new copy waits for its origin: a host that does not answer must not hold the run's start. */
+/** How long a new copy waits for its origin: a host that does not answer must not hold the session's start. */
 const ORIGIN_FETCH_MS = 20_000
 
 /**
@@ -100,18 +100,18 @@ export async function copiedFrom(repo: string, git: GitRunner = nodeGitRunner())
 }
 
 /**
- * A session's own folder in the sessions home, made when it is not there yet: where a run with no
- * project works, and where a run in a project keeps the copies of the repos it has as context,
- * its own work being in its checkout of the project. The folder itself has no branch and no git:
- * it stays when the run ends, holding what the agent made, and a resumed run goes on in it.
+ * A session's own folder in the sessions home, made when it is not there yet: where a session with no
+ * project works, and where a session in a project keeps the copies of the repos it has as context,
+ * its own work being in its copy of the project. The folder itself has no branch and no git:
+ * it stays when the session ends, holding what the agent made, and a resumed session goes on in it.
  *
  * Each repo the session has is a copy in it, under its name: a clone of the repo's folder, on a new
  * branch `agent-<id>`, its `origin` the repo's own (none when the repo has none, so nothing goes
  * back into the folder it came from). The branch starts from origin's default branch as origin has
- * it now, as a project's run does, or from origin's branch the repo names (`base`): what the folder is on, and commits it holds that were never
+ * it now, as a project's session does, or from origin's branch the repo names (`base`): what the folder is on, and commits it holds that were never
  * pushed, are the person's, and a pull request of the copy carries the session's work alone. A
  * repo with no origin, or one whose origin does not answer, starts from the folder as it is
- * committed. A clone and not a worktree: the repo is not
+ * committed. A clone and not a git worktree: the repo is not
  * the session's project, and the session leaves nothing in it; deleting the session's folder takes
  * it all. A copy already there is kept as it is, with the agent's work; one that is gone is made
  * again. `made` names the copies this call made, for the agent to be told of.
@@ -164,7 +164,7 @@ export async function addSessionRepos(
 /**
  * The repos in `folders` a session that has `have` is given beside them, each named beside its
  * repos and beside whatever else its folder holds ({@link sessionRepos}): the new ones alone, not
- * copied yet. A resume names them so, and its run's start copies them ({@link openSessionFolder}).
+ * copied yet. A resume names them so, and its session's start copies them ({@link openSessionFolder}).
  */
 export async function moreRepos(home: string, id: string, have: readonly SessionRepo[], folders: readonly string[], git: GitRunner = nodeGitRunner()): Promise<SessionRepo[]> {
   const taken = (await readdir(sessionFolder(home, id)).catch(() => [] as string[])).filter(name => !have.some(repo => repo.name === name))
@@ -172,7 +172,7 @@ export async function moreRepos(home: string, id: string, have: readonly Session
 }
 
 /**
- * The copies in a session's folder its repos do not name yet: each one made by `add` while its run
+ * The copies in a session's folder its repos do not name yet: each one made by `add` while its session
  * went on, which the copy itself says, naming the folder it was copied from. A repository the
  * agent cloned there on its own names none, and is no repo of the session's.
  */
@@ -189,10 +189,10 @@ export async function foundCopies(home: string, id: string, have: readonly Sessi
 }
 
 /**
- * A run in a project is over: the copies it never touched go, every one its folder holds, the
+ * A session in a project is over: the copies it never touched go, every one its folder holds, the
  * ones added while it went on too, and its session folder with them once it is empty. A copy is untouched when its tree is clean and neither a branch of it, its
  * HEAD (on no branch, perhaps) nor its stash holds a commit beyond the one it was made at, which the copy itself names. One with work stays, pushed or not:
- * a resumed run goes on in it, and its branch is where the session's work bar reads it. A copy that
+ * a resumed session goes on in it, and its branch is where the session's work bar reads it. A copy that
  * went is made again by a resume ({@link openSessionFolder}). A copy that does not say where it
  * started stays. Answers the names that went.
  */

@@ -284,7 +284,7 @@ export function bridgeScript(state: string | undefined): string {
   };
   // Whether an element holds more than words and breaks: what is set among them stays as it is typed in.
   var rich = function (el) { for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName !== 'BR') return true; return false; };
-  // What typing left in an element that is no part of a line of words (a block the browser made of a new line, pasted markup) is taken out, its words staying.
+  // What typing left in an element that is no part of a line of words (a block the browser made of a new line, pasted markup) is removed, its words staying.
   var tidy = function (el) {
     var inside = Array.prototype.slice.call(el.querySelectorAll('*'));
     inside.forEach(function (c) {
@@ -355,7 +355,7 @@ export function bridgeScript(state: string | undefined): string {
       var selection = window.getSelection();
       var range = document.createRange();
       range.selectNodeContents(el);
-      // Words alone are all selected, to be typed over. Among other things, the word double-clicked is, else the caret stands at the end: typing over all of it would take them out.
+      // Words alone are all selected, to be typed over. Among other things, the word double-clicked is, else the caret stands at the end: typing over all of it would remove them.
       var caret = marked && typeof x === 'number' && typeof y === 'number' && document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
       if (marked) range.collapse(false);
       selection.removeAllRanges();

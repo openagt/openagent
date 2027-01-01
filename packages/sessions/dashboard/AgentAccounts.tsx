@@ -1,8 +1,8 @@
 import { Plus, UserRound } from 'lucide-react'
-import { QuotaDot, Segmented, inPlace, quotaLeft } from '@openagt/ui/module'
+import { UsageDot, Segmented, inPlace, usageLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
-import { AUTOMATIC_ACCOUNT } from '../src/run-options.js'
-import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
+import { AUTOMATIC_ACCOUNT } from '../src/session-options.js'
+import { accountUse, longest, sessionAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a
 // profile's editor: which one a session starts on, and how full each is.
@@ -24,13 +24,13 @@ export function standingWords(account: AccountRow, now: number): string | undefi
   const window = longest(account)
   if (window === undefined) return undefined
   const resets = window.resetsAt !== undefined && window.resetsAt > now ? `, resets in ${timeUntil(window.resetsAt, now)}` : ''
-  return `${quotaLeft(window.percent)}% of its ${LIMITS[window.label] ?? `${window.label} limit`} left${resets}`
+  return `${usageLeft(window.percent)}% of its ${LIMITS[window.label] ?? `${window.label} limit`} left${resets}`
 }
 
 /** The ring of what is left of an account, as the button under the message box draws it, or a person's icon before that is read. */
 export function AccountRing({ account }: { account: AccountRow | undefined }) {
   const share = account && accountUse(account).share
-  return share !== undefined ? <QuotaDot left={quotaLeft(share)} /> : <UserRound className="size-3.5 shrink-0" aria-hidden />
+  return share !== undefined ? <UsageDot left={usageLeft(share)} /> : <UserRound className="size-3.5 shrink-0" aria-hidden />
 }
 
 /**
@@ -71,7 +71,7 @@ export function AgentAccountsRow({
   onRecheck: () => Promise<void>
 }) {
   const menu = useBoxMenu()
-  const accounts = runAccounts(view)
+  const accounts = sessionAccounts(view)
   const taken = takenAccount(view)
   // Of one account there is nothing to pick.
   const offersAutomatic = automatic !== undefined && accounts.length > 1

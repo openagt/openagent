@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { oneLine, type SpawnLike } from '@openagt/agent-driver'
 
-// Codex's app server asked something that is not a turn: who is logged in, how full the account
+// Codex's app server asked something that is not a turn: who is signed in, how full the account
 // is, a login. One process per question, in the Codex home it is about: each home is one login.
 
 /** How a Codex app server is reached for a question. */

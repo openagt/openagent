@@ -21,7 +21,7 @@ export const LauncherGlideContext = createContext<LauncherGlide | null>(null)
  * The page under its top bar: the question, and under it the box with what stands under the box.
  * From 768px up they are one group in the middle, a little above the centre (more room is kept
  * under the group than over it), and a group taller than the page scrolls from its top. There the
- * box's notes (what would stop a run, why a Start was refused) are laid between the question and the
+ * box's notes (what would stop a session, why a Start was refused) are laid between the question and the
  * box: the question and the notes are one stack standing on the box, so a note lifts the question
  * into the room over the group, and neither hides the other, nor does the box move. On a phone the
  * box is at the bottom and the question in the middle of the room over it, the notes over the page

@@ -1,22 +1,22 @@
-import type { RunQuestion } from '../run-summary.js'
-import type { ChoiceRequest, RunEvent } from './run-event.js'
+import type { SessionQuestion } from '../session-summary.js'
+import type { ChoiceRequest, SessionEvent } from './session-event.js'
 
 /** The `choice` event carries the full request; strip the `kind` discriminant. */
 type ChoiceEvent = { kind: 'choice' } & ChoiceRequest
 
 /**
- * Every question a run still waits on, in the order asked, read off the run's events. One rule
- * for every surface that offers an answer (the run page, "Waiting on human", the write
+ * Every question a session still waits on, in the order asked, read off the session's events. One rule
+ * for every surface that offers an answer (the session page, "Waiting on human", the write
  * that delivers the answer), so none offers what another would refuse.
  *
  * A `choice` event opens a question; asked again under the same id, the later one replaces it.
  * It closes when the agent goes on (any later event of the agent's own: the answer, or the
- * person's text, began a new turn), when a `choice-resolved` names it, and when the run ends
- * for good. An end that says `waiting` closes nothing: the run ended ON the question, its
- * checkout kept, and the answer resumes it. A run that died holding a question ends otherwise,
+ * person's text, began a new turn), when a `choice-resolved` names it, and when the session ends
+ * for good. An end that says `waiting` closes nothing: the session ended ON the question, its
+ * copy kept, and the answer resumes it. A session that died holding a question ends otherwise,
  * and its question goes with it (#1359): nobody would read the pick.
  */
-export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
+export function pendingChoices(events: readonly SessionEvent[]): ChoiceRequest[] {
   const open = new Map<string, ChoiceRequest>()
   for (const event of events) {
     if (event.kind === 'choice-resolved') open.delete(event.id)
@@ -33,8 +33,8 @@ export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
   return [...open.values()]
 }
 
-/** An open question as a module is told it ({@link RunQuestion}): the choice, with the questions asked with it. */
-export function runQuestion({ options, next, ...choice }: ChoiceRequest): RunQuestion {
+/** An open question as a module is told it ({@link SessionQuestion}): the choice, with the questions asked with it. */
+export function sessionQuestion({ options, next, ...choice }: ChoiceRequest): SessionQuestion {
   return { ...choice, options: [...options], ...(next !== undefined ? { next: next.map(asked => ({ ...asked, options: [...asked.options] })) } : {}) }
 }
 

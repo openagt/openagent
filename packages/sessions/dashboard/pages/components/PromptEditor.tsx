@@ -24,7 +24,7 @@ import type { MenuEntry } from '../lib/use-menu-entries.js'
 // the project's commands and the saved prompts, `@` the registered projects, `#` the project's
 // files. A project or a file is inserted as a chip that serializes back to plain text, so the
 // prompt over the wire is what it reads as, and it also adds the project's path or the file to
-// the Context (#439/#504); deleting the chip takes it out again. Markdown is live (StarterKit shortcuts) and
+// the Context (#439/#504); deleting the chip removes it again. Markdown is live (StarterKit shortcuts) and
 // round-trips via tiptap-markdown. Text flows out via onChange, and the handle only clears (handing
 // back what it held), restores that, focuses, loads and appends.
 
@@ -39,7 +39,7 @@ export interface PromptEditorHandle {
   focus: () => void
   /** Load a text (a command, a saved prompt) into the editor, with the caret unless `focus` is false. Returns whether it replaced a draft. */
   loadTemplate: (text: string, focus?: boolean) => boolean
-  /** Add a text after the draft's last line, as lines of its own: the caret, the chips and the scroll stay as they are, and one undo takes it out. */
+  /** Add a text after the draft's last line, as lines of its own: the caret, the chips and the scroll stay as they are, and one undo removes it. */
   append: (text: string) => void
   /** Type `#` or `/` at the caret, after a space where a word ends there, as a person would: its menu opens. */
   type: (trigger: '#' | '/') => void

@@ -96,7 +96,7 @@ export function oneLine(text: string): string {
 
 /**
  * How many characters of a tool call's output are kept. An output is a diary line, and the diary
- * is copied onto the run's record: the limit keeps a run of many calls a small file.
+ * is copied onto the session's record: the limit keeps a run of many calls a small file.
  */
 export const OUTPUT_MAX = 4000
 

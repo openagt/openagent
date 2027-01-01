@@ -1,24 +1,24 @@
 import type { Publish } from './on-git-host.js'
-import type { ProfileAgentOptions, RunOptions } from './run-options.js'
+import type { ProfileAgentOptions, SessionOptions } from './session-options.js'
 
 // The agent profiles: what one is, and which one a session is on. Node-free: the dashboard's page shows them.
 
 /**
- * What a profile sets: the run options a session starts with where it picks none of its own.
+ * What a profile sets: the session options a session starts with where it picks none of its own.
  * `publish` may be `nothing`, "Off" said as such: with none set, a session started from the
  * dashboard commits.
  */
-export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 'caller' | 'agent-driver'> & { 'agent-driver'?: ProfileAgentOptions; publish?: Publish | 'nothing' }
+export type ProfileOptions = Omit<SessionOptions, 'host' | 'publish' | 'profiles' | 'caller' | 'agent-driver'> & { 'agent-driver'?: ProfileAgentOptions; publish?: Publish | 'nothing' }
 
 /**
- * An agent profile, a profile for short (#2394): a name and a saved set of run options, made once
- * and used in any project or none. A run on it gets its options under the ones picked for that run
- * alone. Default is the one a run is on when none is picked, so its options are what every session
+ * An agent profile, a profile for short (#2394): a name and a saved set of session options, made once
+ * and used in any project or none. A session on it gets its options under the ones picked for that session
+ * alone. Default is the one a session is on when none is picked, so its options are what every session
  * starts with (#3072), and what another profile leaves unset. It is built
  * in until it is changed, never removed or renamed.
  */
 export interface Profile {
-  /** The name as a path-safe word: what a pick and a run's record name it by. */
+  /** The name as a path-safe word: what a pick and a session's record name it by. */
   id: string
   name: string
   options: ProfileOptions

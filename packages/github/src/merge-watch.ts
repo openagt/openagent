@@ -24,7 +24,7 @@ export const WATCH_EVERY_MS = 60_000
 /** How long a watcher waits at most: a suite still pending after this is left to a person. */
 export const WATCH_FOR_MS = 6 * 60 * 60_000
 
-/** Under `.branches/`: one log per watched pull request. Not a checkout name, so nothing lists it. */
+/** Under `.branches/`: one log per watched pull request. Not a copy name, so nothing lists it. */
 export const WATCH_LOG_DIR = 'merge-on-green'
 
 export type WatchOutcome =

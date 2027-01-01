@@ -12,7 +12,7 @@ import {
   usePolled,
 } from '@openagt/ui/module'
 import { SetupLine, SetupLoading, SetupPress, SetupSaid, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { Avatar } from './Accounts.js'
 import { useAddAccount } from './AddAccount.js'
 import { server, useAccounts, type AccountsRead } from './calls.js'
@@ -25,11 +25,11 @@ import { server, useAccounts, type AccountsRead } from './calls.js'
 //
 // In the launcher its list picks the account that session works as, over its profile's, or adds
 // one; with none picked, the first OpenAgent has. With no account, the line says so, and its press
-// adds one. In a session it says the account its record keeps: a run recorded before that was kept
+// adds one. In a session it says the account its record keeps: a session recorded before that was kept
 // says it was not. In a profile's editor it is the profile's account, over Default's, or not picked.
 
-/** The run options with github's account set, or taken out. */
-function withAccount(options: RunOptions, login: string | undefined): RunOptions {
+/** The session options with github's account set, or removed. */
+function withAccount(options: SessionOptions, login: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { account: _old, ...github } = was ?? {}
   const kept = login !== undefined ? { ...github, account: login } : github
@@ -38,7 +38,7 @@ function withAccount(options: RunOptions, login: string | undefined): RunOptions
 
 /** The account of `read` that `login` names and GitHub still takes; else the one a session works as where none is picked. */
 function inForce({ accounts }: AccountsRead, login: string | undefined): string | undefined {
-  return (accounts.find(account => account.login === login && account.ok) ?? accounts.find(account => account.runs))?.login
+  return (accounts.find(account => account.login === login && account.ok) ?? accounts.find(account => account.forSessions))?.login
 }
 
 export function AccountControl(props: UiComposerControlProps) {

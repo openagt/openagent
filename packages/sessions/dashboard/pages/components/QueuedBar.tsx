@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react'
 import { CornerDownLeft, PencilLine, X } from 'lucide-react'
 import { CodeWords, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
-import { DaemonDown } from '@openagt/ui/module/sessions'
+import { OpenAgentDownContext } from '@openagt/ui/module/sessions'
 
 // The messages queued for after the agent's turn (⌘Enter), as Claude Code on the web keeps them: not
 // in the chat, which they are no part of yet, but in a thin bar right above the message box, under
@@ -21,9 +21,9 @@ export interface QueuedRow {
   onRemove: () => void
 }
 
-/** The bar; nothing when no message is queued. `busy`: a send now is on its way. `refused`: why the run refused the last one. */
+/** The bar; nothing when no message is queued. `busy`: a send now is on its way. `refused`: why the session refused the last one. */
 export function QueuedBar({ messages, busy = false, refused }: { messages: readonly QueuedRow[]; busy?: boolean; refused?: string | undefined }) {
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   if (messages.length === 0) return null
   const count = `${messages.length} ${messages.length === 1 ? 'message' : 'messages'} queued`
   return (

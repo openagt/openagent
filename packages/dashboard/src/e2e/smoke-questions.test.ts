@@ -28,10 +28,10 @@ test('questions that arrive as the chat is watched show from the first, stay in 
     await page.getByRole('button', { name: 'Start agent' }).click()
     const { id } = await runIn(PROMPT, ['running'])
     await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor()
-    const checkouts = join(demo().project.cwd, '.branches')
-    for (const name of (await readdir(checkouts)).filter(name => name.includes(id))) {
-      await mkdir(join(checkouts, name, '.openagent'), { recursive: true })
-      await writeFile(join(checkouts, name, '.openagent', 'go'), '')
+    const copies = join(demo().project.cwd, '.branches')
+    for (const name of (await readdir(copies)).filter(name => name.includes(id))) {
+      await mkdir(join(copies, name, '.openagent'), { recursive: true })
+      await writeFile(join(copies, name, '.openagent', 'go'), '')
     }
     const card = page.getByRole('region', { name: 'Which way?' })
     await card.waitFor()

@@ -7,7 +7,7 @@ import { projectKey } from './folders.js'
 
 /** A project, as its data is found by. */
 export interface DataProject {
-  /** Its folder on this computer: the clone's own, never one of its worktrees. */
+  /** Its folder on this computer: the clone's own, never one of its copies. */
   readonly dir: string
   /** Its repository's address, `host/path` in lower case (`github.com/me/shop`); none for a project with no remote. */
   readonly remote?: string

@@ -8,14 +8,14 @@ import type { GhRunner } from './gh.js'
 import { jobFiles, jobState, lastLines, startJob, stopJob, type JobFiles } from './job.js'
 
 /**
- * The GitHub accounts OpenAgent has, and the one its runs use. They are OpenAgent's own, never the
+ * The GitHub accounts OpenAgent has, and the one its sessions use. They are OpenAgent's own, never the
  * person's: each account is a folder of its own, the folder `gh` keeps that account's login in
  * (`GH_CONFIG_DIR`), so nothing OpenAgent does reads or changes the person's own `gh`, git or
  * keychain, but for one thing outside Team mode: which login their own `gh` is signed in as,
  * whose public repositories the project picker lists (github's). An account is added by logging
  * it in here, in the browser.
  *
- * The runs' pick is kept in a file of its own, logins only.
+ * The sessions' pick is kept in a file of its own, logins only.
  */
 
 /** The host this package answers for. */
@@ -79,7 +79,7 @@ export function accountDir(root: string, login: string): string {
 /** Where a browser login waits until GitHub said yes; then it becomes the account's folder. */
 const ADDING = '.adding'
 
-/** Whether `dir` is one of OpenAgent's account folders: a run is given one, and works as it. */
+/** Whether `dir` is one of OpenAgent's account folders: a session is given one, and works as it. */
 export function isAccountDir(root: string, dir: string): boolean {
   const rel = relative(root, dir)
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) && isGithubLogin(rel)
@@ -146,22 +146,22 @@ export async function settleAdded(root: string, gh: GhRunner, cwd: string, files
   rmSync(dir, { recursive: true, force: true })
   renameSync(adding, dir)
   writeFile600(join(dir, 'account.json'), `${JSON.stringify(facts, null, 2)}\n`)
-  // On a machine shared by a team, the account is the one's who started its login.
+  // On a computer shared by a team, the account is the one's who started its login.
   const team = readPicks(picks).team
   if (team?.adding !== undefined) changeTeamPicks(({ adding, ...rest }) => ({ ...rest, owners: { ...rest.owners, [facts.login]: adding! } }), picks)
   return facts.login
 }
 
-/** Where the runs' pick is kept: beside OpenAgent's other files in the person's config folder. */
+/** Where the sessions' pick is kept: beside OpenAgent's other files in the person's config folder. */
 export function picksPath(env: NodeJS.ProcessEnv = process.env): string {
   if (env['XDG_CONFIG_HOME']) return join(env['XDG_CONFIG_HOME'], 'openagent-github.json')
   return join(env['HOME'] ?? homedir(), '.openagent-github.json')
 }
 
 interface PicksFile {
-  /** The account runs use, by host. */
-  runs: Record<string, string>
-  /** On a machine shared by a team: whose each account is, and which are shared. */
+  /** The account sessions use, by host. */
+  forSessions: Record<string, string>
+  /** On a computer shared by a team: whose each account is, and which are shared. */
   team?: TeamPicks
 }
 
@@ -174,7 +174,7 @@ export interface TeamPicks {
   owners: Record<string, string>
   shared: string[]
   adding?: string
-  /** Every owner's GitHub username, as last told: an account one of them added may be the machine's. */
+  /** Every owner's GitHub username, as last told: an account one of them added may be the computer's. */
   teamOwners?: string[]
 }
 
@@ -186,7 +186,7 @@ function readPicks(path: string): PicksFile {
     const file = JSON.parse(readFileSync(path, 'utf8')) as Partial<PicksFile> & { team?: Partial<TeamPicks> }
     const team = file.team && typeof file.team === 'object' ? file.team : undefined
     return {
-      runs: strings(file.runs),
+      forSessions: strings(file.forSessions),
       ...(team
         ? {
             team: {
@@ -201,7 +201,7 @@ function readPicks(path: string): PicksFile {
   } catch {
     // No file yet, or one that does not read: no pick.
   }
-  return { runs: {} }
+  return { forSessions: {} }
 }
 
 /** The team's word on the accounts: none said yet is an empty one. */
@@ -303,7 +303,7 @@ export async function installedAccounts(root: string, cwd: string, gh: GhRunner)
 }
 
 /** Whether `login` may be the account of work with no person behind it: not a member's own, which they do not share. */
-function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
+function mayBeThisComputers(login: string, team: TeamPicks | undefined): boolean {
   const owner = team?.owners[login]
   return owner === undefined || team!.shared.includes(login) || team!.teamOwners?.some(login => sameLogin(login, owner)) === true
 }
@@ -311,31 +311,31 @@ function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
 /** `login` became a teammate's own: what has no person behind it works as it no more. */
 export function ownAlone(login: string, path: string = picksPath()): void {
   const picks = readPicks(path)
-  if (picks.runs[HOST] !== login || mayBeMachines(login, picks.team)) return
-  const { [HOST]: _was, ...runs } = picks.runs
-  writePicks(path, { ...picks, runs })
+  if (picks.forSessions[HOST] !== login || mayBeThisComputers(login, picks.team)) return
+  const { [HOST]: _was, ...forSessions } = picks.forSessions
+  writePicks(path, { ...picks, forSessions })
 }
 
 /**
- * The account runs use where no profile names one, and work with no session behind it: the first
+ * The account sessions use where no profile names one, and work with no session behind it: the first
  * that is no teammate's own (team.ts), kept as such while OpenAgent has it.
  */
-export function runsAccount(accounts: readonly GhAccount[], path: string = picksPath()): string | undefined {
+export function sessionsAccount(accounts: readonly GhAccount[], path: string = picksPath()): string | undefined {
   const picks = readPicks(path)
-  const picked = picks.runs[HOST]
+  const picked = picks.forSessions[HOST]
   if (picked !== undefined && accounts.some(a => a.login === picked)) return picked
-  const first = accounts.find(a => mayBeMachines(a.login, picks.team))?.login
-  if (first !== undefined) writePicks(path, { ...picks, runs: { ...picks.runs, [HOST]: first } })
+  const first = accounts.find(a => mayBeThisComputers(a.login, picks.team))?.login
+  if (first !== undefined) writePicks(path, { ...picks, forSessions: { ...picks.forSessions, [HOST]: first } })
   return first
 }
 
 /**
- * The account runs use and its folder, read off the files alone, asking GitHub nothing: for
+ * The account sessions use and its folder, read off the files alone, asking GitHub nothing: for
  * OpenAgent's own copy of its login to a server. None when OpenAgent has no account.
  */
-export function runsAccountDir(env: NodeJS.ProcessEnv = process.env): { login: string; dir: string } | undefined {
+export function sessionsAccountDir(env: NodeJS.ProcessEnv = process.env): { login: string; dir: string } | undefined {
   const root = accountsRoot(env)
-  const login = runsAccount(accountLogins(root).map(name => ({ login: name, ok: true })), picksPath(env))
+  const login = sessionsAccount(accountLogins(root).map(name => ({ login: name, ok: true })), picksPath(env))
   return login === undefined ? undefined : { login, dir: accountDir(root, login) }
 }
 
@@ -395,18 +395,18 @@ export async function startLogin(root: string, files = jobFiles('login'), waitMs
   }
 }
 
-/** OpenAgent forgets an account: its folder goes, and a runs' pick that named it. The token is not ended. */
+/** OpenAgent forgets an account: its folder goes, and a sessions' pick that named it. The token is not ended. */
 export function forgetAccount(root: string, login: string, path: string = picksPath()): void {
   rmSync(accountDir(root, login), { recursive: true, force: true })
   const picks = readPicks(path)
-  const runs = picks.runs[HOST] === login ? Object.fromEntries(Object.entries(picks.runs).filter(([host]) => host !== HOST)) : picks.runs
-  // On a machine shared by a team, nothing of it is kept: whose it was, its sharing.
+  const forSessions = picks.forSessions[HOST] === login ? Object.fromEntries(Object.entries(picks.forSessions).filter(([host]) => host !== HOST)) : picks.forSessions
+  // On a computer shared by a team, nothing of it is kept: whose it was, its sharing.
   const team = picks.team && {
     ...picks.team,
     owners: Object.fromEntries(Object.entries(picks.team.owners).filter(([one]) => one !== login)),
     shared: picks.team.shared.filter(one => one !== login),
   }
-  writePicks(path, { runs, ...(team ? { team } : {}) })
+  writePicks(path, { forSessions, ...(team ? { team } : {}) })
 }
 
 /** Give up the login under way: its `gh` stops waiting, and nothing of it is kept. */
@@ -440,12 +440,12 @@ export function gitConfig(dir: string): [string, string][] {
  * settings changes. The settings already in the environment are kept.
  *
  * Its name goes on the commits made in `commitsIn` alone, git directories as git's `gitdir:`
- * matches them (the run's project, or its session's folder): a file of the account's folder that
+ * matches them (the session's project, or its session's folder): a file of the account's folder that
  * git includes there. Not git's own variables for a commit's author, which every repository a
  * command makes would take over its own: a project's tests that commit as their own user would
  * commit as the account. None given, or no facts kept: git signs as it would.
  */
-export function runEnv(token: string, dir: string, facts: AccountFacts | undefined, env: NodeJS.ProcessEnv = process.env, commitsIn: readonly string[] = []): Record<string, string> {
+export function sessionEnv(token: string, dir: string, facts: AccountFacts | undefined, env: NodeJS.ProcessEnv = process.env, commitsIn: readonly string[] = []): Record<string, string> {
   const given = Number(env['GIT_CONFIG_COUNT'] ?? 0) || 0
   const lines: [string, string][] = [
     // An empty helper drops every helper set before it; then one that answers with the token.

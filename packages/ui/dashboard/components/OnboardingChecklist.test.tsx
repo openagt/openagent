@@ -5,7 +5,7 @@ import type { Attention } from '../../src/index.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 
 // The first steps read their state over several RPC stubs and hooks; stub them all so nothing
-// reaches for a daemon and each step comes from a fixture instead.
+// reaches for OpenAgent and each step comes from a fixture instead.
 const onAttention = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/attention.js', () => ({ onAttention }))
 vi.mock('../rpc/person.js', () => ({ onPerson: vi.fn(async () => ({ name: 'Ada Lovelace' })) }))
@@ -128,8 +128,8 @@ describe('the first steps on the Overview', () => {
     expect(onAttention).toHaveBeenCalledWith(null, undefined)
   })
 
-  test("only what this computer needs set up is a step: not what a project or a run needs, nor what waits on the person", async () => {
-    onAttention.mockResolvedValue({ items: [CONNECT_GITHUB, { ...NO_TICKETS, scope: 'project', words: 'A project' }, { ...NO_TICKETS, scope: 'run', words: 'A run' }, { ...NO_TICKETS, kind: 'waiting', words: 'Waiting' }] })
+  test("only what this computer needs set up is a step: not what a project or a session needs, nor what waits on the person", async () => {
+    onAttention.mockResolvedValue({ items: [CONNECT_GITHUB, { ...NO_TICKETS, scope: 'project', words: 'A project' }, { ...NO_TICKETS, scope: 'session', words: 'A session' }, { ...NO_TICKETS, kind: 'waiting', words: 'Waiting' }] })
     steps()
     await waitFor(() => expect(row('Connect GitHub')).toBeTruthy())
     expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect GitHub'])

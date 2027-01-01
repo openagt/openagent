@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { PROJECTS } from '@openagt/plugins'
 import { gitignorePath, openagentGitignore } from './openagent-gitignore.js'
 import { memorySettings } from '@openagt/plugins/testing'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeSession } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import projectsModule from './module.js'
 
@@ -73,14 +73,14 @@ test("before a session's folder is made: in a project, its repository must be he
     ])
     const project = { id: 'shop-1', name: 'shop', dir: shop }
     const { beforeFolder } = projectsModule.sessions
-    await assert.rejects(async () => beforeFolder!(fakeRun({ project, settings })), /shop is not cloned on this computer yet/)
+    await assert.rejects(async () => beforeFolder!(fakeSession({ project, settings })), /shop is not cloned on this computer yet/)
     for (const one of [shop, lib]) execFileSync('git', ['init', '-q'], { cwd: one })
     execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/me/lib.git'], { cwd: lib })
 
-    const inProject = fakeRun({ project, settings })
+    const inProject = fakeSession({ project, settings })
     await beforeFolder!(inProject)
     assert.deepEqual([inProject.repos, inProject.projects], [[lib], []])
-    const alone = fakeRun({ settings })
+    const alone = fakeSession({ settings })
     await beforeFolder!(alone)
     assert.deepEqual([alone.repos, alone.projects], [[], [{ name: 'shop', dir: shop }, { name: 'lib', dir: lib }]])
   } finally {

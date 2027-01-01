@@ -22,7 +22,7 @@ afterEach(() => {
 /** The server part answers the call so: what the agent was told, or why nothing was. */
 const answers = (answered: { ok: true; said: string } | { ok: false; error: string }) => host.call.mockResolvedValue({ ok: true, output: answered })
 /** The answer the card sent, as its call of the server part carried it. */
-const sent = (answer: object, question = choice.id) => ['p1', 'answer', { agentId: 'r1', question, ...answer }]
+const sent = (answer: object, question = choice.id) => ['p1', 'answer', { sessionId: 'r1', question, ...answer }]
 const render = (ui: ReactElement) => renderWithHost(ui, host)
 
 const choice = {
@@ -35,7 +35,7 @@ const choice = {
   recommended: 'pg',
 }
 const several = { id: 'q2', title: 'Which checks?', multi: true, options: [{ id: 'lint', label: 'Lint', default: true }, { id: 'tests', label: 'Tests' }] }
-const panel = (over: Partial<Parameters<typeof QuestionCard>[0]> = {}) => <QuestionCard projectId="p1" agentId="r1" question={choice} {...over} />
+const panel = (over: Partial<Parameters<typeof QuestionCard>[0]> = {}) => <QuestionCard projectId="p1" sessionId="r1" question={choice} {...over} />
 const option = (name: RegExp) => screen.getByRole('radio', { name })
 
 describe('QuestionCard', () => {
@@ -145,7 +145,7 @@ describe('QuestionCard', () => {
     first.unmount()
 
     // Another session's question of the same id is its own.
-    const other = render(panel({ question: call, agentId: 'r2' }))
+    const other = render(panel({ question: call, sessionId: 'r2' }))
     expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
     other.unmount()
 
@@ -281,7 +281,7 @@ describe('QuestionCard', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }))
   })
 
-  test("a refused answer says why in the daemon's words, and the question stays answerable", async () => {
+  test("a refused answer says why in OpenAgent's words, and the question stays answerable", async () => {
     answers({ ok: false, error: 'this project has no resume hook' })
     render(panel())
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
@@ -445,10 +445,10 @@ describe('QuestionCard', () => {
   })
 
   test('a call the dashboard could not make says why, and the question stays answerable', async () => {
-    host.call.mockResolvedValue({ ok: false, error: 'the machine this run works on did not answer' })
+    host.call.mockResolvedValue({ ok: false, error: 'the computer this session works on did not answer' })
     render(panel())
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the machine this run works on did not answer'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the computer this session works on did not answer'))
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
   })
 

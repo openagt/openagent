@@ -3,11 +3,11 @@ import { act, renderHook } from '@testing-library/react'
 
 const onPreferences = vi.hoisted(() => vi.fn())
 const patchPreferences = vi.hoisted(() => vi.fn())
-const pinSession = vi.hoisted(() => vi.fn())
+const sendPin = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/preferences.js', () => ({
   onPreferences,
   patchPreferences,
-  pinSession,
+  pinSession: sendPin,
 }))
 
 const flush = () => act(async () => {
@@ -24,7 +24,7 @@ describe('preferences', () => {
     // The cache is module state, so each test needs a fresh module instance.
     vi.resetModules()
     onPreferences.mockReset()
-    // The daemon merges the patch and hands back what it stored (#1148); with nothing else
+    // OpenAgent merges the patch and hands back what it stored (#1148); with nothing else
     // stored, that is the patch itself.
     patchPreferences.mockReset().mockImplementation(async (patch: unknown) => ({ ok: true, preferences: patch }))
     openProject(null)
@@ -86,7 +86,7 @@ describe('preferences', () => {
     expect(patchPreferences).toHaveBeenCalledWith({ showThinking: true })
   })
 
-  test("a write adopts the daemon's answer, so a stale tab converges", async () => {
+  test("a write adopts OpenAgent's answer, so a stale tab converges", async () => {
     onPreferences.mockResolvedValue({ theme: 'dark' })
     // Another tab set the theme to light in the meantime; the merged result carries it back.
     patchPreferences.mockResolvedValue({ ok: true, preferences: { theme: 'light', showThinking: true } })
@@ -125,7 +125,7 @@ describe('preferences', () => {
 
   test('a failed write leaves the optimistic value in place', async () => {
     onPreferences.mockResolvedValue({ theme: 'dark' })
-    // What a daemon that could not save answers.
+    // What an OpenAgent that could not save answers.
     patchPreferences.mockResolvedValue({ ok: false, error: 'failed to save preferences' })
     const { usePreferences, updatePreferences } = await import('./preferences.js')
 
@@ -169,18 +169,18 @@ describe('preferences', () => {
 
   test('a pin is sent alone, never the list this tab has, and the pins another tab made are taken from the answer', async () => {
     onPreferences.mockResolvedValue({})
-    pinSession.mockResolvedValue({ ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
-    const { usePreferences, pinRun } = await import('./preferences.js')
+    sendPin.mockResolvedValue({ ok: true, preferences: { pinnedSessions: ['a', 'b'] } })
+    const { usePreferences, pinSession } = await import('./preferences.js')
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => pinRun('b', true))
+    act(() => pinSession('b', true))
     // Shown at once, on what this tab knows.
-    expect(result.current.pinnedRuns).toEqual(['b'])
-    expect(pinSession).toHaveBeenCalledWith('b', true)
+    expect(result.current.pinnedSessions).toEqual(['b'])
+    expect(sendPin).toHaveBeenCalledWith('b', true)
     expect(patchPreferences).not.toHaveBeenCalled()
     await flush()
-    expect(result.current.pinnedRuns).toEqual(['a', 'b'])
+    expect(result.current.pinnedSessions).toEqual(['a', 'b'])
   })
 
   test('themePreference falls back to system and resolvedDark honours the choice (#725)', async () => {

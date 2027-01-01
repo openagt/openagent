@@ -1,7 +1,7 @@
 /**
  * A read-through cache for the dashboard's slow reads (#1028).
  *
- * The dashboard polls. Every session view asks for its branch's PR, twice (the worktree bar and
+ * The dashboard polls. Every session view asks for its branch's PR, twice (the copy bar and
  * the handoff summary), on every navigation and again every ten seconds — and a git host read costs
  * about 600ms against a local git read's ten. So the same answer was being bought over and over,
  * and the panel waited for it each time.
@@ -38,7 +38,7 @@ export interface Cached<T> {
   pending: boolean
   /**
    * When this value was read, for a caller that knows of something that happened since and cannot
-   * be in it — a pull request the run opened as it ended, say. Absent while nothing is known yet.
+   * be in it — a pull request the session opened as it ended, say. Absent while nothing is known yet.
    */
   at?: number
 }

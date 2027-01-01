@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { AgentErrorCount } from './AgentErrorCount.js'
@@ -14,34 +14,34 @@ describe('AgentErrorCount', () => {
   })
 
   test('one error reads singular, the count alone: its headline is the hover', () => {
-    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not logged in' }]} />)
+    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not signed in' }]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
-    expect(screen.queryByText(/gh is not logged in/)).toBeNull()
+    expect(screen.queryByText(/gh is not signed in/)).toBeNull()
   })
 
-  test("the error a failed run's state already names is not counted again", () => {
+  test("the error a failed session's state already names is not counted again", () => {
     const usage = "You've hit your usage limit."
-    const failed: RunEvent[] = [
+    const failed: SessionEvent[] = [
       { kind: 'driver', event: { type: 'error', message: usage } },
       { kind: 'end', ok: false, detail: `codex exited (1): ${usage}` },
     ]
     const { container } = render(<AgentErrorCount events={failed} />)
     expect(container.textContent).toBe('')
     cleanup()
-    // An error the run went on from is another fact, and still counts beside the failure.
-    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not logged in' }, ...failed]} />)
+    // An error the session went on from is another fact, and still counts beside the failure.
+    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not signed in' }, ...failed]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 
-  test("an error of a turn the run went on from is history: a run resumed after its limit that then ended well says none", () => {
-    // As the diary of a run stopped by the five-hour limit, resumed once it reset, reads.
+  test("an error of a turn the session went on from is history: a session resumed after its limit that then ended well says none", () => {
+    // As the diary of a session stopped by the five-hour limit, resumed once it reset, reads.
     const limit = "You've hit your 5-hour limit · resets 7am (Europe/Budapest)"
-    const failedTurn: RunEvent[] = [
+    const failedTurn: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'Fix the bugs' } },
       { kind: 'driver', event: { type: 'error', message: limit } },
       { kind: 'end', ok: false, detail: 'claude-code exited (1)' },
     ]
-    const resumed: RunEvent[] = [...failedTurn, { kind: 'driver', event: { type: 'start', prompt: 'The limit has reset: continue.' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }]
+    const resumed: SessionEvent[] = [...failedTurn, { kind: 'driver', event: { type: 'start', prompt: 'The limit has reset: continue.' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }]
     const { container } = render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }]} />)
     expect(container.textContent).toBe('')
     cleanup()
@@ -53,12 +53,12 @@ describe('AgentErrorCount', () => {
     expect(screen.getByText('1 error')).toBeTruthy()
     cleanup()
     // And an error of the latest turn counts, however well the turns before it ended.
-    render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }, { kind: 'driver', event: { type: 'start', prompt: 'And this?' } }, { kind: 'error', headline: 'gh is not logged in' }, { kind: 'end', ok: true }]} />)
+    render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }, { kind: 'driver', event: { type: 'start', prompt: 'And this?' } }, { kind: 'error', headline: 'gh is not signed in' }, { kind: 'end', ok: true }]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 
   test('several errors read plural', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'error', headline: 'first thing broke' },
       { kind: 'error', headline: 'second thing broke' },
     ]

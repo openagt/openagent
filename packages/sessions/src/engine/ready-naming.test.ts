@@ -4,12 +4,12 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readyPrompt, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { readyPrompt, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { READY_NAMING_QUIET_MS, ReadyNaming, type NamingSetup } from './ready-naming.js'
 import { askName, givenName, NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 
-// A run's name, from a naming session started before the run was: the session waiting is taken
-// for the run, its process ended once it answered, and a run handed its name does not ask again.
+// A session's name, from a naming session started before the session was: the session waiting is taken
+// for the session, its process ended once it answered, and a session handed its name does not ask again.
 
 /**
  * A naming agent whose sessions are started ready; `said` answers each prompt. Its process lives
@@ -26,7 +26,7 @@ function namingAgent(said: (prompt: string) => string = () => 'Fix flaky login t
     namingModel: 'haiku',
     async start(opts) {
       starts.push(opts)
-      const session: DriverSession = {
+      const session: CodingAgentSession = {
         id: `naming-${starts.length}`,
         cwd: opts.cwd,
         prompt: () => Promise.reject(new Error('a naming session is only asked ready')),
@@ -62,7 +62,7 @@ const setupOf =
 /** Let the pool's background work (starting the next session) settle. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
-test('a run is named by the session waiting for it, and no naming process is left once it answered', async () => {
+test('a session is named by the session waiting for it, and no naming process is left once it answered', async () => {
   const agent = namingAgent()
   const pool = new ReadyNaming({ setup: setupOf(agent.driver) })
   await pool.prepare('/repo', 'claude-code')
@@ -77,14 +77,14 @@ test('a run is named by the session waiting for it, and no naming process is lef
   assert.equal(agent.starts.length, 1, 'the waiting session was the one asked')
   assert.match(agent.asked[0]!, /--------\nfix the flaky login test\n--------/)
   await settle()
-  // None is started for whatever run comes next: that one waited for a Start nobody made, and was
+  // None is started for whatever session comes next: that one waited for a Start nobody made, and was
   // replaced by another each time it was ended — a `claude -p` under the dashboard for good.
   assert.equal(agent.starts.length, 1, 'no next one is started')
   assert.equal(agent.alive(), 0, 'the process that answered is ended')
   await pool.close()
 })
 
-test('with none waiting, a run is still named, by a session started then, and ended after', async () => {
+test('with none waiting, a session is still named, by a session started then, and ended after', async () => {
   const agent = namingAgent()
   const pool = new ReadyNaming({ setup: setupOf(agent.driver) })
   assert.equal(await pool.name('/repo', 'make the readme shorter', 'claude-code'), 'Fix flaky login test')
@@ -120,7 +120,7 @@ test('the launcher checking again right after its Start starts no naming session
   await pool.prepare('/repo', 'claude-code')
   await settle()
   assert.equal(agent.starts.length, 1, 'no session is started for the check after the Start')
-  assert.equal(agent.alive(), 0, 'no naming process is left once the run is named')
+  assert.equal(agent.alive(), 0, 'no naming process is left once the session is named')
   // The launcher opened again later is a Start near, as ever.
   now += READY_NAMING_QUIET_MS
   await pool.prepare('/repo', 'claude-code')
@@ -157,7 +157,7 @@ test('a bare command and an agent with no small model are not named here', async
   assert.equal(await pool.name('/repo', '/triage quick', 'claude-code'), undefined)
   assert.equal(agent.starts.length, 0)
   await pool.close()
-  // An agent with no small model starts no naming session: the run's words stay its name.
+  // An agent with no small model starts no naming session: the session's words stay its name.
   const plain = namingAgent()
   const { namingModel: _none, ...withNone } = plain.driver
   const none = new ReadyNaming({ setup: setupOf(withNone) })
@@ -199,7 +199,7 @@ test('an answer that is a sentence names nothing', async () => {
   await pool.close()
 })
 
-test('a run takes the name its starter wrote, and asks itself when the starter got none', async () => {
+test('a session takes the name its starter wrote, and asks itself when the starter got none', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'given-name-'))
   try {
     const file = join(dir, 'name.json')
@@ -215,7 +215,7 @@ test('a run takes the name its starter wrote, and asks itself when the starter g
   }
 })
 
-test('a run handed a name file reads it and never asks; the file is out of the environment its agent gets', async () => {
+test('a session handed a name file reads it and never asks; the file is out of the environment its agent gets', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'given-name-'))
   const agent = namingAgent(() => 'Asked here')
   try {
@@ -230,7 +230,7 @@ test('a run handed a name file reads it and never asks; the file is out of the e
     process.env[NAME_FILE_ENV] = file
     const fallback = askName(agent.driver, 'fix the login test')
     await writeFile(file, '{}')
-    assert.equal(await fallback.title, 'Asked here', 'the starter got none: the run asks itself')
+    assert.equal(await fallback.title, 'Asked here', 'the starter got none: the session asks itself')
   } finally {
     delete process.env[NAME_FILE_ENV]
     await rm(dir, { recursive: true, force: true })

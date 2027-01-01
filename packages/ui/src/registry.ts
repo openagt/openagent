@@ -5,39 +5,39 @@ import { nodeFs } from './node-fs.js'
 
 /**
  * The user's dashboard preferences (#410), kept as a single JSON file `.bashrc`-style —
- * `$HOME/.openagent.json` — so the daemon owns one user file and the UI never needs
+ * `$HOME/.openagent.json` — so OpenAgent owns one user file and the UI never needs
  * localStorage. The list of projects is `projects`'s (`PROJECTS`, in the store).
  */
 
 /**
  * The dashboard's Global options (#410), persisted in the registry file so they
- * survive restarts without localStorage — the daemon reads/writes them, the SPA reads
+ * survive restarts without localStorage — OpenAgent reads/writes them, the SPA reads
  * them over `POST /_rpc/onPreferences`. Mostly flat booleans mirroring the Start form's
  * toggles; every field is optional and absent means off, except where a field documents its
  * own default below.
  */
 export interface Preferences {
   /**
-   * How the sidebar orders its list of runs: `prompted` (the one last prompted first, whoever or
+   * How the sidebar orders its list of sessions: `prompted` (the one last prompted first, whoever or
    * whatever sent it), `created` (newest started first), `updated` (the one that last did something
    * first) or `name`. **Absent = `prompted`**.
    */
   recentsSort?: 'prompted' | 'created' | 'updated' | 'name'
   /**
-   * What a row of the sidebar's list shows beside the run's name and age: whose run it is
+   * What a row of the sidebar's list shows beside the session's name and age: whose session it is
    * (`recentsPerson`) and which coding agent ran it (`recentsAgent`). **Absent = neither**: the
    * row's hover says both, and a row is its name first.
    */
   recentsPerson?: boolean
   recentsAgent?: boolean
   /**
-   * What the sidebar's list is grouped by, each group under its own line: how the runs stand
+   * What the sidebar's list is grouped by, each group under its own line: how the sessions stand
    * (`state`: working, then done), their `project`, or the `day` they are ordered by; `none` is one
    * list. **Absent = `none`**.
    */
   recentsGroup?: 'none' | 'state' | 'project' | 'day'
-  /** The sessions the person pinned, by their runs' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
-  pinnedRuns?: string[]
+  /** The sessions the person pinned, by their sessions' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
+  pinnedSessions?: string[]
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
    * opens, saying the thought's first words. Thinking is not a step the agent took, and Claude Code
@@ -78,7 +78,7 @@ export interface Registry {
   preferences: Preferences
 }
 
-/** A read/write handle for the user preferences, wired into the dashboard's context by the daemon. */
+/** A read/write handle for the user preferences, wired into the dashboard's context by OpenAgent. */
 export interface PreferencesStore {
   read(): Promise<Preferences>
   save(preferences: Preferences): Promise<void>
@@ -88,12 +88,12 @@ export interface PreferencesStore {
    */
   patch(patch: Preferences): Promise<Preferences>
   /**
-   * Pin a session, by its run's id, or take its pin off, in the list as it is stored, and hand back the
+   * Pin a session, by its session's id, or remove its pin, in the list as it is stored, and hand back the
    * stored result: a page's own copy of the list may lack what another tab pinned since.
    */
-  pin(run: string, pinned: boolean): Promise<Preferences>
+  pin(session: string, pinned: boolean): Promise<Preferences>
   /** Take a deleted session's pin off, whoever pinned it. */
-  unpinDeleted(run: string): Promise<void>
+  unpinDeleted(session: string): Promise<void>
 }
 
 /** How many pins are kept; past it the oldest go. A session removed some other way than from the dashboard leaves its pin behind, which nothing shows. */
@@ -197,9 +197,9 @@ function sanitizePreferences(value: unknown): Preferences {
   // How the list is grouped: constrained to the known set; the default, one list, is stored as nothing.
   if (input['recentsGroup'] === 'state' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
   // The pinned sessions, each once; none is stored as nothing.
-  if (Array.isArray(input['pinnedRuns'])) {
-    const pinned = new Set(input['pinnedRuns'].filter((id): id is string => isPinId(id)))
-    if (pinned.size > 0) preferences.pinnedRuns = [...pinned].slice(-PINNED_MOST)
+  if (Array.isArray(input['pinnedSessions'])) {
+    const pinned = new Set(input['pinnedSessions'].filter((id): id is string => isPinId(id)))
+    if (pinned.size > 0) preferences.pinnedSessions = [...pinned].slice(-PINNED_MOST)
   }
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])
   if (Object.keys(overviewLayouts).length) preferences.overviewLayouts = overviewLayouts
@@ -240,7 +240,7 @@ export async function readRegistry(
  * left behind on failure rather than swept up: one stray file is the cheaper half of that trade.
  *
  * Written owner-only (#1095): a default-umask 0644 in a shared home would hand the person's
- * preferences to every other account on the machine.
+ * preferences to every other account on the computer.
  * The mode is set on the temp file, before the rename — narrowing after it would leave a window
  * where the real path is readable. Best-effort: a filesystem with no permission bits still writes.
  */
@@ -258,10 +258,10 @@ async function writeRegistry(registry: Registry, env: NodeJS.ProcessEnv, fs: Reg
 
 /**
  * Serializes the read-modify-write mutators below (#991). Each reads the whole registry, edits it
- * and writes it back, and one daemon runs several concurrently: two of the dashboard's
+ * and writes it back, and OpenAgent runs several concurrently: two of the dashboard's
  * savePreferences RPCs writing through {@link registryPreferencesStore}. Interleaved, the later write was computed from a read taken
  * before the earlier one landed, so it silently dropped it. One tail promise for the module, not
- * one per file: the writes are small, and the registry is a single file per machine anyway.
+ * one per file: the writes are small, and the registry is a single file per computer anyway.
  */
 let mutations: Promise<void> = Promise.resolve()
 
@@ -321,26 +321,26 @@ export async function patchPreferences(
   })
 }
 
-/** Pin a session or take its pin off ({@link PreferencesStore.pin}); nothing is written when it is so already. */
-export async function pinRun(run: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
+/** Pin a session or remove its pin ({@link PreferencesStore.pin}); nothing is written when it is so already. */
+export async function pinSession(session: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
   return serialize(async () => {
     const registry = await readRegistry(env, fs)
-    const stored = registry.preferences.pinnedRuns ?? []
-    if (stored.includes(run) === pinned) return registry.preferences
-    const preferences = sanitizePreferences({ ...registry.preferences, pinnedRuns: pinned ? [...stored, run] : stored.filter(id => id !== run) })
+    const stored = registry.preferences.pinnedSessions ?? []
+    if (stored.includes(session) === pinned) return registry.preferences
+    const preferences = sanitizePreferences({ ...registry.preferences, pinnedSessions: pinned ? [...stored, session] : stored.filter(id => id !== session) })
     await writeRegistry({ ...registry, preferences }, env, fs)
     return preferences
   })
 }
 
-/** A {@link PreferencesStore} bound to the real registry file, wired by the daemon so the
+/** A {@link PreferencesStore} bound to the real registry file, wired by OpenAgent so the
  * dashboard's preferences RPCs read/write the user's home file. */
 export function registryPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): PreferencesStore {
   return {
     read: () => readPreferences(env, fs),
     save: preferences => writePreferences(preferences, env, fs),
     patch: patch => patchPreferences(patch, env, fs),
-    pin: (run, pinned) => pinRun(run, pinned, env, fs),
-    unpinDeleted: async run => void (await pinRun(run, false, env, fs)),
+    pin: (session, pinned) => pinSession(session, pinned, env, fs),
+    unpinDeleted: async session => void (await pinSession(session, false, env, fs)),
   }
 }

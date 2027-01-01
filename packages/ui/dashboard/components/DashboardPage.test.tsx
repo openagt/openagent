@@ -116,7 +116,7 @@ describe('the Overview', () => {
     expect(drawn()[5]!.spans).toContain('grow-[6]')
   })
 
-  test('"Set up OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {
+  test('"Set up OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ removes it', async () => {
     prefs.value = {}
     show()
     const discover = await screen.findByText('onboarding')
@@ -202,7 +202,7 @@ describe('the Overview', () => {
     expect(card.className.split(' ')).toContain('[&_section>div:first-child:has(>h2)]:pr-17')
   })
 
-  test('a card taken off gives the keyboard to the bin of the card that took its place, the last one to that of the one before', async () => {
+  test('a card removed gives the keyboard to the bin of the card that took its place, the last one to that of the one before', async () => {
     const view = show('p1')
     prefs.updatePreferences.mockImplementation(async change => {
       prefs.value = { ...prefs.value, ...change }
@@ -339,7 +339,7 @@ describe('the Overview', () => {
     expect(under()).toEqual([false, false])
   })
 
-  test('with its card taken off while arranging, Esc gives the keyboard to the first Customize there is', async () => {
+  test('with its card removed while arranging, Esc gives the keyboard to the first Customize there is', async () => {
     const view = show()
     await screen.findByText('Waiting on human')
     fireEvent.click(pressOf('start', 'Customize'))
@@ -360,7 +360,7 @@ describe('the Overview', () => {
     expect(screen.getByRole('button', { name: 'Done' }).closest('[data-card]')).toBeNull()
   })
 
-  test('the box that starts a session is a card: first until the person moves it, taken off and put back where it stood, full width at any place', async () => {
+  test('the box that starts a session is a card: first until the person moves it, removed and put back where it stood, full width at any place', async () => {
     show()
     await screen.findByText('the box')
     expect(drawn().map(card => card.id)).toEqual(ALL)
@@ -402,7 +402,7 @@ describe('the Overview', () => {
     expect(place()).toEqual(['start', 'notices', '@x/working'])
   })
 
-  test('Customize arranges the page on its cards: a width, a bin to take one off, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
+  test('Customize arranges the page on its cards: a width, a bin to remove one, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/usage' }, { id: '@x/notes/recent', hidden: true }] } }
     show('p1')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
@@ -423,7 +423,7 @@ describe('the Overview', () => {
     // Responsive is how it is on its own: nothing to keep.
     fireEvent.click(widths.getByRole('button', { name: 'Responsive' }))
     expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot' })
-    // The bin takes a card off the page.
+    // The bin removes a card from the page.
     fireEvent.click(screen.getByRole('button', { name: 'Remove Waiting on human from the Overview' }))
     expect(written()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // Add cards brings one back, where it stood.
@@ -658,7 +658,7 @@ describe('the Overview', () => {
     await waitFor(() => expect(drawn().map(card => card.id)).toEqual(ALL))
   })
 
-  test('no card is drawn before the layout is read: a card taken off never reads anything', async () => {
+  test('no card is drawn before the layout is read: a card removed never reads anything', async () => {
     prefs.loaded = false
     show()
     await screen.findByText('Overview')

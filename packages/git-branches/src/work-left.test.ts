@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { inDashboard } from './in-dashboard.js'
 
-// What the runs left on this machine (`ui.attention`), read again only once the runs or their
+// What the sessions left on this computer (`ui.attention`), read again only once the sessions or their
 // repositories changed: every list of what waits asks it every few seconds.
 
 const git = nodeGitRunner()
@@ -32,7 +32,7 @@ async function projectWithOrigin(): Promise<{ project: ProjectRef; origin: strin
   await git(['push', '-q', 'origin', 'main'], dir)
   await git(['fetch', '-q', 'origin'], dir)
   await git(['remote', 'set-head', 'origin', 'main'], dir)
-  await git(['checkout', '-q', '-b', 'agent-run1'], dir)
+  await git(['checkout', '-q', '-b', 'agent-session1'], dir)
   await writeFile(join(dir, 'cart.txt'), 'cart\n')
   await git(['add', '-A'], dir)
   await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'cart'], dir)
@@ -40,7 +40,7 @@ async function projectWithOrigin(): Promise<{ project: ProjectRef; origin: strin
   return { project: { id: 'p', name: 'p', dir }, origin }
 }
 
-test("what the runs left is read once while neither the runs nor the repository changed, and again once a branch was pushed or a run changed", async () => {
+test("what the sessions left is read once while neither the sessions nor the repository changed, and again once a branch was pushed or a session changed", async () => {
   const { project, origin } = await projectWithOrigin()
   try {
     let reads = 0
@@ -48,23 +48,23 @@ test("what the runs left is read once while neither the runs nor the repository 
       if (startsRead(args)) reads++
       return git(args, cwd)
     }
-    const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
-    let runs = [done]
+    const done: SessionSummary = { id: 'session1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-session1' }
+    let sessions = [done]
     const attention = inDashboard(countedGit).attention!
-    const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) })
+    const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => sessions }) })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => [item.id, item.detail])
 
-    assert.deepEqual(await waiting(), [['unpushed:run1', '1 commit']])
-    assert.deepEqual(await waiting(), [['unpushed:run1', '1 commit']])
+    assert.deepEqual(await waiting(), [['unpushed:session1', '1 commit']])
+    assert.deepEqual(await waiting(), [['unpushed:session1', '1 commit']])
     assert.equal(reads, 1)
 
     // Pushed by hand: origin's copy of the branch is a ref written anew.
-    await git(['push', '-q', 'origin', 'agent-run1'], project.dir)
+    await git(['push', '-q', 'origin', 'agent-session1'], project.dir)
     assert.deepEqual(await waiting(), [])
     assert.equal(reads, 2)
 
-    // A run listed anew is read again.
-    runs = [{ ...done, id: 'run2', branch: 'agent-run1' }]
+    // A session listed anew is read again.
+    sessions = [{ ...done, id: 'session2', branch: 'agent-session1' }]
     await waiting()
     assert.equal(reads, 3)
     await waiting()
@@ -75,7 +75,7 @@ test("what the runs left is read once while neither the runs nor the repository 
   }
 })
 
-test("once a minute old with nothing changed, what the runs left is answered as it was, and read again behind the answer", async () => {
+test("once a minute old with nothing changed, what the sessions left is answered as it was, and read again behind the answer", async () => {
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-04T00:00:00Z') })
   try {
@@ -89,19 +89,19 @@ test("once a minute old with nothing changed, what the runs left is answered as 
       }
       return git(args, cwd)
     }
-    const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
+    const done: SessionSummary = { id: 'session1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-session1' }
     const attention = inDashboard(countedGit).attention!
     const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => [done] }) })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => item.id)
-    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    assert.deepEqual(await waiting(), ['unpushed:session1'])
     assert.equal(reads, 1)
     mock.timers.tick(61_000)
     // The read behind the answer is held: the answer does not wait on it.
     held = true
-    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    assert.deepEqual(await waiting(), ['unpushed:session1'])
     await new Promise(resolve => setTimeout(resolve, 50))
     assert.equal(reads, 2)
-    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    assert.deepEqual(await waiting(), ['unpushed:session1'])
     assert.equal(reads, 2)
     release()
   } finally {
@@ -111,12 +111,12 @@ test("once a minute old with nothing changed, what the runs left is answered as 
   }
 })
 
-test("what a finished run's checkout left uncommitted is asked of git once while other branches move, and again once its run went on or its index changed; five minutes old, the checkouts are read again behind the answer, one after the other", async () => {
+test("what a finished session's copy left uncommitted is asked of git once while other branches move, and again once its session went on or its index changed; five minutes old, the copies are read again behind the answer, one after the other", async () => {
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T00:00:00Z') })
   try {
-    const { path } = await createCheckout(project.dir, { agentId: 'run2' })
-    await createCheckout(project.dir, { agentId: 'run3' })
+    const { path } = await createCopy(project.dir, { sessionId: 'session2' })
+    await createCopy(project.dir, { sessionId: 'session3' })
     let asked: string[] = []
     let running = 0
     let most = 0
@@ -126,25 +126,25 @@ test("what a finished run's checkout left uncommitted is asked of git once while
       most = Math.max(most, ++running)
       return git(args, cwd).finally(() => running--)
     }
-    const run2: RunSummary = { id: 'run2', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
-    let runs: RunSummary[] = [run2, { ...run2, id: 'run3', branch: 'agent-run3' }]
+    const session2: SessionSummary = { id: 'session2', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-session2' }
+    let sessions: SessionSummary[] = [session2, { ...session2, id: 'session3', branch: 'agent-session3' }]
     const attention = inDashboard(countedGit).attention!
-    const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) })
+    const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => sessions }) })
     const uncommitted = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting' && item.id?.startsWith('uncommitted:')).map(item => item.id)
     const askedSince = () => asked.splice(0).length
 
     assert.deepEqual(await uncommitted(), [])
     assert.equal(askedSince(), 2)
 
-    // Another branch is written: the runs' work is read again, neither checkout is.
+    // Another branch is written: the sessions' work is read again, neither copy is.
     await git(['branch', 'elsewhere'], project.dir)
     await uncommitted()
     assert.equal(askedSince(), 0)
 
-    // The run went on, and left a file its index does not know.
+    // The session went on, and left a file its index does not know.
     await writeFile(join(path, 'draft.txt'), 'draft\n')
-    runs = [{ ...run2, endedAt: '2026-07-16T02:00:00Z' }, runs[1]!]
-    assert.deepEqual(await uncommitted(), ['uncommitted:run2'])
+    sessions = [{ ...session2, endedAt: '2026-07-16T02:00:00Z' }, sessions[1]!]
+    assert.deepEqual(await uncommitted(), ['uncommitted:session2'])
     assert.equal(askedSince(), 1)
 
     // Staged by hand, then taken back: the index is written each time.
@@ -162,7 +162,7 @@ test("what a finished run's checkout left uncommitted is asked of git once while
     while (asked.length < 2 || running > 0) await new Promise(resolve => setTimeout(resolve, 10))
     assert.equal(most, 1, 'one git at a time')
     await git(['branch', 'elsewhere-3'], project.dir)
-    assert.deepEqual(await uncommitted(), ['uncommitted:run2'])
+    assert.deepEqual(await uncommitted(), ['uncommitted:session2'])
   } finally {
     mock.timers.reset()
     await rm(project.dir, { recursive: true, force: true })

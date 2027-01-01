@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { CodeWords, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { CodeWords, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -12,7 +12,7 @@ import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
 
-// The accounts each coding agent's runs try, in order, the one that resets first first (#3418): which ones
+// The accounts each coding agent's sessions try, in order, the one that resets first first (#3418): which ones
 // sessions are running on now, how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
@@ -21,7 +21,7 @@ import { useAtWork } from './use-at-work.js'
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
 // No account has a colour, even one used up or signed out: the colours are for how the accounts are used together (#3385).
-// Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
+// Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, signing out.
 // Which one a session starts on is picked beside its coding agent: under the message box, and for
 // every session in the Default profile.
 
@@ -41,7 +41,7 @@ const AGENTS = [
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
     Logo: ClaudeLogo,
-    logIn: 'Sign in to Claude',
+    signIn: 'Sign in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
     /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says. */
@@ -57,7 +57,7 @@ const AGENTS = [
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
-    logIn: 'Sign in to Codex',
+    signIn: 'Sign in to Codex',
     terminal: 'codex login',
     terms: { maker: "OpenAI's", url: 'https://openai.com/policies/terms-of-use/' },
     help: "Opens ChatGPT's sign-in page in this computer's browser. The login is saved on this computer only.",
@@ -95,7 +95,7 @@ interface Account {
   refused?: string
   /** Who its login is at the agent's service, where the agent keeps that. */
   signedInAs?: { name?: string; email?: string; plan?: string }
-  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
+  /** On a computer shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
   shared?: true
@@ -108,7 +108,7 @@ interface Usage {
   name: string
   /** Shortest first. */
   windows: { window: string; percentUsed: number; resetsAt?: number }[]
-  /** When this is what its last run saw, rather than a reading now. */
+  /** When this is what its last session saw, rather than a reading now. */
   at?: number
   /** No reading has named it yet, such as an account just added: one is being taken. */
   unread?: true
@@ -145,7 +145,7 @@ async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'
 /** What `list` says beside the accounts: the agents whose program this computer does not have, whose account cannot be added yet. */
 type Listed = { notInstalled?: AgentId[] }
 
-/** Whether the account's login is gone: an added one's, signed in to again from its row (the person's own, logged out, has no row). */
+/** Whether the account's login is gone: an added one's, signed in to again from its row (the person's own, signed out, has no row). */
 const isSignedOut = (account: Account): boolean => account.signedOut === true && !account.own
 
 /** Where the person pays for an account its agent refused over its plan or a payment: the billing page the refusal names. */
@@ -214,7 +214,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * What is known of an account beside what its row says, under the row as it opens (#2529): who its
  * login is at the agent's service, where it comes from, whose it is on a team, the moment each of its
  * limits resets and how its week is going (#3356), when that was read, a limit and when it was hit,
- * and its place in the order runs try them, saying which one the next session starts on, and which one the Default profile puts first.
+ * and its place in the order sessions try them, saying which one the next session starts on, and which one the Default profile puts first.
  */
 function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
   const who = account.signedInAs
@@ -282,7 +282,7 @@ const isLimited = (account: Account, now: number): boolean => account.limitedUnt
 /** Whether no session can take it until the person does something: it is signed out, or its agent refuses it. */
 const isShut = (account: Account, now: number): boolean => isSignedOut(account) || (isLimited(account, now) && account.refused !== undefined)
 
-/** The accounts a run can take now, signed in and kept out by no limit, in the order runs try them. */
+/** The accounts a session can take now, signed in and kept out by no limit, in the order sessions try them. */
 const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isSignedOut(each) && !isLimited(each, now))
 
 /** What a code Claude did not take is told as: its page still has the right one. */
@@ -423,11 +423,11 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
           >
             <Input ref={field} autoFocus={opened} name="account-name" aria-label="Whose account" placeholder="Whose account, e.g. Dani" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 grow basis-32" />
             <Button type="submit" disabled={busy || down || name.trim() === ''}>
-              {agent.logIn}
+              {agent.signIn}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">{now.noBrowser ? agent.helpNoBrowser : agent.help}</p>
-          {/* The other way, for a person who wants their own terminal's agent logged in too. */}
+          {/* The other way, for a person who wants their own terminal's agent signed in too. */}
           <p className="text-xs text-muted-foreground">
             To add your terminal's own login instead, run <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code> in a terminal.
           </p>
@@ -457,8 +457,8 @@ const columns = (accounts: number): string => cn('grid-flow-row-dense grid-cols-
 /** One place of the grid: 16 in from its edges, a hairline over it and one at its left. Both stand just outside it, so the card's own edge cuts off those of its first line and first column. */
 const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px before:right-4 before:left-4 before:h-px before:bg-hairline after:absolute after:inset-y-3 after:-left-px after:w-px after:bg-hairline'
 
-/** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
-type Opened = { asking?: 'remove' | 'logout' }
+/** An open row, and the press that waits for a yes in it: removing an account is a sign-in to undo. */
+type Opened = { asking?: 'remove' | 'sign-out' }
 
 function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
@@ -523,7 +523,7 @@ const limitsNamed = (windows: readonly { window: string }[]): boolean => windows
  * the rows start and end on the same lines, as their lengths are compared: `name` is empty where another row has names.
  */
 function LimitLine({ window: { label, percent, resetsAt }, name, width, now }: { window: AccountWindow; name: string | undefined; width: number; now: number }) {
-  const left = quotaLeft(percent)
+  const left = usageLeft(percent)
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
     <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className="flex flex-wrap items-center gap-x-2 text-xs">
@@ -577,7 +577,7 @@ function AccountRow({
   inUse: boolean
   /** The next session starts on it, of two accounts or more. */
   next: boolean
-  /** Its place in the order runs try them, of how many. */
+  /** Its place in the order sessions try them, of how many. */
   place: { at: number; of: number }
   /** Undefined while the row is closed. */
   open: Opened | undefined
@@ -596,7 +596,7 @@ function AccountRow({
   const refused = !out && limited && account.refused !== undefined
   const shut = isShut(account, now)
   const billing = refused ? billingPage(account) : undefined
-  // A limit a run hit that no line of the row shows as used up (#2535).
+  // A limit a session hit that no line of the row shows as used up (#2535).
   const unsaidLimit = limited && !out && !refused && !windows.some(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
   const named = !shut && limitsNamed(windows)
   const shown = account.who ?? account.name
@@ -681,11 +681,11 @@ function AccountRow({
             {open.asking ? (
               <>
                 <p className="text-xs text-muted-foreground">
-                  {open.asking === 'logout' ? `Signs you out of ${agent.name} on ${account.computer ?? 'this computer'}, including in your terminal.` : agent.remove}
+                  {open.asking === 'sign-out' ? `Signs you out of ${agent.name} on ${account.computer ?? 'this computer'}, including in your terminal.` : agent.remove}
                 </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Sign out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
-                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
-                    {open.asking === 'logout' ? 'Sign out' : 'Remove'}
+                <div role="group" aria-label={open.asking === 'sign-out' ? `Sign out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'sign-out' ? ['sign-out', agent.id] : ['remove', agent.id, account.name])}>
+                    {open.asking === 'sign-out' ? 'Sign out' : 'Remove'}
                   </Button>
                   <Button ref={cancel} size="sm" variant="secondary" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
@@ -700,14 +700,14 @@ function AccountRow({
                     Check again
                   </Button>
                 )}
-                {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
+                {/* On a computer shared by a team, the owner lets everyone's sessions use it, or stops. */}
                 {account.of !== undefined && account.mine && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
                     {account.shared ? 'Stop sharing' : 'Share with the team'}
                   </Button>
                 )}
                 {account.own && account.mine !== false && (
-                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'sign-out' })}>
                     Sign out
                   </Button>
                 )}
@@ -969,7 +969,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   }
 
   // Rotation does something only for an agent with two accounts or more.
-  // The person's own login, logged out, is not one to list; an added one signed out is, with its way back in.
+  // The person's own login, signed out, is not one to list; an added one signed out is, with its way back in.
   const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
   const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
   // An account is added with its agent's program: one not installed is offered no Add.

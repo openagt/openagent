@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, SCRATCH_GOES, scratchFolder, scratchInUse } from './scratch.js'
 
 // A session's scratch folder, `tmp/` in its session's folder: made for its agent's TMPDIR, read
-// for the Files pane, measured, and gone with its checkout.
+// for the Files pane, measured, and gone with its copy.
 
 const ID = '2026-12-10T00-00-00-000Z'
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
@@ -16,7 +16,7 @@ const exists = (path: string): Promise<boolean> => stat(path).then(() => true, (
 const unused = { inUse: async () => false }
 const used = { inUse: async () => true }
 
-test("it is made in the session's folder; dropped while empty it goes with the folder it alone held, and all of it when its checkout went", async () => {
+test("it is made in the session's folder; dropped while empty it goes with the folder it alone held, and all of it when its copy went", async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'scratch-')))
   try {
     const path = await openScratch(home, ID)
@@ -35,7 +35,7 @@ test("it is made in the session's folder; dropped while empty it goes with the f
     await dropScratch(home, ID, 'unused', unused)
     assert.deepEqual(await readdir(join(home, ID)), ['site'], 'the copies in the session folder stay')
 
-    // An id that is no run's names no folder: nothing beside the home goes.
+    // An id that is no session's names no folder: nothing beside the home goes.
     await mkdir(join(home, 'tmp'))
     await dropScratch(join(home, ID), '..', 'all')
     assert.equal(await exists(join(home, 'tmp')), true)
@@ -75,7 +75,7 @@ test('du measures folders together, a folder that is not there adding nothing', 
   }
 })
 
-test('one its checkout left while something used it stays, marked with its project, and goes once nothing does; taken back by its session, it is no longer marked; a delete takes it all', async () => {
+test('one its copy left while something used it stays, marked with its project, and goes once nothing does; taken back by its session, it is no longer marked; a delete takes it all', async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'scratch-')))
   try {
     const path = await openScratch(home, ID)
@@ -113,7 +113,7 @@ test("a process the session left running uses its scratch folder by working in i
   const started: ChildProcess[] = []
   /** A process that waits, carrying the session `id`'s mark and TMPDIR. */
   const left = async (id: string, cwd: string, args: string[] = []): Promise<void> => {
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', ...args], { cwd, env: { ...process.env, AGENT_ID: id, TMPDIR: scratchFolder(home, ID) }, stdio: 'ignore' })
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', ...args], { cwd, env: { ...process.env, OPENAGENT_SESSION_ID: id, TMPDIR: scratchFolder(home, ID) }, stdio: 'ignore' })
     started.push(child)
     await new Promise<void>((done, failed) => child.once('spawn', done).once('error', failed))
   }

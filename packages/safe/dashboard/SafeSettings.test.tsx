@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost } from '@openagt/ui/module/testing'
 import type { SetUpAsks, VmRead, WarningsRead } from './calls.js'
-import { ghLogoutAction } from './GhLogout.js'
+import { ghSignOutAction } from './GhSignOut.js'
 import safe from './index.js'
 import { SafeBanner } from './SafeBanner.js'
 import { SafeSettings } from './SafeSettings.js'
@@ -55,7 +55,7 @@ test('on top, how the computer stands; under it every warning, the critical ones
           { name: 'vikejs/vike', private: false, writes: true, own: false },
         ],
       },
-      { id: 'gh:me', critical: true, words: 'Your own GitHub account @me is logged in with `gh`', fix: { label: 'Remove it', href: '/settings/accounts' } },
+      { id: 'gh:me', critical: true, words: 'Your own GitHub account @me is signed in with `gh`', fix: { label: 'Remove it', href: '/settings/accounts' } },
       { id: 'account:me', critical: true, words: '@me is in OpenAgent' },
     ],
   }
@@ -66,7 +66,7 @@ test('on top, how the computer stands; under it every warning, the critical ones
   const rows = list
     .getAllByRole('listitem')
     .map(row => row.getAttribute('aria-label'))
-  expect(rows).toEqual(['Your own GitHub account @me is logged in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
+  expect(rows).toEqual(['Your own GitHub account @me is signed in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
   expect(screen.getByRole('link', { name: 'Remove it' }).getAttribute('href')).toBe('/settings/accounts')
   fireEvent.click(screen.getByRole('button', { name: 'Show all 3' }))
   const table = screen.getByRole('table')
@@ -85,25 +85,25 @@ test('"Check again" asks every check to look now', async () => {
   await waitFor(() => expect(calls('warnings')).toContainEqual({ page: true, again: true }))
 })
 
-test('"Log out" on the warning that `gh` is signed in asks first, naming the account', async () => {
-  warnings = { whole: true, safeMode: true, items: [{ id: 'gh:ann', critical: true, words: 'Agents can use @ann', fix: { label: 'Log out', action: 'gh-logout' } }] }
-  const modules = mountedOf({ actions: { 'attention.fix': [{ ...ghLogoutAction, package: '@openagt/safe', module: 'safe', projects: [], computer: true }] } })
+test('"Sign out" on the warning that `gh` is signed in asks first, naming the account', async () => {
+  warnings = { whole: true, safeMode: true, items: [{ id: 'gh:ann', critical: true, words: 'Agents can use @ann', fix: { label: 'Sign out', action: 'gh-sign-out' } }] }
+  const modules = mountedOf({ actions: { 'attention.fix': [{ ...ghSignOutAction, package: '@openagt/safe', module: 'safe', projects: [], computer: true }] } })
   renderWithHost(<SafeSettings />, fakeHost('@openagt/safe', { callComputer }), modules)
-  fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
-  expect(await screen.findByRole('alertdialog', { name: 'Log out @ann?' })).toBeTruthy()
-  expect(calls('ghLogout')).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  expect(await screen.findByRole('alertdialog', { name: 'Sign out @ann?' })).toBeTruthy()
+  expect(calls('ghSignOut')).toEqual([])
 })
 
 test('its confirm logs `gh` out of that account, and says so; a refusal stays in the dialog', async () => {
-  const Dialog = ghLogoutAction.Dialog!
+  const Dialog = ghSignOutAction.Dialog!
   const onDone = vi.fn()
   renderWithHost(<Dialog on={{ item: 'gh:ann' }} onDone={onDone} />, fakeHost('@openagt/safe', { callComputer }))
-  callComputer.mockImplementationOnce(async () => ({ ok: true, output: { ok: false, error: 'Only @ann or @cy can log it out.' } }))
-  fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Log out @ann?' })).getByRole('button', { name: 'Log out' }))
-  expect(await screen.findByText('Only @ann or @cy can log it out.')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
-  await waitFor(() => expect(onDone.mock.calls).toEqual([[{ ok: true, said: '@ann is logged out.' }]]))
-  expect(calls('ghLogout')).toEqual([{ login: 'ann' }, { login: 'ann' }])
+  callComputer.mockImplementationOnce(async () => ({ ok: true, output: { ok: false, error: 'Only @ann or @cy can sign it out.' } }))
+  fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Sign out @ann?' })).getByRole('button', { name: 'Sign out' }))
+  expect(await screen.findByText('Only @ann or @cy can sign it out.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  await waitFor(() => expect(onDone.mock.calls).toEqual([[{ ok: true, said: '@ann is signed out.' }]]))
+  expect(calls('ghSignOut')).toEqual([{ login: 'ann' }, { login: 'ann' }])
 })
 
 const GH = { id: 'gh:me', critical: true as const, words: 'Agents can use @me' }

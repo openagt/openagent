@@ -8,7 +8,7 @@ import { dashboardPage } from './page.js'
 import { requestPathname } from '../request-path.js'
 
 // Serve the built dashboard bundle (#405). The dashboard is a plain Vite SPA — one static
-// `index.html` plus `assets/**` — so the daemon serves it as
+// `index.html` plus `assets/**` — so OpenAgent serves it as
 // plain files with an SPA fallback (any non-asset path yields `index.html`, which boots
 // the client router). Assets are copied into the
 // OpenAgent package at build time (see scripts/bundle-dashboard.mjs).
@@ -76,7 +76,7 @@ async function sendFile(req: IncomingMessage, res: ServerResponse, root: string,
 export async function serveClientBundle(req: IncomingMessage, res: ServerResponse, dir: string): Promise<void> {
   // Neither an unparseable request target nor a malformed escape (`/%zz`) may throw: this
   // runs void-dispatched, so an exception here would be an unhandled rejection that takes
-  // the daemon down (#938). Both fall back to the SPA shell like any other unknown path.
+  // OpenAgent down (#938). Both fall back to the SPA shell like any other unknown path.
   const page = join(normalize(dir), 'index.html')
   const target = (await fileIn(dir, requestPathname(req) ?? '/')) ?? page
   await (target === page ? sendPage(req, res, dir) : sendFile(req, res, dir, target))

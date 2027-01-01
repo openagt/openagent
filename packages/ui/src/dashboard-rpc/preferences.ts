@@ -3,7 +3,7 @@ import { detectEditors, type EditorInfo } from '../dashboard/open-in-app.js'
 import { isPinId, type Preferences } from '../registry.js'
 
 // The user-preferences surface behind the new dashboard (#410): the driver and model the Start
-// form uses, and the rest of Settings. Persisted daemon-side in the same `openagent.json` as the
+// form uses, and the rest of Settings. Kept by OpenAgent in the same `openagent.json` as the
 // project list, so they survive restarts with no localStorage. The store is wired into the
 // dashboard context, which the one host always wires in full (D3) — there is no second host left
 // to degrade for.
@@ -47,19 +47,19 @@ export async function patchPreferences(ctx: DashboardContext, patch: Preferences
   }
 }
 
-/** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
-export async function pinSession(ctx: DashboardContext, agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
-  if (!isPinId(agentId)) return { ok: false, error: 'unknown session' }
+/** Pin a session, or remove its pin, among the ones the caller has stored; answers as {@link patchPreferences} does. */
+export async function pinSession(ctx: DashboardContext, sessionId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
+  if (!isPinId(sessionId)) return { ok: false, error: 'unknown session' }
   try {
-    return { ok: true, preferences: await ctx.preferences.pin(agentId, pinned === true) }
+    return { ok: true, preferences: await ctx.preferences.pin(sessionId, pinned === true) }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
   }
 }
 
 /** Take a deleted session's pin off, whoever pinned it. */
-export async function unpinDeleted(ctx: DashboardContext, agentId: string): Promise<void> {
-  if (isPinId(agentId)) await ctx.preferences.unpinDeleted(agentId)
+export async function unpinDeleted(ctx: DashboardContext, sessionId: string): Promise<void> {
+  if (isPinId(sessionId)) await ctx.preferences.unpinDeleted(sessionId)
 }
 
 /** The editors installed on this server (#727), for the "Preferred editor" picker. */

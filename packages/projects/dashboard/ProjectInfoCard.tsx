@@ -23,15 +23,15 @@ import {
   type UiCardProps,
 } from '@openagt/ui/module'
 import type { ReadDescription } from '../src/about.js'
-import type { Checkouts } from '@openagt/sessions/folder'
-import { readAbout, readCheckouts, readIdentityRights } from './calls.js'
+import type { CopiesSize } from '@openagt/sessions/folder'
+import { readAbout, readCopies, readIdentityRights } from './calls.js'
 
 // The Overview's Projects card (#2536, Rom: "I don't know what `ticket-platform` is"): what each
 // project shown is, and where it lives. Every project on Home, the picked one on a project's page.
 // What it is: the description the person wrote in Settings › Project, else the first paragraph of
 // its README (or its manifest's description), said to be read from there; else "No description",
 // with a way to write one for whoever may. Under it, its repository, the repos added beside it,
-// how many checkouts its sessions keep and the disk they take, its folder, its last session and
+// how many copies its sessions keep and the disk they take, its folder, its last session and
 // when it was added.
 
 /** What each project's folder says it is, by id. */
@@ -39,13 +39,13 @@ type About = Record<string, ReadDescription>
 
 const NOTHING_READ: About = {}
 
-const NO_CHECKOUTS: Record<string, Checkouts> = {}
+const NO_COPIES: Record<string, CopiesSize> = {}
 
-/** Its sessions' checkouts as a fact: "67 session folders take 1.7 GB"; nothing for a project with none. */
-export function checkoutsSaid(checkouts: Checkouts | undefined): string | undefined {
-  if (checkouts === undefined || checkouts.count === 0) return undefined
-  const count = checkouts.count === 1 ? '1 session folder' : `${checkouts.count} session folders`
-  return checkouts.bytes !== undefined ? `${count} ${checkouts.count === 1 ? 'takes' : 'take'} ${formatBytes(checkouts.bytes)}` : count
+/** Its sessions' copies as a fact: "67 session folders take 1.7 GB"; nothing for a project with none. */
+export function copiesSaid(copies: CopiesSize | undefined): string | undefined {
+  if (copies === undefined || copies.count === 0) return undefined
+  const count = copies.count === 1 ? '1 session folder' : `${copies.count} session folders`
+  return copies.bytes !== undefined ? `${count} ${copies.count === 1 ? 'takes' : 'take'} ${formatBytes(copies.bytes)}` : count
 }
 
 /** The git hosts whose repository's address is a page to open (`github.com/me/shop` at `https://github.com/me/shop`). */
@@ -122,16 +122,16 @@ function Description({ project, read, known, mayChange, writeHref, onWrite }: { 
 }
 
 /** One project's row: its mark and name (a link to its page), what it is, and its facts. */
-function ProjectRow({ project, read, known, mayChange, checkouts }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; checkouts: Checkouts | undefined }) {
+function ProjectRow({ project, read, known, mayChange, copies }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; copies: CopiesSize | undefined }) {
   const host = useModuleHost()
   const label = useProjectLabel()
   const name = project.label ?? label(project.id, project.name)
   const facts: ReactNode[] = [
     project.remote ? <Repository address={project.remote} /> : 'Local only',
     project.repos && project.repos.length > 0 && <AddedRepos repos={project.repos} />,
-    checkoutsSaid(checkouts) !== undefined && (
+    copiesSaid(copies) !== undefined && (
       <Tooltip>
-        <TooltipTrigger render={<span className="cursor-default" />}>{checkoutsSaid(checkouts)}</TooltipTrigger>
+        <TooltipTrigger render={<span className="cursor-default" />}>{copiesSaid(copies)}</TooltipTrigger>
         <TooltipContent>A session's folder is kept until its work is merged</TooltipContent>
       </Tooltip>
     ),
@@ -190,13 +190,13 @@ export function ProjectInfoCard({ projects }: UiCardProps) {
     [key],
     { remember: `projects:about:${key}`, stored: true },
   )
-  // A `du` over each project's checkouts, measured again every 10 minutes on the server: asked as seldom.
-  const { value: checkouts } = usePolled<Record<string, Checkouts>>(
-    async () => (shown.length === 0 ? NO_CHECKOUTS : (await readCheckouts(host, shown.map(project => project.id))).checkouts),
-    NO_CHECKOUTS,
+  // A `du` over each project's copies, measured again every 10 minutes on the server: asked as seldom.
+  const { value: copies } = usePolled<Record<string, CopiesSize>>(
+    async () => (shown.length === 0 ? NO_COPIES : (await readCopies(host, shown.map(project => project.id))).copies),
+    NO_COPIES,
     10 * 60_000,
     [key],
-    { remember: `projects:checkouts:${key}`, stored: true },
+    { remember: `projects:copies:${key}`, stored: true },
   )
   // Until it is read, or where it cannot be, "Write one" is offered: Settings says if the person may not.
   const rights = useLoaded<{ mayChange: boolean } | undefined>(() => readIdentityRights(host).catch(() => undefined), undefined, [])
@@ -208,7 +208,7 @@ export function ProjectInfoCard({ projects }: UiCardProps) {
       {/* Past about five projects the list scrolls, so the cards beside and under it stay where they are. */}
       <Panel aria-label="Projects" className="max-h-[36rem] overflow-y-auto">
         {shown.map(project => (
-          <ProjectRow key={project.id} project={project} read={about[project.id]} known={state !== 'unknown'} mayChange={mayChange} checkouts={checkouts[project.id]} />
+          <ProjectRow key={project.id} project={project} read={about[project.id]} known={state !== 'unknown'} mayChange={mayChange} copies={copies[project.id]} />
         ))}
       </Panel>
     </PanelGroup>

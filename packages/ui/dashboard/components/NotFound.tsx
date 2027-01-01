@@ -5,7 +5,7 @@ import { cn } from '../lib/utils.js'
 import { Page } from './Page.js'
 
 // What a URL that no longer resolves renders (#784). Now that a session is a link you can bookmark
-// and paste, the link outlives the thing: a removed worktree, a project dropped from the registry.
+// and paste, the link outlives the thing: a removed session’s folder, a project dropped from the registry.
 // Say so and offer the way back, rather than silently redirecting — a redirect looks like the link
 // worked and you clicked the wrong one. In the frame every page has, from its top, so nothing moves
 // once it is drawn: its name, the one sentence, and the way back as a press that is a link. The

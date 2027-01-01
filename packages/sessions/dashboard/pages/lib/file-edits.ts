@@ -4,7 +4,7 @@
 
 /** One file the edits changed. */
 export interface ChangedFile {
-  /** The file's path in the agent's checkout, as the Changes pane names it. */
+  /** The file's path in the session's copy, as the Changes pane names it. */
   path: string
   /** The path's last part: what the row reads. */
   name: string
@@ -14,29 +14,29 @@ export interface ChangedFile {
   created: boolean
 }
 
-/** A path inside the agent's checkout, said from the checkout: the coding agents name a file by its whole path. */
-export function inCheckout(path: string, workspace: string | undefined): string {
+/** A path inside the session's copy, said from the copy: the coding agents name a file by its whole path. */
+export function inCopy(path: string, workspace: string | undefined): string {
   const root = workspace?.replace(/\/+$/, '')
   return root && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
 }
 
 /**
- * Whether a file is one the pane of the run's files opens: said from the checkout ({@link inCheckout}), not by a whole
- * path outside it. Unlike {@link inProject}, a whole path is not when the checkout is not known.
+ * Whether a file is one the pane of the session's files opens: said from the copy ({@link inCopy}), not by a whole
+ * path outside it. Unlike {@link inProject}, a whole path is not when the copy is not known.
  */
 export function inFilesPane(path: string, workspace: string | undefined): boolean {
-  return !inCheckout(path, workspace).startsWith('/')
+  return !inCopy(path, workspace).startsWith('/')
 }
 
 /**
- * Whether an edit is one of the run's changes at all: a file the agent wrote **outside** its
- * checkout is not. The agents name a file by its whole path, and an agent writes outside its
- * checkout often enough that this is not an edge case: a plan saved beside the checkout, a note
+ * Whether an edit is one of the session's changes at all: a file the agent wrote **outside** its
+ * copy is not. The agents name a file by its whole path, and an agent writes outside its
+ * copy often enough that this is not an edge case: a plan saved beside the copy, a note
  * in the home folder. Such a row read as a change of the project, named by its bare last part, and opened nothing:
  * the panes read a file of the project, and a path outside it is refused on purpose.
  *
- * Only an absolute path can be judged this way. A relative one is the checkout's by definition and
- * is kept, and so is everything when the checkout is not known, which leaves a run whose record
+ * Only an absolute path can be judged this way. A relative one is the copy's by definition and
+ * is kept, and so is everything when the copy is not known, which leaves a session whose record
  * carries no workspace reading as it did before.
  */
 export function inProject(path: string, workspace: string | undefined): boolean {
@@ -54,7 +54,7 @@ export interface FileEdit {
 
 /**
  * The files a run of edits changed, in the order first changed, each once with its edits summed.
- * What the agent wrote outside its checkout is left out ({@link inProject}).
+ * What the agent wrote outside its copy is left out ({@link inProject}).
  * A file one of the edits made holds, at the end, the lines the edits added less the ones they
  * removed again, and it removed none of an earlier file's: "+3 −0" then "+2 −1" is a new file of
  * four lines, "+4 −0". A file that was there before sums its edits as they are.
@@ -63,7 +63,7 @@ export function sumEdits(edits: readonly FileEdit[], workspace?: string | undefi
   const files = new Map<string, ChangedFile>()
   for (const edit of edits) {
     if (!inProject(edit.path, workspace)) continue
-    const path = inCheckout(edit.path, workspace)
+    const path = inCopy(edit.path, workspace)
     const file = files.get(path) ?? { path, name: path.replace(/\/+$/, '').split('/').pop() || path, added: 0, removed: 0, created: false }
     files.set(path, { ...file, added: file.added + edit.added, removed: file.removed + edit.removed, created: file.created || edit.created === true })
   }

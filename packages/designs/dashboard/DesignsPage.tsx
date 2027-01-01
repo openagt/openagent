@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { CodeWords, Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, sessionsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { designsClient } from './lib/client.js'
 import { firstPage, madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
@@ -34,7 +34,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
     10_000,
     [key],
     { remember: `designs:page:${key}`, stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   const [status, setStatus] = useState<StatusFilter>(null)
   const [search, setSearch] = useState('')

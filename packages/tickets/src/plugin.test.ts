@@ -8,8 +8,8 @@ import { nodeGitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir, writeFileWhole } from '@openagt/local-data'
 import plugin from './plugin.js'
 
-test('the tickets give their runs their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
-  const skills = await plugin.skills.runSkills!({})
+test('the tickets give their sessions their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
+  const skills = await plugin.skills.sessionSkills!({})
   assert.deepEqual(
     skills.map(skill => [skill.name, skill.command]),
     [['tickets', 'tickets'], ['queue', 'queue'], ['plan', undefined], ['plan-tickets', undefined], ['triage', undefined], ['update-tickets', undefined], ['suggest-tickets-to-work-on', undefined], ['work-queue', undefined]],
@@ -26,11 +26,11 @@ test("the agents assigned to a project's issues are who claimed the tickets that
     const git = nodeGitRunner()
     await git(['init', '-q', '-b', 'main'], root)
     const project = { id: 'shop-1', name: 'shop', dir: root }
-    assert.deepEqual(await plugin.github.issueAssignedAgents!({ project }), [])
+    assert.deepEqual(await plugin.github.issueAssignedSessions!({ project }), [])
     const tickets = join(await dataDir(await dataScopeAt(root)), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-23_fix.md'), 'Issue: [#7](https://github.com/o/r/issues/7)\n\n# Fix\n')
-    await writeFileWhole(join(tickets, '2026-12-23_fix.lock.md'), 'CLAIMED: run-1\n')
-    assert.deepEqual(await plugin.github.issueAssignedAgents!({ project }), [{ issue: 'https://github.com/o/r/issues/7', agents: ['run-1'] }])
+    await writeFileWhole(join(tickets, '2026-12-23_fix.lock.md'), 'CLAIMED: session-1\n')
+    assert.deepEqual(await plugin.github.issueAssignedSessions!({ project }), [{ issue: 'https://github.com/o/r/issues/7', agents: ['session-1'] }])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
@@ -56,7 +56,7 @@ test('a pull request merged closes the tickets it closes, there and then (#3003)
 
 test("switching Tickets on starts no agent: each of its automations starts off, until a person switches it on (#3284)", async () => {
   const scheduled: string[] = []
-  for (const { name, dir } of await plugin.skills.runSkills!({})) {
+  for (const { name, dir } of await plugin.skills.sessionSkills!({})) {
     const [, head = ''] = (await readFile(new URL('SKILL.md', dir as URL), 'utf8')).split(/^---$/m)
     if (!/^schedule:$/m.test(head)) continue
     scheduled.push(name)

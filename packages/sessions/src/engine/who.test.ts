@@ -10,6 +10,6 @@ test("a message says who it is from when that is not whom the session was starte
   assert.equal(fromLine(ROM, SULEIMAN), 'This message is from Rom (@brillout), not from Suleiman Shahbari (@suleimansh), whom this session was started for.')
   assert.equal(fromLine({ login: 'suleimansh' }, SULEIMAN), undefined)
   assert.equal(fromLine(ROM, undefined), 'This message is from Rom (@brillout).')
-  assert.equal(fromLine({ openagent: 'scheduler', row: 'reply', for: 'brillout' }, undefined), undefined, "OpenAgent's own is from nobody")
-  assert.equal(fromLine(undefined, undefined), undefined, 'a machine of one person')
+  assert.equal(fromLine({ openagent: 'scheduler', automation: 'reply', for: 'brillout' }, undefined), undefined, "OpenAgent's own is from nobody")
+  assert.equal(fromLine(undefined, undefined), undefined, 'a computer of one person')
 })

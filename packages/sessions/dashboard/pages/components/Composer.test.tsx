@@ -11,7 +11,7 @@ import { Unreachable } from '../../../../ui/dashboard/lib/rpc.js'
 import { files as keptFiles } from '../../files.js'
 import { images as keptImages } from '../../images.js'
 
-// Preferences are the shared daemon store; stub them so the composer reads a fixed value.
+// Preferences are OpenAgent's shared store; stub them so the composer reads a fixed value.
 const updatePreferences = vi.hoisted(() => vi.fn())
 let prefs: Preferences = {}
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
@@ -289,12 +289,12 @@ describe('Composer (#721)', () => {
   })
 
   test('while OpenAgent is not answering, nothing is sent, by the button or by the keyboard, and the text stays', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     const onSubmit = vi.fn()
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
     expect(sendHeld()).toBe(true)
@@ -304,12 +304,12 @@ describe('Composer (#721)', () => {
   })
 
   test("a session's message goes while OpenAgent is not answering: it reaches it once it is back", async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     const onSubmit = vi.fn()
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
     expect(sendHeld()).toBe(false)
@@ -324,7 +324,7 @@ describe('Composer (#721)', () => {
     expect(onPromptChange).toHaveBeenLastCalledWith('hi')
   })
 
-  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch runs start from. */
+  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch sessions start from. */
   function commandsModule() {
     const list = vi.fn(async () => [{ id: 'work-queue', label: '/work-queue', text: '/work-queue ', description: 'Work the agent queue' }, { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' }])
     const entry = { place: 'composer.menu' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }
@@ -353,7 +353,7 @@ describe('Composer (#721)', () => {
     expect(onSubmit).toHaveBeenCalledWith('/work-queue now', { later: false, attachments: [] })
   })
 
-  /** A module offering saved prompts, as `offered` holds them: deleting one takes it out; its panel saves at a press. */
+  /** A module offering saved prompts, as `offered` holds them: deleting one removes it; its panel saves at a press. */
   function promptsModule(offered: UiMenuEntry[], of: Partial<MountedOption<'composer.menu'>> = {}) {
     const list = vi.fn(async () => offered)
     const remove = vi.fn(async (_host: unknown, _projectId: string, id: string) => {
@@ -450,7 +450,7 @@ describe('Composer (#721)', () => {
     renderComposer({ draftKey: 'launcher:p1' })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'a long draft I care about' } })
     cleanup()
-    renderComposer({ draftKey: 'p1:run-2' })
+    renderComposer({ draftKey: 'p1:session-2' })
     expect(editorText()).toBe('')
     cleanup()
     renderComposer({ draftKey: 'launcher:p1' })
@@ -503,10 +503,10 @@ describe('Composer (#721)', () => {
   test('words handed back go after what is typed in the box, and are kept with it', () => {
     const box = createRef<ComposerHandle>()
     const onSubmit = vi.fn()
-    render(<Composer ref={box} files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent draftKey="p1:run-2" />)
+    render(<Composer ref={box} files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent draftKey="p1:session-2" />)
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'a new thought' } })
     act(() => box.current!.append('the words it never read'))
-    expect(localStorage.getItem('oa.draft:p1:run-2')).toBe('a new thought\n\nthe words it never read')
+    expect(localStorage.getItem('oa.draft:p1:session-2')).toBe('a new thought\n\nthe words it never read')
     fireEvent.click(screen.getByText('editor-submit'))
     expect(onSubmit).toHaveBeenCalledWith('a new thought\n\nthe words it never read', { later: false, attachments: [] })
   })
@@ -518,7 +518,7 @@ describe('Composer (#721)', () => {
     const refused = (['getItem', 'setItem', 'removeItem'] as const).map(method => vi.spyOn(Storage.prototype, method).mockImplementation(refuse))
     try {
       const onPromptChange = vi.fn()
-      const { onSubmit } = renderComposer({ inAgent: true, draftKey: 'p1:run-2', onPromptChange })
+      const { onSubmit } = renderComposer({ inAgent: true, draftKey: 'p1:session-2', onPromptChange })
       fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'a draft with nowhere to go' } })
       expect(editorText()).toBe('a draft with nowhere to go')
       expect(onPromptChange).toHaveBeenLastCalledWith('a draft with nowhere to go')
@@ -603,7 +603,7 @@ const box = (): HTMLElement => {
 const commands = () => screen.getByRole('button', { name: 'Commands' })
 
 describe('the box', () => {
-  test("the files that go with the message are chips in the box, above its text, each by its name with its path in its hover, and its × takes it off; + offers a file of the project where the box points at files", async () => {
+  test("the files that go with the message are chips in the box, above its text, each by its name with its path in its hover, and its × removes it; + offers a file of the project where the box points at files", async () => {
     const onDetach = vi.fn()
     renderComposer({ files: ['src/app.ts', 'README.md'], addContext: () => {}, attached: ['src/app.ts'], onDetach })
     const chips = within(screen.getByRole('list', { name: 'Files' })).getAllByRole('listitem')
@@ -771,7 +771,7 @@ describe('images', () => {
     expect(boxFocused).toHaveBeenCalledOnce()
   })
 
-  test('an image goes alone: the send is there with no words, in the place of a working agent\'s Stop, and gone once the image is taken out', async () => {
+  test('an image goes alone: the send is there with no words, in the place of a working agent\'s Stop, and gone once the image is removed', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(1) })
     const { onSubmit } = renderComposer({ inAgent: true, queueLabel: 'Queue', idleControl: <button type="button">Stop</button> })
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
@@ -789,7 +789,7 @@ describe('images', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
   })
 
-  test('the send waits while an image is still being kept, and while one could not be, until its X takes it out', async () => {
+  test('the send waits while an image is still being kept, and while one could not be, until its X removes it', async () => {
     let answer: (value: unknown) => void = () => {}
     sendImage.mockReturnValueOnce(new Promise(resolve => (answer = resolve))).mockResolvedValueOnce({ ok: false, error: 'The image is larger than the agent takes' })
     const { onSubmit } = renderComposer({ inAgent: true })
@@ -822,7 +822,7 @@ describe('images', () => {
     expect(await screen.findByRole('img', { name: 'Image 2: Could not attach the image. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
   })
 
-  test('the X on a tile takes it out; a paste of words is the editor\'s', async () => {
+  test('the X on a tile removes it; a paste of words is the editor\'s', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(3) })
     renderComposer({ inAgent: true })
     drop([image('a.png'), image('b.png')])
@@ -838,17 +838,17 @@ describe('images', () => {
   test('the box keeps its images with its draft across a reload, and a cleared box hands them back for a restore', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(4) })
     const ref = createRef<ComposerHandle>()
-    renderComposer({ inAgent: true, draftKey: 'p1:run-1', ref })
+    renderComposer({ inAgent: true, draftKey: 'p1:session-1', ref })
     paste([image()])
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:run-1') ?? '[]')).toEqual([kept(4)]))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:session-1') ?? '[]')).toEqual([kept(4)]))
     cleanup()
-    renderComposer({ inAgent: true, draftKey: 'p1:run-1', ref })
+    renderComposer({ inAgent: true, draftKey: 'p1:session-1', ref })
     expect(screen.getByRole('list', { name: 'Images' }).querySelector('img')!.getAttribute('src')).toBe(`/_images/${kept(4)}`)
     let draft: ReturnType<ComposerHandle['clear']> | undefined
     act(() => void (draft = ref.current!.clear()))
     expect(draft!.attachments).toEqual([kept(4)])
     expect(tiles()).toHaveLength(0)
-    expect(localStorage.getItem('oa.draft-attachments:p1:run-1')).toBeNull()
+    expect(localStorage.getItem('oa.draft-attachments:p1:session-1')).toBeNull()
     act(() => ref.current!.restore(draft!))
     expect(tiles()).toHaveLength(1)
   })
@@ -911,7 +911,7 @@ describe('files', () => {
     expect(onSubmit).toHaveBeenCalledWith('Read these', { later: false, attachments: [keptImage, keptFile('spec.pdf')] })
   })
 
-  test('an image the agent cannot read goes as a file; one past the bound says so on its tile and holds the send until its X takes it out', async () => {
+  test('an image the agent cannot read goes as a file; one past the bound says so on its tile and holds the send until its X removes it', async () => {
     sendFile.mockResolvedValue({ ok: true, name: keptFile('scan.heic') })
     const { onSubmit } = renderComposer({ inAgent: true })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Look' } })
@@ -1001,11 +1001,11 @@ describe('files', () => {
 
   test('the box keeps its files with its draft across a reload, a tile each by its name', async () => {
     sendFile.mockResolvedValue({ ok: true, name: keptFile('report.pdf') })
-    renderComposer({ inAgent: true, draftKey: 'p1:run-2' })
+    renderComposer({ inAgent: true, draftKey: 'p1:session-2' })
     drop([new File(['%PDF'], 'report.pdf', { type: 'application/pdf' })])
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:run-2') ?? '[]')).toEqual([keptFile('report.pdf')]))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:session-2') ?? '[]')).toEqual([keptFile('report.pdf')]))
     cleanup()
-    renderComposer({ inAgent: true, draftKey: 'p1:run-2' })
+    renderComposer({ inAgent: true, draftKey: 'p1:session-2' })
     expect(screen.getByRole('link', { name: 'Download report.pdf' }).getAttribute('href')).toBe(`/_files/${keptFile('report.pdf')}`)
   })
 })

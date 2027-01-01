@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { restartedPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { GivenItem } from '@openagt/agent-driver/browser'
 import { messageContexts, sentPrompt, type LoadedEvent } from './sent-context.js'
 
-const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
 const DOCS = { name: 'docs', text: 'Search first.' }
-const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): RunEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
-const conversation = (sessionId: string): RunEvent => ({ kind: 'session-update', sessionId })
+const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): SessionEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
+const conversation = (codingAgentSessionId: string): SessionEvent => ({ kind: 'coding-agent-session', codingAgentSessionId })
 const none = { added: [], changed: [], gone: [] }
 
 describe('the context of each message', () => {
@@ -37,13 +37,13 @@ describe('the context of each message', () => {
   })
 
   test("a message its agent started a fresh conversation with is a first message again, the context it has said anew in the log or not, its words and all", () => {
-    const two: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'two', attached: 'Your earlier conversation in this run is gone.' } }
+    const two: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'two', attached: 'Your earlier conversation in this session is gone.' } }
     const three = prompt('three')
     const gone = loaded({ servers: [] })
     const log = [prompt('one'), conversation('a'), loaded(), two, conversation('b')]
     expect(messageContexts(log).get(two)).toEqual({ first: true, loaded: (loaded() as { event: LoadedEvent }).event })
     const contexts = messageContexts([...log, gone, three, conversation('b'), gone])
-    expect(sentPrompt(two, contexts.get(two))).toEqual({ words: 'two', injected: [{ text: 'Your earlier conversation in this run is gone.' }], loaded: (gone as { event: LoadedEvent }).event })
+    expect(sentPrompt(two, contexts.get(two))).toEqual({ words: 'two', injected: [{ text: 'Your earlier conversation in this session is gone.' }], loaded: (gone as { event: LoadedEvent }).event })
     expect(contexts.get(three)).toEqual({ first: false })
     // In the end of a long log, too: the conversation before it is among the lines the page is sent of what came before.
     expect(messageContexts([two, conversation('b')], { from: 100, earlier: [conversation('a'), loaded()] }).get(two)?.first).toBe(true)

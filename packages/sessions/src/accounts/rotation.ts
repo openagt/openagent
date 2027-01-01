@@ -17,7 +17,7 @@ export interface AccountsOption {
   prefer?: string
   /** The accounts this session may use, by name: the ones its agent profile ticks. All of them when unsaid. With none of these there, its turns fail, saying so. */
   only?: readonly string[]
-  /** On a machine shared by a team, who the run is for: only their accounts and the shared ones are taken. */
+  /** On a computer shared by a team, who the session is for: only their accounts and the shared ones are taken. */
   caller?: TeamCaller
   /** The clock, for tests. */
   now?: () => number
@@ -129,7 +129,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     const frees = after.find(a => a.name === account.name)?.limitedUntil
     on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}), ...(refused ? { refused: true as const } : {}) }) })
     on.current.account = next.name
-    if (result.sessionId !== undefined) on.continueFrom(result.sessionId)
+    if (result.codingAgentSessionId !== undefined) on.continueFrom(result.codingAgentSessionId)
     // The prompt is in the conversation already: the next account is told to go on with it, and
     // nothing of what went with it is handed over twice.
     const { attached: _attached, added: _added, images: _images, files: _files, inbox: _inbox, onInboxLine: _onInboxLine, ...rest } = on.opts

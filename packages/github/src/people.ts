@@ -3,7 +3,7 @@ import type { GhRunner } from './gh.js'
 /**
  * The GitHub accounts behind a project's commit emails: for each email, the account whose commit in
  * the project's repository is signed with it, with its picture. What OpenAgent shows beside a
- * person it knows only by the email their runs and commits carry. One question per email (the
+ * person it knows only by the email their sessions and commits carry. One question per email (the
  * newest commit of theirs); an email no commit of the repository's account carries is left out.
  * GitHub's own address for an account says the account itself, so it needs no commit and no question.
  */
@@ -22,7 +22,7 @@ export const MAX_PEOPLE = 20
 /**
  * GitHub's own address for an account, `<id>+<login>@users.noreply.github.com`: what a server's git
  * signs with when it was given no email; or `<login>@users.noreply.github.com`, its older form, what
- * the runs of a guest whose number OpenAgent never learnt are kept under.
+ * the sessions of a guest whose number OpenAgent never learnt are kept under.
  */
 const OWN_ADDRESS = /^(?:(\d+)\+)?([^@+]+)@users\.noreply\.github\.com$/i
 

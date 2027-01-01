@@ -36,7 +36,7 @@ afterEach(() => {
 
 const url = (number: number) => `https://github.com/o/openagent/pull/${number}`
 const draw = (earlierPrs: UiChatPartProps['earlierPrs'], ended = true) =>
-  renderWithHost(<EarlierPrRows projectId="p1" agentId="2026-12-06T02-39-14-231Z" working={!ended} ended={ended} saving={false} projectName="openagent" earlierPrs={earlierPrs!} />, host, modules)
+  renderWithHost(<EarlierPrRows projectId="p1" sessionId="2026-12-06T02-39-14-231Z" working={!ended} ended={ended} saving={false} projectName="openagent" earlierPrs={earlierPrs!} />, host, modules)
 const rows = () => screen.getAllByRole('group', { name: /: its work$/ })
 
 describe("a session's earlier pull requests", () => {

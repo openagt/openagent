@@ -9,7 +9,7 @@ import { cachedPrStates, cachedPrsForBranch, openPrs, prsForBranchOrThrow, reque
 import { REQUESTS_LIMIT, type RequestsQuery } from './requests.js'
 
 // A request merged on GitHub leaves the list of what waits on the person at the next read of the
-// project's open requests: how it stands (its run's mark, its bar's Merge PR) moves in that same
+// project's open requests: how it stands (its session's mark, its bar's Merge PR) moves in that same
 // read, not when the project's listing of every state next comes round.
 
 let cwd: string

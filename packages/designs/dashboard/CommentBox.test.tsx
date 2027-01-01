@@ -36,12 +36,12 @@ describe('the comment box', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  test('"Ask the agent" and the @agent chip in the words are one: the chip taken out unticks the box, a tick puts it back', async () => {
+  test('"Ask the agent" and the @agent chip in the words are one: the chip removed unticks the box, a tick puts it back', async () => {
     const { onSend, words, tick, chip } = box()
     expect(tick.checked).toBe(true)
     expect(chip()?.textContent).toBe('@agent')
 
-    // Backspace at the very start of the words takes the chip out; anywhere else it is the words' own.
+    // Backspace at the very start of the words removes the chip; anywhere else it is the words' own.
     fireEvent.change(words, { target: { value: 'Greener' } })
     words.setSelectionRange(3, 3)
     fireEvent.keyDown(words, { key: 'Backspace' })
@@ -55,7 +55,7 @@ describe('the comment box', () => {
 
     fireEvent.click(tick)
     expect(chip()).toBeTruthy()
-    // A press on the chip takes it out too.
+    // A press on the chip removes it too.
     fireEvent.click(chip()!)
     expect(tick.checked).toBe(false)
 

@@ -1,5 +1,5 @@
 // The demo (see README.md): the real dashboard, started by its CLI as a person starts it, on a
-// throwaway home with fixture projects, with the distribution whose host scripts the runs
+// throwaway home with fixture projects, with the distribution whose host scripts the sessions
 // (`distribution.ts`), as its own `openagent` runs it (`openagent-bin.ts`).
 // Every page and every flow of the product, offline, free, and the same each time: `pnpm demo`
 // serves it to a person, and the browser smoke tests drive it.
@@ -12,13 +12,13 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/plugins'
-import type { AgentMeta, AgentStatus } from '@openagt/sessions'
-import type { ModuleAgent } from '@openagt/sessions/server'
+import type { SessionMeta, SessionMetaStatus } from '@openagt/sessions'
+import type { ModuleSession } from '@openagt/sessions/server'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo, nobodysEnv } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
 
-/** The demo's `openagent`: the dashboard's command with the demo's distribution, its runs scripted. */
+/** The demo's `openagent`: the dashboard's command with the demo's distribution, its sessions scripted. */
 const CLI = fileURLToPath(new URL('./openagent-bin.js', import.meta.url))
 
 /** A project of the demo, as the dashboard has it. */
@@ -43,29 +43,29 @@ export interface Demo {
   /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
   callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }>
   /** The sessions of `project`, as a module lists them. */
-  agentsOf(project: string): Promise<ModuleAgent[]>
-  /** Poll the project's runs until one is in one of `states`. */
-  waitAgent(agentId: string, states: AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
+  sessionsOf(project: string): Promise<ModuleSession[]>
+  /** Poll the project's sessions until one is in one of `states`. */
+  waitSession(sessionId: string, states: SessionMetaStatus[], timeoutMs?: number): Promise<SessionMeta>
   /** Settles when the dashboard's process ends, by `stop()` or on its own: its exit code, or the signal that ended it. */
   exited: Promise<number | NodeJS.Signals | null>
   /**
-   * Stop the dashboard as a service stops it to start it again (a SIGTERM: the runs at work pause, and
+   * Stop the dashboard as a service stops it to start it again (a SIGTERM: the sessions at work pause, and
    * go on once it is back), then start it again on the same home and port, as its launcher does
    * after an update. `meanwhile` runs once it is gone, before it starts again.
    */
   restart(meanwhile?: () => Promise<void>): Promise<void>
-  /** Stop every run still working, then the dashboard, then remove the home. */
+  /** Stop every session still working, then the dashboard, then remove the home. */
   stop(): Promise<void>
 }
 
 export interface DemoOptions {
   /** The port the dashboard binds. 0, the default, is a free one: the demo never joins a dashboard already running. */
   port?: number
-  /** Start a run in each state a page shows: done with a commit, waiting on a question, and working. */
+  /** Start a session in each state a page shows: done with a commit, waiting on a question, and working. */
   seed?: boolean
   /** Where the dashboard's own lines go (the CLI's and its server logs). Dropped when not given. */
   log?: (line: string) => void
-  /** OpenAgent as installed from a git checkout or from npm, with updates out (`fake-updates.ts`); unsaid, a checkout that runs main. */
+  /** OpenAgent as installed from a git checkout or from npm, with updates out (`fake-updates.ts`); unsaid, a copy that runs main. */
   install?: 'checkout' | 'npm'
 }
 
@@ -83,8 +83,8 @@ const SHOP_FILES: Record<string, string> = {
   ...Object.assign({}, ...SHOP_DESIGNS.map(designFiles)),
 }
 
-/** The seeded runs, by what each prompt scripts the fake agent to do (fake-run-bin.ts). */
-const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
+/** The seeded sessions, by what each prompt scripts the fake agent to do (fake-session-bin.ts). */
+const SEEDED: Array<{ prompt: string; until: SessionMetaStatus[] }> = [
   { prompt: 'commit a login page with session cookies', until: ['done'] },
   { prompt: 'ask which colour the login page should be', until: ['waiting'] },
   { prompt: 'hold: move the cart to a page of its own', until: ['running'] },
@@ -121,7 +121,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   await mkdir(join(home, 'tmp'))
   Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') }, options.install ? { [DEMO_UPDATES_ENV]: options.install } : {})
   // Started in the home, which is no repository, so the CLI adds no project of its own. A process
-  // group of its own: a Ctrl+C at the terminal reaches only the demo, which stops the runs first.
+  // group of its own: a Ctrl+C at the terminal reaches only the demo, which stops the sessions first.
   const spawnCli = (port: number) => spawn(process.execPath, [CLI, '--port', String(port)], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   let cli = spawnCli(options.port ?? 0)
   /** Signal the dashboard and what it started that is still in its group (its long-polls outlive it a while). */
@@ -188,36 +188,36 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   const id = projectId(resolve(shop))
   const project: DemoProject = { name: 'shop', cwd: shop, id }
 
-  async function waitAgent(agentId: string, states: AgentStatus[], timeoutMs = 30_000): Promise<AgentMeta> {
+  async function waitSession(sessionId: string, states: SessionMetaStatus[], timeoutMs = 30_000): Promise<SessionMeta> {
     const deadline = Date.now() + timeoutMs
-    let last: AgentMeta | undefined
+    let last: SessionMeta | undefined
     for (;;) {
-      const read = await callPart<AgentMeta | null>('@openagt/sessions', 'session', id, { agentId })
-      if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
+      const read = await callPart<SessionMeta | null>('@openagt/sessions', 'session', id, { sessionId })
+      if (read && 'error' in read) throw new Error(`session ${sessionId} was not read: ${read.error}`)
       last = read ?? undefined
       if (last && states.includes(last.status)) return last
-      if (Date.now() > deadline) throw new Error(`run ${agentId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
+      if (Date.now() > deadline) throw new Error(`session ${sessionId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
       await new Promise(r => setTimeout(r, 200))
     }
   }
 
-  async function agentsOf(project: string): Promise<ModuleAgent[]> {
-    const read = await callPart<ModuleAgent[]>('@openagt/sessions', 'listed', project, {})
+  async function sessionsOf(project: string): Promise<ModuleSession[]> {
+    const read = await callPart<ModuleSession[]>('@openagt/sessions', 'listed', project, {})
     if ('error' in read) throw new Error(`the sessions of ${project} were not read: ${read.error}`)
     return read
   }
 
   async function stop(): Promise<void> {
     process.removeListener('exit', killCli)
-    // A run is a process of its own and outlives the dashboard: each one still working is stopped
+    // A session is a process of its own and outlives the dashboard: each one still working is stopped
     // the way the Stop button stops it, and waited out, so none writes into the home being removed.
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
-      const working = (await agentsOf(project).catch(() => [])).filter(agent => agent.status === 'running')
-      for (const agent of working) await callPart('@openagt/sessions', 'stop', project, { agentId: agent.id }).catch(() => {})
+      const working = (await sessionsOf(project).catch(() => [])).filter(session => session.status === 'running')
+      for (const session of working) await callPart('@openagt/sessions', 'stop', project, { sessionId: session.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
-        const still = (await agentsOf(project).catch(() => [])).some(agent => agent.status === 'running')
+        const still = (await sessionsOf(project).catch(() => [])).some(session => session.status === 'running')
         if (!still) break
         await new Promise(r => setTimeout(r, 200))
       }
@@ -252,9 +252,9 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
+        const started = await callPart<{ ok: true; sessionId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
-        await waitAgent(started.agentId, until)
+        await waitSession(started.sessionId, until)
       }
     }
   } catch (err) {
@@ -269,8 +269,8 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     toAdd,
     call,
     callPart,
-    agentsOf,
-    waitAgent,
+    sessionsOf,
+    waitSession,
     get exited() {
       return exited
     },

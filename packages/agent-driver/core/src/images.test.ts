@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hasImage, imageFile, imageMediaType, imagesDir, isAgentImage, isImageName, keepAnyImage, keepImage, refusedImages, RUN_IMAGE_MAX_BYTES } from './images.js'
+import { hasImage, imageFile, imageMediaType, imagesDir, isAgentImage, isImageName, keepAnyImage, keepImage, refusedImages, SESSION_IMAGE_MAX_BYTES } from './images.js'
 
 // The image store: the images a person's messages go with, kept on this computer, readable by that
 // user only, under names that are their content's hash and say nothing else.
@@ -63,7 +63,7 @@ test('only a name the store gives names an image: no path, no other kind; a mess
   assert.throws(() => imageFile('../../etc/passwd'), /not an image's name/)
 })
 
-test("a run's image is kept by what its bytes are, SVG too, whatever its file was called; what is no image, or is past the bound, is not", async () => {
+test("a session's image is kept by what its bytes are, SVG too, whatever its file was called; what is no image, or is past the bound, is not", async () => {
   const { env, dir } = await home()
   try {
     const png = await keepAnyImage(PNG, env)
@@ -75,7 +75,7 @@ test("a run's image is kept by what its bytes are, SVG too, whatever its file wa
     assert.equal(await keepAnyImage(Buffer.from('<html><svg></svg></html>'), env), undefined, 'a page with a drawing in it is no image')
     assert.equal(await keepAnyImage(Buffer.from('just words'), env), undefined)
     assert.equal(await keepAnyImage(Buffer.alloc(0), env), undefined)
-    assert.equal(await keepAnyImage(Buffer.concat([PNG, Buffer.alloc(RUN_IMAGE_MAX_BYTES)]), env), undefined)
+    assert.equal(await keepAnyImage(Buffer.concat([PNG, Buffer.alloc(SESSION_IMAGE_MAX_BYTES)]), env), undefined)
     // An SVG is never one a message goes with.
     assert.equal(await refusedImages([kept], env), 'Images are named by the names the dashboard kept them under.')
   } finally {

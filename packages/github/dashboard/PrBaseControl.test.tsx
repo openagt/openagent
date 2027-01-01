@@ -5,11 +5,11 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { UiComposerControlProps, UiControlSaid } from '@openagt/sessions/parts'
 import { GearMenu, gear, openSetupLine, setupLine } from '@openagt/sessions/parts/testing'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { PrBaseControl } from './PrBaseControl.js'
 
-// The branch a run's pull request goes into, a line of the gear's menu under the message box, its
-// module's calls as a test answers them: `prTarget` says the main branch, and the branch the run
+// The branch a session's pull request goes into, a line of the gear's menu under the message box, its
+// module's calls as a test answers them: `prTarget` says the main branch, and the branch the session
 // starts from (git-branches' pick) where origin has it.
 
 let target: { main?: string; start?: string } = {}
@@ -23,10 +23,10 @@ afterEach(() => {
 })
 
 /** The control in the gear of a box that keeps the options it picks, as the launcher does; what it says is kept in `told`. */
-function draw(over: Partial<UiComposerControlProps> = {}, start: RunOptions = {}) {
-  const told: { said?: UiControlSaid | undefined; options: RunOptions } = { options: start }
+function draw(over: Partial<UiComposerControlProps> = {}, start: SessionOptions = {}) {
+  const told: { said?: UiControlSaid | undefined; options: SessionOptions } = { options: start }
   function Box() {
-    const [options, setOptions] = useState<RunOptions>(start)
+    const [options, setOptions] = useState<SessionOptions>(start)
     told.options = options
     const props: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options, onChange: setOptions, busy: false, say: said => void (told.said = said), ...over }
     return <GearMenu lines={<PrBaseControl {...props} />} />
@@ -44,7 +44,7 @@ async function noLine() {
 }
 
 describe("the launcher's pull request base", () => {
-  test('a run started from a branch origin has opens its request into that branch, which goes with the Start; the main branch picked instead sends none and reads so', async () => {
+  test('a session started from a branch origin has opens its request into that branch, which goes with the Start; the main branch picked instead sends none and reads so', async () => {
     target = { main: 'main', start: 'feature-x' }
     const told = draw()
     expect((await openSetupLine('Pull request into')).textContent).toBe('Pull request into: feature-x')
@@ -68,13 +68,13 @@ describe("the launcher's pull request base", () => {
 
 describe('elsewhere', () => {
   test("a session's line says the branch its record keeps, and opens no list; one into the default branch says nothing", async () => {
-    const told = draw({ in: 'session', agentId: 'r1', options: { github: { prBase: 'feature-x' } } })
+    const told = draw({ in: 'session', sessionId: 'r1', options: { github: { prBase: 'feature-x' } } })
     const line = await setupLine('Pull request into')
     expect(line.textContent).toBe("Pull request into: feature-x. This session's pull request goes into feature-x")
     expect(line.getAttribute('aria-haspopup')).toBeNull()
     expect(told.said).toEqual({ words: 'PR into feature-x' })
     cleanup()
-    draw({ in: 'session', agentId: 'r1', options: {} })
+    draw({ in: 'session', sessionId: 'r1', options: {} })
     await openMenu(gear())
     expect(screen.queryAllByRole('menuitem')).toEqual([])
     expect(call).not.toHaveBeenCalled()

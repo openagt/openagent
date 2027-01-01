@@ -15,8 +15,8 @@ export function useShellProjects() {
   // The registered projects, for the browser-tab title (#695/U3) — the selected project's name
   // plus the needs-you count drive `document.title` so a backgrounded tab tells you which project
   // needs attention — and for the sidebar's project select. Polled rather than read once (#1500):
-  // each project carries what the daemon currently finds wrong with it, a state that appears and
-  // clears on the daemon's own minute cadence, so the sidebar dot and the project's banner have to
+  // each project carries what OpenAgent currently finds wrong with it, a state that appears and
+  // clears on OpenAgent's own minute cadence, so the sidebar dot and the project's banner have to
   // follow it. Slow, and reloadable so a project a module added or removed reflects at once
   // (`reloadProjects` bumps the key).
   const [projectsKey, reloadProjects] = useReducer((key: number) => key + 1, 0)

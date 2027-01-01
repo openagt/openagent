@@ -10,7 +10,7 @@ export const SKILLS_DIRS = ['.claude/skills', '.agents/skills'] as const
 /**
  * A project's own skills (#2394, its agent skills): the ones its repository keeps where the
  * coding agents read them, committed or added with `npx skills add`. OpenAgent lists them, offers
- * the ones written to be run by a person as commands, and lets a run leave some out. It never
+ * the ones written to be run by a person as commands, and lets a session leave some out. It never
  * installs, writes or updates them.
  */
 

@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react'
 // The composer draft carried across a navigation inside the app, held in sessionStorage so the
 // typed prompt never sits in the address bar, history, or a Referer header. The launcher
 // rehydrates from it once. And the draft each box keeps in this browser, until it is sent, the
-// messages sent to a working run that it has not read yet, until it reads them, and the message
-// sent to continue an ended run, until it begins on it.
+// messages sent to a working session that it has not read yet, until it reads them, and the message
+// sent to continue an ended session, until it begins on it.
 
 /** sessionStorage key holding a carried draft, until the launcher takes it. */
 const PENDING_DRAFT_KEY = 'oa.pending-draft'
@@ -21,7 +21,7 @@ function session(): Storage | undefined {
 /**
  * Carry a draft across an in-app navigation (#1139). For a click that knows what the next session
  * should be about but lands on the launcher, where that knowledge would otherwise be dropped — a
- * hot ticket with no run of its own.
+ * hot ticket with no session of its own.
  *
  * Deliberately not a `?draft=` param: this navigation never leaves the tab, so there is no reason
  * to put the prompt in the address bar.
@@ -88,10 +88,10 @@ export function keepDraftAttachments(key: string, names: readonly string[]): voi
   keep(KEPT_ATTACHMENTS_KEY + key, names.length === 0 ? undefined : JSON.stringify(names))
 }
 
-/** localStorage key prefix of the messages each run has not read yet. */
+/** localStorage key prefix of the messages each session has not read yet. */
 const KEPT_WAITING_KEY = 'oa.waiting:'
 
-/** localStorage key prefix of the message each ended run was sent to continue it, until it writes that message as its prompt. */
+/** localStorage key prefix of the message each ended session was sent to continue it, until it writes that message as its prompt. */
 const KEPT_SENDING_KEY = 'oa.sending:'
 
 /** The draft the box `key` names was left with, as a chat app keeps one across a reload and a closed tab. */
@@ -118,33 +118,33 @@ export function onKeptDraft(key: string, take: (was: string | undefined, now: st
   return () => window.removeEventListener('storage', listener)
 }
 
-/** The messages sent to `run` that it had not read when the page was left or reloaded. */
-export function keptWaiting<Message>(run: string): Message[] {
+/** The messages sent to `session` that it had not read when the page was left or reloaded. */
+export function keptWaiting<Message>(session: string): Message[] {
   try {
-    const messages = globalThis.localStorage?.getItem(KEPT_WAITING_KEY + run)
+    const messages = globalThis.localStorage?.getItem(KEPT_WAITING_KEY + session)
     return messages ? (JSON.parse(messages) as Message[]) : []
   } catch {
     return []
   }
 }
 
-/** Call `take` with the messages kept for `run` each time another tab keeps them; returns what stops it. */
-export function onKeptWaiting<Message>(run: string, take: (messages: Message[]) => void): () => void {
+/** Call `take` with the messages kept for `session` each time another tab keeps them; returns what stops it. */
+export function onKeptWaiting<Message>(session: string, take: (messages: Message[]) => void): () => void {
   const listener = (event: StorageEvent) => {
-    if (event.key === KEPT_WAITING_KEY + run) take(keptWaiting<Message>(run))
+    if (event.key === KEPT_WAITING_KEY + session) take(keptWaiting<Message>(session))
   }
   window.addEventListener('storage', listener)
   return () => window.removeEventListener('storage', listener)
 }
 
-/** Keep the messages `run` has not read yet; none keeps nothing. */
-export function keepWaiting(run: string, messages: readonly unknown[]): void {
-  keep(KEPT_WAITING_KEY + run, messages.length === 0 ? undefined : JSON.stringify(messages))
+/** Keep the messages `session` has not read yet; none keeps nothing. */
+export function keepWaiting(session: string, messages: readonly unknown[]): void {
+  keep(KEPT_WAITING_KEY + session, messages.length === 0 ? undefined : JSON.stringify(messages))
 }
 
-/** The message sent to continue `run` that it had not begun on when the page was left or reloaded. */
-export function keptSending<Message>(run: string): Message | null {
-  const message = kept(KEPT_SENDING_KEY + run)
+/** The message sent to continue `session` that it had not begun on when the page was left or reloaded. */
+export function keptSending<Message>(session: string): Message | null {
+  const message = kept(KEPT_SENDING_KEY + session)
   try {
     return message ? (JSON.parse(message) as Message) : null
   } catch {
@@ -152,9 +152,9 @@ export function keptSending<Message>(run: string): Message | null {
   }
 }
 
-/** Keep the message sent to continue `run`; none keeps nothing. */
-export function keepSending(run: string, message: unknown): void {
-  keep(KEPT_SENDING_KEY + run, message === null ? undefined : JSON.stringify(message))
+/** Keep the message sent to continue `session`; none keeps nothing. */
+export function keepSending(session: string, message: unknown): void {
+  keep(KEPT_SENDING_KEY + session, message === null ? undefined : JSON.stringify(message))
 }
 
 function kept(key: string): string | undefined {

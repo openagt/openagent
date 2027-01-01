@@ -63,7 +63,7 @@ export function TicketDetailPage({
                 typed={typed}
                 onChange={now => setTyped(() => now)}
                 issueLabel={edited.ticket.issue?.label}
-                workedBy={edited.ticket.locked && claimState(edited.holderStatus) === 'working' ? (edited.ticket.lockedByAgent?.name ?? edited.ticket.lockedBy) : undefined}
+                workedBy={edited.ticket.locked && claimState(edited.holderStatus) === 'working' ? (edited.ticket.lockedBySession?.name ?? edited.ticket.lockedBy) : undefined}
                 // The form stays until the ticket is read as saved: closed sooner, it shows the last read.
                 onSaved={() => {
                   setTyped(() => ({}))

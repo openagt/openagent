@@ -67,7 +67,7 @@ function clipboardEvent(type: 'copy' | 'paste', text = ''): Event & { clipboardD
 const jpeg = (width = 1280, height = 800) => new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03])
 const state = (url: string) => new TextEncoder().encode(JSON.stringify({ url, title: 'A page' }))
 const line = (n: number, level: ConsoleLine['level'], text: string, where?: string, errors?: number) => new TextEncoder().encode(JSON.stringify({ n, at: 1_767_322_245_000, level, text, where, errors }))
-const show = (props: { agentId?: string; activity?: number } = { agentId: 'run-1' }) => <BrowserPanel projectId="p" context={context} {...props} />
+const show = (props: { sessionId?: string; activity?: number } = { sessionId: 'session-1' }) => <BrowserPanel projectId="p" context={context} {...props} />
 
 beforeEach(() => {
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1280, height: 800, close() {} })))
@@ -100,7 +100,7 @@ test('with no browser yet, the pane shows a globe, "No browser yet" and its sent
 test('the pane shows the browser live: the address, the picture, and the mouse goes to the page where it was moved', async () => {
   const world = dashboard()
   render(show())
-  await waitFor(() => expect(live.watchScreen).toHaveBeenCalledWith('p', 'run-1', expect.any(AbortSignal)))
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalledWith('p', 'session-1', expect.any(AbortSignal)))
   expect(screen.getByText('No browser yet')).toBeTruthy()
 
   await world.says(STATE, state('http://localhost:3000/'))
@@ -315,7 +315,7 @@ test('with no browser open the pane says so and asks again; a closed pane stops 
   expect(live.watchScreen).toHaveBeenCalledTimes(2)
 
   // The agent did something: it is asked at once, not at the next turn of the clock.
-  rerender(show({ agentId: 'run-1', activity: 5 }))
+  rerender(show({ sessionId: 'session-1', activity: 5 }))
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
   expect(live.watchScreen).toHaveBeenCalledTimes(3)
 
@@ -463,7 +463,7 @@ test('a console line is shown once, in its order; what is no line is not shown; 
 
   // The stream ends and another begins, the browser's kept lines first: numbers start where that browser's do.
   await world.ends()
-  rerender(show({ agentId: 'run-1', activity: 5 }))
+  rerender(show({ sessionId: 'session-1', activity: 5 }))
   await waitFor(() => expect(live.watchScreen).toHaveBeenCalledTimes(2))
   await world.says(FRAME, jpeg())
   await world.says(CONSOLE, line(1, 'log', 'a new browser'))

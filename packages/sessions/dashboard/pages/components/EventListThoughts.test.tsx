@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
@@ -9,7 +9,7 @@ const { updatePreferences } = await import('../../../../ui/dashboard/lib/prefere
 
 afterEach(cleanup)
 
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const events = [
   driver({ type: 'start', prompt: 'go' }),
   driver({ type: 'thought', text: 'First the folder, then the loop.\nMore of it.' }),
@@ -69,7 +69,7 @@ test('the command a stop cut short reads Stopped, not Failed; one that failed be
     driver({ type: 'action', label: 'Bash', detail: 'sleep 90', id: 's1' }),
     driver({ type: 'output', id: 's1', text: 'rejected', failed: true }),
     driver({ type: 'result', text: 'That failed; now the loop.' }),
-    { kind: 'end', ok: false, stopped: true } as RunEvent,
+    { kind: 'end', ok: false, stopped: true } as SessionEvent,
   ]
   render(<EventList events={cut} stick={false} />)
   expect(screen.getByRole('button', { name: /sleep 90, stopped$/ })).toBeTruthy()

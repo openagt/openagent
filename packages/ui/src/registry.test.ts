@@ -9,7 +9,7 @@ import {
   registryPath,
   writePreferences,
   patchPreferences,
-  pinRun,
+  pinSession,
   PINNED_MOST,
   REGISTRY_FILE,
   REGISTRY_FILE_MODE,
@@ -154,16 +154,16 @@ test('the Overview\'s layouts survive a save, kept only as well-formed', async (
 
 test('sanitizePreferences reads only the current spellings', async () => {
   // A renamed key is an unknown key, and an unknown key is dropped — the same answer the sanitizer
-  // gives junk. The coding agent, its model and whether runs are named are kept as settings of their own now, and the options only the daemon's own runner
+  // gives junk. The coding agent, its model and whether sessions are named are kept as settings of their own now, and the options only OpenAgent's own runner
   // read are gone: a stored file written before is rewritten by hand, not by code that would then
   // have to stay forever.
   const stored = (preferences: Record<string, unknown>) =>
     readPreferences(ENV, memFs({ [FILE]: JSON.stringify({ preferences }) }))
   assert.deepEqual(await stored({ handoff: 'local', vanilla: true, transparent: true, browser: true, target: 'actions', autoPm: true }), {})
-  assert.deepEqual(await stored({ driver: 'claude-code', model: 'opus', nameRuns: false }), {}, "the coding agent's picks are settings of their own")
-  // The profile a run is on is the profiles module's setting now, no preference of the dashboard's.
+  assert.deepEqual(await stored({ driver: 'claude-code', model: 'opus', nameSessions: false }), {}, "the coding agent's picks are settings of their own")
+  // The profile a session is on is the profiles module's setting now, no preference of the dashboard's.
   assert.deepEqual(await stored({ profile: 'reviewer', agent: 'reviewer' }), {})
-  // How far a run takes its work is the profile's too.
+  // How far a session takes its work is the profile's too.
   assert.deepEqual(await stored({ publish: 'merge' }), {})
 })
 
@@ -182,21 +182,21 @@ test('the sidebar\'s order keeps only the orders it offers; the default, by crea
   assert.deepEqual(await stored({ recentsGroup: 'project' }), { recentsGroup: 'project' })
 })
 
-test('the pinned sessions are kept in the order they were pinned, each once and by a run\'s id, and none is stored as nothing', async () => {
+test('the pinned sessions are kept in the order they were pinned, each once and by a session\'s id, and none is stored as nothing', async () => {
   const fs = memFs()
-  assert.deepEqual(await patchPreferences({ pinnedRuns: ['b', 'a', 'b', '../etc', 3] as string[] }, ENV, fs), { pinnedRuns: ['b', 'a'] })
-  assert.deepEqual(await readPreferences(ENV, fs), { pinnedRuns: ['b', 'a'] })
-  assert.deepEqual(await patchPreferences({ pinnedRuns: [] }, ENV, fs), {})
+  assert.deepEqual(await patchPreferences({ pinnedSessions: ['b', 'a', 'b', '../etc', 3] as string[] }, ENV, fs), { pinnedSessions: ['b', 'a'] })
+  assert.deepEqual(await readPreferences(ENV, fs), { pinnedSessions: ['b', 'a'] })
+  assert.deepEqual(await patchPreferences({ pinnedSessions: [] }, ENV, fs), {})
 })
 
 test('a pin is put among the ones stored, whatever the page that sent it had; two at once both stay, the oldest going past the most kept', async () => {
   const fs = memFs()
-  await Promise.all([pinRun('a', true, ENV, fs), pinRun('b', true, ENV, fs)])
-  assert.deepEqual(await readPreferences(ENV, fs), { pinnedRuns: ['a', 'b'] })
-  assert.deepEqual(await pinRun('a', true, ENV, fs), { pinnedRuns: ['a', 'b'] }, 'pinned already, it keeps its place')
-  assert.deepEqual(await pinRun('a', false, ENV, fs), { pinnedRuns: ['b'] })
-  for (let at = 0; at < PINNED_MOST; at++) await pinRun(`r${at}`, true, ENV, fs)
-  const kept = (await readPreferences(ENV, fs)).pinnedRuns!
+  await Promise.all([pinSession('a', true, ENV, fs), pinSession('b', true, ENV, fs)])
+  assert.deepEqual(await readPreferences(ENV, fs), { pinnedSessions: ['a', 'b'] })
+  assert.deepEqual(await pinSession('a', true, ENV, fs), { pinnedSessions: ['a', 'b'] }, 'pinned already, it keeps its place')
+  assert.deepEqual(await pinSession('a', false, ENV, fs), { pinnedSessions: ['b'] })
+  for (let at = 0; at < PINNED_MOST; at++) await pinSession(`r${at}`, true, ENV, fs)
+  const kept = (await readPreferences(ENV, fs)).pinnedSessions!
   assert.deepEqual([kept.length, kept[0], kept.at(-1)], [PINNED_MOST, 'r0', `r${PINNED_MOST - 1}`])
 })
 

@@ -25,7 +25,7 @@ async function inFolder(body: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-test("an earlier install's hosts line is found and taken off, the rest left as it was, a link kept a link", () =>
+test("an earlier install's hosts line is found and removed, the rest left as it was, a link kept a link", () =>
   inFolder(async dir => {
     const real = join(dir, 'real-hosts')
     const hosts = join(dir, 'hosts')
@@ -37,12 +37,12 @@ test("an earlier install's hosts line is found and taken off, the rest left as i
     assert.equal(await hasHostsLine(hosts), false)
     assert.equal(await readFile(real, 'utf8'), '127.0.0.1 localhost\n127.0.1.1 box\n')
     assert.equal(sh(`[ -L ${quoted(hosts)} ] && echo link`), 'link\n')
-    // Nothing to take off: the file is left alone.
+    // Nothing to remove: the file is left alone.
     sh(removeHostsLine(hosts))
     assert.equal(await readFile(real, 'utf8'), '127.0.0.1 localhost\n127.0.1.1 box\n')
   }))
 
-test('only the certificate made for openagent.build is taken off, with the trust in it; one for another name stays', () =>
+test('only the certificate made for openagent.build is removed, with the trust in it; one for another name stays', () =>
   inFolder(async dir => {
     const env = { XDG_CONFIG_HOME: dir }
     const kept = secureAddressDir(env)
@@ -65,7 +65,7 @@ test('only the certificate made for openagent.build is taken off, with the trust
     assert.deepEqual(untrusted, [join(kept, CERTIFICATE_FILE)])
   }))
 
-test('the administrator steps are whole shell scripts, and take off an earlier install’s parts only where there are some', () => {
+test('the administrator steps are whole shell scripts, and remove an earlier install’s parts only where there are some', () => {
   const launcher = { node: '/usr/local/bin/node', dashboard: "/Users/o'neil/Library/Application Support/OpenAgent/node_modules/@openagt/dashboard/dist/bin.js" }
   for (const forwarding of [macForwarding, linuxForwarding]) {
     for (const old of [true, false]) {

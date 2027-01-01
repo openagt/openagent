@@ -1,56 +1,56 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import type { GitPlugin, HostAccounts } from '@openagt/git/plugin'
 import { test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type RunAgent } from '@openagt/agent-driver'
-import { patchRun, readDiary } from '../record-store.js'
+import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type CodingAgent } from '@openagt/agent-driver'
+import { patchSession, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import { AUTOMATIC_ACCOUNT, type RunOptions } from '../run-options.js'
+import { AUTOMATIC_ACCOUNT, type SessionOptions } from '../session-options.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '../run-summary.js'
-import { NAME_RUNS } from '../name-runs.js'
+import type { SessionSummary } from '../session-summary.js'
+import { NAME_SESSIONS } from '../name-sessions.js'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
-import { waitingPath } from './run-lock.js'
-import { markerCard, recordRun, writeMarker } from './records.js'
-import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
+import { waitingPath } from './session-lock.js'
+import { markerCard, recordSession, writeMarker } from './records.js'
+import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedSession } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
-import { NOW, testAgent } from './run-test-support.js'
+import { NOW, testAgent } from './session-test-support.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { publishedBase } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
-import { noFolder } from './run-test-support.js'
+import { noFolder } from './session-test-support.js'
 
-// This computer's host, with the runs' processes stood in for: what each is spawned with, what a
-// person says to a run reaching it or resuming it, a Stop's signal, the runs it lists, and where a
-// run's work is.
+// This computer's host, with the sessions' processes stood in for: what each is spawned with, what a
+// person says to a session reaching it or resuming it, a Stop's signal, the sessions it lists, and where a
+// session's work is.
 
 const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
 /** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
-const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly RunAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
+const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly CodingAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
   fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents, folder: noFolder }, git: { accounts: { hosts } } })
 
-function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
-  const runs: SpawnedRun[] = []
+function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; sessions: SpawnedSession[]; resumes: SpawnedResume[] } {
+  const sessions: SpawnedSession[] = []
   const resumes: SpawnedResume[] = []
   return {
-    runs,
+    sessions,
     resumes,
     host: localHost({
       plugins: pluginsWith(),
-      spawnRun: async (_repo, run) => void runs.push(run),
-      spawnResume: async (_repo, run) => void resumes.push(run),
+      spawnSession: async (_repo, session) => void sessions.push(session),
+      spawnResume: async (_repo, session) => void resumes.push(session),
       ready: async () => NOTHING_WRONG,
       loginFor: async () => undefined,
       hasOrigin: async () => true,
@@ -64,17 +64,17 @@ function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof loca
 
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir, remote: 'git.example.com/me/shop' })
 
-/** A run's live card in its checkout, as its process keeps it while it works. */
+/** A session's live card in its copy, as its process keeps it while it works. */
 async function liveCard(repo: string, id: string, status: string, caller: Record<string, unknown>): Promise<void> {
-  const dir = liveDir(worktreePath(repo, id))
+  const dir = liveDir(copyPath(repo, id))
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status, intent: 'fix it', caller }))
 }
 
-test("a start is this computer's: the run's process is spawned with what it was asked, on its command line and in its environment, and answers its id", async () => {
+test("a start is this computer's: the session's process is spawned with what it was asked, on its command line and in its environment, and answers its id", async () => {
   const repo = await testRepo()
   try {
-    const { host: here, runs } = host()
+    const { host: here, sessions } = host()
     const project = projectAt(repo)
     const { id } = await here.start({
       project,
@@ -90,37 +90,37 @@ test("a start is this computer's: the run's process is spawned with what it was 
       },
       title: false,
     })
-    const [run] = runs
-    assert.equal(run?.id, id)
-    assert.deepEqual(runArgs(run!).slice(0, 2), ['run', 'fix the login'])
+    const [session] = sessions
+    assert.equal(session?.id, id)
+    assert.deepEqual(runArgs(session!).slice(0, 2), ['run', 'fix the login'])
     assert.deepEqual(
-      { driver: run?.driver, model: run?.model, effort: run?.effort, publish: run?.publish, base: run?.base, prBase: run?.prBase, mark: run?.mark },
+      { driver: session?.driver, model: session?.model, effort: session?.effort, publish: session?.publish, base: session?.base, prBase: session?.prBase, mark: session?.mark },
       { driver: 'codex', model: 'gpt-5', effort: 'high', publish: 'pr', base: 'origin/develop', prBase: 'develop', mark: true },
     )
-    assert.deepEqual(run?.env, {
+    assert.deepEqual(session?.env, {
       [GIT_ACCOUNT_ENV]: 'octo-bot',
       [PROFILE_ENV]: 'reviewer',
       [PLUGINS_WITHOUT_ENV]: 'ask,tickets',
       [PROJECT_SKILLS_ENV]: 'none',
       [INSTALLED_SKILLS_ENV]: 'style:on,notes:off',
-      OPENAGENT_NAME_RUN: '0',
+      OPENAGENT_NAME_SESSION: '0',
     })
     // None of them, over a profile that leaves some out: the variable is set, to nothing.
     await here.start({ project, prompt: 'fix the logout', options: { plugins: { without: [] } }, title: false })
-    assert.equal(runs[1]?.env?.[PLUGINS_WITHOUT_ENV], '')
+    assert.equal(sessions[1]?.env?.[PLUGINS_WITHOUT_ENV], '')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a start hands the run the name its starter is asking for, in a file the run's process waits on", async () => {
+test("a start hands the session the name its starter is asking for, in a file the session's process waits on", async () => {
   const repo = await testRepo()
   try {
-    const { host: here, runs } = host()
+    const { host: here, sessions } = host()
     let name!: (title: string | undefined) => void
     await here.start({ project: projectAt(repo), prompt: 'fix the login', options: {}, title: new Promise(resolve => (name = resolve)) })
-    const file = runs[0]?.env?.[NAME_FILE_ENV]
-    assert.ok(file, 'the run is told where its name comes')
+    const file = sessions[0]?.env?.[NAME_FILE_ENV]
+    assert.ok(file, 'the session is told where its name comes')
     name('Login fix')
     for (let tries = 0; ; tries++) {
       const raw = await readFile(file, 'utf8').catch(() => undefined)
@@ -136,7 +136,7 @@ test("a start hands the run the name its starter is asking for, in a file the ru
   }
 })
 
-test("a run whose Start brings its name goes by it from the start, and no naming session is asked", async () => {
+test("a session whose Start brings its name goes by it from the start, and no naming session is asked", async () => {
   const repo = await testRepo()
   try {
     const asked: string[] = []
@@ -145,14 +145,14 @@ test("a run whose Start brings its name goes by it from the start, and no naming
     const project = projectAt(repo)
     const { id } = await here.start({ project, prompt: 'Work on tickets/2026-12-09_session-leftovers-shown.md. Do not start any other ticket.', options: {}, title: Promise.resolve('Sessions leave processes and files behind') })
     await liveCard(repo, id, 'running', { pid: process.pid, host: HERE })
-    assert.equal((await here.list(project)).find(run => run.id === id)?.title, 'Sessions leave processes and files behind')
+    assert.equal((await here.list(project)).find(session => session.id === id)?.title, 'Sessions leave processes and files behind')
     assert.deepEqual(asked, [])
   } finally {
     await removeRepo(repo)
   }
 })
 
-test('a run whose options name no coding agent is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
+test('a session whose options name no coding agent is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
   const repo = await testRepo()
   try {
     const plugins = pluginsWith()
@@ -162,7 +162,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
       { id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', agents: { 'claude-code': { model: 'opus' } } } } },
     ])
     const checked: (string | undefined)[] = []
-    const { host: here, runs } = host({ plugins, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
+    const { host: here, sessions } = host({ plugins, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
     const project = projectAt(repo)
     await here.start({ project, prompt: 'x', options: {}, title: false })
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'claude-code' } }, title: false })
@@ -171,7 +171,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
     // `Automatic`: no account, over the one the profile has.
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex', account: AUTOMATIC_ACCOUNT } }, title: false })
     assert.deepEqual(
-      runs.map(run => [run.driver, run.model, run.effort, run.context, run.env?.[ACCOUNT_ENV]]),
+      sessions.map(session => [session.driver, session.model, session.effort, session.context, session.env?.[ACCOUNT_ENV]]),
       [
         ['codex', 'gpt-5', 'high', 'full', 'Work'],
         ['claude-code', 'sonnet', undefined, 'full', undefined],
@@ -182,7 +182,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
     )
     // No profile says which agent: it is the computer's first, on what the profile has that one start on.
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { agents: { codex: { model: 'gpt-5' }, 'claude-code': { model: 'haiku' } } } } }])
-    const { host: first, runs: started } = host({ plugins: { ...pluginsWith({ agents: [testAgent('claude-code'), testAgent('codex')] }), settings } })
+    const { host: first, sessions: started } = host({ plugins: { ...pluginsWith({ agents: [testAgent('claude-code'), testAgent('codex')] }), settings } })
     await first.start({ project, prompt: 'x', options: {}, title: false })
     assert.deepEqual([started[0]?.driver, started[0]?.model], ['claude-code', 'haiku'])
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
@@ -193,12 +193,12 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
   }
 })
 
-test('a run with no model picked, or no effort, is started on what its agent runs then, as the launcher shows it; an agent that cannot say gets neither', async () => {
+test('a session with no model picked, or no effort, is started on what its agent runs then, as the launcher shows it; an agent that cannot say gets neither', async () => {
   const repo = await testRepo()
   try {
     const claude = testAgent('claude-code', { models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low' }, { id: 'high' }], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: [{ id: 'low' }], defaultEffort: 'low' }] })
     const codex = testAgent('codex', { models: async () => Promise.reject(new Error('not logged in')) })
-    const { host: here, runs } = host({ plugins: pluginsWith({ agents: [claude, codex] }) })
+    const { host: here, sessions } = host({ plugins: pluginsWith({ agents: [claude, codex] }) })
     const project = projectAt(repo)
     const start = (agent: Record<string, string>) => here.start({ project, prompt: 'x', options: { 'agent-driver': agent }, title: false })
     await here.start({ project, prompt: 'x', options: {}, title: false })
@@ -206,7 +206,7 @@ test('a run with no model picked, or no effort, is started on what its agent run
     await start({ driver: 'claude-code', model: 'opus', effort: 'low' })
     await start({ driver: 'codex' })
     assert.deepEqual(
-      runs.map(run => [run.driver, run.model, run.effort]),
+      sessions.map(session => [session.driver, session.model, session.effort]),
       [
         [undefined, 'opus', 'high'],
         ['claude-code', 'sonnet', 'low'],
@@ -219,7 +219,7 @@ test('a run with no model picked, or no effort, is started on what its agent run
   }
 })
 
-test('a run whose Start brings no name is named as it starts, where the person names runs, and listed by that name until the record has it', async () => {
+test('a session whose Start brings no name is named as it starts, where the person names sessions, and listed by that name until the record has it', async () => {
   const repo = await testRepo()
   try {
     const plugins = pluginsWith()
@@ -228,19 +228,19 @@ test('a run whose Start brings no name is named as it starts, where the person n
     const prepared: string[] = []
     const naming = { names: () => true, name: async (_dir: string, prompt: string, driver: string) => (asked.push(`${driver}: ${prompt}`), 'Login fix'), prepare: async (_dir: string, driver: string) => void prepared.push(driver) }
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
-    const { host: here, runs } = host({ plugins, naming })
+    const { host: here, sessions } = host({ plugins, naming })
     const project = projectAt(repo)
     const { id } = await here.start({ project, prompt: 'fix the login', options: {} })
     assert.deepEqual(asked, ['codex: fix the login'])
-    assert.ok(runs[0]?.env?.[NAME_FILE_ENV], 'the run is told where its name comes')
+    assert.ok(sessions[0]?.env?.[NAME_FILE_ENV], 'the session is told where its name comes')
     await liveCard(repo, id, 'running', { pid: process.pid, host: HERE })
-    assert.equal((await here.list(project)).find(run => run.id === id)?.title, 'Login fix')
+    assert.equal((await here.list(project)).find(session => session.id === id)?.title, 'Login fix')
     await here.check!({ project, options: {} })
     await new Promise(resolve => setTimeout(resolve, 10))
-    assert.deepEqual(prepared, ['codex'], 'a check readies the naming session the next run takes')
-    await settings.set(NAME_RUNS, false)
+    assert.deepEqual(prepared, ['codex'], 'a check readies the naming session the next session takes')
+    await settings.set(NAME_SESSIONS, false)
     await here.start({ project, prompt: 'fix the logout', options: {} })
-    assert.equal(runs[1]?.env?.['OPENAGENT_NAME_RUN'], '0', 'named by no one: the run keeps the words it was asked')
+    assert.equal(sessions[1]?.env?.['OPENAGENT_NAME_SESSION'], '0', 'named by no one: the session keeps the words it was asked')
     assert.equal(asked.length, 1)
   } finally {
     await removeRepo(repo)
@@ -253,55 +253,55 @@ test('a start on an agent profile that ticks only accounts this computer does no
     // The accounts' list is this test file's own: nobody added one to it.
     const plugins = pluginsWith({ agents: [testAgent('claude-code', { accounts: 'claude' })] })
     await plugins.settings.set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { 'agent-driver': { claude: ['Dani'] } } }])
-    const runs: SpawnedRun[] = []
+    const sessions: SpawnedSession[] = []
     // Asked as OpenAgent asks it: no `ready` of the test's.
-    const here = localHost({ plugins, spawnRun: async (_repo, run) => void runs.push(run), loginFor: async () => undefined, host: HERE, startingMs: 0 })
-    const start = (options: RunOptions) => here.start({ project: projectAt(repo), prompt: 'x', options, title: false })
+    const here = localHost({ plugins, spawnSession: async (_repo, session) => void sessions.push(session), loginFor: async () => undefined, host: HERE, startingMs: 0 })
+    const start = (options: SessionOptions) => here.start({ project: projectAt(repo), prompt: 'x', options, title: false })
     await assert.rejects(start({ profiles: { profile: 'reviewer' } }), /^Error: This computer has none of the claude accounts ticked in the agent profile Reviewer: Dani\./)
-    assert.equal(runs.length, 0)
+    assert.equal(sessions.length, 0)
     await start({})
-    assert.equal(runs.length, 1, 'Default ticks none: it starts')
+    assert.equal(sessions.length, 1, 'Default ticks none: it starts')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test('a start that cannot make a run is refused before anything is spawned: a pick that has no place, a coding agent that cannot start', async () => {
+test('a start that cannot make a session is refused before anything is spawned: a pick that has no place, a coding agent that cannot start', async () => {
   const repo = await testRepo()
   try {
-    const { host: here, runs } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not logged in.'], warnings: [] } : NOTHING_WRONG) })
+    const { host: here, sessions } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not signed in.'], warnings: [] } : NOTHING_WRONG) })
     const project = projectAt(repo)
     await assert.rejects(here.start({ prompt: 'x', options: { 'git-branches': { base: 'main' } } }), /A session with no project has no git/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { profiles: { profile: '../me' } } }), /An agent profile is named by its id/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { project: ['a skill'] } } }), /Skills are named by their names/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { installed: { 'a skill': true } } } }), /Installed skills are named by their names, each on or off/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { plugins: { without: ['A Plugin'] } } }), /Plugins are named by their names/)
-    await assert.rejects(here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex' } } }), /^Error: Codex is not logged in\.$/)
-    assert.equal(runs.length, 0)
-    assert.deepEqual(await here.check!({ project, options: { 'agent-driver': { driver: 'codex' } } }), { problems: ['Codex is not logged in.'], warnings: [] })
+    await assert.rejects(here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex' } } }), /^Error: Codex is not signed in\.$/)
+    assert.equal(sessions.length, 0)
+    assert.deepEqual(await here.check!({ project, options: { 'agent-driver': { driver: 'codex' } } }), { problems: ['Codex is not signed in.'], warnings: [] })
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("where no module makes checkouts, a start in a project works in the project's own folder and goes no further than the commit; one that names a branch is refused", async () => {
-  const { host: here, runs } = host({ plugins: fakePlugins<SessionPlugin>({ sessions: { agents: [] } }) })
+test("where no module makes copies, a start in a project works in the project's own folder and goes no further than the commit; one that names a branch is refused", async () => {
+  const { host: here, sessions } = host({ plugins: fakePlugins<SessionPlugin>({ sessions: { agents: [] } }) })
   const project = { id: 'shop', name: 'shop', dir: '/projects/shop' }
   await here.start({ project, prompt: 'x', options: { publish: 'pr' } })
-  assert.deepEqual([runs[0]?.inFolder, runs[0]?.publish], [true, 'commit'])
+  assert.deepEqual([sessions[0]?.inFolder, sessions[0]?.publish], [true, 'commit'])
   await assert.rejects(here.start({ project, prompt: 'x', options: { 'git-branches': { branch: 'their-work' } } }), /it starts from no other/)
-  assert.equal(runs.length, 1)
+  assert.equal(sessions.length, 1)
 })
 
-test("a run goes no further than its project can reach: with no remote the commit, the branch where no module has an account of OpenAgent's at the remote's host; with no project the pick as made", async () => {
+test("a session goes no further than its project can reach: with no remote the commit, the branch where no module has an account of OpenAgent's at the remote's host; with no project the pick as made", async () => {
   const repo = await testRepo()
   try {
     let asked = 0
     let origin = false
-    const { host: here, runs } = host({ plugins: pluginsWith({ hosts: async () => (asked++, [{ host: 'git.example.com', logins: ['shop-agent'] }]) }), hasOrigin: async () => origin })
+    const { host: here, sessions } = host({ plugins: pluginsWith({ hosts: async () => (asked++, [{ host: 'git.example.com', logins: ['shop-agent'] }]) }), hasOrigin: async () => origin })
     const level = async (project: ProjectRef | undefined, publish: 'commit' | 'branch' | 'pr' | 'merge'): Promise<string | undefined> => {
       await here.start({ ...(project ? { project } : {}), prompt: 'x', options: { publish, 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } }, title: false })
-      return runs.at(-1)?.publish
+      return sessions.at(-1)?.publish
     }
     const { remote: _none, ...local } = projectAt(repo)
     assert.equal(await level(projectAt(repo), 'merge'), 'commit', 'no origin: the commit')
@@ -320,14 +320,14 @@ test("a run goes no further than its project can reach: with no remote the commi
 
 test("a session with no project keeps its Auto level as the dashboard starts it: the level alone, the projects it may bring in handed by git-branches' step", async () => {
   // The Home launcher's Start with "Any projects": no repo picked, no projects named; the copies it brings in are made ready by the level.
-  const { host: here, runs } = host()
+  const { host: here, sessions } = host()
   await here.start({ prompt: 'x', options: { publish: 'pr' } })
-  assert.equal(runs[0]?.publish, 'pr')
+  assert.equal(sessions[0]?.publish, 'pr')
   await here.start({ prompt: 'x', options: { publish: 'pr', 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } } })
-  assert.equal(runs[1]?.publish, 'pr')
+  assert.equal(sessions[1]?.publish, 'pr')
 })
 
-test('a line said to a working run goes to its inbox; one to a run that ended waits, in order, for the resume it asks for; one that ended needs a run of the project', async () => {
+test('a line said to a working session goes to its inbox; one to a session that ended waits, in order, for the resume it asks for; one that ended needs a session of the project', async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
@@ -338,7 +338,7 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
     await writeMarker(repo, markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
     const line: InboxLine = { kind: 'message', text: 'the docs too', id: 'm1', later: true }
     await here.steer({ id: working, project }, line)
-    assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8'), JSON.stringify(line) + '\n')
+    assert.equal(await readFile(inboxPath(copyPath(repo, working)), 'utf8'), JSON.stringify(line) + '\n')
     assert.equal(resumes.length, 0)
     await here.steer({ id: ended, project }, { kind: 'message', text: 'ship it', publish: 'pr' })
     await here.steer({ id: ended, project }, { kind: 'answer', question: 'Which way?', answer: 'Left' })
@@ -354,7 +354,7 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
       { kind: 'now' },
       { kind: 'message', text: 'compare with the blog', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
     ])
-    await assert.rejects(here.steer({ id: 'no-such-run', project }, { kind: 'message', text: 'go on' }), /no run no-such-run in this project/)
+    await assert.rejects(here.steer({ id: 'no-such-session', project }, { kind: 'message', text: 'go on' }), /no session no-such-session in this project/)
     // One another computer started has its conversation there: nothing said to it here resumes it.
     const elsewhere = '2026-09-16T14-03-00-000Z'
     await writeMarker(repo, markerCard({ id: elsewhere, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: 'laptop' } }))
@@ -366,26 +366,26 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
   }
 })
 
-test('a line that reaches a run as it ends waits with what is left in its inbox, for the resume it asks for', async () => {
+test('a line that reaches a session as it ends waits with what is left in its inbox, for the resume it asks for', async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const id = '2026-09-16T14-01-00-000Z'
     await liveCard(repo, id, 'running', { pid: 4242, host: HERE })
     await writeMarker(repo, markerCard({ id, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
-    // Alive at the first look, gone at the second: the run ended while the line was written.
+    // Alive at the first look, gone at the second: the session ended while the line was written.
     let looks = 0
     const { host: here, resumes } = host({ isAlive: () => looks++ === 0 })
     await here.steer({ id, project }, { kind: 'message', text: 'the docs too' })
     assert.deepEqual(resumes, [{ id, inbox: true }])
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [{ kind: 'message', text: 'the docs too' }])
-    assert.equal(await readFile(inboxPath(worktreePath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
+    assert.equal(await readFile(inboxPath(copyPath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a message handed to a run while it works is in its inbox, for its turn under way; to a run no process works, nothing is said: an ended run is its caller's; one that ended as it came never gets it, and what came with it waits as a person's does", async () => {
+test("a message handed to a session while it works is in its inbox, for its turn under way; to a session no process works, nothing is said: an ended session is its caller's; one that ended as it came never gets it, and what came with it waits as a person's does", async () => {
   const repo = await testRepo()
   try {
     const working = '2026-09-16T14-01-00-000Z'
@@ -394,32 +394,32 @@ test("a message handed to a run while it works is in its inbox, for its turn und
     await liveCard(repo, ended, 'done', { pid: 4243, host: HERE })
     const message = { kind: 'message' as const, text: '@rom on #1: Why?', id: 'github-1' }
     const resumes: SpawnedResume[] = []
-    const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, run: SpawnedResume) => void resumes.push(run) }
+    const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, session: SpawnedResume) => void resumes.push(session) }
     assert.equal(await handWhileWorking(repo, working, message, deps), true)
-    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message])
+    assert.deepEqual(await takeInbox(inboxPath(copyPath(repo, working))), [message])
     assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true }), true)
-    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message, { kind: 'now' }], 'to be read now: no command the agent waits on holds it')
+    assert.deepEqual(await takeInbox(inboxPath(copyPath(repo, working))), [message, { kind: 'now' }], 'to be read now: no command the agent waits on holds it')
     assert.equal(await handWhileWorking(repo, ended, message, deps), false)
-    assert.equal(await readFile(inboxPath(worktreePath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
+    assert.equal(await readFile(inboxPath(copyPath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
     assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [], 'nor waiting for it')
-    assert.equal(await handWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another machine's process is not this one's to hand to")
+    assert.equal(await handWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another computer's process is not this one's to hand to")
 
-    // Alive at the first look, gone at the second: a person's message that came with it waits for the run's next leg.
+    // Alive at the first look, gone at the second: a person's message that came with it waits for the session's next leg.
     await writeMarker(repo, markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
-    await appendInbox(inboxPath(worktreePath(repo, working)), { kind: 'message', text: 'the docs too' })
+    await appendInbox(inboxPath(copyPath(repo, working)), { kind: 'message', text: 'the docs too' })
     let looks = 0
     assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true, isAlive: () => looks++ === 0 }), false)
     assert.deepEqual(await takeInbox(waitingPath(repo, working)), [{ kind: 'message', text: 'the docs too' }])
     assert.deepEqual(resumes, [{ id: working, inbox: true }])
-    assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
+    assert.equal(await readFile(inboxPath(copyPath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a Stop signals the process the run's card names, here; a run that ended, or that is elsewhere, is answered why", async () => {
+test("a Stop signals the process the session's card names, here; a session that ended, or that is elsewhere, is answered why", async () => {
   const repo = await testRepo()
-  // A run's process: it says which signals reached it, and ends after the second.
+  // A session's process: it says which signals reached it, and ends after the second.
   const child = spawn(process.execPath, ['-e', "let n = 0; const on = s => { process.stdout.write(s + '\\n'); if (++n === 2) process.exit(0) }; process.on('SIGINT', on); process.on('SIGTERM', on); setInterval(() => {}, 1000); process.stdout.write('up\\n')"], { stdio: ['ignore', 'pipe', 'ignore'] })
   try {
     let said = ''
@@ -434,7 +434,7 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
     const exited = new Promise(resolve => child.once('exit', resolve))
     await here.stop({ id, project }, { force: true })
     await exited
-    // The run's process takes either signal as the next one (`run.ts`): two, of two kinds so that neither is lost to the other, in whatever order they land.
+    // The session's process takes either signal as the next one (`session.ts`): two, of two kinds so that neither is lost to the other, in whatever order they land.
     assert.deepEqual(said.split('\n').filter(Boolean).sort(), ['SIGINT', 'SIGTERM', 'up'], 'asked to end its turn, then ended at once')
 
     await assert.rejects(here.stop({ id, project }), /The session's process had already ended/)
@@ -449,7 +449,7 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
   }
 })
 
-test('a Stop right after a message to an ended run stops the run that goes on with it, and is not told that it had already ended', async () => {
+test('a Stop right after a message to an ended session stops the session that goes on with it, and is not told that it had already ended', async () => {
   const repo = await testRepo()
   const child = spawn(process.execPath, ['-e', "process.on('SIGINT', () => process.exit(7)); setInterval(() => {}, 1000); process.stdout.write('up')"], { stdio: ['ignore', 'pipe', 'ignore'] })
   try {
@@ -496,7 +496,7 @@ test('a message queued behind a question, taken back while no process works, is 
   }
 })
 
-test("who stopped a run, and what a press did to it, are written in its log: its checkout's diary while it works, its record once it ended", async () => {
+test("who stopped a session, and what a press did to it, are written in its log: its copy's diary while it works, its record once it ended", async () => {
   const repo = await testRepo()
   const child = spawn(process.execPath, ['-e', 'process.on("SIGINT", () => process.exit(0)); setInterval(() => {}, 1000)'], { stdio: 'ignore' })
   try {
@@ -504,13 +504,13 @@ test("who stopped a run, and what a press did to it, are written in its log: its
     const { host: here } = host()
     const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
     const id = '2026-09-16T14-01-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', worktreePath(repo, id), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copyPath(repo, id), 'main'], repo)
     await liveCard(repo, id, 'running', { pid: child.pid, host: HERE })
     await here.stop({ id, project }, { by: rom })
-    const live = (await readFile(join(liveDir(worktreePath(repo, id)), `${id}.jsonl`), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
+    const live = (await readFile(join(liveDir(copyPath(repo, id)), `${id}.jsonl`), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
     assert.deepEqual(live.map(({ at: _at, ...line }) => line), [{ kind: 'act', act: 'Stopped', by: rom }], 'the signal says nothing of who sent it: the diary does')
 
-    // Ended, its checkout gone: the record's diary has it.
+    // Ended, its copy gone: the record's diary has it.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
     await here.note!({ id: ended, project }, { act: 'Merged into main', by: rom })
@@ -524,25 +524,25 @@ test("who stopped a run, and what a press did to it, are written in its log: its
       if (event.kind === 'act') read.push({ ...event, at: undefined })
     }
     stop.abort()
-    assert.deepEqual(read, [{ kind: 'act', act: 'Merged into main', by: rom, at: undefined }], 'and the page reads it as an event of the run')
+    assert.deepEqual(read, [{ kind: 'act', act: 'Merged into main', by: rom, at: undefined }], 'and the page reads it as an event of the session')
   } finally {
     child.kill('SIGKILL')
     await removeRepo(repo)
   }
 })
 
-test("the runs it lists are the project's records and its runs at work, newest first, each as it stands: the working run's live card over its record, fact by fact", async () => {
+test("the sessions it lists are the project's records and its sessions at work, newest first, each as it stands: the working session's live card over its record, fact by fact", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
-    const agents: RunAgent[] = [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }) => `claude --resume ${id}` }]
+    const agents: CodingAgent[] = [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }) => `claude --resume ${id}` }]
     const { host: here } = host({ plugins: pluginsWith({ agents }), isAlive: pid => pid === 4242 })
     const first = '2026-09-16T14-01-00-000Z'
     const second = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: first, startedAt: '2026-09-16T14:01:00.000Z', prompt: 'first', driver: 'claude-code', model: 'opus', mark: { host: HERE, publish: 'pr' } }), status: 'done', endedAt: '2026-09-16T14:02:00.000Z', cost: 0.5 })
     await writeMarker(repo, markerCard({ id: second, startedAt: '2026-09-16T14:05:00.000Z', prompt: 'second', driver: 'claude-code', mark: { host: HERE } }))
     const listed = await here.list(project)
-    assert.deepEqual(listed.map(run => [run.id, run.status, run.prompt]), [[second, 'working', 'second'], [first, 'done', 'first']])
+    assert.deepEqual(listed.map(session => [session.id, session.status, session.prompt]), [[second, 'working', 'second'], [first, 'done', 'first']])
     const done = listed[1]!
     assert.deepEqual(
       [done.project, done.computer, done.cost, done.agent, done.options?.publish, done.endedAt],
@@ -558,8 +558,8 @@ test("the runs it lists are the project's records and its runs at work, newest f
     assert.deepEqual(listed[0]!.options?.['agent-driver'], { driver: 'claude-code' })
     assert.deepEqual(done.options?.['agent-driver'], { driver: 'claude-code', model: 'opus' })
 
-    // A copy's pull request a press wrote is kept beside the run's own, and listed with the copy's name.
-    await patchRun(repo, third, { copyPrs: [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }] })
+    // A copy's pull request a press wrote is kept beside the session's own, and listed with the copy's name.
+    await patchSession(repo, third, { copyPrs: [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }] })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs, [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }])
     // Work the person discarded, by its last commit, a press wrote through the host: listed with it; anything that is no commit id is not.
     const tip = 'a'.repeat(40)
@@ -567,42 +567,42 @@ test("the runs it lists are the project's records and its runs at work, newest f
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
-    // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
-    await patchRun(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
-    await git(['worktree', 'add', '-q', '-b', 'agent-first', worktreePath(repo, first), 'main'], repo)
-    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, sessionId: 's-1', workspace: '/w' })
+    // Resumed in its copy: its live card says it works, on the branch the copy has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
+    await patchSession(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
+    await git(['worktree', 'add', '-q', '-b', 'agent-first', copyPath(repo, first), 'main'], repo)
+    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, codingAgentSessionId: 's-1', workspace: '/w' })
     const [, again] = await here.list(project)
-    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.session], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
+    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.codingAgentSession], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
 
     // Asked for some of them: by id, or since a time.
-    assert.deepEqual((await here.list(project, { ids: [first] })).map(run => run.id), [first])
-    assert.deepEqual((await here.list(project, { since: '2026-09-16T14:03:00.000Z' })).map(run => run.id), [second])
+    assert.deepEqual((await here.list(project, { ids: [first] })).map(session => session.id), [first])
+    assert.deepEqual((await here.list(project, { since: '2026-09-16T14:03:00.000Z' })).map(session => session.id), [second])
 
-    // A read never writes: a run whose process died still says it works, until its sweep ends it.
+    // A read never writes: a session whose process died still says it works, until its sweep ends it.
     await liveCard(repo, first, 'running', { pid: 9999, host: HERE })
     assert.deepEqual([(await here.list(project, { ids: [first] }))[0]?.status, (await here.list(project, { ids: [first] }))[0]?.gone], ['working', true])
     // Ended clean, its process still alive here: saving its record.
     await liveCard(repo, first, 'done', { pid: 4242, host: HERE })
     assert.equal((await here.list(project, { ids: [first] }))[0]?.saving, true)
 
-    // A run another host ran is that host's to list.
+    // A session another host ran is that host's to list.
     const elsewhere = '2026-09-16T14-09-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: elsewhere, startedAt: '2026-09-16T14:09:00.000Z', prompt: 'on the web', driver: 'claude-code', mark: { host: HERE } }), caller: { target: 'web', host: HERE } })
-    assert.ok(!(await here.list(project)).some(run => run.id === elsewhere))
+    assert.ok(!(await here.list(project)).some(session => session.id === elsewhere))
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a run's events are its diary's, read as events, from its checkout while it has one, then its record's, with the marker after what is already there", async () => {
+test("a session's events are its diary's, read as events, from its copy while it has one, then its record's, with the marker after what is already there", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', worktreePath(repo, id), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copyPath(repo, id), 'main'], repo)
     await liveCard(repo, id, 'running', { host: HERE })
-    await writeFile(join(liveDir(worktreePath(repo, id)), `${id}.jsonl`), JSON.stringify({ kind: 'said', text: 'hello', at: 't1' }) + '\n')
+    await writeFile(join(liveDir(copyPath(repo, id)), `${id}.jsonl`), JSON.stringify({ kind: 'said', text: 'hello', at: 't1' }) + '\n')
     const stop = new AbortController()
     const seen: unknown[] = []
     for await (const event of here.events!({ id, project }, stop.signal)) {
@@ -611,7 +611,7 @@ test("a run's events are its diary's, read as events, from its checkout while it
     }
     assert.deepEqual(seen, [{ kind: 'driver', event: { type: 'text', text: 'hello' }, at: 't1' }, { kind: 'stream-sync' }])
 
-    // Recorded, its checkout gone: the record's lines.
+    // Recorded, its copy gone: the record's lines.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
     const lines: unknown[] = []
@@ -621,7 +621,7 @@ test("a run's events are its diary's, read as events, from its checkout while it
     }
     assert.equal(lines.at(-1), 'stream-sync')
 
-    // No such run, long after its start: nothing comes.
+    // No such session, long after its start: nothing comes.
     const none: unknown[] = []
     for await (const event of here.events!({ id: '2020-01-01T00-00-00-000Z', project }, stop.signal)) none.push(event)
     assert.deepEqual(none, [])
@@ -631,17 +631,17 @@ test("a run's events are its diary's, read as events, from its checkout while it
   }
 })
 
-test("a run's open questions, and where its live screen answers, are read off its log; a run with no checkout left has no screen", async () => {
+test("a session's open questions, and where its live screen answers, are read off its log; a session with no copy left has no screen", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
-    const checkout = worktreePath(repo, id)
+    const copy = copyPath(repo, id)
     const screen = { kind: 'screen', url: 'http://127.0.0.1:5123/?t=a', label: 'browser · http://localhost:3000/' }
     const question = { kind: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }] }
-    const log = (...lines: object[]) => writeFile(join(liveDir(checkout), `${id}.jsonl`), lines.map(line => JSON.stringify(line) + '\n').join(''))
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout, 'main'], repo)
+    const log = (...lines: object[]) => writeFile(join(liveDir(copy), `${id}.jsonl`), lines.map(line => JSON.stringify(line) + '\n').join(''))
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copy, 'main'], repo)
     await liveCard(repo, id, 'running', { host: HERE })
     await log()
     assert.deepEqual([await here.screen({ id, project }), await here.questions({ id, project })], [undefined, []], 'an empty log')
@@ -653,62 +653,62 @@ test("a run's open questions, and where its live screen answers, are read off it
     assert.deepEqual([await here.screen({ id, project }), await here.questions({ id, project })], [undefined, []])
 
     const over = '2026-09-16T14-05-00-000Z'
-    await recordRun(repo, { ...markerCard({ id: over, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'waiting' }, [screen, question])
-    assert.equal(await here.screen({ id: over, project }), undefined, 'no checkout, no screen')
+    await recordSession(repo, { ...markerCard({ id: over, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'waiting' }, [screen, question])
+    assert.equal(await here.screen({ id: over, project }), undefined, 'no copy, no screen')
     assert.equal((await here.questions({ id: over, project })).length, 1)
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a run asked for by its id says where its work is: its checkout while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
+test("a session asked for by its id says where its work is: its copy while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const start = (await git(['rev-parse', 'HEAD'], repo)).trim()
-    const one = async (id: string): Promise<RunSummary | undefined> => {
+    const one = async (id: string): Promise<SessionSummary | undefined> => {
       const listed = await here.list(project, { ids: [id] })
-      assert.ok(listed.length <= 1, 'that run alone')
+      assert.ok(listed.length <= 1, 'that session alone')
       return listed[0]
     }
 
-    // Working, in its checkout: the agent renamed its branch, which its card learns at the end; a dashboard wrote its pull request on the record.
+    // Working, in its copy: the agent renamed its branch, which its card learns at the end; a dashboard wrote its pull request on the record.
     const working = '2026-09-16T14-01-00-000Z'
-    const checkout = worktreePath(repo, working)
-    await git(['worktree', 'add', '-q', '-b', 'agent-login-fix', checkout, 'main'], repo)
+    const copy = copyPath(repo, working)
+    await git(['worktree', 'add', '-q', '-b', 'agent-login-fix', copy, 'main'], repo)
     await writeMarker(repo, { ...markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE, base: publishedBase('develop'), baseCommit: start, for: 'https://github.com/o/r/issues/3' } }), status: 'waiting', branch: 'agent-old-name' })
-    await patchRun(repo, working, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
+    await patchSession(repo, working, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
     // With no live card yet, where it works and its branch are its folder's all the same.
     const starting = await one(working)
-    assert.deepEqual([starting?.checkout, starting?.branch], [checkout, 'agent-login-fix'])
+    assert.deepEqual([starting?.folder, starting?.branch], [copy, 'agent-login-fix'])
     await liveCard(repo, working, 'running', { pid: 4242, host: HERE, baseCommit: start })
     const found = await one(working)
-    assert.deepEqual([found?.status, found?.checkout, found?.branch, found?.computer, found?.pr], ['working', checkout, 'agent-login-fix', HERE, { number: 7, url: 'https://github.com/o/r/pull/7' }])
+    assert.deepEqual([found?.status, found?.folder, found?.branch, found?.computer, found?.pr], ['working', copy, 'agent-login-fix', HERE, { number: 7, url: 'https://github.com/o/r/pull/7' }])
     assert.deepEqual([found?.base, found?.facts?.['git-branches']], ['origin/develop', { baseCommit: start }], "origin's branch, by its short name")
     assert.equal(found?.options?.github?.calledOn, 'https://github.com/o/r/issues/3')
 
-    // Ended here, its checkout gone: its record says the rest, and what was landed once it was.
+    // Ended here, its copy gone: its record says the rest, and what was landed once it was.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString(), branch: 'agent-tidy' })
     const over = await one(ended)
-    assert.deepEqual([over?.status, over?.checkout, over?.branch, over?.prompt, over?.facts], ['done', undefined, 'agent-tidy', 'tidy', undefined])
-    await patchRun(repo, ended, { landed: { commit: start, from: start } })
+    assert.deepEqual([over?.status, over?.folder, over?.branch, over?.prompt, over?.facts], ['done', undefined, 'agent-tidy', 'tidy', undefined])
+    await patchSession(repo, ended, { landed: { commit: start, from: start } })
     assert.deepEqual((await one(ended))?.facts?.['git-branches'], { baseCommit: start, landed: start })
 
-    // Every run lists the same, whether asked for alone or with the others.
+    // Every session lists the same, whether asked for alone or with the others.
     const all = await here.list(project)
-    assert.deepEqual(all.map(run => run.id), [ended, working])
+    assert.deepEqual(all.map(session => session.id), [ended, working])
     assert.deepEqual(await here.list(project, { ids: [working, ended] }), all)
 
-    // A checkout with no card yet is no run known; a folder that is no checkout of its own is no run's work, and a name that is no run's is no run.
+    // A copy with no card yet is no session known; a folder that is no copy of its own is no session's work, and a name that is no session's is no session.
     const unknown = '2026-09-16T14-07-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-starting', worktreePath(repo, unknown), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-starting', copyPath(repo, unknown), 'main'], repo)
     assert.equal(await one(unknown), undefined)
     const stray = '2026-09-16T14-08-00-000Z'
-    await mkdir(worktreePath(repo, stray), { recursive: true })
+    await mkdir(copyPath(repo, stray), { recursive: true })
     await writeMarker(repo, markerCard({ id: stray, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }))
-    assert.deepEqual([(await one(stray))?.checkout, (await one(stray))?.branch], [undefined, undefined], "git there would read the project's own checkout")
+    assert.deepEqual([(await one(stray))?.folder, (await one(stray))?.branch], [undefined, undefined], "git there would read the project's own folder")
     assert.equal(await one('../escape'), undefined)
     assert.deepEqual(await here.list(project, { ids: [] }), [])
   } finally {
@@ -730,7 +730,7 @@ test("a session with no project works in a folder of its own, with no git of its
     const folder = sessionFolder(sessionsHome(), id)
     await mkdir(liveDir(folder), { recursive: true })
     await writeFile(join(liveDir(folder), logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status: 'running', intent: 'fix it', caller: { host: HERE } }))
-    assert.equal((await here.list(undefined, { ids: [id] }))[0]?.checkout, folder)
+    assert.equal((await here.list(undefined, { ids: [id] }))[0]?.folder, folder)
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before

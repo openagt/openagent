@@ -5,8 +5,8 @@
 // translated dashboard did not last. As T3 Code works around it.
 
 /**
- * Let React change a page a browser translated: a node already taken out is left out, and one whose
- * neighbour was taken out goes last. For as long as the page lives; returns the undo, for the tests.
+ * Let React change a page a browser translated: a node already removed is left out, and one whose
+ * neighbour was removed goes last. For as long as the page lives; returns the undo, for the tests.
  */
 export function workAroundPageTranslation(): () => void {
   const { removeChild, insertBefore } = Node.prototype

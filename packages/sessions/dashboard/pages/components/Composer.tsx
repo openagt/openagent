@@ -2,7 +2,7 @@ import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useStat
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
 import { Button, cn, Tooltip, TooltipContent, TooltipTrigger, typedInto, useIsMobile, useLoaded, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
-import { BoxNotes, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, TooltipsPastBox, useActiveProjectId, useModHeld } from '@openagt/ui/module/sessions'
+import { BoxNotes, OpenAgentDownContext, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, TooltipsPastBox, useActiveProjectId, useModHeld } from '@openagt/ui/module/sessions'
 import { type ControlBox, BoxMenu, type SessionSetup } from '@openagt/sessions/parts'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 import { CommandsMenu } from './CommandsMenu.js'
@@ -62,9 +62,9 @@ export interface ComposerHandle {
 // its right; under it one button (BoxMenu.tsx, his pick A, 2026-11-27) saying the project, the
 // model and its effort, which opens the one menu of everything the session starts with; inside a
 // session, at that row's right, its pull requests or the step that waits, whose card opens on the box.
-// Factored out of the launcher (StartAgentForm) so the run-view chat (AgentComposer) gets the
+// Factored out of the launcher (StartSessionForm) so the session-view chat (SessionComposer) gets the
 // same surface, wired to the same data (files, commands, saved prompts, prefs). The caller owns
-// what happens on submit: the launcher starts a run, the chat says the text to the run. The `@`
+// what happens on submit: the launcher starts a session, the chat says the text to the session. The `@`
 // picker's project list and the `/` list's commands are Composer's own concern, so it loads
 // them here (#743) rather than making every host pass the same lists down.
 export const Composer = forwardRef<ComposerHandle, {
@@ -83,7 +83,7 @@ export const Composer = forwardRef<ComposerHandle, {
   controlBox?: ControlBox | undefined
   /** The files of the project that go with the message (its Context), as chips in the box, above its text: a `#` or the Files pane adds one. */
   attached?: readonly string[] | undefined
-  /** Take a file off the message, by its chip's ×. */
+  /** Remove a file from the message, by its chip's ×. */
   onDetach?: ((path: string) => void) | undefined
   /** Inside a session: how full its context is, at the right of the row under the box, after the controls there. */
   sessionContext?: ReactNode
@@ -110,7 +110,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** What stands right on the box: the messages queued for after the turn (`QueuedBar.tsx`). */
   overBox?: ReactNode
   /** Occupies the submit slot while the box is empty (#1455): the session page's Stop while the
-   *  run is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
+   *  session is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
    *  like Claude Code's composer. Typing swaps it for the arrow (a live send still queues), and
    *  without one the slot keeps its collapse-when-empty behavior for the launcher. */
   idleControl?: ReactNode
@@ -150,7 +150,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const menu = useMenuEntries(activeProjectId)
   const savePrompt = menu.saver ? () => setSavingPrompt(true) : undefined
   // OpenAgent is not answering: nothing typed can be sent, and the box keeps it.
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
   const attachments = useBoxAttachments(draftKey)
   // Words about what was dropped or pasted, or a saved prompt that could not be deleted, above the box until the next drop, delete or send.
@@ -158,9 +158,9 @@ export const Composer = forwardRef<ComposerHandle, {
   // Something to send: words, or an image or a file alone.
   const hasMessage = prompt.trim() !== '' || attachments.attachments.length > 0
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
-  // An image or a file still being kept holds it too, and one that could not be, until it is taken out.
+  // An image or a file still being kept holds it too, and one that could not be, until it is removed.
   const attachHold = attachmentsHold(attachments.attachments)
-  // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`AgentComposer`): a launch waits.
+  // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`SessionComposer`): a launch waits.
   const held = busy || (down && !inAgent) || attachHold !== undefined
 
   useImperativeHandle(ref, () => ({

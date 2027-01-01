@@ -6,7 +6,7 @@ import { removeProject } from './calls.js'
 /** The question and its report alike: the dialog every question has, its own width on a wide screen. */
 const POPUP = cn(DIALOG_POPUP_CLASS, 'overflow-y-auto md:w-[min(28rem,calc(100vw-2rem))]')
 
-// "Remove project…" (`project.menu`), asked first. Removing takes the project off the list and
+// "Remove project…" (`project.menu`), asked first. Removing removes the project from the list and
 // deletes nothing, unless the person ticks the box: then OpenAgent's own files in the folder go too.
 // Once it is off the list the dialog says it is done, with the box ticked what went and what stayed,
 // and Done tells the shell, which leaves the project's page for every project's. The box is never

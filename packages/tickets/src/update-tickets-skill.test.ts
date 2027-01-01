@@ -81,7 +81,7 @@ test("the first update over tickets written here matches the tracker to them ins
 })
 
 test('an issue an agent at work is assigned to is no change while it works: it works on it, and updates its ticket (#2804, #2610, #3071)', async () => {
-  // Five updates started on #2804 while a run worked on it, one per comment, and each only moved the import time.
+  // Five updates started on #2804 while a session worked on it, one per comment, and each only moved the import time.
   const changed = [
     { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804', state: 'OPEN' },
     { number: 2805, title: 'Another', url: 'https://github.com/o/r/issues/2805', state: 'OPEN' },
@@ -98,7 +98,7 @@ test('an issue an agent at work is assigned to is no change while it works: it w
   await assert.rejects(due(IMPORTED, [held], changed, null), (err: { code?: number }) => err.code === 1)
 })
 
-test('the check and the run ask no other plugin: no github-auto-reply, no github command, no merged pull request; who works on an issue, the plugins answer Tickets (#3071)', async () => {
+test('the check and the session ask no other plugin: no github-auto-reply, no github command, no merged pull request; who works on an issue, the plugins answer Tickets (#3071)', async () => {
   const text = await readFile(SKILL, 'utf8')
   assert.doesNotMatch(text, /github-auto-reply|github merged|pr list|merged pull request/)
   assert.match(text, /assigned=\$\(tickets assigned\) \|\| exit/)
@@ -106,7 +106,7 @@ test('the check and the run ask no other plugin: no github-auto-reply, no github
 })
 
 test("an issue whose only change since the last import is comments of OpenAgent's agents is no change: a person's word, an edit, a closing, a new title count", async () => {
-  // #2861's session commented on it, from no run started for it: an update started 14 seconds later, and found nothing to do.
+  // #2861's session commented on it, from no session started for it: an update started 14 seconds later, and found nothing to do.
   const agents = (said: string): string => `${said}\n\n<!-- openagent -->`
   const issue = {
     number: 2861,

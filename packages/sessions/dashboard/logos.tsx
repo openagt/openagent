@@ -2,7 +2,7 @@
 // menu. They inherit the text colour (`fill="currentColor"`) and take a className for sizing.
 // Decorative by default — the accessible name is carried by the row's words; pass `title` where the
 // logo is the only thing naming the agent. Each adapter says its own mark to the shell
-// (`RunAgent.logo`); these are the card's, which names its two lists itself.
+// (`CodingAgent.logo`); these are the card's, which names its two lists itself.
 
 export function ClaudeLogo({ className, title }: LogoProps) {
   // Claude's own starburst, not the Anthropic `A\` wordmark this used to draw. Two different

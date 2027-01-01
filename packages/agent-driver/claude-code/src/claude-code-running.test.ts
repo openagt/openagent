@@ -4,14 +4,14 @@ import { test } from 'node:test'
 import { StreamJsonParser } from './claude-code-stream.js'
 
 // What the agent runs now and has not finished, read off Claude Code's lines: what an OpenAgent
-// restart cuts off (`DriverTurn.cutOff`), the line that resumes the run names it.
+// restart cuts off (`DriverTurn.cutOff`), the line that resumes the session names it.
 
 const say = (line: object): string => JSON.stringify({ ...line, session_id: 's1' })
 const bash = (id: string, command: string, background = false) => say({ type: 'assistant', message: { id: `m-${id}`, content: [{ type: 'tool_use', id, name: 'Bash', input: { command, ...(background ? { run_in_background: true } : {}) } }] } })
 const answer = (id: string, content: string) => say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] } })
 const tasks = (listed: object[]) => say({ type: 'system', subtype: 'background_tasks_changed', tasks: listed })
 
-test('a command the agent waits on runs until its call is answered', () => {
+test('a command the agent waits on sessions until its call is answered', () => {
   const p = new StreamJsonParser()
   p.push(bash('toolu_t', 'pnpm test:changed'))
   assert.deepEqual(p.running(), ['pnpm test:changed'])

@@ -50,7 +50,7 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
     assert.deepEqual(
       before.map(id => id.slice(id.indexOf('/') + 1)),
-      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/accounts', 'logs/members', 'projects/project-info'],
+      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'automations/scheduler', 'sessions/accounts', 'logs/members', 'projects/project-info'],
     )
 
     const rest = await firstTop(page)

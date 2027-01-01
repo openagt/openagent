@@ -36,7 +36,7 @@ export const PERSON_DIR = 'person'
 export const PROJECTS_DIR = 'projects'
 
 /** Where the records of the sessions with no project are in the person's folder. */
-export const SESSIONS_DIR = 'sessions'
+export const NO_PROJECT_DIR = 'no-project'
 
 /** Where this computer's scope is in its folder. */
 export const COMPUTER_DIR = 'data'
@@ -64,7 +64,7 @@ export function scopeFolder(scope: Scope, folders: Folders): string {
     case 'computer':
       return join(folders.computer, COMPUTER_DIR)
     case 'sessions':
-      return join(folders.personal, SESSIONS_DIR)
+      return join(folders.personal, NO_PROJECT_DIR)
     case 'project':
       return join(folders.personal, PROJECTS_DIR, ...projectKey(scope.project).split('/'))
   }

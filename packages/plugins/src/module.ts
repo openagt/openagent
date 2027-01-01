@@ -19,7 +19,7 @@ export interface PluginInfo {
  * `sessions: { beforeAgent }` is a `SessionPlugin` of `@openagt/sessions/plugin`.
  */
 export interface ModuleDefinition {
-  /** Its name: its package's name without the scope (`git-branches`), as run options and settings name it. */
+  /** Its name: its package's name without the scope (`git-branches`), as session options and settings name it. */
   name: string
   /** For a plugin: where its Enabled row is kept. A module without it has no switch: it is always on. */
   plugin?: PluginInfo

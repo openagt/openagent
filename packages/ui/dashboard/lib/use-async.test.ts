@@ -56,7 +56,7 @@ describe('useLoaded', () => {
     expect(result.current).toBe('data-b')
   })
 
-  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended run waited for its log for good', async () => {
+  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended session waited for its log for good', async () => {
     const load = vi.fn().mockRejectedValueOnce(new Unreachable()).mockRejectedValueOnce(new Unreachable()).mockResolvedValue('the log')
     const { result } = renderHook(() => useLoaded(load, 'loading', []))
     await settle()
@@ -74,7 +74,7 @@ describe('useLoaded', () => {
   })
 
   test('a read OpenAgent answered with a refusal is not asked again by itself', async () => {
-    const load = vi.fn().mockRejectedValue(new Error('no such run'))
+    const load = vi.fn().mockRejectedValue(new Error('no such session'))
     renderHook(() => useLoaded(load, 'initial', []))
     await settle(60_000)
     expect(load).toHaveBeenCalledTimes(1)
@@ -94,7 +94,7 @@ describe('useLoaded', () => {
     const { result } = renderHook(() => useLoaded(load, 'initial', []))
     await settle()
 
-    load.mockRejectedValue(new Error('daemon restarted'))
+    load.mockRejectedValue(new Error('OpenAgent restarted'))
     await settle()
     expect(result.current).toBe('answer') // and no unhandled rejection: vitest fails the run on one
   })
@@ -129,7 +129,7 @@ describe('usePolled', () => {
     await settle()
     expect(result.current.failing).toBe(false)
 
-    load.mockRejectedValue(new Error('daemon restarted'))
+    load.mockRejectedValue(new Error('OpenAgent restarted'))
     await settle(5000)
     expect(result.current.value).toBe(1) // kept, not blanked
     expect(result.current.failing).toBe(true)
@@ -381,8 +381,8 @@ describe('asking no more than needed', () => {
       return () => told.delete(read)
     }
     const tell = (change: number): void => act(() => told.forEach(read => read(change)))
-    const tile = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'runs:p1' }, again))
-    const card = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'runs:p1' }, again))
+    const tile = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'sessions:p1' }, again))
+    const card = renderHook(() => usePolled(load, 0, 60_000, [], { remember: 'sessions:p1' }, again))
     await settle()
     expect(load).toHaveBeenCalledTimes(1)
     tell(1)

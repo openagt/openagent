@@ -10,7 +10,7 @@ import { accountEnv } from './claude-accounts.js'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
-import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
+import { ConversationGoneError, keepImage, runCodingAgentTurn, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
 
 test('a compaction is a step of the agent, said as it begins; one that failed says why; one whose beginning was not said is said once done', () => {
   const p = new StreamJsonParser()
@@ -53,7 +53,7 @@ test('StreamJsonParser surfaces assistant text + tool names, keeps the result', 
   // The very first line announces the session id (#1322): surfaced immediately, not held for
   // `result`, so a turn that is stopped mid-flight keeps its `claude --resume` handle.
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sess-1' })), [
-    { type: 'session', sessionId: 'sess-1' },
+    { type: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
   ])
   const assistant = p.push(
     JSON.stringify({
@@ -67,7 +67,7 @@ test('StreamJsonParser surfaces assistant text + tool names, keeps the result', 
     { type: 'action', label: 'Write' },
   ])
   assert.deepEqual(p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'All done', session_id: 'sess-1' })), [])
-  assert.deepEqual(p.result(), { text: 'All done', sessionId: 'sess-1' })
+  assert.deepEqual(p.result(), { text: 'All done', codingAgentSessionId: 'sess-1' })
 })
 
 test('StreamJsonParser says what each tool call did, and passes thinking with text on as thoughts', () => {
@@ -336,10 +336,10 @@ test('ClaudeCodeDriver asks for thinking text, then sends the prompt, both as st
   written = ''
   const handed: DriverEvent[] = []
   const given = await new ClaudeCodeDriver({ spawn }).start({ cwd: process.cwd(), onEvent: e => handed.push(e) })
-  await given.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1]', plugin: '@openagt/scheduled-agents' }, { text: 'Brings comments.' }], found: 'Found:\n[1]', added: 'Commit your work.' })
+  await given.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1]', plugin: '@openagt/automations' }, { text: 'Brings comments.' }], found: 'Found:\n[1]', added: 'Commit your work.' })
   assert.deepEqual(JSON.parse(written.trim().split('\n')[1]!).message, { role: 'user', content: '/answer-comments\n\nFound:\n[1]\n\nBrings comments.\n\nCommit your work.' })
   // What the scheduler's check found, named apart as well: the agent reads it only in the attached text.
-  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', attachedParts: [{ length: 10, plugin: '@openagt/scheduled-agents' }, { length: 16 }], found: 'Found:\n[1]', added: 'Commit your work.' })
+  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', attachedParts: [{ length: 10, plugin: '@openagt/automations' }, { length: 16 }], found: 'Found:\n[1]', added: 'Commit your work.' })
 })
 
 test('a prompt with images goes as image blocks, then its words; the start event names the images, and one no longer kept is said in words', async () => {
@@ -385,7 +385,7 @@ test('a prompt with images goes as image blocks, then its words; the start event
     parser.talk({ write: line => void lines.push(JSON.parse(line) as Record<string, unknown>), end: () => {} })
     parser.steer({ id: 'm1', text: 'And this?', words: 'And this?', images: [kept.name] })
     assert.deepEqual((lines[0]!['message'] as { content: unknown }).content, [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } }, { type: 'text', text: 'And this?' }])
-    assert.deepEqual(parser.push(JSON.stringify({ type: 'user', isReplay: true, uuid: lines[0]!['uuid'], message: { role: 'user', content: 'And this?' }, session_id: 's1' })).filter(e => e.type !== 'session'), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
+    assert.deepEqual(parser.push(JSON.stringify({ type: 'user', isReplay: true, uuid: lines[0]!['uuid'], message: { role: 'user', content: 'And this?' }, session_id: 's1' })).filter(e => e.type !== 'coding-agent-session'), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
 
     // With no words, the images go alone: the model's API refuses an empty text.
     parser.steer({ id: 'm2', text: '', words: '', images: [kept.name] })
@@ -411,7 +411,7 @@ test('StreamJsonParser pulls token + cost usage off the result line (#322)', () 
   )
   assert.deepEqual(p.result(), {
     text: 'done',
-    sessionId: 's',
+    codingAgentSessionId: 's',
     usage: { costUsd: 0.1234, costSoFar: true, inputTokens: 100, outputTokens: 40, cacheReadTokens: 900, cacheCreationTokens: 50 },
   })
 })
@@ -457,7 +457,7 @@ test('the tokens a turn went through are what its model calls wrote, its subagen
 test('StreamJsonParser leaves usage off when the result line reports none (#322)', () => {
   const p = new StreamJsonParser()
   p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'done', session_id: 's' }))
-  assert.deepEqual(p.result(), { text: 'done', sessionId: 's' })
+  assert.deepEqual(p.result(), { text: 'done', codingAgentSessionId: 's' })
 })
 
 test('StreamJsonParser omits costUsd (never 0) when tokens report but no price (#540)', () => {
@@ -480,16 +480,16 @@ test('StreamJsonParser omits costUsd (never 0) when tokens report but no price (
 
 test('StreamJsonParser announces the session id once, re-announcing only a change (#1322)', () => {
   const p = new StreamJsonParser()
-  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a' })), [{ type: 'session', sessionId: 'a' }])
+  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a' })), [{ type: 'coding-agent-session', codingAgentSessionId: 'a' }])
   // Every subsequent line repeats the id; repeating the announcement would be noise.
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'a' })), [])
-  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'b' })), [{ type: 'session', sessionId: 'b' }])
+  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'b' })), [{ type: 'coding-agent-session', codingAgentSessionId: 'b' }])
 })
 
 test('StreamJsonParser announces the model the CLI says the turn runs on, off its first line', () => {
   const p = new StreamJsonParser()
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a', model: 'claude-opus-5-5' })), [
-    { type: 'session', sessionId: 'a' },
+    { type: 'coding-agent-session', codingAgentSessionId: 'a' },
     { type: 'model', model: 'claude-opus-5-5' },
   ])
   // Only the init line says it; another line naming a model is not the turn's.
@@ -517,7 +517,7 @@ test('a logged session\'s card names the model Claude Code ran, not the alias it
   }
 })
 
-test("a logged session's card says how hard the model thinks: the effort picked, else the one Claude Code's settings set, the checkout's before the person's, whose own are left out with skills off; none when no file sets one", async () => {
+test("a logged session's card says how hard the model thinks: the effort picked, else the one Claude Code's settings set, the copy's before the person's, whose own are left out with skills off; none when no file sets one", async () => {
   const { mkdtemp, mkdir, readFile, rm, writeFile } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
@@ -565,7 +565,7 @@ test('StreamJsonParser ignores non-JSON noise and falls back to assistant text',
   const p = new StreamJsonParser()
   assert.deepEqual(p.push('some banner line'), [])
   // `null` is valid JSON, so it survives the parse and used to throw on the first field read —
-  // inside a readline handler, which takes the daemon and every live agent with it.
+  // inside a readline handler, which takes OpenAgent and every live agent with it.
   assert.deepEqual(p.push('null'), [])
   p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'partial' }] } }))
   assert.deepEqual(p.result(), { text: 'partial' })
@@ -591,14 +591,14 @@ function fakeSpawn(lines: string[], code = 0, stderr = ''): SpawnLike {
   }
 }
 
-test('runCliSession with the Claude parser drives a fake process and returns the final turn', async () => {
+test('runCodingAgentTurn with the Claude parser drives a fake process and returns the final turn', async () => {
   const events: DriverEvent[] = []
   const lines = [
     JSON.stringify({ type: 'system', subtype: 'init', session_id: 's9' }),
     JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }),
     JSON.stringify({ type: 'result', subtype: 'success', result: 'built it', session_id: 's9' }),
   ]
-  const turn = await runCliSession({
+  const turn = await runCodingAgentTurn({
     bin: 'claude',
     args: ['-p'],
     cwd: '/ws',
@@ -610,16 +610,16 @@ test('runCliSession with the Claude parser drives a fake process and returns the
     parser: new StreamJsonParser(),
     driver: 'claude-code',
   })
-  assert.deepEqual(turn, { text: 'built it', sessionId: 's9' })
+  assert.deepEqual(turn, { text: 'built it', codingAgentSessionId: 's9' })
   assert.equal(events[0]!.type, 'start')
   assert.ok(events.some(e => e.type === 'action' && e.label === 'Bash'))
   assert.equal(events.at(-1)!.type, 'result')
 })
 
-test('runCliSession with the Claude parser rejects on a non-zero exit with no result text', async () => {
+test('runCodingAgentTurn with the Claude parser rejects on a non-zero exit with no result text', async () => {
   await assert.rejects(
     () =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: 'claude',
         args: [],
         cwd: '/ws',
@@ -635,12 +635,12 @@ test('runCliSession with the Claude parser rejects on a non-zero exit with no re
   )
 })
 
-test('runCliSession with the Claude parser rejects on a non-zero exit even when the agent streamed text', async () => {
+test('runCodingAgentTurn with the Claude parser rejects on a non-zero exit even when the agent streamed text', async () => {
   const events: DriverEvent[] = []
   const lines = [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'started building' }] } })]
   await assert.rejects(
     () =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: 'claude',
         args: [],
         cwd: '/ws',
@@ -787,7 +787,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   assert.ok(bare.args.includes('--strict-mcp-config'))
   assert.ok(!bare.args.includes('--mcp-config'), 'no servers either, so none are written')
   assert.ok(bare.args.includes('--no-session-persistence'), 'and nobody goes back to it, so it is not saved')
-  // Nor the person's instructions: a small model naming a run answered from them ("Ubuntu dev box
+  // Nor the person's instructions: a small model naming a session answered from them ("Ubuntu dev box
   // pnpm") rather than from the words it was given.
   assert.equal(bare.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
   assert.equal(bare.env['HOME'], '/home/me', 'the rest of its environment is the driver’s')
@@ -892,7 +892,7 @@ test('ClaudeCodeSession seeds a given session id so the opening prompt resumes i
     return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok', session_id: 'sess-42' })])(_cmd, args, { cwd: '/ws', env: {} })
   }
   // A finished agent's session id is threaded in at start; the very first `resume` prompt continues it.
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeSessionId: 'sess-42' })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42' })
   await session.prompt('keep going', { resume: true })
   assert.equal(captured[captured.indexOf('--resume') + 1], 'sess-42')
   assert.ok(!captured.includes('--append-system-prompt')) // the resumed transcript already carries its framing
@@ -906,9 +906,9 @@ test('ClaudeCodeSession says a conversation the CLI no longer has is gone, and s
     return fakeSpawn([JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, session_id: 'sess-42' })], 1, 'No conversation found with session ID: sess-42')(_cmd, args, options)
   }
   const events: DriverEvent[] = []
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeSessionId: 'sess-42', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42', onEvent: e => events.push(e) })
 
-  await assert.rejects(session.prompt('keep going', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.sessionId === 'sess-42')
+  await assert.rejects(session.prompt('keep going', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.codingAgentSessionId === 'sess-42')
   assert.equal(calls.length, 1, 'no second try: going on without the conversation is the caller\'s')
   assert.equal(events.length, 0, 'not the message, not the dead id, not the error')
 })
@@ -919,7 +919,7 @@ test('ClaudeCodeSession does not retry a turn that failed for any other reason (
     calls.push([...args])
     return fakeSpawn([], 1, 'boom')(_cmd, args, options)
   }
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeSessionId: 'sess-42' })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42' })
   await assert.rejects(session.prompt('keep going', { resume: true }), /boom/)
   assert.equal(calls.length, 1)
 })
@@ -954,12 +954,12 @@ test('StreamJsonParser surfaces the rate-limit telemetry the agent emits per tur
   )
   assert.deepEqual(events, [
     // The first sighting of the id announces it (#1322)…
-    { type: 'session', sessionId: 'sess-1' },
+    { type: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
     // …and the telemetry converts, seconds in, millis out.
     { type: 'rate-limit', limit: { status: 'allowed', window: 'five_hour', resetsAt: 1784079000_000 } },
   ])
   // Telemetry must not disturb the turn itself.
-  assert.deepEqual(p.result(), { text: '', sessionId: 'sess-1' })
+  assert.deepEqual(p.result(), { text: '', codingAgentSessionId: 'sess-1' })
 })
 
 test('StreamJsonParser passes through rate-limit values it has never seen (#517)', () => {
@@ -1031,9 +1031,9 @@ async function spawnedWith(opts: ConstructorParameters<typeof ClaudeCodeDriver>[
   return seen!
 }
 
-test("a session's agent gets the run's own variables on top of the driver's environment, and the person's setup still applies", async () => {
-  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' }, personal: { memory: false, connectors: true, skills: true } }, { GH_TOKEN: 'the-run' })
-  assert.equal(seen.env['GH_TOKEN'], 'the-run')
+test("a session's agent gets the session's own variables on top of the driver's environment, and the person's setup still applies", async () => {
+  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' }, personal: { memory: false, connectors: true, skills: true } }, { GH_TOKEN: 'the-session' })
+  assert.equal(seen.env['GH_TOKEN'], 'the-session')
   assert.equal(seen.env['KEEP'], 'yes')
   assert.equal(seen.env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'], '1')
 })
@@ -1065,10 +1065,10 @@ test('claudeCodeReady asks claude: its JSON login flag, the login command, the i
   assert.match(missing.problems[0]!, /`claude` not found.*claude\.com\/claude-code/)
 })
 
-test('ClaudeCodeDriver reads the quota with the personal setup\'s environment switches', async () => {
+test('ClaudeCodeDriver reads the usage with the personal setup\'s environment switches', async () => {
   let env: NodeJS.ProcessEnv = {}
   const spawn: SpawnLike = (cmd, args, spawnOpts) => ((env = spawnOpts.env ?? {}), fakeSpawn(['{}'])(cmd, args, spawnOpts))
-  await new ClaudeCodeDriver({ spawn, env: {}, personal: { memory: false, connectors: false, skills: false } }).readQuota()
+  await new ClaudeCodeDriver({ spawn, env: {}, personal: { memory: false, connectors: false, skills: false } }).readAccountUsage()
   assert.equal(env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'], '1')
   assert.equal(env['ENABLE_CLAUDEAI_MCP_SERVERS'], 'false')
 })

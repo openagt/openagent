@@ -11,7 +11,7 @@ import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
 // "Update automatically", then the latest updates, or those coming in the one out. A commit
 // is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182). The page looks for one as it opens. A tab
-// OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
+// OpenAgent was updated under (#2637) loads the new build at once (#2810). A copy's owner has it
 // follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
 // offers Check again in place of Update now and says who updates (#2859). While OpenAgent updates
 // automatically, the card says when it next does (#3216).

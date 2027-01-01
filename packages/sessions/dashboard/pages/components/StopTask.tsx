@@ -3,13 +3,13 @@ import { Loader2 } from 'lucide-react'
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { projectSessions } from '../../parts/server.js'
 
-// The ■ on one task of a working run, as Claude Code on the web has it on each row of its
+// The ■ on one task of a working session, as Claude Code on the web has it on each row of its
 // Background tasks: a command its agent left in the background, or a subagent. It stops that one
 // task at once, nothing asked: the agent is told, and goes on. Pressed, it turns into a spinner
 // until the row goes, which is when the agent's driver says the task ended.
 
 /** The ■ of one task, by the id its driver said it by: grey, 24 square, its square the message box's Stop's, 11 with corners 3. */
-export function StopTask({ projectId, agentId, task, name, className }: { projectId: string; agentId: string; task: string; name: string; className?: string }) {
+export function StopTask({ projectId, sessionId, task, name, className }: { projectId: string; sessionId: string; task: string; name: string; className?: string }) {
   const [stopping, setStopping] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   // Another task in the same place is another press.
@@ -20,7 +20,7 @@ export function StopTask({ projectId, agentId, task, name, className }: { projec
   const press = async () => {
     setStopping(true)
     setRefused(null)
-    const said = await projectSessions.stopTask(projectId, { agentId, task }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    const said = await projectSessions.stopTask(projectId, { sessionId, task }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     if (!said.ok) {
       setStopping(false)
       setRefused(said.error)

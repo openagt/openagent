@@ -9,7 +9,7 @@ import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 const { demo, flow, start, runIn } = smoke()
 
-/** The calls to one of the daemon's RPCs, each held unanswered until `answer`. */
+/** The calls to one of OpenAgent's RPCs, each held unanswered until `answer`. */
 function hold(page: Page, name: string) {
   const held: Route[] = []
   const ready = page.route(url => url.pathname === `/_rpc/${name}`, route => void held.push(route))
@@ -75,7 +75,7 @@ test('Add in "Add project" keeps the keyboard while it waits and takes no second
   }, { callsEach: true })
 })
 
-test('Escape in a question over a working run closes the question and stops nothing', needsChrome, async () => {
+test('Escape in a question over a working session closes the question and stops nothing', needsChrome, async () => {
   await flow('escape-question', async page => {
     // github's offer of a repository for the project, as its server part would answer it.
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/repositoryOffer`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: { repository: 'demo/shop' } } }) }))
@@ -102,7 +102,7 @@ test('Escape in a question over a working run closes the question and stops noth
 test("a git account forgotten from its row in Settings › Accounts leaves the keyboard in Settings", needsChrome, async () => {
   await flow('forget-account', async page => {
     let forgotten = false
-    const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
+    const account = (login: string) => ({ login, forSessions: login === 'alice', ok: true, avatar: '' })
     // github's own calls, as its server part would answer them.
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/accounts`, route =>

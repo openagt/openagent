@@ -13,7 +13,7 @@ export const PhoneBarActions = createContext<HTMLElement | null>(null)
 
 /**
  * The top row of a page that has none of its own: the page's name and the page's count, which the
- * page draws into `countSlot`, then the page's own press, which it draws into `actionsSlot`. It stays at the top as the page scrolls, under the daemon's banner
+ * page draws into `countSlot`, then the page's own press, which it draws into `actionsSlot`. It stays at the top as the page scrolls, under OpenAgent's banner
  * while that shows. Given `onBack` (a page under a module's page: a ticket of the Tickets), a back
  * arrow stands first, as a session's bar has one.
  */

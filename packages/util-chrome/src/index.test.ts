@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { delimiter, join } from 'node:path'
 import { resolveChromePath } from './index.js'
 
-/** A machine that has exactly these files. */
+/** A computer that has exactly these files. */
 const having =
   (...files: string[]) =>
   (path: string): boolean =>
@@ -27,7 +27,7 @@ test('a Chrome command on PATH, with .exe on Windows', () => {
   assert.equal(resolveChromePath({ PATH: '/w' }, 'win32', having(join('/w', 'google-chrome.exe'))), join('/w', 'google-chrome.exe'))
 })
 
-test('no Chrome on the machine: none', () => {
+test('no Chrome on the computer: none', () => {
   assert.equal(resolveChromePath({ PATH: '/usr/bin' }, 'linux', having()), undefined)
   assert.equal(resolveChromePath({}, 'plan9', having('/usr/bin/google-chrome')), undefined)
 })

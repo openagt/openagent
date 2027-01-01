@@ -1,5 +1,5 @@
 import type { ProjectRef } from '@openagt/plugins'
-import { runName, sessionsOf } from '@openagt/sessions'
+import { sessionName, sessionsOf } from '@openagt/sessions'
 import { read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { daysOf, type Day } from './days.js'
 import { diskReader, type Disk } from './disk.js'
@@ -99,7 +99,7 @@ export function pointsOf(looks: readonly Look[]): Point[] {
 async function named(host: RpcComputerHost, ids: string[]): Promise<Map<string, Pick<SessionUse, 'name' | 'projectId' | 'projectName'>>> {
   const sessions = sessionsOf(host.plugins)
   const in_ = async (project: ProjectRef | undefined) =>
-    (await sessions.list(project, { ids }).catch(() => [])).map(run => [run.id, { name: runName(run) ?? 'A session', ...(project ? { projectId: project.id, projectName: project.name } : {}) }] as const)
+    (await sessions.list(project, { ids }).catch(() => [])).map(session => [session.id, { name: sessionName(session) ?? 'A session', ...(project ? { projectId: project.id, projectName: project.name } : {}) }] as const)
   return new Map((await Promise.all([...(await host.projects()), undefined].map(in_))).flat())
 }
 

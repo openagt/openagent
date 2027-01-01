@@ -1,12 +1,12 @@
 import { useCallback } from 'react'
 import { usePolled, type ModuleHostPerson } from '@openagt/ui/module'
 
-// The accounts behind the people of a list of runs that spans projects: what its rows draw as each
+// The accounts behind the people of a list of sessions that spans projects: what its rows draw as each
 // person's picture. A project's git host is asked once for all of that project's people, and only
 // again when the list holds someone new or at this slow pace, however often the list itself is read
 // and however many rows name the same person.
 
-/** Who a row wants: the run's person, in the project it belongs to. */
+/** Who a row wants: the session's person, in the project it belongs to. */
 export interface PersonWanted {
   projectId: string | null
   person?: string | undefined
@@ -23,7 +23,7 @@ const NOBODY: Record<string, ModuleHostPerson> = {}
 const keyOf = (projectId: string, person: string): string => `${projectId}\n${person.toLowerCase()}`
 
 /**
- * What the project's git host said of the people of these runs. `remember` names the list: its
+ * What the project's git host said of the people of these sessions. `remember` names the list: its
  * last answer stays shown while new people are asked for, and is there from the first frame of the
  * next visit, so a picture already seen does not fall back to letters.
  */

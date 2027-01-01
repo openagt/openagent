@@ -27,7 +27,7 @@ const BUDGETS: { args: string[]; ms: number }[] = [
   { args: ['checkout', 'branch', '--', 'TODO.md'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['worktree', 'remove', '--force', '/wt'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['worktree', 'prune'], ms: GIT_WRITE_TIMEOUT_MS },
-  // Reads, which must stay short so a hung one does not hold the daemon for minutes.
+  // Reads, which must stay short so a hung one does not hold OpenAgent for minutes.
   { args: ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], ms: GIT_READ_TIMEOUT_MS },
   { args: ['status', '--porcelain'], ms: GIT_READ_TIMEOUT_MS },
   { args: ['rev-parse', '--abbrev-ref', 'HEAD'], ms: GIT_READ_TIMEOUT_MS },
@@ -116,7 +116,7 @@ test("a clone has an `origin`, and a branch says where it is pushed, whatever th
 })
 
 test('the git budgets stay split rather than collapsing to one number (#997)', () => {
-  // Pinned on purpose: widening reads to "fix" a slow op would let a hung read hold the daemon.
+  // Pinned on purpose: widening reads to "fix" a slow op would let a hung read hold OpenAgent.
   assert.equal(GIT_READ_TIMEOUT_MS, 10_000)
   assert.equal(GIT_WRITE_TIMEOUT_MS, 30_000)
   assert.equal(GIT_SLOW_TIMEOUT_MS, 120_000)

@@ -8,15 +8,15 @@ const COMMENTS = 'OpenAgent brings you new comments on your pull requests as mes
 const COMMIT = 'When you finish, if you changed any file, commit your work.'
 const PR = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request with `github open`.'
 
-/** A record of two conversations: the first gone, the run going on in a fresh one, with a message read mid-turn there. */
+/** A record of two conversations: the first gone, the session going on in a fresh one, with a message read mid-turn there. */
 const told = (...texts: string[]) => texts.map(text => ({ text }))
 
 const DIARY = [
   { kind: 'start', prompt: 'Fix it', attached: `${FORK}\n\n${COMMENTS}`, added: COMMIT },
-  { kind: 'session', sessionId: 'a' },
+  { kind: 'coding-agent-session', codingAgentSessionId: 'a' },
   { kind: 'said', text: 'Done.' },
-  { kind: 'start', prompt: 'And this.', attached: 'Your earlier conversation in this run is gone.', added: COMMIT },
-  { kind: 'session', sessionId: 'b' },
+  { kind: 'start', prompt: 'And this.', attached: 'Your earlier conversation in this session is gone.', added: COMMIT },
+  { kind: 'coding-agent-session', codingAgentSessionId: 'b' },
   { kind: 'steered', text: 'Ship it.', id: 'm1', added: PR },
   // One that never reached a conversation: no session line after it.
   { kind: 'start', prompt: 'Lost.', attached: 'Never read.' },
@@ -24,7 +24,7 @@ const DIARY = [
 
 test("what a conversation was told is read off its messages in the record, the ones the session line after each names it; another conversation's are not its", () => {
   const b = Told.from(DIARY, 'b')
-  assert.deepEqual(b.newParts(told(FORK, COMMENTS, 'Your earlier conversation in this run is gone.', 'Never read.')), told(FORK, COMMENTS, 'Never read.'), 'the first conversation was told those, not this one')
+  assert.deepEqual(b.newParts(told(FORK, COMMENTS, 'Your earlier conversation in this session is gone.', 'Never read.')), told(FORK, COMMENTS, 'Never read.'), 'the first conversation was told those, not this one')
   assert.equal(b.newSentence(PR), undefined, 'the sentence it read last, mid-turn')
   assert.equal(b.newSentence(COMMIT), COMMIT, 'an earlier one goes again: it is no longer the one in force')
 

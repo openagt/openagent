@@ -6,16 +6,16 @@ import { probeCli, type AgentAccount, type AgentLogins, type DriverRateWindow } 
 import { accountFolder, codexAccountsDir, codexWho, loginCodex, readCodexUsage, type CodexLogin, type CodexLoginOptions, type CodexWho } from './codex-accounts.js'
 import { personalCodexHome } from './codex-home.js'
 
-// Codex's accounts (`RunAgent.accounts`, the list `codex`): the person's own login, in their own
+// Codex's accounts (`CodingAgent.accounts`, the list `codex`): the person's own login, in their own
 // Codex home, and the ones added beside it, each in a folder of its own where Codex renews it
-// (`codex-accounts.ts`). Taking one off the list takes its folder, its login in it, off this
+// (`codex-accounts.ts`). Removing one from the list takes its folder, its login in it, off this
 // computer. Every login says how full it is now, read from its home.
 
 /** The logins Codex takes from its environment before its own. */
 const ENV_LOGINS = ['CODEX_API_KEY', 'OPENAI_API_KEY'] as const
 
 /** How long Codex's logout gets: a page's call ends at 30 seconds. */
-const LOG_OUT_MS = 25_000
+const SIGN_OUT_MS = 25_000
 
 /** What Codex's accounts reach for, swapped in tests: never the real `codex`, which would log this computer's person out. */
 export interface CodexLoginsDeps {
@@ -52,7 +52,7 @@ export function codexLogins(deps: CodexLoginsDeps = {}): AgentLogins {
       const { name, email, plan } = await who(home)
       return { ...(name !== undefined ? { name } : {}), ...(email !== undefined ? { email } : {}), ...(plan !== undefined ? { plan } : {}) }
     },
-    logOut: env => new Promise<void>((resolve, reject) => execFile('codex', ['logout'], { env, timeout: LOG_OUT_MS }, err => (err ? reject(err) : resolve()))),
+    signOut: env => new Promise<void>((resolve, reject) => execFile('codex', ['logout'], { env, timeout: SIGN_OUT_MS }, err => (err ? reject(err) : resolve()))),
     async signIn(accounts, said, env) {
       const dir = codexAccountsDir(env)
       const signed = await (deps.login ?? loginCodex)({ dir, ...(said.onCode ? { onCode: said.onCode } : {}), ...(said.onUrl ? { onUrl: said.onUrl } : {}), ...(said.signal ? { signal: said.signal } : {}) })

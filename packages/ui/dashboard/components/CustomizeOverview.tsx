@@ -79,7 +79,7 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
  * While the person arranges them (`arranging`), on the cards themselves (his pick over a list in a
  * panel): each card on the page is drawn as it stands, at its width, with a small bar on its top
  * edge — a handle it is dragged by (or moved with the arrow keys; on a touch screen, by the buttons
- * either side), the widths it fits, and a bin, which takes it off the page. While a card is dragged, the
+ * either side), the widths it fits, and a bin, which removes it from the page. While a card is dragged, the
  * cards stand still and a bar in a gap shows where it lands: wherever the pointer is, over the
  * sidebar too, beside the card nearest to it. The cards'
  * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again

@@ -10,11 +10,11 @@ const made = vi.fn()
 /** Each notification made, to click. */
 let shown: { onclick: (() => void) | null; closed: boolean }[] = []
 /** What a click opened in this tab. */
-const openAgent = vi.fn()
+const openSession = vi.fn()
 
 beforeEach(() => {
   made.mockReset()
-  openAgent.mockReset()
+  openSession.mockReset()
   shown = []
   class FakeNotification {
     static permission = 'granted'
@@ -40,10 +40,10 @@ const unread = <T,>(): ProjectionRead<T> => ({ items: [], whole: [] })
 
 describe('what waits on the person (#627)', () => {
   const item = (n: number, url: string, projectId = 'p'): WaitingItem => ({ projectId, projectName: projectId, kind: 'waiting', module: 'github', scope: 'project', id: url, words: 'Needs merge', title: `pr ${n}`, detail: `#${n}`, mark: 'pull-request', fix: { label: `Open PR #${n}`, href: url } })
-  const awaiting = (questionId: string, question: string, run = 'r1'): WaitingItem => ({ projectId: 'p', projectName: 'p', kind: 'waiting', module: 'ask', scope: 'run', run, id: `${run}:${questionId}`, words: 'Needs answer', title: 'Auth', detail: question, mark: 'question' })
+  const awaiting = (questionId: string, question: string, session = 'r1'): WaitingItem => ({ projectId: 'p', projectName: 'p', kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:${questionId}`, words: 'Needs answer', title: 'Auth', detail: question, mark: 'question' })
 
   const render = (enabled: boolean) =>
-    renderHook(({ items }) => useNewItemNotifications(items, enabled, WAITING, openAgent), {
+    renderHook(({ items }) => useNewItemNotifications(items, enabled, WAITING, openSession), {
       initialProps: { items: unread<WaitingItem>() },
     })
 
@@ -57,7 +57,7 @@ describe('what waits on the person (#627)', () => {
     expect(made.mock.calls[0]![1]?.body).toBe('pr 2 — Needs merge: #2')
   })
 
-  test('a run that comes to wait on a question is told with its question (#636)', () => {
+  test('a session that comes to wait on a question is told with its question (#636)', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([awaiting('g1', 'Cache the auth store?')]) })
@@ -105,17 +105,17 @@ describe('what waits on the person (#627)', () => {
     expect(made.mock.calls.map(call => call[1]?.tag)).toEqual(['p:ask:r1:g1', 'p:ask:r1:g1'])
   })
 
-  test('a click on a question opens the run that asks it, in this tab; one on a pull request opens it on the git host', () => {
+  test('a click on a question opens the session that asks it, in this tab; one on a pull request opens it on the git host', () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const { rerender } = render(true)
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([awaiting('g1', 'Cache the auth store?')]) })
     shown[0]!.onclick!()
-    expect(openAgent.mock.calls).toEqual([['p', 'r1']])
+    expect(openSession.mock.calls).toEqual([['p', 'r1']])
     rerender({ items: read([awaiting('g1', 'Cache the auth store?'), item(2, 'https://github.com/o/r/pull/2')]) })
     shown[1]!.onclick!()
     expect(opened).toHaveBeenCalledWith('https://github.com/o/r/pull/2', '_blank', 'noopener')
-    expect(openAgent).toHaveBeenCalledTimes(1)
+    expect(openSession).toHaveBeenCalledTimes(1)
     opened.mockRestore()
   })
 
@@ -160,7 +160,7 @@ describe('what waits on the person (#627)', () => {
   })
 
   test('switched on, what came while it was off is not told', () => {
-    const { rerender } = renderHook(({ items, enabled }) => useNewItemNotifications(items, enabled, WAITING, openAgent), {
+    const { rerender } = renderHook(({ items, enabled }) => useNewItemNotifications(items, enabled, WAITING, openSession), {
       initialProps: { items: unread<WaitingItem>(), enabled: false },
     })
     rerender({ items: read([item(1, 'u1')]), enabled: false })
@@ -170,31 +170,31 @@ describe('what waits on the person (#627)', () => {
   })
 })
 
-describe('runs that start or end (#627)', () => {
-  const startedAgent = (agentId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', agentId, kind: 'started', ...(title ? { title } : {}) })
-  const finishedAgent = (agentId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', agentId, kind: 'finished', ...(title ? { title } : {}) })
+describe('sessions that start or end (#627)', () => {
+  const startedSession = (sessionId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', sessionId, kind: 'started', ...(title ? { title } : {}) })
+  const finishedSession = (sessionId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', sessionId, kind: 'finished', ...(title ? { title } : {}) })
 
-  const render = (enabled: boolean) => renderHook(({ items }) => useNewItemNotifications(items, enabled, ACTIVITY, openAgent), { initialProps: { items: unread<ActivityItem>() } })
+  const render = (enabled: boolean) => renderHook(({ items }) => useNewItemNotifications(items, enabled, ACTIVITY, openSession), { initialProps: { items: unread<ActivityItem>() } })
 
-  test("an item's key is its kind, project and run, so a run's start and its end are two", () => {
-    expect([activityKey(startedAgent('r1')), activityKey(finishedAgent('r1'))]).toEqual(['started:p:r1', 'finished:p:r1'])
+  test("an item's key is its kind, project and session, so a session's start and its end are two", () => {
+    expect([activityKey(startedSession('r1')), activityKey(finishedSession('r1'))]).toEqual(['started:p:r1', 'finished:p:r1'])
   })
 
-  test('quiet for the runs there as the page opens, then told of a run that starts', () => {
+  test('quiet for the sessions there as the page opens, then told of a session that starts', () => {
     const { rerender } = render(true)
-    rerender({ items: read([finishedAgent('r1', 'seed')]) })
+    rerender({ items: read([finishedSession('r1', 'seed')]) })
     expect(made).not.toHaveBeenCalled()
-    rerender({ items: read([startedAgent('r2', 'add cart'), finishedAgent('r1', 'seed')]) })
+    rerender({ items: read([startedSession('r2', 'add cart'), finishedSession('r1', 'seed')]) })
     expect(made.mock.calls.map(call => [call[0], call[1]?.body])).toEqual([['Agent started · p', 'Started: add cart']])
     shown[0]!.onclick!()
-    expect(openAgent.mock.calls).toEqual([['p', 'r2']])
+    expect(openSession.mock.calls).toEqual([['p', 'r2']])
   })
 
-  test('told again when the same run finishes', () => {
+  test('told again when the same session finishes', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as ActivityItem[]) })
-    rerender({ items: read([startedAgent('r1', 'work')]) })
-    rerender({ items: read([finishedAgent('r1', 'work')]) })
+    rerender({ items: read([startedSession('r1', 'work')]) })
+    rerender({ items: read([finishedSession('r1', 'work')]) })
     expect(made.mock.calls.map(call => call[0])).toEqual(['Agent started · p', 'Agent finished · p'])
   })
 
@@ -202,10 +202,10 @@ describe('runs that start or end (#627)', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as ActivityItem[]) })
     for (const status of ['done', 'waiting', 'failed'] as const) {
-      rerender({ items: read([startedAgent('r1', 'work')]) })
-      rerender({ items: read([{ ...finishedAgent('r1', 'work'), status }]) })
+      rerender({ items: read([startedSession('r1', 'work')]) })
+      rerender({ items: read([{ ...finishedSession('r1', 'work'), status }]) })
       // Read again with nothing new: told once.
-      rerender({ items: read([{ ...finishedAgent('r1', 'work'), status }]) })
+      rerender({ items: read([{ ...finishedSession('r1', 'work'), status }]) })
     }
     expect(made.mock.calls.map(call => call[1]?.body)).toEqual(['Started: work', 'Finished: work', 'Started: work', 'Waiting: work', 'Started: work', 'Failed: work'])
     expect(made.mock.calls.at(-1)![0]).toBe('Agent failed · p')
@@ -221,13 +221,13 @@ describe('runs that start or end (#627)', () => {
     })
     const { rerender } = render(true)
     rerender({ items: read([] as ActivityItem[]) })
-    expect(() => rerender({ items: read([startedAgent('r1', 'work')]) })).not.toThrow()
+    expect(() => rerender({ items: read([startedSession('r1', 'work')]) })).not.toThrow()
   })
 
   test('switched off, nothing is told', () => {
     const { rerender } = render(false)
-    rerender({ items: read([startedAgent('r1')]) })
-    rerender({ items: read([startedAgent('r1'), startedAgent('r2')]) })
+    rerender({ items: read([startedSession('r1')]) })
+    rerender({ items: read([startedSession('r1'), startedSession('r2')]) })
     expect(made).not.toHaveBeenCalled()
   })
 })

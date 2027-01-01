@@ -6,7 +6,7 @@
 // Queue, which lists the entries and starts agents on them. Each ticket by its title in the jump (⌘K);
 // and "Update tickets", which fixes the onboarding's "Populate the tickets". It reads both through its server part, exactly what an agent reads with `tickets list`
 // and `queue`, and changes them through those commands in each project, as an agent does. What the pages
-// compose with the rest of the dashboard — a run started, a claim's holder as a run, a plan's author —
+// compose with the rest of the dashboard — a session started, a claim's holder as a session, a plan's author —
 // comes from the dashboard's own services.
 import { ListTodo, Ticket } from 'lucide-react'
 import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
@@ -60,14 +60,14 @@ export default defineUiModule({
     'ui.action': [
       {
         // "Populate the tickets", the module's first step of this computer's (`../src/attention.ts`):
-        // a run on the update prompt in the project the step names, landed on.
+        // a session on the update prompt in the project the step names, landed on.
         place: 'attention.fix',
         id: POPULATE_ACTION,
         label: 'Update tickets',
         run: async (host, { item }) => {
           const projectId = populatedProject(item)
           if (projectId === undefined) return { ok: false, error: 'No project to update the tickets of.' }
-          const started = await host.startRun(projectId, UPDATE_TICKETS_PROMPT)
+          const started = await host.startSession(projectId, UPDATE_TICKETS_PROMPT)
           return started.ok ? { ok: true } : started
         },
       },

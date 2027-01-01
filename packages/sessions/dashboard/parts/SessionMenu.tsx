@@ -18,9 +18,9 @@ import { CodeWords,
 } from '@openagt/ui/module'
 import { PreferredEditorItems, SESSIONS_ID, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/in-dashboard/log/facts.js'
-import { usePin } from './pinned-runs.js'
+import { usePin } from './pinned-sessions.js'
 import { RenameSession } from './RenameSession.js'
-import { describeSessionLink } from './session-link.js'
+import { describeCodingAgentSessionLink } from './coding-agent-session-link.js'
 import { projectSessions } from './server.js'
 import { useSessionMenuFacts } from './session-menu-facts.js'
 import { useStop } from './use-stop.js'
@@ -28,8 +28,8 @@ import { useStop } from './use-stop.js'
 /** Which session a menu is of, and what it says of it. */
 export interface SessionMenuOf {
   projectId: string
-  agentId: string
-  /** The run works: its menu offers Stop, and no delete. */
+  sessionId: string
+  /** The session works: its menu offers Stop, and no delete. */
   live: boolean
   /** The session's name, as its rename starts from it and the question before a delete says it. */
   name: string
@@ -37,7 +37,7 @@ export interface SessionMenuOf {
   session: SessionInfo | null
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
-  /** An ended run that kept a checkout of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
+  /** An ended session that kept a copy of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
   ownFolder: boolean | undefined
   /** It works in the project's own folder: it has no branch of its own, and what it changed there stays the person's. */
   inFolder?: boolean | undefined
@@ -48,9 +48,9 @@ export interface SessionMenuOf {
 }
 
 /**
- * A session's menu, the same wherever it opens: its name in its page's top bar (AgentActionsMenu),
+ * A session's menu, the same wherever it opens: its name in its page's top bar (SessionActionsMenu),
  * its row in the sidebar (SessionRowMenu). Its pin, its rename, the link to its page, its folder, its editor, its
- * session link, the command that resumes it, the modules' items (git-branches' Remove worktree, the git
+ * session link, the command that resumes it, the modules' items (git-branches' Remove session's folder, the git
  * host's Open on the host), and Stop, Delete. `overlay` is drawn beside the menu, not in it: the
  * dialogs its items open stay once the menu is shut.
  *
@@ -58,14 +58,14 @@ export interface SessionMenuOf {
  * the message box. The editor keeps its preferred-editor submenu; Rename and Delete open their dialogs
  * (a menu item cannot also be the dialog's trigger, so each dialog is controlled).
  */
-export function useSessionMenu({ projectId, agentId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
-  const sessionLink = describeSessionLink(session)
+export function useSessionMenu({ projectId, sessionId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
+  const codingAgentSessionLink = describeCodingAgentSessionLink(session)
 
-  // Whether this session still has a checkout of its own. A live agent is working in one; a finished
-  // run only keeps one while its work has not reached the remote (#737/E5), since that is what
+  // Whether this session still has a copy of its own. A live agent is working in one; a finished
+  // session only keeps one while its work has not reached the remote (#737/E5), since that is what
   // teardown waits for before reclaiming it. Without this the folder item promised the session's
   // folder and silently opened the project root instead, because the server part's `open` falls back
-  // there once the worktree is gone.
+  // there once the copy is gone.
   const hasOwnFolder = live || ownFolder
   const folderGone = hasOwnFolder === false ? 'This session has no folder of its own' : undefined
 
@@ -82,12 +82,12 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
     })
   }
   const host = useModuleHost()
-  const pin = usePin(agentId)
+  const pin = usePin(sessionId)
   // Per session, as in the composer: the page keeps this menu from one session to the next, and an answer is the session's it was pressed in.
-  const { busy, error, run } = useAction(agentId)
+  const { busy, error, run } = useAction(sessionId)
 
   // The message box's Stop and this one are one press (`use-stop.ts`).
-  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
+  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, sessionId, live)
   const failed = error ?? stopError
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
   const down = useOpenAgentDown()
@@ -97,25 +97,25 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // The session being renamed, for the same reason.
   const [renaming, setRenaming] = useState<string | null>(null)
 
-  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Could not open the folder.')
+  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { sessionId, target }), 'Could not open the folder.')
 
   const deletable = !!onDeleted && !live
   // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.
-  const offered = useMenuActions('chat.menu', { projectId, agentId }, projectId, open)
+  const offered = useMenuActions('chat.menu', { projectId, sessionId }, projectId, open)
 
   const items = (
     <>
       <DropdownMenuItem disabled={!pin.toggle} onClick={pin.toggle}>
         {pin.pinned ? <PinOff className="h-3.5 w-3.5 shrink-0" /> : <Pin className="h-3.5 w-3.5 shrink-0" />} {pin.pinned ? 'Unpin' : 'Pin'}
       </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setRenaming(agentId)}>
+      <DropdownMenuItem onClick={() => setRenaming(sessionId)}>
         <Pencil className="h-3.5 w-3.5 shrink-0" /> Rename…
       </DropdownMenuItem>
       {/* The address of its page. Stays open on click so the confirmation is visible. */}
-      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.agentHref(projectId, agentId), window.location.origin).href)}>
+      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.sessionHref(projectId, sessionId), window.location.origin).href)}>
         {copied === 'link' ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <Link className="h-3.5 w-3.5 shrink-0" />} {copied === 'link' ? 'Copied' : 'Copy link'}
       </DropdownMenuItem>
-      {/* Named for what it actually opens (#1195): once a session's worktree is gone this
+      {/* Named for what it actually opens (#1195): once a session's copy is gone this
           resolves to the project root, and calling that "the session's folder" was a lie the
           user could not see. */}
       <DropdownMenuItem
@@ -142,16 +142,16 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           <PreferredEditorItems busy={busy} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      {sessionLink && (
-        <DropdownMenuItem render={<a href={sessionLink.href} target="_blank" rel="noreferrer" />}>
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {sessionLink.label.replace(' ↗', '')}
+      {codingAgentSessionLink && (
+        <DropdownMenuItem render={<a href={codingAgentSessionLink.href} target="_blank" rel="noreferrer" />}>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {codingAgentSessionLink.label.replace(' ↗', '')}
         </DropdownMenuItem>
       )}
       {/* The agent's session id (#1195), shown because it is the only handle on the
           conversation once you leave the dashboard, and clickable because on its own an id is
           not actionable: the click copies the command that reopens it in a terminal. Stays
           open on click so the confirmation is visible. */}
-      {resumeCommand && session?.sessionId && (
+      {resumeCommand && session?.codingAgentSessionId && (
         <DropdownMenuItem closeOnClick={false} onClick={() => copy('resume', resumeCommand)} title={resumeCommand}>
           {copied === 'resume' ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -162,7 +162,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
             {copied === 'resume' ? 'Copied' : 'Copy resume command'}
           </span>
           <span className="ml-auto pl-3 font-mono text-xs text-muted-foreground">
-            {session.sessionId.slice(0, 8)}
+            {session.codingAgentSessionId.slice(0, 8)}
           </span>
         </DropdownMenuItem>
       )}
@@ -185,7 +185,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       )}
 
       {deletable && (
-        <DropdownMenuItem onClick={() => setConfirmDelete(agentId)} className="text-danger">
+        <DropdownMenuItem onClick={() => setConfirmDelete(sessionId)} className="text-danger">
           <Trash2 className="h-3.5 w-3.5 shrink-0" /> Delete session…
         </DropdownMenuItem>
       )}
@@ -196,11 +196,11 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   const overlay = (
     <>
       {offered.overlay}
-      {renaming === agentId && <RenameSession projectId={projectId} agentId={agentId} name={name} onDone={() => setRenaming(null)} />}
+      {renaming === sessionId && <RenameSession projectId={projectId} sessionId={sessionId} name={name} onDone={() => setRenaming(null)} />}
       {onDeleted && (
         <ConfirmDialog
-          open={confirmDelete === agentId}
-          onOpenChange={open => setConfirmDelete(open ? agentId : null)}
+          open={confirmDelete === sessionId}
+          onOpenChange={open => setConfirmDelete(open ? sessionId : null)}
           title="Delete this session?"
           body={
             <>
@@ -216,7 +216,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           fallbackError="Could not delete the session."
-          onConfirm={() => projectSessions.remove(projectId, { agentId })}
+          onConfirm={() => projectSessions.remove(projectId, { sessionId })}
           onSuccess={onDeleted}
         />
       )}
@@ -260,7 +260,7 @@ export function SessionRowMenu({
   /** What takes the keyboard once the menu shuts, but for an item that opened a dialog: the row's ⋯, wherever the row is by then. */
   returnTo: () => HTMLElement | null
 }) {
-  const read = useSessionMenuFacts(of.projectId, of.agentId, of.live, opened)
+  const read = useSessionMenuFacts(of.projectId, of.sessionId, of.live, opened)
   const facts = read.state === 'read' ? read.facts : null
   const menu = useSessionMenu(
     {

@@ -1,5 +1,5 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/command'
-import { projectRoot, worktreePath } from '@openagt/sessions/folder'
+import { projectRoot, copyPath } from '@openagt/sessions/folder'
 import { followMerge } from '@openagt/git-branches'
 import { loadHandedDown, projectId } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
@@ -27,7 +27,7 @@ import { DIARY_ENV, bylineOf, replyToOf, writeComment, editComment, editedOf, wr
 import { picturesOf, withPictures } from './attach.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, sessionEnv, sessionsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
@@ -41,7 +41,7 @@ import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
  * and its remote from there, as it does for a person.
  *
  * The commands that talk to GitHub work as one of OpenAgent's own accounts, never as the
- * person's `gh`: inside a run, the account the run was given; elsewhere, the account runs use.
+ * person's `gh`: inside a session, the account the session was given; elsewhere, the account sessions use.
  * With none, they are refused, and say where one is added.
  */
 
@@ -52,32 +52,32 @@ ${helpRows([
   ['checks [--repo <owner/name>]', `the checks of the project's open pull requests, or repository <owner/name>'s with --repo, every one's in one read: [{ url, checks: [{ name, state, startedAt, endedAt, url }] }], state waiting, running, passed, failed or skipped`],
   ['check-log <url>', `the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }; of one over 20,000 characters, its end, after a line that says how much was left out and the command that prints the whole log; none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text> [--attach <file>]...', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended. --attach as for a new comment`],
-  ['comment <number> --body <text> [--reply-to <comment>] [--attach <file>]...', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's. --attach, once per picture (png, jpg, gif, webp or svg, 10 MB at most), puts <file> in the comment: where <text> shows it as ![alt](<file>), by the same path or by its file name alone, else at the end, its alt text what follows a # (\`./shot.png#The new menu\`); GitHub keeps the picture, and takes one only from an account that can write to the repository. When one cannot be sent, or <text> shows one that is neither attached nor a web address, nothing is posted`],
-  ['header', `the header \`comment\` and \`open\` put on the first line of what they post, for what an agent posts any other way, such as an issue: { header }, the coding agent's logo, the model and the effort, and a link to the run's session on the dashboard. Asks GitHub nothing`],
-  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except where a ruleset forbids the account to merge into that branch, and, in an agent's run, where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused, with the ruleset or the issues). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not: the branch must then be on that fork already. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and the branch pushed first, so a request is never opened or left conflicting with it, nor from a branch origin lacks; elsewhere, or with such a --fork, the branch must be on the remote already; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
-  ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address where the checkout is a session's own (its checkout of the project, or a clone in its session's folder); any other clone's push address is left as it is, and pushTo is the address to push to, then open with --fork; with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
-  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused where --merge is`],
-  ['may-merge [--user <login>] [--base <branch>]', `whether the account <login> (default: the account runs use) may merge into <branch> (default: the project's default branch): { repo, write, merge, ruleset? }. It takes write access on GitHub (write), and no ruleset that forbids the account to update the branch: ruleset is the one that does, { name, branch, url }`],
+  ['comment <number> --body <text> [--reply-to <comment>] [--attach <file>]...', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's session record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then a link to the session on the dashboard when the session is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's. --attach, once per picture (png, jpg, gif, webp or svg, 10 MB at most), puts <file> in the comment: where <text> shows it as ![alt](<file>), by the same path or by its file name alone, else at the end, its alt text what follows a # (\`./shot.png#The new menu\`); GitHub keeps the picture, and takes one only from an account that can write to the repository. When one cannot be sent, or <text> shows one that is neither attached nor a web address, nothing is posted`],
+  ['header', `the header \`comment\` and \`open\` put on the first line of what they post, for what an agent posts any other way, such as an issue: { header }, the coding agent's logo, the model and the effort, and a link to the session on the dashboard. Asks GitHub nothing`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the session, a link to that session on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except where a ruleset forbids the account to merge into that branch, and, in an agent's session, where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused, with the ruleset or the issues). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the copy's push address does not: the branch must then be on that fork already. In an agent's session, the request it opens is noted beside the session's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own copy, clean, the latest of the branch it goes into is merged in and the branch pushed first, so a request is never opened or left conflicting with it, nor from a branch origin lacks; elsewhere, or with such a --fork, the branch must be on the remote already; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
+  ['fork', `where this copy pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this copy's push address where the copy is a session's own (its copy of the project, or a clone in its session's folder); any other clone's push address is left as it is, and pushTo is the address to push to, then open with --fork; with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
+  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account sessions use): a draft is marked ready, then the merge is armed as --merge arms it, refused where --merge is`],
+  ['may-merge [--user <login>] [--base <branch>]', `whether the account <login> (default: the account sessions use) may merge into <branch> (default: the project's default branch): { repo, write, merge, ruleset? }. It takes write access on GitHub (write), and no ruleset that forbids the account to update the branch: ruleset is the one that does, { name, branch, url }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, telling the plugins it merged as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
   ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes: { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
   ['home', `the project's page on GitHub, from its origin remote`],
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
-  ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
+  ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account sessions use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
   ['people <email>...', `the GitHub accounts behind the project's commit emails: [{ email, login, avatar }], one per email a commit of the repository's is signed with by an account, or that is GitHub's own address for one (at most 20 asked at once); any other email is left out`],
-  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
-  ['login', 'add an account to OpenAgent, logged in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
+  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its sessions use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, forSessions, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
+  ['login', 'add an account to OpenAgent, signed in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
   ['stop-login', `give up the login under way: its gh stops waiting, nothing of it is kept. The account is OpenAgent's own: the person's gh, git and keychain stay as they are`],
   ['install', `put gh on this computer with no admin: Homebrew where it is, else GitHub's build into ~/.local/bin; answers once it started, and accounts says installing until it ended, then installFailed if it did`],
-  ['env [--user <login>]', 'the environment a run gets to work as <login> (default: the account runs use): { env }, its gh folder, its token for gh and for git, its name on commits; refused (no-account) when OpenAgent has no account'],
-  ['git-config [--user <login>]', `the git settings that make git push and fetch as <login> (default: the account runs use), asking gh for its login when git needs it: { login, host, config: [[key, value]] }; no secret in them, so they may be kept in a repository's own config`],
+  ['env [--user <login>]', 'the environment a session gets to work as <login> (default: the account sessions use): { env }, its gh folder, its token for gh and for git, its name on commits; refused (no-account) when OpenAgent has no account'],
+  ['git-config [--user <login>]', `the git settings that make git push and fetch as <login> (default: the account sessions use), asking gh for its login when git needs it: { login, host, config: [[key, value]] }; no secret in them, so they may be kept in a repository's own config`],
   ['forget <login>', 'OpenAgent forgets <login>; the token is not ended, and goes on working wherever else it is'],
   ['create [--check]', 'create a private repository for a project with no origin, named <account>/<folder>, set it as origin and push; --check only says which repository that would be'],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void
@@ -94,7 +94,7 @@ interface Services {
   env: NodeJS.ProcessEnv
   /**
    * What writes the comment or request, where the caller knows it: the session a press of the dashboard's opens a
-   * request for. Else the run record beside the agent's log (`AGENT_DIARY`) says it.
+   * request for. Else the session record beside the agent's log (`AGENT_DIARY`) says it.
    */
   writer?: Writer
   /** Whether Homebrew is here; the default asks. */
@@ -115,7 +115,7 @@ interface Services {
   merged: (args: PullRequestMergedArgs) => Promise<string[]>
 }
 
-/** What a run of the CLI may be given instead of the real services: for tests. */
+/** What a session of the CLI may be given instead of the real services: for tests. */
 export type CliDeps = Partial<Services>
 
 /** The real services: this process's gh, git, environment and network. */
@@ -146,7 +146,7 @@ interface Context extends Services {
 }
 
 /**
- * Whether a person asks, not an agent: outside any agent's run, which its runner hands the log
+ * Whether a person asks, not an agent: outside any agent's session, which its runner hands the log
  * of (`AGENT_DIARY`). An agent's request for an issue opened by someone who cannot write to the
  * project never merges by itself; a person's Merge, on the dashboard, is theirs to press.
  */
@@ -162,34 +162,34 @@ function refusalLine(why: MergeRefusal): string {
   return `it closes an issue opened by someone who cannot write to the project (${each.join(', ')}): a person with write access merges it`
 }
 
-/** What writes on GitHub: its {@link Services.writer}, else the run record beside the agent's log. */
+/** What writes on GitHub: its {@link Services.writer}, else the session record beside the agent's log. */
 async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Promise<Writer | undefined> {
   return writer ?? (await writerOf(env[DIARY_ENV]))
 }
 
 /**
- * The first line of a comment or a pull request: what writes it, and who started the run, a link to the run's page on the
+ * The first line of a comment or a pull request: what writes it, and who started the session, a link to the session's page on the
  * dashboard at the address people reach it at (`dashboardUrl`). A session with no project has its page too:
  * `/session/<id>`. Out of any session, what writes it alone.
  */
 async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string }> {
   const writes = await writing(writer, env)
-  const root = await runsProject(writes, env, cwd, git)
+  const root = await sessionProject(writes, env, cwd, git)
   if (root === undefined) {
-    const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.run)}` : undefined
+    const session = writes?.session !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.session)}` : undefined
     return { line: bylineOf(writes, session !== undefined ? { session } : {}) }
   }
   const project = sessionsPage(await dashboardUrl(env), root)
-  return { line: bylineOf(writes, writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}) }
+  return { line: bylineOf(writes, writes?.session !== undefined ? { session: `${project}/${encodeURIComponent(writes.session)}` } : {}) }
 }
 
 /**
- * The folder of the project the run that writes is in: the one its writer names, else the one
- * whose checkout keeps the agent's log (`AGENT_DIARY`), else the one `cwd` is in. Not `cwd`'s
- * first: a run works in its copies of the repos its project adds beside its own too, and a copy of
+ * The folder of the project the session that writes is in: the one its writer names, else the one
+ * whose copy keeps the agent's log (`AGENT_DIARY`), else the one `cwd` is in. Not `cwd`'s
+ * first: a session works in its copies of the repos its project adds beside its own too, and a copy of
  * `vike-react` in a session of the project `vike` is no project's (#2657). Nothing out of a project.
  */
-async function runsProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<string | undefined> {
+async function sessionProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<string | undefined> {
   if (writes?.project !== undefined) return writes.project
   const diary = env[DIARY_ENV]
   const kept = diary !== undefined ? await projectRoot(dirname(diary), git).catch(() => undefined) : undefined
@@ -200,7 +200,7 @@ async function runsProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, c
 }
 
 /**
- * Whether the run that writes, in no project, is a session with no project: its log kept in its own
+ * Whether the session that writes, in no project, is a session with no project: its log kept in its own
  * folder in the sessions home, or, with no log (a press of the dashboard's), what writes from there.
  */
 async function ofNoProject(env: NodeJS.ProcessEnv, cwd: string): Promise<boolean> {
@@ -209,11 +209,11 @@ async function ofNoProject(env: NodeJS.ProcessEnv, cwd: string): Promise<boolean
 }
 
 /**
- * A request an agent's run opened, noted beside the run's log (`opened.ts`): wherever it opened it
- * from, a clone outside its session too, the request is the run's (#2664). Not a press of the
- * dashboard's (`writer`), which writes the request on the run's record itself, nor a person's.
+ * A request an agent's session opened, noted beside the session's log (`opened.ts`): wherever it opened it
+ * from, a clone outside its session too, the request is the session's (#2664). Not a press of the
+ * dashboard's (`writer`), which writes the request on the session's record itself, nor a person's.
  */
-async function noteOfRun(writer: Writer | undefined, env: NodeJS.ProcessEnv, request: { number: number; url: string }, branch: string): Promise<void> {
+async function noteOfSession(writer: Writer | undefined, env: NodeJS.ProcessEnv, request: { number: number; url: string }, branch: string): Promise<void> {
   const diary = env[DIARY_ENV]
   const note = writer === undefined && diary !== undefined ? openedNoteBeside(diary) : undefined
   if (note !== undefined) await noteOpened(note, request, branch).catch(() => {})
@@ -252,13 +252,13 @@ async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Ser
 
 /**
  * Tell the plugins on in the project of `cwd` that `pullRequest` merged, as `merged` tells them. Whether
- * a run opened it is what the run noted while it works (`opened.ts`), its record saying it only later.
+ * a session opened it is what the session noted while it works (`opened.ts`), its record saying it only later.
  */
 async function tellMerged(cwd: string, pullRequest: MergedPullRequest, { git, merged }: Pick<Services, 'git' | 'merged'>): Promise<string[]> {
   const root = await projectRoot(cwd, git)
   const remote = await repositoryAddress(root, git)
   const project = { id: projectId(root), name: await projectNameOf(root, git), dir: root, ...(remote !== undefined ? { remote } : {}) }
-  return merged({ project, pullRequest, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === pullRequest.url) })
+  return merged({ project, pullRequest, openedBy: async session => (await readOpened(openedNoteIn(copyPath(root, session), session))).some(pr => pr.url === pullRequest.url) })
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which say what it closes. Throws when GitHub cannot say. */
@@ -284,15 +284,15 @@ const LOGO = readFileSync(new URL('../assets/github.svg', import.meta.url), 'utf
 /** One of OpenAgent's own GitHub accounts, as the Accounts page lists it. */
 export interface GithubAccount {
   login: string
-  /** The one OpenAgent's runs use. */
-  runs: boolean
+  /** The one OpenAgent's sessions use. */
+  forSessions: boolean
   /** Whether GitHub still takes its login. */
   ok: boolean
   /** Its token lacks the `workflow` scope (signed in before OpenAgent asked for it): the command that adds it, beside signing in again. */
   addWorkflowScope?: string
   /** Its public picture: an https address. */
   avatar: string
-  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
+  /** On a computer shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
   shared?: boolean
@@ -318,7 +318,7 @@ export interface GithubAccounts {
   installFailed?: string
 }
 
-/** OpenAgent's GitHub accounts, read with gh in `cwd`: each one asked of GitHub, the one runs use, and gh's own state. */
+/** OpenAgent's GitHub accounts, read with gh in `cwd`: each one asked of GitHub, the one sessions use, and gh's own state. */
 export async function readAccounts(cwd: string, deps: CliDeps = {}): Promise<GithubAccounts> {
   return accountsOf({ ...realServices(), ...deps, cwd, stderr: () => {} })
 }
@@ -328,7 +328,7 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
   await settleAdded(root, gh, cwd, undefined, picksPath(env)).catch(() => undefined)
   const state = await ghState(root, cwd, gh)
   const accounts = state.installed ? state.accounts : []
-  const runs = runsAccount(accounts, picksPath(env))
+  const forSessions = sessionsAccount(accounts, picksPath(env))
   const loggingIn = state.installed ? underWay() : undefined
   const install = installing()
   const installWith = state.installed ? undefined : installCommand(await hasBrew())
@@ -344,7 +344,7 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
     // One whose token lacks the workflow scope says how to add it.
     accounts: accounts.map(({ workflow, ...a }) => ({
       ...a,
-      runs: a.login === runs,
+      forSessions: a.login === forSessions,
       avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64`,
       ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
     })),
@@ -441,7 +441,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     })
     const changed = [...title.changed, ...body.changed]
     if (outcome.ok && !outcome.existing && changed.length > 0) stderr(`in a sentence, GitHub would close the issue whatever the sentence says, so "issue" was put before its number in: ${changed.join(', ')}. For the pull request to close an issue, its body needs a line of its own: Closes #<number>`)
-    if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfRun(writer, env, outcome.request, outcome.branch)
+    if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfSession(writer, env, outcome.request, outcome.branch)
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
     // Merged at once, its checks green already: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
     if (outcome.merge?.outcome === 'merged') {
@@ -471,7 +471,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, ...outcome.why }, `pull request ${number} does not merge by itself: ${refusalLine(outcome.why)}`)
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
-    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the plugins close what it closes.
+    // Merged: the project's folder, whose copy this is, comes up to it with the merge, where it can, and the plugins close what it closes.
     const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged: ctx.merged }) : []
     return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closed } : {}) }
   },
@@ -566,9 +566,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
 
   async env(args, { cwd, gh, env }) {
     const { values } = parseCommandArgs(args, { user: { type: 'string' } }, 0)
-    // No account: a run never falls back on the person's own gh.
+    // No account: a session never falls back on the person's own gh.
     const { login, dir } = await accountNamed(values.user, cwd, gh, env)
-    return { ok: true, login, env: runEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env) }
+    return { ok: true, login, env: sessionEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env) }
   },
 
   async repos(args, { cwd, gh, env }) {
@@ -616,7 +616,7 @@ function createRefusalLine(outcome: (CreateOffer | CreateOutcome) & { ok: false 
   switch (outcome.reason) {
     case 'has-remote':
       return 'this project already has an origin remote'
-    case 'not-logged-in':
+    case 'not-signed-in':
       return `GitHub could not be reached as you: ${outcome.detail}`
     case 'create-failed':
       return `the repository could not be created: ${outcome.detail}`

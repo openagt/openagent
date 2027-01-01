@@ -52,12 +52,12 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/automations": "workspace:*",
     "@openagt/command": "workspace:*",
     "@openagt/git": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/ui": "workspace:*"

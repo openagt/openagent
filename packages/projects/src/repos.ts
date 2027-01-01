@@ -203,7 +203,7 @@ export function repoIndex(roots: () => Promise<string[]>, options: { crawl?: (ro
 let thisComputer: RepoIndex | undefined
 
 /**
- * This computer's repos: one list for the daemon, first crawled when a page asks. It looks in the home folder
+ * This computer's repos: one list for OpenAgent, first crawled when a page asks. It looks in the home folder
  * and in the folders the person added (`REPO_FOLDERS`), as `folders` reads them.
  */
 export function thisComputersRepos(folders: () => Promise<string[]>): RepoIndex {

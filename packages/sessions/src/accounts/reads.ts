@@ -14,7 +14,7 @@ export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; com
 /**
  * A list's accounts as `list` says them. The person's own says the computer it is a login on, who
  * it is while it goes by no name they gave it, as `who`, and `signedOut` when the agent has no login
- * of theirs: runs skip it then. Each one signed in says who it is at the agent's service, as
+ * of theirs: sessions skip it then. Each one signed in says who it is at the agent's service, as
  * `signedInAs`, where the agent keeps that. Commands still take its `name`. `picked` is the account
  * the person's Default profile starts on, where they picked one: said, not moved, as a session can
  * be started on none picked.
@@ -45,7 +45,7 @@ export async function listed(logins: AgentLogins, wiring: LoginWiring, picked?: 
   )
 }
 
-/** What `list` answers: each list's accounts by its name, in the order runs try them, and the lists whose agent's program this computer does not have. */
+/** What `list` answers: each list's accounts by its name, in the order sessions try them, and the lists whose agent's program this computer does not have. */
 export interface Listing {
   [list: string]: ListedAccount[] | string[]
   notInstalled: string[]

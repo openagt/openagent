@@ -99,7 +99,7 @@ export const linux: Platform = {
       return 'This is Linux on Windows (WSL), which stops once its last terminal is closed, and the dashboard with it. Run `npx @openagt/dashboard` instead.'
     }
     if (!(await succeeds('systemctl', user(['show-environment'])))) {
-      return 'Starting the dashboard when you log in needs systemd, which is not running for your user. Run `npx @openagt/dashboard` instead.'
+      return 'Starting the dashboard when you sign in needs systemd, which is not running for your user. Run `npx @openagt/dashboard` instead.'
     }
     return undefined
   },

@@ -61,7 +61,7 @@ describe('the installed skills', () => {
     expect(within(rows[1]!).queryByRole('button', { name: 'Update' })).toBeNull()
   })
 
-  test("a row names the projects that have a skill of its name, which their runs get instead; a project's own skills are listed nowhere else, and one that could not be read hides no other's (#2884)", async () => {
+  test("a row names the projects that have a skill of its name, which their sessions get instead; a project's own skills are listed nowhere else, and one that could not be read hides no other's (#2884)", async () => {
     const projects = ['shop', 'blog', 'gone'].map(project)
     render({ projects, installed: [STYLE, NOTES], own: { shop: ['notes', 'human-parsable', 'deploy'], blog: ['notes'] } })
     const rows = within(await screen.findByRole('list', { name: 'Installed skills' })).getAllByRole('listitem')
@@ -230,7 +230,7 @@ describe('installing', () => {
     expect((screen.getByLabelText(/^Address of the skill’s SKILL.md/) as HTMLInputElement).value).toBe('')
   })
 
-  test('pasted, off by default: no run gets it until a project, a profile or a session turns it on', async () => {
+  test('pasted, off by default: no session gets it until a project, a profile or a session turns it on', async () => {
     const call = render({ answers: { installSkill: { ok: true, skill: NOTES } } })
     fireEvent.click(screen.getByRole('radio', { name: 'Paste' }))
     const text = '---\nname: notes\ndescription: Keep notes as you go.\n---\n'

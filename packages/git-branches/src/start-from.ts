@@ -2,7 +2,7 @@ import { defineSetting } from '@openagt/plugins'
 import { isBranchName } from '@openagt/git'
 
 /**
- * Where a project's runs start their own branch, when it is not origin's default branch: the
+ * Where a project's sessions start their own branch, when it is not origin's default branch: the
  * branch the project's folder is on, whatever that is by then, one of origin's branches, by name,
  * or one of the folder's own branches, as committed there (never pushed, perhaps), by name.
  */
@@ -12,9 +12,9 @@ export type StartFrom = { kind: 'local' } | { kind: 'published'; branch: string 
 const START_FROM_LIMIT = 200
 
 /**
- * git-branches': where every next run of a project started on this computer starts from, picked in
+ * git-branches': where every next session of a project started on this computer starts from, picked in
  * the row above the launcher's box, by the project's id; a project with none starts from origin's
- * default branch. A run whose options name a branch to start from (`GitBranchesOptions.base`)
+ * default branch. A session whose options name a branch to start from (`GitBranchesOptions.base`)
  * starts there instead. A pick that is not one reads as none.
  */
 export const START_FROM = defineSetting<Record<string, StartFrom>>({

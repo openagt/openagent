@@ -24,7 +24,7 @@ const callComputer = vi.fn(ANSWERS)
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const host = fakeHost('@openagt/profiles', { callComputer })
 
-/** Another module's line of the gear: whether runs get its plugin, as a tick in its list, and in a few words. */
+/** Another module's line of the gear: whether sessions get its plugin, as a tick in its list, and in a few words. */
 function LogsControl({ options, onChange, say }: UiComposerControlProps) {
   const without = options.plugins?.without ?? []
   const off = without.includes('logs')
@@ -37,7 +37,7 @@ function LogsControl({ options, onChange, say }: UiComposerControlProps) {
     </SetupLine>
   )
 }
-/** One more module's line: the account runs work as, one press; Default's said where the profile picks none. */
+/** One more module's line: the account sessions work as, one press; Default's said where the profile picks none. */
 function AccountControl({ options, defaults, onChange, busy }: UiComposerControlProps) {
   const under = defaults?.github?.account
   return (
@@ -47,7 +47,7 @@ function AccountControl({ options, defaults, onChange, busy }: UiComposerControl
   )
 }
 const CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'logs', at: 'setup', View: LogsControl, package: '@acme/logs', module: 'logs', projects: ['p1'] }
-/** How far a run's work may go, as another module offers it: "When it finishes". */
+/** How far a session's work may go, as another module offers it: "When it finishes". */
 const level = (id: string, label: string) => ({ place: 'composer.auto' as const, id, label, package: '@acme/git', projects: ['p1'] })
 const MODULES = mountedOf({
   views: { 'composer.control': [CONTROL, { ...CONTROL, id: 'accounts', View: AccountControl, package: '@acme/accounts', module: 'accounts' }] },

@@ -54,7 +54,7 @@ test('the person\'s own login takes a name, but is never removed: the agent has 
   assert.deepEqual(readAccounts(path).map(a => a.name), ['Rom'])
 }))
 
-test('a run takes the first account not at a limit, or the one it was told to when that one is free; a limit that says no time keeps the account out five hours', withFile(path => {
+test('a session takes the first account not at a limit, or the one it was told to when that one is free; a limit that says no time keeps the account out five hours', withFile(path => {
   addAccount('Dani', 'sk-ant-oat01-dani', path)
   let accounts = readAccounts(path)
   assert.equal(pickAccount(accounts, NOW)?.name, OWN_NAME)
@@ -72,7 +72,7 @@ test('a run takes the first account not at a limit, or the one it was told to wh
   assert.equal(freesIn(NOW + 20 * 24 * HOUR, NOW), '20 days')
 }))
 
-test('runs take the account that resets first, by its week, or its month where its plan has no week, never its 5 hours; one with no reset to come known after them, a free plan after every paid one (#3418)', withFile(path => {
+test('sessions take the account that resets first, by its week, or its month where its plan has no week, never its 5 hours; one with no reset to come known after them, a free plan after every paid one (#3418)', withFile(path => {
   for (const name of ['Dani', 'Suleiman', 'Free', 'Month']) addAccount(name, name, path)
   const order = (now = NOW) => accountsFor(readAccounts(path), undefined, now).map(a => a.name)
   assert.deepEqual(order(), [OWN_NAME, 'Dani', 'Suleiman', 'Free', 'Month'], 'nothing said yet: as they were added')
@@ -121,7 +121,7 @@ test('whether an account is added is asked of the list\'s own file: the person\'
 test('a rotation reads the list of the environment it is asked in, or the file it was given, and takes the one it was told to first', () => {
   const dir = mkdtempSync(join(tmpdir(), 'accounts-first-'))
   try {
-    // The person's own login is there, as its agent reads the environment: without one, a run takes the added accounts.
+    // The person's own login is there, as its agent reads the environment: without one, a session takes the added accounts.
     const env = { XDG_CONFIG_HOME: dir, OWN: 'own' }
     const claude = testLogins('claude', { ownLoginThere: given => given['OWN'] !== undefined })
     const codex = testLogins('codex', { ownLoginThere: given => given['OWN'] !== undefined })

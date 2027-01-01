@@ -1,7 +1,7 @@
 // What a message goes with, as the dashboard carries it: one list of the names its images and its
 // files were kept under, in the order they went into the box. The two read apart by their names:
 // an image's is its hash and its kind (`<sha256>.png`), a file's its hash and its
-// own name (`<sha256>/report.pdf`). A message, a Start and a run's log name the
+// own name (`<sha256>/report.pdf`). A message, a Start and a session's log name the
 // two apart (`images`, `files`): split there, and joined again as they are read.
 
 /** Whether the kept name `name` is a file's, not an image's. */
@@ -21,7 +21,7 @@ export function splitAttachments(names: readonly string[]): { images?: string[];
   return { ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) }
 }
 
-/** The attachments of what names its images and files apart (a run's event, a Start): none when it names neither. */
+/** The attachments of what names its images and files apart (a session's event, a Start): none when it names neither. */
 export function attachmentsOf(of: { images?: readonly string[] | undefined; files?: readonly string[] | undefined }): string[] | undefined {
   const names = [...(of.images ?? []), ...(of.files ?? [])]
   return names.length > 0 ? names : undefined

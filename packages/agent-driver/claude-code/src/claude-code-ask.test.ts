@@ -59,14 +59,14 @@ test('the agent’s AskUserQuestion is the turn’s question: the call is no ste
   const events = asked.flatMap(line => parser.push(line))
   // What the agent said before it asked is its message; the call and what came back are not steps.
   assert.deepEqual(
-    events.filter(e => e.type !== 'session' && e.type !== 'tokens'),
+    events.filter(e => e.type !== 'coding-agent-session' && e.type !== 'tokens'),
     [{ type: 'text', text: 'One thing first.' }],
   )
   // Asked over stdin, the CLI is told to stop the turn, as Esc stops it; then, the turn over, stdin closes.
   assert.deepEqual(io.lines, [{ type: 'control_request', request_id: 'stop-req-1', request: { subtype: 'interrupt' } }])
   assert.equal(io.ended, true)
   assert.equal(parser.answered, true)
-  assert.deepEqual(parser.result(), { text: 'One thing first.', sessionId: 's1', usage: { costUsd: 0.01, costSoFar: true, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
+  assert.deepEqual(parser.result(), { text: 'One thing first.', codingAgentSessionId: 's1', usage: { costUsd: 0.01, costSoFar: true, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
 })
 
 test('any other tool the CLI asks about is refused, as `claude -p` refuses what nobody can approve', () => {
@@ -155,7 +155,7 @@ test('a turn stopped on the agent’s question is over, not failed, though the C
   assert.equal(turn.text, 'One thing first.')
   assert.deepEqual(events.filter(e => e.type === 'question'), [{ type: 'question', question }])
   assert.ok(!events.some(e => e.type === 'error'))
-  // Asked over stdin, so the agent has its own question tool; plan mode, which no run has, stays out, and so does waking up later, once its process ended.
+  // Asked over stdin, so the agent has its own question tool; plan mode, which no session has, stays out, and so does waking up later, once its process ended.
   const given = args[0]!
   assert.deepEqual(given.slice(given.indexOf('--permission-prompt-tool'), given.indexOf('--permission-prompt-tool') + 2), ['--permission-prompt-tool', 'stdio'])
   assert.deepEqual(given.slice(given.indexOf('--disallowedTools'), given.indexOf('--disallowedTools') + 5), ['--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate'])

@@ -23,7 +23,7 @@ import {
   Waiting,
 } from '@openagt/ui/module'
 import type { UiPaneProps } from '@openagt/sessions/parts'
-import type { AgentTree } from '../src/tree.js'
+import type { SessionTree } from '../src/tree.js'
 import { projectKey, treeKey } from './keys.js'
 import { readCopies, readProject, readTree } from './reads.js'
 import { FileTree } from './FileTree.js'
@@ -36,19 +36,19 @@ import { closeFile, openFile, setFilesSetting, showFile, useFilesSettings, useOp
 // "Filter files…", and a ⋮ menu of the pane's settings. A pane too narrow for both hides the tree:
 // its button then shows the tree in the file's place, until a file is opened from it.
 //
-// The tree is the project's own files (the `project` read) on its page, and a run's (the `tree`
-// read) on the run's page: its checkout, then its branch, then its merge commit, so a finished run
-// keeps showing its files; a run that changed nothing shows the project's files, and a run whose
-// files none of those still holds says so in one line. No file is marked changed: what a run
-// changed is another pane's to list. It is a viewer, not an editor. A run's scratch folder, the
+// The tree is the project's own files (the `project` read) on its page, and a session's (the `tree`
+// read) on the session's page: its copy, then its branch, then its merge commit, so a finished session
+// keeps showing its files; a session that changed nothing shows the project's files, and a session whose
+// files none of those still holds says so in one line. No file is marked changed: what a session
+// changed is another pane's to list. It is a viewer, not an editor. A session's scratch folder, the
 // `TMPDIR` its commands had, is a folder of its own under the repos', Scratch, with the disk it
 // takes, while it holds any file.
 
 const EMPTY_FILES: string[] = []
 
-/** Where a run's tree was read from, in the words the caption says it. */
-function sourceCaption(tree: AgentTree): string | undefined {
-  if (tree.source === 'checkout') return 'From the session’s folder'
+/** Where a session's tree was read from, in the words the caption says it. */
+function sourceCaption(tree: SessionTree): string | undefined {
+  if (tree.source === 'copy') return 'From the session’s folder'
   if (tree.source === 'branch') return `From branch ${tree.branch}`
   if (tree.source === 'merge') return `From the merge of #${tree.number}`
   if (tree.source === 'landed') return 'From the session’s last commit'
@@ -64,7 +64,7 @@ let showTaken = 0
 
 /**
  * The file of the tree a path names: the path itself, or the longest file it ends with, for a
- * path whole on the computer the run is on ("/home/user/test-project/index.html").
+ * path whole on the computer the session is on ("/home/user/test-project/index.html").
  */
 export function fileAt(files: readonly string[], path: string): string | undefined {
   const asked = path.replace(/^\.\//, '')
@@ -75,8 +75,8 @@ export function fileAt(files: readonly string[], path: string): string | undefin
 }
 
 /** The tree's file of the scratch folder `name` a whole path names, `…/<session>/tmp/<file>`; none for a path elsewhere. */
-export function scratchFileAt(name: string, files: readonly string[], agentId: string, path: string): string | undefined {
-  const marker = `/${agentId}/${SCRATCH_REPO}/`
+export function scratchFileAt(name: string, files: readonly string[], sessionId: string, path: string): string | undefined {
+  const marker = `/${sessionId}/${SCRATCH_REPO}/`
   const at = path.lastIndexOf(marker)
   if (at < 0) return undefined
   const file = `${name}/${path.slice(at + marker.length)}`
@@ -188,14 +188,14 @@ function FilesHeader({ page, tabs, active, tree, onOpen, onSearch, onShowTree }:
 /** Narrower than this, the pane has room for the tree or the file, not both. */
 const NARROW = 520
 
-/** What the server says of the run's copies: their files, the project's own folder's name, and the run's scratch folder while it holds a file. */
+/** What the server says of the session's copies: their files, the project's own folder's name, and the session's scratch folder while it holds a file. */
 interface CopiesRead {
   project: string
   copies: { name: string; files: string[] }[]
   scratch?: { files: string[]; bytes?: number }
 }
 
-/** The name the server reads a run's scratch folder by, as it reads a copy by its name: no copy has it. */
+/** The name the server reads a session's scratch folder by, as it reads a copy by its name: no copy has it. */
 const SCRATCH_REPO = 'tmp'
 
 /** The scratch folder's name in the tree. */
@@ -203,7 +203,7 @@ const SCRATCH = 'Scratch'
 
 /**
  * The repos of a tree with a folder per repo: the project's folder's name, the copies, and the
- * scratch folder by the name the tree gives it; none for a run with neither a copy nor a scratch file.
+ * scratch folder by the name the tree gives it; none for a session with neither a copy nor a scratch file.
  */
 type Repos = { project: string; copies: CopiesRead['copies']; scratch?: { name: string; files: string[]; bytes?: number } }
 
@@ -227,9 +227,9 @@ export function whereIs(repos: Repos, path: string): { repo?: string; path: stri
   return repos.copies.some(copy => copy.name === top) ? { repo: top, path: rest } : { path }
 }
 
-export function FilesPane({ projectId, agentId, activity, show, context, copiesOnly }: UiPaneProps) {
+export function FilesPane({ projectId, sessionId, activity, show, context, copiesOnly }: UiPaneProps) {
   const host = useModuleHost()
-  const page = `${projectId}/${agentId ?? ''}`
+  const page = `${projectId}/${sessionId ?? ''}`
   const { tabs, active, source } = useOpenFiles(page)
   const settings = useFilesSettings()
   const [body, setBody] = useState<HTMLElement | null>(null)
@@ -252,22 +252,22 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     if (search > 0) filter.current?.focus()
   }, [search])
 
-  // The project's files (#492), polled so they track edits; with a run selected, the run's own
+  // The project's files (#492), polled so they track edits; with a session selected, the session's own
   // tree instead (#815), polled so they track an agent editing.
-  const { value: projectFiles, state: projectState } = usePolled<string[]>(agentId ? null : () => readProject(host, projectId), EMPTY_FILES, 8_000, [projectId, agentId], { remember: projectKey(projectId) })
-  const { value: answer, state: treeState, reload: reloadTree } = usePolled<AgentTree | null>(
-    agentId && !copiesOnly ? () => readTree(host, projectId, agentId) : null,
+  const { value: projectFiles, state: projectState } = usePolled<string[]>(sessionId ? null : () => readProject(host, projectId), EMPTY_FILES, 8_000, [projectId, sessionId], { remember: projectKey(projectId) })
+  const { value: answer, state: treeState, reload: reloadTree } = usePolled<SessionTree | null>(
+    sessionId && !copiesOnly ? () => readTree(host, projectId, sessionId) : null,
     null,
     8_000,
-    [projectId, agentId],
-    agentId ? { remember: treeKey(projectId, agentId) } : undefined,
+    [projectId, sessionId],
+    sessionId ? { remember: treeKey(projectId, sessionId) } : undefined,
   )
-  // A run whose files move (its checkout reclaimed as it ends, its branch not read yet) answers
+  // A session whose files move (its copy reclaimed as it ends, its branch not read yet) answers
   // pending for a moment: the tree it last showed stays until the new place answers, never a blank.
-  const lastTree = useRef<{ agentId: string; tree: AgentTree } | null>(null)
-  if (agentId && answer && 'files' in answer) lastTree.current = { agentId, tree: answer }
+  const lastTree = useRef<{ sessionId: string; tree: SessionTree } | null>(null)
+  if (sessionId && answer && 'files' in answer) lastTree.current = { sessionId, tree: answer }
   const last = lastTree.current
-  const runTree = answer?.source === 'pending' && last !== null && last.agentId === agentId ? last.tree : answer
+  const sessionTree = answer?.source === 'pending' && last !== null && last.sessionId === sessionId ? last.tree : answer
   // The agent did something: its files may have changed, so they are read again now rather than on
   // the next poll. A burst of events is one read, a moment after the last.
   useEffect(() => {
@@ -275,17 +275,17 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     const timer = setTimeout(reloadTree, 300)
     return () => clearTimeout(timer)
   }, [activity, reloadTree])
-  // A run still starting has its checkout within seconds: asked again sooner than the poll.
+  // A session still starting has its copy within seconds: asked again sooner than the poll.
   const pending = answer?.source === 'pending' || answer?.source === 'starting'
   useEffect(() => {
     if (!pending) return
     const timer = setInterval(reloadTree, 2_000)
     return () => clearInterval(timer)
   }, [pending, reloadTree])
-  const own = agentId ? (runTree && 'files' in runTree ? runTree.files : EMPTY_FILES) : projectFiles
-  // The run's copies of other repositories: with any, the tree has a folder per repo, the project's
+  const own = sessionId ? (sessionTree && 'files' in sessionTree ? sessionTree.files : EMPTY_FILES) : projectFiles
+  // The session's copies of other repositories: with any, the tree has a folder per repo, the project's
   // first, named as its folder is, then the copies by name, as Claude Code's tree has a top folder per repo.
-  const { value: copiesRead } = usePolled<CopiesRead | null>(agentId ? () => readCopies(host, projectId, agentId) : null, null, 15_000, [projectId, agentId], agentId ? { remember: `files:copies:${projectId}:${agentId}` } : undefined)
+  const { value: copiesRead } = usePolled<CopiesRead | null>(sessionId ? () => readCopies(host, projectId, sessionId) : null, null, 15_000, [projectId, sessionId], sessionId ? { remember: `files:copies:${projectId}:${sessionId}` } : undefined)
   const repos = useMemo(() => reposOf(copiesRead, copiesOnly === true), [copiesRead, copiesOnly])
   // A session with no project has its copies' folders alone. The scratch folder is under them.
   const files = useMemo(
@@ -305,12 +305,12 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     [repos, context],
   )
   // A file asked for from the chat, by the path its agent named it by: whole, on whichever computer
-  // the run is on, so it is found in the tree by its end. Opened as a click in the tree opens one,
+  // the session is on, so it is found in the tree by its end. Opened as a click in the tree opens one,
   // once the tree has it; each ask once. A file of the scratch folder is named by its path in the
   // session's folder, `…/<session>/tmp/shot.png`, and is the tree's `Scratch/shot.png`.
   useEffect(() => {
     if (show === undefined || show.at <= showTaken || files.length === 0) return
-    const path = fileAt(files, show.path) ?? (agentId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, agentId, show.path) : undefined)
+    const path = fileAt(files, show.path) ?? (sessionId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, sessionId, show.path) : undefined)
     // Not in the tree: it may be older than the file, one the agent just made. The ask waits for the next read of it.
     if (path === undefined) return
     showTaken = show.at
@@ -348,11 +348,11 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     if (copiesRead === null) return waiting
     if (files.length === 0) return line('This session has no repo.')
   }
-  if (agentId && !copiesOnly && (treeState === 'unknown' || runTree?.source === 'pending')) return waiting
-  // No checkout, no branch and no merge commit on this machine: say so rather than show the
-  // project's own files, which reads as "these are the run's".
-  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
-  if (!agentId && projectState === 'unknown') return waiting
+  if (sessionId && !copiesOnly && (treeState === 'unknown' || sessionTree?.source === 'pending')) return waiting
+  // No copy, no branch and no merge commit on this computer: say so rather than show the
+  // project's own files, which reads as "these are the session's".
+  if (sessionId && !copiesOnly && sessionTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
+  if (!sessionId && projectState === 'unknown') return waiting
   if (files.length === 0) return line('No files here.')
 
   return (
@@ -366,11 +366,11 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
               files={files}
               first={repos?.project}
               last={repos?.scratch && { name: repos.scratch.name, note: repos.scratch.bytes !== undefined ? formatBytes(repos.scratch.bytes) : undefined, title: 'The session’s temporary files (its TMPDIR)' }}
-              caption={runTree ? sourceCaption(runTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
+              caption={sessionTree ? sourceCaption(sessionTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
           </div>
         )}
         {narrow && tree ? null : active !== undefined ? (
-          <FileView key={active} page={page} projectId={projectId} agentId={agentId} path={active} {...(repos ? { at: whereIs(repos, active) } : {})} wrap={settings.wrap} source={source?.has(active) ?? false} files={files} onOpen={open} />
+          <FileView key={active} page={page} projectId={projectId} sessionId={sessionId} path={active} {...(repos ? { at: whereIs(repos, active) } : {})} wrap={settings.wrap} source={source?.has(active) ?? false} files={files} onOpen={open} />
         ) : (
           <NoFileOpen />
         )}

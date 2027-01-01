@@ -109,7 +109,7 @@ test('JsonlTailer reads a character whole when a read ends in the middle of it',
   }
 })
 
-test('JsonlTailer resets when the log is truncated by a fresh run', async () => {
+test('JsonlTailer resets when the log is truncated by a fresh session', async () => {
   const dir = await tmpWorkspace()
   const path = join(dir, 'log.jsonl')
   try {
@@ -157,7 +157,7 @@ test('followFile survives a pull that rejects, and keeps pulling (#996)', async 
     { pollMs: 20 },
   )
   try {
-    // Waited for, not slept through: on a loaded machine five polls can take longer than any
+    // Waited for, not slept through: on a loaded computer five polls can take longer than any
     // fixed pause, and the test then failed with the code right.
     const deadline = Date.now() + 5_000
     while (calls <= 4 && Date.now() < deadline) await sleep(10)

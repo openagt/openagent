@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { switchedAccountPrompt, switchedNotice } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { limitSwitches } from './limit-switches.js'
 
 const said = "You've hit your weekly limit · resets Dec 6, 4pm (Europe/Budapest)"
 
 /** What a turn its account's limit stopped writes, as the vike session's did, up to the switch's notice. */
-function hitLimit(): RunEvent[] {
+function hitLimit(): SessionEvent[] {
   return [
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'git fetch' } },
     { kind: 'driver', event: { type: 'rate-limit', limit: { status: 'rejected', window: 'seven_day', resetsAt: 1796569200000 } } },
@@ -17,8 +17,8 @@ function hitLimit(): RunEvent[] {
 }
 
 describe('a usage limit OpenAgent went on from on another account', () => {
-  test('is one line on the prompt it went on with; the quota reading, the message, the error and the notice are no rows', () => {
-    const events = [...hitLimit(), { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } } satisfies RunEvent]
+  test('is one line on the prompt it went on with; the usage reading, the message, the error and the notice are no rows', () => {
+    const events = [...hitLimit(), { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } } satisfies SessionEvent]
     const { hidden, words } = limitSwitches(events)
     expect(hidden).toEqual(new Set(events.slice(1, 5)))
     expect(words.get(events[5]!)).toEqual({ said: "Dani's Claude account hit its weekly limit. The session continued on Dani_4's." })
@@ -27,7 +27,7 @@ describe('a usage limit OpenAgent went on from on another account', () => {
 
   test('an account Claude refused is said so: its message and error are no rows', () => {
     const refusal = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due"
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'text', text: refusal } },
       { kind: 'driver', event: { type: 'error', message: refusal } },
       { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Dani_4', to: 'Dani', agent: 'Claude', freesIn: '5 h', refused: true }) } },
@@ -46,7 +46,7 @@ describe('a usage limit OpenAgent went on from on another account', () => {
   })
 
   test('the agent\'s work before the limit and an earlier error stay', () => {
-    const earlier: RunEvent = { kind: 'driver', event: { type: 'error', message: 'the tool crashed' } }
+    const earlier: SessionEvent = { kind: 'driver', event: { type: 'error', message: 'the tool crashed' } }
     const events = [earlier, ...hitLimit()]
     const { hidden } = limitSwitches(events)
     expect(hidden.has(earlier)).toBe(false)
@@ -59,7 +59,7 @@ describe('a usage limit OpenAgent went on from on another account', () => {
   })
 
   test('a switch whose window was not said says the limit alone', () => {
-    const notice: RunEvent = { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Rom', to: 'Dani', agent: 'Codex' }) } }
+    const notice: SessionEvent = { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Rom', to: 'Dani', agent: 'Codex' }) } }
     expect(limitSwitches([notice]).words.get(notice)?.said).toBe("Rom's Codex account hit its limit. The session continued on Dani's.")
   })
 })

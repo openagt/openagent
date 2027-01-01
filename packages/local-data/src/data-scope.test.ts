@@ -9,7 +9,7 @@ import { dataScopeAt } from './data-scope.js'
 import { sessionsHome } from './sessions-home.js'
 import { projectScope, SESSIONS } from './store.js'
 
-test("a folder's data is its project's: the clone's own from any of its worktrees, by its repository's address once it has one; outside a repository, the folder's own", async () => {
+test("a folder's data is its project's: the clone's own from any of its copies, by its repository's address once it has one; outside a repository, the folder's own", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'data-scope-')))
   try {
     const repo = join(base, 'shop')

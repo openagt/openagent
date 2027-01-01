@@ -19,7 +19,7 @@ import { Slot } from './ui/slot.js'
 // project is switched once for every project, and for the sessions with no project (Rom's ask,
 // 11-28); a project can differ, in its own Plugins tab, and says so there, with the press that has
 // it follow again. One kept per person or per computer has the one switch. A plugin that is off
-// gives nothing: no page, no data, no skill and no step of a run. Every plugin starts off but the
+// gives nothing: no page, no data, no skill and no step of a session. Every plugin starts off but the
 // ones the distribution starts on.
 
 /** Read again this often while the page is open: another device may switch one. */

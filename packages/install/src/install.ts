@@ -36,7 +36,7 @@ function taken(port: number): Promise<boolean> {
 }
 
 /**
- * Whether `port` is free within `ms`: a dashboard told to stop closes its runs' views first, for
+ * Whether `port` is free within `ms`: a dashboard told to stop closes its sessions' views first, for
  * up to ten seconds, and holds its port until it has.
  */
 export async function freed(port: number, ms: number): Promise<boolean> {
@@ -117,7 +117,7 @@ function openInBrowser(command: string, url: string): void {
   spawn(command, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
 }
 
-/** The install's step as the administrator: the `openagent` command put in place, and what an earlier install set up for `openagent.build`, where it is `old`, taken off. */
+/** The install's step as the administrator: the `openagent` command put in place, and what an earlier install set up for `openagent.build`, where it is `old`, removed. */
 export function adminInstall(launcher: Launcher, forwarding: OldForwarding, old: boolean): AdminStep {
   return {
     says: `Your administrator password is needed to add the \`openagent\` command to /usr/local/bin${old ? `, and to remove what an earlier install set up for ${OLD_NAME}` : ''}.`,
@@ -125,7 +125,7 @@ export function adminInstall(launcher: Launcher, forwarding: OldForwarding, old:
   }
 }
 
-/** The uninstall's step as the administrator: the `openagent` command taken off, and what an earlier install set up for `openagent.build`, where it is `old`. */
+/** The uninstall's step as the administrator: the `openagent` command removed, and what an earlier install set up for `openagent.build`, where it is `old`. */
 export function adminUninstall(forwarding: OldForwarding, old: boolean): AdminStep {
   return {
     says: `Your administrator password is needed to remove the \`openagent\` command${old ? ` and what an earlier install set up for ${OLD_NAME}` : ''}.`,
@@ -136,7 +136,7 @@ export function adminUninstall(forwarding: OldForwarding, old: boolean): AdminSt
 /**
  * `npx @openagt/install`: the dashboard starts at login, at {@link LOCAL_ADDRESS}. Asks for the
  * person's password as the administrator, to put the `openagent` command on the PATH. Run again,
- * it does the same, and takes off what an earlier install set up for `openagent.build`.
+ * it does the same, and removes what an earlier install set up for `openagent.build`.
  */
 export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const platform = PLATFORMS[process.platform]
@@ -180,7 +180,7 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
     }
     const version = await versionOf(dashboard)
     io.out(`◆ OpenAgent${version ? ` v${version}` : ''} is installed: ${LOCAL_ADDRESS}`)
-    io.out(`  It starts when you log in. \`openagent\` opens it, and \`openagent --uninstall\` uninstalls it.`)
+    io.out(`  It starts when you sign in. \`openagent\` opens it, and \`openagent --uninstall\` uninstalls it.`)
     openInBrowser(platform.openCommand, LOCAL_ADDRESS)
     return 0
   } catch (err) {
@@ -191,8 +191,8 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
 }
 
 /**
- * `openagent --uninstall`: everything {@link install} put on this computer, taken off. Each part
- * is taken off even when another fails, but for OpenAgent's folders: while the administrator's
+ * `openagent --uninstall`: everything {@link install} put on this computer, removed. Each part
+ * is removed even when another fails, but for OpenAgent's folders: while the administrator's
  * step is not done, they stay, the dashboard the `openagent` command runs among them.
  */
 export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {

@@ -9,25 +9,25 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
 import { githubModule } from './module.js'
-import { pushToFork, readRequest, workAsAccount, type GithubRunDeps, type PushesFrom, type RequestsOf, type WorkingAs, type WorksAs } from './in-run.js'
+import { pushToFork, readRequest, workAsAccount, type GithubSessionDeps, type PushesFrom, type RequestsOf, type WorkingAs, type WorksAs } from './session-steps.js'
 
-// GitHub's part of a run (`in-run.ts`): the account it works as, and the pull request its branch has, read
+// GitHub's part of a session (`session-steps.ts`): the account it works as, and the pull request its branch has, read
 // back; and github as a module.
 
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 const PR_12: PullRequest = { number: 12, url: 'https://github.com/me/shop/pull/12' }
 const PR_13: PullRequest = { number: 13, url: 'https://github.com/me/shop/pull/13' }
 
-/** When a run's agent started. */
+/** When a session's agent started. */
 const STARTED = '2026-11-27T10:00:00.000Z'
 
-/** A run's github facts once its request was read back, whatever `now` says its branch has, from the ones it had; `null` for a run with no project. */
-function after(run: Pick<RequestsOf, 'work' | 'known'>, now: () => PullRequest | undefined, project: ProjectRef | null = SHOP, asked: string[] = []): Promise<GitHostFacts | undefined> {
-  return readRequest({ id: 'run-1', ...(project ? { project } : {}), ...run }, undefined, { requestOfBranch: async (dir, branch) => (asked.push(`${dir} ${branch}`), now()) })
+/** A session's github facts once its request was read back, whatever `now` says its branch has, from the ones it had; `null` for a session with no project. */
+function after(session: Pick<RequestsOf, 'work' | 'known'>, now: () => PullRequest | undefined, project: ProjectRef | null = SHOP, asked: string[] = []): Promise<GitHostFacts | undefined> {
+  return readRequest({ id: 'session-1', ...(project ? { project } : {}), ...session }, undefined, { requestOfBranch: async (dir, branch) => (asked.push(`${dir} ${branch}`), now()) })
 }
 
-test("a run in a project on GitHub gets the module's skill, with its command, and so does a session with no project, which works on GitHub in its copies; a project elsewhere does not", async () => {
-  const skills = githubModule({ onGithub: async dir => dir === SHOP.dir }).skills.runSkills!
+test("a session in a project on GitHub gets the module's skill, with its command, and so does a session with no project, which works on GitHub in its copies; a project elsewhere does not", async () => {
+  const skills = githubModule({ onGithub: async dir => dir === SHOP.dir }).skills.sessionSkills!
   const [skill, ...more] = await skills({ project: SHOP })
   assert.deepEqual([skill?.name, skill?.command, more], ['github', 'github', []])
   assert.match(String(skill?.dir), /\/github\/$/, "the package's own folder, its SKILL.md in it")
@@ -49,29 +49,29 @@ test("its skill says an agent updates its own pull request's title and body itse
   assert.match(skill, /its first line, which `github open` wrote, and its `Closes` lines kept\. Only comments must go through `github comment`\./)
 })
 
-/** Work as a run's account, with the repositories that are on GitHub and the accounts OpenAgent has; what it was asked goes in `asked`. */
-function accountOf(onGithub: string[], accounts: Record<string, string>, runs: string | undefined, asked: string[] = []) {
-  const deps: GithubRunDeps = {
+/** Work as a session's account, with the repositories that are on GitHub and the accounts OpenAgent has; what it was asked goes in `asked`. */
+function accountOf(onGithub: string[], accounts: Record<string, string>, forSessions: string | undefined, asked: string[] = []) {
+  const deps: GithubSessionDeps = {
     onGithub: async dir => onGithub.includes(dir),
     workAs: async (dir, user, commitsIn) => {
-      asked.push(`${dir} ${user ?? '(the account runs use)'}, commits in ${commitsIn.project !== undefined ? commitsIn.project : `session ${commitsIn.session}`}`)
-      const login = user ?? runs
+      asked.push(`${dir} ${user ?? '(the account sessions use)'}, commits in ${commitsIn.project !== undefined ? commitsIn.project : `session ${commitsIn.session}`}`)
+      const login = user ?? forSessions
       if (login === undefined || accounts[login] === undefined) throw new Error(`OpenAgent has no GitHub account${user !== undefined ? ` ${user}` : ''}`)
       return { login, env: { GH_TOKEN: accounts[login] } }
     },
   }
-  return (run: Partial<WorksAs>): Promise<WorkingAs | undefined> => workAsAccount({ id: 'run-1', ...run }, deps)
+  return (session: Partial<WorksAs>): Promise<WorkingAs | undefined> => workAsAccount({ id: 'session-1', ...session }, deps)
 }
 
-test("a run on GitHub works as the account picked for it, else the one runs use", async () => {
+test("a session on GitHub works as the account picked for it, else the one sessions use", async () => {
   const asked: string[] = []
   const workAs = accountOf([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo', asked)
   assert.deepEqual(await workAs({ project: SHOP, options: { account: 'octo-agent' } }), { login: 'octo-agent', env: { GH_TOKEN: 'agent-token' } })
   assert.deepEqual(await workAs({ project: SHOP }), { login: 'octo', env: { GH_TOKEN: 'octo-token' } })
-  assert.deepEqual(asked, ['/projects/shop octo-agent, commits in /projects/shop', '/projects/shop (the account runs use), commits in /projects/shop'])
+  assert.deepEqual(asked, ['/projects/shop octo-agent, commits in /projects/shop', '/projects/shop (the account sessions use), commits in /projects/shop'])
 })
 
-test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
+test("with no account picked for it, a session works as the Default profile's; one that cannot be used here gives way to the account sessions use, where one picked for it is refused", async () => {
   const workAs = accountOf([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
   const onDefault = async (defaultLogin: string) => (await workAs({ project: SHOP, defaultLogin }))?.login
   assert.equal(await onDefault('octo-agent'), 'octo-agent')
@@ -79,12 +79,12 @@ test("with no account picked for it, a run works as the Default profile's; one t
   await assert.rejects(workAs({ project: SHOP, options: { account: 'gone' } }), /is set to work as @gone on GitHub, but that account cannot be used/)
 })
 
-test('a session with no project works as its account too: the one picked, else the one runs use; a project that is not on GitHub works as no account', async () => {
+test('a session with no project works as its account too: the one picked, else the one sessions use; a project that is not on GitHub works as no account', async () => {
   const asked: string[] = []
   const workAs = accountOf(['/repos/site'], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo', asked)
   assert.deepEqual(await workAs({}), { login: 'octo', env: { GH_TOKEN: 'octo-token' } })
   assert.deepEqual(await workAs({ options: { account: 'octo-agent' } }), { login: 'octo-agent', env: { GH_TOKEN: 'agent-token' } })
-  assert.deepEqual(asked, [`${homedir()} (the account runs use), commits in session run-1`, `${homedir()} octo-agent, commits in session run-1`], 'its commits are in its own folder, where its repos are copied')
+  assert.deepEqual(asked, [`${homedir()} (the account sessions use), commits in session session-1`, `${homedir()} octo-agent, commits in session session-1`], 'its commits are in its own folder, where its repos are copied')
   assert.equal(await workAs({ project: { dir: '/projects/elsewhere' } }), undefined)
   assert.equal(asked.length, 2)
 })
@@ -94,14 +94,14 @@ test('a session with no project, no account picked, and none OpenAgent has goes 
   assert.equal(await workAs({}), undefined)
 })
 
-test("a run in the project's own folder with no account of OpenAgent's goes on as no account, since it publishes nothing; one picked that cannot be used is still refused", async () => {
-  const run = { project: SHOP, inFolder: true }
-  assert.equal(await accountOf([SHOP.dir], {}, undefined)(run), undefined)
-  assert.equal((await accountOf([SHOP.dir], { octo: 'octo-token' }, 'octo')(run))?.login, 'octo', 'where there is one, what it opens when asked is opened as it')
-  await assert.rejects(accountOf([SHOP.dir], {}, undefined)({ ...run, options: { account: 'someone' } }), /set to work as @someone on GitHub/)
+test("a session in the project's own folder with no account of OpenAgent's goes on as no account, since it publishes nothing; one picked that cannot be used is still refused", async () => {
+  const session = { project: SHOP, inFolder: true }
+  assert.equal(await accountOf([SHOP.dir], {}, undefined)(session), undefined)
+  assert.equal((await accountOf([SHOP.dir], { octo: 'octo-token' }, 'octo')(session))?.login, 'octo', 'where there is one, what it opens when asked is opened as it')
+  await assert.rejects(accountOf([SHOP.dir], {}, undefined)({ ...session, options: { account: 'someone' } }), /set to work as @someone on GitHub/)
 })
 
-test('a run that cannot work as its account on GitHub is refused, and says which: in a project, in a session with no project, and a project on no GitHub repository that picked one', async () => {
+test('a session that cannot work as its account on GitHub is refused, and says which: in a project, in a session with no project, and a project on no GitHub repository that picked one', async () => {
   const workAs = accountOf([SHOP.dir], { octo: 'octo-token' }, undefined)
   await assert.rejects(workAs({ project: SHOP }), /^Error: OpenAgent has no GitHub account$/)
   await assert.rejects(workAs({ project: SHOP, options: { account: 'someone' } }), /^Error: This session is set to work as @someone on GitHub, but that account cannot be used: OpenAgent has no GitHub account someone$/)
@@ -109,7 +109,7 @@ test('a run that cannot work as its account on GitHub is refused, and says which
   await assert.rejects(workAs({ project: { dir: '/projects/elsewhere' }, options: { account: 'octo' } }), /This session is set to work as @octo on GitHub, but its project is not on GitHub/)
 })
 
-test("the request of the branch the run's work is on; none asked for a run with no branch or no project", async () => {
+test("the request of the branch the session's work is on; none asked for a session with no branch or no project", async () => {
   const asked: string[] = []
   const work = { branch: 'agent-fix-it' }
   assert.deepEqual(await after({ work }, () => PR_12, SHOP, asked), { pr: PR_12 })
@@ -118,43 +118,43 @@ test("the request of the branch the run's work is on; none asked for a run with 
   assert.equal(await after({ work }, () => PR_12, null), undefined)
 })
 
-test('a run that opens another request keeps the one before among its earlier ones, once; work moved back takes its request back', async () => {
+test('a session that opens another request keeps the one before among its earlier ones, once; work moved back takes its request back', async () => {
   const work = { branch: 'agent-fix-it' }
   assert.deepEqual(await after({ work, known: { pr: PR_12 } }, () => PR_13), { pr: PR_13, earlierPrs: [PR_12] })
   assert.deepEqual(await after({ work, known: { pr: PR_13, earlierPrs: [PR_12] } }, () => PR_13), { pr: PR_13, earlierPrs: [PR_12] }, 'the same request again: nothing new')
   assert.deepEqual(await after({ work, known: { pr: PR_13, earlierPrs: [PR_12] } }, () => PR_12), { pr: PR_12, earlierPrs: [PR_13] })
   assert.deepEqual(await after({ work, known: { pr: PR_12, earlierPrs: [PR_12] } }, () => PR_12), { pr: PR_12, earlierPrs: [] }, 'an emptied list is said too')
-  assert.deepEqual(await after({ work, known: { pr: PR_12 } }, () => undefined), { pr: PR_12 }, 'nothing read: the request the run had stays')
+  assert.deepEqual(await after({ work, known: { pr: PR_12 } }, () => undefined), { pr: PR_12 }, 'nothing read: the request the session had stays')
   assert.deepEqual(await after({ work, known: { pr: PR_12 } }, () => { throw new Error('gh: not logged in') }), { pr: PR_12 }, 'GitHub could not say: the same')
 })
 
-test('a run sent one task after another keeps the request it opened on each branch it left, oldest first, as its account opened them since its agent started', async () => {
+test('a session sent one task after another keeps the request it opened on each branch it left, oldest first, as its account opened them since its agent started', async () => {
   const PR_14: PullRequest = { number: 14, url: 'https://github.com/me/shop/pull/14' }
   const asked: unknown[] = []
-  const deps: GithubRunDeps = {
+  const deps: GithubSessionDeps = {
     requestOfBranch: async () => PR_14,
     branchesWorked: async (dir, since) => (asked.push(['branches', dir, since]), ['agent-first-task', 'agent-second-task', 'agent-third-task']),
     requestsOpened: async (dir, query) => (asked.push(['requests', dir, query]), [PR_12, PR_13]),
   }
-  const run = { id: 'run-1', project: SHOP, workspace: '/projects/shop/.branches/agent-run-1', work: { branch: 'agent-third-task' } }
-  assert.deepEqual(await readRequest({ ...run, known: { account: 'octo-agent' } }, STARTED, deps), { account: 'octo-agent', pr: PR_14, earlierPrs: [PR_12, PR_13] })
+  const session = { id: 'session-1', project: SHOP, workspace: '/projects/shop/.branches/agent-session-1', work: { branch: 'agent-third-task' } }
+  assert.deepEqual(await readRequest({ ...session, known: { account: 'octo-agent' } }, STARTED, deps), { account: 'octo-agent', pr: PR_14, earlierPrs: [PR_12, PR_13] })
   assert.deepEqual(asked, [
-    ['branches', '/projects/shop/.branches/agent-run-1', STARTED],
+    ['branches', '/projects/shop/.branches/agent-session-1', STARTED],
     ['requests', SHOP.dir, { branches: ['agent-first-task', 'agent-second-task'], since: STARTED, author: 'octo-agent' }],
   ])
 
   // A request already its own, or among its earlier ones, is said once.
-  const twice: GithubRunDeps = { ...deps, requestsOpened: async () => [PR_12, PR_13, PR_14] }
-  assert.deepEqual(await readRequest({ ...run, known: { pr: PR_14, earlierPrs: [PR_12] } }, STARTED, twice), { pr: PR_14, earlierPrs: [PR_12, PR_13] })
+  const twice: GithubSessionDeps = { ...deps, requestsOpened: async () => [PR_12, PR_13, PR_14] }
+  assert.deepEqual(await readRequest({ ...session, known: { pr: PR_14, earlierPrs: [PR_12] } }, STARTED, twice), { pr: PR_14, earlierPrs: [PR_12, PR_13] })
 
-  // A run whose agent never started here, or that left no branch, asks for none.
+  // A session whose agent never started here, or that left no branch, asks for none.
   asked.length = 0
-  assert.deepEqual([await readRequest(run, undefined, deps), asked], [{ pr: PR_14 }, []])
-  const one: GithubRunDeps = { ...deps, branchesWorked: async () => ['agent-third-task'] }
-  assert.deepEqual([await readRequest(run, STARTED, one), asked], [{ pr: PR_14 }, []])
+  assert.deepEqual([await readRequest(session, undefined, deps), asked], [{ pr: PR_14 }, []])
+  const one: GithubSessionDeps = { ...deps, branchesWorked: async () => ['agent-third-task'] }
+  assert.deepEqual([await readRequest(session, STARTED, one), asked], [{ pr: PR_14 }, []])
 })
 
-test('git work outside a run reaches a repository on GitHub as the account runs use, and no repository elsewhere', async () => {
+test('git work outside a session reaches a repository on GitHub as the account sessions use, and no repository elsewhere', async () => {
   const access = { env: { GH_TOKEN: 'token' } }
   const git = githubModule({ reach: async () => access }).git.accounts?.git
   assert.ok(git)
@@ -164,17 +164,17 @@ test('git work outside a run reaches a repository on GitHub as the account runs 
   assert.equal(await githubModule({ reach: async () => undefined }).git.accounts?.git?.('https://github.com/me/shop.git'), undefined)
 })
 
-test("outside a run, whether a run could work as an account is asked in a project on GitHub, and in a session with no project in the person's home folder; a project elsewhere is not github's", async () => {
+test("outside a session, whether a session could work as an account is asked in a project on GitHub, and in a session with no project in the person's home folder; a project elsewhere is not github's", async () => {
   const asked: string[] = []
   const runAs = githubModule({
     onGithub: async dir => dir === SHOP.dir,
-    runAs: async (dir, login) => (asked.push(`${dir} ${login ?? 'runs'}`), login === 'stranger' ? { ok: false, error: 'OpenAgent has no account stranger' } : { ok: true, login: login ?? 'octo-agent', env: { GH_TOKEN: 'token' } }),
+    runAs: async (dir, login) => (asked.push(`${dir} ${login ?? 'sessions'}`), login === 'stranger' ? { ok: false, error: 'OpenAgent has no account stranger' } : { ok: true, login: login ?? 'octo-agent', env: { GH_TOKEN: 'token' } }),
   }).git.accounts?.runAs
   assert.ok(runAs)
   assert.deepEqual(await runAs(SHOP.dir), { ok: true, login: 'octo-agent', env: { GH_TOKEN: 'token' } })
   assert.deepEqual(await runAs(undefined, 'stranger'), { ok: false, error: 'OpenAgent has no account stranger' })
   assert.equal(await runAs('/projects/elsewhere', 'octo-agent'), undefined)
-  assert.deepEqual(asked, [`${SHOP.dir} runs`, `${homedir()} stranger`])
+  assert.deepEqual(asked, [`${SHOP.dir} sessions`, `${homedir()} stranger`])
 })
 
 test('the people behind commit emails are asked of GitHub for a project on GitHub alone', async () => {
@@ -184,7 +184,7 @@ test('the people behind commit emails are asked of GitHub for a project on GitHu
   assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)
 })
 
-test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's with the ones recorded before", async () => {
+test("the requests of the session's copies of other repositories are read back off the branch each is on, and kept beside the project's with the ones recorded before", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
@@ -197,7 +197,7 @@ test("the requests of the run's copies of other repositories are read back off t
     }
     const asked: string[] = []
     const work = { branch: 'agent-fix-it', copies: { folder, branch: 'agent-fix-it', made: [{ name: 'site', from: '/repos/site' }, { name: 'api', from: '/repos/api' }] } }
-    const read = await readRequest({ id: 'run-1', project: SHOP, work, known: { copyPrs: [{ repo: 'api', number: 3, url: 'u3' }] } }, undefined, { requestOfBranch: async (dir, branch) => (asked.push(`${dir.slice(folder.length)} ${branch}`), dir.endsWith('site') ? PR_13 : dir === SHOP.dir ? PR_12 : undefined) })
+    const read = await readRequest({ id: 'session-1', project: SHOP, work, known: { copyPrs: [{ repo: 'api', number: 3, url: 'u3' }] } }, undefined, { requestOfBranch: async (dir, branch) => (asked.push(`${dir.slice(folder.length)} ${branch}`), dir.endsWith('site') ? PR_13 : dir === SHOP.dir ? PR_12 : undefined) })
     assert.deepEqual(read, { pr: PR_12, copyPrs: [{ repo: 'api', number: 3, url: 'u3' }, { repo: 'site', ...PR_13, branch: 'agent-site' }] })
     assert.deepEqual(asked.filter(one => one.startsWith('/')).sort(), ['/api agent-api', '/site agent-site'])
   } finally {
@@ -205,7 +205,7 @@ test("the requests of the run's copies of other repositories are read back off t
   }
 })
 
-test("a copy keeps every request its agent opened since it started, from any of its branches: one from a second checkout made in it, and the one from the branch it switched away from (vikejs/vike#3857 and #3858, #2577)", async () => {
+test("a copy keeps every request its agent opened since it started, from any of its branches: one from a second copy made in it, and the one from the branch it switched away from (vikejs/vike#3857 and #3858, #2577)", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
@@ -221,29 +221,29 @@ test("a copy keeps every request its agent opened since it started, from any of 
     const PR_3857 = { number: 3857, url: 'https://github.com/vikejs/vike/pull/3857' }
     const PR_3858 = { number: 3858, url: 'https://github.com/vikejs/vike/pull/3858' }
     const asked: unknown[] = []
-    const deps: GithubRunDeps = {
+    const deps: GithubSessionDeps = {
       requestOfBranch: async (dir, branch) => (dir === vike && branch === 'agent-session' ? PR_3857 : undefined),
       requestsOpened: async (dir, query) => (asked.push([dir, query]), [{ ...PR_3857, branch: 'agent-session' }, { ...PR_3858, branch: 'agent-previous-page-context-hydration' }]),
     }
-    const run = { id: 'run-1', work: { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } } }
-    assert.deepEqual((await readRequest({ ...run, known: { account: 'brillout-agent' } }, STARTED, deps))?.copyPrs, [
+    const session = { id: 'session-1', work: { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } } }
+    assert.deepEqual((await readRequest({ ...session, known: { account: 'brillout-agent' } }, STARTED, deps))?.copyPrs, [
       { repo: 'vike', ...PR_3857, branch: 'agent-session' },
       { repo: 'vike', ...PR_3858, branch: 'agent-previous-page-context-hydration' },
     ])
     const [[dir, query]] = asked as [[string, { branches: string[]; since: string; author: string }]]
     assert.equal(dir, vike)
-    assert.deepEqual([query.branches.sort(), query.author], [['agent-previous-page-context-hydration', 'agent-session'], 'brillout-agent'], "every branch of the copy, its worktree's among them, by the run's account")
+    assert.deepEqual([query.branches.sort(), query.author], [['agent-previous-page-context-hydration', 'agent-session'], 'brillout-agent'], "every branch of the copy, its worktree's among them, by the session's account")
 
     // A request recorded before stays, though no branch has it now; the next turn's read adds to it.
     const known: GitHostFacts = { copyPrs: [{ repo: 'vike', number: 3850, url: 'https://github.com/vikejs/vike/pull/3850' }] }
-    const next = await readRequest({ ...run, known }, STARTED, { ...deps, requestsOpened: async () => [{ ...PR_3858, branch: 'agent-previous-page-context-hydration' }] })
+    const next = await readRequest({ ...session, known }, STARTED, { ...deps, requestsOpened: async () => [{ ...PR_3858, branch: 'agent-previous-page-context-hydration' }] })
     assert.deepEqual(next?.copyPrs?.map(pr => pr.number), [3850, 3857, 3858])
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
 })
 
-test("a run called on a contributor's pull request from a fork, which pushed its work there by the fork's address, has that request when its head holds the branch's last commit (#2982)", async () => {
+test("a session called on a contributor's pull request from a fork, which pushed its work there by the fork's address, has that request when its head holds the branch's last commit (#2982)", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, rm } = await import('node:fs/promises')
   const vike = await mkdtemp(join(tmpdir(), 'called-on-request-'))
@@ -253,7 +253,7 @@ test("a run called on a contributor's pull request from a fork, which pushed its
     git('remote', 'add', 'origin', 'https://github.com/vikejs/vike.git')
     git('commit', '-q', '--allow-empty', '-m', 'first')
     const start = git('rev-parse', 'HEAD')
-    // The run's branch, put on the request's head (`git fetch origin pull/3893/head && git reset --hard FETCH_HEAD`), and the merge of main it pushed there.
+    // The session's branch, put on the request's head (`git fetch origin pull/3893/head && git reset --hard FETCH_HEAD`), and the merge of main it pushed there.
     git('checkout', '-q', '-b', 'agent-pr-3893-merge-main')
     git('commit', '-q', '--allow-empty', '-m', 'theirs')
     const theirs = git('rev-parse', 'HEAD')
@@ -263,14 +263,14 @@ test("a run called on a contributor's pull request from a fork, which pushed its
     const project: ProjectRef = { id: 'vike', name: 'vike', dir: vike }
     const read = async (head: string, { calledOn = `${PR_3893.url}#issuecomment-1`, branch = 'agent-pr-3893-merge-main' } = {}) => {
       const asked: number[] = []
-      const github = await readRequest({ id: 'run-1', project, calledOn, work: { branch, baseCommit: start } }, undefined, { requestOfBranch: async () => undefined, requestNumbered: async (_dir, number) => (asked.push(number), number === 3893 ? { ...PR_3893, head } : undefined) })
+      const github = await readRequest({ id: 'session-1', project, calledOn, work: { branch, baseCommit: start } }, undefined, { requestOfBranch: async () => undefined, requestNumbered: async (_dir, number) => (asked.push(number), number === 3893 ? { ...PR_3893, head } : undefined) })
       return { pr: github?.pr, asked }
     }
     assert.deepEqual(await read(pushed), { pr: PR_3893, asked: [3893] })
-    assert.equal((await read('0'.repeat(40))).pr, undefined, 'nor once its head is a commit this machine does not have')
+    assert.equal((await read('0'.repeat(40))).pr, undefined, 'nor once its head is a commit this computer does not have')
     assert.equal((await read(theirs)).pr, undefined, 'the commit made on top, never pushed, still waits on the person')
     git('branch', '-q', 'agent-never-moved', start)
-    assert.equal((await read(pushed, { branch: 'agent-never-moved' })).pr, undefined, 'a branch with no commit past where it was made holds none of the run\'s work')
+    assert.equal((await read(pushed, { branch: 'agent-never-moved' })).pr, undefined, 'a branch with no commit past where it was made holds none of the session\'s work')
     assert.deepEqual(await read(pushed, { calledOn: 'https://github.com/vikejs/vike/issues/3890#issuecomment-1' }), { pr: undefined, asked: [] }, 'called on an issue')
     assert.deepEqual(await read(pushed, { calledOn: 'https://github.com/vikejs/vike-react/pull/3893' }), { pr: undefined, asked: [] }, "called on another repository's request")
   } finally {
@@ -303,7 +303,7 @@ test("a copy on a contributor's pull request checked out with `gh pr checkout` a
     const PR_3893 = { number: 3893, url: 'https://github.com/vikejs/vike/pull/3893' }
     const work = { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } }
     const read = async (head: string) => {
-      const github = await readRequest({ id: 'run-1', work }, undefined, { requestOfBranch: async (dir, branch) => (dir === vike && branch === 'fix-hydration' ? { ...PR_3893, head } : undefined) })
+      const github = await readRequest({ id: 'session-1', work }, undefined, { requestOfBranch: async (dir, branch) => (dir === vike && branch === 'fix-hydration' ? { ...PR_3893, head } : undefined) })
       return github?.copyPrs
     }
     assert.deepEqual(await read(theirs), [{ repo: 'vike', ...PR_3893, branch: 'fix-hydration' }])
@@ -314,7 +314,7 @@ test("a copy on a contributor's pull request checked out with `gh pr checkout` a
   }
 })
 
-test("a copy the agent brought into its session while it went on (Auto's `add`) has its request read too, though the run's facts name no copies", async () => {
+test("a copy the agent brought into its session while it went on (Auto's `add`) has its request read too, though the session's facts name no copies", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
@@ -323,12 +323,12 @@ test("a copy the agent brought into its session while it went on (Auto's `add`) 
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = config
   try {
-    const copy = join(config, 'openagent-sessions', 'run-1', 'test-project')
+    const copy = join(config, 'openagent-sessions', 'session-1', 'test-project')
     await mkdir(copy, { recursive: true })
     execFileSync('git', ['init', '-q', '-b', 'agent-readme'], { cwd: copy })
     // What `add` writes on a copy it makes: the folder it was copied from.
     execFileSync('git', ['config', 'openagent.from', '/repos/test-project'], { cwd: copy })
-    const read = await readRequest({ id: 'run-1' }, undefined, { requestOfBranch: async (dir, branch) => (dir === copy && branch === 'agent-readme' ? PR_13 : undefined) })
+    const read = await readRequest({ id: 'session-1' }, undefined, { requestOfBranch: async (dir, branch) => (dir === copy && branch === 'agent-readme' ? PR_13 : undefined) })
     assert.deepEqual(read?.copyPrs, [{ repo: 'test-project', ...PR_13, branch: 'agent-readme' }])
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
@@ -337,7 +337,7 @@ test("a copy the agent brought into its session while it went on (Auto's `add`) 
   }
 })
 
-test('on a machine shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are the account’s, not its person’s', async () => {
+test('on a computer shared by a team, a session works as its person’s account or a shared one, never another’s, and its commits are the account’s, not its person’s', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-step-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -346,7 +346,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
       mkdirSync(join(dir, 'openagent-github', login), { recursive: true })
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ forSessions: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] } }))
     const workAs = accountOf([SHOP.dir], { 'dani-bot': 'dani-token', 'suleiman-bot': 'suleiman-token' }, 'dani-bot')
     const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, owners: ['nitedani'] }
     assert.deepEqual(await workAs({ project: SHOP, caller }), { login: 'suleiman-bot', env: { GH_TOKEN: 'suleiman-token' } })
@@ -360,7 +360,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
   }
 })
 
-test("on a machine shared by a team, a run started for a call on GitHub works as the account the call named, another teammate's too (Rom's `@suleimansh-agent`); a pick in the dashboard stays its person's; a guest's goes on as the machine's", async () => {
+test("on a computer shared by a team, a session started for a call on GitHub works as the account the call named, another teammate's too (Rom's `@suleimansh-agent`); a pick in the dashboard stays its person's; a guest's goes on as the computer's", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-called-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -370,7 +370,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
     // As on experiment: nothing shared with the team.
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [] } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ forSessions: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [] } }))
     const workAs = accountOf([SHOP.dir], { 'brillout-agent': 'brillout-token', 'suleimansh-agent': 'suleimansh-token' }, 'suleimansh-agent')
     const rom = { login: 'brillout', name: 'Rom', owner: false, owners: ['suleimansh'] }
     const calledOn = 'https://github.com/o/r/issues/2671'
@@ -379,7 +379,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
     await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'suleimansh-agent' } }), /@suleimansh-agent is not your GitHub account on this computer/)
     // An account the call named that this computer no longer has: refused, not another one worked as.
     await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'gone-agent', calledOn } }), /a mention of @gone-agent on GitHub, but this computer no longer has that account/)
-    // A guest's run that named none: the project's agent, the account runs use, as a run of the machine's.
+    // A guest's session that named none: the project's agent, the account sessions use, as a session of the computer's.
     const guest = { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true as const }
     assert.equal((await workAs({ project: SHOP, caller: guest, options: { calledOn: 'https://github.com/o/r/issues/7' } }))?.login, 'suleimansh-agent')
   } finally {
@@ -389,24 +389,24 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
   }
 })
 
-test("a run told to publish whose account cannot write to the project has its checkout's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
+test("a session told to publish whose account cannot write to the project has its copy's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
   const asked: string[] = []
-  const deps: GithubRunDeps = { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) }
-  const run: PushesFrom = { project: SHOP, workspace: '/projects/shop/.branches/agent-x', env: {} }
-  assert.deepEqual(await pushToFork(run, deps), { env: {}, tell: [] })
+  const deps: GithubSessionDeps = { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) }
+  const session: PushesFrom = { project: SHOP, workspace: '/projects/shop/.branches/agent-x', env: {} }
+  assert.deepEqual(await pushToFork(session, deps), { env: {}, tell: [] })
   assert.deepEqual(asked, [], 'no publish level: no fork')
-  const { tell } = await pushToFork({ ...run, publish: 'pr' }, deps)
+  const { tell } = await pushToFork({ ...session, publish: 'pr' }, deps)
   assert.deepEqual(asked, ['/projects/shop/.branches/agent-x'])
   assert.match(tell.join('\n'), /your pushes go to its fork brillout-agent\/vike, and your pull request goes from there into the project/)
 })
 
 test("a session's copies of repos on GitHub push to the account's fork too: the ones made as it starts now, and one its agent brings in later as it is copied in, with `github fork` (#2505)", async () => {
   const asked: string[] = []
-  const deps: GithubRunDeps = { onGithub: async dir => !dir.endsWith('/notes'), pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) }
+  const deps: GithubSessionDeps = { onGithub: async dir => !dir.endsWith('/notes'), pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) }
   const copies = { folder: '/home/a/.openagent-sessions/s1', branch: 'agent-s1', made: [{ name: 'vike', from: '/projects/vike' }, { name: 'notes', from: '/projects/notes' }] }
   const session: PushesFrom = { workspace: '/home/a/.openagent-sessions/s1', copies, env: {} }
   const { env, tell } = await pushToFork({ ...session, publish: 'pr' }, deps)
-  assert.deepEqual(asked, ['/home/a/.openagent-sessions/s1/vike'], 'a copy of a repository on GitHub alone; the session folder itself is no checkout')
+  assert.deepEqual(asked, ['/home/a/.openagent-sessions/s1/vike'], 'a copy of a repository on GitHub alone; the session folder itself is no copy')
   assert.match(tell.join('\n'), /Your GitHub account cannot write to vike, your copy of a repo: your pushes from it go to its fork brillout-agent\/vike/)
   const [ready] = JSON.parse(env[COPY_READY_ENV] ?? '[]') as string[][]
   assert.deepEqual(ready?.slice(-1), ['fork'])
@@ -414,14 +414,14 @@ test("a session's copies of repos on GitHub push to the account's fork too: the 
   assert.deepEqual(await pushToFork(session, deps), { env: {}, tell: [] }, 'not told to publish: no fork, and none made for a copy brought in later')
 })
 
-test("a run whose fork GitHub would not bring up to the project for want of the workflow scope has its agent told why its push will be refused, and the two ways out", async () => {
+test("a session whose fork GitHub would not bring up to the project for want of the workflow scope has its agent told why its push will be refused, and the two ways out", async () => {
   const behind = 'gh: Upstream commits contain workflow changes, which require the `workflow` scope or `workflows` permission to merge. (HTTP 422)'
-  const deps: GithubRunDeps = { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind }) }
-  const run: PushesFrom = { publish: 'pr', project: SHOP, workspace: '/projects/shop/.branches/agent-x', env: { GH_CONFIG_DIR: '/home/a/.openagent-github/brillout-agent' } }
-  const told = (await pushToFork(run, deps)).tell.join('\n')
+  const deps: GithubSessionDeps = { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind }) }
+  const session: PushesFrom = { publish: 'pr', project: SHOP, workspace: '/projects/shop/.branches/agent-x', env: { GH_CONFIG_DIR: '/home/a/.openagent-github/brillout-agent' } }
+  const told = (await pushToFork(session, deps)).tell.join('\n')
   assert.match(told, /Your push to it will be refused: GitHub refused it: the fork brillout-agent\/vike is behind the project, which changed files under \.github\/workflows since/)
   assert.match(told, /GH_CONFIG_DIR=\/home\/a\/\.openagent-github\/brillout-agent gh auth refresh -h github\.com -s workflow --insecure-storage, or press Sync fork on https:\/\/github\.com\/brillout-agent\/vike/)
-  const other = await pushToFork(run, { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) })
+  const other = await pushToFork(session, { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) })
   assert.match(other.tell.join('\n'), /The fork could not be brought up to the project: gh: There are merge conflicts \(HTTP 409\)\./)
 })
 
@@ -449,9 +449,9 @@ test("the requests the agent noted as it opened them from a clone outside its se
       { repo: 'vike-react', number: 264, url: 'https://github.com/vikejs/vike-react/pull/264', branch: 'bump' },
     ]
     await writeFile(join(workspace, '.openagent', 'r9.github-opened.jsonl'), noted.map(pr => JSON.stringify(pr) + '\n').join('') + 'not json\n')
-    const run = { id: 'r9', project: { dir: project }, workspace, work: { branch: 'agent-assets' } }
-    const deps: GithubRunDeps = { requestOfBranch: async (at, branch) => (at === project && branch === 'agent-assets' ? PR_3872 : undefined) }
-    const known = await readRequest(run, undefined, deps)
+    const session = { id: 'r9', project: { dir: project }, workspace, work: { branch: 'agent-assets' } }
+    const deps: GithubSessionDeps = { requestOfBranch: async (at, branch) => (at === project && branch === 'agent-assets' ? PR_3872 : undefined) }
+    const known = await readRequest(session, undefined, deps)
     assert.deepEqual(known, {
       pr: PR_3872,
       earlierPrs: [{ number: 3873, url: 'https://github.com/vikejs/vike/pull/3873' }],
@@ -459,7 +459,7 @@ test("the requests the agent noted as it opened them from a clone outside its se
     })
 
     // The next turn's read keeps them, each once.
-    assert.deepEqual(await readRequest({ ...run, known }, undefined, deps), known)
+    assert.deepEqual(await readRequest({ ...session, known }, undefined, deps), known)
 
     // A session with no project: every one is another repository's.
     assert.deepEqual((await readRequest({ id: 'r9', workspace }, undefined))?.copyPrs?.map(pr => `${pr.repo}#${pr.number}`), ['vike-react#263', 'vike-react#264', 'vike-vue#250', 'vike#3872', 'vike#3873'])

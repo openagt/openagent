@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import type { InboxLine } from '@openagt/agent-driver'
 import { changeComment } from './comments.js'
@@ -42,20 +42,20 @@ test("the designs are read from the project's data, wherever its sessions wrote 
     ])
     assert.deepEqual(Object.keys(listed[0]!.written), ['a.html'], 'the boards written so far')
 
-    assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
-    assert.deepEqual(await session(host, { agentId: '../x' }), [])
+    assert.deepEqual((await session(host, { sessionId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
+    assert.deepEqual(await session(host, { sessionId: '../x' }), [])
     // What a session put, and when, over every design: the oldest first.
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'a.html', 'working', '2026-12-10T10:00:05.000Z')
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-01_old', 'a.html', 'working', '2026-12-10T10:00:01.000Z')
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'design.json', 'another', '2026-12-10T10:00:03.000Z')
-    assert.deepEqual(await puts(host, { agentId: 'working' }), [
+    assert.deepEqual(await puts(host, { sessionId: 'working' }), [
       { folder: '2026-12-01_old', file: 'a.html', at: '2026-12-10T10:00:01.000Z' },
       { folder: '2026-12-10_new', file: 'a.html', at: '2026-12-10T10:00:05.000Z' },
     ])
-    assert.deepEqual(await puts(host, { agentId: '../x' }), [])
+    assert.deepEqual(await puts(host, { sessionId: '../x' }), [])
     // Its tab shows the design of another session it changed too: the card in its chat opens the tab on it.
-    assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new', '2026-12-01_old'])
-    assert.deepEqual((await session(host, { agentId: 'another' })).map(each => each.folder), ['2026-12-10_new'])
+    assert.deepEqual((await session(host, { sessionId: 'working' })).map(each => each.folder), ['2026-12-10_new', '2026-12-01_old'])
+    assert.deepEqual((await session(host, { sessionId: 'another' })).map(each => each.folder), ['2026-12-10_new'])
     assert.equal((await design(host, { folder: '2026-12-01_old' }))?.design?.title, 'Old')
     assert.equal(await design(host, { folder: '2026-12-02_none' }), null)
     assert.deepEqual(await board(host, { folder: '2026-12-01_old', file: 'a.html' }), { html: '<p>old</p>' })
@@ -88,7 +88,7 @@ test('an ask goes to the session that made the design, waking it, a picture with
     await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><html><head></head><body><button id="pay">Pay</button></body></html>')
     const said: Array<[string, InboxLine]> = []
     let live = new Set(['maker'])
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).filter(id => live.has(id)).map(id => runSummary({ id })), steer: async ({ id }, line) => void said.push([id, line]) }) })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).filter(id => live.has(id)).map(id => sessionSummary({ id })), steer: async ({ id }, line) => void said.push([id, line]) }) })
     const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 8, y: 8, w: 40, h: 20 } }
 
     const asked = await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', state: 'dark', element, marks: [{ kind: 'box', colour: '#e5484d', from: [4, 4], to: [60, 40] }], at: [48, 8], text: 'Make it green' })
@@ -173,7 +173,7 @@ test('designs of one day come newest first by when each was made, not by their n
     const host = rpcHost({ root, settings: memorySettings() })
     const newest = ['2026-12-12_landing-page-from-scratch', '2026-12-12_landing-page-bolder', '2026-12-12_simple-landing-page', '2026-12-11_yesterday']
     assert.deepEqual((await list(host, {})).map(each => each.folder), newest)
-    assert.deepEqual((await session(host, { agentId: 's1' })).map(each => each.folder), newest)
+    assert.deepEqual((await session(host, { sessionId: 's1' })).map(each => each.folder), newest)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
@@ -236,7 +236,7 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     assert.deepEqual((await comments(ana, { folder })).map(each => each.text), ['Much tighter'])
     assert.equal((await remove(ana, { folder, id: 'c-none' })).ok, false)
 
-    // On a machine of one person, every comment is theirs.
+    // On a computer of one person, every comment is theirs.
     const alone = rpcHost({ root, settings: memorySettings() })
     assert.deepEqual((await comments(alone, { folder })).map(each => [each.mine, each.removable]), [[true, true]])
     assert.equal((await edit(alone, { folder, id: first, text: 'Mine now' })).ok, true)
@@ -274,7 +274,7 @@ test("a board's picture is drawn at the board's size, a page board's at the widt
   }
 })
 
-test("an answer is undone alone: its change is taken out of the boards, a later one's stays; the undo is taken back; a different try undoes the last one and asks again", async () => {
+test("an answer is undone alone: its change is removed from the boards, a later one's stays; the undo is taken back; a different try undoes the last one and asks again", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-undo-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
@@ -288,7 +288,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
     await writeFile(at('a.html'), page('Pay', 'first'))
     const said: string[] = []
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async () => [runSummary()], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, plugins: pluginsWithSessions({ list: async () => [sessionSummary()], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
     // The agent's work for an ask, as `designs put` and `designs answer` leave it: the boards kept as the answer leaves them.
     const answers = async (id: string, html: string, more: string | undefined, text: string) => {
       await writeFile(at('a.html'), html)
@@ -357,7 +357,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     assert.equal((await design(host, { folder }))?.comments?.owed, 1, 'the thread owes an answer again')
     assert.match(said[0]!, /^Ana asked for another try at what they commented on the design "Pay" \(2026-12-10_pay\):\n\n> Make it green\n/)
     assert.match(said[0]!, /Your last try, which they did not keep:\n\n> It is green now\n/)
-    assert.match(said[0]!, /That try is taken out of the boards\. Try a different way this time/)
+    assert.match(said[0]!, /That try is removed from the boards\. Try a different way this time/)
     assert.match(said[0]!, new RegExp(`designs answer 2026-12-10_pay ${first} < answer\\.md`))
     assert.deepEqual(await rethink(host, { folder, id: first }), { ok: false, error: 'The agent has not answered yet.' })
     // The new try answered, and undone: back to before the try.
@@ -420,7 +420,7 @@ test("an edit made in a board by hand is written into the board's file, and the 
 
     // The agent wrote the board otherwise: the next ask tells it which boards are no longer as it wrote them.
     const said: InboxLine[] = []
-    const asking = rpcHost({ root, settings: memorySettings(), plugins: pluginsWithSessions({ list: async () => [runSummary()], steer: async (_run, line) => void said.push(line) }) })
+    const asking = rpcHost({ root, settings: memorySettings(), plugins: pluginsWithSessions({ list: async () => [sessionSummary()], steer: async (_run, line) => void said.push(line) }) })
     const asked = await comment(asking, { folder: at.folder, kind: 'ask', board: 'b.html', marks: [], at: [0, 0], text: 'Make B like A' })
     assert.ok(asked.ok && asked.sent === 'maker')
     const text = said[0]?.kind === 'message' ? said[0].text : ''

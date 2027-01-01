@@ -114,7 +114,7 @@ export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] |
 }
 
 /**
- * Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
+ * Run an offered action: its link, its dialog, or its session, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
  * A question, a dialog and `pending` are those of the `on` they were pressed for: with another one shown (the browser's Back pressed
  * over the question), a yes would run on that one.
  */
@@ -212,7 +212,7 @@ export function useMenuActions<P extends ActionPlace>(
       <DropdownMenuItem key={offered.key} disabled={pending !== null} onClick={() => press(offered)} {...(offered.offer.title !== undefined ? { title: offered.offer.title } : {})} className={offered.offer.danger ? 'text-danger' : undefined}>
         {pending === offered.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : Icon ? <Icon className="h-3.5 w-3.5" aria-hidden /> : null}
         <span className="flex-1">{label}</span>
-        {/* What it says beside it, at the item's right: a checkout's size on disk. */}
+        {/* What it says beside it, at the item's right: a copy's size on disk. */}
         {offered.offer.note !== undefined && <span className="ml-auto pl-3 text-xs text-muted-foreground">{offered.offer.note}</span>}
       </DropdownMenuItem>
     )

@@ -5,15 +5,15 @@ import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartedInResult } from '../dashboard/types.js'
 
-/** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
+/** Wired by OpenAgent so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
 
 
 /**
- * What every RPC acts through, its first parameter: the daemon's own, made once as it comes up.
+ * What every RPC acts through, its first parameter: OpenAgent's own, made once as it comes up.
  *
  * Every field is required (D3). These used to be optional because three hosts served this same
- * surface — the daemon, a per-session foreground dashboard, and a public relay — each wiring a
+ * surface — OpenAgent, a per-session foreground dashboard, and a public relay — each wiring a
  * different subset, so every RPC carried an "absent capability" branch and the client rendered a
  * degradation matrix. There is one host now, and it wires all of it.
  */
@@ -25,7 +25,7 @@ export interface DashboardContext {
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
   openAgentUpdate: Updater | null
-  /** What a project's page and row say of it beside its runs (#1500): what needs fixing there, and why its data stays here. */
+  /** What a project's page and row say of it beside its sessions (#1500): what needs fixing there, and why its data stays here. */
   projectState: ProjectStateReader
 }
 

@@ -1,6 +1,6 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../../folder/own-folder.js'
+import { copyPath } from '../../folder/own-folder.js'
 import { sessionFolder } from '../../folder/session-folders.js'
 import { agentBranchName } from '../../folder/names.js'
 import { after, before, test } from 'node:test'
@@ -12,8 +12,8 @@ import { join } from 'node:path'
 import { OPENAGENT_DIR, PROJECTS } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import { localHost as openSessions } from '../../engine/host.js'
-import { writeRun } from '../../record-store.js'
-import type { RunEvent } from '../../log/run-event.js'
+import { writeSession } from '../../record-store.js'
+import type { SessionEvent } from '../../log/session-event.js'
 import type { PageFeedEvent } from '../../log/stream.js'
 import { pluginsWithSessions, git, removeRepo, testRepo } from '../../testing.js'
 import { fakeApp, rpcHost } from '@openagt/ui/testing'
@@ -71,9 +71,9 @@ before(async () => {
   configHome = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(dir, 'cfg')
   await mkdir(process.env['XDG_CONFIG_HOME'], { recursive: true })
-  await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), worktreePath(dir, AGENT)], dir)
-  diary = await working(worktreePath(dir, AGENT), DIARY)
-  assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
+  await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), copyPath(dir, AGENT)], dir)
+  diary = await working(copyPath(dir, AGENT), DIARY)
+  assert.ok((await writeSession(dir, CARD, [])).ok, 'the record landed')
   const app = fakeApp({ plugins: pluginsWithSessions(sessions) })
   await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
   server = createServer((req, res) => void eventsRoute.handle(req, res, app))
@@ -88,10 +88,10 @@ after(async () => {
   await removeRepo(dir)
 })
 
-const isPrompt = (event: RunEvent | undefined, text: string): boolean => event?.kind === 'driver' && event.event.type === 'start' && event.event.prompt === text
+const isPrompt = (event: SessionEvent | undefined, text: string): boolean => event?.kind === 'driver' && event.event.type === 'start' && event.event.prompt === text
 
 test('a long session opens on its last turns, a fraction of its log, with no command\'s output in it', async () => {
-  const window = await log(host, { agentId: AGENT })
+  const window = await log(host, { sessionId: AGENT })
   assert.equal(window.from, 800)
   assert.equal(window.events.length, 200)
   assert.ok(isPrompt(window.events[0], 'prompt 9'))
@@ -105,23 +105,23 @@ test('a long session opens on its last turns, a fraction of its log, with no com
 })
 
 test('the turns before are read a batch at a time, down to the first', async () => {
-  const older = await logBefore(host, { agentId: AGENT, before: 800 })
+  const older = await logBefore(host, { sessionId: AGENT, before: 800 })
   assert.equal(older.from, 600)
   assert.equal(older.events.length, 200)
   assert.ok(isPrompt(older.events[0], 'prompt 7'))
   assert.ok(!JSON.stringify(older).includes(PRINTED))
-  const first = await logBefore(host, { agentId: AGENT, before: 200 })
+  const first = await logBefore(host, { sessionId: AGENT, before: 200 })
   assert.equal(first.from, 0)
   assert.ok(isPrompt(first.events[0], 'prompt 1'))
   assert.deepEqual(first.earlier, [])
   // A place that is no place in a log is given nothing.
-  assert.deepEqual((await logBefore(host, { agentId: AGENT, before: -5 })).events, [])
-  assert.deepEqual((await logBefore(host, { agentId: AGENT, before: 1.5 })).events, [])
+  assert.deepEqual((await logBefore(host, { sessionId: AGENT, before: -5 })).events, [])
+  assert.deepEqual((await logBefore(host, { sessionId: AGENT, before: 1.5 })).events, [])
 })
 
 test('what one command printed is read when its row is opened', async () => {
-  assert.deepEqual(await callDetail(host, { agentId: AGENT, callId: 't2c7' }), { output: `2.7 ${PRINTED}` })
-  assert.deepEqual(await callDetail(host, { agentId: AGENT, callId: 'not-a-call' }), {})
+  assert.deepEqual(await callDetail(host, { sessionId: AGENT, callId: 't2c7' }), { output: `2.7 ${PRINTED}` })
+  assert.deepEqual(await callDetail(host, { sessionId: AGENT, callId: 'not-a-call' }), {})
 })
 
 test("a text the session's log only names, a skill's SKILL.md, is read as it is opened, by that name", async () => {
@@ -130,9 +130,9 @@ test("a text the session's log only names, a skill's SKILL.md, is read as it is 
   const folder = join(process.env['XDG_CONFIG_HOME']!, 'openagent-skill-files')
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, name), text)
-  assert.equal(await kept(host, { agentId: AGENT, name }), text)
-  assert.equal(await kept(host, { agentId: AGENT, name: `${'e'.repeat(64)}.md` }), null)
-  assert.equal(await kept(host, { agentId: AGENT, name: `../openagent-skill-files/${name}` }), null)
+  assert.equal(await kept(host, { sessionId: AGENT, name }), text)
+  assert.equal(await kept(host, { sessionId: AGENT, name: `${'e'.repeat(64)}.md` }), null)
+  assert.equal(await kept(host, { sessionId: AGENT, name: `../openagent-skill-files/${name}` }), null)
 })
 
 const at = (address: string): string => `http://127.0.0.1:${(server.address() as AddressInfo).port}${address}`
@@ -140,7 +140,7 @@ const at = (address: string): string => `http://127.0.0.1:${(server.address() as
 /** The frames of the session's stream until `enough` says so, then the page goes away. `then` is done once the stream has replayed what was there. */
 async function stream(from: number | undefined, enough: (frames: PageFeedEvent[]) => boolean, then?: () => Promise<void>, project: { projectId?: string } = { projectId: PROJECT }): Promise<PageFeedEvent[]> {
   const page = new AbortController()
-  const res = await fetch(at(eventsAddress({ ...project, agentId: AGENT, ...(from !== undefined ? { from } : {}) })), { signal: AbortSignal.any([page.signal, AbortSignal.timeout(10_000)]) })
+  const res = await fetch(at(eventsAddress({ ...project, sessionId: AGENT, ...(from !== undefined ? { from } : {}) })), { signal: AbortSignal.any([page.signal, AbortSignal.timeout(10_000)]) })
   assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
   const frames: PageFeedEvent[] = []
   let text = ''
@@ -177,7 +177,7 @@ test('the stream replays the same end of the log, says where it starts first, an
   const sync = rest.findIndex(frame => frame.kind === 'stream-sync')
   const replay = rest.slice(0, sync).filter(frame => frame.kind !== 'partial')
   assert.equal(replay.length, 200, 'the last two turns, not the thousand lines')
-  assert.ok(isPrompt(replay[0] as RunEvent, 'prompt 9'))
+  assert.ok(isPrompt(replay[0] as SessionEvent, 'prompt 9'))
   // What the session writes after is followed, its output held back like the others.
   const followed = rest.slice(sync + 1).filter(frame => frame.kind === 'driver')
   assert.deepEqual(followed.map(frame => (frame.kind === 'driver' ? frame.event : undefined)), [
@@ -193,7 +193,7 @@ test('a stream opened again by a page that holds lines replays from the first of
   assert.ok(start?.kind === 'stream-window')
   assert.equal(start.from, 600)
   assert.equal(start.turns, 6)
-  assert.ok(isPrompt(frames[1] as RunEvent, 'prompt 7'))
+  assert.ok(isPrompt(frames[1] as SessionEvent, 'prompt 7'))
   // The two lines the test before appended are in the log now.
   assert.equal(frames.filter(frame => frame.kind !== 'stream-window' && frame.kind !== 'stream-sync' && frame.kind !== 'partial').length, 402)
 })
@@ -201,12 +201,12 @@ test('a stream opened again by a page that holds lines replays from the first of
 test('a session with no project is followed by its id alone', async () => {
   await working(sessionFolder(sessionsHome(), AGENT), [{ kind: 'start', prompt: 'read the news' }])
   const frames = await stream(undefined, all => all.some(frame => frame.kind === 'stream-sync'), undefined, {})
-  assert.ok(isPrompt(frames[1] as RunEvent, 'read the news'))
+  assert.ok(isPrompt(frames[1] as SessionEvent, 'read the news'))
 })
 
 test('the stream of a session that is not here ends at once, as a clean close; nothing but a read is answered', async () => {
-  // The page reads a clean close as "done" instead of "lost": the distinction that lets a dead daemon look different from a quiet agent (#948).
-  for (const asked of [{ projectId: 'no-such-project', agentId: AGENT }, { projectId: PROJECT, agentId: '2020-01-01T00-00-00-000Z' }, { projectId: PROJECT, agentId: '../../etc' }]) {
+  // The page reads a clean close as "done" instead of "lost": the distinction that lets a stopped OpenAgent look different from a quiet agent (#948).
+  for (const asked of [{ projectId: 'no-such-project', sessionId: AGENT }, { projectId: PROJECT, sessionId: '2020-01-01T00-00-00-000Z' }, { projectId: PROJECT, sessionId: '../../etc' }]) {
     const res = await fetch(at(eventsAddress(asked)))
     assert.equal(res.status, 200)
     assert.equal(await res.text(), '', JSON.stringify(asked))

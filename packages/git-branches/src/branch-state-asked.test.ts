@@ -5,12 +5,12 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { readBranchStates } from './branch-state.js'
 import { repoHasRemote } from './worktree.js'
 
-// How many gits a run's page starts for its branch: its handoff and its pull request ask the same
-// branch a moment apart, and every git started holds the daemon while it forks.
+// How many gits a session's page starts for its branch: its handoff and its pull request ask the same
+// branch a moment apart, and every git started holds OpenAgent while it forks.
 
 const git = nodeGitRunner()
 
@@ -40,7 +40,7 @@ async function repoWithOrigin(): Promise<{ base: string; repo: string }> {
 test("the same branch asked again a moment later is answered by the first read; once a commit moved it, it is read anew", async () => {
   const { base, repo } = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     const commit = async (message: string): Promise<void> => {
       await writeFile(join(path, `${message}.md`), `${message}\n`)
       await git(['add', '-A'], path)
@@ -67,16 +67,16 @@ test("the same branch asked again a moment later is answered by the first read; 
   }
 })
 
-test("a branch with no checkout out is answered by its first read while the repository's refs stay; one with a checkout is read again after a moment, and a checkout made for a branch at once", async t => {
+test("a branch with no copy out is answered by its first read while the repository's refs stay; one with a copy is read again after a moment, and a copy made for a branch at once", async t => {
   const { base, repo } = await repoWithOrigin()
   try {
-    // A session that ended: its branch with its commit, no checkout left.
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    // A session that ended: its branch with its commit, no copy left.
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     await writeFile(join(path, 'notes.md'), 'notes\n')
     await git(['add', '-A'], path)
     await git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'notes'], path)
     await git(['worktree', 'remove', '--force', path], repo)
-    const working = await createCheckout(repo, { agentId: 'a2' })
+    const working = await createCopy(repo, { sessionId: 'a2' })
     t.mock.timers.enable({ apis: ['Date'] })
     const { run, asked } = counting()
     const [ended] = await readBranchStates(repo, ['agent-a1'], run)
@@ -89,15 +89,15 @@ test("a branch with no checkout out is answered by its first read while the repo
 
     // An agent at work writes files no stamp sees: its branch is read again once the answer is a moment old.
     await readBranchStates(repo, ['agent-a2'], run)
-    const withCheckout = asked.length
+    const makingCopy = asked.length
     await readBranchStates(repo, ['agent-a2'], run)
-    assert.equal(asked.length, withCheckout)
+    assert.equal(asked.length, makingCopy)
     await writeFile(join(working.path, 'draft.md'), 'draft\n')
     t.mock.timers.tick(3_000)
     const [atWork] = await readBranchStates(repo, ['agent-a2'], run)
     assert.deepEqual(atWork?.pendingFiles, ['draft.md'])
 
-    // The ended session goes on: a checkout of its branch is made, and its files are read at once.
+    // The ended session goes on: a copy of its branch is made, and its files are read at once.
     await git(['worktree', 'add', '-q', join(repo, '.branches', 'agent-a1'), 'agent-a1'], repo)
     await writeFile(join(repo, '.branches', 'agent-a1', 'more.md'), 'more\n')
     const [resumed] = await readBranchStates(repo, ['agent-a1'], run)

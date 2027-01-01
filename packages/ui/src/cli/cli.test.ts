@@ -85,7 +85,7 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.match(without.err.join('\n'), /unknown option/)
 })
 
-test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each takes off its own before the install, which a failure stops", async () => {
+test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each removes its own before the install, which a failure stops", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'openagent-cli-'))
   const distribution = join(dir, 'distribution.mjs')
   const installed: string[][] = []
@@ -128,7 +128,7 @@ test("a module's words run with what is typed after them and the help names them
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
     assert.match(out.join('\n'), /plans of acme/, 'what the module keeps is named, once OpenAgent is off')
     assert.equal(asked.length, 1)
-    assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')
+    assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module removed its own before the install ran')
   } finally {
     process.env[DISTRIBUTION_ENV] = DISTRIBUTION
     Reflect.deleteProperty(globalThis, 'acme')
@@ -144,8 +144,8 @@ test('parseArgs flags unknown options and bad values', () => {
   assert.match(parseArgs(['--port', '']).error!, /--port/)
   assert.equal(parseArgs(['--port', '65535']).port, 65535)
   assert.match(parseArgs(['--host', '0.0.0.0']).error!, /unknown option: --host/) // the first unreadable thing is the one told
-  // Every flag that configured a run is gone: the command runs no agent, and what a run needs
-  // is its sessions' business (#2394).
+  // Every flag that configured a session is gone: the command runs no agent, and what a session needs
+  // is the sessions package's business (#2394).
   for (const gone of ['--agent', '--scope', '--max-passes', '--max-cost', '--permission-mode', '--driver', '--run-on']) {
     assert.match(parseArgs([gone]).error!, /unknown option/, gone)
   }
@@ -166,9 +166,9 @@ test('runCli usage error exits 2', async () => {
 
 // The CLI is foreground-only, so there is no `--daemon`, no `stop`, and no background dashboard
 // for a bare `openagent` to defer to. Bare `openagent` binds a port and blocks until Ctrl-C, which
-// is `runDaemon`'s own contract, covered in daemon.test.ts rather than here.
+// is `runOpenAgent`'s own contract, covered in openagent.test.ts rather than here.
 test('runCli rejects the retired flags and verbs as usage errors (D4/D4b)', async () => {
-  // The verbs go with the flags: the dashboard is where a session, a doctor report and a worktree
+  // The verbs go with the flags: the dashboard is where a session, a doctor report and a copy
   // cleanup are asked for, and Ctrl-C is how the foreground dashboard is stopped.
   for (const argv of [['--daemon'], ['--daemon-serve'], ['stop'], ['doctor'], ['maintain'], ['worktrees'], ['prompt', 'hi']]) {
     const { io } = capture()
@@ -183,9 +183,9 @@ test('the startup footer prints the version, and asks npm nothing: Settings says
 })
 
 /** A server on an ephemeral port of this computer, answering with `listener`: what holds the port a second `openagent` is given. */
-async function holdPort(listener: RequestListener): Promise<{ port: number; close: () => Promise<void> }> {
+async function holdPort(listener: RequestListener, port = 0): Promise<{ port: number; close: () => Promise<void> }> {
   const server = createServer(listener)
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve))
   return { port: (server.address() as AddressInfo).port, close: () => new Promise(resolve => server.close(() => resolve())) }
 }
 
@@ -227,6 +227,28 @@ test('a second run hands its repository to the dashboard on the port, prints the
   } finally {
     await running.close()
   }
+})
+
+test('what a distribution prepares is done with the port held, before the dashboard is up; not by an `openagent` that finds another on the port', async () => {
+  const taken = await holdPort(() => {})
+  try {
+    await withConfig(async () => {
+      const prepare = async (): Promise<void> => assert.fail('another OpenAgent is at work on these files')
+      assert.equal(await runCli(['--port', String(taken.port)], { distribution: DISTRIBUTION, io: capture().io, prepare }), 1)
+    })
+  } finally {
+    await taken.close()
+  }
+  await withConfig(async () => {
+    const { io, out, err } = capture()
+    const prepare = async (): Promise<void> => {
+      assert.deepEqual(out, [], 'no dashboard is up')
+      await assert.rejects(holdPort(() => {}, taken.port), { code: 'EADDRINUSE' })
+      throw new Error('a file could not be read')
+    }
+    assert.equal(await runCli(['--port', String(taken.port)], { distribution: DISTRIBUTION, io, prepare }), 1)
+    assert.deepEqual(err, ['could not start the dashboard: a file could not be read'])
+  })
 })
 
 test('a dashboard that may not have its port, or not write its folder, says which and what to do; any other reason is said as it is', async t => {

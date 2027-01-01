@@ -54,7 +54,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
           <Check className="size-4 text-success" aria-hidden />
           The VM is on.
         </p>
-        <p>It has its own OpenAgent, which starts empty: add your accounts and projects there. The VM starts whenever you log in to this computer.</p>
+        <p>It has its own OpenAgent, which starts empty: add your accounts and projects there. The VM starts whenever you sign in to this computer.</p>
         <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200. Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM.</p>
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="secondary" onClick={onClose}>

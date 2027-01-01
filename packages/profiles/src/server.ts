@@ -2,7 +2,7 @@ import { DEFAULT_PROFILE, PROFILES, isProfileId, isProfileName, isPublishChoice,
 import { MODULE_NAME } from '@openagt/plugins'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 
-// profiles' server part (#2394): a profile is a name and a saved set of run options, made once and
+// profiles' server part (#2394): a profile is a name and a saved set of session options, made once and
 // used in any project or none, kept with the person through the store (sessions'
 // `PROFILES`). Settings › Agent profiles lists them, edits them, makes new ones and removes them; Default is edited like the others and never
 // removed or renamed: it is what every session starts with, unless another is picked for it under
@@ -15,7 +15,7 @@ export type { Profile, ProfileOptions } from '@openagt/sessions'
 export interface ProfileChange {
   id?: string
   name?: string
-  /** Its run options, a slice per module, as the modules' controls among its rows wrote them, and how far its sessions take their work. */
+  /** Its session options, a slice per module, as the modules' controls among its rows wrote them, and how far its sessions take their work. */
   options?: ProfileOptions
 }
 

@@ -10,8 +10,8 @@ import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
  *
  * - every module, told the project was removed with its files (`ui.lifecycle`), which answers
  *   what it removed and kept (`modules`). One that refused or failed ends the pass there: the
- *   records and the dashboard's directory stay. sessions refuses while a run is alive,
- *   scheduled-agents while a scheduler set to keep running is.
+ *   records and the dashboard's directory stay. sessions refuses while a session is alive,
+ *   automations while a scheduler set to keep running is.
  * - the agents' records: the project's directory in the personal folder. Left alone when another
  *   project on the list is of the same repository, since that project still reads them.
  * - the dashboard's own directory, `.openagent/`: every file git does not track.
@@ -20,7 +20,7 @@ import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
  * what could not be done is a line in `failed`.
  */
 export interface RemoveFilesOptions {
-  /** Another project on the list that is a checkout of the same repository, by its folder. */
+  /** Another project on the list that is a clone of the same repository, by its folder. */
   recordsUsedBy?: string | undefined
   git?: GitRunner
 }
@@ -29,8 +29,8 @@ export async function removeProjectFiles(root: string, modules: CleanupReport, o
   const git = opts.git ?? nodeGitRunner()
   const report: CleanupReport = { removed: [...modules.removed], kept: [...modules.kept], failed: [...modules.failed] }
 
-  // The modules first: sessions refuses while a run of this machine is alive, and then nothing
-  // of the records or the dashboard's directory may go from under that run.
+  // The modules first: sessions refuses while a session of this computer is alive, and then nothing
+  // of the records or the dashboard's directory may go from under that session.
   if (modules.failed.length > 0) {
     const reason = 'a clean-up before it did not finish'
     report.kept.push({ path: await dataDir(await dataScopeAt(root, git)), reason }, { path: OPENAGENT_DIR, reason })

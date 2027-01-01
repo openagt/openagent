@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 
-// Any read of the daemon from the bar fails the test: the bar asks nothing.
+// Any read of OpenAgent from the bar fails the test: the bar asks nothing.
 vi.mock('../../../../ui/dashboard/rpc/reads.js', () => new Proxy({}, { get: (_t, name) => (name === 'then' ? undefined : () => { throw new Error(`the bar read ${String(name)}`) }) }))
 
 const { NewSessionBar } = await import('./NewSessionBar.js')

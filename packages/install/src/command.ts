@@ -10,7 +10,7 @@ const OPTIONS = helpRows(['Options:', ['-h, --help', 'Show this help.']])
 const HELP = {
   install: `Usage: npx @openagt/install
 
-${helpText('Installs OpenAgent on this computer. The dashboard then starts when you log in, at http://localhost:4200. The install asks for your administrator password, to add the `openagent` command to /usr/local/bin. Run it again to reinstall OpenAgent with its newest version.')}
+${helpText('Installs OpenAgent on this computer. The dashboard then starts when you sign in, at http://localhost:4200. The install asks for your administrator password, to add the `openagent` command to /usr/local/bin. Run it again to reinstall OpenAgent with its newest version.')}
 
 ${helpText('To uninstall it, run `openagent --uninstall`.')}
 

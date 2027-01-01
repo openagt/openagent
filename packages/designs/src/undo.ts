@@ -50,7 +50,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === 
 
 /**
  * A list of things with keys (boards by their file, options by their id) with the change from
- * `from` to `to` carried onto `now`: what it added is added, what it took out is taken out, and of
+ * `from` to `to` carried onto `now`: what it added is added, what it removed is removed, and of
  * what it changed, each field still as `from` had it becomes as `to` has it. A field changed since
  * stays as it is now.
  */
@@ -94,8 +94,8 @@ export function carryHtml(from: string, to: string, now: string): string | undef
 
 /**
  * Carry the change the agent made between the boards kept in `fromDir` and those in `toDir` onto
- * the boards as they are now: from before to after puts an answer in, from after to before takes
- * it out. Every other change stays: a later answer's, a person's by hand. The boards it writes are
+ * the boards as they are now: from before to after puts an answer in, from after to before
+ * removes it. Every other change stays: a later answer's, a person's by hand. The boards it writes are
  * noted as changed by hand, so the agent reads them again before it writes over them. Throws a
  * {@link DesignError}, and writes nothing, when nothing is kept, or a change since is in the same
  * lines of a board.

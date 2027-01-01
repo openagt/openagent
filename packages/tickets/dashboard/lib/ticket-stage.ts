@@ -1,4 +1,4 @@
-import { runSaid } from '@openagt/sessions/parts'
+import { sessionSaid } from '@openagt/sessions/parts'
 import { claimState, heldBack } from '../../src/module.js'
 import type { WorkspaceTicket } from './types.js'
 
@@ -25,12 +25,12 @@ export function ticketStage(ticket: Pick<WorkspaceTicket, 'locked' | 'closed' | 
   return heldBack(ticket) ?? (ticket.planned ? 'planned' : 'unplanned')
 }
 
-/** Whether the run holding a claim is at work right now: its mark pulses and the claim is said in colour. */
+/** Whether the session holding a claim is at work right now: its mark pulses and the claim is said in colour. */
 export function claimWorking(ticket: Pick<WorkspaceTicket, 'holderStatus'>): boolean {
   return ticket.holderStatus === 'running'
 }
 
-/** How the run holding a claim stands, said after its name: "working", "waits on your answer", "session done". */
+/** How the session holding a claim stands, said after its name: "working", "waits on your answer", "session done". */
 export function claimStanding(holderStatus: string): string {
-  return claimState(holderStatus) === 'stale' ? `session ${holderStatus}` : runSaid(holderStatus)
+  return claimState(holderStatus) === 'stale' ? `session ${holderStatus}` : sessionSaid(holderStatus)
 }

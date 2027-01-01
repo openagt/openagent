@@ -14,15 +14,15 @@ import { checkoutOn, worktreeClean } from './worktree.js'
  * conflicts pushes nothing, and the agent merges and resolves it itself.
  *
  * A person pushes a finished agent's branch through the same door, by name (`pushBranchByName`):
- * the agent's checkout when one is still on the branch, under the same clean rule; else the
- * branch itself, pushed when this machine has it, left as it is when only origin does.
+ * the session's copy when one is still on the branch, under the same clean rule; else the
+ * branch itself, pushed when this computer has it, left as it is when only origin does.
  */
 
 /** Why a branch was not pushed. */
 export type PushRefusal =
   /** The directory is not a git worktree root. */
   | 'not-a-worktree'
-  /** The checkout is on no branch; or, by name, neither this machine nor origin has the branch. */
+  /** The copy is on no branch; or, by name, neither this computer nor origin has the branch. */
   | 'no-branch'
   /** The tree holds uncommitted work: commit or delete it first. */
   | 'dirty'
@@ -45,7 +45,7 @@ export type PushOutcome =
   | { ok: false; reason: 'merge-failed'; branch: string; base: string; detail: string }
 
 /**
- * The git setting a git host's package leaves in a checkout's own config when the fork its pushes
+ * The git setting a git host's package leaves in a copy's own config when the fork its pushes
  * go to could not be brought up to the project for want of the `workflow` scope (the project changed
  * files under .github/workflows since): its value is the fork, as `owner/repo`. A push it then
  * refuses for that scope is refused for the fork's state, not for the branch's own changes.
@@ -53,31 +53,31 @@ export type PushOutcome =
 export const FORK_NEEDS_WORKFLOW_SCOPE = 'openagent.forkNeedsWorkflowScope'
 
 /**
- * Push the branch the checkout at `path` is on, once the checkout is clean. With `latest`, origin's
+ * Push the branch the copy at `path` is on, once the copy is clean. With `latest`, origin's
  * latest `base` (its default branch when none is named) is merged in first.
  */
-export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner(), latest?: { base?: string }): Promise<PushOutcome> {
+export async function pushCopy(path: string, git: GitRunner = nodeGitRunner(), latest?: { base?: string }): Promise<PushOutcome> {
   if (!(await isWorktreeRoot(path, git))) return { ok: false, reason: 'not-a-worktree' }
   const branch = await currentBranch(path, git)
   if (!branch) return { ok: false, reason: 'no-branch' }
   if (!(await worktreeClean(path, git).catch(() => false))) return { ok: false, reason: 'dirty', branch }
   const merged = latest !== undefined ? await mergeLatest(path, latest.base, git) : undefined
   if (merged !== undefined && !merged.ok) return { ...merged, branch }
-  // From the checkout itself: its own config may send its pushes elsewhere than the project's folder's (a fork of the account's).
+  // From the copy itself: its own config may send its pushes elsewhere than the project's folder's (a fork of the account's).
   const pushed = await push(path, branch, git)
   return pushed.ok && merged?.merged && 'base' in merged ? { ...pushed, merged: merged.base } : pushed
 }
 
 /**
  * Push a branch by name, from the project: the caller's form, for a person landing a finished
- * agent's work. The checkout under `.branches/` that is on the branch, when one is, is pushed as
+ * agent's work. The copy under `.branches/` that is on the branch, when one is, is pushed as
  * the agent would push it, its clean rule included. Without one, the branch itself: pushed when
- * this machine has it; left as it is when only `origin` has it (a branch pushed from elsewhere,
+ * this computer has it; left as it is when only `origin` has it (a branch pushed from elsewhere,
  * with nothing here to push). Neither: `no-branch`.
  */
 export async function pushBranchByName(repo: string, branch: string, git: GitRunner = nodeGitRunner()): Promise<PushOutcome> {
-  const checkout = await checkoutOn(repo, branch, git)
-  if (checkout !== undefined) return pushCheckout(checkout, git)
+  const copy = await checkoutOn(repo, branch, git)
+  if (copy !== undefined) return pushCopy(copy, git)
   const local = await git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], repo).then(out => out.trim() !== '', () => false)
   if (local) return push(repo, branch, git)
   const remote = await git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], repo).then(out => out.trim() !== '', () => false)
@@ -99,7 +99,7 @@ async function push(repo: string, branch: string, git: GitRunner): Promise<PushO
 /**
  * Push a branch to `origin`. The failure is why git says it was refused ({@link pushReason}), not a stack. No upstream is set:
  * that writes the repository's shared `.git/config`, whose lock a coding agent's own `git config`
- * or `git push -u` in another checkout of the clone would then fail on.
+ * or `git push -u` in another copy of the clone would then fail on.
  */
 export async function pushBranch(
   repo: string,

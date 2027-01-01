@@ -21,8 +21,8 @@ function WaitingShape({ of }: { of: Address['waitingFor'] }) {
 
 // Route the main pane: the Overview dashboard when no project is selected (#471), Settings, a
 // module's page, or a line saying there is no such page. The pages of sessions are a module's (`ui.sessions`).
-export function MainPane({ address, shell, settings, waitingState, agentStarted }: { address: Address; shell: ShellProjects; settings: ShellSettings; waitingState: ReadState; agentStarted: OnStarted }) {
-  const { route, addressesRead, projectId, agentId, pageSegment, scope, scopePending, addressed, unknownProject, projectPending, scopedProjects, modulePages, modulePage, pluginsRead, pluginOff, listedPage, projectWord, waitingFor, hrefOf, selectScope, showDashboard } = address
+export function MainPane({ address, shell, settings, waitingState, sessionStarted }: { address: Address; shell: ShellProjects; settings: ShellSettings; waitingState: ReadState; sessionStarted: OnStarted }) {
+  const { route, addressesRead, projectId, sessionId, pageSegment, scope, scopePending, addressed, unknownProject, projectPending, scopedProjects, modulePages, modulePage, pluginsRead, pluginOff, listedPage, projectWord, waitingFor, hrefOf, selectScope, showDashboard } = address
   const { projects, labels, modules } = shell
   const { sessions, loaded: modulesLoaded } = modules
   const { settingsShown, settingsProps, showSettings } = settings
@@ -41,7 +41,7 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
         <PluginOffPage
           label={pluginOff.label}
           inProject={item !== undefined ? (labels.get(item) ?? item) : undefined}
-          href={hrefOf({ projectId: null, agentId: null, settings: PLUGINS_SETTINGS, ...(item !== undefined ? { settingsItem: item } : {}) })}
+          href={hrefOf({ projectId: null, sessionId: null, settings: PLUGINS_SETTINGS, ...(item !== undefined ? { settingsItem: item } : {}) })}
           onOpen={() => showSettings(PLUGINS_SETTINGS, item)}
         />
       )
@@ -59,7 +59,7 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
               : `There is no page at "${pageSegment}".`
         }
         actionLabel="Go to the Overview"
-        href={hrefOf({ projectId: null, agentId: null })}
+        href={hrefOf({ projectId: null, sessionId: null })}
         onAction={showDashboard}
       />
     )
@@ -70,7 +70,7 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
         title="No such project"
         detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another computer.`}
         actionLabel="Go to the Overview"
-        href={hrefOf({ projectId: null, agentId: null })}
+        href={hrefOf({ projectId: null, sessionId: null })}
         onAction={showDashboard}
       />
     )
@@ -89,7 +89,7 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
               <sessions.OverviewStart
                 projectId={scope ?? SESSIONS_ID}
                 projectName={scope !== null ? (labels.get(scope) ?? null) : null}
-                onStarted={agentStarted}
+                onStarted={sessionStarted}
                 onPickProject={id => selectScope(id === SESSIONS_ID ? null : id)}
               />
             </ModuleSlot>
@@ -101,13 +101,13 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
     )
   }
   // Which project the address names is not known yet, or the code of the pages of sessions is not in: the page's shape, launcher or session.
-  if (projectPending || !modulesLoaded) return agentId === null ? <LauncherShape /> : <ChatShape />
+  if (projectPending || !modulesLoaded) return sessionId === null ? <LauncherShape /> : <ChatShape />
   return (
     <NotFound
       title="Sessions can’t be shown"
       detail="The part of OpenAgent that shows sessions did not load. Reload the page to try again."
       actionLabel="Go to the Overview"
-      href={hrefOf({ projectId: null, agentId: null })}
+      href={hrefOf({ projectId: null, sessionId: null })}
       onAction={showDashboard}
     />
   )

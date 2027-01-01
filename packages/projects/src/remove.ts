@@ -13,7 +13,7 @@ export type RemoveResult = { ok: true; cleanup?: CleanupReport } | { ok: false; 
  * module is told, so what it started there stops (the project's scheduler) and what it kept for
  * the project goes; with `files`, each removes what it left in the folder too, and answers what
  * went and what stayed. The agents' records and the dashboard's own directory go last, and only
- * when no module failed: a module that refused (a run still alive) keeps them for that run.
+ * when no module failed: a module that refused (a session still alive) keeps them for that session.
  */
 export async function removeListed(ctx: { settings: Settings; lifecycle: ProjectsLifecycle }, id: string, files: boolean): Promise<RemoveResult> {
   const listed = await ctx.settings.get(PROJECTS)

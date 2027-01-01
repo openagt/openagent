@@ -37,35 +37,35 @@ import {
   Facts,
 } from '@openagt/ui/module'
 import type { UiPaneProps } from '@openagt/sessions/parts'
-import type { AgentCommit, FileMark } from '../src/run.js'
-import type { RunChanges } from '../src/server.js'
+import type { SessionCommit, FileMark } from '../src/session.js'
+import type { SessionChanges } from '../src/server.js'
 import type { FileDiff } from '../src/diff.js'
-import { commitKey, commitsKey, diffKey, projectKey, runKey } from './keys.js'
-import { readCommit, readCommits, readDiff, readProject, readRepos, readRun } from './reads.js'
+import { commitKey, commitsKey, diffKey, projectKey, sessionKey } from './keys.js'
+import { readCommit, readCommits, readDiff, readProject, readRepos, readSession } from './reads.js'
 import { DiffShape, DiffView, isNewFile } from './DiffView.js'
-import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/repo-file'
 import { CONTEXT_LINES } from '../src/context-lines.js'
 import { foldAll, foldDiff, setChangesSetting, showWhole, useChangesSettings, usePageDiffs, wholeKey } from './settings.js'
 
 // The Changes pane, as Claude Code on the web draws it: in its header a button that hides the list,
-// then search and a ⋮ menu, and under it the branch the changes are measured from and the run's own
+// then search and a ⋮ menu, and under it the branch the changes are measured from and the session's own
 // ("main → agent-…"); the files that changed in a list on the left, each with its lines added and removed,
 // grouped by folder; and on the right every file's diff, one under another, each under its own
 // header that folds it away. A click in the list scrolls to that file's diff. A pane too narrow for
 // both hides the list: its button then shows the list in the diffs' place, until a file is picked.
 //
-// On a run's page, what that run changed, read wherever its work is now (the `run` read), and kept
-// once its work is merged: this list says what the run did and stays. On the project's own page,
+// On a session's page, what that session changed, read wherever its work is now (the `session` read), and kept
+// once its work is merged: this list says what the session did and stays. On the project's own page,
 // the files changed in the project's folder and not committed (the `project` read).
 //
-// Under the list, a run's commits, newest first, with "All changes" above them. A click on a commit
+// Under the list, a session's commits, newest first, with "All changes" above them. A click on a commit
 // shows only that commit: its files in the list, its own diffs on the right, and its name over
-// them. "All changes" goes back to everything the run changed.
+// them. "All changes" goes back to everything the session changed.
 
-const NO_COMMITS: AgentCommit[] = []
+const NO_COMMITS: SessionCommit[] = []
 const NO_CHANGES: Record<string, FileMark> = {}
 const NO_REPOS: string[] = []
-/** The repo a read names, when it is a copy's: no argument at all for the run's own work. */
+/** The repo a read names, when it is a copy's: no argument at all for the session's own work. */
 const repoArg = (repo: string | undefined): [] | [string] => (repo !== undefined ? [repo] : [])
 
 /** The pane while its list is read: rows in a row's shape. */
@@ -152,8 +152,8 @@ function CommitRow({ label, detail, title, picked, onPick }: { label: string; de
 
 interface DiffProps {
   projectId: string
-  agentId: string | undefined
-  /** The run's copy the diff is of; none for the run's own work. */
+  sessionId: string | undefined
+  /** The session's copy the diff is of; none for the session's own work. */
   repo: string | undefined
   path: string
   commit: string | undefined
@@ -206,10 +206,10 @@ function LazyDiff({ root, rows, ...props }: DiffProps & { root: HTMLElement | nu
 /** A diff that is never read again on its own: what the list says of the file, or "Refresh", reads it again. */
 const NO_POLL = 3_600_000
 
-function DiffBody({ projectId, agentId, repo, path, commit, whole, wrap, version, poll, onWhole, rows }: DiffProps & { rows: number }) {
+function DiffBody({ projectId, sessionId, repo, path, commit, whole, wrap, version, poll, onWhole, rows }: DiffProps & { rows: number }) {
   const host = useModuleHost()
-  const read = usePolled<FileDiff | null>(() => readDiff(host, projectId, path, agentId, commit, whole, ...repoArg(repo)), null, poll ? 8_000 : NO_POLL, [projectId, agentId, repo, path, commit, whole, version], {
-    remember: diffKey(projectId, agentId, path, commit, whole, repo),
+  const read = usePolled<FileDiff | null>(() => readDiff(host, projectId, path, sessionId, commit, whole, ...repoArg(repo)), null, poll ? 8_000 : NO_POLL, [projectId, sessionId, repo, path, commit, whole, version], {
+    remember: diffKey(projectId, sessionId, path, commit, whole, repo),
   })
   return (
     // Asked for whole, the diff shown so far stays until the whole file answers: the place clicked is not lost.
@@ -282,20 +282,20 @@ function ChangeSearch({ paths, changes, onPick }: { paths: string[]; changes: Re
 }
 
 /**
- * A run's `value`, held as it was when last kept (`keep`) while the run's files move as it ends
- * (`moving`): the run answers pending for a moment, and what the pane last showed stays. Held for
- * the run it was read for: another run's is never shown.
+ * A session's `value`, held as it was when last kept (`keep`) while the session's files move as it ends
+ * (`moving`): the session answers pending for a moment, and what the pane last showed stays. Held for
+ * the session it was read for: another session's is never shown.
  */
-function useHeld<T>(agentId: string | undefined, value: T, keep: boolean, moving: boolean): T {
-  const held = useRef<{ agentId: string; value: T } | null>(null)
-  if (agentId && keep) held.current = { agentId, value }
+function useHeld<T>(sessionId: string | undefined, value: T, keep: boolean, moving: boolean): T {
+  const held = useRef<{ sessionId: string; value: T } | null>(null)
+  if (sessionId && keep) held.current = { sessionId, value }
   const last = held.current
-  return moving && last !== null && last.agentId === agentId ? last.value : value
+  return moving && last !== null && last.sessionId === sessionId ? last.value : value
 }
 
 /**
  * The pane's name as a menu of the repos whose changes it shows, as Claude Code's Changes header:
- * the project, then each of the run's copies of other repositories, one at a time.
+ * the project, then each of the session's copies of other repositories, one at a time.
  */
 function RepoMenu({ repo, repos, copiesOnly, onRepo }: { repo: string | undefined; repos: readonly string[]; copiesOnly: boolean; onRepo: (repo: string | undefined) => void }) {
   return (
@@ -331,7 +331,7 @@ function ChangesHeader({ files, page, repo, repos, copiesOnly, onRepo, paths, ch
   page: string
   /** The repo shown: none for the project. */
   repo: string | undefined
-  /** The run's copies of other repositories: with any, the pane's name is a menu of the repos. */
+  /** The session's copies of other repositories: with any, the pane's name is a menu of the repos. */
   repos: readonly string[]
   /** The session has no project: the menu lists its copies alone. */
   copiesOnly: boolean
@@ -428,8 +428,8 @@ function ChangeList({ paths, changes, group, picked, rings, onPick }: { paths: s
   )
 }
 
-/** The run's commits, newest first, with "All changes" above them, under a heading that folds them away. */
-function CommitList({ commits, picked, open, onOpen, onPick }: { commits: AgentCommit[]; picked: string | undefined; open: boolean; onOpen: (open: boolean) => void; onPick: (sha: string | undefined) => void }) {
+/** The session's commits, newest first, with "All changes" above them, under a heading that folds them away. */
+function CommitList({ commits, picked, open, onOpen, onPick }: { commits: SessionCommit[]; picked: string | undefined; open: boolean; onOpen: (open: boolean) => void; onPick: (sha: string | undefined) => void }) {
   return (
     <section aria-label="Commits" className={cn('flex shrink-0 flex-col border-t border-hairline', open && 'max-h-1/2')}>
       <h3>
@@ -451,15 +451,15 @@ function CommitList({ commits, picked, open, onOpen, onPick }: { commits: AgentC
   )
 }
 
-export function ChangesPanel({ projectId, agentId, activity, reveal, repo: openedOn, copiesOnly }: UiPaneProps) {
+export function ChangesPanel({ projectId, sessionId, activity, reveal, repo: openedOn, copiesOnly }: UiPaneProps) {
   const host = useModuleHost()
-  // The run's copies of other repositories: the title's menu offers them after the project.
-  const { value: repos } = usePolled<string[]>(agentId ? () => readRepos(host, projectId, agentId) : null, NO_REPOS, 30_000, [projectId, agentId], agentId ? { remember: `changes:repos:${projectId}:${agentId}` } : undefined)
-  // The repo shown: the project, or one of the run's copies of other repositories, picked in the
+  // The session's copies of other repositories: the title's menu offers them after the project.
+  const { value: repos } = usePolled<string[]>(sessionId ? () => readRepos(host, projectId, sessionId) : null, NO_REPOS, 30_000, [projectId, sessionId], sessionId ? { remember: `changes:repos:${projectId}:${sessionId}` } : undefined)
+  // The repo shown: the project, or one of the session's copies of other repositories, picked in the
   // title's menu; a tab opened on a copy starts on it, and a session with no project on its first.
   const [repoPicked, setRepo] = useState(openedOn)
   const repo = repoPicked ?? (copiesOnly ? repos[0] : undefined)
-  const page = `${projectId}/${agentId ?? ''}`
+  const page = `${projectId}/${sessionId ?? ''}`
   const settings = useChangesSettings()
   const { folded, whole } = usePageDiffs(page)
   const [body, setBody] = useState<HTMLElement | null>(null)
@@ -469,20 +469,20 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
   const [peek, setPeek] = useState(false)
   const listShown = narrow ? peek : settings.list
   const [commitsOpen, setCommitsOpen] = useState(true)
-  const { value: projectChanges, state: projectState, reload: reloadProject } = usePolled<Record<string, FileMark>>(agentId ? null : () => readProject(host, projectId), NO_CHANGES, 8_000, [projectId, agentId], { remember: projectKey(projectId) })
-  const { value: answer, state: runState, reload } = usePolled<RunChanges | null>(agentId ? () => readRun(host, projectId, agentId, ...repoArg(repo)) : null, null, 8_000, [projectId, agentId, repo], agentId ? { remember: runKey(projectId, agentId, repo) } : undefined)
-  // The run's copies of other repositories: the title's menu offers them after the project.
-  // A run whose files move as it ends answers pending for a moment: the list it last showed stays.
+  const { value: projectChanges, state: projectState, reload: reloadProject } = usePolled<Record<string, FileMark>>(sessionId ? null : () => readProject(host, projectId), NO_CHANGES, 8_000, [projectId, sessionId], { remember: projectKey(projectId) })
+  const { value: answer, state: sessionState, reload } = usePolled<SessionChanges | null>(sessionId ? () => readSession(host, projectId, sessionId, ...repoArg(repo)) : null, null, 8_000, [projectId, sessionId, repo], sessionId ? { remember: sessionKey(projectId, sessionId, repo) } : undefined)
+  // The session's copies of other repositories: the title's menu offers them after the project.
+  // A session whose files move as it ends answers pending for a moment: the list it last showed stays.
   const moving = answer?.source === 'pending'
-  const run = useHeld(agentId, answer, answer !== null && 'changes' in answer, moving)
-  const { value: commitsRead, state: commitsState, reload: reloadCommits } = usePolled<AgentCommit[]>(agentId ? () => readCommits(host, projectId, agentId, ...repoArg(repo)) : null, NO_COMMITS, 8_000, [projectId, agentId, repo], agentId ? { remember: commitsKey(projectId, agentId, repo) } : undefined)
-  // As with the list of files: while the run's files move as it ends, the commits last read stay.
-  const commits = useHeld(agentId, commitsRead, commitsState !== 'unknown' && !moving, moving)
-  // The commit picked on this page, while it is still one of the run's; none picked is "All changes".
-  const [commitClick, setCommitClick] = useState<{ agentId: string; sha: string } | null>(null)
-  const commit = commitClick !== null && commitClick.agentId === agentId ? commits.find(c => c.sha === commitClick.sha) : undefined
+  const session = useHeld(sessionId, answer, answer !== null && 'changes' in answer, moving)
+  const { value: commitsRead, state: commitsState, reload: reloadCommits } = usePolled<SessionCommit[]>(sessionId ? () => readCommits(host, projectId, sessionId, ...repoArg(repo)) : null, NO_COMMITS, 8_000, [projectId, sessionId, repo], sessionId ? { remember: commitsKey(projectId, sessionId, repo) } : undefined)
+  // As with the list of files: while the session's files move as it ends, the commits last read stay.
+  const commits = useHeld(sessionId, commitsRead, commitsState !== 'unknown' && !moving, moving)
+  // The commit picked on this page, while it is still one of the session's; none picked is "All changes".
+  const [commitClick, setCommitClick] = useState<{ sessionId: string; sha: string } | null>(null)
+  const commit = commitClick !== null && commitClick.sessionId === sessionId ? commits.find(c => c.sha === commitClick.sha) : undefined
   const sha = commit?.sha
-  const { value: commitChanges, state: commitState } = usePolled<Record<string, FileMark> | null>(agentId && sha ? () => readCommit(host, projectId, agentId, sha, ...repoArg(repo)) : null, null, 60_000, [projectId, agentId, repo, sha], agentId && sha ? { remember: commitKey(projectId, agentId, sha, repo) } : undefined)
+  const { value: commitChanges, state: commitState } = usePolled<Record<string, FileMark> | null>(sessionId && sha ? () => readCommit(host, projectId, sessionId, sha, ...repoArg(repo)) : null, null, 60_000, [projectId, sessionId, repo, sha], sessionId && sha ? { remember: commitKey(projectId, sessionId, sha, repo) } : undefined)
   // "Refresh" in the ⋮ menu: every read again now, the diffs too.
   const [refresh, setRefresh] = useState(0)
   // The agent did something: read again now rather than on the next poll, once per burst, and the
@@ -500,9 +500,9 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
 
   // The file picked: the one clicked in this list, or the first of the list while none is, or once
   // the one clicked is no longer in the list. A click counts for the list it was made in: another
-  // run's list, and another commit's, starts at its own first file.
-  const [click, setClick] = useState<{ agentId: string | undefined; sha: string | undefined; path: string; at: number } | null>(null)
-  const clicked = click !== null && click.agentId === agentId && click.sha === sha ? click.path : null
+  // session's list, and another commit's, starts at its own first file.
+  const [click, setClick] = useState<{ sessionId: string | undefined; sha: string | undefined; path: string; at: number } | null>(null)
+  const clicked = click !== null && click.sessionId === sessionId && click.sha === sha ? click.path : null
   // A changed file asked for from the chat ("Open diff") is picked as a click on it in "All
   // changes" is: once for each ask, so a click made in the list after it stands.
   const revealedAt = reveal?.at
@@ -511,15 +511,15 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
     if (revealedAt === undefined || revealedPath === undefined || revealedAt <= revealTaken) return
     revealTaken = revealedAt
     setCommitClick(null)
-    setClick({ agentId, sha: undefined, path: revealedPath, at: Date.now() })
+    setClick({ sessionId, sha: undefined, path: revealedPath, at: Date.now() })
     setPeek(false)
-  }, [revealedAt, revealedPath, agentId])
-  const all = agentId ? (run && 'changes' in run ? run.changes : NO_CHANGES) : projectChanges
+  }, [revealedAt, revealedPath, sessionId])
+  const all = sessionId ? (session && 'changes' in session ? session.changes : NO_CHANGES) : projectChanges
   const changes = commit ? (commitChanges ?? NO_CHANGES) : all
   // One order for the list and the diffs, so the first row is the first diff.
   const paths = useMemo(() => listOrder(Object.keys(changes).sort((a, b) => a.localeCompare(b)), settings.group), [changes, settings.group])
   // A file asked for from the chat may be named by its whole path on disk, where the page does not
-  // know the run's checkout: the listed file that path ends with is the one meant.
+  // know the session's copy: the listed file that path ends with is the one meant.
   const meant = clicked === null || paths.includes(clicked) ? clicked : (paths.filter(path => clicked.endsWith(`/${path}`)).sort((a, b) => b.length - a.length)[0] ?? null)
   const picked = meant !== null && paths.includes(meant) ? meant : paths[0]
 
@@ -531,13 +531,13 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
     sections.current.get(meant)?.scrollIntoView({ block: 'start' })
   }, [clickedAt, meant])
   const pick = (path: string) => {
-    setClick({ agentId, sha, path, at: Date.now() })
+    setClick({ sessionId, sha, path, at: Date.now() })
     setPeek(false)
   }
 
-  // Only work that changed something is merged or not: a run that changed nothing, or one starting, says neither.
-  const merged = agentId !== undefined && run !== null && 'merged' in run ? run.merged : undefined
-  const between = run && 'changes' in run && run.from && run.to ? { from: run.from, to: run.to } : undefined
+  // Only work that changed something is merged or not: a session that changed nothing, or one starting, says neither.
+  const merged = sessionId !== undefined && session !== null && 'merged' in session ? session.merged : undefined
+  const between = session && 'changes' in session && session.from && session.to ? { from: session.from, to: session.to } : undefined
   const [diffsElement, setDiffsElement] = useState<HTMLElement | null>(null)
   // `files`: whether there are files to search and list. A pane with none draws neither press.
   const header = (files: boolean) => (
@@ -545,7 +545,7 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
       files={files}
       page={page}
       repo={repo}
-      repos={agentId ? repos : NO_REPOS}
+      repos={sessionId ? repos : NO_REPOS}
       copiesOnly={copiesOnly === true}
       onRepo={next => {
         setRepo(next)
@@ -578,22 +578,22 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
       <Reading className="px-4 py-2" />
     </>
   )
-  if (agentId) {
-    if (runState === 'unknown' || commitsState === 'unknown' || !run || run.source === 'pending') return waiting
-    if (run.source === 'gone') return line('Could not find this session’s changes: neither its folder nor its branch is on this computer.')
+  if (sessionId) {
+    if (sessionState === 'unknown' || commitsState === 'unknown' || !session || session.source === 'pending') return waiting
+    if (session.source === 'gone') return line('Could not find this session’s changes: neither its folder nor its branch is on this computer.')
   } else if (projectState === 'unknown') return waiting
   // A session that works in the project's own folder: what is uncommitted there, whoever changed it.
-  const inFolder = agentId !== undefined && run?.source === 'folder'
-  if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId && !inFolder ? 'This session changed no files.' : 'No uncommitted changes in the project’s folder.')
+  const inFolder = sessionId !== undefined && session?.source === 'folder'
+  if (Object.keys(all).length === 0 && commits.length === 0) return line(sessionId && !inFolder ? 'This session changed no files.' : 'No uncommitted changes in the project’s folder.')
 
-  const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? (inFolder ? 'Uncommitted changes in the project’s folder, yours included' : undefined) : 'Uncommitted changes in the project’s folder'
+  const caption = commit ? `${commit.short} ${commit.subject}` : sessionId ? (inFolder ? 'Uncommitted changes in the project’s folder, yours included' : undefined) : 'Uncommitted changes in the project’s folder'
   // What stands where the diffs would be, when the list is empty.
   const nothing = commit ? (commitState !== 'unknown' ? 'This commit changed no files.' : undefined) : 'No changes left: this session’s commits undo each other.'
   return (
     <>
       {header(true)}
       {/* The branches the changes are between, as Claude Code's: the branch measured from whole, then
-          the run's own, cut in its middle so two runs' branches stay told apart, and whether they are
+          the session's own, cut in its middle so two sessions' branches stay told apart, and whether they are
           merged: quiet, on a line of their own under the head. */}
       {between && (
         <p title={`${between.from} → ${between.to}`} className="flex h-8 shrink-0 items-center gap-1 border-b border-hairline px-4 text-xs text-muted-foreground">
@@ -606,8 +606,8 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
       <div ref={setBody} className="flex min-h-0 min-w-0 flex-auto">
         {listShown && (
           <div className={cn('flex min-h-0 flex-col', narrow ? 'w-full' : 'w-1/2 max-w-72 min-w-48 shrink-0 border-r border-hairline')}>
-            <ChangeList paths={paths} changes={changes} group={settings.group} picked={picked} rings={agentId !== undefined} onPick={pick} />
-            {agentId && commits.length > 0 && <CommitList commits={commits} picked={sha} open={commitsOpen} onOpen={setCommitsOpen} onPick={chosen => setCommitClick(chosen === undefined ? null : { agentId, sha: chosen })} />}
+            <ChangeList paths={paths} changes={changes} group={settings.group} picked={picked} rings={sessionId !== undefined} onPick={pick} />
+            {sessionId && commits.length > 0 && <CommitList commits={commits} picked={sha} open={commitsOpen} onOpen={setCommitsOpen} onPick={chosen => setCommitClick(chosen === undefined ? null : { sessionId, sha: chosen })} />}
           </div>
         )}
         {!(narrow && listShown) && (
@@ -652,14 +652,14 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
                       root={diffsElement}
                       rows={rowsExpected(mark)}
                       projectId={projectId}
-                      agentId={agentId}
+                      sessionId={sessionId}
                       repo={repo}
                       path={path}
                       commit={sha}
                       whole={whole.has(wholeKey(path, sha))}
                       wrap={settings.wrap}
                       version={`${refresh}:${burst}:${mark.status}:${mark.committed}:${mark.added ?? ''}:${mark.removed ?? ''}`}
-                      poll={agentId === undefined}
+                      poll={sessionId === undefined}
                       onWhole={() => showWhole(page, path, sha)}
                     />
                   )}

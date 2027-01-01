@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { sessionsHome, type Store } from '@openagt/local-data'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
-import { listRuns, lockHolder, sessionsOf, type RunCard } from '@openagt/sessions'
-import { listSessionFolders, worktreeDirEntries } from '@openagt/sessions/folder'
+import { listSessions, lockHolder, sessionsOf, type SessionCard } from '@openagt/sessions'
+import { listSessionFolders, projectCopies } from '@openagt/sessions/folder'
 import { prunePnpm, sizesOf, writtenSince } from './commands.js'
 import { changeHistory, readHistory } from './history.js'
 import { inUse } from './in-use.js'
@@ -64,37 +64,37 @@ interface Session {
   id: string
   project?: ProjectRef
   /** Its record; none for a folder OpenAgent has no record of. */
-  card?: RunCard
-  /** Its checkout of its project, and its session's folder: what it worked in, its copies of repos, its scratch folder. None once they were deleted. */
+  card?: SessionCard
+  /** Its copy of its project, and its session's folder: what it worked in, its copies of repos, its scratch folder. None once they were deleted. */
   folders: string[]
 }
 
 const OVER = new Set(['done', 'stopped', 'failed'])
 
 /** When a session was last used, by its record: its last turn's end, or its start. */
-function lastTurn(card: RunCard): number {
+function lastTurn(card: SessionCard): number {
   return Math.max(...[card.startedAt, card.turnStartedAt, card.promptedAt, card.endedAt].flatMap(at => (at !== undefined && !Number.isNaN(Date.parse(at)) ? [Date.parse(at)] : [])))
 }
 
-/** Every session here: those of `projects` and those in none, by their records, their checkouts and their folders in the sessions home. */
+/** Every session here: those of `projects` and those in none, by their records, their copies and their folders in the sessions home. */
 async function sessionsHere(projects: readonly ProjectRef[]): Promise<Session[]> {
   const home = sessionsHome()
-  const cards = new Map<string, { card: RunCard; project?: ProjectRef }>()
+  const cards = new Map<string, { card: SessionCard; project?: ProjectRef }>()
   const folders = new Map<string, string[]>()
   const add = (id: string, path: string): void => void folders.set(id, [...(folders.get(id) ?? []), path])
   const inProject = new Map<string, ProjectRef>()
-  for (const card of await listRuns(home)) cards.set(card.id, { card })
+  for (const card of await listSessions(home)) cards.set(card.id, { card })
   for (const project of projects) {
-    for (const card of await listRuns(project.dir)) cards.set(card.id, { card, project })
-    for (const { agentId, path } of await worktreeDirEntries(project.dir)) {
-      add(agentId, path)
-      inProject.set(agentId, project)
+    for (const card of await listSessions(project.dir)) cards.set(card.id, { card, project })
+    for (const { sessionId, path } of await projectCopies(project.dir)) {
+      add(sessionId, path)
+      inProject.set(sessionId, project)
     }
   }
   for (const { id, path } of await listSessionFolders(home)) add(id, path)
   return [...new Set([...cards.keys(), ...folders.keys()])].map(id => {
     const recorded = cards.get(id)
-    // Two clones of one repository share their records: the one with its checkout is where it worked.
+    // Two clones of one repository share their records: the one with its copy is where it worked.
     const project = inProject.get(id) ?? recorded?.project
     return { id, folders: folders.get(id) ?? [], ...(recorded ? { card: recorded.card } : {}), ...(project ? { project } : {}) }
   })
@@ -135,7 +135,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
 
   const working = async ({ id, card, project }: Session): Promise<boolean> =>
     card?.status === 'running' || card?.status === 'paused' || (await lockHolder(project?.dir ?? sessionsHome(), id, isAlive)) !== undefined
-  /** Whether a session was not used for `days` days: by its record, else, with none (its project was taken off OpenAgent), by the files in its folder. */
+  /** Whether a session was not used for `days` days: by its record, else, with none (its project was removed from OpenAgent), by the files in its folder. */
   const unusedFor = async ({ card, folders }: Session, days: number): Promise<boolean> => {
     if (card !== undefined) return now.getTime() - lastTurn(card) > days * DAY_MS
     for (const folder of folders) if (await writtenSince(folder, days)) return false
@@ -207,7 +207,7 @@ export async function cleanPnpm(host: CleanHost, deps: CleanDeps = {}): Promise<
   if ((await readHistory(deps.store)).pnpmDue !== true) return
   const isAlive = deps.isAlive ?? isPidAlive
   for (const dir of [sessionsHome(), ...(await host.projects()).map(project => project.dir)]) {
-    for (const card of await listRuns(dir)) if ((await lockHolder(dir, card.id, isAlive)) !== undefined) return
+    for (const card of await listSessions(dir)) if ((await lockHolder(dir, card.id, isAlive)) !== undefined) return
   }
   await (deps.prune ?? prunePnpm)()
   await changeHistory(({ pnpmDue: _, ...history }) => history, deps.store)

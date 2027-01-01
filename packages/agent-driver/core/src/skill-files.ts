@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { configFile, writePrivate } from './private-files.js'
 
 // What the `SKILL.md` of each skill an agent was given said, as the agent's program had it, so a
-// session's page shows it after the file changed or went with its checkout (#3053). Kept once on
+// session's page shows it after the file changed or went with its copy (#3053). Kept once on
 // this computer, under its content's hash, and only named in a session's log: the skills of one
 // session are hundreds of kilobytes, the same ones in every session. One folder of the user's,
 // `$XDG_CONFIG_HOME/openagent-skill-files` or `~/.openagent-skill-files`, beside the images'

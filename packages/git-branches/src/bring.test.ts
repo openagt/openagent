@@ -21,7 +21,7 @@ const commit = async (dir: string, file: string, message: string): Promise<strin
 }
 const tip = async (dir: string, ref: string): Promise<string> => (await git(['rev-parse', '--verify', '--quiet', ref], dir).catch(() => '')).trim()
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
-const BRANCH = 'agent-run1'
+const BRANCH = 'agent-session1'
 
 /** A folder with no remote on main, and a session's copy of it where the agent committed once. */
 async function copied(): Promise<{ dir: string; folder: string; copy: string; work: string }> {
@@ -29,7 +29,7 @@ async function copied(): Promise<{ dir: string; folder: string; copy: string; wo
   const folder = join(dir, 'app')
   await git(['init', '-q', '-b', 'main', folder], dir)
   await commit(folder, 'README.md', 'first')
-  const { path } = await openSessionFolder(join(dir, 'home'), 'run1', [{ name: 'app', from: folder }], git)
+  const { path } = await openSessionFolder(join(dir, 'home'), 'session1', [{ name: 'app', from: folder }], git)
   const copy = join(path, 'app')
   const work = await commit(copy, 'work.md', 'the agent')
   return { dir, folder, copy, work }

@@ -127,7 +127,7 @@ function load(url: string): Promise<UiModuleDefinition | undefined> {
 
 /**
  * Where the page's one sheet of classes is served for a set of modules: the dashboard's own and
- * every listed module's, compiled together by the daemon (src/dashboard/page-styles.ts), so
+ * every listed module's, compiled together by OpenAgent (src/dashboard/page-styles.ts), so
  * Tailwind alone orders every class on the page. The address names the dashboard's build and each
  * module's version, so a browser keeps each set's sheet for good.
  */

@@ -23,8 +23,8 @@ export const removePicture = act(async (host: RpcComputerHost, _input: object): 
 })
 
 /**
- * On a machine shared by a team, a person's name and picture are their GitHub account's, from
- * their sign-in: the one kept here is the machine owner's, and nobody signed in changes it.
+ * On a computer shared by a team, a person's name and picture are their GitHub account's, from
+ * their sign-in: the one kept here is the computer owner's, and nobody signed in changes it.
  */
 function fromGitHub(host: RpcComputerHost): void {
   if (host.caller) throw new Error('On a shared computer, your name and picture come from your GitHub account.')

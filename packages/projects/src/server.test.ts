@@ -17,7 +17,7 @@ import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, cha
 
 for (const [key, value] of Object.entries({ GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com' })) process.env[key] = value
 
-test('Add project adds the path, trimmed, tells the app, and refuses no path; Remove project takes it off by its id, refusing none', async () => {
+test('Add project adds the path, trimmed, tells the app, and refuses no path; Remove project removes it by its id, refusing none', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-server-')))
   const told: string[] = []
   const host = computerRpcHost({
@@ -142,7 +142,7 @@ test('the folder browser lists a folder of this computer, `~` the home folder', 
   }
 })
 
-test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the machine's owner, on a machine shared by a team", async () => {
+test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the computer's owner, on a computer shared by a team", async () => {
   const settings = memorySettings()
   const record = { id: 'shop-1', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z' }
   const blog = { id: 'blog-1', path: '/work/blog', addedAt: '2026-11-27T00:00:00.000Z' }
@@ -152,7 +152,7 @@ test("Settings › Project changes a project's name, description, colour, pictur
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', label: '  Shop  ', description: ' A shop.\nIt sells things. ', color: PROJECT_COLORS[1], logo, repos: ['https://github.com/vikejs/vike.git', 'github.com/VikeJS/vike', 'git@github.com:me/agent.git'] }), { ok: true })
   const shop = async () => (await settings.get(PROJECTS)).find(project => project.id === 'shop-1')
   assert.deepEqual(await shop(), { ...record, label: 'Shop', description: 'A shop.\nIt sells things.', color: PROJECT_COLORS[1], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
-  // A part not named stays; `null`, an empty name and an empty description take one off; the other project is left as it was.
+  // A part not named stays; `null`, an empty name and an empty description remove one; the other project is left as it was.
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', logo: null, label: ' ', description: '  ' }), { ok: true })
   assert.deepEqual(await shop(), { ...record, color: PROJECT_COLORS[1], repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', color: null, repos: [] }), { ok: true })
@@ -176,7 +176,7 @@ test("Settings › Project changes a project's name, description, colour, pictur
   assert.deepEqual(await shop(), record)
   assert.deepEqual(await changeIdentity(owner, { projectId: 'gone', label: 'Gone' }), { ok: false, error: 'There is no such project on this computer.' })
 
-  // On a machine shared by a team, a member sees it and is refused a change; no owner is, the first or another.
+  // On a computer shared by a team, a member sees it and is refused a change; no owner is, the first or another.
   const teammate = computerRpcHost({ settings, caller: { login: 'rom', owner: false, owners: ['suleimansh', 'ana'] } })
   assert.deepEqual(await identityRights(teammate, {}), { mayChange: false })
   assert.deepEqual(await changeIdentity(teammate, { projectId: 'shop-1', label: 'Mine' }), { ok: false, error: "Only @suleimansh or @ana changes a project's name, description, logo and repos." })

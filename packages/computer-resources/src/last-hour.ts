@@ -1,5 +1,5 @@
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
-import type { MemoryLook } from './machine.js'
+import type { MemoryLook } from './computer.js'
 
 /**
  * The looks of the last hour, which the card's graphs show. They are in memory while OpenAgent runs, and in this

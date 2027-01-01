@@ -12,7 +12,7 @@ import { workAroundVimiumEscape } from './lib/vimium-escape.js'
 import { readTeamState, setDrawnSignedIn, TeamContext, useTeamState, type TeamState } from './lib/team.js'
 import type { ReactNode } from 'react'
 
-// The dashboard's entry point. Everything here is the browser's: the daemon serves a static
+// The dashboard's entry point. Everything here is the browser's: OpenAgent serves a static
 // `index.html` plus fingerprinted assets and answers RPCs, and the app routes itself client-side
 // off the URL (lib/use-route.ts).
 //
@@ -40,7 +40,7 @@ if (!root) throw new Error('no #root in index.html')
 
 preloadModules()
 
-// Team mode first (lib/team.ts): on a shared machine a browser not signed in gets the sign-in and
+// Team mode first (lib/team.ts): on a shared computer a browser not signed in gets the sign-in and
 // nothing of the dashboard. The document's loading frame stays in place while this read is out.
 void readTeamState().then(team => {
   const signedOut = team.on && team.person === undefined

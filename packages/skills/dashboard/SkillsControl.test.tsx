@@ -5,7 +5,7 @@ import { fakeHost, hoverTooltip, openMenu, renderWithHost } from '@openagt/ui/mo
 import type { UiComposerControlProps } from '@openagt/sessions/parts'
 import { GearMenu, gear, linePress, loadingLines, openSetupLine } from '@openagt/sessions/parts/testing'
 import { SKILLS_IN_VIEW, SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { SkillChoices } from './calls.js'
 
 // The gear's Skills line, drawn in the shell's gear, its server part's answers as a test gives them.
@@ -17,9 +17,9 @@ const PLUGINS = [
   { name: 'notify', label: 'Notify', skills: [] },
 ]
 /** What the profiles a session may be on have of the skills, as the box hands them to its controls (`defaults`). */
-const QUIET: RunOptions = { skills: { project: 'none' } }
-const LEAN: RunOptions = { plugins: { without: ['readability'] } }
-const STYLED: RunOptions = { skills: { installed: { style: true, notes: false } } }
+const QUIET: SessionOptions = { skills: { project: 'none' } }
+const LEAN: SessionOptions = { plugins: { without: ['readability'] } }
+const STYLED: SessionOptions = { skills: { installed: { style: true, notes: false } } }
 /** What the line picks from: no skill installed on the computer unless a test installs some. */
 let choices: Omit<SkillChoices, 'installed'> & { installed?: SkillChoices['installed'] }
 const answer = async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> =>
@@ -71,7 +71,7 @@ const openCounting = async (count: number): Promise<void> => openMenu(await coun
 const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
 
 describe("the launcher's Skills line", () => {
-  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins and the skills in Settings", async () => {
+  test("it counts what the next session gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins and the skills in Settings", async () => {
     draw()
     await openCounting(4)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
@@ -124,12 +124,12 @@ describe("the launcher's Skills line", () => {
     expect(await says({}, 6)).toBe('+3 more')
     expect(await says({ skills: { installed: { style: true, notes: true } } }, 7)).toBe('+4 more')
     expect(await says({ skills: { project: ['plan'] } }, 5)).toBe('+2 more')
-    // A chip pressed off changes what the run gets, not what the chips do not show.
+    // A chip pressed off changes what the session gets, not what the chips do not show.
     expect(await says({ plugins: { without: ['readability'] } }, 5)).toBe('+3 more')
     expect(await says({ skills: { project: 'none', installed: { style: false } } }, 3)).toBe('More')
   })
 
-  test('a plugin unticked is one the run goes without, its skills with it; ticked again, it is back', async () => {
+  test('a plugin unticked is one the session goes without, its skills with it; ticked again, it is back', async () => {
     const { onChange } = draw()
     await openCounting(4)
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Ask' }))
@@ -225,7 +225,7 @@ describe("the launcher's Skills line", () => {
 describe("a session's Skills line, said and not offered", () => {
   test('a line that names the skills the session got, opens no list, its hover saying where they come from', async () => {
     choices = { always: [], plugins: PLUGINS, project: ['tickets', 'queue'] }
-    draw({ in: 'session', agentId: 'a1', options: { plugins: { without: ['readability'] }, skills: { project: ['tickets'] } } })
+    draw({ in: 'session', sessionId: 'a1', options: { plugins: { without: ['readability'] }, skills: { project: ['tickets'] } } })
     const said = await naming('ask, tickets')
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
     expect(said.closest('[data-setup-line]')!.querySelector('button')).toBeNull()
@@ -233,39 +233,39 @@ describe("a session's Skills line, said and not offered", () => {
     expect(say).toHaveBeenLastCalledWith({ words: '2 skills' })
     cleanup()
     choices = { always: [], plugins: PLUGINS, project: [] }
-    draw({ in: 'session', agentId: 'a1', projectId: null, options: {} })
+    draw({ in: 'session', sessionId: 'a1', projectId: null, options: {} })
     expect((await hoverTooltip(await naming('ask, readability'))).textContent).toBe('This session got the skills of every enabled plugin, and no project skill')
   })
 
   test("a session that picked nothing got its profile's, as its record names it; one that picked got its picks", async () => {
     choices = { always: [], plugins: PLUGINS, project: ['tickets', 'queue'] }
-    draw({ in: 'session', agentId: 'a1', defaults: QUIET })
+    draw({ in: 'session', sessionId: 'a1', defaults: QUIET })
     expect((await hoverTooltip(await naming('ask, readability'))).textContent).toBe('This session got the skills of every enabled plugin, and no project skill')
     cleanup()
-    draw({ in: 'session', agentId: 'a1', defaults: QUIET, options: { skills: { project: 'all' } } })
+    draw({ in: 'session', sessionId: 'a1', defaults: QUIET, options: { skills: { project: 'all' } } })
     expect(await naming('ask, readability, tickets, queue')).toBeTruthy()
     cleanup()
-    draw({ in: 'session', agentId: 'a1', defaults: LEAN })
+    draw({ in: 'session', sessionId: 'a1', defaults: LEAN })
     expect((await hoverTooltip(await naming('ask, tickets, queue'))).textContent).toBe('This session got the skills of every enabled plugin except Readability, and every project skill')
     cleanup()
-    draw({ in: 'session', agentId: 'a1', defaults: LEAN, options: { plugins: { without: [] } } })
+    draw({ in: 'session', sessionId: 'a1', defaults: LEAN, options: { plugins: { without: [] } } })
     expect(await naming('ask, readability, tickets, queue')).toBeTruthy()
   })
 
   test('a project skill named as a module\'s is named once; a session with none says so', async () => {
     choices = { always: ['github'], plugins: PLUGINS, project: ['github', 'tickets'] }
-    draw({ in: 'session', agentId: 'a1', options: {} })
+    draw({ in: 'session', sessionId: 'a1', options: {} })
     expect(await naming('github, ask, readability, tickets')).toBeTruthy()
     cleanup()
     choices = { always: [], plugins: [], project: ['tickets'] }
-    draw({ in: 'session', agentId: 'a1', options: { skills: { project: 'none' } } })
+    draw({ in: 'session', sessionId: 'a1', options: { skills: { project: 'none' } } })
     expect(await naming('None')).toBeTruthy()
   })
 
   test(`past ${SKILLS_IN_VIEW}, the first are named in view and the rest open from "+N more"`, async () => {
     const project = Array.from({ length: 12 }, (_, i) => `skill-${i + 1}`)
     choices = { always: [], plugins: PLUGINS, project }
-    draw({ in: 'session', agentId: 'a1', options: {} })
+    draw({ in: 'session', sessionId: 'a1', options: {} })
     expect(await naming(['ask', 'readability', ...project.slice(0, SKILLS_IN_VIEW - 2)].join(', '))).toBeTruthy()
     const more = screen.getByRole('button', { name: '4 more skills' })
     expect(more.textContent).toBe('+4 more')
@@ -275,18 +275,18 @@ describe("a session's Skills line, said and not offered", () => {
 
   test("opened again after a reload, its line is whole from this browser's store, before its read answers", async () => {
     choices = { always: [], plugins: PLUGINS, project: ['tickets'] }
-    draw({ in: 'session', agentId: 'a1', options: {} })
+    draw({ in: 'session', sessionId: 'a1', options: {} })
     await naming('ask, readability, tickets')
     cleanup()
     forgetRemembered()
     call.mockImplementation(() => new Promise(() => {}))
-    draw({ in: 'session', agentId: 'a1', options: {} })
+    draw({ in: 'session', sessionId: 'a1', options: {} })
     expect(await naming('ask, readability, tickets')).toBeTruthy()
   })
 })
 
 describe("a profile's own skills, in its editor", () => {
-  test("every plugin that gives runs something, its own picks over Default's: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
+  test("every plugin that gives sessions something, its own picks over Default's: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
     const { onChange } = draw({ in: 'profile', projectId: null, options: { plugins: { without: ['readability'] } } })
     const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
@@ -327,7 +327,7 @@ test("a profile's editor starts from Default's picks where the profile has none:
 describe('the skills installed on the computer, in the Skills line', () => {
   const INSTALLED = [{ name: 'style', on: true }, { name: 'notes', on: false }]
 
-  test("the launcher ticks each one the next run gets, by its default under a profile that names none; a tick is written whole over the profile's, and one back to what the profile gives says nothing", async () => {
+  test("the launcher ticks each one the next session gets, by its default under a profile that names none; a tick is written whole over the profile's, and one back to what the profile gives says nothing", async () => {
     choices = { always: [], plugins: PLUGINS, project: [], installed: INSTALLED }
     const { onChange } = draw()
     // Ask, Readability and style: notes is off by default.
@@ -354,7 +354,7 @@ describe('the skills installed on the computer, in the Skills line', () => {
 
   test("a session's row names the installed skills it got, and its hover says them", async () => {
     choices = { always: [], plugins: PLUGINS, project: [], installed: INSTALLED }
-    draw({ in: 'session', agentId: 'a1', options: { skills: { installed: { style: false, notes: true } } } })
+    draw({ in: 'session', sessionId: 'a1', options: { skills: { installed: { style: false, notes: true } } } })
     expect((await hoverTooltip(await naming('ask, readability, notes'))).textContent).toBe('This session got the skills of every enabled plugin, the installed skill notes, and every project skill')
   })
 
@@ -373,7 +373,7 @@ describe('the skills installed on the computer, in the Skills line', () => {
 })
 
 describe('what the picks say', () => {
-  test("the skills a run gets of its modules': those of the modules with no switch, then those of each plugin it does not go without", () => {
+  test("the skills a session gets of its modules': those of the modules with no switch, then those of each plugin it does not go without", () => {
     expect(sessionSkills({ always: [], plugins: PLUGINS }, [])).toEqual(['ask', 'readability'])
     expect(sessionSkills({ always: [], plugins: PLUGINS }, ['readability'])).toEqual(['ask'])
     expect(sessionSkills({ always: ['github'], plugins: PLUGINS }, ['ask'])).toEqual(['github', 'readability'])
@@ -390,7 +390,7 @@ describe('what the picks say', () => {
     expect(skillPicksSaid({ without: [], project: undefined, installed: { style: false } }, { plugins: [], installed })).toBe('the skills of every enabled plugin, no installed skill, and every project skill')
   })
 
-  test("the installed skills a run gets: each its pick names on, each it does not name that is on by default", () => {
+  test("the installed skills a session gets: each its pick names on, each it does not name that is on by default", () => {
     const installed = [{ name: 'style', on: true }, { name: 'notes', on: false }, { name: 'tone', on: true }]
     expect(installedKept(installed, undefined)).toEqual(['style', 'tone'])
     expect(installedKept(installed, { notes: true, tone: false })).toEqual(['style', 'notes'])

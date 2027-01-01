@@ -38,7 +38,7 @@ interface Page {
 
 export interface LiveRooms {
   /**
-   * Take page `socket` into the room `key`, kept in `file`, as `you` (none: a page on a machine of
+   * Take page `socket` into the room `key`, kept in `file`, as `you` (none: a page on a computer of
    * one person, which shows no cursor). The room is read from its file first when no page is in it.
    */
   join(key: string, file: string, socket: WebSocket, you: LivePerson | undefined): Promise<void>
@@ -189,7 +189,7 @@ function heard(room: Room, socket: WebSocket, message: Uint8Array): void {
 
 /**
  * A page's awareness update as the room takes it: each state's `person` the one the page signed in
- * as (none on a machine of one person), whoever it said; a client another page is, refused.
+ * as (none on a computer of one person), whoever it said; a client another page is, refused.
  */
 function stamped(room: Room, socket: WebSocket, update: Uint8Array): Uint8Array {
   const page = room.pages.get(socket)!

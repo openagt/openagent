@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { GitPullRequestArrow } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, cn, nextRunAgain, useModuleHost, usePolled } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, cn, nextSessionAgain, useModuleHost, usePolled } from '@openagt/ui/module'
 import { SetupLine, SetupSaid, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { server } from './calls.js'
 
-// The branch a run's pull request goes into, a line of the gear's menu under the message box
-// (`composer.control` at `setup`). A run started from another
+// The branch a session's pull request goes into, a line of the gear's menu under the message box
+// (`composer.control` at `setup`). A session started from another
 // branch than the main one (git-branches' pick, which origin has) opens its request into that
 // branch, since that is the work it builds on, unless the person picks the main branch here; the
-// pick is the next run's alone (`options.github.prBase`). Drawn only where there are two branches
+// pick is the next session's alone (`options.github.prBase`). Drawn only where there are two branches
 // to pick from. A session's line says the branch its record keeps; a profile, for any project,
 // draws nothing.
 
-/** The run options with github's pull request base set, or taken out. */
-function withPrBase(options: RunOptions, branch: string | undefined): RunOptions {
+/** The session options with github's pull request base set, or removed. */
+function withPrBase(options: SessionOptions, branch: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { prBase: _old, ...github } = was ?? {}
   const kept = branch !== undefined ? { ...github, prBase: branch } : github
@@ -32,17 +32,17 @@ function Silent({ say }: Pick<UiComposerControlProps, 'say'>) {
   return null
 }
 
-/** The launcher's line: the branch the run starts from, or the main branch. */
+/** The launcher's line: the branch the session starts from, or the main branch. */
 function LauncherPrBase({ projectId, options, onChange, busy, say }: UiComposerControlProps & { projectId: string }) {
   const host = useModuleHost()
-  // Read again as git-branches' pick of where runs start is saved.
-  const target = usePolled(() => server(host).prTarget(projectId, {}), undefined, 60_000, [projectId], { remember: `github:pr-target:${projectId}` }, nextRunAgain).value
+  // Read again as git-branches' pick of where sessions start is saved.
+  const target = usePolled(() => server(host).prTarget(projectId, {}), undefined, 60_000, [projectId], { remember: `github:pr-target:${projectId}` }, nextSessionAgain).value
   const [toMain, setToMain] = useState(false)
   const start = target?.start
   const shown = start !== undefined && target?.main !== undefined
   const wanted = shown && !toMain ? start : undefined
   const prBase = options.github?.prBase
-  // The pick goes with the Start: written into the run's options as the branch or the level changes.
+  // The pick goes with the Start: written into the session's options as the branch or the level changes.
   useEffect(() => {
     if (prBase !== wanted) onChange(withPrBase(options, wanted))
   }, [prBase, wanted, options, onChange])

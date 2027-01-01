@@ -20,7 +20,7 @@ test('a size just under the next unit is said in that unit, never as 1024 of the
 })
 
 test('a size that could not be read falls back rather than printing a zero', () => {
-  // `du` is best-effort (missing on Windows, refused on an unreadable dir); a "0 B" worktree
+  // `du` is best-effort (missing on Windows, refused on an unreadable dir); a "0 B" folder
   // would read as an answer.
   assert.equal(formatBytes(undefined), '–')
   assert.equal(formatBytes(Number.NaN), '–')

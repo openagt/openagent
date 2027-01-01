@@ -4,14 +4,14 @@ import { createInterface } from 'node:readline'
 import type { GhRunner } from './gh.js'
 
 /**
- * A comment on an issue's, a pull request's or a discussion's thread: how an agent a row woke
+ * A comment on an issue's, a pull request's or a discussion's thread: how an agent an automation woke
  * answers there (#2042, #2631). Asked of GitHub's REST API through `gh`, in the repository the
  * working directory is in; a discussion's comment of its GraphQL API, which alone writes one.
  *
  * It opens with what wrote it: the coding agent's logo, the model and how hard it thought, as the
- * agent's run record says, found through the log path its runner hands the agent (`AGENT_DIARY`),
- * then a link to the run's session on the dashboard, where its reader follows it up.
- * An agent with no run record behind it is said with the 🤖 line. The logos are this package's
+ * agent's session record says, found through the log path its runner hands the agent (`AGENT_DIARY`),
+ * then a link to the session on the dashboard, where its reader follows it up.
+ * An agent with no session record behind it is said with the 🤖 line. The logos are this package's
  * `assets`, at the version that wrote the comment, as the npm registry serves them through
  * jsDelivr: a comment keeps its pictures however the package changes later.
  */
@@ -22,7 +22,7 @@ import type { GhRunner } from './gh.js'
  */
 export const COMMENT_MARK = '<!-- openagent -->'
 
-/** Where the agent's runner put its log: its run record is beside it. */
+/** Where the agent's runner put its log: its session record is beside it. */
 export const DIARY_ENV = 'AGENT_DIARY'
 
 /**
@@ -32,29 +32,29 @@ export const DIARY_ENV = 'AGENT_DIARY'
  */
 export const ASSETS_URL = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets'
 
-/** The coding agents' logos, by the id a run record names them by. */
+/** The coding agents' logos, by the id a session record names them by. */
 const LOGOS: Record<string, string> = {
   'claude-code': `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">`,
   codex: `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture>`,
 }
 
-/** What an agent with no run record, or on a coding agent with no logo, opens with. */
+/** What an agent with no session record, or on a coding agent with no logo, opens with. */
 const AUTOMATED = '🤖 *automated*'
 
 /**
- * Who started the run that writes: one of the scheduler's rows, an automation, by its name
+ * Who started the session that writes: an automation, by its name
  * (`work-queue`), that nobody asked for; or a person, in a session of theirs, by their GitHub
- * username on a machine shared by a team, or whose words on GitHub called for it: then
- * `scheduled`, since the scheduler started the run for them.
+ * username on a computer shared by a team, or whose words on GitHub called for it: then
+ * `scheduled`, since the scheduler started the session for them.
  */
 export type StartedBy = { automation: string } | { person: true; login?: string; scheduled?: true }
 
-/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, who started it, and the folder of the project it is in. */
+/** What wrote a comment or a request: the coding agent by the id a session record names it by, its model and its effort; its session, by its id, who started it, and the folder of the project it is in. */
 export interface Writer {
   driver?: string | undefined
   model?: string | undefined
   effort?: string | undefined
-  run?: string | undefined
+  session?: string | undefined
   started?: StartedBy | undefined
   project?: string | undefined
 }
@@ -72,7 +72,7 @@ export interface Links {
 /**
  * The first line of a comment or a pull request, for what `writer` says: the logo, then in
  * parentheses the model (a Claude model without its `claude-` prefix) and the effort, each when it
- * is said; the 🤖 line for no coding agent with a logo. Then who started the run that wrote it, with `links` a link to its session on the dashboard when it is known:
+ * is said; the 🤖 line for no coding agent with a logo. Then who started the session that wrote it, with `links` a link to its session on the dashboard when it is known:
  * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
@@ -103,7 +103,7 @@ function agentOf(writer: Writer | undefined): string {
   return on === '' ? logo : `${logo} (${on})`
 }
 
-/** What wrote, from the run record beside the log at `diary`, and who started the run from the log's first prompt; nothing for no log. */
+/** What wrote, from the session record beside the log at `diary`, and who started the session from the log's first prompt; nothing for no log. */
 export async function writerOf(diary: string | undefined): Promise<Writer | undefined> {
   if (diary === undefined || !diary.endsWith('.jsonl')) return undefined
   const [card, started] = await Promise.all([
@@ -111,12 +111,12 @@ export async function writerOf(diary: string | undefined): Promise<Writer | unde
     startedIn(diary),
   ])
   const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
-  return { driver: said('driver'), model: said('model'), effort: said('effort'), run: said('id'), started }
+  return { driver: said('driver'), model: said('model'), effort: said('effort'), session: said('id'), started }
 }
 
 /**
- * Who started the run whose log is `diary`, as its first prompt says (`start`'s `by`): a row of
- * the scheduler, the person whose words it started the run for when it says one (the session is
+ * Who started the session whose log is `diary`, as its first prompt says (`start`'s `by`): an automation of
+ * the scheduler, the person whose words it started the session for when it says one (the session is
  * theirs: "@brillout's session"), else a person; read up to that line alone, a long log is not read whole.
  */
 export async function startedIn(diary: string): Promise<StartedBy | undefined> {
@@ -129,7 +129,7 @@ export async function startedIn(diary: string): Promise<StartedBy | undefined> {
       const by = entry.by
       if (by?.['openagent'] === 'scheduler') {
         if (typeof by['for'] === 'string') return { person: true, login: by['for'], scheduled: true }
-        return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
+        return typeof by['automation'] === 'string' ? { automation: by['automation'] } : undefined
       }
       return { person: true, ...(typeof by?.['login'] === 'string' ? { login: by['login'] } : {}) }
     }

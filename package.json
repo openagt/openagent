@@ -7,10 +7,10 @@
   "packageManager": "pnpm@11.5.3",
   "scripts": {
     "build": "pnpm -r run build",
-    "// Serve the production build the way an install does: the daemon, not a static server": "",
+    "// Serve the production build the way an install does: OpenAgent, not a static server": "",
     "preview": "pnpm build && node packages/dashboard/dist/bin.js",
     "dev": "pnpm build && pnpm -C packages/ui dev",
-    "// The real dashboard on a throwaway home, with scripted offline runs: walk every flow, for free": "",
+    "// The real dashboard on a throwaway home, with scripted offline sessions: walk every flow, for free": "",
     "demo": "pnpm build && pnpm -C packages/dashboard demo",
     "typecheck": "pnpm -r run typecheck",
     "clean": "pnpm -r run clean",
@@ -38,7 +38,7 @@
     "@openagt/browser": "workspace:*",
     "@openagt/discord": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
+    "@openagt/automations": "workspace:*",
     "typescript": "^7.0.2"
   }
 }

@@ -9,7 +9,7 @@ import type { AnyDiaryLine } from '../record.js'
 
 /**
  * A project for the tests: one commit on `main`, a bare `origin`, a tracked
- * `.claude/skills/work-queue`. Real git, because the checkouts and the reclaim rule are git.
+ * `.claude/skills/work-queue`. Real git, because the copies and the reclaim rule are git.
  */
 
 export const git = nodeGitRunner()
@@ -27,7 +27,7 @@ export async function handDownAgents(dir: string): Promise<() => void> {
   await writeFile(
     file,
     [
-      "const logins = list => ({ list, service: list, envLogins: [], installed: async () => true, ownLoginThere: () => true, whoIs: async () => ({}), logOut: async () => {}, signIn: async () => ({ ok: false, error: 'these tests sign nobody in' }), isSignInCode: () => false, forget: async () => {}, usage: async () => undefined })",
+      "const logins = list => ({ list, service: list, envLogins: [], installed: async () => true, ownLoginThere: () => true, whoIs: async () => ({}), signOut: async () => {}, signIn: async () => ({ ok: false, error: 'these tests sign nobody in' }), isSignInCode: () => false, forget: async () => {}, usage: async () => undefined })",
       "const agent = (id, list) => ({ id, label: id, accounts: logins(list), ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('these tests run no agent') } })",
       "export default [{ module: { name: 'test-agents', sessions: { agents: [agent('claude-code', 'claude'), agent('codex', 'codex')] } } }]",
       '',
@@ -67,7 +67,7 @@ export async function removeRepo(repo: string): Promise<void> {
   await rm(dirname(repo), RETRIED_RM)
 }
 
-/** A run's diary with each line's time checked and taken off: what is left is what happened. */
+/** A session's diary with each line's time checked and removed: what is left is what happened. */
 export async function readUntimedDiary(repo: string, id: string): Promise<AnyDiaryLine[]> {
   const lines = (await readDiary(repo, id)) ?? assert.fail(`no diary for ${id}`)
   return lines.map(({ at, ...line }) => {

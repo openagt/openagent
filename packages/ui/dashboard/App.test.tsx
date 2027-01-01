@@ -11,12 +11,12 @@ import { rpc } from './lib/rpc.js'
 import { HostServicesContext } from './lib/host-services.js'
 
 /** What the tests' own list and page show of a session. */
-type AgentMeta = { id: string; title?: string; intent?: string; status: string }
+type SessionMeta = { id: string; title?: string; intent?: string; status: string }
 
-const nameOf = (session: AgentMeta) => session.title ?? session.intent
+const nameOf = (session: SessionMeta) => session.title ?? session.intent
 
 /** What the tests' own page of a session reads it by ({@link SessionPages}), as sessions' does with its server part. */
-const onRun = (projectId: string, id: string) => rpc<(ctx: never, projectId: string, id: string) => Promise<AgentMeta | null>>('onRun')(projectId, id)
+const onSession = (projectId: string, id: string) => rpc<(ctx: never, projectId: string, id: string) => Promise<SessionMeta | null>>('onSession')(projectId, id)
 
 /** vitest's own, to open the page at another address. */
 declare const jsdom: { reconfigure: (to: { url: string }) => void }
@@ -46,7 +46,7 @@ vi.mock('./lib/rpc.js', () => ({
 // Settings and a project's launcher read a dozen things of their own; these tests are about the
 // shell around them, so each is a line naming itself.
 vi.mock('./components/SettingsPage.js', async () => {
-  const { DaemonDown } = await import('./lib/use-daemon-health.js')
+  const { OpenAgentDownContext } = await import('./lib/use-openagent-health.js')
   const { projectsChanged } = await import('./lib/shell-projects.js')
   type Props = { entry: string; openItem?: string | undefined; scope: string | null; onEntry: (id: string) => void; onClose: () => void }
   function StandIn({ entry, openItem, scope, onEntry, onClose }: Props) {
@@ -57,7 +57,7 @@ vi.mock('./components/SettingsPage.js', async () => {
       createElement('p', null, `the settings page on '${entry}'`),
       createElement('p', null, `its project: ${scope ?? 'every project'}`),
       createElement('p', null, `its item: ${openItem ?? 'none'}`),
-      createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
+      createElement('p', null, `its saves: ${useContext(OpenAgentDownContext) ? 'off' : 'on'}`),
       createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
       createElement('button', { onClick: onClose }, 'shut the dialog'),
       openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
@@ -104,7 +104,7 @@ function moduleOf(key: string, hooks: UiModuleDefinition['hooks']): string {
 /** A module's card of what needs the person, as ui-card-waiting's (tested there): the shell's one read of it, a link a row. */
 function WaitingCard() {
   const host = useModuleHost()
-  return useWaiting().items.map(({ projectId, run, title }) => createElement('a', { key: run, href: host.agentHref(projectId, run!), onClick: inPlace<HTMLAnchorElement>(() => host.openAgent(projectId, run!)) }, title))
+  return useWaiting().items.map(({ projectId, session, title }) => createElement('a', { key: session, href: host.sessionHref(projectId, session!), onClick: inPlace<HTMLAnchorElement>(() => host.openSession(projectId, session!)) }, title))
 }
 
 /** What a session's page shows in a test, in place of its name: given what the shell hands the page. */
@@ -116,14 +116,14 @@ let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
  * session, says what it is called and whether it is gone, and has a phone's back arrow.
  */
 function SessionPages(props: UiSessionPagesProps) {
-  const { projectId, agentId, projectName, started, onShown, onNew, onBack } = props
-  const { value: run, state } = usePolled<AgentMeta | null>(agentId !== null ? () => onRun(projectId, agentId) : null, null, 2000, [projectId, agentId], { remember: `run:${projectId}:${agentId}` })
-  const label = run ? nameOf(run) : undefined
-  const gone = agentId !== null && run === null && state === 'fresh' && (agentId !== started.id || started.listed === true)
+  const { projectId, sessionId, projectName, started, onShown, onNew, onBack } = props
+  const { value: session, state } = usePolled<SessionMeta | null>(sessionId !== null ? () => onSession(projectId, sessionId) : null, null, 2000, [projectId, sessionId], { remember: `session:${projectId}:${sessionId}` })
+  const label = session ? nameOf(session) : undefined
+  const gone = sessionId !== null && session === null && state === 'fresh' && (sessionId !== started.id || started.listed === true)
   useLayoutEffect(() => {
-    if (agentId !== null) onShown({ projectId, agentId, label, listed: run !== null, gone })
-  }, [projectId, agentId, label, run !== null, gone])
-  if (agentId === null)
+    if (sessionId !== null) onShown({ projectId, sessionId, label, listed: session !== null, gone })
+  }, [projectId, sessionId, label, session !== null, gone])
+  if (sessionId === null)
     return (
       <main>
         the launcher of {projectName}
@@ -134,7 +134,7 @@ function SessionPages(props: UiSessionPagesProps) {
   return (
     <main>
       <button onClick={onBack}>Back</button>
-      {sessionPage?.(props) ?? <p>{gone ? 'the session is gone' : `the session ${label ?? agentId}`}</p>}
+      {sessionPage?.(props) ?? <p>{gone ? 'the session is gone' : `the session ${label ?? sessionId}`}</p>}
     </main>
   )
 }
@@ -165,7 +165,7 @@ const SESSION_PAGES = { package: '@openagt/sessions', url: moduleOf('__sessionPa
 /** A session as the stand-in for the logs module lists it. */
 interface Listed {
   projectId: string
-  agent: { id: string; status: string; startedAt: string; title?: string; intent?: string }
+  session: { id: string; status: string; startedAt: string; title?: string; intent?: string }
 }
 
 /** The sidebar's list of sessions, as the logs module's (tested there): a read of its own (`listed`), the pinned ones over the others, a row each, saying what waits on it. */
@@ -175,22 +175,22 @@ function SessionList() {
       calls.push({ name: 'listed', args: [scope] })
       return ((await answers.get('listed')?.(scope)) as Listed[] | undefined) ?? []
     }, [], 2000, [scope])
-  const sessions = read.filter(({ agent }) => !gone.has(agent.id))
-  const { agentHref, openAgent } = useModuleHost()
-  const pins = usePreferences().pinnedRuns ?? []
+  const sessions = read.filter(({ session }) => !gone.has(session.id))
+  const { sessionHref, openSession } = useModuleHost()
+  const pins = usePreferences().pinnedSessions ?? []
   const waiting = useWaiting().all.items
   const part = (name: string, rows: typeof sessions) => (
     <section data-rail-part={name}>
       <ul>
-        {rows.map(({ projectId, agent }) => (
-          <li key={agent.id}>
+        {rows.map(({ projectId, session }) => (
+          <li key={session.id}>
             <a
-              href={agentHref(projectId, agent.id)}
-              aria-label={`${nameOf(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
-              aria-current={open?.agentId === agent.id ? 'page' : undefined}
-              onClick={inPlace(() => openAgent(projectId, agent.id))}
+              href={sessionHref(projectId, session.id)}
+              aria-label={`${nameOf(session)} · ${waiting.find(item => item.session === session.id && item.projectId === projectId)?.words ?? session.status}`}
+              aria-current={open?.sessionId === session.id ? 'page' : undefined}
+              onClick={inPlace(() => openSession(projectId, session.id))}
             >
-              {nameOf(agent)}
+              {nameOf(session)}
             </a>
           </li>
         ))}
@@ -198,11 +198,11 @@ function SessionList() {
     </section>
   )
   const isPinned = (id: string) => pins.includes(id)
-  const pinned = sessions.filter(({ agent }) => isPinned(agent.id))
+  const pinned = sessions.filter(({ session }) => isPinned(session.id))
   return (
     <>
       {pinned.length > 0 && part('pinned', pinned)}
-      {part('log', sessions.filter(({ agent }) => !isPinned(agent.id)))}
+      {part('log', sessions.filter(({ session }) => !isPinned(session.id)))}
     </>
   )
 }
@@ -210,11 +210,11 @@ function SessionList() {
 /** Its module, on in both projects of these tests and in the sessions with none. */
 const SESSION_LIST = { package: '@acme/sessions', url: moduleModule('__sessionList', { place: 'app.sidebar', id: 'sessions', View: SessionList }), projects: ['app-abc', 'site-def'], sessions: true }
 
-/** The runs there are, by project, as the page's one read of a session and the list's own read answer them. */
-function haveRuns(...runs: { [projectId: string]: unknown[] }[]): void {
-  const all = () => runs.flatMap(of => Object.entries(of).flatMap(([projectId, agents]) => (agents as Listed['agent'][]).map(agent => ({ projectId, agent }))))
-  answers.set('onRun', (projectId, id) => all().find(run => run.projectId === projectId && run.agent.id === id)?.agent ?? null)
-  answers.set('listed', scope => all().filter(run => scope === null || run.projectId === scope))
+/** The sessions there are, by project, as the page's one read of a session and the list's own read answer them. */
+function haveSessions(...sessions: { [projectId: string]: unknown[] }[]): void {
+  const all = () => sessions.flatMap(of => Object.entries(of).flatMap(([projectId, own]) => (own as Listed['session'][]).map(session => ({ projectId, session }))))
+  answers.set('onSession', (projectId, id) => all().find(session => session.projectId === projectId && session.session.id === id)?.session ?? null)
+  answers.set('listed', scope => all().filter(session => scope === null || session.projectId === scope))
 }
 
 function answerShell(brought: unknown[]): void {
@@ -223,7 +223,7 @@ function answerShell(brought: unknown[]): void {
   answers.set('onProjects', () => [PROJECT])
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
-  haveRuns()
+  haveSessions()
   answers.set('onWorking', () => [])
   // The Overview draws its cards once the person's layout is read.
   answers.set('onPreferences', () => ({}))
@@ -237,7 +237,7 @@ afterEach(() => {
 })
 
 describe('the queue of what needs you', () => {
-  test('a change of the runs reads it again at once, as it does the sidebar', async () => {
+  test('a change of the sessions reads it again at once, as it does the sidebar', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
       'WebSocket',
@@ -259,7 +259,7 @@ describe('the queue of what needs you', () => {
       await waitFor(() => expect(reads()).toBeGreaterThan(0))
       await waitFor(() => expect(streams.length).toBe(1))
       const before = reads()
-      act(() => streams[0]!.onmessage?.({ data: JSON.stringify({ kind: 'runs', projectId: PROJECT.id }) }))
+      act(() => streams[0]!.onmessage?.({ data: JSON.stringify({ kind: 'sessions', projectId: PROJECT.id }) }))
       // Well inside the five seconds the queue is polled at.
       await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 1000 })
     } finally {
@@ -272,11 +272,11 @@ describe('a session deleted from its page', () => {
   test('what waited on it leaves the sidebar at once, though a read of what waits still says it a moment longer', async () => {
     const id = '2026-12-03T23-10-00-000Z'
     answerShell([])
-    answers.set('onAgentChanges', () => [])
-    haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }] })
-    // As git-branches says it for a few seconds after the run is gone: what it left, still waiting.
-    answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'run', run: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
-    sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => onDeleted(projectId, agentId!)}>delete it</button>
+    answers.set('onSessionChanges', () => [])
+    haveSessions({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }] })
+    // As git-branches says it for a few seconds after the session is gone: what it left, still waiting.
+    answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'session', session: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
+    sessionPage = ({ projectId, sessionId, onDeleted }) => <button onClick={() => onDeleted(projectId, sessionId!)}>delete it</button>
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
     expect(await screen.findByRole('link', { name: 'add a footer · Needs push' })).toBeTruthy()
@@ -290,10 +290,10 @@ describe('a pinned session deleted from its page', () => {
     const id = '2026-12-03T23-10-00-000Z'
     let pinned = true
     answerShell([])
-    answers.set('onAgentChanges', () => [])
-    haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', title: 'Add a footer' }] })
-    answers.set('onPreferences', () => (pinned ? { pinnedRuns: [id] } : {}))
-    sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => ((pinned = false), onDeleted(projectId, agentId!))}>delete it</button>
+    answers.set('onSessionChanges', () => [])
+    haveSessions({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', title: 'Add a footer' }] })
+    answers.set('onPreferences', () => (pinned ? { pinnedSessions: [id] } : {}))
+    sessionPage = ({ projectId, sessionId, onDeleted }) => <button onClick={() => ((pinned = false), onDeleted(projectId, sessionId!))}>delete it</button>
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
     window.dispatchEvent(new Event('focus'))
@@ -311,7 +311,7 @@ describe('a pinned session deleted from its page', () => {
 })
 
 describe('a session a message or an answer goes on with, sent from its page', () => {
-  test('what waited on it leaves the sidebar at once, though a read of what waits says it until the run has gone on; a run that waits again is listed again', async () => {
+  test('what waited on it leaves the sidebar at once, though a read of what waits says it until the session has gone on; a session that waits again is listed again', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
       'WebSocket',
@@ -327,13 +327,13 @@ describe('a session a message or an answer goes on with, sent from its page', ()
     )
     try {
       const id = '2026-12-13T10-00-00-000Z'
-      const asks = { items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, id: `${id}:q1`, words: 'Needs answer', title: 'Pick a name', mark: 'question' }], whole: [PROJECT.id] }
+      const asks = { items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'session', session: id, id: `${id}:q1`, words: 'Needs answer', title: 'Pick a name', mark: 'question' }], whole: [PROJECT.id] }
       answerShell([])
-      answers.set('onAgentChanges', () => [])
-      haveRuns({ [PROJECT.id]: [{ id, status: 'waiting', startedAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:02:00.000Z', intent: 'pick a name' }] })
+      answers.set('onSessionChanges', () => [])
+      haveSessions({ [PROJECT.id]: [{ id, status: 'waiting', startedAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:02:00.000Z', intent: 'pick a name' }] })
       answers.set('onWaiting', () => asks)
       // The session's page, as it tells the shell once the question's card took the answer.
-      sessionPage = ({ projectId, agentId, onContinued }) => <button onClick={() => onContinued(projectId, agentId!, 'Call it Wayword')}>answer it</button>
+      sessionPage = ({ projectId, sessionId, onContinued }) => <button onClick={() => onContinued(projectId, sessionId!, 'Call it Wayword')}>answer it</button>
       window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
       render(<App />)
       const row = () => screen.queryByRole('link', { name: 'pick a name · Needs answer' })
@@ -343,11 +343,11 @@ describe('a session a message or an answer goes on with, sent from its page', ()
       const reads = () => calls.filter(call => call.name === 'onWaiting').length
       const readAgain = async () => {
         const before = reads()
-        act(() => streams[0]!.onmessage?.({ data: JSON.stringify({ kind: 'runs', projectId: PROJECT.id }) }))
+        act(() => streams[0]!.onmessage?.({ data: JSON.stringify({ kind: 'sessions', projectId: PROJECT.id }) }))
         await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 1000 })
         await act(async () => {})
       }
-      // The run takes seconds to go on: until it has, its question is still open to a read.
+      // The session takes seconds to go on: until it has, its question is still open to a read.
       await readAgain()
       expect(row()).toBeNull()
       // It went on, and nothing waits on it.
@@ -483,7 +483,7 @@ describe('module pages in the shell (#1774)', () => {
 
   test('a module\'s page gets a sidebar row and its own URL, where no project is selected', async () => {
     function LogsPage({ projects }: UiPageProps) {
-      return createElement('p', null, `runs of ${projects.map(p => p.name).join(', ')}`)
+      return createElement('p', null, `sessions of ${projects.map(p => p.name).join(', ')}`)
     }
     answerShell([{ package: '@acme/logs', url: moduleModule('__logsModule', { place: 'app.page', id: 'logs', label: 'Logs', View: LogsPage }), projects: [PROJECT.id] }])
     // A page no module claims: its main pane reads nothing, so the stub needs no answers for it.
@@ -493,7 +493,7 @@ describe('module pages in the shell (#1774)', () => {
     const row = await screen.findByRole('link', { name: 'Logs' })
     fireEvent.click(row)
     expect(window.location.pathname).toBe('/logs')
-    expect(await screen.findByText('runs of app')).toBeTruthy()
+    expect(await screen.findByText('sessions of app')).toBeTruthy()
     expect(row.getAttribute('aria-current')).toBe('page')
     // The page's segment names no project: nothing reads a project called "logs".
     expect(calls.filter(call => call.args[0] === 'logs' || call.args[0] === 'elsewhere').map(call => call.name)).toEqual([])
@@ -690,11 +690,11 @@ describe('module pages in the shell (#1774)', () => {
 
   test('the page talks to its own package\'s commands through the host', async () => {
     const { useModuleHost } = await import('./module/index.js')
-    function Runs({ projects }: UiPageProps) {
+    function Sessions({ projects }: UiPageProps) {
       const host = useModuleHost()
-      return createElement('button', { onClick: () => void host.runCommand(projects[0]!.id, ['--limit', '5']) }, 'read')
+      return createElement('button', { onClick: () => void host.runSession(projects[0]!.id, ['--limit', '5']) }, 'read')
     }
-    answerShell([{ package: '@acme/logs', url: moduleModule('__runsModule', { place: 'app.page', id: 'runs', label: 'Runs', View: Runs }), projects: [PROJECT.id] }])
+    answerShell([{ package: '@acme/logs', url: moduleModule('__runsModule', { place: 'app.page', id: 'runs', label: 'Runs', View: Sessions }), projects: [PROJECT.id] }])
     window.history.replaceState(null, '', '/runs')
     render(<App />)
     fireEvent.click(await screen.findByText('read'))
@@ -709,7 +709,7 @@ describe('a first visit, the projects not read yet', () => {
     forgetRemembered()
     answerShell([])
     // A session's page reads its files and its changes.
-    answers.set('onAgentChanges', () => [])
+    answers.set('onSessionChanges', () => [])
     let answer = () => {}
     answers.set('onProjects', () => new Promise(resolve => (answer = () => resolve([PROJECT]))))
     return () => act(answer)
@@ -732,7 +732,7 @@ describe('a first visit, the projects not read yet', () => {
   test("a session waits as the chat's column with the box's shape at its foot, and the session's page replaces it", async () => {
     const answer = holdProjects()
     const id = '2026-11-14T23-05-03-506Z'
-    haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'tidy up' }] })
+    haveSessions({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'tidy up' }] })
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
     expect(screen.getByText('Loading session…').getAttribute('role')).toBe('status')
@@ -756,9 +756,9 @@ describe('a first visit, the projects not read yet', () => {
       expect(within(main).getByRole('heading', { name: 'Logs' })).toBeTruthy()
       expect(await within(main).findByRole('status', {}, { timeout: 2000 })).toBeTruthy()
       answer()
-      const Runs = () => createElement('p', null, 'the runs')
-      await act(async () => answerModules([{ package: '@acme/logs', url: moduleModule('__listedLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: Runs }), projects: [PROJECT.id] }]))
-      expect(await screen.findByText('the runs')).toBeTruthy()
+      const Sessions = () => createElement('p', null, 'the sessions')
+      await act(async () => answerModules([{ package: '@acme/logs', url: moduleModule('__listedLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: Sessions }), projects: [PROJECT.id] }]))
+      expect(await screen.findByText('the sessions')).toBeTruthy()
       expect(within(screen.getByRole('main')).queryByRole('status')).toBeNull()
     } finally {
       localStorage.removeItem('openagent:listed-pages')
@@ -782,8 +782,8 @@ describe('module cards on the Overview (#1818)', () => {
   /** The Overview's own reads, answered empty: the shell's stub answers null otherwise, and a null list is not an empty one. */
   function answerOverview(modules: unknown[]): void {
     answerShell(modules)
-    // Landing on a started run renders its page, whose changes card reads a list.
-    answers.set('onAgentChanges', () => [])
+    // Landing on a started session renders its page, whose changes card reads a list.
+    answers.set('onSessionChanges', () => [])
   }
 
   test("a package's card is drawn on the Overview, given the projects that have the package, inside its host", async () => {
@@ -851,7 +851,7 @@ describe('module cards on the Overview (#1818)', () => {
     cleanup()
     // The Overview, on a wide screen: the page scrolls, and bounces, as the browser's own; the
     // sidebar is fixed to the window, so the bounce does not carry it, and starts under the
-    // daemon's banner while that shows.
+    // OpenAgent's banner while that shows.
     window.history.replaceState(null, '', '/')
     render(<App />)
     await waitFor(() => expect(document.documentElement.dataset['pinned']).toBeUndefined())
@@ -977,19 +977,19 @@ describe('module cards on the Overview (#1818)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Boom card failed: kaboom')
   })
 
-  test('a card may start a run without landing on it; by default the dashboard lands on the run', async () => {
+  test('a card may start a session without landing on it; by default the dashboard lands on the session', async () => {
     const { useModuleHost } = await import('./module/index.js')
     function Starter({ projects }: UiCardProps) {
       const host = useModuleHost()
       return createElement(
         'div',
         null,
-        createElement('button', { onClick: () => void host.startRun(projects[0]!.id, 'work the queue', { land: false }) }, 'start and stay'),
-        createElement('button', { onClick: () => void host.startRun(projects[0]!.id, 'work the queue') }, 'start and go'),
+        createElement('button', { onClick: () => void host.startSession(projects[0]!.id, 'work the queue', { land: false }) }, 'start and stay'),
+        createElement('button', { onClick: () => void host.startSession(projects[0]!.id, 'work the queue') }, 'start and go'),
       )
     }
     answerOverview([{ package: '@acme/queue', url: moduleModule('__starterCard', { place: 'overview.card', id: 'starter', label: 'starter', View: Starter }), projects: [PROJECT.id] }])
-    answers.set('start', () => ({ ok: true, agentId: '9-r' }))
+    answers.set('start', () => ({ ok: true, sessionId: '9-r' }))
     window.history.replaceState(null, '', '/')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'start and stay' }))
@@ -1002,24 +1002,24 @@ describe('module cards on the Overview (#1818)', () => {
     expect(calls.filter(call => call.name === 'start')[1]?.args).toEqual([PROJECT.id, { prompt: 'work the queue' }])
   })
 
-  test('a run just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {
+  test('a session just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {
     const { useModuleHost } = await import('./module/index.js')
     function Starter({ projects }: UiCardProps) {
       const host = useModuleHost()
-      return createElement('button', { onClick: () => void host.startRun(projects[0]!.id, 'tidy up') }, 'start')
+      return createElement('button', { onClick: () => void host.startSession(projects[0]!.id, 'tidy up') }, 'start')
     }
     answerOverview([{ package: '@acme/queue', url: moduleModule('__goneStarterCard', { place: 'overview.card', id: 'starter', label: 'starter', View: Starter }), projects: [PROJECT.id] }])
-    answers.set('start', () => ({ ok: true, agentId: '9-d' }))
-    const run = { id: '9-d', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'tidy up' }
+    answers.set('start', () => ({ ok: true, sessionId: '9-d' }))
+    const session = { id: '9-d', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'tidy up' }
     let listed: unknown[] = []
-    answers.set('onRun', () => listed[0] ?? null)
+    answers.set('onSession', () => listed[0] ?? null)
     window.history.replaceState(null, '', '/')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'start' }))
     await waitFor(() => expect(window.location.pathname).toBe('/app/9-d'))
-    await waitFor(() => expect(calls.filter(call => call.name === 'onRun').length).toBeGreaterThan(1))
+    await waitFor(() => expect(calls.filter(call => call.name === 'onSession').length).toBeGreaterThan(1))
     expect(screen.queryByText('the session is gone')).toBeNull()
-    listed = [run]
+    listed = [session]
     expect(await screen.findByText('the session tidy up', {}, { timeout: 5000 })).toBeTruthy()
     await waitFor(() => expect(document.title).toContain('tidy up'))
     listed = []
@@ -1034,7 +1034,7 @@ describe('the project select (#1513)', () => {
 
   function answerTwo(): void {
     function LogsPage({ projects }: UiPageProps) {
-      return createElement('p', null, `runs of ${projects.map(p => p.name).join(', ')}`)
+      return createElement('p', null, `sessions of ${projects.map(p => p.name).join(', ')}`)
     }
     function QueueCard({ projects }: UiCardProps) {
       return createElement('p', null, `card for ${projects.map(p => p.name).join(', ')}`)
@@ -1047,17 +1047,17 @@ describe('the project select (#1513)', () => {
       },
     ])
     answers.set('onProjects', () => [PROJECT, OTHER])
-    answers.set('onAgentChanges', () => [])
+    answers.set('onSessionChanges', () => [])
     answers.set('onWaiting', () => ({
       items: [
-        { kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: 'a1', words: 'Needs answer', title: 'app asks' },
-        { kind: 'waiting', projectId: OTHER.id, projectName: 'site', module: 'ask', scope: 'run', run: 's1', words: 'Needs answer', title: 'site asks' },
+        { kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'session', session: 'a1', words: 'Needs answer', title: 'app asks' },
+        { kind: 'waiting', projectId: OTHER.id, projectName: 'site', module: 'ask', scope: 'session', session: 's1', words: 'Needs answer', title: 'site asks' },
       ],
       whole: [],
     }))
     // Where agents work, as the shell reads it for the mark.
     answers.set('onWorking', () => [PROJECT.id, OTHER.id])
-    haveRuns({
+    haveSessions({
       [PROJECT.id]: [{ id: '3-a', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'app ran' }],
       [OTHER.id]: [{ id: '3-s', status: 'done', startedAt: '2026-07-19T15:05:44.756Z', updatedAt: '2026-07-19T15:06:21.000Z', intent: 'site ran' }],
     })
@@ -1159,7 +1159,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     expect(url()).toBe('/site/logs')
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
     expect(document.title).toBe('(1) Logs · site — OpenAgent')
     // The sidebar marks the page that is open, also with Settings open over it.
     const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }) : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
@@ -1173,7 +1173,7 @@ describe('the project select (#1513)', () => {
     expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
     // Settings is the page: its list in the column, the rail's Settings press lit. Its address names
     // neither the page it was opened from nor the project picked there, which a project's entry opens on.
-    expect(screen.queryByText('runs of site')).toBeNull()
+    expect(screen.queryByText('sessions of site')).toBeNull()
     expect(screen.getByText('the settings list')).toBeTruthy()
     expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
     expect(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
@@ -1187,7 +1187,7 @@ describe('the project select (#1513)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(url()).toBe('/site/logs'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
     expect(marked()).toEqual(['Logs'])
     fireEvent.click(await screen.findByText('site ran'))
     expect(url()).toBe('/site/3-s')
@@ -1227,7 +1227,7 @@ describe('the project select (#1513)', () => {
 
   test("an entry of Settings picked in the jump opens as Settings' own rows open one: over the page, on its project, another in its place, and closed the page is back (#2845)", async () => {
     answerTwo()
-    // The jump reads every run as it opens.
+    // The jump reads every session as it opens.
     window.history.replaceState(null, '', '/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
@@ -1374,7 +1374,7 @@ describe('the project select (#1513)', () => {
     answerTwo()
     window.history.replaceState(null, '', '/site/3-s?all')
     render(<App />)
-    // All projects show, on a project's own page too: the agent list is every project's.
+    // All projects show, on a project's own page too: the list of sessions is every project's.
     expect(await screen.findByText('app ran')).toBeTruthy()
     await pick('All projects', /app/)
     expect(url()).toBe('/app')
@@ -1581,7 +1581,7 @@ describe('the project select (#1513)', () => {
     window.history.replaceState(null, '', `/${OTHER.id}/logs`)
     render(<App />)
     await waitFor(() => expect(url()).toBe('/site/logs'))
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
   })
 
   test("a page's word is the page's: a project with that name is addressed by its id, and a name nobody has says so", async () => {
@@ -1590,7 +1590,7 @@ describe('the project select (#1513)', () => {
     answers.set('onProjects', () => [PROJECT, OTHER, LOGS])
     window.history.replaceState(null, '', '/logs')
     render(<App />)
-    expect(await screen.findByText('runs of app, site')).toBeTruthy()
+    expect(await screen.findByText('sessions of app, site')).toBeTruthy()
     cleanup()
     window.history.replaceState(null, '', '/logs-9zz')
     render(<App />)
@@ -1609,13 +1609,13 @@ describe('a session continued from its box', () => {
 
   function twoSessions(): void {
     continuations.clear()
-    sessionPage = ({ projectId, agentId, onContinued }) => {
-      continuations.set(agentId!, () => onContinued(projectId, agentId!, 'go on'))
-      return <p>Session {agentId}</p>
+    sessionPage = ({ projectId, sessionId, onContinued }) => {
+      continuations.set(sessionId!, () => onContinued(projectId, sessionId!, 'go on'))
+      return <p>Session {sessionId}</p>
     }
     answerShell([])
-    answers.set('onAgentChanges', () => [])
-    haveRuns({
+    answers.set('onSessionChanges', () => [])
+    haveSessions({
       [PROJECT.id]: [
       { id: '7-e', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'app ran' },
       { id: '8-n', status: 'done', startedAt: '2026-07-19T17:05:44.756Z', updatedAt: '2026-07-19T17:06:21.000Z', intent: 'app ran again' },
@@ -1687,7 +1687,7 @@ describe('the shell on a phone', () => {
     const wide = phoneScreen()
     try {
       answerShell([{ package: '@acme/logs', url: moduleModule('__phoneBarLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id] }])
-      answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: 'r1', words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
+      answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'session', session: 'r1', words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
       render(<App />)
       const pages = await screen.findByRole('navigation', { name: 'Pages' })
       await waitFor(() => expect(within(pages).getByRole('link', { name: 'Overview, 1 waiting on human' })).toBeTruthy())
@@ -1725,9 +1725,9 @@ describe('the shell on a phone', () => {
     const id = '2026-11-14T23-05-03-506Z'
     try {
       answerShell([{ package: '@acme/waiting', url: moduleModule('__phoneWaiting', { place: 'overview.card', id: 'waiting', label: 'Waiting', needsYou: true, View: WaitingCard }), projects: [PROJECT.id] }])
-      answers.set('onAgentChanges', () => [])
-      haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'pick a name' }] })
-      answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
+      answers.set('onSessionChanges', () => [])
+      haveSessions({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'pick a name' }] })
+      answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'session', session: id, words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
 
       // Opened cold, from a link: nothing of this app's is behind it, so Back goes to the Overview.
       window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)

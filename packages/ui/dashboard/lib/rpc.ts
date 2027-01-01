@@ -24,7 +24,7 @@ type RpcResponse = { ret?: unknown; error?: string }
 /**
  * OpenAgent did not answer: the request never reached it (it is restarting, or stopped, or the
  * network is down), as against an answer that refused. A read that meets it keeps what it showed
- * and asks again, and the shell says so once it lasts (`use-daemon-health.ts`): a card does not
+ * and asks again, and the shell says so once it lasts (`use-openagent-health.ts`): a card does not
  * say it as its own error.
  */
 /** {@link Unreachable} in words, where a press says it: what happened, the likely reason, and what to do, as the shell's banner words it. */
@@ -93,7 +93,7 @@ export function rpc<F extends (...args: never[]) => unknown>(
       // Something other than the mount answered: an error page, a guard's plain words.
       answer = {}
     }
-    // Signed out of a shared machine meanwhile: the page starts again, at the sign-in.
+    // Signed out of a shared computer meanwhile: the page starts again, at the sign-in.
     if (status === 401) signedOutByServer()
     if (!ok) throw new Error(answer.error ?? notAnswered(status))
     return answer.ret
@@ -303,7 +303,7 @@ function sendTogether(): void {
 }
 
 /**
- * Send `calls` as one request, and hand each its answer the moment its line comes: the daemon
+ * Send `calls` as one request, and hand each its answer the moment its line comes: OpenAgent
  * answers each as soon as it is ready, in any order. Refused whole (signed out, say), each is
  * answered as the request was; the answers that never come are OpenAgent not answering.
  */

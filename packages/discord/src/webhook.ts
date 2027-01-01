@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 /**
  * The webhook a message goes to, and the one POST that sends it. The webhook is set once per
- * machine (`discord setup`), in the user's config directory, never in a project: a URL that lets
+ * computer (`discord setup`), in the user's config directory, never in a project: a URL that lets
  * anyone post to the channel has no business in a repository. `DISCORD_WEBHOOK` in the
  * environment wins over the saved one, so a container or a CI job sets it without a file.
  */
@@ -15,7 +15,7 @@ export const WEBHOOK_ENV = 'DISCORD_WEBHOOK'
 /** Discord refuses a message over 2000 characters outright, so a longer one is cut. */
 export const MAX_CONTENT = 2000
 
-/** Where this machine's webhook is saved: `$XDG_CONFIG_HOME/skill-discord/webhook`, `~/.config` when that is unset. */
+/** Where this computer's webhook is saved: `$XDG_CONFIG_HOME/skill-discord/webhook`, `~/.config` when that is unset. */
 export function webhookFile(env: NodeJS.ProcessEnv): string {
   const config = env['XDG_CONFIG_HOME']?.trim() || join(homedir(), '.config')
   return join(config, 'skill-discord', 'webhook')
@@ -42,7 +42,7 @@ export function invalidWebhook(value: string): string | undefined {
 }
 
 /**
- * Save this machine's webhook, readable by this user only: written to a new file of that mode and
+ * Save this computer's webhook, readable by this user only: written to a new file of that mode and
  * renamed over the old one, so the URL is never in a file others can read, even for a moment.
  */
 export async function saveWebhook(env: NodeJS.ProcessEnv, webhook: string): Promise<string> {
@@ -54,7 +54,7 @@ export async function saveWebhook(env: NodeJS.ProcessEnv, webhook: string): Prom
   return file
 }
 
-/** Forget this machine's webhook. */
+/** Forget this computer's webhook. */
 export async function clearWebhook(env: NodeJS.ProcessEnv): Promise<string> {
   const file = webhookFile(env)
   await rm(file, { force: true })
@@ -74,7 +74,7 @@ export function clampContent(text: string): string {
 export type PostOutcome = { ok: true } | { ok: false; detail: string }
 
 /**
- * One message posted to the webhook. Mentions are not pinged: a message carrying a run's
+ * One message posted to the webhook. Mentions are not pinged: a message carrying a session's
  * question or a pull request's title would otherwise ping `@everyone` when the text says so.
  */
 export async function postMessage(webhook: string, message: string, fetchImpl: typeof fetch = fetch): Promise<PostOutcome> {

@@ -1,31 +1,31 @@
 import { spawn } from 'node:child_process'
-import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/agent-driver'
+import type { DriverFix, DriverReadiness, CodingAgent } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
 import { OWN_SETUP } from '../engine/config.js'
 import { hasAddedAccount } from '../accounts/accounts.js'
 
-// Whether each coding agent can run on this computer (`RunAgent.ready`): installed, logged in,
+// Whether each coding agent can run on this computer (`CodingAgent.ready`): installed, signed in,
 // and what a press does about what is missing. An agent whose program is missing is installed by
 // the command its package declared, never one a page sent, run here to its end while the page
 // follows it; an agent with no account gets one in the accounts' own window.
 
 /** How a coding agent's CLI is on this computer, and what a press does about what is missing. */
 export interface AgentState {
-  /** The agent, by the id a run's options name it by. */
+  /** The agent, by the id a session's options name it by. */
   agent: string
   /** Its name for a person: `Claude Code`. */
   label: string
   /** Its accounts' list, where it has one: what an account is added to. */
   list?: string
-  /** Installed and logged in, or it could not say otherwise. */
+  /** Installed and signed in, or it could not say otherwise. */
   ready: boolean
   /** What is in the way, in words. */
   problem?: string
   /** What a press does about it, when the agent's package declared a command for it. */
   fix?: DriverFix
-  /** The agent's own login is out, and runs use an added account: the own login is no account to show. */
-  ownLoggedOut?: true
+  /** The agent's own login is out, and sessions use an added account: the own login is no account to show. */
+  ownSignedOut?: true
   /** The install a press started, going on. */
   fixing?: 'install'
   /** Why the last press's install failed. */
@@ -53,8 +53,8 @@ const installs = new Map<string, { fixing?: 'install'; failed?: string }>()
 /** The readiness each agent last said, and when. */
 const kept = new Map<string, { at: number; ready: Promise<DriverReadiness> }>()
 
-/** What `agent` says would stop a run on it here: asked now, or less than a few seconds ago. */
-function readinessOf(agent: RunAgent): Promise<DriverReadiness> {
+/** What `agent` says would stop a session on it here: asked now, or less than a few seconds ago. */
+function readinessOf(agent: CodingAgent): Promise<DriverReadiness> {
   const now = setupWiring.now()
   const was = kept.get(agent.id)
   if (was && now - was.at < KEPT_MS && now >= was.at) return was.ready
@@ -65,7 +65,7 @@ function readinessOf(agent: RunAgent): Promise<DriverReadiness> {
 }
 
 /** The state of one coding agent. */
-export async function agentState(agent: RunAgent): Promise<AgentState> {
+export async function agentState(agent: CodingAgent): Promise<AgentState> {
   const ready = await readinessOf(agent)
   const press = installs.get(agent.id)
   return {
@@ -75,7 +75,7 @@ export async function agentState(agent: RunAgent): Promise<AgentState> {
     ready: ready.problems.length === 0,
     ...(ready.problems[0] !== undefined ? { problem: ready.problems[0] } : {}),
     ...(ready.fix ? { fix: ready.fix } : {}),
-    ...(ready.ownLoggedOut ? { ownLoggedOut: true as const } : {}),
+    ...(ready.ownSignedOut ? { ownSignedOut: true as const } : {}),
     ...(press?.fixing ? { fixing: press.fixing } : {}),
     ...(press?.failed !== undefined && ready.problems.length > 0 ? { failed: press.failed } : {}),
   }

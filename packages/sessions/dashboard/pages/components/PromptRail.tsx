@@ -143,7 +143,7 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
     if (!goingTo) return setGoing(null)
     if (goingTo.unread !== undefined) return readBack?.(goingTo.unread)
     // Read: its row is drawn, and the chat keeps the reader's place as the lines landed above it (`usePlaceKept`). Gone
-    // to now, in the step that drew it, not a frame later: a frame of a chat this long can take a slow machine long.
+    // to now, in the step that drew it, not a frame later: a frame of a chat this long can take a slow computer long.
     setGoing(null)
     scrollTo(goingTo, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `goingTo` by its id and whether it is read: a new list of the same items is no new jump.

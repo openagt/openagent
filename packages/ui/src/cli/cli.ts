@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { runDaemon, DEFAULT_DAEMON_PORT, type RunDaemonOptions } from '../daemon.js'
+import { runOpenAgent, DEFAULT_OPENAGENT_PORT, type RunOpenAgentOptions } from '../openagent.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
 import { handDownDistribution } from './distribution.js'
@@ -48,7 +48,7 @@ const defaultIO: CliIO = {
     }),
 }
 
-/** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
+/** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution removes OpenAgent from the computer. */
 const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with a coding agent.
 
 ${helpRows([
@@ -73,7 +73,7 @@ export interface CliArgs {
   version: boolean
   /** `--update`: update OpenAgent, from GitHub main or npm's releases as it is installed (`update/update-command.ts`). */
   update?: boolean
-  /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_DAEMON_PORT}; `0` is ephemeral. */
+  /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_OPENAGENT_PORT}; `0` is ephemeral. */
   port?: number
   error?: string
 }
@@ -83,8 +83,8 @@ export interface CliArgs {
  *
  * Four options and nothing else: `--port` because it is the one thing a browser cannot be asked
  * and a dashboard cannot serve about itself; `--help` and `--version` because a command with
- * options owes the user both; `--update` because an update of a checkout is typed on a machine
- * whose dashboard may not run. The command runs no agent (#1774): a run is started
+ * options owes the user both; `--update` because an update of a copy is typed on a computer
+ * whose dashboard may not run. The command runs no agent (#1774): a session is started
  * from the dashboard.
  */
 export function parseArgs(argv: string[]): CliArgs {
@@ -133,8 +133,8 @@ export interface CliOptions {
   distribution: string
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
-   * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
-   * off its own (`ui.uninstall`). Absent, the command has no `--uninstall`.
+   * removing OpenAgent from this computer (#2394, decision 39), once every module said it may and
+   * removed its own (`ui.uninstall`). Absent, the command has no `--uninstall`.
    */
   uninstall?: (argv: string[]) => Promise<number>
   /**
@@ -143,6 +143,11 @@ export interface CliOptions {
    * Absent, it serves in this process.
    */
   launch?: string
+  /**
+   * What bare `openagent` does before it reads anything of this computer's and serves, while no other
+   * OpenAgent does: a distribution brings there the files one before it wrote up to date.
+   */
+  prepare?: () => Promise<void>
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
   io?: CliIO
@@ -179,12 +184,12 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     io.out(openagentVersion())
     return 0
   }
-  if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_DAEMON_PORT, out: io.out, err: io.err })
+  if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_OPENAGENT_PORT, out: io.out, err: io.err })
   // The dashboard runs under the launcher, which starts it again into an update.
   const own = openagentPackage()
   if (opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own) return launch({ ...launchedOf(own), script: opts.launch, argv })
   // Everything else is bare `openagent`: serve the dashboard in the foreground until Ctrl-C.
-  return runForegroundDaemonCmd(args, io, opts)
+  return runOpenAgentCommand(args, io, opts)
 }
 
 /**
@@ -192,19 +197,20 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pick<CliOptions, 'updates'>): Promise<number> {
-  const port = args.port ?? DEFAULT_DAEMON_PORT
+async function runOpenAgentCommand(args: CliArgs, io: CliIO, { updates, prepare }: Pick<CliOptions, 'updates' | 'prepare'>): Promise<number> {
+  const port = args.port ?? DEFAULT_OPENAGENT_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
   // Started again after an update, it was typed long ago: a project removed since stays removed, and no page opens. Not handed down to what the dashboard starts.
   const again = process.env[RESTARTED_ENV] !== undefined
   delete process.env[RESTARTED_ENV]
-  let ended: Awaited<ReturnType<typeof runDaemon>>
+  let ended: Awaited<ReturnType<typeof runOpenAgent>>
   try {
     let url = ''
-    ended = await runDaemon({
+    ended = await runOpenAgent({
       port,
       ...(updates ? { updates } : {}),
+      ...(prepare ? { prepare } : {}),
       onListening: state => {
         url = state.url
         io.out(`◆ dashboard running: ${state.url}`)
@@ -297,9 +303,9 @@ function commandsOf(modules: readonly Partial<UiPlugin>[]): CliCommand[] {
 
 /**
  * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`ui.uninstall`),
- * and a module's reason not to stops it before anything is touched. Then each module takes off what
+ * and a module's reason not to stops it before anything is touched. Then each module removes what
  * it put here, while OpenAgent's files, its own among them, are still there; one that fails stops
- * it, so that it can run again. The install takes OpenAgent off last, and the person is asked
+ * it, so that it can run again. The install removes OpenAgent last, and the person is asked
  * whether what it kept of theirs goes too ({@link offerToDelete}). Its help is the install's alone.
  */
 async function uninstall(argv: string[], install: (argv: string[]) => Promise<number>, io: CliIO): Promise<number> {

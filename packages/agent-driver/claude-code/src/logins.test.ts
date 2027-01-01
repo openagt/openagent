@@ -4,13 +4,13 @@ import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { DriverQuota } from '@openagt/agent-driver'
+import type { DriverAccountUsage } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
 import { accountEnv, accountFolder, claudeAccountsDir } from './claude-accounts.js'
-import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'
+import { claudeUsagePath, keepClaudeReading } from './claude-code-usage.js'
 import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
-// Claude Code's accounts (`RunAgent.accounts`): its own login and who it is, a new one signed in
+// Claude Code's accounts (`CodingAgent.accounts`): its own login and who it is, a new one signed in
 // with `claude auth login` in a folder of its own, how full each is through `/usage`, the reading
 // kept serving a while, and the logouts. Never the real `claude`: it would log this computer's
 // person out.
@@ -19,7 +19,7 @@ const NOW = 1_800_000_000_000
 const OWN = { name: 'This computer' }
 const ADDED = { name: 'Work', login: 'acct-000000000000a0b1' }
 
-const READING: DriverQuota = {
+const READING: DriverAccountUsage = {
   available: true,
   windows: [
     { label: 'Current week (all models)', kind: 'week', percentUsed: 12 },
@@ -44,13 +44,13 @@ async function signedInAs(env: NodeJS.ProcessEnv, account: Record<string, string
 }
 
 /** The accounts, counting the reads of `/usage`. */
-function counted(quota: () => Promise<DriverQuota> = () => Promise.resolve(READING), now: () => number = () => NOW) {
+function counted(usage: () => Promise<DriverAccountUsage> = () => Promise.resolve(READING), now: () => number = () => NOW) {
   let reads = 0
   const logins = claudeLogins({
     now,
-    quota: () => {
+    usage: () => {
       reads += 1
-      return quota()
+      return usage()
     },
   })
   return { logins, reads: () => reads }
@@ -126,12 +126,12 @@ function signsIn(uuid: string | false, asked: MintOptions[] = []) {
   }
 }
 
-test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is not kept twice; taken off, it is logged out there and its folder goes", () =>
+test("a new account signs in with Claude Code's own `claude auth login`, in a folder of its own, told the page and its code where this computer has no browser; one already on the list is not kept twice; removed, it is signed out there and its folder goes", () =>
   inDir(async env => {
     const asked: MintOptions[] = []
-    const loggedOut: (string | undefined)[] = []
-    const logOutIn = async (in_: NodeJS.ProcessEnv) => void loggedOut.push(in_['CLAUDE_CONFIG_DIR'])
-    const logins = claudeLogins({ mint: signsIn('work-uuid', asked), logOutIn })
+    const signedOut: (string | undefined)[] = []
+    const signOutIn = async (in_: NodeJS.ProcessEnv) => void signedOut.push(in_['CLAUDE_CONFIG_DIR'])
+    const logins = claudeLogins({ mint: signsIn('work-uuid', asked), signOutIn })
     const onLink = (): void => {}
     const onRefused = (): void => {}
     const stop = new AbortController()
@@ -152,31 +152,31 @@ test("a new account signs in with Claude Code's own `claude auth login`, in a fo
     assert.equal(logins.isSignInCode('not a code!'), false)
 
     // The same account again, as an added one or as the person's own: which one is said, and nothing of it kept.
-    assert.deepEqual(await claudeLogins({ mint: signsIn('work-uuid'), logOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: work })
+    assert.deepEqual(await claudeLogins({ mint: signsIn('work-uuid'), signOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: work })
     await signedInAs(env, { accountUuid: 'own-uuid', emailAddress: 'ada@example.com' })
-    assert.deepEqual(await claudeLogins({ mint: signsIn('own-uuid'), logOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: OWN })
+    assert.deepEqual(await claudeLogins({ mint: signsIn('own-uuid'), signOutIn }).signIn([OWN, work], {}, env), { ok: false, listed: OWN })
     // A sign-in that went nowhere leaves no folder; nor does one stopped half-way, whose folder the next sign-in takes away.
-    assert.equal((await claudeLogins({ mint: signsIn(false), logOutIn }).signIn([work], {}, env)).ok, false)
+    assert.equal((await claudeLogins({ mint: signsIn(false), signOutIn }).signIn([work], {}, env)).ok, false)
     assert.deepEqual(await readdirOr(claudeAccountsDir(env)), [login])
     await mkdir(join(claudeAccountsDir(env), 'acct-00000000000000ff'))
-    assert.equal((await claudeLogins({ mint: signsIn(false), logOutIn }).signIn([work], {}, env)).ok, false)
+    assert.equal((await claudeLogins({ mint: signsIn(false), signOutIn }).signIn([work], {}, env)).ok, false)
     assert.deepEqual(await readdirOr(claudeAccountsDir(env)), [login])
 
     await logins.forget(work, env)
     assert.deepEqual(await readdirOr(claudeAccountsDir(env)), [])
-    assert.equal(loggedOut.at(-1), folder, 'logged out in its folder, never the person\'s own')
+    assert.equal(signedOut.at(-1), folder, 'signed out in its folder, never the person\'s own')
     assert.equal(logins.addedLoginThere?.(work, env), false)
     // An account added before, as a login for a computer nobody sits at, has no folder: it is signed out.
     assert.equal(logins.addedLoginThere?.({ name: 'Old', login: 'sk-ant-oat01-old' }, env), false)
   }))
 
-test("the person's own account whose login has ended can be added: no run can use that login, and no list shows it (#3445)", () =>
+test("the person's own account whose login has ended can be added: no session can use that login, and no list shows it (#3445)", () =>
   inDir(async env => {
     await signedInAs(env, { accountUuid: 'own-uuid', emailAddress: 'ada@example.com' })
     const own = join(env['HOME']!, '.claude')
     await mkdir(own, { recursive: true })
     await writeFile(join(own, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', loginEnded: 'time_limit' } }))
-    const signed = await claudeLogins({ mint: signsIn('own-uuid'), logOutIn: () => Promise.resolve() }).signIn([OWN], {}, env)
+    const signed = await claudeLogins({ mint: signsIn('own-uuid'), signOutIn: () => Promise.resolve() }).signIn([OWN], {}, env)
     assert.equal(signed.ok, true)
   }))
 
@@ -250,8 +250,8 @@ test("an added account says how full it is with /usage in its own folder, the re
     const asked: { folder: string | undefined; keptIn: string }[] = []
     const logins = claudeLogins({
       now: () => NOW,
-      quota: () => Promise.reject(new Error("not the person's own")),
-      quotaIn: async (in_, keptIn) => (asked.push({ folder: in_['CLAUDE_CONFIG_DIR'], keptIn }), READING),
+      usage: () => Promise.reject(new Error("not the person's own")),
+      usageIn: async (in_, keptIn) => (asked.push({ folder: in_['CLAUDE_CONFIG_DIR'], keptIn }), READING),
     })
     assert.equal(await logins.usage(ADDED, env), undefined, 'signed out: no folder')
     assert.equal(asked.length, 0)
@@ -297,9 +297,9 @@ test("logout is Claude Code's own, in the user's environment, and what was read 
     await writeFile(join(bin, 'claude'), `#!/bin/sh\necho "claude $* home=$HOME" >> "${calls}"\nexit 0\n`, { mode: 0o755 })
     const full = { ...env, PATH: `${bin}:${process.env['PATH']}` }
     keepClaudeReading(READING, claudeUsagePath(env), NOW)
-    await claudeLogins().logOut(full)
+    await claudeLogins().signOut(full)
     await assert.rejects(stat(claudeUsagePath(env)))
     assert.deepEqual((await readFile(calls, 'utf8')).trim().split('\n'), [`claude auth logout home=${env['HOME']}`])
     await writeFile(join(bin, 'claude'), '#!/bin/sh\nexit 3\n', { mode: 0o755 })
-    await assert.rejects(claudeLogins().logOut(full))
+    await assert.rejects(claudeLogins().signOut(full))
   }))

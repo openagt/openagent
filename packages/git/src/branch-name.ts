@@ -1,6 +1,6 @@
 /**
  * Whether `value` names a branch the way git lets a branch be named (`git check-ref-format
- * --branch`), told without running git. A branch a run starts from ends up on a command line, so a
+ * --branch`), told without running git. A branch a session starts from ends up on a command line, so a
  * word that could be read there as an option (a leading `-`), or that git would read as something
  * other than one branch (`a..b`, `x@{1}`, `HEAD`), is not a name.
  */
@@ -18,7 +18,7 @@ export function isBranchName(value: unknown): value is string {
 const ON_ORIGIN = 'refs/remotes/origin/'
 
 /**
- * How a run is told to start from a branch as origin has it, rather than as this clone does: the
+ * How a session is told to start from a branch as origin has it, rather than as this clone does: the
  * full name of origin's copy, the one spelling a branch of this clone cannot be taken for. What
  * hands it to `git worktree add` fetches that copy first.
  */

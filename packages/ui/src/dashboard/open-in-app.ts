@@ -4,7 +4,7 @@ import type { Preferences, PreferencesStore } from '../registry.js'
 import { teamPreferencesStore } from '../team/preferences.js'
 
 // The project panel's "Open in Finder / editor" (#490, part of #488). Localhost-only: the
-// daemon spawns a local command to reveal the repo in the OS file manager or open it in an
+// OpenAgent spawns a local command to reveal the repo in the OS file manager or open it in an
 // editor. The path is the project's own registered path (never client input), and a public
 // host has no local checkout to resolve, so there is nothing to spawn there.
 

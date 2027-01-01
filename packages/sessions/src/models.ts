@@ -1,5 +1,5 @@
 import type { TeamCaller } from '@openagt/team'
-import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent } from '@openagt/agent-driver'
+import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, CodingAgent } from '@openagt/agent-driver'
 import { accountRotation } from './accounts/rotation.js'
 import { OWN_SETUP } from './engine/config.js'
 
@@ -11,12 +11,12 @@ import { OWN_SETUP } from './engine/config.js'
 
 /**
  * What one coding agent offers: its models, and the ones its program ships with where it says
- * (`shipped`, {@link RunAgent.shippedModels}); or why it could not say, `missing` when its CLI is
+ * (`shipped`, {@link CodingAgent.shippedModels}); or why it could not say, `missing` when its CLI is
  * not on the computer, or not one it can run.
  */
 export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
-/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a machine shared by a team. */
+/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a computer shared by a team. */
 export interface ModelsRead {
   fresh?: boolean
   caller?: TeamCaller
@@ -26,7 +26,7 @@ export interface ModelsRead {
 /** Whose account a read is asked on. */
 type OnAccount = Pick<ModelsRead, 'caller' | 'account'>
 
-/** An agent's models, kept for each account: `read` answers what the account a read's runs take first last said; `fresh` waits for a new answer. */
+/** An agent's models, kept for each account: `read` answers what the account a read's sessions take first last said; `fresh` waits for a new answer. */
 export interface KeptModels {
   read(opts?: ModelsRead): Promise<DriverModel[]>
 }
@@ -36,11 +36,11 @@ export const MODELS_FRESH_MS = 15 * 60_000
 
 /**
  * Keep what a coding agent answers of its models (`ask`), for each account: `whose` names the
- * account a read's runs take first, its caller's on a machine shared by a team, so two teammates on
+ * account a read's sessions take first, its caller's on a computer shared by a team, so two teammates on
  * two accounts each read their own (#2523: a free plan's two models are not a pro plan's eight). An
  * answer {@link MODELS_FRESH_MS} old still answers at once, and the agent is asked again behind it:
  * the next read gets what it says then, or the same answer where it could not say. With no answer
- * yet, one that could not say is asked again at the next read, so a CLI installed or logged in since
+ * yet, one that could not say is asked again at the next read, so a CLI installed or signed in since
  * is found; a read with `fresh` forgets every answer, as after an update.
  */
 export function keptModels(ask: (on: OnAccount) => Promise<DriverModel[]>, whose: (on: OnAccount) => string = () => '', now: () => number = Date.now): KeptModels {
@@ -96,7 +96,7 @@ export async function modelsAccountOf(logins: AgentLogins, on: OnAccount = {}, e
 }
 
 /** Ask an agent its models, through a driver whose rotation starts on the account `on` names. */
-async function askModels(agent: RunAgent, on: OnAccount): Promise<DriverModel[]> {
+async function askModels(agent: CodingAgent, on: OnAccount): Promise<DriverModel[]> {
   const driver = agent.driver({ env: process.env, personal: OWN_SETUP, ...(agent.accounts ? { accounts: rotationOn(agent.accounts, on) } : {}) })
   if (!driver.listModels) throw new Error('this agent cannot list its models')
   return driver.listModels()
@@ -109,9 +109,9 @@ function accountKey(logins: AgentLogins | undefined, on: OnAccount): string {
 }
 
 /** What each coding agent answered, kept for this process's life: its models by account, and the ones its program ships with, the same for every account. */
-const answers = new WeakMap<RunAgent, { models: KeptModels; shipped?: KeptModels }>()
+const answers = new WeakMap<CodingAgent, { models: KeptModels; shipped?: KeptModels }>()
 
-function answersOf(agent: RunAgent): { models: KeptModels; shipped?: KeptModels } {
+function answersOf(agent: CodingAgent): { models: KeptModels; shipped?: KeptModels } {
   const known = answers.get(agent)
   if (known) return known
   const { shippedModels } = agent
@@ -128,7 +128,7 @@ function answersOf(agent: RunAgent): { models: KeptModels; shipped?: KeptModels 
  * person's, as kept ({@link keptModels}). Rejects where it cannot say, with the error's `code`
  * `ENOENT` where its program is not on this computer.
  */
-export function agentModels(agent: RunAgent, opts: ModelsRead = {}): Promise<DriverModel[]> {
+export function agentModels(agent: CodingAgent, opts: ModelsRead = {}): Promise<DriverModel[]> {
   return answersOf(agent).models.read(opts)
 }
 
@@ -136,7 +136,7 @@ export function agentModels(agent: RunAgent, opts: ModelsRead = {}): Promise<Dri
  * What `agent` says it offers, and the models its program ships with when it can say; or why
  * it could not say: in words, and whether its program is missing.
  */
-export async function modelsOf(agent: RunAgent, opts: ModelsRead = {}): Promise<AgentModels> {
+export async function modelsOf(agent: CodingAgent, opts: ModelsRead = {}): Promise<AgentModels> {
   const shipped = answersOf(agent).shipped?.read().catch(() => undefined)
   return agentModels(agent, opts).then(
     async models => {

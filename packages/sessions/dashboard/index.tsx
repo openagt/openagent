@@ -42,8 +42,8 @@ export default defineUiModule({
       Pages: SessionPages,
       OverviewStart,
       start: (projectId, { ownBranch, ...start }) => projectSessions.start(projectId, { ...start, ...(ownBranch ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) }),
-      stop: (projectId, agentId) => projectSessions.stop(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })),
-      openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), pane, true),
+      stop: (projectId, sessionId) => projectSessions.stop(projectId, { sessionId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })),
+      openPane: (projectId, sessionId, pane) => setPaneOpen(panesPage(projectId, sessionId), pane, true),
     },
   },
 })

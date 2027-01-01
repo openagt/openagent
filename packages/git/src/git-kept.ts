@@ -4,9 +4,9 @@ import type { GitRunner } from './run.js'
 
 /**
  * git's answers that stay the same while the files they are read from do (#2493): which branch a
- * checkout is on, where its origin is, origin's default branch. Every read of a page asks the same
- * few questions of the same folders, each list of runs once per checkout, and every git started
- * holds the daemon while it forks, so the reads a page asks at once waited on each other's forks.
+ * copy is on, where its origin is, origin's default branch. Every read of a page asks the same
+ * few questions of the same folders, each list of sessions once per copy, and every git started
+ * holds OpenAgent while it forks, so the reads a page asks at once waited on each other's forks.
  * Each answer is kept under the stamp of the files git reads it from, and asked again once one of
  * them changed: git writes each of them anew (a lock file renamed over it), so a change is a new
  * file there.

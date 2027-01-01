@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { AgentAccount } from '@openagt/agent-driver'
 
-// The Claude accounts runs may use (`@openagt/agent-driver` keeps the list): the person's own
+// The Claude accounts sessions may use (`@openagt/agent-driver` keeps the list): the person's own
 // login, which Claude Code keeps (the Mac's Keychain, else its own login file), and the ones added
 // beside it, each a whole login of Claude Code's own in a folder of OpenAgent's
 // (`CLAUDE_CONFIG_DIR`), signed in with `claude auth login` (his pick, 2026-11-25: such a login
@@ -71,7 +71,7 @@ function isAccountsPath(dir: string, env: NodeJS.ProcessEnv): boolean {
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
-/** What an added account's folder shares with the person's: their conversations, always; their setup, which the run's switches load or leave as for any account. */
+/** What an added account's folder shares with the person's: their conversations, always; their setup, which the session's switches load or leave as for any account. */
 const SHARED = ['projects', 'settings.json', 'CLAUDE.md', 'rules', 'agents', 'commands', 'skills', 'plugins', 'output-styles', 'hooks']
 
 /**
@@ -183,7 +183,7 @@ export function loginEnded(dir: string): boolean {
 
 /**
  * Who the person's own Claude login on this computer is, as Claude Code keeps it after a browser
- * login: what a login this computer makes for another goes with. Nothing when it is logged in to
+ * login: what a login this computer makes for another goes with. Nothing when it is signed in to
  * no account, or keeps no id.
  */
 export function claudeAccountHere(env: NodeJS.ProcessEnv = process.env): string | undefined {

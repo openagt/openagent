@@ -1,22 +1,22 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeGitRunner, repositoryCheckouts, unexcludeFromGit, type GitRunner } from '@openagt/git'
-import { RUNNER_CONFIG, RUNNER_DIR, RUNS_DIR } from './names.js'
+import { RUNNER_CONFIG, RUNNER_DIR, SESSIONS_DIR } from './names.js'
 import { isPidAlive } from '@openagt/agent-driver'
-import { runsAlive } from './run-lock.js'
+import { sessionsAlive } from './session-lock.js'
 
 /**
- * What this tool left in a project, removed, for a person who takes the project off the list and
+ * What this tool left in a project, removed, for a person who removes the project from the list and
  * asks for the tool's files to go too (`ui.lifecycle`'s `projectRemoved`, `module.ts`). The tool
  * removes its own and nothing else: `projects` holds no list of this tool's files.
  *
- * What goes is the runs' locks and stderr files, one by one, and then the directories they left
+ * What goes is the sessions' locks and stderr files, one by one, and then the directories they left
  * empty. The settings file is the person's own writing and stays, and so does anything else
  * found there, each named with the reason. A file git tracks is never removed. The rule that
  * hides the directory from git goes only when this pass removed the directory and no other
- * checkout of the repository holds one: every checkout reads the same exclude file. While a
- * run's process is alive nothing is removed at all: its lock is what keeps a second process off
- * the run.
+ * copy of the repository holds one: every copy reads the same exclude file. While a
+ * session's process is alive nothing is removed at all: its lock is what keeps a second process off
+ * the session.
  */
 
 /** One thing left where it was, by its path from the project's root, and why. */
@@ -27,8 +27,8 @@ export interface Kept {
 
 export type CleanupOutcome =
   | { ok: true; removed: string[]; kept: Kept[] }
-  /** Runs whose process is alive on this machine: stop them first. */
-  | { ok: false; reason: 'running'; runs: string[] }
+  /** Sessions whose process is alive on this computer: stop them first. */
+  | { ok: false; reason: 'running'; sessions: string[] }
 
 export interface CleanupDeps {
   isAlive?: (pid: number) => boolean
@@ -37,12 +37,12 @@ export interface CleanupDeps {
 
 const NOT_OURS = 'not made by agent-runner'
 
-export async function cleanupRuns(repo: string, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
+export async function cleanupSessions(repo: string, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
   const isAlive = deps.isAlive ?? isPidAlive
   const git = deps.git ?? nodeGitRunner()
   const dir = join(repo, RUNNER_DIR)
-  const runs = join(dir, RUNS_DIR)
-  const runsPath = `${RUNNER_DIR}/${RUNS_DIR}`
+  const sessions = join(dir, SESSIONS_DIR)
+  const sessionsPath = `${RUNNER_DIR}/${SESSIONS_DIR}`
   const removed: string[] = []
   const kept: Kept[] = []
 
@@ -51,32 +51,32 @@ export async function cleanupRuns(repo: string, deps: CleanupDeps = {}): Promise
   if (kind === 'none') return { ok: true, removed, kept }
   if (kind !== 'directory') return { ok: true, removed, kept: [{ path: RUNNER_DIR, reason: NOT_OURS }] }
 
-  const running = await runsAlive(repo, isAlive)
-  if (running.length > 0) return { ok: false, reason: 'running', runs: running }
+  const running = await sessionsAlive(repo, isAlive)
+  if (running.length > 0) return { ok: false, reason: 'running', sessions: running }
 
-  const runsKind = await kindOf(runs)
-  if (runsKind === 'directory') {
-    const tracked = new Set((await git(['ls-files', '-z', '--', runsPath], repo)).split('\0').filter(Boolean))
-    for (const name of await names(runs)) {
-      const path = `${runsPath}/${name}`
+  const sessionsKind = await kindOf(sessions)
+  if (sessionsKind === 'directory') {
+    const tracked = new Set((await git(['ls-files', '-z', '--', sessionsPath], repo)).split('\0').filter(Boolean))
+    for (const name of await names(sessions)) {
+      const path = `${sessionsPath}/${name}`
       if (tracked.has(path)) kept.push({ path, reason: 'git tracks it' })
-      else if ((name.endsWith('.lock') || name.endsWith('.stderr') || name.endsWith('.line')) && (await kindOf(join(runs, name))) === 'file') await rm(join(runs, name), { force: true })
+      else if ((name.endsWith('.lock') || name.endsWith('.stderr') || name.endsWith('.line')) && (await kindOf(join(sessions, name))) === 'file') await rm(join(sessions, name), { force: true })
       else kept.push({ path, reason: NOT_OURS })
     }
     // rmdir, never a recursive remove: whatever is left in it keeps it.
-    if (await rmdir(runs).then(() => true, () => false)) removed.push(runsPath)
-    else if (!kept.some(entry => entry.path.startsWith(`${runsPath}/`))) kept.push({ path: runsPath, reason: 'not empty' })
-  } else if (runsKind !== 'none') kept.push({ path: runsPath, reason: NOT_OURS })
+    if (await rmdir(sessions).then(() => true, () => false)) removed.push(sessionsPath)
+    else if (!kept.some(entry => entry.path.startsWith(`${sessionsPath}/`))) kept.push({ path: sessionsPath, reason: 'not empty' })
+  } else if (sessionsKind !== 'none') kept.push({ path: sessionsPath, reason: NOT_OURS })
 
   for (const name of await names(dir)) {
-    if (name !== RUNS_DIR) kept.push({ path: `${RUNNER_DIR}/${name}`, reason: name === RUNNER_CONFIG ? 'your settings for agent-runner' : NOT_OURS })
+    if (name !== SESSIONS_DIR) kept.push({ path: `${RUNNER_DIR}/${name}`, reason: name === RUNNER_CONFIG ? 'your settings for agent-runner' : NOT_OURS })
   }
   if (kept.length > 0) return { ok: true, removed, kept }
   if (!(await rmdir(dir).then(() => true, () => false))) return { ok: true, removed, kept: [{ path: RUNNER_DIR, reason: 'not empty' }] }
   removed.push(RUNNER_DIR)
-  // The rule is the repository's, read by every checkout of it: it stays while one still has the directory.
-  const checkouts = await repositoryCheckouts(repo, git).catch(() => undefined)
-  if (checkouts && !(await anyHolds(checkouts, RUNNER_DIR))) await unexcludeFromGit(repo, `/${RUNNER_DIR}`, undefined, git).catch(() => {})
+  // The rule is the repository's, read by every copy of it: it stays while one still has the directory.
+  const copies = await repositoryCheckouts(repo, git).catch(() => undefined)
+  if (copies && !(await anyHolds(copies, RUNNER_DIR))) await unexcludeFromGit(repo, `/${RUNNER_DIR}`, undefined, git).catch(() => {})
   return { ok: true, removed, kept }
 }
 
@@ -92,7 +92,7 @@ async function kindOf(path: string): Promise<'none' | 'directory' | 'file' | 'ot
   return entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
 }
 
-async function anyHolds(checkouts: readonly string[], name: string): Promise<boolean> {
-  for (const checkout of checkouts) if ((await kindOf(join(checkout, name))) !== 'none') return true
+async function anyHolds(copies: readonly string[], name: string): Promise<boolean> {
+  for (const copy of copies) if ((await kindOf(join(copy, name))) !== 'none') return true
   return false
 }

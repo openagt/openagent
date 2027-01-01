@@ -2,14 +2,14 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { readClaudeQuota } from './claude-code-quota.js'
+import { readClaudeUsage } from './claude-code-usage.js'
 import { contextWindowOf, readClaudeModels } from './claude-code-models.js'
 import { claudeSaved } from './claude-settings.js'
 import { serverInstructions } from './claude-code-instructions.js'
 import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV, personalServers } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverQuota, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverAccountUsage, type CodingAgentSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Claude Code permission modes we pass through to the CLI. */
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
@@ -68,7 +68,7 @@ export interface ClaudeCodeDriverOptions {
 
 /**
  * The first real {@link Driver}: wraps the **Claude Code CLI** in print mode
- * (`claude -p --output-format stream-json`). Each {@link DriverSession.prompt}
+ * (`claude -p --output-format stream-json`). Each {@link CodingAgentSession.prompt}
  * spawns a fresh non-interactive invocation, so every loop pass gets fresh
  * context. We stream its JSON events to {@link DriverStartOptions.onEvent}
  * for the caller's UI and return the final `result` text as the turn.
@@ -81,20 +81,20 @@ export class ClaudeCodeDriver implements Driver {
   readonly id = 'claude-code'
   /** Its agent asks with AskUserQuestion, which the CLI asks over stdin (`--permission-prompt-tool stdio`). */
   readonly ownQuestionTool = true
-  /** Its smallest, quickest model: a run's short name is asked of it. */
+  /** Its smallest, quickest model: a session's short name is asked of it. */
   readonly namingModel = 'haiku'
   constructor(private readonly opts: ClaudeCodeDriverOptions = {}) {}
 
-  start(opts: DriverStartOptions): Promise<DriverSession> {
-    // The run's own variables go over the driver's environment, for this session alone.
+  start(opts: DriverStartOptions): Promise<CodingAgentSession> {
+    // The session's own variables go over the driver's environment, for this session alone.
     const options = opts.env !== undefined ? { ...this.opts, env: { ...(this.opts.env ?? process.env), ...opts.env } } : this.opts
     return Promise.resolve(new ClaudeCodeSession(withPersonal(options), opts))
   }
 
-  /** Where the account's subscription quota stands (#521). Account-wide, so no session. */
-  readQuota(opts: { signal?: AbortSignal } = {}): Promise<DriverQuota> {
+  /** Where the account's usage stands (#521). Account-wide, so no session. */
+  readAccountUsage(opts: { signal?: AbortSignal } = {}): Promise<DriverAccountUsage> {
     const env = withPersonal(this.opts).env
-    return readClaudeQuota({
+    return readClaudeUsage({
       ...(this.opts.bin !== undefined ? { bin: this.opts.bin } : {}),
       ...(env !== undefined ? { env } : {}),
       ...(this.opts.spawn !== undefined ? { spawn: this.opts.spawn } : {}),
@@ -104,7 +104,7 @@ export class ClaudeCodeDriver implements Driver {
 
   /**
    * The models Claude Code's own `/model` picker offers, with the person's setup parts as a session
-   * loads them: on accounts, those of the account a run takes first, which is what a run is given.
+   * loads them: on accounts, those of the account a session takes first, which is what a session is given.
    */
   listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
     const { bin, env: setupEnv, extraArgs, spawn, accounts } = withPersonal(this.opts)
@@ -149,17 +149,17 @@ function withEffort(emit: (event: DriverEvent) => void, effort: (model: string) 
 let sessionCounter = 0
 
 /** One workspace-bound Claude Code session. `prompt` is a fresh CLI invocation. */
-export class ClaudeCodeSession implements DriverSession {
+export class ClaudeCodeSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   /** Path to the written `--mcp-config` file, lazily created on first use. */
   private mcpConfigPath: string | undefined
   /**
-   * The agent's own session id from the last turn (#714). Retained so a
+   * Claude Code's own session id from the last turn (#714). Retained so a
    * {@link DriverPromptOptions.resume} prompt can `--resume` the same
    * conversation; resume keeps the id stable, so consecutive chat messages chain.
    */
-  private lastSessionId: string | undefined
+  private lastCodingAgentSessionId: string | undefined
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   /** The effort Claude Code's settings name for a model, read once for the session ({@link effortInForce}). */
@@ -176,15 +176,15 @@ export class ClaudeCodeSession implements DriverSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `claude-code-${++sessionCounter}`
-    // Resume a finished agent (#720): seeding lastSessionId makes the very first `resume` prompt
-    // `--resume` this conversation, exactly as a mid-run chat turn continues its own session.
-    this.lastSessionId = startOpts.resumeSessionId
+    // Resume a finished agent (#720): seeding lastCodingAgentSessionId makes the very first `resume` prompt
+    // `--resume` this conversation, exactly as a mid-session chat turn continues its own session.
+    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const told = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'session') this.lastSessionId = event.sessionId
+      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, 'claude-code')
     const emit = withEffort(told, await this.effortInForce(opts.effort))
@@ -198,7 +198,7 @@ export class ClaudeCodeSession implements DriverSession {
           emit,
           stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
           continueFrom: id => {
-            this.lastSessionId = id
+            this.lastCodingAgentSessionId = id
           },
           run: (account, said, sent) => {
             const parser = new StreamJsonParser(this.config.backgroundWaitMs)
@@ -206,8 +206,8 @@ export class ClaudeCodeSession implements DriverSession {
           },
         })
       : await this.turnOn(text, opts, new StreamJsonParser(this.config.backgroundWaitMs), env, emit)
-    // Track the agent's session so a later resume continues this exact conversation.
-    if (turn.sessionId) this.lastSessionId = turn.sessionId
+    // Track Claude Code's session so a later resume continues this exact conversation.
+    if (turn.codingAgentSessionId) this.lastCodingAgentSessionId = turn.codingAgentSessionId
     return finishTurn(this, turn, opts, emit)
   }
 
@@ -222,15 +222,15 @@ export class ClaudeCodeSession implements DriverSession {
    * `resume` prompt, else a fresh one with the framing.
    */
   private turnOn(said: string, sent: DriverPromptOptions, parser: StreamJsonParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
-    const resumeId = sent.resume ? this.lastSessionId : undefined
+    const resumeId = sent.resume ? this.lastCodingAgentSessionId : undefined
     const turnEnv = this.envOf(env)
     const loadedEvent = loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES })
-    const sayLoaded = (loaded: Loaded, sessionId: string | undefined): DriverEvent => {
-      const instructions = serverInstructions(sessionId, turnEnv)
+    const sayLoaded = (loaded: Loaded, codingAgentSessionId: string | undefined): DriverEvent => {
+      const instructions = serverInstructions(codingAgentSessionId, turnEnv)
       return loadedEvent({ ...loaded, servers: withInstructions(loaded.servers, name => instructions.get(name)) })
     }
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), sent, turnEnv, resumeId),
         cwd: this.cwd,
@@ -240,14 +240,14 @@ export class ClaudeCodeSession implements DriverSession {
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),
-        // What it loaded is for the session's log: one that keeps none (naming a run) is not asked.
+        // What it loaded is for the session's log: one that keeps none (naming a session) is not asked.
         parser: talking(parser, promptSent(said, sent), sent.images, this.log && sayLoaded),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent), ...(sent.ownTurn ? { ownTurn: sent.ownTurn } : {}) } : {}),
       })
     // The id we captured may outlive what the CLI will resume (#778): its retention, a cleared
-    // history, another machine. There is no way to ask first, so the turn tries, and a gone
+    // history, another computer. There is no way to ask first, so the turn tries, and a gone
     // conversation is the caller's to go on without.
     return resumeId === undefined ? agent(emit) : continuingTurn('claude-code', resumeId, emit, isConversationGone, agent)
   }
@@ -281,7 +281,7 @@ export class ClaudeCodeSession implements DriverSession {
           return events
         },
       }
-      const turn = runCliSession({
+      const turn = runCodingAgentTurn({
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system), opts, turnEnv),
         cwd: this.cwd,
@@ -303,7 +303,7 @@ export class ClaudeCodeSession implements DriverSession {
 
   dispose(): Promise<void> {
     // Each prompt spawns and reaps its own process, so the only durable thing is
-    // the temp MCP config file; drop it. The session id reaches the UI via the
+    // the temp MCP config file; drop it. Its session id reaches the UI via the
     // emitted result event.
     if (this.mcpConfigPath) {
       try {
@@ -317,9 +317,9 @@ export class ClaudeCodeSession implements DriverSession {
   }
 
   /**
-   * The environment of the session's `claude` processes. One with no tools (naming a run) reads no
+   * The environment of the session's `claude` processes. One with no tools (naming a session) reads no
    * CLAUDE.md either: the person's own instructions are not the words it is given, and with them a
-   * small model answered from them — "Ubuntu dev box pnpm" for a question about the machine.
+   * small model answered from them — "Ubuntu dev box pnpm" for a question about the computer.
    */
   private envOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     return agentEnv(this.startOpts.noTools ? { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1' } : env, this.log)
@@ -355,7 +355,7 @@ export class ClaudeCodeSession implements DriverSession {
     // such a turn, so its conversation is not saved: each left a folder in `~/.claude/projects` for good.
     if (this.startOpts.noTools) args.push('--tools', '', '--strict-mcp-config', '--no-session-persistence')
     // Claude Code asks its questions over stdin, which gives the agent its AskUserQuestion tool. The
-    // same switch gives it plan mode's two tools, which no run here has: its plan is its reply. Its
+    // same switch gives it plan mode's two tools, which no session here has: its plan is its reply. Its
     // tools to wake up later never do: its process ends with its turn. It waits in the background.
     else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate')
     const mcpConfig = this.startOpts.noTools ? undefined : this.mcpConfigFile(env)
@@ -384,7 +384,7 @@ export class ClaudeCodeSession implements DriverSession {
  * and stdin stays open for the answers to what the CLI asks during the turn, until its `result`.
  * `sayLoaded`: the CLI is asked what it loaded too.
  */
-function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): AgentCliParser {
+function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent): AgentCliParser {
   const send = (io: CliIo, text: string): void => {
     for (const line of stdinLines(text, images).trimEnd().split('\n')) io.write(line)
   }
@@ -435,7 +435,7 @@ const CLAUDE_CLI: CliSpec = {
   authArgs: ['auth', 'status'],
   // Prints JSON (`{"loggedIn": true, ...}`) and exits 0 either way, so the flag is the answer.
   // A version too old to know the subcommand prints usage, which reads as "could not say".
-  loggedIn: ({ output }) => {
+  signedIn: ({ output }) => {
     try {
       const value = (JSON.parse(output) as Record<string, unknown> | null)?.['loggedIn']
       return typeof value === 'boolean' ? value : undefined
@@ -450,7 +450,7 @@ const CLAUDE_CLI: CliSpec = {
 }
 
 /**
- * Whether a Claude Code session can start here: the CLI installed and logged in. Every part of
+ * Whether a Claude Code session can start here: the CLI installed and signed in. Every part of
  * the person's setup has a switch in Claude Code, so no part is ever a warning here (running as
  * root still is).
  */

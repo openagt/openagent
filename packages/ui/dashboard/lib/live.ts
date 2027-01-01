@@ -17,7 +17,7 @@ export interface LiveConnection {
   readonly doc: Y.Doc
   /** Who is in the room and where: this page's own state is set with `setLocalStateField`. */
   readonly awareness: Awareness
-  /** Who this page is, as the server knows them: undefined until it says, null on a machine of one person (no Team mode). */
+  /** Who this page is, as the server knows them: undefined until it says, null on a computer of one person (no Team mode). */
   you(): LivePerson | null | undefined
   /** Whether the page is in the room now: false while the line is down. */
   connected(): boolean

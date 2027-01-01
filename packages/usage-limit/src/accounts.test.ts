@@ -46,7 +46,7 @@ test('an account has room under the line: below 0 the line stops short of the bo
   assert.match(whyNotOn([week(40)], { now: NOW, offset: pointsOf(-1) })!, / automations stop at 71% left \(1 day behind an even pace\)$/)
 })
 
-test("the week of the run's own model counts too, and no other model's", () => {
+test("the week of the session's own model counts too, and no other model's", () => {
   const windows = [week(10), { window: 'seven_day_opus', percentUsed: 90 }]
   assert.match(whyNotOn(windows, { ...ON_BOUNDARY, model: 'claude-opus-5-6' })!, /^Current week \(Opus\) has 10% left/)
   assert.equal(whyNotOn(windows, { ...ON_BOUNDARY, model: 'claude-sonnet-5-6' }), undefined)
