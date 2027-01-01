@@ -364,6 +364,12 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   })
   const driverSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
   const log = driverSession.log!
+  if (!continued) {
+    // Its record while it works, as agent-runner has one: a rename is kept there. It lists the run as running, so it comes
+    // only once a Stop is handled and the live card is there, which a message to a working run needs.
+    await log.settled()
+    await writeRun(repo, { ...card, status: 'running' }, [])
+  }
   // Its program says what it loaded after each prompt, as a real one does.
   const record = log.record.bind(log)
   const loaded = await loadedIn(checkout)
@@ -566,10 +572,7 @@ async function main(): Promise<void> {
     // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this machine by it.
     const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
-    const card = { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }
-    // Its record from the start on, as agent-runner marks a run before its agent starts: a rename while it works is kept there.
-    await writeRun(repo, { ...card, status: 'running' }, [])
-    await session(runId, checkout.path, prompt, card, false)
+    await session(runId, checkout.path, prompt, { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }, false)
     return
   }
   if (mode === 'continue' && runId) {
