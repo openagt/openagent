@@ -83,7 +83,7 @@ describe('TicketPlanPage (#685)', () => {
   test('a ticket with no plan says so, and what a plan is, under the head whose press has an agent write it', async () => {
     const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: { ...TICKET, planned: false } } } }, { p1: [] })
     renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
-    expect(await screen.findByText('No plan yet. An agent writes it: how the work will be done, for you to read before it starts.')).toBeTruthy()
+    expect(await screen.findByText('No plan yet. An agent can write one, so you can review how the work will be done.')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Plan now' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Plan now' }))
     await waitFor(() => expect(host.startRun).toHaveBeenCalledWith('p1', planTicketPrompt(SLUG)))
@@ -98,7 +98,7 @@ describe('TicketPlanPage (#685)', () => {
 
   test('a plan with a known author names its session and opens it (#1511)', async () => {
     const host = render(PLAN, [{ id: 'run-7', ask: planTicketPrompt(SLUG), status: 'done', startedAt: '2026-07-21T00:00:00.000Z', title: 'Plan the thing' }])
-    const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
+    const runs = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(runs.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
     fireEvent.click(runs.getByRole('link', { name: 'Plan the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
@@ -106,7 +106,7 @@ describe('TicketPlanPage (#685)', () => {
 
   test('an author still running is said to be writing it, and opened the same way (#1511)', async () => {
     const host = render(PLAN, [{ id: 'run-8', ask: planTicketPrompt(SLUG), status: 'running', startedAt: '2026-07-21T00:00:00.000Z' }])
-    const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
+    const runs = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     const [press] = runs.getAllByRole('link')
     expect(press!.querySelector('[title]')?.getAttribute('title')).toMatch(/^Writing its plan/)
     fireEvent.click(press!)
@@ -116,7 +116,7 @@ describe('TicketPlanPage (#685)', () => {
   test('a plan nobody on record wrote shows no resume control (#1511)', async () => {
     render(PLAN, [{ id: 'run-9', ask: 'Work on tickets/other.md', status: 'done', startedAt: '2026-07-21T00:00:00.000Z' }])
     expect(await screen.findByText('The plan')).toBeTruthy()
-    expect(screen.queryByText('Runs on this ticket')).toBeNull()
+    expect(screen.queryByText('Sessions on this ticket')).toBeNull()
   })
 
   test('the work starts from where its plan is read, now or queued; never on a ticket an agent holds', async () => {

@@ -5,6 +5,7 @@ import { moduleHost } from '../lib/module-host.js'
 import type { MountedView } from '../lib/use-modules.js'
 import { useHostServices } from '../lib/host-services.js'
 import { useProjectLabel } from '../lib/project-labels.js'
+import { capitalized } from '../lib/utils.js'
 
 /** A module's piece that throws shows this instead of taking the whole dashboard down. */
 class ModuleBoundary extends Component<{ label: string; children: ReactNode }, { error: string | null }> {
@@ -15,8 +16,8 @@ class ModuleBoundary extends Component<{ label: string; children: ReactNode }, {
   override render() {
     if (this.state.error === null) return this.props.children
     return (
-      <div role="alert" className="p-6 text-sm text-danger">
-        The {this.props.label} failed: {this.state.error}
+      <div role="alert" className="p-6 text-sm wrap-anywhere text-danger">
+        {capitalized(this.props.label)} failed: {this.state.error}
       </div>
     )
   }

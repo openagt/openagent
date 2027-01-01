@@ -18,7 +18,6 @@ const renderButton = (props: Partial<Parameters<typeof StartAgentButton>[0]> = {
       label="Run now"
       menuAriaLabel={MENU}
       tooltip="Starts one agent."
-      configureDescription="Opens the launcher with this prompt, so you can set the model and where it runs."
       onStart={onStart}
       onConfigure={onConfigure}
       {...props}
@@ -121,10 +120,14 @@ describe('StartAgentButton (#1507)', () => {
     expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull()
   })
 
-  test('the menu entry carries the caller’s own description of the trip', async () => {
-    renderButton({ configureDescription: 'Opens the launcher with this prompt — one agent, not the fan-out.' })
+  test('the menu entry says what it opens, or the caller’s own description of it', async () => {
+    const { unmount } = renderButton()
     await openMenu(screen.getByRole('button', { name: MENU }))
-    expect(await screen.findByText(/one agent, not the fan-out/)).toBeTruthy()
+    expect(await screen.findByText('Opens a new session with the prompt filled in. It starts when you send it.')).toBeTruthy()
+    unmount()
+    renderButton({ configureDescription: 'One agent only.' })
+    await openMenu(screen.getByRole('button', { name: MENU }))
+    expect(await screen.findByText('One agent only.')).toBeTruthy()
   })
 
   test('an icon-only button keeps a name of its own, and so does its chevron', async () => {

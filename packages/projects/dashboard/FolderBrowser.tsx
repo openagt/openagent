@@ -99,7 +99,7 @@ export function FolderBrowser({
         (err: unknown) => {
           // OpenAgent not reached: the read is made again until it is, and the page's banner says so meanwhile.
           if (isUnreachable(err)) throw err
-          return { folder, answer: { ok: false as const, error: err instanceof Error ? err.message : 'The folder could not be read.' } }
+          return { folder, answer: { ok: false as const, error: err instanceof Error ? err.message : 'Could not read the folder.' } }
         },
       ),
     null,
@@ -252,7 +252,7 @@ export function SearchFolderDialog({ opener, onAdded, onClose }: { opener: RefOb
   const { busy, error, run } = useAction()
   useEffect(() => () => opener.current?.focus(), [opener])
   const add = async (folder: string) => {
-    const outcome = await run(() => addFolderToSearch(host, folder), 'Could not reach the daemon.')
+    const outcome = await run(() => addFolderToSearch(host, folder), 'Could not reach OpenAgent.')
     if (!outcome.ok) return
     onAdded()
     onClose()

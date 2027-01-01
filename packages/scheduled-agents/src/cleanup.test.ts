@@ -87,7 +87,7 @@ test('the automations a person keeps on this machine stay, with the directory an
     assert.deepEqual(await cleanup(repo, memorySettings()), {
       ok: true,
       removed: [`${STATE_DIR}/${SCHEDULER_LOG}`, `${STATE_DIR}/state.json`],
-      kept: [{ path: `${STATE_DIR}/automations`, reason: 'your own automations, kept on this machine alone: remove the folder by hand to delete them' }],
+      kept: [{ path: `${STATE_DIR}/automations`, reason: 'your own automations, kept only on this computer: delete the folder by hand to delete them forever' }],
     })
     assert.equal(await readFile(join(repo, STATE_DIR, 'automations', 'answer-comments.md'), 'utf8'), '---\nschedule:\n  every: 1d\n---\nAnswer.\n')
     assert.match(await excludeOf(repo), /^\/\.scheduler$/m)

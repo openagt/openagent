@@ -80,9 +80,9 @@ test('a page is deleted with its boards, also when they are all the design has: 
   // Every board of the design is on it: the design keeps its other page, empty.
   const { design: empty } = withoutPage(added(PLAIN).design, 'page-1')
   assert.deepEqual([pagesOf(empty), empty.boards], [['page-2: Page 2'], []])
-  assert.throws(() => withoutPage(PLAIN, 'page-1'), /keeps one page/)
-  assert.throws(() => withoutPage({ ...TWO, status: 'picked', picked: 'c.html' }, 'flow'), /the one picked/)
-  assert.throws(() => withoutPage({ ...TWO, options: [{ id: 'one', title: 'One', board: 'c.html', state: 'one' }] }, 'flow'), /options are shown in a board of this page/)
+  assert.throws(() => withoutPage(PLAIN, 'page-1'), /at least one page/)
+  assert.throws(() => withoutPage({ ...TWO, status: 'picked', picked: 'c.html' }, 'flow'), /is picked/)
+  assert.throws(() => withoutPage({ ...TWO, options: [{ id: 'one', title: 'One', board: 'c.html', state: 'one' }] }, 'flow'), /A board of this page shows the design's options/)
   assert.throws(() => withoutPage(TWO, 'nope'), /No such page/)
 })
 
@@ -126,7 +126,7 @@ test('from the Pages menu: a page added, renamed, copied, moved, deleted and put
     assert.ok(zip.ok)
     const names = Buffer.from(zip.data, 'base64').toString('latin1')
     assert.ok(names.includes('a-copy.html') && !names.includes('b.html'))
-    assert.deepEqual(await exported(host, { folder, as: 'html', page: 'page-2' }), { ok: false, error: 'Could not make the file: The design has no board yet.' })
+    assert.deepEqual(await exported(host, { folder, as: 'html', page: 'page-2' }), { ok: false, error: 'Could not make the file: this page has no board yet.' })
 
     // A note beside the boards keeps the page it was put on.
     const note = await comment(host, { folder, kind: 'note', text: 'Later', at: [10, 10], on: 'page-3' })
@@ -152,14 +152,14 @@ test('from the Pages menu: a page added, renamed, copied, moved, deleted and put
     assert.deepEqual(pagesOf(await now()), ['page-2: Flow', 'page-1: Page 1', 'page-3: Page 1 copy', 'page-4: Page 3'])
     assert.deepEqual(boardsOf(await now()), ['a.html on page-1', 'b.html on page-1', 'a-copy.html on page-3'])
     assert.deepEqual(await board(host, { folder, file: 'a.html' }), { html: '<h1>A</h1>' })
-    assert.deepEqual(await restorePage(host, { folder, page: 'page-1' }), { ok: false, error: 'No such deleted page.' })
+    assert.deepEqual(await restorePage(host, { folder, page: 'page-1' }), { ok: false, error: 'Could not find the deleted page.' })
     assert.ok((await restoreBoard(host, { folder, file: 'b-copy.html' })).ok)
 
     // The last page stays, and so does one with the board picked.
     assert.ok((await deletePage(host, { folder, page: 'page-2' })).ok)
     assert.ok((await deletePage(host, { folder, page: 'page-4' })).ok)
     assert.ok((await deletePage(host, { folder, page: 'page-3' })).ok)
-    assert.deepEqual(await deletePage(host, { folder, page: 'page-1' }), { ok: false, error: 'A design keeps one page at least.' })
+    assert.deepEqual(await deletePage(host, { folder, page: 'page-1' }), { ok: false, error: 'A design needs at least one page.' })
     assert.deepEqual(await deletePage(host, { folder, page: '../x' }), { ok: false, error: 'No such page.' })
     assert.deepEqual(await addPage(host, { folder: '../x' }), { ok: false, error: 'No such design.' })
     assert.deepEqual(await movePage(host, { folder, page: 'page-1', to: Number.NaN }), { ok: false, error: 'No such place.' })

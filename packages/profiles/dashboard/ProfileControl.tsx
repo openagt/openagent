@@ -75,7 +75,7 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
     <>
       <Said say={say} name={name} />
       {!profiles && !failing && <SetupLoading icon={<IdCard aria-hidden />} label="Agent profile" />}
-      {name !== undefined && <SetupSaid icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{name}</span>} tip={`This session is on the agent profile ${name}: its accounts, and the project skills it gets`} />}
+      {name !== undefined && <SetupSaid icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{name}</span>} tip={`This session uses the settings of the agent profile ${name}`} />}
     </>
   )
 }

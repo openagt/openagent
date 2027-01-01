@@ -64,7 +64,7 @@ describe('the boards played', () => {
     fireEvent.pointerEnter(cover('landing.html'))
     fireEvent.click(within(document.querySelector<HTMLElement>('[data-board-icons="landing.html"]')!).getByRole('button', { name: 'Play from Landing: click through the boards' }))
 
-    const bar = await screen.findByRole('toolbar', { name: 'Landing: alone' })
+    const bar = await screen.findByRole('toolbar', { name: 'Landing, shown alone' })
     expect(within(bar).getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')).toBe('true')
     expect(onView).toHaveBeenLastCalledWith({ board: 'landing.html', play: true })
     expect(screen.queryByTitle('Booking'), 'the other boards are not drawn').toBeNull()
@@ -80,7 +80,7 @@ describe('the boards played', () => {
     // A link pressed in it to another board: that board in its place, the bar's title with it.
     const landing = await boardSays('Landing')
     landing.say({ designs: 'go', file: 'booking.html' })
-    const onBooking = await screen.findByRole('toolbar', { name: 'Booking: alone' })
+    const onBooking = await screen.findByRole('toolbar', { name: 'Booking, shown alone' })
     expect(await screen.findByTitle('Booking')).toBeTruthy()
     expect(within(onBooking).getByRole('button', { name: 'Play' }).getAttribute('aria-pressed'), 'still played').toBe('true')
     expect(onView).toHaveBeenLastCalledWith({ board: 'booking.html', play: true })
@@ -88,7 +88,7 @@ describe('the boards played', () => {
 
     // Restart: the board played first, drawn anew.
     fireEvent.click(within(onBooking).getByRole('button', { name: 'Restart' }))
-    expect(await screen.findByRole('toolbar', { name: 'Landing: alone' })).toBeTruthy()
+    expect(await screen.findByRole('toolbar', { name: 'Landing, shown alone' })).toBeTruthy()
     const first = await boardSays('Landing')
     fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
     await waitFor(() => expect(screen.getByTitle('Landing'), 'on the first board already: it starts over').not.toBe(first.frame))
@@ -105,7 +105,7 @@ describe('the boards played', () => {
 
   test("the alone bar's Play plays the board shown, and stops; Escape leaves Play for the board alone, then the board alone for all of them", async () => {
     const { onView } = show({ start: { board: 'landing.html' } })
-    const bar = await screen.findByRole('toolbar', { name: 'Landing: alone' })
+    const bar = await screen.findByRole('toolbar', { name: 'Landing, shown alone' })
     const play = () => within(bar).getByRole('button', { name: 'Play' })
     expect(play().getAttribute('aria-pressed')).toBe('false')
     expect(within(bar).queryByRole('button', { name: 'Restart' })).toBeNull()
@@ -132,20 +132,20 @@ describe('the boards played', () => {
 
   test('a link opens the design played on a board; the back arrow goes to all the boards, nothing played', async () => {
     const { onView } = show({ start: { board: 'booking.html', play: true } })
-    const bar = await screen.findByRole('toolbar', { name: 'Booking: alone' })
+    const bar = await screen.findByRole('toolbar', { name: 'Booking, shown alone' })
     expect(within(bar).getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')).toBe('true')
     expect(tools()).toEqual(['Ask the agent'])
     // Restart goes to the board the link opened on.
     ;(await boardSays('Booking')).say({ designs: 'go', file: 'landing.html' })
-    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Landing: alone' })).getByRole('button', { name: 'Restart' }))
-    expect(await screen.findByRole('toolbar', { name: 'Booking: alone' })).toBeTruthy()
+    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Landing, shown alone' })).getByRole('button', { name: 'Restart' }))
+    expect(await screen.findByRole('toolbar', { name: 'Booking, shown alone' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back to all boards' }))
     expect(alone()).toBeNull()
     expect(onView).toHaveBeenLastCalledWith({})
     // Opened alone again, it is not played.
     fireEvent.pointerEnter(cover('landing.html'))
     fireEvent.click(screen.getByRole('button', { name: 'Open Landing alone' }))
-    expect(within(await screen.findByRole('toolbar', { name: 'Landing: alone' })).getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')).toBe('false')
+    expect(within(await screen.findByRole('toolbar', { name: 'Landing, shown alone' })).getByRole('button', { name: 'Play' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   test('played, a board that fills has the whole width of the view, to its foot: a page laid out at that width, a board of a fixed size drawn at its own and scaled', async () => {

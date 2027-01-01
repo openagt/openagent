@@ -190,7 +190,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
       step('the dashboard')
       await dashboard.close()
     }
-    step(pausing ? "the modules' own work, the runs pausing" : "the modules' own work")
+    step(pausing ? "the modules' own work, the sessions pausing" : "the modules' own work")
     lifecycle.abort()
     await app.stopping({ pause: pausing })
     if (pausing) return

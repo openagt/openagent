@@ -90,10 +90,10 @@ describe('a link between two boards', () => {
 
   test('alone, the board linked is shown in its place, sized as the one before; the page is told', async () => {
     const { onView } = show({ start: { board: 'landing.html', size: 'fill' } })
-    expect(await screen.findByRole('toolbar', { name: 'Landing: alone' })).toBeTruthy()
+    expect(await screen.findByRole('toolbar', { name: 'Landing, shown alone' })).toBeTruthy()
     const landing = await boardOf('Landing')
     landing.say({ designs: 'go', file: 'booking.html' })
-    expect(await screen.findByRole('toolbar', { name: 'Booking: alone' })).toBeTruthy()
+    expect(await screen.findByRole('toolbar', { name: 'Booking, shown alone' })).toBeTruthy()
     expect(await screen.findByTitle('Booking')).toBeTruthy()
     expect(screen.queryByTitle('Landing')).toBeNull()
     expect(onView).toHaveBeenLastCalledWith({ board: 'booking.html', size: 'fill' })

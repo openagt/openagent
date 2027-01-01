@@ -111,12 +111,12 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
       <Slot of={read} shape={<Lines />} className="flex min-h-0 flex-auto flex-col overflow-auto">
         {value =>
           !value ? (
-            <PaneNote>This file is not here: it was deleted or moved, or it cannot be read.</PaneNote>
+            <PaneNote>Could not open this file. It may have been deleted or moved.</PaneNote>
           ) : value.repository ? (
-            <PaneNote>A Git repository of its own: what is in it is not listed here.</PaneNote>
+            <PaneNote>This is a separate Git repository, so its files are not listed here.</PaneNote>
           ) : value.link !== undefined ? (
             <PaneNote>
-              A link to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>
+              A symlink to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>
             </PaneNote>
           ) : rendered && !value.binary && value.text ? (
             <div className="max-w-prose px-5 py-4">

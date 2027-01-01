@@ -94,7 +94,7 @@ const lastLine = (said: string): string | undefined => said.split('\n').map(l =>
 /** Why an update failed: the last line it printed, but for one stopped for taking too long, whose last line is only how far it got. */
 function whyFailed(err: unknown): string {
   const { said, killed, code } = err as { said?: unknown; killed?: unknown; code?: unknown }
-  if (killed === true && code == null) return 'It took too long, and was stopped.'
+  if (killed === true && code == null) return 'The update took too long and was stopped.'
   return (typeof said === 'string' ? lastLine(said) : undefined) ?? (err instanceof Error ? err.message : String(err))
 }
 
@@ -150,10 +150,10 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
       }
       await agentModels(agent, { fresh: true }).catch(() => undefined)
       const version = await run(bin, ['--version'], 15_000).then(versionIn, () => undefined)
-      if (version === undefined) return { ok: false, error: `${bin} --version said no version after the update` }
+      if (version === undefined) return { ok: false, error: `The update ran, but \`${bin} --version\` gave no version.` }
       // It can end well and update nothing: installed by a package manager, it only names the command to run instead.
       const was = (await shown)?.find(one => one.agent === id)
-      if (was?.behind && was.installed === version) return { ok: false, error: lastLine(said) ?? 'It ended, and updated nothing.' }
+      if (was?.behind && was.installed === version) return { ok: false, error: lastLine(said) ?? 'The update ran, but the version did not change.' }
       return { ok: true, version }
     },
   }

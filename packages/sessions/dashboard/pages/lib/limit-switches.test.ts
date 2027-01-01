@@ -21,7 +21,7 @@ describe('a usage limit OpenAgent went on from on another account', () => {
     const events = [...hitLimit(), { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } } satisfies RunEvent]
     const { hidden, words } = limitSwitches(events)
     expect(hidden).toEqual(new Set(events.slice(1, 5)))
-    expect(words.get(events[5]!)).toEqual({ said: "Dani's Claude hit its weekly limit, went on with Dani_4's" })
+    expect(words.get(events[5]!)).toEqual({ said: "Dani's Claude account hit its weekly limit. The session continued on Dani_4's." })
     expect(words.size).toBe(1)
   })
 
@@ -35,14 +35,14 @@ describe('a usage limit OpenAgent went on from on another account', () => {
     ]
     const { hidden, words } = limitSwitches(events)
     expect(hidden).toEqual(new Set(events.slice(0, 3)))
-    expect(words.get(events[3]!)).toEqual({ said: "Claude refused Dani_4's, went on with Dani's" })
+    expect(words.get(events[3]!)).toEqual({ said: "Claude refused Dani_4's account. The session continued on Dani's." })
   })
 
   test('until the prompt is there, the line is on the notice', () => {
     const events = hitLimit()
     const { hidden, words } = limitSwitches(events)
     expect(hidden.has(events[4]!)).toBe(false)
-    expect(words.get(events[4]!)?.said).toBe("Dani's Claude hit its weekly limit, went on with Dani_4's")
+    expect(words.get(events[4]!)?.said).toBe("Dani's Claude account hit its weekly limit. The session continued on Dani_4's.")
   })
 
   test('the agent\'s work before the limit and an earlier error stay', () => {
@@ -60,6 +60,6 @@ describe('a usage limit OpenAgent went on from on another account', () => {
 
   test('a switch whose window was not said says the limit alone', () => {
     const notice: RunEvent = { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Rom', to: 'Dani', agent: 'Codex' }) } }
-    expect(limitSwitches([notice]).words.get(notice)?.said).toBe("Rom's Codex hit its limit, went on with Dani's")
+    expect(limitSwitches([notice]).words.get(notice)?.said).toBe("Rom's Codex account hit its limit. The session continued on Dani's.")
   })
 })

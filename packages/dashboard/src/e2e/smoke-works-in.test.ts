@@ -24,7 +24,7 @@ test("a session started with nothing picked works in the project's folder, says 
     const label = page.locator('[data-next-step-label] button')
     await label.waitFor()
     await label.hover()
-    await page.getByRole('group', { name: 'Next step' }).getByText('1 file changed in your folder.').waitFor()
+    await page.getByRole('group', { name: 'Next step' }).getByText("1 file changed in the project's folder.").waitFor()
     git('commit', '-qam', 'the readme')
     await page.reload()
     await page.getByText('Added a line to README.md.').first().waitFor()

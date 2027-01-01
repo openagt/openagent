@@ -63,7 +63,7 @@ function unreadable(path: string, err: unknown): string {
   const code = (err as NodeJS.ErrnoException).code
   if (code === 'ENOENT') return `There is no folder at ${path}.`
   if (code === 'ENOTDIR') return `${path} is a file, not a folder.`
-  if (code === 'EACCES' || code === 'EPERM') return `${path} cannot be read: it is not open to OpenAgent.`
+  if (code === 'EACCES' || code === 'EPERM') return `OpenAgent is not allowed to read ${path}.`
   return `${path} could not be read: ${(err as Error).message}`
 }
 

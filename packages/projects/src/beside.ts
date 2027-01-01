@@ -49,7 +49,7 @@ export async function findBeside({ id, dir }: Pick<ProjectRef, 'id' | 'dir'>, { 
   for (const address of wanted) {
     if (folders.has(address)) continue
     const cloned = await clone(address, { env: { ...env } })
-    if (!cloned.ok) throw new Error(`${address}, a repo this project adds beside its own, could not be cloned to this computer: ${cloned.error}`)
+    if (!cloned.ok) throw new Error(`Could not clone ${address}, a repo added to this project: ${cloned.error}`)
     folders.set(address, cloned.path)
   }
   return wanted.map(address => folders.get(address)!)

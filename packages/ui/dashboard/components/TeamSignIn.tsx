@@ -36,7 +36,7 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
 const OWN_ACCOUNT = <b className="font-medium text-foreground">Use your own GitHub account, not your agent’s.</b>
 
 /** What signing in gives OpenAgent. */
-const NO_ACCESS = <p className="text-xs text-muted-foreground">GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.</p>
+const NO_ACCESS = <p className="text-xs text-muted-foreground">OpenAgent only learns who you are: it gets no access to your account or your repos.</p>
 
 /**
  * The steps: the press, GitHub's code while it waits, and how it ended when it did not sign in.
@@ -92,7 +92,7 @@ export function SignInSteps({
         {NO_ACCESS}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {retrying ? 'GitHub’s answer didn’t come through. Trying again…' : 'Waiting for GitHub. This goes on by itself once you approve.'}
+          {retrying ? 'Could not get GitHub’s answer. Trying again…' : 'Waiting for your approval on GitHub. This page then continues.'}
         </p>
         <Button variant="secondary" size="sm" onClick={() => (cancel(), onCancel?.())}>
           Cancel

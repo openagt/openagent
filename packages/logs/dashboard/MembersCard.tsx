@@ -15,7 +15,7 @@ import { TIMESPANS, useTimespan } from './timespan.js'
 
 /** What the pointer over a member's row says: who they are on their git host, and when they last started a session. */
 function saidOf({ login, sessions, cost, lastAt }: Member): string {
-  return [`@${login}`, lastAt !== undefined && `last session started ${formatAge(lastAt)}`, sessions > 0 && cost === 0 && 'their coding agent has not said what the sessions cost'].filter(Boolean).join(' · ')
+  return [`@${login}`, lastAt !== undefined && `last session started ${formatAge(lastAt)}`, sessions > 0 && cost === 0 && 'cost unknown: their coding agent did not report it'].filter(Boolean).join(' · ')
 }
 
 /** A share of the whole, 0 to 1, in words. */
@@ -44,7 +44,7 @@ function Bars({ members }: { members: readonly Member[] }) {
             <div className="col-span-2 pl-4 text-right text-xs text-faint-foreground tabular-nums">
               {member.cost > 0 && (
                 <p className="text-muted-foreground">
-                  <span className="text-sm font-semibold text-foreground">{percent(member.cost / total)}</span> usage
+                  <span className="text-sm font-semibold text-foreground">{percent(member.cost / total)}</span> of usage
                 </p>
               )}
               <p>{member.sessions === 0 ? 'No sessions' : member.sessions === 1 ? '1 session' : `${member.sessions} sessions`}</p>

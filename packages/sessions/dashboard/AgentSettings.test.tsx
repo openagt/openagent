@@ -27,16 +27,16 @@ function open({ refused, on = true }: { refused?: string; on?: boolean } = {}) {
 }
 
 describe('Settings › Coding agent', () => {
-  test('"Name each run" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {
+  test('"Name each session" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {
     const { saves } = open()
-    const row = () => screen.getByRole('switch', { name: 'Name each run' })
+    const row = () => screen.getByRole('switch', { name: 'Name each session' })
     expect(checked(await screen.findByRole('switch'))).toBe(true)
     // The coding agent and the model are the Default profile's to set, in one place: no row for them here.
     expect(screen.queryAllByRole('combobox')).toEqual([])
     fireEvent.click(row())
     await waitFor(() => expect(checked(row())).toBe(false))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
-    fireEvent.click(screen.getByText('Name each run'))
+    fireEvent.click(screen.getByText('Name each session'))
     await waitFor(() => expect(checked(row())).toBe(true))
     expect(saves()).toEqual([
       ['setNaming', { on: false }],
@@ -47,12 +47,12 @@ describe('Settings › Coding agent', () => {
   test('turned off, it is never shown on: there is no switch until its setting is read', async () => {
     open({ on: false })
     expect(screen.queryByRole('switch')).toBeNull()
-    expect(checked(await screen.findByRole('switch', { name: 'Name each run' }))).toBe(false)
+    expect(checked(await screen.findByRole('switch', { name: 'Name each session' }))).toBe(false)
   })
 
   test('a switch that could not be saved says why, and stays as it was', async () => {
     open({ refused: 'The settings could not be written.' })
-    const row = () => screen.getByRole('switch', { name: 'Name each run' })
+    const row = () => screen.getByRole('switch', { name: 'Name each session' })
     fireEvent.click(await screen.findByRole('switch'))
     expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
     expect([checked(row()), screen.queryByRole('status')]).toEqual([true, null])

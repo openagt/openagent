@@ -152,7 +152,7 @@ export function ToolOptions({ colour, width, style, onColour, onWidth, onStyle }
 export function DrawingBar({ style, below, look, onDelete, onComment }: { style: CSSProperties; below: boolean; look: Look; onDelete: () => void; onComment: () => void }) {
   const side = below ? 'bottom' : 'top'
   return (
-    <div data-canvas-tools data-selection-bar role="toolbar" aria-label="Drawing: what to do" onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 cursor-default', !below && '-translate-y-full')} style={style}>
+    <div data-canvas-tools data-selection-bar role="toolbar" aria-label="Actions for the drawing" onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 cursor-default', !below && '-translate-y-full')} style={style}>
       <ColourPress colour={look.colour} onColour={look.onColour} side={side} />
       <StrokePress width={look.width} style={look.style} onWidth={look.onWidth} onStyle={look.onStyle} side={side} />
       <Divider />
@@ -177,7 +177,7 @@ export function DrawingBar({ style, below, look, onDelete, onComment }: { style:
 /** The bar over a whole board, selected by its title: the bubble, which opens a comment on it. */
 export function SelectionBar({ style, onComment, what }: { style: CSSProperties; onComment: () => void; what: string }) {
   return (
-    <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`${what}: what to do`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
+    <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`Actions for ${what}`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Comment" onClick={onComment} />}>
           <MessageSquarePlus aria-hidden className="size-4" />

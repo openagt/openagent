@@ -140,5 +140,5 @@ export async function packagesLeft(app: string): Promise<string | undefined> {
   if (text === undefined) return undefined
   const { manager, packages } = JSON.parse(text) as { manager: PackageManager; packages: string[] }
   const one = packages.length === 1
-  return `${packages.join(', ')} ${one ? 'stays' : 'stay'} installed, as other programs may use ${one ? 'it' : 'them'}: \`sudo ${PACKAGE_MANAGERS[manager].remove} ${packages.join(' ')}\` takes ${one ? 'it' : 'them'} off.`
+  return `${packages.join(', ')} ${one ? 'stays' : 'stay'} installed, as other programs may use ${one ? 'it' : 'them'}: \`sudo ${PACKAGE_MANAGERS[manager].remove} ${packages.join(' ')}\` removes ${one ? 'it' : 'them'}.`
 }

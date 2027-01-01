@@ -36,7 +36,7 @@ const removeWorktree: UiActionAt<'chat.menu'> = {
     const kept = await server(host).checkout(on.projectId, { agentId: on.agentId })
     if (!kept.kept) return undefined
     const size = formatBytes(kept.sizeBytes, '')
-    return size ? { note: size, title: `Its checkout takes ${size} on disk` } : {}
+    return size ? { note: size, title: `The worktree takes ${size} on disk` } : {}
   },
   run: (host, on) => server(host).removeCheckout(on.projectId, { agentId: on.agentId }),
 }
@@ -62,13 +62,13 @@ export default defineUiModule({
     ],
     'ui.action': [...handoffActions, removeWorktree, updateFolder],
     'ui.option': [
-      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'It commits its work on its branch.' },
+      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'The agent commits its work on its branch.' },
       {
         place: 'composer.auto',
         id: 'branch',
         order: 20,
         label: 'Publish branch',
-        description: 'It commits and pushes its branch.',
+        description: 'The agent commits and pushes its branch.',
         // Without a remote nothing can be published; a session with no project publishes its copies, wherever each is.
         offered: project => project === undefined || project.remote !== undefined,
       },

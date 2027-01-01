@@ -14,14 +14,14 @@ export function AgentSettings() {
       <Slot of={naming} shape={<SettingsRowShapes rows={1} />}>
         {on => (
           <ToggleRow
-            label="Name each run"
-            description="A small model names each run in a few words, for about a thirtieth of a cent. Off, a run is listed by what you asked for."
+            label="Name each session"
+            description="A small model gives each session a short name, for about $0.0003. When off, sessions are listed by their first message."
             checked={on ?? true}
             onChange={next =>
               saving.run(async () => {
                 await server(host).setNaming({ on: next })
                 await naming.reload()
-              }, 'Could not save that.')
+              }, 'Could not save the change.')
             }
           />
         )}

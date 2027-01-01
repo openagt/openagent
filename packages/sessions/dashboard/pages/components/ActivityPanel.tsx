@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetTitle, useNow } from '@openagt/ui/module/sess
 import { setActivityShown, useActivityAsked, useActivityShown } from '../lib/panes.js'
 import { Bot, Folder, GitBranch, Laptop, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/agent-driver/browser'
+import { limitWindowWords } from '../../../src/browser.js'
 import { lasted } from './BackgroundTasksPane.js'
 import { ChangesRows } from './ChangesRows.js'
 import { StopTask } from './StopTask.js'
@@ -114,7 +115,7 @@ export function ActivityPanel({
         </Part>
       )}
       {quota && (quota.status !== 'allowed' || quota.percentUsed !== undefined) && (
-        <Part name="Quota">
+        <Part name="Usage limit">
           <p className={cn(quota.status === 'rejected' && 'text-danger')}>{quotaWords(quota)}</p>
           <p className="text-xs text-muted-foreground">{`Resets ${formatResetMoment(quota.resetsAt)}.`}</p>
         </Part>
@@ -163,7 +164,7 @@ export function ActivityPanel({
         <ChangesRows run={run} />
         {/* No row says anything, and none is still to be read: the session has no work to hand off. */}
         <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row],[data-work-unread]))>&]:block">No changes yet.</p>
-        <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Reading what it changed…</p>
+        <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Loading changes…</p>
       </Part>
     </div>
   )
@@ -252,11 +253,11 @@ export function ActivityButton({ children }: { children: ReactNode }) {
   )
 }
 
-/** The quota as it stands, in a line: its window, how much is left, and that it runs low or is used up. */
+/** The usage limit as it stands, in a line: its window, how much is left, and that it is almost reached or reached. */
 function quotaWords(quota: { window: string; status: string; percentUsed?: number }): string {
-  const window = quota.window.replace(/_/g, '-')
+  const window = limitWindowWords(quota.window)
   const left = quota.percentUsed !== undefined ? `${quotaLeft(quota.percentUsed)}% left` : undefined
-  if (quota.status === 'allowed') return `The ${window} quota: ${left ?? 'room left'}.`
-  const state = quota.status === 'rejected' ? 'used up' : 'running low'
-  return `The ${window} quota is ${state}${left ? `: ${left}` : ''}.`
+  if (quota.status === 'allowed') return `The ${window} limit: ${left ?? 'not reached'}.`
+  const state = quota.status === 'rejected' ? 'reached' : 'almost reached'
+  return `The ${window} limit is ${state}${left ? `: ${left}` : ''}.`
 }

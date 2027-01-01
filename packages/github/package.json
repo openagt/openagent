@@ -1,6 +1,6 @@
 {
   "name": "@openagt/github",
-  "description": "GitHub for OpenAgent: OpenAgent's own GitHub accounts, in Settings › Accounts; a session's work on GitHub, and its pull requests in the dashboard, with their checks, Open PR and Merge PR; the pull requests that wait on the person; and the github command agents and people run for the project's pull requests and issues through gh.",
+  "description": "GitHub for OpenAgent: its own accounts, each session's pull requests and checks, and the github command for agents.",
   "license": "MIT",
   "repository": {
     "type": "git",

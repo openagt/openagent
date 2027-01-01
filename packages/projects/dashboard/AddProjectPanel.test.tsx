@@ -104,10 +104,10 @@ describe('AddProjectPanel (#1150)', () => {
   })
 
   test('a folder that could not be added says why, and can be tried again', async () => {
-    sendAddProject.mockResolvedValueOnce({ ok: false, error: 'path does not exist or is not a directory: /Users/dev/my-repo' })
+    sendAddProject.mockResolvedValueOnce({ ok: false, error: 'There is no folder at /Users/dev/my-repo.' })
     const onAdded = vi.fn()
     render(<AddProjectPanel opener={NO_OPENER} folder="/Users/dev/my-repo" onAdded={onAdded} onClose={() => {}} />)
-    await screen.findByText(/path does not exist/)
+    await screen.findByText('There is no folder at /Users/dev/my-repo.')
     expect(screen.getByText('The project was not added')).toBeTruthy()
     expect(onAdded).not.toHaveBeenCalled()
     sendAddProject.mockResolvedValueOnce({ ok: true, path: '/Users/dev/my-repo' })

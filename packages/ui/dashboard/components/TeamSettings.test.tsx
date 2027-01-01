@@ -55,12 +55,12 @@ describe('the sign-in page', () => {
     // Which account signs in: theirs, never the one their agents work as (#3201).
     expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
     // GitHub says who they are, and that is all: no access to their account or repos.
-    expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
+    expect(screen.getByText('OpenAgent only learns who you are: it gets no access to your account or your repos.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
     // Both are said beside the code too, where the person goes on to GitHub.
     expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
-    expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
+    expect(screen.getByText('OpenAgent only learns who you are: it gets no access to your account or your repos.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open github.com/login/device' }).getAttribute('href')).toBe('https://github.com/login/device')
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false })
@@ -106,19 +106,19 @@ describe('the sign-in page', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
   })
 
-  test('a wait that keeps failing says so beside the code, and says why once the code ran out', async () => {
+  test('a wait that keeps failing says so beside the code, and says why once the code expired', async () => {
     answers['/sign-in'] = [{ ...CODE, expiresIn: 0.2 }]
     answers['/sign-in/wait'] = [{ error: 'GitHub answered 502' }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
-    expect(await screen.findByText('GitHub’s answer didn’t come through. Trying again…')).toBeTruthy()
+    expect(await screen.findByText('Could not get GitHub’s answer. Trying again…')).toBeTruthy()
     expect(screen.getByText('K7QM-2XRD')).toBeTruthy()
     expect((await screen.findByRole('alert')).textContent).toBe('GitHub answered 502')
   })
 
   test('a code another tab signed in with signs this one in too', async () => {
     answers['/sign-in'] = [CODE]
-    answers['/sign-in/wait'] = [{ state: 'ended', reason: 'The code ran out. Start again.' }]
+    answers['/sign-in/wait'] = [{ state: 'ended', reason: 'The code expired. Sign in again.' }]
     answers['/me'] = [{ on: true, name: 'experiment', owners: [DANI], person: DANI }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
@@ -168,7 +168,7 @@ describe('Settings › Team', () => {
   test('drawn again while it waits, as Settings is, GitHub’s yes is not lost', async () => {
     answers['/sign-in'] = [CODE]
     // GitHub says yes to the first asking, while the page is drawn again; a second asking would find the code used.
-    answers['/sign-in/wait'] = [{ state: 'done', person: DANI }, { state: 'ended', reason: 'The code ran out. Start again.' }]
+    answers['/sign-in/wait'] = [{ state: 'done', person: DANI }, { state: 'ended', reason: 'The code expired. Sign in again.' }]
     slow['/sign-in/wait'] = 60
     const drawn = inTeam({ on: false }, <TeamSettings />)
     fireEvent.click(screen.getByRole('switch'))
@@ -181,7 +181,7 @@ describe('Settings › Team', () => {
       </TeamContext.Provider>,
     )
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(screen.queryByText('The code ran out. Start again.')).toBeNull()
+    expect(screen.queryByText('The code expired. Sign in again.')).toBeNull()
   })
 
   test('on, for the first owner: the team, a way to add and remove people, and the switch', async () => {
@@ -208,7 +208,7 @@ describe('Settings › Team', () => {
     expect(rows[1]).toMatch(/Suleiman Shahbari@suleimansh · owner · not signed in$/)
     expect(rows[2]).toContain('ana@ana · owner · invited, never signed in')
     expect(screen.getByRole('switch').getAttribute('aria-disabled') === 'true' || (screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Only @nitedani turns this off.')).toBeTruthy()
+    expect(screen.getByText('Only @nitedani can turn this off.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'More for @nitedani' })).toBeNull()
     expect(screen.getByRole('textbox', { name: 'GitHub username' })).toBeTruthy()
     const press = async (login: string, item: string) => {
@@ -230,7 +230,7 @@ describe('Settings › Team', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('textbox', { name: 'GitHub username' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'More for @suleimansh' })).toBeNull()
-    expect(screen.getByText('Only @nitedani turns this off.')).toBeTruthy()
-    expect(screen.queryByText(/Locked out\?/)).toBeNull()
+    expect(screen.getByText('Only @nitedani can turn this off.')).toBeTruthy()
+    expect(screen.queryByText(/If you get locked out/)).toBeNull()
   })
 })

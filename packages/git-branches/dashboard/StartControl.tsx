@@ -39,7 +39,7 @@ import {
 import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { StartFrom } from '../src/start-from.js'
 import { server, type StartPlaces } from './calls.js'
-import { reposIn, withRepos } from './ReposControl.js'
+import { counted, reposIn, withRepos } from './ReposControl.js'
 import { folderName } from '../src/repo-names.js'
 
 // The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
@@ -106,7 +106,7 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
   const pickProject = async (value: string) => {
     if (projectId === undefined) return
     const next: StartFrom | undefined = value === 'main' ? undefined : value === 'local' ? { kind: 'local' } : { kind: 'published', branch: value.slice('published:'.length) }
-    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the pick.')
+    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the change.')
     if (!ok) return
     tellNextRunPicked()
     setAsked(n => n + 1)
@@ -119,7 +119,7 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
     <SetupRow icon={<GitBranch aria-hidden />} label="Branches" {...notSaved(saving.error)}>
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
-        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={`${repos.length + (places ? 1 : 0)} repos`} />} />} />
+        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={counted(repos.length + (places ? 1 : 0))} />} />} />
         <TooltipContent>{said}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="w-[20rem] max-w-[var(--available-width)]">
@@ -186,7 +186,7 @@ function CopyBranches({ projectId, repo, open, onPick }: { projectId: string; re
             <BranchItem key={branch} value={branch} label={branch} picked={repo.base ?? ''} />
           ))}
         </DropdownMenuRadioGroup>
-        {read === null ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p> : read.branches === undefined ? <p className="px-2 py-1.5 text-xs text-muted-foreground">The other branches could not be read from origin.</p> : null}
+        {read === null ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p> : read.branches === undefined ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Could not read the other branches from origin.</p> : null}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )
@@ -247,7 +247,7 @@ function StartFromMenu({ projectId, busy }: { projectId: string; busy: boolean }
   if (places === undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Starts from" />
   if (places === null) return null
   const pick = async (next: StartFrom | undefined) => {
-    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the pick.')
+    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the change.')
     if (!ok) return
     tellNextRunPicked()
     setAsked(n => n + 1)
@@ -269,8 +269,8 @@ function Menu({ projectId, places, busy, error, onPick }: { projectId: string; p
   const own = read?.local
   const rows = useMemo<Row[]>(
     () => [
-      { value: 'main', label: main, pick: undefined, description: "The project's main branch, fetched fresh." },
-      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: 'Your branch as committed on this computer; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.' },
+      { value: 'main', label: main, pick: undefined, description: "The project's main branch, updated from origin first." },
+      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: "The branch checked out in the project's folder, without your uncommitted changes. If the agent publishes its branch, your unpushed commits are published too." },
       ...(own ?? []).map((branch): Row => ({ value: `branch:${branch}`, label: `${branch} (local)`, pick: { kind: 'branch', branch } })),
       ...(others ?? []).map((branch): Row => ({ value: `published:${branch}`, label: branch, pick: { kind: 'published', branch } })),
     ],
@@ -322,7 +322,7 @@ function Menu({ projectId, places, busy, error, onPick }: { projectId: string; p
                 {read === null ? (
                   <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p>
                 ) : others === undefined ? (
-                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">The other branches could not be read from origin.</p>
+                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Could not read the other branches from origin.</p>
                 ) : others.length + 2 > ROWS_DRAWN ? (
                   <p className="px-2 py-1.5 text-xs text-muted-foreground">Search to see more of the {others.length} branches.</p>
                 ) : null}

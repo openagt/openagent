@@ -4,7 +4,7 @@ import { server } from './calls.js'
 
 // The project's GitHub entries in its menu (`project.menu`) and a session's (`chat.menu`): its page
 // on GitHub, and, for a project that lives on this computer only, a private repository created
-// for it. Creating one puts the project's code on GitHub under the person's account, so it is asked
+// for it. Creating one puts the project's code on GitHub under OpenAgent's account, so it is asked
 // once more before it happens.
 
 /** Open the project's page on GitHub: offered where its origin is there. */
@@ -36,7 +36,7 @@ const createRepository: UiActionAt<'project.menu'> = {
     return {
       confirm: {
         title: 'Create a private repository on GitHub?',
-        description: `This creates the private repository ${repository} on your GitHub account and pushes this project to it. The project’s code leaves this computer.`,
+        description: `This creates the private repository ${repository}, owned by OpenAgent's GitHub account, and pushes this project to it. The project’s code leaves this computer.`,
         confirmLabel: 'Create and push',
       },
     }

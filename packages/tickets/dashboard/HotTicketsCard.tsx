@@ -39,14 +39,14 @@ const NOTHING_READ: Read = { hot: [], errors: [] }
 
 /** The kinds of row, in the order the list shows them, each with its heading. */
 const LANES: { key: CardLane; heading: string }[] = [
-  { key: 'stale', heading: 'Claimed, run stopped' },
+  { key: 'stale', heading: 'Claimed, session stopped' },
   { key: 'working', heading: 'Being worked on' },
   { key: 'high-priority', heading: 'High priority' },
   { key: 'waiting', heading: 'Waiting' },
 ]
 
 /** How a holder's run ended, as a stale claim's row says it. */
-const ENDED: Record<string, string> = { stopped: 'Run stopped', failed: 'Run failed', done: 'Run ended' }
+const ENDED: Record<string, string> = { stopped: 'Session stopped', failed: 'Session failed', done: 'Session ended' }
 
 export function HotTicketsCard({ projects }: UiCardProps) {
   const host = useModuleHost()
@@ -95,7 +95,7 @@ export function HotTicketsCard({ projects }: UiCardProps) {
         // Named lanes, not "no tickets": the list is a shortlist, and its empty state must not
         // claim the backlog is empty when merely nothing qualifies.
         <Panel>
-          <PanelNote icon={Ticket}>Nothing claimed, high priority or waiting.</PanelNote>
+          <PanelNote icon={Ticket}>No ticket is claimed, high priority or waiting.</PanelNote>
         </Panel>
       ) : (
         <HotList hot={read.hot} errors={read.errors} state={state} showProject={projects.length > 1} reload={reload} />
@@ -170,8 +170,8 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
 function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string } {
   const holder = hot.ticket.lockedByAgent?.name ?? hot.ticket.lockedBy
   const by = holder ? `, claimed by ${holder}` : ''
-  if (hot.lane === 'working') return { Icon: Bot, says: `Its run ${hot.holder?.status === 'waiting' ? runSaid('waiting') : `is ${runSaid('running')}`}${by}: open the run`, tone: 'text-success' }
-  if (hot.lane === 'stale') return { Icon: CirclePause, says: `${hot.holder ? (ENDED[hot.holder.status] ?? 'Run stopped') : 'No run holds it any more'}${by}`, tone: 'text-warning' }
+  if (hot.lane === 'working') return { Icon: Bot, says: `Its session ${hot.holder?.status === 'waiting' ? runSaid('waiting') : `is ${runSaid('running')}`}${by}: open the session`, tone: 'text-success' }
+  if (hot.lane === 'stale') return { Icon: CirclePause, says: `${hot.holder ? (ENDED[hot.holder.status] ?? 'Session stopped') : 'No session works on it'}${by}`, tone: 'text-warning' }
   if (hot.lane === 'high-priority') return { Icon: ArrowUp, says: `Priority ${hot.ticket.priority ?? ''}`.trim(), tone: priorityTone(hot.ticket.priority) }
   return { Icon: Clock, says: `Waiting${hot.ticket.waiting ? ` on ${hot.ticket.waiting}` : ''}`, tone: 'text-muted-foreground' }
 }
@@ -200,11 +200,11 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const actions = lane === 'stale' ? (
     <>
       {holder && (
-        <ButtonLink variant="secondary" size="sm" href={host.agentHref(project.id, holder.id)} onGo={() => host.openAgent(project.id, holder.id)} title="Open the run that claimed it, to go on with its work">
+        <ButtonLink variant="secondary" size="sm" href={host.agentHref(project.id, holder.id)} onGo={() => host.openAgent(project.id, holder.id)} title="Open the session that claimed it, to continue its work">
           Continue
         </ButtonLink>
       )}
-      <Button variant="secondary" size="sm" disabled={releasing || down} onClick={() => void release()} title="Lift the claim: any agent may take the ticket again">
+      <Button variant="secondary" size="sm" disabled={releasing || down} onClick={() => void release()} title="Release the claim, so any agent can take the ticket">
         {releasing ? 'Releasing…' : 'Release'}
       </Button>
     </>

@@ -32,16 +32,16 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
   if (handoff.landed) return { merge: { noteOnly: true, note: 'Merged into the main branch.' } }
   const paths = handoff.pendingFiles ?? []
   // The project's own folder: the person's changes are there too, so none is said to be the session's, and nothing is offered to discard.
-  if (handoff.inFolder) return paths.length > 0 ? { commit: { note: `${paths.length} ${paths.length === 1 ? 'file' : 'files'} changed in your folder.`, title: paths.join('\n'), rank: 10 } } : {}
+  if (handoff.inFolder) return paths.length > 0 ? { commit: { note: `${paths.length} ${paths.length === 1 ? 'file' : 'files'} changed in the project's folder.`, title: paths.join('\n'), rank: 10 } } : {}
   if (paths.length > 0) {
     return {
-      commit: { note: `${handoff.empty ? 'Nothing committed — ' : ''}${namePending(paths)} left uncommitted.`, title: paths.join('\n'), rank: 10 },
+      commit: { note: `${namePending(paths)} left uncommitted.`, title: paths.join('\n'), rank: 10 },
       discard: {
         danger: true,
         rank: 90,
         confirm: {
           title: 'Discard the uncommitted changes?',
-          description: `${namePending(paths)} ${paths.length === 1 ? 'goes' : 'go'} back to what the branch holds, and new files are deleted. This cannot be undone.`,
+          description: `${namePending(paths)} ${paths.length === 1 ? 'is' : 'are'} reset to the last commit, and new files are deleted. This cannot be undone.`,
           confirmLabel: 'Discard',
           danger: true,
         },
@@ -49,7 +49,7 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
     }
   }
   // A branch the run's own tool deleted because it held nothing is no loss, so it too is silent.
-  if (!handoff.exists) return handoff.unchanged ? {} : { push: { noteOnly: true, note: 'Branch gone — nothing to open a PR from.' } }
+  if (!handoff.exists) return handoff.unchanged ? {} : { push: { noteOnly: true, note: 'The branch no longer exists: nothing to publish.' } }
   // Commits that undo each other: there is work, and none of it is left to take. Said, so the missing press does not read as a fault.
   if (handoff.empty) return handoff.commits.length > 0 ? { push: { noteOnly: true, note: `Nothing to ${handoff.hasRemote ? 'publish' : 'merge'}: the commits cancel out.` } } : {}
   const main = mainBranchName(handoff.base)
@@ -57,24 +57,24 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
   // A copy with no remote is merged into the folder it was copied from: the row names the repo, the hover the folder.
   if (handoff.merged) {
     const folder = handoff.copiedFrom?.path
-    return { merge: folder !== undefined ? { noteOnly: true, note: 'Merged into your folder.', title: `Merged into the main branch of ${folder}` } : { noteOnly: true, note: `Merged into ${main}.` } }
+    return { merge: folder !== undefined ? { noteOnly: true, note: 'Merged into the original folder.', title: `Merged into the main branch of ${folder}` } : { noteOnly: true, note: `Merged into ${main}.` } }
   }
   if (!handoff.hasRemote) {
-    if (repo === undefined) return { merge: { note: `Not in ${main} yet.`, rank: 20 } }
+    if (repo === undefined) return { merge: { note: `Not merged into ${main} yet.`, rank: 20 } }
     // A copy names the folder it was copied from; a repository the agent cloned into the session on its own names none, and its work stays there.
     const from = handoff.copiedFrom
     if (!from) return { merge: { noteOnly: true, note: 'No remote: the work stays in this copy.' } }
     // "Merge" brings the branch to that folder and merges it into the folder's main branch; "Only add the branch" is for a folder busy on another branch.
     return {
-      merge: { note: from.hasBranch ? `In your folder, not in ${main} yet.` : `Not in ${main} yet.`, title: `Merges ${handoff.branch} into ${main} in ${from.path}`, rank: 20 },
+      merge: { note: from.hasBranch ? `In the original folder, not merged into ${main} yet.` : `Not merged into ${main} yet.`, title: `Merges ${handoff.branch} into ${main} in ${from.path}`, rank: 20 },
       ...(from.hasBranch ? {} : { 'only-add': { rank: 70 } }),
     }
   }
   // Published: where the handoff ends here. A pull request is the git host's module's step.
   if (handoff.pushed) return {}
-  const push = { title: `Pushes ${handoff.branch} to origin`, rank: 60 }
-  if (handoff.setAside) return { push, 'set-aside': { noteOnly: true, note: 'Discarded: it waits on nobody.' } }
-  return { push, 'set-aside': { title: 'It no longer waits on you. The branch and its commits stay, and Open PR is still here.', rank: 80 } }
+  const push = { title: `Pushes the branch ${handoff.branch}`, rank: 60 }
+  if (handoff.setAside) return { push, 'set-aside': { noteOnly: true, note: 'Discarded. The branch is kept.' } }
+  return { push, 'set-aside': { title: 'Removes it from Waiting on human. The branch and its commits stay, so you can still publish them.', rank: 80 } }
 }
 
 /**

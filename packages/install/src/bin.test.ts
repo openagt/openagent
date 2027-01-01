@@ -51,7 +51,7 @@ test('a password sudo does not take leaves the home as it was', { skip: process.
     for (const [name, body] of Object.entries(scripts)) await writeFile(join(commands, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
     const { code, stderr, left } = await install([], [commands, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter))
     assert.equal(code, 1)
-    assert.match(stderr, /OpenAgent could not be installed: .*Run this again to try once more\.\n$/)
+    assert.match(stderr, /OpenAgent could not be installed: .*Run this again to retry\.\n$/)
     assert.deepEqual(left, [])
   } finally {
     await rm(commands, { recursive: true, force: true })

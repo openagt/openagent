@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import type { RunOptions } from '../../../src/run-options.js'
-import { Button, cn, InlineMarkdown, useIsMobile, useLoaded, usePreferences, type ProjectSummary } from '@openagt/ui/module'
+import { Button, capitalized, cn, InlineMarkdown, useIsMobile, useLoaded, usePreferences, type ProjectSummary } from '@openagt/ui/module'
 import { attentionKey, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, type Attention, type StartPicks } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions/parts'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
@@ -184,7 +184,7 @@ export function StartAgentForm({
 
   const loaded = (label: string, replaced: boolean) => {
     reset()
-    setNote(replaced ? `${label} loaded over your draft — undo (${shortcut('Z')}) brings the draft back` : `${label} loaded — review or edit, then Start`)
+    setNote(replaced ? `${label} replaced your draft. Undo (${shortcut('Z')}) to get it back.` : `${label} loaded — review or edit, then Start`)
   }
 
   return (
@@ -231,7 +231,8 @@ export function StartAgentForm({
         notes={
           <>
             {/* A start that hit what the check says says nothing the boxes below do not. */}
-            {error && !readiness?.problems.length && <Refusal {...said(error)} />}
+            {/* A reason may be worded to go on after "could not start:". */}
+            {error && !readiness?.problems.length && <Refusal {...said(capitalized(error))} />}
             {/* What the check says its agent's own fix is for, a module's item about the run says, with its press. */}
             {readiness?.problems
               .filter(problem => !(problem === readiness.fix?.problem && runItems > 0) && !answered.has(problem))
@@ -248,7 +249,7 @@ export function StartAgentForm({
               <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">
                 <span className="flex min-w-0 flex-1 basis-64 items-start gap-2">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                  {worksIn.others === 1 ? 'Another session is working in the project’s folder.' : `${worksIn.others} other sessions are working in the project’s folder.`}
+                  {worksIn.others === 1 ? 'Another session is working in the project’s folder. Both may edit the same files.' : `${worksIn.others} other sessions are working in the project’s folder. They may edit the same files.`}
                 </span>
                 <Button type="button" size="sm" variant="outline" className="max-md:h-11" disabled={busy} onClick={() => pickPublish('commit')}>
                   Commit on its own branch

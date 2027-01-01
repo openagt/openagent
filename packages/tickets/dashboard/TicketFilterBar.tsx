@@ -184,10 +184,10 @@ function RangeRow({
     <div
       className={cn('px-2 py-2', dimmed && 'opacity-40')}
       data-dimmed={dimmed || undefined}
-      title={dimmed ? 'The selected buckets skip a middle span — dragging the range replaces them' : undefined}
+      title={dimmed ? 'You picked levels that are not next to each other. Dragging the range replaces them.' : undefined}
     >
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>Range: {displayed ? `${displayed[0]}–${displayed[1]}` : dimmed ? 'not one span' : 'any'}</span>
+        <span>Range: {displayed ? `${displayed[0]}–${displayed[1]}` : dimmed ? 'several' : 'any'}</span>
         {filter.range && (
           <button
             type="button"
@@ -471,7 +471,7 @@ export function TicketFilterBar({
       {(anyEffort || rangeClauses(f.effort) > 0) && (
         <RangeFacet
           label="Effort"
-          noneLabel="No effort"
+          noneLabel="Not rated"
           buckets={EFFORT_BUCKETS}
           filter={f.effort}
           counts={rangeFacetCounts(rows, f, 'effort')}
@@ -482,7 +482,7 @@ export function TicketFilterBar({
       {(anyUncertainty || rangeClauses(f.uncertainty) > 0) && (
         <RangeFacet
           label="Uncertainty"
-          noneLabel="No uncertainty"
+          noneLabel="Not rated"
           buckets={UNCERTAINTY_BUCKETS}
           filter={f.uncertainty}
           counts={rangeFacetCounts(rows, f, 'uncertainty')}

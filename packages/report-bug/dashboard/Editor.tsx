@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowUpRight, Check, EyeOff, Pencil, Square, Type, Undo2, type LucideIcon } from 'lucide-react'
 import { AlertDialog, Button, cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
-import { REPOSITORY } from '../src/repository.js'
 import { OWN, type Picture } from './capture.js'
 import { COLOURS, drawsSomething, NOTE, paint, type Mark, type Point, type Tool } from './marks.js'
 
@@ -196,13 +195,13 @@ export function Editor({
           </div>
           <div className="flex min-h-10 shrink-0 items-center gap-2 border-t border-border px-4 py-1 text-xs text-muted-foreground">
             <EyeOff className="size-3.5 shrink-0" aria-hidden />
-            <p>Hide blacks out what must not be shown: {REPOSITORY} is public.</p>
+            <p>The report is public: use Hide to black out anything private.</p>
             {picture.blank && (
               <p className="ml-auto flex items-center gap-2">
-                A frame of this page cannot be drawn from the page, and is blank here.
+                Part of this page could not be captured, and is blank here.
                 {onScreen && (
                   <Button type="button" variant="secondary" size="sm" onClick={onScreen}>
-                    Take the screen instead
+                    Capture the screen instead
                   </Button>
                 )}
               </p>

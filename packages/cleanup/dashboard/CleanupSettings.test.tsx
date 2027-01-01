@@ -119,10 +119,10 @@ describe('Settings › Cleanup', () => {
   test('a period that is refused is said, and the saved one comes back', async () => {
     render()
     await screen.findByRole('checkbox', { name: 'Session folder, only build folders' })
-    answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
+    answer = { ok: false, error: 'Enter a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
-    expect((await screen.findByRole('alert')).textContent).toBe('Say a whole number of days, from 1 to 3650.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a whole number of days, from 1 to 3650.')
     await waitFor(() => expect(days().value).toBe('14'))
   })
 

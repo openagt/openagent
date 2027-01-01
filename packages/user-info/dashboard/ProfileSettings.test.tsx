@@ -31,15 +31,15 @@ afterEach(cleanup)
 describe('Settings › Profile', () => {
   test("with none set, the name is git's: saving it keeps it as the person's own", async () => {
     render()
-    expect(await screen.findByText(/Your git name for now/)).toBeTruthy()
+    expect(await screen.findByText('Your git name, until you save one here.')).toBeTruthy()
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Suleiman Shahbari')
-    expect(screen.getByText('None: your initials.')).toBeTruthy()
+    expect(screen.getByText('No picture: your initials are shown.')).toBeTruthy()
     shell.person = { name: 'Suleiman S', own: true }
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Suleiman S' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent('saveName')).toEqual([{ name: 'Suleiman S' }]))
     expect(shell.personChanged).toHaveBeenCalled()
-    expect(await screen.findByText(/what the servers you join call you/)).toBeTruthy()
+    expect(await screen.findByText('Shown in the sidebar and on your sessions.')).toBeTruthy()
   })
 
   test('a name that was saved says so, until it is typed into again; Save, with nothing to save, keeps the focus and sends nothing', async () => {
@@ -89,7 +89,7 @@ describe('Settings › Profile', () => {
     shell.person = { name: 'Suleiman Shahbari', login: 'suleimansh', own: true }
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(sent('removePicture')).toEqual([{}]))
-    expect(await screen.findByText('None: your initials.')).toBeTruthy()
+    expect(await screen.findByText('No picture: your initials are shown.')).toBeTruthy()
   })
 
   test('a profile GitHub does not have: its reason is said', async () => {

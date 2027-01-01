@@ -109,7 +109,7 @@ async function nearest(path: string): Promise<string> {
 export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ words: string } | undefined> {
   if (readSafety(env).vm === 'inside') return { words: 'This OpenAgent runs in a VM already.' }
   if (limaRelease() === undefined) return { words: 'For now OpenAgent sets up a VM on a Mac or on Linux only.' }
-  if ((await readTeam(teamPath(env))).on) return { words: 'A computer shared by a team has no VM for now.' }
+  if ((await readTeam(teamPath(env))).on) return { words: 'OpenAgent cannot set up a VM on a computer shared by a team yet.' }
   return undefined
 }
 
@@ -157,7 +157,7 @@ async function work<T>(machine: Machine, doing: Doing, act: (step: (step: Step) 
   await mkdir(machine.places.folder, { recursive: true, mode: 0o700 })
   // Looked at and taken with nothing awaited between: a second press of this process finds it taken.
   const going = readWork(machine.places)
-  if (going && isUnderWay(going)) throw new Error(`The VM is busy: OpenAgent is at "${going.doing}".`)
+  if (going && isUnderWay(going)) throw new Error(`The VM is busy (${going.doing}). Try again once that is done.`)
   const mine = { doing, pid: process.pid, since: Date.now() }
   writeWork(machine.places, mine)
   try {
@@ -252,7 +252,7 @@ async function started(machine: Machine): Promise<void> {
   const up = await until(async () => {
     ended = (await machine.service.runs()) ? 0 : ended + 1
     // The service starts it again by itself, a few seconds on.
-    if (ended > 30) throw new Error(`The VM does not start. What Lima says is in ${machine.platform === 'linux' ? '`journalctl --user -u openagent-vm`' : machine.places.log}.`)
+    if (ended > 30) throw new Error(`The VM does not start. See its log: ${machine.platform === 'linux' ? '`journalctl --user -u openagent-vm`' : machine.places.log}.`)
     return machine.inVm('true', 20_000).then(
       () => true,
       () => false,
@@ -268,7 +268,7 @@ async function assertClosedOff(machine: Machine): Promise<void> {
   await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
   try {
     const reached = (await machine.inVm(reachScript((server.address() as AddressInfo).port, word), 2 * MINUTE)).trim()
-    if (reached) throw new Error(`The VM can reach programs on this computer (at ${reached.split('\n').join(', ')}), so it would not protect them: it was stopped.`)
+    if (reached) throw new Error(`The VM can reach programs on this computer (at ${reached.split('\n').join(', ')}), so it would not protect them. OpenAgent stopped the VM.`)
   } finally {
     server.close()
   }

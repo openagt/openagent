@@ -235,8 +235,8 @@ export const mintClaude: Mint = ({ signal, timeoutMs = MINT_TIMEOUT_MS, command 
       child.stderr.destroy()
       resolve(answer)
     }
-    const stopped = (): void => end({ ok: false, error: 'The login was stopped.' })
-    const timer = setTimeout(() => end({ ok: false, error: `No yes came from the browser in ${Math.round(timeoutMs / 60_000)} minutes.` }), timeoutMs)
+    const stopped = (): void => end({ ok: false, error: 'The sign-in was cancelled.' })
+    const timer = setTimeout(() => end({ ok: false, error: `Nobody signed in within ${Math.round(timeoutMs / 60_000)} minutes.` }), timeoutMs)
     signal?.addEventListener('abort', stopped, { once: true })
     if (signal?.aborted) stopped()
     const read = (said: string): void => {

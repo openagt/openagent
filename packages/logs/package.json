@@ -1,6 +1,6 @@
 {
   "name": "@openagt/logs",
-  "description": "The agent logs for coding agents: looking back at the runs made on a project, their cards and their diaries as OpenAgent records them, read with the logs command.",
+  "description": "Lists your agent sessions, and lets agents look up earlier ones with the logs command.",
   "license": "MIT",
   "repository": {
     "type": "git",

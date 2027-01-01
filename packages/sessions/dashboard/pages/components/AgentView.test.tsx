@@ -126,14 +126,14 @@ describe('AgentView event source (#1026/#1383)', () => {
     readLog.mockResolvedValue([])
     render(view())
     await waitFor(() => expect(screen.getByText(/the channel delivered this line/)).toBeTruthy())
-    expect(screen.queryByText('This agent has no events.')).toBeNull()
+    expect(screen.queryByText("This session's log is empty.")).toBeNull()
   })
 
-  test('a finished run with nothing anywhere still says it has no events', async () => {
+  test('a finished run with nothing anywhere still says its log is empty', async () => {
     readLog.mockResolvedValue([])
     render(view({ events: [] }))
     await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
-    await waitFor(() => expect(screen.getByText('This agent has no events.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("This session's log is empty.")).toBeTruthy())
   })
 
   test('a stale archive never hides a resumed leg: the channel wins the moment it knows more (#1460)', async () => {
@@ -321,7 +321,7 @@ describe('the feed fills in one step (first visit)', () => {
     readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
     render(view({ events: [{ kind: 'log', message: 'a different run wrote this line' }] as RunEvent[] }))
     expect(screen.queryByText(/a different run wrote this line/)).toBeNull()
-    expect(screen.queryByText('Loading agent…')).toBeNull()
+    expect(screen.queryByText('Loading session…')).toBeNull()
     answerLog(ARCHIVED)
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
   })
@@ -340,7 +340,7 @@ describe('the feed fills in one step (first visit)', () => {
     readLog.mockResolvedValue(ARCHIVED)
     render(view({ live: null, events: [] }))
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
-    expect(screen.queryByText('Loading agent…')).toBeNull()
+    expect(screen.queryByText('Loading session…')).toBeNull()
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
     await act(async () => {})
     expect(screen.queryByText(/the archive delivered this line/)).toBeNull()
@@ -360,8 +360,8 @@ describe('the feed fills in one step (first visit)', () => {
   test('an archive that never answers holds the feed back one second, no longer', async () => {
     readLog.mockReturnValue(new Promise(() => {}))
     render(view({ events: [] }))
-    expect(screen.queryByText('Loading agent…')).toBeNull()
-    await waitFor(() => expect(screen.getByText('Loading agent…')).toBeTruthy(), { timeout: 3000 })
+    expect(screen.queryByText('Loading session…')).toBeNull()
+    await waitFor(() => expect(screen.getByText('Loading session…')).toBeTruthy(), { timeout: 3000 })
   })
 
   test('an agent that stops while watched keeps its events on screen while the archive is read', () => {
@@ -964,7 +964,7 @@ describe('a message sent while the agent works', () => {
 describe('where the agent runs', () => {
   test('a run of another computer is only read: in place of the message box, a line says where to continue it', () => {
     const { rerender } = render(view({ card: { status: 'done' as const, host: 'rom-thinkpad-x280', otherHost: true } }))
-    expect(screen.getByRole('note').textContent).toBe('This run is on rom-thinkpad-x280. Continue it there.')
+    expect(screen.getByRole('note').textContent).toBe('This session is on rom-thinkpad-x280. Continue it there.')
     expect(screen.queryByTestId('composer-live')).toBeNull()
     // This computer's own run keeps its box.
     rerender(view({ card: { status: 'done' as const, host: 'this-mac' } }))
@@ -984,9 +984,9 @@ describe('the page\'s two bars', () => {
 
   test('a lost live stream is said under the top bar, whatever the chat shows', () => {
     const { rerender } = render(view({ live: true }))
-    expect(screen.queryByText(/Live stream lost/)).toBeNull()
+    expect(screen.queryByText(/Reconnecting…/)).toBeNull()
     rerender(view({ live: true, lost: true }))
-    expect(within(screen.getByTestId('chat-top')).getByRole('status').textContent).toMatch(/^Live stream lost/)
+    expect(within(screen.getByTestId('chat-top')).getByRole('status').textContent).toMatch(/^Reconnecting…/)
     rerender(view({ live: true, lost: true, events: [] }))
     expect(within(screen.getByTestId('chat-top')).getByRole('status')).toBeTruthy()
   })

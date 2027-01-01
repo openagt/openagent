@@ -15,10 +15,10 @@ import { readSafety, safetyPath, type Safety } from './safety.js'
  */
 export const module = defineModule<SessionPlugin & UiPlugin>({
   name: 'safe',
-  plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
+  plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Warns you when your agents can access your personal accounts, and can run your agents in a VM.' },
   ui: {
     attention: args => (args.project === undefined ? hint() : []),
-    commands: [{ name: 'vm', about: 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.', run: async argv => (await import('./command.js')).runVmCommand(argv) }],
+    commands: [{ name: 'vm', about: 'Set up, start, stop, resize or delete the virtual machine your agents run in. See `openagent vm --help`.', run: async argv => (await import('./command.js')).runVmCommand(argv) }],
     uninstall: {
       check: async () => uninstallRefusal(readSafety()),
       remove: async () => {

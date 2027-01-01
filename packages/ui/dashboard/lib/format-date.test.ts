@@ -155,7 +155,7 @@ describe('formatResetDay / formatResetTooltip (#960 Edit)', () => {
   test('the tooltip spells out the date in full and names the zone it is shown in', () => {
     const monthDay = new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    expect(formatResetTooltip(at)).toBe(`Quota resets on ${monthDay}, ${time()} (${zone})`)
+    expect(formatResetTooltip(at)).toBe(`Usage resets on ${monthDay}, ${time()} (${zone})`)
   })
 })
 

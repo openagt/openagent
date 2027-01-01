@@ -39,7 +39,7 @@ export function NotFound({
 /** The page of a plugin that is off (#2853): it says so, and its one press leads to the plugin's switch. */
 export function PluginOffPage({ label, inProject, href, onOpen }: { label: string; /** The project it is off in, by name, when that is where it is switched on. */ inProject?: string | undefined; href: string; onOpen: () => void }) {
   return (
-    <Page title={`${label} is off`} line={inProject !== undefined ? `${label} is a plugin, and it is off in ${inProject}. Switch it on in the project’s plugins to see this page.` : `${label} is a plugin, and it is off. Switch it on in Settings › Plugins to see this page.`}>
+    <Page title={`${label} is off`} line={inProject !== undefined ? `Switch on this plugin for ${inProject} to see this page.` : `Switch on this plugin to see this page.`}>
       <a href={href} onClick={inPlace(onOpen)} className={cn(buttonVariants({ variant: 'secondary' }), 'max-md:h-11')}>
         Open Plugins
       </a>

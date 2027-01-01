@@ -603,12 +603,12 @@ test('codexReady asks codex, and warns about ~/.agents/skills only when skills a
     const off = await codexReady({ ...base, personal: { memory: false, connectors: false, skills: false } })
     assert.deepEqual(off.problems, [])
     assert.equal(off.warnings.length, 1)
-    assert.match(off.warnings[0]!, /no switch/)
+    assert.match(off.warnings[0]!, /even with `skills` off/)
     assert.ok(off.warnings[0]!.includes(dir))
     assert.deepEqual((await codexReady({ ...base, personal: { memory: false, connectors: false, skills: true } })).warnings, [], 'skills on: nothing to warn about')
     const memoryOn = await codexReady({ ...base, personal: { memory: true, connectors: false, skills: false } })
     assert.equal(memoryOn.warnings.length, 2)
-    assert.match(memoryOn.warnings[1]!, /`memory` on does nothing for Codex while `skills` is off/)
+    assert.match(memoryOn.warnings[1]!, /`memory` has no effect for Codex while `skills` is off/)
     assert.equal((await codexReady({ ...base, personal: { memory: true, connectors: false, skills: true } })).warnings.length, 0)
     assert.deepEqual((await codexReady(base)).warnings, [], 'no setup given: Codex as it is')
     assert.ok(probed.every(bin => bin === 'codex'))
@@ -919,7 +919,7 @@ async function notices(turn: Message[]): Promise<string[]> {
 
 test('Codex trying again by itself is said once it did a few times, or waits for the network, and once until it works again', async () => {
   const retry = (message: string, additionalDetails: string | null = null, willRetry = true) => note('error', { threadId: 'thread-1', turnId: 'turn-1', willRetry, error: { message, additionalDetails, codexErrorInfo: null } })
-  const lost = 'Codex lost its connection and tries again by itself: '
+  const lost = 'Codex lost its connection and is retrying: '
   assert.deepEqual(await notices([retry('Reconnecting... 1/5'), retry('Reconnecting... 2/5'), retry('It failed.', null, false)]), [])
   assert.deepEqual(await notices([1, 2, 3, 4, 5].map(n => retry(`Reconnecting... ${n}/5`, 'stream disconnected before completion'))), [`${lost}stream disconnected before completion`])
   const waits = retry('Reconnecting... waiting for network')
@@ -929,7 +929,7 @@ test('Codex trying again by itself is said once it did a few times, or waits for
 test('Codex waiting for a busy service, minutes maybe, is said at once', async () => {
   const busy = (codexErrorInfo: unknown) => note('error', { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'Reconnecting... 1/5', additionalDetails: 'Our servers are overloaded', codexErrorInfo } })
   for (const info of ['serverOverloaded', { responseStreamDisconnected: { httpStatusCode: 429 } }]) {
-    assert.deepEqual(await notices([busy(info), busy(info)]), ["Codex's service is busy: Codex waits, then tries again by itself: Our servers are overloaded"])
+    assert.deepEqual(await notices([busy(info), busy(info)]), ["Codex's service is busy, so Codex is waiting to retry: Our servers are overloaded"])
   }
   assert.deepEqual(await notices([busy({ responseStreamDisconnected: { httpStatusCode: null } })]), [])
 })
@@ -945,8 +945,8 @@ test("a thought of Codex's has no empty comment at its end, and one that is only
 test("a message one of the person's own hooks stopped is said, with the hook's words; a hook that let it through is not", async () => {
   const hook = (fields: Record<string, unknown>) => note('hook/completed', { threadId: 'thread-1', turnId: 'turn-1', run: { id: 'h1', eventName: 'userPromptSubmit', status: 'completed', entries: [], ...fields } })
   assert.deepEqual(await notices([hook({}), hook({ eventName: 'preToolUse', status: 'blocked' })]), [])
-  assert.deepEqual(await notices([hook({ status: 'blocked', entries: [{ kind: 'warning', text: 'slow' }, { kind: 'feedback', text: 'No secrets\nin a message.' }] })]), ["A hook of Codex's settings stopped this message, so Codex did not read it: No secrets in a message."])
-  assert.deepEqual(await notices([hook({ status: 'stopped' })]), ["A hook of Codex's settings stopped this message, so Codex did not read it"])
+  assert.deepEqual(await notices([hook({ status: 'blocked', entries: [{ kind: 'warning', text: 'slow' }, { kind: 'feedback', text: 'No secrets\nin a message.' }] })]), ["A hook in your Codex settings blocked this message, so Codex did not read it: No secrets in a message."])
+  assert.deepEqual(await notices([hook({ status: 'stopped' })]), ["A hook in your Codex settings blocked this message, so Codex did not read it"])
 })
 
 test('an empty message after the answer does not take its place', async () => {

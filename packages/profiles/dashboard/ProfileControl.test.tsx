@@ -80,9 +80,9 @@ describe("a session's Profile line, said and not offered", () => {
     draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'reviewer' } } })
     const line = await setupLine('Agent profile')
     expect(line.querySelector('button')).toBeNull()
-    expect(line.textContent).toBe('Agent profile: Reviewer. This session is on the agent profile Reviewer: its accounts, and the project skills it gets')
+    expect(line.textContent).toBe('Agent profile: Reviewer. This session uses the settings of the agent profile Reviewer')
     const said = screen.getByText('Reviewer')
-    expect((await hoverTooltip(said.closest('[tabindex]')!)).textContent).toBe('This session is on the agent profile Reviewer: its accounts, and the project skills it gets')
+    expect((await hoverTooltip(said.closest('[tabindex]')!)).textContent).toBe('This session uses the settings of the agent profile Reviewer')
     expect(said.className.split(' ')).toContain('truncate')
   })
 

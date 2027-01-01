@@ -93,7 +93,7 @@ function Months({ past }: { past: Past }) {
   return (
     <Card>
       <VerdictLine verdict={past.verdict} />
-      <Graph title="Time work had to wait for a free CPU, or memory ran short" about={`${each}, as a share of the time your agents were at work. We recommend a more powerful computer when it is above the line, ${percent(TOO_OFTEN)}, over 30 days.`}>
+      <Graph title="How often CPU or memory ran short" about={`${each}, as a share of the time your agents were at work. We recommend a more powerful computer when the last 30 days are above the line (${percent(TOO_OFTEN)}).`}>
         <BarGraph bars={short} max={Math.max(TOO_OFTEN * 4, top(short) * 1.1)} limit={TOO_OFTEN} label={`How often this computer was short of CPU or memory, ${each.toLowerCase()}`} />
       </Graph>
       <Graph
@@ -103,7 +103,7 @@ function Months({ past }: { past: Past }) {
       >
         <BarGraph bars={use} max={1.1} limit={1} label={`How much of the CPU was in use, ${each.toLowerCase()}`} />
       </Graph>
-      <Graph title="Agents at work at once" about={`The most ${each.toLowerCase()}. For the days before this computer was measured, by their sessions' logs.`}>
+      <Graph title="Agents at work at once" about={`The most ${each.toLowerCase()}.`}>
         <BarGraph bars={atOnce} max={Math.max(1, top(atOnce)) * 1.1} height={72} label={`The most agents at work at once, ${each.toLowerCase()}`} />
       </Graph>
     </Card>

@@ -6,7 +6,7 @@ import { AgentsFields, LineFields, PaceFields, PromptField, PublishField, RunsOn
 import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The Edit dialog of the Automations page: one dialog over the page, with the same parts in the same order, for
-// every row. What it does; when it runs: what it waits for, and how long it waits after a start; how many agents at once; what it runs on, a coding agent,
+// every row. What it does; when it runs: what it waits for, and how often it runs at most; how many agents at once; what it runs on, a coding agent,
 // a model, how hard it thinks and the account; when it finishes: its pull request opened, or every one merged
 // by itself once its checks pass, with the account at the git host they push and open pull requests as, which is the computer's and
 // no pick of the row's; or, for a row whose skill says how its runs end, that one line and no choice. A row that also
@@ -56,8 +56,8 @@ function useOpensAs(project: UiProject): string | undefined {
         answer => {
           const { login, error } = record(answer)
           if (!live) return
-          if (typeof login === 'string' && login !== '') setSaid(`Its runs push and open pull requests as @${login}.`)
-          else if (typeof error === 'string' && error !== '') setSaid(`Its runs can push and open pull requests as no account: ${error}`)
+          if (typeof login === 'string' && login !== '') setSaid(`Its sessions push and open pull requests as @${login}.`)
+          else if (typeof error === 'string' && error !== '') setSaid(`Its sessions cannot push or open pull requests: ${error}`)
         },
         () => {},
       )
@@ -175,7 +175,7 @@ export function EditPanel({
     const { runsOn: _runsOn, model: _model, effort: _effort, account: _account, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
     return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}), ...(runsOn.effort !== 'skill' ? { effort: runsOn.effort } : {}), ...(runsOn.account !== 'skill' ? { account: runsOn.account } : {}) }
   })()
-  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would), would.each)}. ` : ''}${runsOnWords(would, codingAgents)}. ${publishes(would)}.`
+  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would))}. ` : ''}${runsOnWords(would, codingAgents)}. ${publishes(would)}.`
 
   const save = async (): Promise<void> => {
     if (problem !== undefined || paced === undefined || count === undefined) return
@@ -203,7 +203,7 @@ export function EditPanel({
         setSaving(false)
         // A file written by an earlier step stays written: the person is told, since nothing else would say so.
         const why = `${what} not saved: ${answer.error}`
-        return setFailed(wrote ? `${stopped(why)} Its words and its pace are saved, in ${wrote.file}${wrote.onThisMachine ? '' : ': a change of yours to commit'}.` : why)
+        return setFailed(wrote ? `${stopped(why)} Its prompt and schedule are saved in ${wrote.file}${wrote.onThisMachine ? '' : ', for you to commit'}.` : why)
       }
       if (args[0] === 'edit') {
         wrote = savedFile(answer.output)
@@ -226,10 +226,10 @@ export function EditPanel({
     if (answer.ok) onRemoved(removedWords(title, answer.output))
     await reload().catch(() => {})
     setSaving(false)
-    if (!answer.ok) setFailed(`It was not removed: ${answer.error}`)
+    if (!answer.ok) setFailed(`It was not deleted: ${answer.error}`)
   }
 
-  // Back from the question, the keyboard is on Remove, which asked it, not on the panel's first field.
+  // Back from the question, the keyboard is on Delete, which asked it, not on the panel's first field.
   const removeButton = useRef<HTMLButtonElement>(null)
   const backFromAsking = useRef(false)
   useEffect(() => {
@@ -265,7 +265,7 @@ export function EditPanel({
       `Saved ${title}`,
       <div className="text-sm">
         <p>
-          Saved <span className="font-mono">{title}</span> again, in <span className="font-mono">{saved.file}</span>.
+          Saved in <span className="font-mono">{saved.file}</span>.
         </p>
         <p className="mt-2">{editedWords(saved)}</p>
       </div>,
@@ -280,7 +280,7 @@ export function EditPanel({
 
   if (asking) {
     return dialog(
-      `Remove ${title}?`,
+      `Delete ${title}?`,
       <div className="text-sm">
         <p>{removeWarning(scheduled)}</p>
         {failed !== undefined && (
@@ -295,15 +295,14 @@ export function EditPanel({
           Cancel
         </Button>
         <Button variant="destructive" disabled={saving || down} onClick={() => void remove()}>
-          Remove
+          Delete
         </Button>
       </div>,
     )
   }
 
-  const where = scheduled.onThisMachine ? 'on this computer' : 'on any computer that shares this repository'
   const skills = scheduled.every === undefined ? undefined : parseInterval(scheduled.every)
-  const asSaid = scheduled.onThisMachine || scheduled.editable ? 'As it was saved' : 'As the skill says'
+  const asSaid = scheduled.onThisMachine || scheduled.editable ? 'As its file says' : 'As the skill says'
   return dialog(
     `Editing ${title}`,
     <div className="space-y-6">
@@ -316,13 +315,12 @@ export function EditPanel({
           <SaidShown
             description={scheduled.description}
             when={scheduled.when}
-            waitsFor={scheduled.waitsFor}
             where={
               refused !== undefined
-                ? `Its words cannot be changed here: ${refused}`
+                ? `Its prompt cannot be changed here: ${refused}`
                 : scheduled.onThisMachine
-                  ? `Its words cannot be changed here: its file was changed by hand since it was saved. They are changed in the file itself, ${OWN_AUTOMATIONS_DIR}/${scheduled.command}.md.`
-                  : `Its words are its skill's, ${title}: they are changed in the skill's file, by whoever writes the skill.`
+                  ? `Its file was changed by hand: change its prompt there, in ${OWN_AUTOMATIONS_DIR}/${scheduled.command}.md.`
+                  : 'Set by its skill, so it cannot be changed here.'
             }
           />
         )}
@@ -331,12 +329,11 @@ export function EditPanel({
         {own ? (
           <>
             <PaceFields
-              name={`How long ${title} waits after a start`}
+              name={`How often ${title} runs`}
               draft={own.pace}
               work={own.when.trim() !== '' ? { waitsFor: own.waitsFor.trim() || undefined } : undefined}
               noWait={own.when.trim() !== ''}
               start={{ count: 1, unit: 'd' }}
-              counted={`Counted from its last start, ${where}.`}
               disabled={saving}
               autoFocus={false}
               onChange={next => (setOwn({ ...own, pace: next as OwnPace }), setFailed(undefined))}
@@ -347,13 +344,12 @@ export function EditPanel({
           </>
         ) : (
           <PaceFields
-            name={`How long ${title} waits after a start`}
+            name={`How often ${title} runs`}
             draft={paceDraft}
             work={scheduled.when !== undefined ? { waitsFor: scheduled.waitsFor, checkEvery: scheduled.checkEvery } : undefined}
-            asSaid={{ label: asSaid, says: scheduled.every !== undefined ? spelled(scheduled.every) : 'no wait' }}
+            asSaid={{ label: asSaid, says: scheduled.every !== undefined ? spelled(scheduled.every) : 'no limit' }}
             noWait={scheduled.when !== undefined && scheduled.every !== undefined}
             start={{ count: skills?.count ?? 1, unit: skills?.unit ?? 'd' }}
-            counted={`Counted from its last start, ${where}.`}
             disabled={saving}
             autoFocus
             onChange={next => (setPaceDraft(next), setFailed(undefined))}
@@ -364,10 +360,9 @@ export function EditPanel({
         <AgentsFields
           name={`How many of ${title} at once`}
           draft={agents}
-          asSaid={own ? undefined : { label: asSaid, says: lower(atOnceWords(scheduled.skillAgents ?? 1, scheduled.each)) }}
+          asSaid={own ? undefined : { label: asSaid, says: lower(atOnceWords(scheduled.skillAgents ?? 1)) }}
           each={scheduled.each === true}
           start={scheduled.skillAgents ?? 1}
-          where={where}
           disabled={saving}
           onChange={next => (setAgents(next), setFailed(undefined))}
         />
@@ -395,7 +390,7 @@ export function EditPanel({
           {/* Only what the tool wrote is the tool's to delete. */}
           {scheduled.editable && opened && (
             <Button ref={removeButton} variant="secondary" disabled={saving} onClick={() => (setAsking(true), setFailed(undefined))} className="text-danger">
-              Remove
+              Delete
             </Button>
           )}
           <Button variant="secondary" disabled={saving} onClick={onClose}>

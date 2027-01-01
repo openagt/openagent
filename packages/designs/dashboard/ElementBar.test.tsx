@@ -19,7 +19,7 @@ const HAND: Hand = {
 function bar(hand: Hand | null = HAND, panel = false) {
   const on = { onStyle: vi.fn(), onLink: vi.fn(), onComment: vi.fn(), onPanel: vi.fn() }
   render(<ElementBar what="h1 · Bean There" hand={hand ?? undefined} panel={panel} style={{ left: 0, top: 0 }} {...on} />)
-  return { ...on, bar: screen.getByRole('toolbar', { name: 'h1 · Bean There: what to do' }) }
+  return { ...on, bar: screen.getByRole('toolbar', { name: 'Actions for h1 · Bean There' }) }
 }
 
 describe('the bar over an element picked', () => {

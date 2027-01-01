@@ -23,7 +23,7 @@ import { FixPress, attentionDetail, attentionKey, useAttentionFixes } from './At
 // promises.
 
 /** What the ✕ says it does. */
-const HIDE = 'Hide; Settings › Appearance brings it back'
+const HIDE = 'Hide. You can show it again in Settings › Appearance.'
 
 /** One step: what it is, and what to do about it. */
 interface Step {

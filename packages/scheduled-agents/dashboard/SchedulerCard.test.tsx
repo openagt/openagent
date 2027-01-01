@@ -74,7 +74,7 @@ describe('the Automations card of the Overview', () => {
     expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-25T10-00-00-000Z')
     now = { ok: false, error: 'not due' }
     fireEvent.click(screen.getByRole('button', { name: 'Run /post-merge-cleanup now' }))
-    expect(await screen.findByText('Nothing started. No work: its shell line printed nothing.')).toBeTruthy()
+    expect(await screen.findByText('Nothing started. There is no work.')).toBeTruthy()
   })
 
   test('a row with a shell line says its next start as its Edit panel would: the wait left, if there is work; then that it starts when there is work', async () => {
@@ -99,10 +99,10 @@ describe('the Automations card of the Overview', () => {
     const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, running: false } }))
     show(host, [GEMSTACK])
     expect((await screen.findByText('Scheduler on, not running')).className).toMatch(/text-warning/)
-    expect(screen.getByText(/^Nothing starts by itself/)).toBeTruthy()
+    expect(screen.getByText(/^No automation starts/)).toBeTruthy()
     // Said once: beside the name, not again in the line under it, which leads to the page that says how to start it.
     expect(screen.getAllByText(/not running/)).toHaveLength(1)
-    fireEvent.click(screen.getByRole('link', { name: 'How to start it' }))
+    fireEvent.click(screen.getByRole('link', { name: 'How to start the scheduler' }))
     expect(host.openPage).toHaveBeenCalledWith('automations')
     // Its dot is not the green of a row that starts.
     expect(screen.getByText('/post-merge-cleanup').previousElementSibling!.className).not.toMatch(/bg-success/)
@@ -137,9 +137,9 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('a look that decided nothing says why', async () => {
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, schedule: [], lastTick: { at: STATUS.lastTick.at, decisions: [], note: 'no skill of this project schedules a command' } } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, schedule: [], lastTick: { at: STATUS.lastTick.at, decisions: [], note: 'no automations in this project' } } }))
     show(host, [GEMSTACK])
-    expect(await screen.findByText('Its last look: no skill of this project schedules a command')).toBeTruthy()
+    expect(await screen.findByText('Last check: no automations in this project')).toBeTruthy()
   })
 
   test('a project whose status cannot be read says why', async () => {

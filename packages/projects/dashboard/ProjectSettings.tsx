@@ -270,7 +270,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         marking,
         async () => {
           const logo = await pictureOf(picked).catch(() => undefined)
-          return logo === undefined ? { ok: false, error: 'That file is no picture this browser can read.' } : { change: { logo }, shown: { logo } }
+          return logo === undefined ? { ok: false, error: 'This browser cannot read that file as a picture.' } : { change: { logo }, shown: { logo } }
         },
         'Could not save the picture.',
       ),
@@ -302,7 +302,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const setRepos = (next: string[]) => void save(listing, { repos: next }, { repos: next.length > 0 ? next : undefined }, 'Could not change the repos.')
 
   return (
-    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only an owner of this computer changes them.'}>
+    <SettingsSection description={mayChange ? 'How the project is shown, and the repos its sessions get.' : 'How the project is shown, and the repos its sessions get. Only an owner of this computer can change this.'}>
       <div className="flex items-center gap-4">
         <Mark name={name} color={color} logo={project.logo} />
         <div className="min-w-0">
@@ -320,7 +320,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
           label="Name"
           labelFor="project-name"
           saved={named.saved}
-          description={project.label ? `Shown in place of ${project.name}, its repository’s name.` : 'Its repository’s name for now. Type another to show that instead.'}
+          description={`Leave empty to use the repo’s name, ${project.name}.`}
           control={
             <div className="flex items-center gap-2">
               <Input
@@ -357,11 +357,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
           labelFor="project-description"
           saved={described.saved}
           description={
-            project.description
-              ? 'What the project is, on the Overview’s Projects card.'
-              : read
-                ? `The Projects card reads it in ${read.from} for now. Write one to show that instead.`
-                : 'What the project is, on the Overview’s Projects card.'
+            read ? `Shown on the Overview’s Projects card. Leave empty to use the one in ${read.from}.` : 'Shown on the Overview’s Projects card.'
           }
           stacked
           control={
@@ -391,7 +387,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
       <div>
         <SettingsRow
           label="Logo"
-          description={project.logo ? 'Its picture. Remove it for its first letters on a colour again.' : 'Its first letters on a colour, or a picture.'}
+          description={project.logo ? 'Remove the picture to show the project’s initials on a colour instead.' : 'The project’s initials on a colour, or a picture.'}
           stacked
           control={
             // As wide as what it holds, so the mark stands under it, not at the page's right.
@@ -434,12 +430,12 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
           }
         />
         {(marking.error ?? finding.error) && <p role="alert" className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
-        {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
+        {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Found its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
       {/* A repo taken off or added hands the keyboard to the presses here, not to the page's first tab. */}
       <FocusHome>
       <Section title="Repos" className="relative">
-        <p className="max-w-md text-xs text-faint-foreground">The agent starts in the project&rsquo;s own folder. Every session of the project gets a copy of each repo added here beside it.</p>
+        <p className="max-w-md text-xs text-faint-foreground">Every session of the project gets a copy of each of these repos.</p>
         {mayChange && repos.length < PROJECT_REPOS_MAX && (
           <div className="max-md:mt-2 md:absolute md:-top-0.5 md:right-0">
             <AddRepo own={listed.remote} added={repos} busy={listing.busy} onAdd={address => setRepos([...repos, address])} />
@@ -462,7 +458,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                 key={address}
                 icon={Cloud}
                 title={repoName(address)}
-                detail={`${address} · added beside it in every session`}
+                detail={address}
                 {...(mayChange
                   ? {
                       actions: (
@@ -483,7 +479,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
       <div className="border-t border-hairline pt-6">
         <SettingsRow
           label="Remove project"
-          description={`Takes ${name} off the dashboard’s list. Nothing in its folder is deleted unless you tick it in the next step.`}
+          description={`Takes ${name} off the dashboard. Your files and commits stay.`}
           control={
             <Button variant="secondary" className="text-danger hover:text-danger" onClick={() => setRemoving(true)}>
               <Trash2 className="size-4" aria-hidden />

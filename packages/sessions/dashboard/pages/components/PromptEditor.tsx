@@ -372,7 +372,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         char: '#',
         afterBracket: true,
         key: 'hash',
-        emptyNote: 'No files indexed here yet.',
+        emptyNote: 'No files here yet.',
         items: query =>
           bestFirst(filesRef.current, query, f => f, { shorterFirst: true })
             .slice(0, 8)

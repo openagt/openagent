@@ -41,21 +41,19 @@ export function TicketStartActions({
         now: compact ? 'Start' : 'Start work',
         Icon: Play,
         tooltip: 'Starts an agent working on this ticket, from its plan',
-        laterSays: 'An agent works on it when the queue reaches it.',
+        laterSays: 'For an agent to work on later',
         menu: `Other ways to work on ${ticket.title}`,
         queues: 'work',
-        configure: "Opens the launcher with this ticket's prompt, so you can set the model and where it runs.",
       }
     : {
         prompt: planTicketPrompt(ticket.file),
         now: compact ? 'Plan' : 'Plan now',
         Icon: ClipboardPlus,
         tooltip: "Starts an agent writing this ticket's plan",
-        laterSays: 'An agent writes the plan when the queue reaches it.',
+        laterSays: 'For an agent to write the plan later',
         menu: `Other ways to plan ${ticket.title}`,
         queues: 'plan',
-        configure: 'Opens the launcher with the plan prompt, so you can set the model and where it runs.',
-        failure: 'The planning agent could not be started.',
+        failure: 'Could not start an agent.',
         title: undefined,
       }
   const { done: onQueue, add } = useAddToQueue([{ projectId, links: [nextAsk(ticket)] }])
@@ -99,7 +97,6 @@ export function TicketStartActions({
         tooltip={step.tooltip}
         busy={busy}
         starting={starting === step.prompt}
-        configureDescription={step.configure}
         onStart={() => onStart(step.prompt, step.failure, step.title)}
         onConfigure={() => onConfigure(step.prompt)}
         moreItems={moreItems}
@@ -129,7 +126,7 @@ export function TicketStartActions({
  * the run's name, the ticket's title ({@link ticketRunName}). Its Start press's, and a board's drop into Claimed.
  */
 export function workStart(ticket: { file: string; title: string }): { prompt: string; failure: string; title: string } {
-  return { prompt: workOnTicketPrompt(ticket.file), failure: 'The work agent could not be started.', title: ticketRunName(ticket.title) }
+  return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketRunName(ticket.title) }
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */

@@ -259,7 +259,7 @@ describe('TicketDetailPage (#1144)', () => {
     await release()
     expect(host.act).not.toHaveBeenCalled()
     // The run is named as a run, not as the sentence's first word.
-    expect((await screen.findByRole('alertdialog')).textContent).toContain('The run “login-page” goes on working, and the ticket can be started or queued again.')
+    expect((await screen.findByRole('alertdialog')).textContent).toContain('Session “login-page” keeps working, so a second agent may start on the same ticket.')
     fireEvent.click(await screen.findByRole('button', { name: 'Release' }))
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force'], 'tickets'))
     await waitFor(() => expect(screen.queryAllByText(/Claimed/)).toHaveLength(0))
@@ -273,7 +273,7 @@ describe('TicketDetailPage (#1144)', () => {
     await screen.findAllByRole('link', { name: 'login-page' })
     await openMenu(screen.getByRole('button', { name: 'More' }))
     fireEvent.click(await screen.findByText('Edit ticket'))
-    expect(screen.getByText('The run “login-page” is working on this ticket and started from it as it was: it may not see this change.')).toBeTruthy()
+    expect(screen.getByText('Session “login-page” is working on this ticket and may not see your change.')).toBeTruthy()
     cleanup()
     agents = [{ id: 'run-1', name: 'login-page', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
@@ -363,7 +363,7 @@ describe('TicketDetailPage (#1144)', () => {
     ]
     onTicket.mockResolvedValue(ticket({ planned: true, locked: true, lockedBy: 'run-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
+    const runs = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(runs.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
     expect(runs.getByText('Work the thing').getAttribute('title')).toMatch(/^Working on it/)
     fireEvent.click(runs.getByRole('link', { name: 'Plan the thing' }))
@@ -378,7 +378,7 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: 'run-2', ask: 'Work on tickets/2026-07-20_do-the-thing.md. Do not start any other ticket.', title: 'Work the thing', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket())
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    const after = within((await screen.findByText('Runs on this ticket')).parentElement!)
+    const after = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(after.getByText('Work the thing').getAttribute('title')).toMatch(/^Worked on it/)
     fireEvent.click(after.getByRole('link', { name: 'Work the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-2')
@@ -389,7 +389,7 @@ describe('TicketDetailPage (#1144)', () => {
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: '2026-11-13T20-09-35-236Z' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     // The look sets the claim and the runs at the side, the claim above the runs.
-    const runs = (await screen.findByText('Runs on this ticket')).parentElement!
+    const runs = (await screen.findByText('Sessions on this ticket')).parentElement!
     expect(runs.textContent).not.toContain('2026-11-13T20-09-35-236Z')
     const claim = within(await fact('Claimed by')).getByRole('link')
     expect(within(runs).getByRole('link', { name: claim.textContent! })).toBeTruthy()
@@ -399,7 +399,7 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: 'plan-run', ask: 'Create tickets/2026-07-20_do-the-thing.plan.md', title: 'Plan the thing', status: 'done', startedAt: '2026-08-29T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ planned: false }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
+    const runs = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(runs.getByText('Plan the thing').getAttribute('title')).toMatch(/^Asked for its plan/)
     expect(runs.queryByTitle(/^Wrote its plan/)).toBeNull()
   })

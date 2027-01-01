@@ -1,6 +1,6 @@
 {
   "name": "@openagt/safe",
-  "description": "A beta plugin, off until switched on: keep your agents away from your own accounts and files, with Settings › Safe (what they can reach on this computer), Safe Mode, the virtual machine they run in (which `openagent vm` sets up and runs from a terminal too) and a red bar across the top while something is critical.",
+  "description": "Warns when coding agents can reach your own accounts on this computer, and runs them in a virtual machine that keeps them out.",
   "license": "MIT",
   "repository": {
     "type": "git",

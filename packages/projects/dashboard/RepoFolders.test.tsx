@@ -59,5 +59,5 @@ test('opened while OpenAgent cannot be reached, the list comes once it can', asy
 test('a list that cannot be read says so', async () => {
   const host = fakeHost('@openagt/projects', { callComputer: vi.fn(async () => ({ ok: false as const, error: 'down' })) })
   renderWithHost(<RepoFolders />, host)
-  expect((await screen.findByRole('alert')).textContent).toBe('Where the picker looks could not be read.')
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not read which folders are searched.')
 })

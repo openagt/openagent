@@ -25,7 +25,7 @@ export function RepoOwnersSettings() {
           <Owners owners={owners} onChanged={() => setRead(k => k + 1)} />
         ) : (
           <p role="alert" className="text-sm text-danger">
-            The users and organizations could not be read.
+            Could not read the users and organizations.
           </p>
         )
       }
@@ -48,10 +48,10 @@ function Owners({ owners, onChanged }: { owners: string[]; onChanged: () => void
     })
   const remove = (name: string) => void run(() => server(host).removeRepoOwner(NO_PROJECT, { owner: name }), 'Could not remove it.').then(again)
   return (
-    <SettingsSection description="Where the project picker finds repos on GitHub, besides your projects. OpenAgent's own GitHub accounts list their repos there too, and your own GitHub account its public ones.">
+    <SettingsSection description="The project picker always lists the repos of OpenAgent's GitHub accounts and the public repos of your own GitHub account. Add users and organizations to list their repos too.">
       <Section title="GitHub users and organizations">
         <div className="space-y-6">
-          <p className="max-w-md text-xs text-faint-foreground">Their repos are listed in the picker, read as the GitHub account runs use; picked, one is cloned.</p>
+          <p className="max-w-md text-xs text-faint-foreground">Lists only the repos that OpenAgent's GitHub account can read.</p>
           {owners.length > 0 && (
             <SettingsItems aria-label="GitHub users and organizations">
               {owners.map(name => (

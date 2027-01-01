@@ -271,7 +271,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const takesFiles = !(busy && !inAgent)
   const addFiles = (added: File[]) => {
     const past = attachments.add(added)
-    setAttachNote(past > 0 ? `${keptImages.perMessage} images and ${keptFiles.perMessage} files go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
+    setAttachNote(past > 0 ? `A message can have at most ${keptImages.perMessage} images and ${keptFiles.perMessage} files: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
     // Already typing there, the caret stays where it was; else it goes after what is typed.
     if (!textArea.current?.contains(document.activeElement)) editorRef.current?.focus()
   }
@@ -315,7 +315,7 @@ export const Composer = forwardRef<ComposerHandle, {
       busy={busy}
       onLoad={loadFromMenu}
       onNew={savePrompt}
-      onDelete={entry => void menu.remove(entry).then(refused => setAttachNote(refused === undefined ? null : `“${entry.label}” was not deleted: ${refused}`))}
+      onDelete={entry => void menu.remove(entry).then(refused => setAttachNote(refused === undefined ? null : `Could not delete “${entry.label}”: ${refused}`))}
       onAddFiles={takesFiles ? () => fileInput.current?.click() : undefined}
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />
@@ -327,7 +327,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // smoothly; `aria-hidden` while empty keeps it out of the a11y tree. Its name and tooltip say what
   // it does ("Start agent" on the launcher).
   // What holds the presses back, said on both in place of what they do.
-  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : attachHold
+  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering. Your message is sent once it is back.' : 'OpenAgent is not answering') : attachHold
   // Beside Queue, the send says what "now" means.
   const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
   const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
@@ -348,7 +348,9 @@ export const Composer = forwardRef<ComposerHandle, {
               variant={later === swapped ? 'default' : 'ghost'}
               size="icon-sm"
               onClick={later ? () => submit(undefined, true) : submit}
-              disabled={held || !hasMessage}
+              disabled={busy || !hasMessage}
+              // Held by something else, it only refuses the press: a disabled one takes no pointer, and its hover would never say what holds it.
+              aria-disabled={held || undefined}
               aria-hidden={!hasMessage}
               tabIndex={hasMessage ? undefined : -1}
               aria-label={later ? queueLabel : submitLabel}
@@ -359,7 +361,7 @@ export const Composer = forwardRef<ComposerHandle, {
                 IN_BOX,
                 hasMessage
                   ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
-                    cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40')
+                    cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40 aria-disabled:opacity-40')
                   // The hidden press takes no room: its own width (1.75rem) back.
                   : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
               )}
@@ -438,7 +440,7 @@ export const Composer = forwardRef<ComposerHandle, {
                     <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">{path.split('/').pop()}</span>
                     {onDetach && (
-                      <button type="button" aria-label={`Take ${path} off`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
+                      <button type="button" aria-label={`Remove ${path}`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
                         <X className="size-3" aria-hidden />
                       </button>
                     )}

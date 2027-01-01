@@ -297,7 +297,7 @@ describe('Composer (#721)', () => {
       </DaemonDown.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByText('editor-submit'))
     expect(onSubmit).not.toHaveBeenCalled()
     expect(editorText()).toBe('ship it')
@@ -312,7 +312,7 @@ describe('Composer (#721)', () => {
       </DaemonDown.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    expect(sendHeld()).toBe(false)
     fireEvent.click(screen.getByText('editor-submit'))
     expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, attachments: [] })
   })
@@ -324,7 +324,7 @@ describe('Composer (#721)', () => {
     expect(onPromptChange).toHaveBeenLastCalledWith('hi')
   })
 
-  /** A module offering the project's commands (`composer.menu`): one ready, one waiting to reach the branch runs start from. */
+  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch runs start from. */
   function commandsModule() {
     const list = vi.fn(async () => [{ id: 'work-queue', label: '/work-queue', text: '/work-queue ', description: 'Work the agent queue' }, { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' }])
     const entry = { place: 'composer.menu' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }
@@ -344,7 +344,7 @@ describe('Composer (#721)', () => {
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ package: '@acme/skills' }), 'p1'))
     await waitFor(() => expect(editorCommands()).toEqual(['/work-queue']))
     fireEvent.click(screen.getByRole('button', { name: 'Commands' }))
-    expect(await screen.findByText('waiting to reach main')).toBeTruthy()
+    expect(await screen.findByText('not on main yet')).toBeTruthy()
     fireEvent.click(await screen.findByText('/work-queue'))
     expect(editorText()).toBe('/work-queue ')
     expect(onLoaded).toHaveBeenCalledWith('/work-queue', false)
@@ -591,6 +591,9 @@ describe('Composer (#721)', () => {
 
 })
 
+/** Whether the send refuses its press. */
+const sendHeld = (): boolean => screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled') === 'true'
+
 // The bordered box: the nearest element around the editor that draws the border.
 const box = (): HTMLElement => {
   let el: HTMLElement = screen.getByLabelText('prompt')
@@ -606,7 +609,7 @@ describe('the box', () => {
     const chips = within(screen.getByRole('list', { name: 'Files' })).getAllByRole('listitem')
     expect(chips.map(chip => [chip.textContent, chip.title])).toEqual([['app.ts', 'src/app.ts']])
     expect(box().contains(chips[0]!)).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Take src/app.ts off' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove src/app.ts' }))
     expect(onDetach).toHaveBeenCalledWith('src/app.ts')
     await openMenu(commands())
     expect(await screen.findByRole('menuitem', { name: /^File from / })).toBeTruthy()
@@ -749,7 +752,7 @@ describe('images', () => {
     expect(row.querySelector('img')!.className).toContain('object-contain')
     await waitFor(() => expect(sendImage).toHaveBeenCalledWith('image/png', PNG))
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'What word is in it?' } })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
   })
@@ -774,7 +777,7 @@ describe('images', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
     paste([image()])
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('', { later: false, attachments: [kept(1)] })
     // The first send settles before the next press counts.
@@ -793,25 +796,30 @@ describe('images', () => {
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Look' } })
     paste([image()])
     await waitFor(() => expect(sendImage).toHaveBeenCalledTimes(1))
-    expect(screen.getByRole('status', { name: 'Keeping the image' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('status', { name: 'Uploading the image' })).toBeTruthy()
+    expect(sendHeld()).toBe(true)
+    // Its hover says what it waits for, which a disabled press, taking no pointer, never would.
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((await hoverTooltip(screen.getByRole('button', { name: 'Send' }))).textContent).toBe('The images are still uploading')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).not.toHaveBeenCalled()
     await act(async () => answer({ ok: true, name: kept(2) }))
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    expect(sendHeld()).toBe(false)
     drop([image('big.png')])
     expect(await screen.findByRole('img', { name: 'Image 2: The image is larger than the agent takes' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove image 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [kept(2)] })
   })
 
   test('a keep OpenAgent refused says why on its tile; one that never reached it says OpenAgent cannot be reached', async () => {
-    sendImage.mockRejectedValueOnce(new Error('the call input is too large')).mockRejectedValueOnce(new Unreachable())
+    sendImage.mockRejectedValueOnce(new Error('this is too large to send')).mockRejectedValueOnce(new Unreachable())
     renderComposer({ inAgent: true })
     drop([image('big.png')])
-    expect(await screen.findByRole('img', { name: 'Image 1: The image could not be kept: the call input is too large' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Image 1: Could not attach the image: this is too large to send' })).toBeTruthy()
     drop([image('later.png')])
-    expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Image 2: Could not attach the image. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
   })
 
   test('the X on a tile takes it out; a paste of words is the editor\'s', async () => {
@@ -898,7 +906,7 @@ describe('files', () => {
     // Kept, it downloads from the store.
     expect((await screen.findByRole('link', { name: 'Download spec.pdf' })).getAttribute('href')).toBe(`/_files/${keptFile('spec.pdf')}`)
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Read these' } })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Read these', { later: false, attachments: [keptImage, keptFile('spec.pdf')] })
   })
@@ -912,9 +920,9 @@ describe('files', () => {
     drop([Object.defineProperty(new File(['PK'], 'logs.zip', { type: 'application/zip' }), 'size', { value: 101 * 1024 * 1024 })])
     expect(await screen.findByRole('group', { name: 'logs.zip: The file is larger than 100 MB' })).toBeTruthy()
     expect(sendFile).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove logs.zip' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
   })

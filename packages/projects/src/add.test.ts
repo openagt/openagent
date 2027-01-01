@@ -63,7 +63,7 @@ test('adding a folder makes it a project, an empty folder included, and tells th
     assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), [dir])
 
     const gone = join(dir, 'nope')
-    assert.deepEqual(await addFolder({ settings, lifecycle }, gone), { ok: false, error: `path does not exist or is not a directory: ${gone}` })
+    assert.deepEqual(await addFolder({ settings, lifecycle }, gone), { ok: false, error: `There is no folder at ${gone}.` })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

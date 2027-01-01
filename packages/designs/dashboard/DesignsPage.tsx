@@ -54,7 +54,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
     <Page
       title="Designs"
       description={
-        <>The mocks and designs agents made for {only ? only.name : 'your projects'}, each with options to pick from. Everyone on this OpenAgent sees the same ones.</>
+        <>Mocks and designs for {only ? only.name : 'your projects'}. Everyone who uses this OpenAgent sees them.</>
       }
       actions={
         only && (
@@ -98,7 +98,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
         {() =>
           read.designs.length === 0 ? (
             // Not read is not none: what could not be read is said above.
-            read.errors.length === 0 && <Empty title="No design yet.">Ask an agent for a mock: it makes one here, with a few options to pick from.</Empty>
+            read.errors.length === 0 && <Empty title="No design yet.">Ask an agent for a mock or a design, and it appears here.</Empty>
           ) : shown.length === 0 ? (
             <Empty title="No design matches." action={<Button variant="outline" size="sm" onClick={() => (setStatus(null), setSearch(''))}>Show all</Button>} />
           ) : (
@@ -157,7 +157,7 @@ function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessio
         {design.comments && (
           <p className="truncate text-xs text-muted-foreground">
             {`${design.comments.all} comment${design.comments.all === 1 ? '' : 's'}`}
-            {design.comments.owed > 0 && <span className="font-medium text-warning">{` · ${design.comments.owed} owed an answer`}</span>}
+            {design.comments.owed > 0 && <span className="font-medium text-warning">{` · ${design.comments.owed} waiting for the agent`}</span>}
           </p>
         )}
       </div>

@@ -96,10 +96,10 @@ const user = (args: string[]) => ['--user', ...args]
 export const linux: Platform = {
   async unable() {
     if (release().toLowerCase().includes('microsoft')) {
-      return 'This Linux runs in Windows, which stops it, and the dashboard with it, once no terminal of it is open. Run `npx @openagt/dashboard` instead.'
+      return 'This is Linux on Windows (WSL), which stops once its last terminal is closed, and the dashboard with it. Run `npx @openagt/dashboard` instead.'
     }
     if (!(await succeeds('systemctl', user(['show-environment'])))) {
-      return 'This computer runs no systemd for you, which starts the dashboard when you log in. Run `npx @openagt/dashboard` instead.'
+      return 'Starting the dashboard when you log in needs systemd, which is not running for your user. Run `npx @openagt/dashboard` instead.'
     }
     return undefined
   },

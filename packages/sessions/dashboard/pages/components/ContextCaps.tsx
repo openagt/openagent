@@ -11,11 +11,11 @@ import { tokenWords } from './ContextCircle.js'
 export const FULL_WINDOW = 'Full window'
 
 /** What a cap at or under what the session holds now does, said on its hover: offered all the same. */
-export const COMPACTS_NEXT = 'Less than the session holds now: the agent compacts the conversation at its next turn'
+export const COMPACTS_NEXT = 'Smaller than the conversation is now: the agent compacts it at its next turn'
 
 /** The model's full window in words, with its size where it is known. */
 export function fullWindowWords(window: number | undefined): string {
-  return window !== undefined ? `The model's whole window, ${capWords(window)} tokens` : "The model's whole window"
+  return window !== undefined ? `the model's whole context window (${capWords(window)} tokens)` : "the model's whole context window"
 }
 
 /**

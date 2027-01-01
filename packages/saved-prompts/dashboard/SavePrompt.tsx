@@ -65,7 +65,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
         />
         {!trimmedLabel && (
           <p id={`${needs}-name`} className="text-xs text-muted-foreground">
-            Name it to save it: Commands lists it by its name.
+            Give it a name, to find it in the Commands menu.
           </p>
         )}
         <Textarea
@@ -82,7 +82,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
         />
         {!trimmedPrompt && (
           <p id={`${needs}-prompt`} className="text-xs text-muted-foreground">
-            Write the prompt it loads into the box.
+            Write the prompt to save.
           </p>
         )}
         {inProject && (

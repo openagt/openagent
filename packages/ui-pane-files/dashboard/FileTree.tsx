@@ -102,7 +102,7 @@ function FileRow({ path, shown, attached, onOpen, onAttach }: {
         <span className="flex min-w-0 flex-1">
           <MiddleCut text={name} />
         </span>
-        {attached && <Check aria-label="In the Context" className="size-3.5 shrink-0 text-primary" />}
+        {attached && <Check aria-label="Attached as context" className="size-3.5 shrink-0 text-primary" />}
       </ContextMenuTrigger>
       <DropdownMenuContent className="min-w-[11rem]">
         <DropdownMenuItem onClick={() => onAttach(path)}>{attached ? 'Remove from context' : 'Attach as context'}</DropdownMenuItem>

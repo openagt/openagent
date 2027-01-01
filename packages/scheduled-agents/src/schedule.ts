@@ -156,7 +156,7 @@ export interface Unlisted {
 
 /** Why the schedule lists nothing under a name, in one line for a person. */
 export function whyUnlisted(unlisted: Unlisted): string {
-  return `${unlisted.own ? `the automation ${unlisted.skill}, kept on this machine, is not listed` : `the schedule of ${unlisted.skill} cannot be read`}: ${unlisted.reason}`
+  return `${unlisted.own ? `the automation ${unlisted.skill}, kept on this computer, is not listed` : `the schedule of ${unlisted.skill} cannot be read`}: ${unlisted.reason}`
 }
 
 /** The schedule as read. */
@@ -203,7 +203,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
   if (written === undefined) return { commands: [], unreadable: [] }
   // A `schedule:` with nothing after it is YAML's null: no row, like an empty list.
   const rows = Array.isArray(written) ? written : written === null ? [] : [written]
-  if (rows.length === 0) return unreadable('the schedule lists no row')
+  if (rows.length === 0) return unreadable('the schedule is empty')
   const said = isMap(data) ? data['description'] : undefined
   const description = typeof said === 'string' && said.trim() ? { description: said.trim() } : {}
   const commands: ScheduledCommand[] = []
@@ -242,12 +242,12 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (agents !== undefined && agents !== BY_COMPUTER && !isAgents(agents)) return `agents is a whole number from 1 to ${MAX_AGENTS}, or ${BY_COMPUTER}`
   if (agent !== undefined && !isAgent(agent)) return `agent is one of ${AGENTS.join(', ')}`
   if (model !== undefined && !(typeof model === 'string' && /^\S+$/.test(model))) return 'model is one word, the id its coding agent knows the model by'
-  if (when === undefined && every === undefined) return 'neither every nor when says when'
-  if (waitsFor !== undefined && when === undefined) return 'waits-for says what when waits for, and there is no when'
+  if (when === undefined && every === undefined) return 'it needs every or when, or both'
+  if (waitsFor !== undefined && when === undefined) return 'waits-for needs when'
   if (checkEvery !== undefined && !CHECK_EVERY.test(String(checkEvery))) return 'check-every is a number of seconds from 10 to 59 and s (15s)'
-  if (checkEvery !== undefined && when === undefined) return 'check-every says how often when runs, and there is no when'
+  if (checkEvery !== undefined && when === undefined) return 'check-every needs when'
   if (signal !== undefined && !(typeof signal === 'string' && signal.trim())) return 'signal is a shell command line'
-  if (signal !== undefined && checkEvery === undefined) return 'signal has the check run at once, and needs check-every, how often it runs without one'
+  if (signal !== undefined && checkEvery === undefined) return 'signal needs check-every'
   if (each !== undefined && each !== true) return 'each is true, or left out'
   if (finishes !== undefined && !(typeof finishes === 'string' && finishes.trim() && !finishes.trim().includes('\n'))) return 'finishes is one line of text'
   if (withPlugin !== undefined && withPlugin !== true) return 'with-plugin is true, or left out'
@@ -331,7 +331,7 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
     const name = file.slice(0, -3)
     const unlisted = (reason: string): void => void schedule.unreadable.push({ skill: name, reason, own: true })
     if (!SKILL.test(name)) {
-      unlisted('its file is named with something other than lower-case letters, digits and dashes')
+      unlisted('its file name may only have lower-case letters, digits and dashes')
       continue
     }
     const md = await readFile(join(repo, OWN_AUTOMATIONS_DIR, file), 'utf8').catch(() => undefined)
@@ -347,14 +347,14 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
       schedule.commands = schedule.commands.filter(c => c.name.split(' ')[0] !== name)
       schedule.clashes = [...(schedule.clashes ?? []), name]
       const taken = files.get(name)!.plugin
-      unlisted(`${taken !== undefined ? `the ${taken} plugin's skill` : 'a skill of the project'} has this name too${schedule.commands.length < before ? ', so neither is listed' : ''}: rename or remove ${OWN_AUTOMATIONS_DIR}/${file}, then switch on what you want`)
+      unlisted(`${taken !== undefined ? `the ${taken} plugin's skill` : 'a skill of the project'} has this name too${schedule.commands.length < before ? ', so neither is listed' : ''}: rename or delete ${OWN_AUTOMATIONS_DIR}/${file}, then switch on what you want`)
       continue
     }
     const read = skillSchedule(name, md, OWN_AUTOMATIONS_DIR)
     const text = skillText(md)
     if (read.unreadable.length > 0) unlisted(read.unreadable[0]!.reason)
     else if (read.commands.length === 0) unlisted('it has no schedule')
-    else if (read.commands.length !== 1 || read.commands[0]!.name !== name) unlisted('it has one row, with no word')
+    else if (read.commands.length !== 1 || read.commands[0]!.name !== name) unlisted('its schedule must be one row, with no word')
     else if (text === '') unlisted('it has no text after its front matter')
     else if (text.length > OWN_TEXT_MAX) unlisted(`its text is ${text.length} characters, and ${OWN_TEXT_MAX} is the most`)
     else schedule.commands.push({ ...read.commands[0]!, text, ...(automationOf(name, md) !== undefined && (await isPlainFile(join(repo, OWN_AUTOMATIONS_DIR, file))) ? { editable: true as const } : {}) })

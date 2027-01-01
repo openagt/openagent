@@ -1,6 +1,6 @@
 {
   "name": "@openagt/git",
-  "description": "Running git, and what OpenAgent asks of any repository: its address, the same one on every computer, its remotes and default branch, git's answers, kept while the files they are read from stay the same, what a folder has checked out, how a branch is named, and the rules that hide a file from git. And the accounts at a git host, which a module that keeps some gives.",
+  "description": "Runs git for OpenAgent, and reads a repository's address, remotes, default branch and checkouts.",
   "license": "MIT",
   "repository": {
     "type": "git",

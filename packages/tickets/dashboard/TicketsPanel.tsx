@@ -102,7 +102,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
     <a
       href={host.agentHref(projectId, run.id)}
       aria-label={claimLabel}
-      title={`Claimed by ${holder}: open its run`}
+      title={`Claimed by ${holder}: open the session`}
       onClick={inPlace(() => host.openAgent(projectId, run.id))}
       className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}
     >
@@ -224,7 +224,7 @@ export function TicketsPanel({
     )
   if (rows.length === 0)
     return (
-      <Empty title="No tickets yet.">Update them from the tracker, or write one.</Empty>
+      <Empty title="No tickets yet.">Import your open issues with Update tickets, or write one with New ticket.</Empty>
     )
   return layout === 'board' ? <TicketBoard rows={rows} {...props} /> : <TicketRows rows={rows} {...props} />
 }
@@ -248,7 +248,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
   const [starting, setStarting] = useState(false)
   const update = async () => {
     setStarting(true)
-    await run(() => host.startRun(projectId, UPDATE_TICKETS_PROMPT), 'The update could not be started.')
+    await run(() => host.startRun(projectId, UPDATE_TICKETS_PROMPT), 'Could not start an agent.')
     setStarting(false)
   }
   return (
@@ -260,7 +260,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
       )}
       {/* On a phone the stamp gives way, so the update and New ticket keep one line. */}
       {meta && (
-        <span title={meta.lastImportedAt ? `Updated from the tracker ${formatDateTime(meta.lastImportedAt)}` : 'No import from the tracker on record'} className="text-sm text-faint-foreground max-md:hidden">
+        <span title={meta.lastImportedAt ? `Updated from the issue tracker ${formatDateTime(meta.lastImportedAt)}` : 'Never updated from the issue tracker'} className="text-sm text-faint-foreground max-md:hidden">
           {meta.lastImportedAt ? `Updated ${formatRelative(meta.lastImportedAt)}` : 'Never updated'}
         </span>
       )}

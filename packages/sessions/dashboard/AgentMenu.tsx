@@ -119,7 +119,7 @@ export interface EffortChoice {
 function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly DriverEffort[], level: string | undefined, defaulted = false): string {
   const named = modelLabel(current, model)
   // A model nobody picked is the agent's own default, which a new version of it can change: said, so a change is never a mystery.
-  const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default: none picked)` : ''
+  const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default)` : ''
   return `Coding agent: ${current?.label ?? ''} · Model: ${named ?? NOT_PICKED}${why}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
 }
 
@@ -242,7 +242,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
             <span className="truncate">{agent.label}</span>
           </span>
         }
-        tip="A session keeps the coding agent it started with: another could not open its conversation"
+        tip="The coding agent can't be changed once a session has started"
       />
       {offered !== undefined && offered.models.length > 0 ? (
         <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(model !== was.model ? { note: FROM_NEXT } : {})}>
@@ -283,7 +283,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
                 <span className="truncate">{account}</span>
               </span>
             }
-            tip={`${standing !== undefined ? `${standing}. ` : ''}The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room`}
+            tip={`${standing !== undefined ? `${standing}. ` : ''}At its usage limit, the session continues on another account, if there is one`}
           />
         )
       )}
@@ -303,12 +303,12 @@ function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: Con
   const caps = capsUnder(window)
   const full = holdsFullWindow(pick, window)
   const cap = full ? DEFAULT_CONTEXT_CAP : (pick as number)
-  const none = caps.length === 0 && window !== undefined ? `${modelName ?? 'The model'} holds ${capWords(window)}: no cap under it to compact at` : undefined
+  const none = caps.length === 0 && window !== undefined ? `${modelName ?? 'The model'} holds only ${capWords(window)} tokens: there is no smaller size to pick` : undefined
   const press = (
     <DropdownMenuTrigger
       type="button"
       disabled={busy || none !== undefined}
-      aria-label={`Context cap: ${capWords(cap)}`}
+      aria-label={`Context size: ${capWords(cap)}`}
       {...(!full ? { 'data-checked': '' } : {})}
       {...(none !== undefined ? { title: none } : {})}
       className={cn(segmentClass('sm'), 'gap-1 data-[disabled]:pointer-events-auto', full && 'data-[popup-open]:bg-transparent data-[popup-open]:text-foreground')}
@@ -324,7 +324,7 @@ function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: Con
         label="Context"
         value={full ? 'full' : null}
         disabled={busy}
-        options={[{ value: 'full', label: FULL_WINDOW, description: `${fullWindowWords(window)}, before its agent compacts the conversation` }]}
+        options={[{ value: 'full', label: FULL_WINDOW, description: `Uses ${fullWindowWords(window)} before the agent compacts the conversation` }]}
         onChange={() => onPick('full')}
         lead={
           <DropdownMenu>
@@ -631,12 +631,12 @@ function ProfileAccounts({ label, list, picked, busy, onChange }: { label: strin
 export function AccountPicks({ label, accounts: all, picked, busy, onTick, onAll }: { label: string; accounts: readonly AccountRow[]; picked: Set<string>; busy: boolean; onTick: (id: string, on: boolean) => void; onAll: () => void }) {
   const accounts = all.filter(account => !account.loggedOut || picked.has(account.id))
   if (accounts.length === 0) return null
-  const nameOf = (account: AccountRow) => (account.loggedOut ? `${account.name}, not logged in` : account.name)
+  const nameOf = (account: AccountRow) => (account.loggedOut ? `${account.name}, signed out` : account.name)
   const value = picked.size === 0 ? 'Every account' : accounts.filter(account => picked.has(account.id)).map(nameOf).join(', ') || [...picked].join(', ')
   return (
     <SetupLine icon={<Users aria-hidden />} label={`${label} accounts`} value={value} disabled={busy} className="w-72">
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="font-normal">{picked.size === 0 ? `All of this computer's ${label} accounts, the next free one taking over at a limit.` : 'Only these, where the computer the run goes to has them.'}</DropdownMenuLabel>
+        <DropdownMenuLabel className="font-normal">{picked.size === 0 ? `Sessions can use every ${label} account on this computer, and switch to another at a usage limit.` : 'Sessions use only the ticked accounts. On a computer that has none of them, they use every account.'}</DropdownMenuLabel>
         {/* Left by ticking an account, as a radio is left by picking another. */}
         <DropdownMenuCheckboxItem checked={picked.size === 0} onCheckedChange={checked => checked && onAll()} aria-label={`Every ${label} account, also new ones`}>
           Every account, also new ones

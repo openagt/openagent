@@ -17,7 +17,7 @@ export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleD
   const atStart = new WeakMap<RunContext, string | undefined>()
   return defineModule<SessionPlugin>({
     name: 'notifications-command',
-    plugin: { scope: 'computer', label: 'Notification command', about: 'Runs a command of yours when something waits on you.' },
+    plugin: { scope: 'computer', label: 'Notification command', about: 'Runs your own command when an agent asks you a question or opens a pull request.' },
     sessions: {
       start(ctx) {
         atStart.set(ctx, ctx.facts.github?.pr?.url)

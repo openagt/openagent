@@ -45,11 +45,11 @@ test('a missing CLI is a problem naming its install, and its login is not asked'
 test('a CLI that is there and does not start says why, and is not said to be missing', async () => {
   const fixing: CliSpec = { ...spec, fixes: { install: 'install agent', login: 'agent login' } }
   const ready = await checkCliReady(fixing, { ...notRoot, probe: probeFor({ version: { ok: false, output: "node: bad option '--x'\n    at main\n" } }) })
-  assert.deepEqual(ready.problems, ["`agent` is on this computer but does not start: node: bad option '--x'"])
+  assert.deepEqual(ready.problems, ["`agent` is installed but does not start: node: bad option '--x'"])
   assert.equal(ready.fix?.kind, 'install', 'installed again, it may start')
   // A program that runs on Node: where it threw comes first, and what went wrong lines later.
   const threw = await checkCliReady(spec, { ...notRoot, probe: probeFor({ version: { ok: false, output: 'file:///usr/lib/agent.js:3\n    throw new Error("x")\n    ^\n\nError: Missing optional dependency agent-linux-x64. Reinstall it.\n    at main\n' } }) })
-  assert.deepEqual(threw.problems, ['`agent` is on this computer but does not start: Error: Missing optional dependency agent-linux-x64. Reinstall it.'])
+  assert.deepEqual(threw.problems, ['`agent` is installed but does not start: Error: Missing optional dependency agent-linux-x64. Reinstall it.'])
 })
 
 test('a CLI still busy when the probe gives up is there: a slow computer is no missing CLI', async () => {
@@ -60,7 +60,7 @@ test('a CLI still busy when the probe gives up is there: a slow computer is no m
 
 test('a logged-out CLI is a problem naming the command that fixes it', async () => {
   const ready = await checkCliReady(spec, { ...notRoot, probe: probeFor({ auth: { ok: true, output: 'no' } }) })
-  assert.deepEqual(ready.problems, ['`agent` is not logged in. Run `agent login`, then start again.'])
+  assert.deepEqual(ready.problems, ['`agent` is not signed in. Run `agent login`, then start again.'])
 })
 
 test('a logged-out CLI is ready when an account is added beside it: runs use that login', async () => {
@@ -79,7 +79,7 @@ test('root warns, naming the sudo user, and blocks nothing', async () => {
   assert.deepEqual(ready.problems, [])
   assert.equal(ready.warnings.length, 1)
   // A sentence, as the launcher shows it above the message box.
-  assert.match(ready.warnings[0]!, /^Running as root/)
+  assert.match(ready.warnings[0]!, /^OpenAgent runs as root/)
   assert.match(ready.warnings[0]!, /`alice`/)
 })
 

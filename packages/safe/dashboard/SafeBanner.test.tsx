@@ -7,7 +7,7 @@ import safe from './index.js'
 import { SafeBanner } from './SafeBanner.js'
 
 const GH: Warning = { id: 'gh:ann', critical: true, words: 'Agents can use @ann: `gh` is signed in on this computer.' }
-const HERE: Warning = { id: 'outside-vm', critical: true, words: "Agents you run here don't run in the VM.", bar: "**NOT SAFE**: agents you run here don't run in the VM.", fix: { label: 'Open the VM', href: 'http://127.42.0.0:4200' } }
+const HERE: Warning = { id: 'outside-vm', critical: true, words: 'Agents you start in this OpenAgent run outside the VM.', bar: '**NOT SAFE**: agents you start in this OpenAgent run outside the VM.', fix: { label: 'Open the VM', href: 'http://127.42.0.0:4200' } }
 
 let read: WarningsRead
 const callComputer = vi.fn(async (name: string): Promise<ModuleCallResult> => ({ ok: true, output: name === 'warnings' ? read : { ok: true } }))
@@ -51,7 +51,7 @@ test('a warning with words of its own for the bar says them, its fix the press',
   read = { items: [GH, HERE], whole: true, safeMode: true, vm: 'on' }
   render()
   const bar = await screen.findByRole('alert')
-  expect(within(bar).getByTitle("NOT SAFE: agents you run here don't run in the VM.")).toBeTruthy()
+  expect(within(bar).getByTitle('NOT SAFE: agents you start in this OpenAgent run outside the VM.')).toBeTruthy()
   // Another site's page: a link that opens in a tab of its own.
   const press = within(bar).getByRole('link', { name: 'Open the VM' })
   expect([press.getAttribute('href'), press.getAttribute('target')]).toEqual(['http://127.42.0.0:4200', '_blank'])

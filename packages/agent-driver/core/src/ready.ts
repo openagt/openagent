@@ -73,13 +73,13 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
     // One that is there and breaks says why: installed again, it may start. Node says where a program threw first, and the error lines later.
     const lines = version.output.trim().split('\n')
     const said = lines.find(line => /^\w*Error( \[\w+\])?: /.test(line)) ?? lines[0]
-    const problem = said ? `\`${bin}\` is on this computer but does not start: ${said}` : `\`${bin}\` not found — ${spec.install}`
+    const problem = said ? `\`${bin}\` is installed but does not start: ${said}` : `\`${bin}\` not found — ${spec.install}`
     problems.push(problem)
     if (spec.fixes?.install !== undefined) fix = { kind: 'install', command: spec.fixes.install, problem }
   } else if (spec.loggedIn(await probe(bin, spec.authArgs)) === false) {
     if (opts.addedAccount) ownLoggedOut = true
     else {
-      const problem = `\`${bin}\` is not logged in. Run \`${spec.login}\`, then start again.`
+      const problem = `\`${bin}\` is not signed in. Run \`${spec.login}\`, then start again.`
       problems.push(problem)
       if (spec.fixes?.login !== undefined) fix = { kind: 'log-in', command: spec.fixes.login, problem }
     }
@@ -88,7 +88,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   if ((opts.isRoot ?? runningAsRoot)()) {
     const sudoUser = opts.sudoUser !== undefined ? opts.sudoUser : process.env['SUDO_USER']
     warnings.push(
-      `Running as root, so the coding agent looks for credentials under root's home and will not find yours. Run it as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
+      `OpenAgent runs as root, so the coding agent looks for your login in root's home folder and will not find it. Run OpenAgent as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
     )
   }
   return { problems, warnings, ...(fix ? { fix } : {}), ...(ownLoggedOut ? { ownLoggedOut: true as const } : {}) }

@@ -76,7 +76,7 @@ test("with no account picked for it, a run works as the Default profile's; one t
   const onDefault = async (defaultLogin: string) => (await workAs({ project: SHOP, defaultLogin }))?.login
   assert.equal(await onDefault('octo-agent'), 'octo-agent')
   assert.equal(await onDefault('gone'), 'octo')
-  await assert.rejects(workAs({ project: SHOP, options: { account: 'gone' } }), /works as @gone on GitHub, and it cannot be used here/)
+  await assert.rejects(workAs({ project: SHOP, options: { account: 'gone' } }), /is set to work as @gone on GitHub, but that account cannot be used/)
 })
 
 test('a session with no project works as its account too: the one picked, else the one runs use; a project that is not on GitHub works as no account', async () => {
@@ -98,15 +98,15 @@ test("a run in the project's own folder with no account of OpenAgent's goes on a
   const run = { project: SHOP, inFolder: true }
   assert.equal(await accountOf([SHOP.dir], {}, undefined)(run), undefined)
   assert.equal((await accountOf([SHOP.dir], { octo: 'octo-token' }, 'octo')(run))?.login, 'octo', 'where there is one, what it opens when asked is opened as it')
-  await assert.rejects(accountOf([SHOP.dir], {}, undefined)({ ...run, options: { account: 'someone' } }), /works as @someone on GitHub/)
+  await assert.rejects(accountOf([SHOP.dir], {}, undefined)({ ...run, options: { account: 'someone' } }), /set to work as @someone on GitHub/)
 })
 
 test('a run that cannot work as its account on GitHub is refused, and says which: in a project, in a session with no project, and a project on no GitHub repository that picked one', async () => {
   const workAs = accountOf([SHOP.dir], { octo: 'octo-token' }, undefined)
   await assert.rejects(workAs({ project: SHOP }), /^Error: OpenAgent has no GitHub account$/)
-  await assert.rejects(workAs({ project: SHOP, options: { account: 'someone' } }), /^Error: This session works as @someone on GitHub, and it cannot be used here: OpenAgent has no GitHub account someone$/)
-  await assert.rejects(workAs({ options: { account: 'someone' } }), /^Error: This session works as @someone on GitHub, and it cannot be used here: OpenAgent has no GitHub account someone$/)
-  await assert.rejects(workAs({ project: { dir: '/projects/elsewhere' }, options: { account: 'octo' } }), /This session works as @octo on GitHub, and it works in no repository on GitHub/)
+  await assert.rejects(workAs({ project: SHOP, options: { account: 'someone' } }), /^Error: This session is set to work as @someone on GitHub, but that account cannot be used: OpenAgent has no GitHub account someone$/)
+  await assert.rejects(workAs({ options: { account: 'someone' } }), /^Error: This session is set to work as @someone on GitHub, but that account cannot be used: OpenAgent has no GitHub account someone$/)
+  await assert.rejects(workAs({ project: { dir: '/projects/elsewhere' }, options: { account: 'octo' } }), /This session is set to work as @octo on GitHub, but its project is not on GitHub/)
 })
 
 test("the request of the branch the run's work is on; none asked for a run with no branch or no project", async () => {
@@ -350,7 +350,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
     const workAs = accountOf([SHOP.dir], { 'dani-bot': 'dani-token', 'suleiman-bot': 'suleiman-token' }, 'dani-bot')
     const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, owners: ['nitedani'] }
     assert.deepEqual(await workAs({ project: SHOP, caller }), { login: 'suleiman-bot', env: { GH_TOKEN: 'suleiman-token' } })
-    await assert.rejects(workAs({ project: SHOP, caller, options: { account: 'dani-bot' } }), /@dani-bot is not your GitHub account here/)
+    await assert.rejects(workAs({ project: SHOP, caller, options: { account: 'dani-bot' } }), /@dani-bot is not your GitHub account on this computer/)
     const stranger = { login: 'jo-dev', owner: false, owners: ['nitedani'] }
     await assert.rejects(workAs({ project: SHOP, caller: stranger }), /You have no GitHub account on this computer: add yours in Settings › Accounts, or ask @nitedani to share one/)
   } finally {
@@ -376,9 +376,9 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
     const calledOn = 'https://github.com/o/r/issues/2671'
     assert.deepEqual(await workAs({ project: SHOP, caller: rom, options: { account: 'Suleimansh-Agent', calledOn } }), { login: 'suleimansh-agent', env: { GH_TOKEN: 'suleimansh-token' } })
     // The same account picked in the dashboard, for no call: not Rom's, and nobody shared it.
-    await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'suleimansh-agent' } }), /@suleimansh-agent is not your GitHub account here/)
+    await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'suleimansh-agent' } }), /@suleimansh-agent is not your GitHub account on this computer/)
     // An account the call named that this computer no longer has: refused, not another one worked as.
-    await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'gone-agent', calledOn } }), /@gone-agent on GitHub, the account its call named, and this computer no longer has it/)
+    await assert.rejects(workAs({ project: SHOP, caller: rom, options: { account: 'gone-agent', calledOn } }), /a mention of @gone-agent on GitHub, but this computer no longer has that account/)
     // A guest's run that named none: the project's agent, the account runs use, as a run of the machine's.
     const guest = { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true as const }
     assert.equal((await workAs({ project: SHOP, caller: guest, options: { calledOn: 'https://github.com/o/r/issues/7' } }))?.login, 'suleimansh-agent')

@@ -15,7 +15,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 export function AccountsSettings() {
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">The accounts your agents work with: what an agent can reach is what these accounts can.</p>
+      <p className="text-sm text-muted-foreground">Your agents use these accounts, so they can access everything these accounts can access.</p>
       <AccountsList />
     </div>
   )

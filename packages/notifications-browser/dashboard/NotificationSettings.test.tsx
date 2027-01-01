@@ -40,19 +40,19 @@ describe('Settings › Notifications', () => {
   test('a browser not asked yet: Allow asks it, and once it allows them the row says so', async () => {
     const browser = unasked('granted')
     render()
-    expect(screen.getByText('Not allowed yet: the browser asks once you press Allow.')).toBeTruthy()
+    expect(screen.getByText('Not allowed yet. Press Allow, then confirm in your browser.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
     expect(browser.requestPermission).toHaveBeenCalled()
-    expect(await screen.findByText('Allowed: notifications show while the dashboard is open.')).toBeTruthy()
+    expect(await screen.findByText('Allowed')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
   })
 
-  test("each kind is the person's switch, as saved, and switching it saves it at once; while the browser shows none, it says so", async () => {
+  test("each kind is the person's switch, as saved, and switching it saves it at once", async () => {
     unasked('default')
     render()
     await waitFor(() => expect(on('Waiting on human')).toBe(true))
     expect(on('New activity')).toBe(false)
-    expect(screen.getByText('An agent starts or finishes. Sent once this browser allows them.')).toBeTruthy()
+    expect(screen.getByText('An agent starts or finishes.')).toBeTruthy()
     fireEvent.click(toggle('New activity'))
     await waitFor(() => expect(on('New activity')).toBe(true))
     expect(sent('saveKind')).toEqual([{ kind: 'activity', on: true }])
@@ -62,9 +62,9 @@ describe('Settings › Notifications', () => {
   test('a browser that blocked them: said, and nothing to press', async () => {
     vi.stubGlobal('Notification', { permission: 'denied' })
     render()
-    expect(screen.getByText('Blocked in your browser settings')).toBeTruthy()
+    expect(screen.getByText('Blocked: allow notifications for this site in your browser settings.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
-    expect(await screen.findByText('An agent awaiting your answer, or a PR ready to review. This browser shows none.')).toBeTruthy()
+    expect(await screen.findByText('An agent awaiting your answer, or a PR ready to review.')).toBeTruthy()
   })
 
   test('a browser with no notifications says so', () => {

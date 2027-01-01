@@ -25,25 +25,20 @@ function opened(answer: unknown = { ok: true }) {
   return { host, onDone, changes, stop }
 }
 
-test('it says nothing in the folder is deleted and what stays; the box, not ticked, says what it would delete only once it is', async () => {
+test('it says nothing in the folder is deleted and what is lost; the box, not ticked, says what it would delete only once it is', async () => {
   const { stop } = opened()
   try {
     const dialog = screen.getByRole('alertdialog')
-    expect(dialog.textContent).toMatch(/Nothing in the folder is deleted/)
-    for (const kept of ['.openagent', '.branches', '.agent-runner', '~/.openagent']) expect(dialog.textContent).toContain(kept)
-    expect(dialog.textContent).toMatch(/Add the folder again to bring\s+the project back/)
-    expect(dialog.textContent).toContain('Also delete OpenAgent’s files in this folder')
+    expect(dialog.textContent).toMatch(/Nothing in its folder is deleted, and adding the folder again brings its sessions back\./)
+    expect(dialog.textContent).toMatch(/What you set in its General settings, such as its name and logo, is lost\./)
+    expect(dialog.textContent).toContain('Also delete what OpenAgent keeps for this project')
     expect(dialog.textContent).not.toMatch(/This deletes/)
     fireEvent.click(screen.getByRole('checkbox'))
-    await waitFor(() => expect(dialog.textContent).toMatch(/This deletes, on this computer/))
-    expect(dialog.textContent).not.toMatch(/Nothing in the folder is deleted/)
+    await waitFor(() => expect(dialog.textContent).toMatch(/This deletes forever:/))
+    expect(dialog.textContent).not.toMatch(/Nothing in its folder is deleted/)
     expect(dialog.textContent).toMatch(/Your files and your commits stay\./)
-    expect(dialog.textContent).toMatch(/An agent that waits for your answer cannot be\s+continued after this/)
-    expect(dialog.textContent).toMatch(/A tool that\s+worked in the project removes its own files too/)
-    expect(dialog.textContent).toMatch(/A scheduler\s+you set to keep running is not stopped/)
-    expect(dialog.textContent).toMatch(/The agents’ conversations go with them/)
-    expect(dialog.textContent).toMatch(/This is\s+their only copy/)
-    expect(dialog.textContent).toMatch(/It never touches the remote, your files, your commits, a branch with work on it, or a file git tracks/)
+    expect(dialog.textContent).toMatch(/the project’s sessions and their logs, its tickets and designs, and OpenAgent’s hidden folders in the project\./)
+    expect(dialog.textContent).toMatch(/The folder of a session with uncommitted work is kept\./)
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   } finally {
     stop()
@@ -69,7 +64,7 @@ test('"Project removed" stays until Done, which tells the shell the project is g
   try {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.getByRole('alertdialog').textContent).toMatch(/Project removed/))
-    expect(screen.getByRole('alertdialog').textContent).toMatch(/nothing in the folder was deleted\. Add the folder again to bring the project back/)
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/Nothing in its folder was deleted\. Add the folder again to bring its sessions back\./)
     expect(host.callComputer).toHaveBeenCalledWith('removeProject', { projectId: 'p1', files: false })
     expect(changes).toEqual([])
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Done' })))
@@ -87,7 +82,7 @@ test('with the box ticked, the report says what each module deleted, kept, and c
   const { host, stop } = opened({ ok: true, cleanup })
   try {
     fireEvent.click(screen.getByRole('checkbox'))
-    expect(screen.getByText('This deletes, on this computer:')).toBeTruthy()
+    expect(screen.getByText('This deletes forever:')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove and delete' }))
     await waitFor(() => expect(screen.getByText('Deleted')).toBeTruthy())
     expect(host.callComputer).toHaveBeenCalledWith('removeProject', { projectId: 'p1', files: true })

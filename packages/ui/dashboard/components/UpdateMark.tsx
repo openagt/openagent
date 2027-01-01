@@ -41,7 +41,7 @@ export function UpdateRowStatus() {
   const stands = updating ? words : count > 0 ? `${count} ${count === 1 ? 'update' : 'updates'} out` : upToDate ? 'up to date' : undefined
   const said = [version, stands].filter(each => each !== undefined)
   if (said.length === 0) return null
-  const title = notice.updating ? `${words}: the sessions at work go on meanwhile` : (words ?? (upToDate ? 'Everything is up to date' : undefined))
+  const title = notice.updating ? [`${openAgentWords(notice)}: sessions keep working meanwhile`, ...notice.others.map(other => other.words)].join('. ') : (words ?? (upToDate ? 'Everything is up to date' : undefined))
   return (
     <span className="ml-auto flex min-w-0 items-center gap-2" title={title}>
       {version !== undefined && (
@@ -67,7 +67,7 @@ export function UpdateTip({ notice, onSettings }: { notice: UpdateNotice; onSett
       {words !== undefined && (
         <div className="flex flex-col gap-0.5">
           <span>{words}</span>
-          {notice.updating && <span className="text-sm font-normal text-muted-foreground">The sessions at work go on meanwhile.</span>}
+          {notice.updating && <span className="text-sm font-normal text-muted-foreground">Sessions keep working meanwhile.</span>}
           {from !== undefined && to !== undefined && <WhatChanged from={from} to={to} />}
         </div>
       )}
@@ -111,7 +111,7 @@ export function WhatChanged({ from, to }: { from: string; to: string }) {
         (commits === undefined ? (
           <p className="text-xs text-muted-foreground">Reading what changed…</p>
         ) : commits === null || commits.length === 0 ? (
-          <p className="text-xs text-muted-foreground">What this update brought could not be read.</p>
+          <p className="text-xs text-muted-foreground">Could not read what changed.</p>
         ) : (
           <ul aria-label="What changed" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto text-xs">
             {commits.map(commit => (

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/projects",
-  "description": "The projects of OpenAgent: the project picker with the repos on this computer; a project added by its folder, by its repository's address (cloned) or from the folder the openagent command was typed in, and removed with what each module kept for it; its name, description, logo and repos, in Settings; and what a session takes from it: the repos its project adds, and the projects it may bring in.",
+  "description": "Add, configure and remove the projects of OpenAgent, and pick which one a session works in.",
   "license": "MIT",
   "repository": {
     "type": "git",

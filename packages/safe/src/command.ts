@@ -15,14 +15,14 @@ import { STEPS, deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unabl
 const SIZE = '[--cpus <n>] [--memory <GB>] [--disk <GB>]'
 
 const COMMANDS: [string, string][] = [
-  ['openagent vm', 'Say how the VM is, and these commands.'],
-  [`openagent vm on ${SIZE}`, 'Start the VM, now and whenever you log in. The first time, it is set up: half of your CPU and memory and up to 100 GB of disk, unless you say otherwise.'],
+  ['openagent vm', "Show the VM's state and these commands."],
+  [`openagent vm on ${SIZE}`, 'Start the VM, now and whenever you log in. The first time, this sets it up, by default with half of your CPUs and memory and up to 100 GB of disk.'],
   ['openagent vm off', 'Stop the VM and keep it.'],
-  [`openagent vm resize ${SIZE}`, 'Give the VM another size. Its disk can only grow.'],
+  [`openagent vm resize ${SIZE}`, 'Change the size of the VM, which restarts it if it is running. Its disk can only grow.'],
   ['openagent vm delete [--yes]', "Delete the VM and everything in it. Work that isn't pushed is listed first, and you are asked to confirm."],
 ]
 
-const HELP = `${helpText('Your agents run in a virtual machine, where they cannot reach your files, your logins or the programs on your computer.')}
+const HELP = `${helpText('Run your agents in a virtual machine, where they cannot reach your files, your logins or the programs on your computer.')}
 
 ${helpRows(['Usage:', ...COMMANDS])}`
 
@@ -51,7 +51,7 @@ const terminal: VmIO = {
     new Promise((resolve, reject) => {
       spawn('sudo', ['/bin/sh', '-c', needs.script], { stdio: 'inherit' })
         .on('error', reject)
-        .on('close', code => (code === 0 ? resolve() : reject(new Error('sudo did not take the password, or a step it ran failed; it says which above.'))))
+        .on('close', code => (code === 0 ? resolve() : reject(new Error('`sudo` did not accept the password, or a command it ran failed: see its output above.'))))
     }),
 }
 
@@ -91,7 +91,7 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
         if (state.vm !== 'none') {
           if (sized) return usage('the VM is set up already: `openagent vm resize` changes its size')
           // Started again, it would stop every agent in it.
-          if (state.vm === 'on' && state.answers) return io.out('◆ The VM runs already.'), opened(io)
+          if (state.vm === 'on' && state.answers) return io.out('◆ The VM is already running.'), opened(io)
           io.out('◆ Starting the VM')
           await startVm(machine)
           return opened(io)
@@ -106,7 +106,7 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
         await setUpVm(
           {
             size: picked,
-            admin: needs => (io.out(`  Your password as the administrator, to ${needs.words.join(' and to ')}.`), io.admin(needs)),
+            admin: needs => (io.out(`  \`sudo\` needs your password to ${needs.words.join(' and to ')}.`), io.admin(needs)),
             onStep: step => io.out(`◆ ${STEPS[step]}`),
           },
           machine,
@@ -122,7 +122,7 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
         if (!sized) return usage('say the size: --cpus, --memory or --disk')
         if (!state.size) return io.err('This computer has no VM yet: `openagent vm on` sets one up.'), 1
         const picked = size(state.size)
-        io.out(`◆ Resizing the VM: ${sizeWords(picked)}${state.vm === 'on' ? '. It starts again for that' : ''}`)
+        io.out(`◆ Resizing the VM: ${sizeWords(picked)}${state.vm === 'on' ? '. The VM restarts for this.' : ''}`)
         await resizeVm(picked, machine)
         io.out('◆ Done')
         return 0
@@ -130,9 +130,9 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
       case 'delete': {
         if (state.vm === 'none') return io.err('This computer has no VM.'), 1
         const unpushed = await unpushedWork(machine)
-        if (unpushed === undefined) io.out("The VM is stopped, so work in it that isn't pushed can't be listed: `openagent vm on` starts it.")
-        else if (unpushed.length === 0) io.out('Everything in the VM is pushed.')
-        else for (const line of ["Not pushed, and lost with the VM:", ...unpushed.map(one => `  ${unpushedWords(one)}`)]) io.out(line)
+        if (unpushed === undefined) io.out("The VM may hold work that isn't pushed. To check, start it first: `openagent vm on`.")
+        else if (unpushed.length === 0) io.out("All work in the VM's repos is pushed.")
+        else for (const line of ["This work isn't pushed, and will be lost:", ...unpushed.map(one => `  ${unpushedWords(one)}`)]) io.out(line)
         if (!values.yes && !(await io.confirm('Delete the VM and everything in it?'))) return io.out('Nothing was deleted.'), 1
         io.out('◆ Deleting the VM')
         await deleteVm(machine)
@@ -149,9 +149,9 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
 }
 
 function opened(io: VmIO): number {
-  io.out(`◆ The VM is on. OpenAgent in it: ${VM_URL}`)
-  io.out('  It starts when you log in. OpenAgent on this computer stays at http://localhost:4200.')
-  io.out('  Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM.')
+  io.out(`◆ The VM is on. Its OpenAgent is at ${VM_URL}`)
+  io.out('  The VM starts whenever you log in. OpenAgent on this computer stays at http://localhost:4200.')
+  io.out('  Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM.')
   return 0
 }
 
@@ -166,11 +166,11 @@ function stateLines({ vm, answers, size, doing, failed }: VmState): string[] {
     doing !== undefined
       ? `The VM: ${doing.step ? STEPS[doing.step] : `${doing.what} under way`}…`
       : vm === 'none'
-        ? 'This computer has no VM: your agents run on it as you.'
+        ? 'This computer has no VM: your agents can reach your files and logins.'
         : vm === 'off'
           ? 'The VM is stopped.'
           : answers
             ? `The VM is on: ${VM_URL}`
-            : 'The VM is on, but the OpenAgent in it does not answer. It may be starting: ask again in a minute, or start it again with `openagent vm on`.'
-  return [how, ...(size ? [`It has ${sizeWords(size)}.`] : []), ...(failed ? [`The last thing done with it failed (${failed.what}): ${failed.words}`] : [])]
+            : 'The VM is on, but its OpenAgent does not answer. It may still be starting: check again in a minute, or restart the VM with `openagent vm on`.'
+  return [how, ...(size ? [`It has ${sizeWords(size)}.`] : []), ...(failed ? [`Could not ${failed.what} the VM: ${failed.words}`] : [])]
 }

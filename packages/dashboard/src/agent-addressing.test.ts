@@ -144,14 +144,14 @@ test('a Stop leaves an agent alone that has ended, whose process is not this mac
   try {
     const ended = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { status: 'done' })
     try {
-      assert.deepEqual(await stop(ended.projectId, ended.agentId), { ok: false, error: 'It had already ended.' })
+      assert.deepEqual(await stop(ended.projectId, ended.agentId), { ok: false, error: 'The session had already ended.' })
     } finally {
       ended.restore()
       await rm(ended.dir, { recursive: true, force: true })
     }
     const elsewhere = await projectWithWorktreeAgent({ pid: process.pid, host: 'another-box' })
     try {
-      assert.deepEqual(await stop(elsewhere.projectId, elsewhere.agentId), { ok: false, error: 'This run is on another-box.' })
+      assert.deepEqual(await stop(elsewhere.projectId, elsewhere.agentId), { ok: false, error: 'This session is on another-box.' })
     } finally {
       elsewhere.restore()
       await rm(elsewhere.dir, { recursive: true, force: true })
@@ -159,7 +159,7 @@ test('a Stop leaves an agent alone that has ended, whose process is not this mac
     // A dead pid on this host: nothing to signal, and nothing thrown.
     const dead = await projectWithWorktreeAgent({ pid: 2 ** 22 - 1, host: hostname() })
     try {
-      assert.deepEqual(await stop(dead.projectId, dead.agentId), { ok: false, error: 'Its process had already ended.' })
+      assert.deepEqual(await stop(dead.projectId, dead.agentId), { ok: false, error: "The session's process had already ended." })
     } finally {
       dead.restore()
       await rm(dead.dir, { recursive: true, force: true })
@@ -226,7 +226,7 @@ test('a question takes one answer: a second, pressed at once in another tab, is 
     // The run went on and asked again: the new question is its own, and takes its answer.
     const again = { ...QUESTION, title: 'Which colour?', at: '2026-07-19T10:05:00.000Z' }
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), OPENAGENT_DIR, `${ctx.agentId}.jsonl`), [asked, { kind: 'said', text: 'Going left.' }, again].map(line => JSON.stringify(line) + '\n').join(''))
-    assert.deepEqual(await answer(ctx, asked.at, 'b'), { ok: false, error: 'that question is no longer open' })
+    assert.deepEqual(await answer(ctx, asked.at, 'b'), { ok: false, error: 'This question is no longer open.' })
     assert.deepEqual(await answer(ctx, again.at, 'b'), { ok: true })
   } finally {
     ctx.restore()
@@ -238,7 +238,7 @@ test('an answer must be to the question the run\'s diary holds open, by its own 
   const ctx = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { diary: [QUESTION, { kind: 'said', text: 'going on' }] })
   try {
     // The agent went on after the question: it is no longer open.
-    assert.deepEqual(await answer(ctx, 'question', 'a'), { ok: false, error: 'that question is no longer open' })
+    assert.deepEqual(await answer(ctx, 'question', 'a'), { ok: false, error: 'This question is no longer open.' })
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), OPENAGENT_DIR, `${ctx.agentId}.jsonl`), JSON.stringify(QUESTION) + '\n')
     assert.deepEqual(await answer(ctx, 'question', 'zzz'), { ok: false, error: 'every pick must be one of the question\'s options' })
     assert.deepEqual(await answer(ctx, 'question', ['a', 'b']), { ok: false, error: 'pick exactly one option' })
@@ -307,7 +307,7 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
 test('a run another computer started is not continued from here: a message and an answer are refused with where it runs, and nothing is resumed', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'ubuntu-s-1vcpu-2gb-fra1' }, { status: 'waiting', diary: [QUESTION, { kind: 'ended', status: 'waiting' }] })
   try {
-    const refused = { ok: false, error: 'This run is on ubuntu-s-1vcpu-2gb-fra1. Continue it there.' }
+    const refused = { ok: false, error: 'This session is on ubuntu-s-1vcpu-2gb-fra1. Continue it there.' }
     assert.deepEqual(await message(ctx.projectId, 'go on', ctx.agentId), refused)
     assert.deepEqual(await answer(ctx, 'question', 'a'), refused)
     await assert.rejects(stat(join(ctx.dir, RESUMED_FILE)), { code: 'ENOENT' })

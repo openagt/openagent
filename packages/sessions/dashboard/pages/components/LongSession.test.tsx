@@ -358,7 +358,7 @@ describe('a command of a long run', () => {
   test('a read that failed says so, and the row keeps its command', async () => {
     render(<ToolCalls steps={[held]} />, async () => Promise.reject(new Error('gone')))
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test --run' }))
-    await waitFor(() => expect(screen.getByText('Could not load what it printed.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Could not load the output.')).toBeTruthy())
     expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
   })
 

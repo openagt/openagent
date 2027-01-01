@@ -139,7 +139,7 @@ export function DiffView({ className, ...props }: DiffProps) {
 
 /** What a change with no line in it is. */
 function withoutLines({ status, repository, executable }: FileDiff): string {
-  if (repository) return 'A Git repository of its own: what is in it is not listed here.'
+  if (repository) return 'This is a separate Git repository, so its files are not listed here.'
   if (executable !== undefined) return `${executable ? 'Made executable' : 'No longer executable'}. No line changed.`
   return isNewFile(status) || status === 'deleted' ? 'Empty file.' : 'No line changed.'
 }
@@ -181,7 +181,7 @@ function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
         })}
         {more && ask && <More onClick={ask}>Show more lines</More>}
       </div>
-      {diff.truncated && <p className="px-2 py-1 text-xs italic text-muted-foreground">Cut here. The rest is in the worktree.</p>}
+      {diff.truncated && <p className="px-2 py-1 text-xs italic text-muted-foreground">The diff is too long to show in full.</p>}
     </div>
   )
 }

@@ -20,8 +20,8 @@ const CLOSES = /^- It closes the ticket "(.*)" \(tickets\/\S+\)\.$/
 /** What the list an automation printed is, by the automation: said over its entries. */
 const LISTS: Record<string, string> = {
   'plan-tickets': 'Tickets that need a plan',
-  'triage quick': 'Quick wins and settled work to queue',
-  'triage consensual': 'Consensual work to queue',
+  'triage quick': 'Tickets to queue',
+  'triage consensual': 'Tickets to queue',
 }
 
 /** The prompt of one of Tickets' automations, as cards; none for another prompt, or one that reads as none. */

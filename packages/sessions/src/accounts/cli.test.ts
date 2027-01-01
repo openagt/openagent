@@ -152,12 +152,12 @@ test('signing in to an account the list has says which one it is, and what to do
     }
     assert.equal(
       await failed('Rom', 'Dani'),
-      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. If Rom is another account, start again, open the page in a private window, and sign in to Rom there. If it is the same account, remove Rom: you need it only once.',
+      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. If Rom is another account, try again and sign in to Rom in a private window. If it is the same account, remove Rom.',
     )
     assert.match((await failed('Rom', OWN_NAME)) ?? '', /^The Claude account you signed in to \(ada@example\.com\) is already on the list, as this computer's own login, Ada\. If Rom is another account/)
     assert.equal(
       await failed('Work', 'Dani'),
-      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. To add another account, start again, open the page in a private window, and sign in to that account there.',
+      'The Claude account you signed in to (dani@example.com) is already on the list, as Dani. To add another account, try again and sign in to it in a private window.',
     )
     assert.equal(await failed('Work', 'Rom'), 'The Claude account you signed in to is already on the list, as Rom. It is signed out: sign in to Rom again instead of adding it.')
     assert.deepEqual(readAccounts(path).map(a => [a.name, a.login]), [[OWN_NAME, undefined], ['Rom', 'rom-login'], ['Dani', 'dani-login']], 'the list stays as it was')
@@ -273,10 +273,10 @@ test("logout says why not: a login from the environment is not the agent's to en
   inDir(async env => {
     const given = await run(['logout', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], logOut: () => assert.fail('no logout for a login from the environment') }))
     assert.equal(given.code, 1)
-    assert.match(given.err.join('\n'), /CLAUDE_CODE_OAUTH_TOKEN in the environment/)
+    assert.match(given.err.join('\n'), /environment variable CLAUDE_CODE_OAUTH_TOKEN/)
     const broke = await run(['logout', 'codex'], env, agents({}, { logOut: () => Promise.reject(new Error('no codex here')) }))
     assert.equal(broke.code, 1)
-    assert.match(broke.err.join('\n'), /did not go through: no codex here/)
+    assert.match(broke.err.join('\n'), /Could not sign out: no codex here/)
   }))
 
 test('with no browser here, adding says the page to open, and the code brought back on standard input goes to the agent', () =>
@@ -306,11 +306,11 @@ test('with no browser here, adding says the page to open, and the code brought b
     assert.equal((await run(['add', 'claude', 'Dani'], env, { ...claude, ...noBrowser })).code, 0)
     assert.deepEqual(Object.keys(said!).sort(), ['onCode', 'onLink', 'onRefused'], 'no browser here: a page whose code comes back, or a code to type at one')
     assert.deepEqual(during, { noBrowser: true, adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } })
-    assert.match(refusedCode!.err.join('\n'), /not the code the page shows/)
+    assert.match(refusedCode!.err.join('\n'), /not the code from the page/)
     assert.equal(goodCode!.code, 0)
     assert.deepEqual(pasted, ['the-code-here'])
     assert.deepEqual(names(await run(['list'], env), 'claude'), ['This computer', 'Dani'])
-    assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No login waits/)
+    assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No sign-in is waiting/)
     await assert.rejects(stat(`${loginWiring(fakePlugins(), env).addingPath('claude')}.code`))
   }))
 

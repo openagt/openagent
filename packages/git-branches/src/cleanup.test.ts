@@ -72,7 +72,7 @@ test('cleanup: checkouts go under the reclaim rule; uncommitted work, branches w
       removed: ['.branches/agent-done'],
       kept: [
         { path: '.branches/agent-dirty', reason: 'agent-fix-title has uncommitted work; the checkout was kept' },
-        { path: '.branches/tool-data', reason: 'not made by branches' },
+        { path: '.branches/tool-data', reason: 'not made by OpenAgent' },
       ],
     })
     assert.equal(await exists(worktreePath(repo, 'done')), false)

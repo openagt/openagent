@@ -119,7 +119,7 @@ class TooLarge extends Error {}
 export async function refusedFiles(files: unknown, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
   if (files === undefined) return undefined
   if (!Array.isArray(files) || files.length > FILES_PER_MESSAGE || !files.every(isFileName)) return 'Files are named by the names the dashboard kept them under.'
-  if (!(await Promise.all(files.map(name => hasFile(name, env)))).every(Boolean)) return 'A file is no longer on this computer. Take it out and add it again.'
+  if (!(await Promise.all(files.map(name => hasFile(name, env)))).every(Boolean)) return 'A file is no longer on this computer. Remove it and add it again.'
   return undefined
 }
 

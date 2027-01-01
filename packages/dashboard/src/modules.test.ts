@@ -50,7 +50,7 @@ test("a package's own command and its server's functions answer, this computer's
     const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
     assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
     // A change of them answers: here a sign-in's code, with no sign-in waiting for one.
-    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
+    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No sign-in is waiting for a code. Start again.' })
 
     // The Files pane reads the project's own files: none that git sees, in a folder that is no repository.
     await writeFile(join(shop, 'hello.txt'), 'hi')

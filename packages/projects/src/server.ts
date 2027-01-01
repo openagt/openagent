@@ -97,7 +97,7 @@ const PROJECT_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/
  */
 export const newProject = act(async (host: RpcComputerHost, { name }: { name: string }): Promise<AddResult> => {
   const trimmed = typeof name === 'string' ? name.trim() : ''
-  if (!PROJECT_NAME.test(trimmed)) return { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' }
+  if (!PROJECT_NAME.test(trimmed)) return { ok: false, error: 'Use only letters, digits, dots, dashes and underscores, at most 100, and no dot at the start.' }
   const path = join(homedir(), 'projects', trimmed)
   if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` }
   await mkdir(path, { recursive: true })

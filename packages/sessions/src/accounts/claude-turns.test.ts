@@ -144,7 +144,7 @@ test('an account Claude Code refuses (its plan, its payment) is passed over as a
   assert.equal(turn.text, 'answered')
   assert.deepEqual(seen.map(on), [DANI, ROM])
   assert.match(seen[1]!.stdin, /Claude refused the account you ran on\. The work goes on now on another Claude account/)
-  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Claude refused Dani_4's, tried again in 5 h." }])
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Claude refused Dani_4's, next try in 5 h." }])
   const dani4 = readAccounts(path).find(a => a.name === 'Dani_4')!
   assert.deepEqual([dani4.limitedUntil, dani4.refused], [NOW + 5 * HOUR, REFUSED])
   // A new session prefers Dani_4 still: its windows have room, yet it is not asked of them, and Dani takes the turn.
@@ -262,8 +262,8 @@ test('a message picks the account the session goes on on, the same conversation 
   await session.prompt('elsewhere', { account: 'Ada', resume: true })
   assert.equal(on(seen[5]!), 'own')
   assert.deepEqual(events.filter(e => e.type === 'notice'), [
-    { type: 'notice', message: "Rom's Claude is still at its limit: the session goes on on Dani's." },
-    { type: 'notice', message: "Ada is not one of the Claude accounts this session can use: the session goes on on Rom's." },
+    { type: 'notice', message: "Rom's Claude account is still at its limit: the session continues on Dani's." },
+    { type: 'notice', message: "Ada is not one of the Claude accounts this session can use: the session continues on Rom's." },
   ])
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani', 'Dani', 'Rom', 'Rom'])
 }))
@@ -277,7 +277,7 @@ test('an account its agent refused, picked, is passed over with its reason (#301
   const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   await session.prompt('go', { account: 'Dani' })
   assert.deepEqual(seen.map(on), ['own'])
-  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's: the session goes on on Rom's." }])
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's account: the session continues on Rom's." }])
 }))
 
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
@@ -301,9 +301,9 @@ test('with an account its agent refused among those that are out, the turn does 
   }
   markLimited(OWN_NAME, NOW + 3 * HOUR, NOW, path)
   markLimited('Dani', undefined, NOW, path, REFUSED)
-  await says(`No Claude account can go on: Claude refused Dani's, and ${OWN_NAME}'s is at its limit, free again in 3 h. Settings › Accounts says why.`)
+  await says(`No Claude account can be used now: Claude refused Dani's, and ${OWN_NAME}'s is at its limit, free again in 3 h. Settings › Accounts says why.`)
   markLimited(OWN_NAME, undefined, NOW, path, REFUSED)
-  await says(`No Claude account can go on: Claude refused ${OWN_NAME}'s and Dani's. Settings › Accounts says why.`)
+  await says(`No Claude account can be used now: Claude refused ${OWN_NAME}'s and Dani's. Settings › Accounts says why.`)
 }))
 
 test('a limit line on a turn that went through, a turn that failed on something else, and a stopped turn are no limit to switch over', withFile(async (path, home) => {

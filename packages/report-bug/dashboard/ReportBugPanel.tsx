@@ -12,7 +12,7 @@ import type { Ended } from './submit.js'
 
 // The report as it is written (#2768, the mock's boards 1 and 4): a panel beside the rail's press,
 // with a title, the text, what was captured under it, and Capture, whose menu offers each way of
-// taking a picture, and a video. Its foot says which account it goes out as and that the repository is public,
+// taking a picture, and a video. Its foot says which account it goes out as and that it is public,
 // beside Post; once posted, it says as which issue, with its link. It is no popover: it stays open
 // while the person looks at the page they write about, until its X, Esc, or the press again.
 
@@ -22,7 +22,7 @@ export type CaptureKind = 'page' | 'area' | 'screen' | 'record'
 /** The menu's choices; `shared` ones go through the browser's share prompt, which a plain http address has none of. */
 const CAPTURES: { kind: CaptureKind; label: string; about: string; icon: LucideIcon; shared?: true }[] = [
   { kind: 'page', label: 'Page', about: 'This page as you see it', icon: AppWindow },
-  { kind: 'area', label: 'Area', about: 'Drag out a part of the page', icon: SquareDashed },
+  { kind: 'area', label: 'Area', about: 'The part of the page you select', icon: SquareDashed },
   { kind: 'screen', label: 'Screen', about: 'A window or your whole screen', icon: Monitor, shared: true },
   { kind: 'record', label: 'Record', about: 'A video, up to 2 minutes', icon: CircleDot, shared: true },
 ]
@@ -203,10 +203,10 @@ export function ReportBugPanel({
                 </span>
               ) : cannot === 'no-write-access' ? (
                 <span className="text-xs text-muted-foreground">
-                  @{account?.login} cannot write to {REPOSITORY}, and GitHub takes a picture or a video only from an account that can.
+                  @{account?.login} cannot attach pictures or videos: GitHub requires write access to {REPOSITORY}.
                 </span>
               ) : (
-                draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture or a video goes with the report</span>
+                draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">Optional: attach a picture or a video</span>
               )}
             </div>
             {problem !== undefined && (
@@ -216,7 +216,8 @@ export function ReportBugPanel({
             )}
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
-                It was not posted. <Linked text={failure.error} />
+                {!failure.unsure && 'Posting failed. '}
+                <Linked text={failure.error} />
                 {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}
@@ -239,9 +240,9 @@ export function ReportBugPanel({
                 </>
               ) : (
                 <>
-                  Posts as <b className="font-medium text-foreground">@{account.login}</b>
+                  Posts publicly as <b className="font-medium text-foreground">@{account.login}</b>
                   {/* An agent's account: the text says who reported it, and the person sees that it will. */}
-                  {account.reporter && reporterLine(account.reporter) !== undefined && ', naming you'} · the repository is public
+                  {account.reporter && reporterLine(account.reporter) !== undefined && ', naming you as the reporter'}
                 </>
               )}
             </p>

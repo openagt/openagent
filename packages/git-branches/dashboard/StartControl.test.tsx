@@ -56,7 +56,7 @@ const trigger = () => screen.getByRole('combobox', { name: 'The agent starts fro
 const items = () => screen.getAllByRole('option')
 const names = () => items().map(item => (item.querySelector('span > span') ?? item.querySelector('span'))!.textContent)
 const search = () => screen.getByRole('combobox', { name: 'Search branches' })
-const LOCAL_DESCRIPTION = 'Your branch as committed on this computer; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.'
+const LOCAL_DESCRIPTION = "The branch checked out in the project's folder, without your uncommitted changes. If the agent publishes its branch, your unpushed commits are published too."
 
 describe("the launcher's start", () => {
   test('the chip reads the branch the agent starts from: the main branch by its name, the local one marked as local, a published one by its name alone', async () => {
@@ -99,7 +99,7 @@ describe("the launcher's start", () => {
     onStartBranches.mockReturnValue(new Promise(resolve => (answer = resolve)))
     await renderMenu()
     await openMenu(trigger())
-    expect(items().map(item => item.textContent)).toEqual(["mainThe project's main branch, fetched fresh.", `My local branch my/work${LOCAL_DESCRIPTION}`])
+    expect(items().map(item => item.textContent)).toEqual(["mainThe project's main branch, updated from origin first.", `My local branch my/work${LOCAL_DESCRIPTION}`])
     expect(screen.getByText('Reading the branches on origin…')).toBeTruthy()
     answer({ branches: ['agent-fix-it', 'feature/x', 'local'] })
     await screen.findByRole('option', { name: 'feature/x' })
@@ -207,7 +207,7 @@ describe("the launcher's start", () => {
     onStartBranches.mockResolvedValue({})
     await renderMenu()
     await openMenu(trigger())
-    expect(await screen.findByText('The other branches could not be read from origin.')).toBeTruthy()
+    expect(await screen.findByText('Could not read the other branches from origin.')).toBeTruthy()
     expect(names()).toEqual(['main', 'My local branch my/work'])
     cleanup()
     forgetRemembered()
@@ -215,7 +215,7 @@ describe("the launcher's start", () => {
     onStartBranches.mockRejectedValue(new Error('an older computer'))
     await renderMenu()
     await openMenu(trigger())
-    expect(await screen.findByText('The other branches could not be read from origin.')).toBeTruthy()
+    expect(await screen.findByText('Could not read the other branches from origin.')).toBeTruthy()
   })
 
   test('a saved pick origin no longer lists stays on the chip: the Start says what happened to it', async () => {
@@ -260,6 +260,11 @@ describe("a session's start", () => {
 })
 
 describe('Branches, with repos copied into the session', () => {
+  test("in the project's own folder, one copied repo is one repo", async () => {
+    renderWithHost(<StartControl in="launcher" projectId="p1" options={{ 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }} onChange={() => {}} busy={false} say={() => {}} worksIn="folder" />, host)
+    expect((await screen.findByRole('button', { name: 'Branches each repo starts from' })).textContent).toBe('1 repo')
+  })
+
   test("a row per repo, the project's first, each with the branch it starts from; a copy's pick goes with the Start, and its main branch picked again drops it", async () => {
     const onChange = vi.fn()
     const options: RunOptions = { publish: 'commit', 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }

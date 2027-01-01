@@ -59,7 +59,7 @@ test("discarding a run's changes and removing its checkout leave the project's f
     assert.deepEqual(await stateOf(p.dir), before)
     // A record that does not say where the run worked: git in its own folder would act on the project's.
     const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [runSummary()] }) })
-    assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session has no checkout left to discard changes in.' })
+    assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' })
     assert.deepEqual(await stateOf(p.dir), before)
   } finally {
     await rm(p.dir, { recursive: true, force: true })

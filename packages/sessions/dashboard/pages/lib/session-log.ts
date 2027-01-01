@@ -369,8 +369,8 @@ export function shownAsRow(e: RunEvent): boolean {
 
 /**
  * The quota readings worth a row: the ones that say a change, a window running low or used up where the reading before
- * said otherwise. The agent reports one after almost every step, and said as a row each time, "The seven-day quota is
- * running low" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
+ * said otherwise. The agent reports one after almost every step, and said as a row each time, "The weekly usage limit is
+ * almost reached" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
  * panel's ({@link quotaNow}).
  */
 export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {

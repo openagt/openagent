@@ -134,7 +134,7 @@ async function fetchBranch(checkout: string, branch: string): Promise<void> {
 /** `checkout` follows `branch` of origin from its next look on, main by no file. Rejects, saying why, for a name that is no branch's, or one origin lacks. */
 export async function follow(checkout: string, branch: string): Promise<void> {
   if (branch === MAIN) return rm(await ownGitFile(checkout, FOLLOWED), { force: true })
-  if (!BRANCH.test(branch) || (await git(checkout, ['check-ref-format', `refs/heads/${branch}`]).then(() => false, () => true))) throw new Error(`“${branch}” is not a branch’s name.`)
+  if (!BRANCH.test(branch) || (await git(checkout, ['check-ref-format', `refs/heads/${branch}`]).then(() => false, () => true))) throw new Error(`“${branch}” is not a valid branch name.`)
   await fetchBranch(checkout, branch)
   await writeWhole(checkout, FOLLOWED, `${branch}\n`)
 }

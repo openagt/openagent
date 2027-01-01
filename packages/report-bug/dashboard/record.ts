@@ -76,7 +76,7 @@ export function record(stream: MediaStream, onSecond: (seconds: number) => void,
     }
     recorder.onerror = () => {
       ended()
-      reject(new Error('The browser could not record it.'))
+      reject(new Error('the browser’s recorder failed'))
     }
   })
   // The browser's own "Stop sharing" ends the track: the recording ends with it.

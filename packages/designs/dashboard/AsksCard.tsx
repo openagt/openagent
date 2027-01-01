@@ -69,15 +69,15 @@ export function AsksCard({
   presses: (id: string) => AnswerPresses
 }) {
   return (
-    <section data-canvas-tools aria-label="The agent's answers" className="absolute top-2 right-2 z-20 flex max-h-[calc(100%-6rem)] w-80 max-w-[calc(100%-1rem)] cursor-default flex-col rounded-lg bg-card shadow-md ring-1 ring-hairline">
+    <section data-canvas-tools aria-label="Earlier requests" className="absolute top-2 right-2 z-20 flex max-h-[calc(100%-6rem)] w-80 max-w-[calc(100%-1rem)] cursor-default flex-col rounded-lg bg-card shadow-md ring-1 ring-hairline">
       <div className="flex shrink-0 items-center gap-1 border-b border-border py-1 pr-1 pl-3">
-        <h2 className="flex-1 text-xs font-semibold">{asks.length === 0 ? 'Asked of the agent' : `Asked of the agent · ${asks.length}`}</h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close the agent's answers" onClick={onClose} className="size-6">
+        <h2 className="flex-1 text-xs font-semibold">{asks.length === 0 ? 'Earlier requests' : `Earlier requests · ${asks.length}`}</h2>
+        <Button variant="ghost" size="icon-sm" aria-label="Close the earlier requests" onClick={onClose} className="size-6">
           <X aria-hidden className="size-3.5" />
         </Button>
       </div>
       {asks.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-muted-foreground">Nothing asked yet. Comment on a board with "Ask the agent" ticked: its answer shows here, with an Undo.</p>
+        <p className="px-3 py-3 text-xs text-muted-foreground">No requests yet.</p>
       ) : (
         <ul className="min-h-0 divide-y divide-border overflow-y-auto">
           {asks.map(ask => (

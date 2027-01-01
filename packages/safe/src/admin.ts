@@ -8,7 +8,7 @@ import { succeeds } from '@openagt/install'
 /** The password was not taken: the person types it again. */
 export class WrongPassword extends Error {
   constructor() {
-    super('That password was not taken. It is the one you log in to this computer with.')
+    super('The password was not accepted. Use the one you log in to this computer with.')
   }
 }
 
@@ -40,8 +40,8 @@ export function withPassword(script: string, password: string | undefined, sudo:
     child.on('error', reject)
     child.on('close', code => {
       if (code === 0) return resolve()
-      if (!out.includes(STARTED)) return reject(/not (?:in the sudoers|allowed)|may not run/i.test(said) ? new Error('Your user may not act as the administrator of this computer (`sudo`): ask whoever may to run `openagent vm on`.') : new WrongPassword())
-      reject(new Error(said.trim().split('\n').at(-1) || 'A step as the administrator failed.'))
+      if (!out.includes(STARTED)) return reject(/not (?:in the sudoers|allowed)|may not run/i.test(said) ? new Error("Setting up the VM needs `sudo`, which your user may not use. Ask this computer's administrator to allow it.") : new WrongPassword())
+      reject(new Error(said.trim().split('\n').at(-1) || 'A command run with `sudo` failed.'))
     })
   })
 }

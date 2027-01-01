@@ -48,8 +48,8 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
   process.env.HOME = home
   const host = computerRpcHost()
   try {
-    assert.deepEqual(await newProject(host, { name: '../up' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
-    assert.deepEqual(await newProject(host, { name: '.hidden' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
+    assert.deepEqual(await newProject(host, { name: '../up' }), { ok: false, error: 'Use only letters, digits, dots, dashes and underscores, at most 100, and no dot at the start.' })
+    assert.deepEqual(await newProject(host, { name: '.hidden' }), { ok: false, error: 'Use only letters, digits, dots, dashes and underscores, at most 100, and no dot at the start.' })
     const path = join(home, 'projects', 'my-app')
     assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, path })
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
@@ -166,7 +166,7 @@ test("Settings › Project changes a project's name, description, colour, pictur
     [{ projectId: 'shop-1', color: '#123456' as (typeof PROJECT_COLORS)[number] }, /not one of the colours/],
     [{ projectId: 'shop-1', logo: 'data:image/svg+xml;base64,PHN2Zz4=' }, /PNG or WebP of at most 64 KB/],
     [{ projectId: 'shop-1', repos: ['/work/blog'] }, /is not a repository's address/],
-    [{ projectId: 'shop-1', repos: Array.from({ length: 21 }, (_, i) => `github.com/me/repo-${i}`) }, /at most 20 repos/],
+    [{ projectId: 'shop-1', repos: Array.from({ length: 21 }, (_, i) => `github.com/me/repo-${i}`) }, /at most 20 added repos/],
   ]
   for (const [change, words] of refusals) {
     const answer = await changeIdentity(owner, change)

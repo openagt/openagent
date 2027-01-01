@@ -22,7 +22,7 @@ const MAX_ANSWER = 64 * 1024 * 1024
 /** What a call of `gh` that failed is told as: gh's own words, or that GitHub did not answer in time, never the command with all it was given. A login GitHub no longer takes is one of OpenAgent's accounts', which `gh auth login` in a terminal does not add. */
 export function ghFailure(err: ExecFileException, stderr: string): string {
   // Node stops one that says too much as well, and names that by a code.
-  return stderr.trim().replace(/Try authenticating with:\s+gh auth login/, "GitHub no longer takes this account's login: add it again in OpenAgent's Settings › Accounts") || (err.killed && err.code == null ? 'GitHub did not answer within a minute' : err.message)
+  return stderr.trim().replace(/Try authenticating with:\s+gh auth login/, "GitHub no longer accepts this account's login: add it again in OpenAgent's Settings › Accounts") || (err.killed && err.code == null ? 'GitHub did not answer within a minute' : err.message)
 }
 
 function ghOnPath(): GhRunner {

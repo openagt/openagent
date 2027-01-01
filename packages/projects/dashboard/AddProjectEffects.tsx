@@ -4,24 +4,18 @@ export function AddProjectEffects() {
   const code = 'rounded-sm bg-muted px-1 font-mono'
   return (
     <div className="space-y-1 text-xs text-muted-foreground">
-      <p>Adding a project lets agents work in its folder. Adding it:</p>
+      <p>Adding a project leaves your files and your branch as they are, and pushes nothing.</p>
       <ul className="list-disc space-y-0.5 pl-4">
-        <li>makes no commit on your branch and pushes nothing</li>
+        <li>Each session works in its own copy of the repo, on its own branch, unless you choose otherwise.</li>
         <li>
-          lets OpenAgent keep its own files there, in hidden folders (<code className={code}>.openagent</code>,{' '}
-          <code className={code}>.branches</code>, <code className={code}>.agent-runner</code>)
+          OpenAgent keeps its files in hidden folders that git ignores, such as <code className={code}>.openagent</code> and{' '}
+          <code className={code}>.branches</code>.
         </li>
         <li>
-          keeps the agents&rsquo; records in your own folder <code className={code}>~/.openagent</code>, outside the project
+          Session logs are kept outside the project, in <code className={code}>~/.openagent</code>.
         </li>
-        <li>
-          gives each agent its skills in its own copy, hidden from git: <code className={code}>branches</code>,{' '}
-          <code className={code}>github</code> when the project is on GitHub, and those of the plugins on in it,{' '}
-          <code className={code}>ask</code> to start with
-        </li>
+        <li>A folder without git becomes a repo, and a repo without commits gets an empty first commit.</li>
       </ul>
-      <p>Agents work in their own copies, on their own branches. Your files and your branch stay as they are.</p>
-      <p className="italic">A folder with no git, or a repository with no commit yet, gets one empty first commit.</p>
     </div>
   )
 }

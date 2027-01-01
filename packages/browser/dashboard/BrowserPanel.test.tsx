@@ -83,32 +83,32 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('with no browser yet, the pane shows a globe, "No browser yet" and its sentence in grey under it; the address box hints "Search or enter URL"', async () => {
+test('with no browser yet, the pane shows a globe, "No browser yet" and its sentence in grey under it; the address box hints "Enter a URL"', async () => {
   const world = dashboard()
   render(show())
   await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   const title = screen.getByText('No browser yet')
-  const sentence = screen.getByText('No browser is open in this session. When the agent opens one, it shows here, live.')
+  const sentence = screen.getByText('When the agent opens one, you can watch and use it here.')
   expect(title.previousElementSibling!.tagName.toLowerCase()).toBe('svg')
   expect(title.previousElementSibling!.getAttribute('class')).toContain('lucide-globe')
   expect(title.nextElementSibling).toBe(sentence)
   expect(sentence.className).toContain('text-muted-foreground')
   expect(title.className).not.toContain('text-muted-foreground')
-  expect(screen.getByLabelText('Address').getAttribute('placeholder')).toBe('Search or enter URL')
+  expect(screen.getByLabelText('Address').getAttribute('placeholder')).toBe('Enter a URL')
 })
 
 test('the pane shows the browser live: the address, the picture, and the mouse goes to the page where it was moved', async () => {
   const world = dashboard()
   render(show())
   await waitFor(() => expect(live.watchScreen).toHaveBeenCalledWith('p', 'run-1', expect.any(AbortSignal)))
-  expect(screen.getByText(/No browser is open/)).toBeTruthy()
+  expect(screen.getByText('No browser yet')).toBeTruthy()
 
   await world.says(STATE, state('http://localhost:3000/'))
   await world.says(PULSE, new Uint8Array(0))
   await world.says(FRAME, jpeg())
   const view = await screen.findByRole('img', { name: "The agent's browser" })
   expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('http://localhost:3000/')
-  expect(screen.queryByText(/No browser is open/)).toBeNull()
+  expect(screen.queryByText('No browser yet')).toBeNull()
 
   // The mouse is passed on as a mouse: a press and a release in one place are the page's click.
   fireEvent.pointerDown(view, { pointerId: 1, pointerType: 'mouse', clientX: 40 + 100, clientY: 100 + 50, detail: 1 })
@@ -290,7 +290,7 @@ test('a picture too large to be a browser\'s is not drawn, and bytes that are no
   await world.says(FRAME, jpeg(50_000, 800))
   await world.says(FRAME, new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
   expect(createImageBitmap).not.toHaveBeenCalled()
-  expect(screen.getByText(/No browser is open/)).toBeTruthy()
+  expect(screen.getByText('No browser yet')).toBeTruthy()
 
   // A message that says it is four gigabytes long: the stream is let go, never kept.
   const huge = new Uint8Array(5)
@@ -308,7 +308,7 @@ test('with no browser open the pane says so and asks again; a closed pane stops 
   const { unmount, rerender } = render(show())
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
   expect(live.watchScreen).toHaveBeenCalledTimes(1)
-  expect(screen.getByText(/No browser is open/)).toBeTruthy()
+  expect(screen.getByText('No browser yet')).toBeTruthy()
   expect((screen.getByLabelText('Address') as HTMLInputElement).disabled).toBe(true)
 
   await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)))
@@ -337,7 +337,7 @@ test('a browser that closes leaves the pane saying so; a page with no session ha
   await screen.findByRole('img', { name: "The agent's browser" })
   world.browser(false)
   await world.ends()
-  expect(screen.getByText(/No browser is open/)).toBeTruthy()
+  expect(screen.getByText('No browser yet')).toBeTruthy()
 
   rerender(show({}))
   expect(screen.getByText('Open a session to see its browser.')).toBeTruthy()
@@ -428,7 +428,7 @@ test('the console is under the picture, behind a bar that is closed at first and
   const second = render(show())
   await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await again.says(FRAME, jpeg())
-  expect(await screen.findByText('The page has said nothing.')).toBeTruthy()
+  expect(await screen.findByText('Nothing logged yet.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Console' }))
   second.unmount()
   const third = dashboard()

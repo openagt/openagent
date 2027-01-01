@@ -55,7 +55,7 @@ describe('Settings › Plugins', () => {
     onProjectPlugins.mockResolvedValueOnce([inProject('ask', true), inProject('tickets', true)]).mockResolvedValue([inProject('ask', true), inProject('tickets', false, true)])
     sendSwitchPlugin.mockResolvedValue({ ok: true })
     render(<ProjectPluginsSettings projectId="p1" name="alpha" />)
-    expect(await screen.findByRole('region', { name: 'What is on in alpha' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Plugins in alpha' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull()
     fireEvent.click(screen.getByRole('switch', { name: 'Tickets' }))
     await waitFor(() => expect(sendSwitchPlugin).toHaveBeenCalledWith('tickets', false, 'p1'))
@@ -107,7 +107,7 @@ describe('Settings › Plugins', () => {
   test("a project of another computer's is switched there; a distribution with no plugin says so", async () => {
     onProjectPlugins.mockResolvedValue(null)
     render(<ProjectPluginsSettings projectId="p1" name="alpha" />)
-    expect(await screen.findByText(/plugins are switched on the computer the project is on/)).toBeTruthy()
+    expect(await screen.findByText(/This project is not on this computer/)).toBeTruthy()
     cleanup()
     onPlugins.mockResolvedValue({ projects: [], computer: [] })
     render(<PluginsSettings projects={PROJECTS} onProject={onProject} />)

@@ -51,13 +51,13 @@ export const saveProfile = act(async (host: RpcComputerHost, change: ProfileChan
     const saved = await host.settings.get(PROFILES)
     const all = profilesIn(saved)
     const was = change.id === undefined ? undefined : all.find(profile => profile.id === change.id)
-    if (change.id !== undefined && !was) return { ok: false, error: 'That agent profile is gone: make it again.' }
+    if (change.id !== undefined && !was) return { ok: false, error: 'That agent profile was removed. Create it again.' }
     const asked = change.name ?? was?.name
-    if (!isProfileName(asked)) return { ok: false, error: 'An agent profile needs a name of a few words: letters and digits, at most 40 characters.' }
+    if (!isProfileName(asked)) return { ok: false, error: 'A name needs at least one letter (a-z) or digit, and at most 40 characters.' }
     const name = asked.trim()
     const id = was?.id ?? profileIdOf(name)
     const taken = was ? undefined : all.find(profile => profile.id === id)
-    if (taken) return { ok: false, error: `There is an agent profile ${taken.name} already: pick another name.` }
+    if (taken) return { ok: false, error: `There is already an agent profile named ${taken.name}. Pick another name.` }
     if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.' }
     const options = change.options === undefined && was ? was.options : optionsOf(change.options)
     await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options }])

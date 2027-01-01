@@ -579,7 +579,7 @@ test("add saves a person's own automation as a command skill of the project, whi
     const silent = await run(repo, 'add', 'x', '--prompt', '  ', '--every', '1d')
     assert.deepEqual([silent.code, silent.out, silent.err], [1, { ok: false, reason: 'no-prompt' }, 'the prompt is empty'])
     const never = await run(repo, 'add', 'x', '--prompt', 'p')
-    assert.deepEqual([never.code, never.out, never.err], [1, { ok: false, reason: 'bad-schedule', detail: 'neither every nor when says when' }, 'it cannot run as written: neither every nor when says when'])
+    assert.deepEqual([never.code, never.out, never.err], [1, { ok: false, reason: 'bad-schedule', detail: 'it needs every or when, or both' }, 'it cannot run as written: it needs every or when, or both'])
     const promptless = await run(repo, 'add', 'x', '--every', '1d')
     assert.equal(promptless.code, 2)
     assert.match(promptless.err, /^add needs --prompt, what the agent is told/)
@@ -617,8 +617,8 @@ test("an automation kept on this machine that is not listed is refused in its ow
     await writeSkill(repo, 'tidy', 'schedule:\n  every: 1h\n')
     const refused = await run(repo, 'switch', 'tidy', 'on')
     assert.equal(refused.code, 1)
-    assert.deepEqual(refused.out, { ok: false, reason: 'unlisted-automation', automation: 'tidy', detail: 'a skill of the project has this name too, so neither is listed: rename or remove .scheduler/automations/tidy.md, then switch on what you want' })
-    assert.equal(refused.err, 'the automation tidy, kept on this machine, is not listed: a skill of the project has this name too, so neither is listed: rename or remove .scheduler/automations/tidy.md, then switch on what you want')
+    assert.deepEqual(refused.out, { ok: false, reason: 'unlisted-automation', automation: 'tidy', detail: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/tidy.md, then switch on what you want' })
+    assert.equal(refused.err, 'the automation tidy, kept on this computer, is not listed: a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/tidy.md, then switch on what you want')
     assert.equal((await run(repo, 'tick')).code, 0)
     const cleared = await readState(repo, settings)
     assert.deepEqual([cleared.switches, cleared.publishes, cleared.agents], [undefined, undefined, undefined], 'what the automation was given is taken back')
@@ -676,7 +676,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
     const unsaid = await run(repo, 'edit', 'tidy')
     assert.deepEqual([unsaid.code, unsaid.out], [2, undefined], 'nothing to change: a command line that cannot be read')
     const never = await run(repo, 'edit', 'tidy', '--when=')
-    assert.deepEqual([never.code, never.err], [1, 'it cannot run as written: neither every nor when says when'])
+    assert.deepEqual([never.code, never.err], [1, 'it cannot run as written: it needs every or when, or both'])
     const silent = await run(repo, 'edit', 'tidy', '--prompt', ' ')
     assert.deepEqual([silent.code, silent.err], [1, 'the prompt is empty'])
 
@@ -702,7 +702,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
     const triage = await readFile(join(repo, '.claude', 'skills', 'triage', 'SKILL.md'), 'utf8')
     for (const args of [['show', 'triage'], ['edit', 'triage', '--prompt', 'Mine now.'], ['remove', 'triage']]) {
       const refused = await run(repo, ...args)
-      assert.deepEqual([refused.code, refused.out, refused.err], [1, { ok: false, reason: 'not-an-automation', detail: '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or remove its files yourself' }, '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or remove its files yourself'], args.join(' '))
+      assert.deepEqual([refused.code, refused.out, refused.err], [1, { ok: false, reason: 'not-an-automation', detail: '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself' }, '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself'], args.join(' '))
     }
     assert.equal(await readFile(join(repo, '.claude', 'skills', 'triage', 'SKILL.md'), 'utf8'), triage)
     assert.deepEqual([(await run(repo, 'remove', 'never-saved')).err, (await run(repo, 'show')).code, (await run(repo, 'remove')).code], ['the schedule lists nothing named never-saved', 2, 2])

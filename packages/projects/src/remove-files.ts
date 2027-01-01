@@ -41,7 +41,7 @@ export async function removeProjectFiles(root: string, modules: CleanupReport, o
     report.kept.push({ path: await dataDir(await dataScopeAt(root, git)), reason: `another project on the list uses it: ${opts.recordsUsedBy}` })
   } else {
     const records = await removeData(await dataScopeAt(root, git))
-    if (!records.ok) report.failed.push(`the agents' records: ${records.error}`)
+    if (!records.ok) report.failed.push(`the project's data: ${records.error}`)
     else if (records.removed) report.removed.push(records.removed)
   }
 

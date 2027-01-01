@@ -19,11 +19,11 @@ test("a session works in the project's folder until \"When it finishes\" is at C
 
 test('a session takes a branch of its own, and is told why, when it starts from a branch picked or leaves out some of the project’s skills', async () => {
   const settings = memorySettings()
-  const started = 'Starting from a branch you picked takes a branch of its own.'
+  const started = '“Project’s folder” isn’t available because you picked a branch.'
   assert.deepEqual(await worksInOf({ 'git-branches': { base: 'develop' } }, 'folder', { settings }), { place: 'branch', why: started })
   assert.deepEqual(await worksInOf({ 'git-branches': { branch: 'agent-cart' } }, 'folder', { settings }), { place: 'branch', why: started })
 
-  const why = 'Leaving out some of the project’s skills takes a branch of its own.'
+  const why = '“Project’s folder” isn’t available because some of the project’s skills are left out.'
   assert.deepEqual(await worksInOf({ skills: { project: ['deploy'] } }, undefined, { settings }), { place: 'branch', why })
   await settings.set(PROFILES, [{ id: 'small', name: 'Small', options: { skills: { project: ['deploy'] } } }])
   assert.deepEqual(await worksInOf({ profiles: { profile: 'small' } }, undefined, { settings }), { place: 'branch', why })

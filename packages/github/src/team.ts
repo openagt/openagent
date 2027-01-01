@@ -38,7 +38,7 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
   const usable = loginsFor(caller, logins, path)
   if (wanted !== undefined) {
     const found = usable.find(login => sameLogin(login, wanted))
-    if (found === undefined) throw new Error(`@${wanted} is not your GitHub account here, and nobody shared it with the team.`)
+    if (found === undefined) throw new Error(`@${wanted} is not your GitHub account on this computer, and nobody shared it with the team.`)
     return found
   }
   return usable[0]
@@ -116,7 +116,7 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
 /** `login` shared with the team, or not: only its owner does it. */
 export function shareAs(caller: TeamCaller, login: string, on: boolean, path: string = picksPath()): void {
   const team = readTeamPicks(path)
-  if (!ownsIt(caller, owned(team, login))) throw new Error(`@${login} is someone else’s: only they share it.`)
+  if (!ownsIt(caller, owned(team, login))) throw new Error(`@${login} is someone else’s: only they can share it.`)
   changeTeamPicks(now => ({ ...now, teamOwners: caller.owners, shared: on ? [...now.shared.filter(one => one !== login), login] : now.shared.filter(one => one !== login) }), path)
   ownAlone(login, path)
 }

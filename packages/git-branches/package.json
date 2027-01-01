@@ -1,6 +1,6 @@
 {
   "name": "@openagt/git-branches",
-  "description": "A coding agent's git work: one checkout and branch per session under .branches/, with copies of the other repos it is given, reclaimed once its work is safe; and what the OpenAgent dashboard shows and does of it: the session's branch and copies above the message box, with Commit, Publish branch and Merge, the repos and the branch a session starts from, and what is left on this computer, uncommitted or never pushed.",
+  "description": "Gives each OpenAgent session its own git branch and folder, and lets you commit, publish and merge its work.",
   "license": "MIT",
   "repository": {
     "type": "git",

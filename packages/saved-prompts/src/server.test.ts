@@ -63,7 +63,7 @@ test("a deleted prompt is no longer offered, and only the one named goes; one al
 test('what cannot be saved is said, and nothing is saved: no name, no text, too long, no room, no project, whose it is unsaid (#2394)', async () => {
   const { in: at } = hosts()
   await assert.rejects(save(at(SHOP), { label: '  ', text: 'x', whose: 'person' }), /Name the prompt to save it/)
-  await assert.rejects(save(at(SHOP), { label: 'x', text: '\n', whose: 'person' }), /Write the prompt it loads into the box/)
+  await assert.rejects(save(at(SHOP), { label: 'x', text: '\n', whose: 'person' }), /Write the prompt to save/)
   await assert.rejects(save(at(SHOP), { label: 'x'.repeat(LIMITS.label + 1), text: 'x', whose: 'person' }), /at most 80 characters/)
   await assert.rejects(save(at(SHOP), { label: 'x', text: 'x'.repeat(LIMITS.text + 1), whose: 'person' }), /at most 20000 characters/)
   await assert.rejects(save(at(undefined), { label: 'x', text: 'y', whose: 'project' }), /A session with no project has no project's prompts/)

@@ -14,7 +14,7 @@ export function canShare(): boolean {
 }
 
 /** Why sharing is off here, said on the choices that need it. */
-export const NEEDS_SECURE = 'Needs https or localhost'
+export const NEEDS_SECURE = 'Needs https or localhost, and a desktop browser'
 
 /** The browser's picker: this tab among its tabs, a window, or the whole screen; no sound. */
 export const share: Share = () =>

@@ -43,6 +43,6 @@ export async function sendStartedAgain(ctx: DashboardContext, folder: string | n
  */
 export async function sendOpenInApp(ctx: DashboardContext, projectId: string, target: OpenTarget): Promise<OpenResult> {
   const folder = await resolveProjectPath(projectId)
-  if (!folder) return { ok: false, error: 'this project has no local path on this server' }
+  if (!folder) return { ok: false, error: 'This project has no folder on this computer.' }
   return openFolder(folder, target, ctx.preferences)
 }

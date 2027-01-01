@@ -34,7 +34,7 @@ const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
 const teammate: TeamState = { on: true, name: 'box', owners: [owner], person: { login: 'rom', name: 'Rom', id: 2 } }
 const available = { step: 'available', to: NEXT, behind: 3, at: '2026-12-04T09:00:00Z' } as const
-const onlyDan = 'Only @dan updates OpenAgent on this computer.'
+const onlyDan = 'Only @dan can update OpenAgent on this computer.'
 
 // Not updating automatically, and nothing listed, unless a test says otherwise; the look as the page
 // opens answers with what the read says.
@@ -93,7 +93,7 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(screen.getByText('Updates from')).toBeTruthy()
   expect(screen.getByText('GitHub main')).toBeTruthy()
-  expect(screen.getByText('A git checkout on this computer')).toBeTruthy()
+  expect(screen.getByText('OpenAgent runs from a git checkout on this computer')).toBeTruthy()
   expect(screen.queryByText('Running')).toBeNull()
   const calls = update.checkOpenAgentUpdate.mock.calls.length
   fireEvent.click(within(status).getByRole('button', { name: 'Check again' }))
@@ -188,8 +188,8 @@ test('an install from npm: the card says to update to the release out, the versi
   await line(status, 'Currently using 0.69.6 (released 1d ago, 1 version behind)')
   for (const name of ['0.69.7', '0.69.6']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe(releases)
   expect(screen.getByText('npm releases')).toBeTruthy()
-  expect(screen.getByText('Installed from npm on this computer')).toBeTruthy()
-  expect(screen.getByText('Installs each new release once it is out, then starts again into it.')).toBeTruthy()
+  expect(screen.getByText('OpenAgent is installed from npm on this computer')).toBeTruthy()
+  expect(screen.getByText('Installs new releases, then restarts OpenAgent. Sessions keep working.')).toBeTruthy()
 })
 
 test('an install from npm up to date: the card says the version that runs and when it was released', async () => {
@@ -201,11 +201,11 @@ test('an install from npm up to date: the card says the version that runs and wh
   await line(status, 'Currently using 0.69.7 (released 2d ago)')
 })
 
-test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent goes on as it was', async () => {
+test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent stays on its current version', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed: `pnpm build` exited with code 1', at: ago(3), log: 'error TS2322: nope', logFile: '/home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log' } })
   inTeam({ on: false })
   const status = await card('The build of fedcba9 (main) failed')
-  expect(within(status).getByText(/OpenAgent goes on as it was$/).textContent).toBe('3h ago. OpenAgent goes on as it was')
+  expect(within(status).getByText(/OpenAgent stays on its current version$/).textContent).toBe('3h ago. OpenAgent stays on its current version')
   expect(within(status).getByText('The build of fedcba9 failed: `pnpm build` exited with code 1')).toBeTruthy()
   expect(within(status).getByText('error TS2322: nope')).toBeTruthy()
   expect(within(status).getByText('The whole log: /home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log')).toBeTruthy()
@@ -256,7 +256,7 @@ test('the owner switches updating automatically, off until then', async () => {
   update.setUpdateAutomatically.mockResolvedValue(undefined)
   inTeam({ on: false })
   const toggle = await screen.findByRole('switch', { name: 'Update automatically' })
-  expect(screen.getByText('Builds each new commit of main once it lands, then starts again into it.')).toBeTruthy()
+  expect(screen.getByText('Installs new commits of main, then restarts OpenAgent. Sessions keep working.')).toBeTruthy()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
   expect(update.setUpdateAutomatically).toHaveBeenCalledWith(true)
@@ -383,8 +383,8 @@ describe('the branch a checkout follows (#2855)', () => {
     await card('Update to fedcba9 (agent-secure-mode)')
     expect(screen.getByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Branch' })).toBeNull()
-    expect(screen.getByText(/A branch may change what OpenAgent keeps/)).toBeTruthy()
-    expect(screen.getByText('Builds each new commit of agent-secure-mode once it lands, then starts again into it.')).toBeTruthy()
+    expect(screen.getByText(/This branch may save data in a way that main cannot read/)).toBeTruthy()
+    expect(screen.getByText('Installs new commits of agent-secure-mode, then restarts OpenAgent. Sessions keep working.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Follow main' }))
     expect(update.followUpdateBranch).toHaveBeenLastCalledWith('main')
     expect(await screen.findByText('GitHub main')).toBeTruthy()
@@ -409,7 +409,7 @@ describe('the branch a checkout follows (#2855)', () => {
     update.onUpdateAutomatically.mockResolvedValue(true)
     inTeam(teammate)
     expect(await screen.findByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
-    expect(screen.getByText('A git checkout on this computer')).toBeTruthy()
+    expect(screen.getByText('OpenAgent runs from a git checkout on this computer')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Follow|Change branch/ })).toBeNull()
   })
 
@@ -448,7 +448,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'restarting', to: NEXT } })
     inTeam({ on: false })
     await card('Updating to fedcba9 (main)')
-    expect(screen.getByText('Starting again: the sessions at work go on meanwhile')).toBeTruthy()
+    expect(screen.getByText('OpenAgent is restarting: sessions keep working meanwhile')).toBeTruthy()
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))
     expect(reload).toHaveBeenCalledOnce()
@@ -460,7 +460,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     heardBuild('aaaa1111')
     update.onOpenAgentUpdate.mockResolvedValue(null)
     inTeam({ on: false })
-    await screen.findByText('OpenAgent runs here with no package: it has no updates.')
+    await screen.findByText('OpenAgent cannot update itself here: its package was not found on this computer.')
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))
     expect(reload).toHaveBeenCalledOnce()
@@ -483,7 +483,7 @@ test("under OpenAgent's, each module's part: what it keeps up to date on this co
   forgetRemembered()
   update.onOpenAgentUpdate.mockResolvedValue(null)
   page()
-  await screen.findByText('OpenAgent runs here with no package: it has no updates.')
+  await screen.findByText('OpenAgent cannot update itself here: its package was not found on this computer.')
   expect(screen.getByText('The coding agents’ versions')).toBeTruthy()
 })
 

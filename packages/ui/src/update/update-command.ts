@@ -30,12 +30,12 @@ const BACK_MS = 3 * 60_000
 export async function runUpdateCommand(opts: UpdateCommandOptions): Promise<number> {
   const own = openagentPackage(opts.env)
   if (!own) {
-    opts.err('This OpenAgent runs with no package: there is nothing to update.')
+    opts.err('Could not update OpenAgent: its package was not found on this computer.')
     return 1
   }
   const dashboard = await runningDashboard(opts.port, opts.env)
   if (dashboard) return followDashboard(dashboard, opts)
-  opts.out(`◆ No dashboard answers on port ${opts.port}: updating here.`)
+  opts.out(`◆ No dashboard is running on port ${opts.port}. Updating OpenAgent…`)
   const updater = await (opts.updater ?? (() => ownUpdater(own, opts.out)))()
   return said(await updater.update(), await updater.read(), opts, false)
 }
@@ -59,13 +59,13 @@ function said(state: UpdateStep, followed: Followed, opts: Pick<UpdateCommandOpt
       opts.out(!checkout ? '◆ Up to date: OpenAgent runs the latest release.' : branch === 'main' ? "◆ Up to date: OpenAgent runs GitHub's main." : `◆ Up to date: OpenAgent runs the branch ${branch} of GitHub.`)
       return 0
     case 'restarting':
-      opts.out(`◆ ${ready} ${short(state.to)}. OpenAgent starts again into it: the sessions working now go on meanwhile.`)
+      opts.out(`◆ ${ready} ${short(state.to)}. OpenAgent is restarting. Sessions keep working meanwhile.`)
       return 0
     case 'built':
-      opts.out(`◆ ${ready} ${short(state.to)}. ${running ? 'This dashboard was not started by its launcher: start it again to run it.' : 'The next start of OpenAgent runs it.'}`)
+      opts.out(`◆ ${ready} ${short(state.to)}. ${running ? 'Restart the dashboard to use it.' : 'OpenAgent uses it the next time it starts.'}`)
       return 0
     case 'failed':
-      opts.err(`✗ ${state.error}${state.log ? `\n${state.log}` : ''}${state.logFile ? `\n  The whole log: ${state.logFile}` : ''}\n  OpenAgent goes on as it was.`)
+      opts.err(`✗ ${state.error}${state.log ? `\n${state.log}` : ''}${state.logFile ? `\n  The whole log: ${state.logFile}` : ''}\n  OpenAgent stays on its current version.`)
       return 1
     default:
       return 1
@@ -77,7 +77,7 @@ async function followDashboard(dashboard: Dashboard, opts: UpdateCommandOptions)
   const followed = dashboard.followed
   let state = (await dashboard.call<UpdateStep | null>('startOpenAgentUpdate')) ?? undefined
   if (state === undefined || followed === undefined) {
-    opts.err(`The OpenAgent on port ${opts.port} runs with no package: there is nothing to update.`)
+    opts.err(`Could not update the OpenAgent on port ${opts.port}: its package was not found.`)
     return 1
   }
   let told = ''
@@ -108,13 +108,13 @@ async function backOn(dashboard: Dashboard, to: string | undefined, opts: Update
     // The one that is stopping still answers a moment, as restarting.
     if (!read || read.state.step === 'restarting') continue
     if (to !== undefined && read.running !== to) {
-      opts.err(`✗ OpenAgent is back on ${short(read.running)}, not ${short(to)}: its log says why.`)
+      opts.err(`✗ OpenAgent restarted, but still runs ${short(read.running)} instead of ${short(to)}. Check its log.`)
       return 1
     }
     opts.out(`◆ OpenAgent is back, on ${short(read.running)}.`)
     return 0
   }
-  opts.err(`✗ OpenAgent did not answer again on port ${opts.port} within ${Math.round((opts.backMs ?? BACK_MS) / 60_000)} minutes: its log says why.`)
+  opts.err(`✗ OpenAgent did not come back on port ${opts.port} within ${Math.round((opts.backMs ?? BACK_MS) / 60_000)} minutes. Check its log.`)
   return 1
 }
 

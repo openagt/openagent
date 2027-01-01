@@ -450,7 +450,7 @@ export const edit = act(async (host, input: { folder: string; id: string; text: 
   if (text === '') return { ok: false, error: 'The comment says nothing.' }
   const written = await change(host, data =>
     changeComment(data, input.folder, input.id, comment => {
-      if (!wrote(host, comment)) throw new DesignError('Only who wrote a comment changes its words.')
+      if (!wrote(host, comment)) throw new DesignError('Only the author of a comment can edit it.')
       return comment.text === text ? comment : { ...comment, text, edited: new Date().toISOString() }
     }),
   )
@@ -462,7 +462,7 @@ export const remove = act(async (host, input: { folder: string; id: string }): P
   if (!named(input)) return { ok: false, error: 'No such comment.' }
   const written = await change(host, data =>
     removeComment(data, input.folder, input.id, comment => {
-      if (!mayRemove(host, comment)) throw new DesignError('Only who wrote a comment, or the team’s owner, deletes it.')
+      if (!mayRemove(host, comment)) throw new DesignError('Only the author of a comment, or an owner of the team, can delete it.')
     }),
   )
   return written.ok ? { ok: true, comment: written.value } : written
@@ -501,7 +501,7 @@ function answerIn(all: readonly Comment[], id: string, replyAt: number): { ask: 
   const comment = all.find(each => each.id === id)
   const ask = comment && asksOf(comment).find(each => each.answer?.at === replyAt)
   if (!ask?.answer) throw new DesignError('No such answer.')
-  if (!isKept(ask.kept)) throw new DesignError('The boards were not kept before this ask: there is nothing to take back.')
+  if (!isKept(ask.kept)) throw new DesignError('This answer cannot be undone or redone: no copy of the boards was kept.')
   return { ask: { ...ask, answer: ask.answer, kept: ask.kept } }
 }
 
@@ -535,7 +535,7 @@ export const rethink = act(async (host, input: { folder: string; id: string }): 
     const before = (await readComments(data, input.folder)).find(each => each.id === input.id)
     const asks = before ? asksOf(before) : []
     const last = asks.at(-1)
-    if (!design || !before || !last) throw new DesignError('No such ask.')
+    if (!design || !before || !last) throw new DesignError('Could not find this request: it may have been deleted.')
     if (before.resolved) throw new DesignError('This thread is resolved: open it again first.')
     if (!last.answer) throw new DesignError(owed(before) ? 'The agent has not answered yet.' : 'No answer to try again.')
     const restored = last.answer.reply.undone !== undefined || isKept(last.kept)
@@ -566,7 +566,7 @@ export const hand = act(async (host, input: { folder: string; file: string; elem
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return { ok: false, error: 'No such board.' }
   const target = handTargetOf(input.element)
   const edit = handEditOf(input.edit)
-  if (!target || !edit) return { ok: false, error: 'No such edit.' }
+  if (!target || !edit) return { ok: false, error: 'Could not save this edit: it is too long, or its link runs a script.' }
   const written = await change(host, async data => {
     const design = await designIn(data, input.folder)
     if (!design?.boards.some(each => each.file === input.file)) throw new DesignError('No such board.')
@@ -574,7 +574,7 @@ export const hand = act(async (host, input: { folder: string; file: string; elem
     if (html === undefined) throw new DesignError('The board is not written yet.')
     const was = (await boardMark(data, input.folder, input.file)) ?? ''
     const next = handEdit(html, target, edit)
-    if (Buffer.byteLength(next) > MAX_BOARD_BYTES) throw new DesignError('The board would weigh more than a board may.')
+    if (Buffer.byteLength(next) > MAX_BOARD_BYTES) throw new DesignError('Could not save this edit: it makes the board too large.')
     if (next !== html) {
       await writeDesignFile(data, input.folder, input.file, next)
       // The agent wrote this board otherwise: it is told so, with the next ask.

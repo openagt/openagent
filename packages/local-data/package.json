@@ -1,6 +1,6 @@
 {
   "name": "@openagt/local-data",
-  "description": "OpenAgent's data, kept as files on this computer: which folder the person's, this computer's and each project's data is in, each file written whole, and one process changing the same data at a time.",
+  "description": "Where and how OpenAgent keeps its data: as files on this computer, safe to read and write from several processes.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -3,7 +3,7 @@ import type { FileContent } from '../src/read.js'
 
 /** Said under a file cut at the pane's cap, rendered or not. */
 export function Cut() {
-  return <p className="px-2 py-1 text-xs italic text-muted-foreground">Cut here. The rest is in the worktree.</p>
+  return <p className="px-2 py-1 text-xs italic text-muted-foreground">The file is too long to show in full.</p>
 }
 
 // What a file looks like in the pane: its contents (#828), coloured by its language as an editor

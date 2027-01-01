@@ -81,7 +81,7 @@ describe('Git host accounts', () => {
     const card = await screen.findByRole('region', { name: 'GitHub' })
     const note = within(within(card).getByRole('listitem', { name: '@octo' })).getByRole('note', { name: '@octo lacks the workflow scope' })
     const command = 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage'
-    expect(note.textContent).toBe('No workflow scope: only pushes to .github/workflows need it.Show command')
+    expect(note.textContent).toBe('Can\'t push changes to .github/workflows: this login lacks the workflow scope.Show command')
     expect(note.className).not.toContain('text-warning')
     expect(note.textContent).not.toContain(command)
     const writeText = vi.fn(async () => {})
@@ -89,7 +89,7 @@ describe('Git host accounts', () => {
     fireEvent.click(within(note).getByRole('button', { name: 'Copy the command' }))
     expect(writeText).toHaveBeenCalledWith(command)
     fireEvent.click(within(note).getByRole('button', { name: 'Show command' }))
-    expect(note.textContent).toContain(`Sign in to @octo again to add it, or run: ${command}`)
+    expect(note.textContent).toContain(`To add it, sign in to @octo again, or run: ${command}`)
     fireEvent.click(within(note).getByRole('button', { name: 'Hide command' }))
     expect(note.textContent).not.toContain(command)
     expect(within(within(card).getByRole('listitem', { name: '@octo-agent' })).queryByRole('note')).toBeNull()
@@ -111,7 +111,7 @@ describe('Git host accounts', () => {
     await openMenu(within(card).getByRole('button', { name: 'More for @octo' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     const asked = within(card).getByRole('group', { name: 'Remove @octo' })
-    expect(asked.textContent).toContain('OpenAgent forgets @octo. The login goes on working wherever else it is.')
+    expect(asked.textContent).toContain('OpenAgent deletes its login for @octo from this computer, but does not revoke it on GitHub.')
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     expect(within(card).queryByRole('group', { name: 'Remove @octo' })).toBeNull()
     expect(pressed.forget).not.toHaveBeenCalled()
@@ -121,7 +121,7 @@ describe('Git host accounts', () => {
     await openMenu(within(card).getByRole('button', { name: 'More for @octo-agent' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     const other = within(card).getByRole('group', { name: 'Remove @octo-agent' })
-    expect(other.textContent).toContain('OpenAgent forgets @octo-agent. The login goes on working wherever else it is.')
+    expect(other.textContent).toContain('OpenAgent deletes its login for @octo-agent from this computer, but does not revoke it on GitHub.')
     fireEvent.click(within(other).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(pressed.forget).toHaveBeenCalledWith({ login: 'octo-agent' }))
     expect(within(other).getByRole('button', { name: 'Removing…' })).toBeTruthy()
@@ -142,7 +142,7 @@ describe('Git host accounts', () => {
     const only = await screen.findByRole('region', { name: 'GitHub' })
     await openMenu(within(only).getByRole('button', { name: 'More for @octo' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
-    expect(within(only).getByRole('group', { name: 'Remove @octo' }).textContent).toContain('Sessions work as @octo. Without it they have no GitHub account until you add one.')
+    expect(within(only).getByRole('group', { name: 'Remove @octo' }).textContent).toContain('Without @octo, sessions have no GitHub account until you add another one.')
   })
 
   test('Add, at the title, opens the dialog: it asks gh for a code, shows it with the page to type it at, and the card behind stays as it was', async () => {
@@ -154,9 +154,9 @@ describe('Git host accounts', () => {
     await waitFor(() => expect(pressed.login).toHaveBeenCalled())
     expect(await within(dialog).findByText('ABCD-1234')).toBeTruthy()
     expect(within(dialog).getByRole('link', { name: 'github.com/login/device' }).getAttribute('href')).toBe('https://github.com/login/device')
-    expect(within(dialog).getByText('Waiting for you at GitHub…')).toBeTruthy()
+    expect(within(dialog).getByText('Waiting for you to sign in on GitHub…')).toBeTruthy()
     // Rom's advice, where the account is chosen.
-    expect(dialog.textContent).toContain('name it like you-agent')
+    expect(dialog.textContent).toContain('a name like you-agent')
     expect(within(screen.getByRole('region', { name: 'GitHub', hidden: true })).queryByText('ABCD-1234')).toBeNull()
   })
 
@@ -166,7 +166,7 @@ describe('Git host accounts', () => {
     const card = await screen.findByRole('region', { name: 'GitHub' })
     // No account is a row of the card: GitHub's name, what is missing, and its press.
     const row = within(card).getByRole('listitem', { name: 'GitHub' })
-    expect(within(row).getByText('gh, the tool for GitHub, is not installed.')).toBeTruthy()
+    expect(within(row).getByText("gh, GitHub's command-line tool, is not installed.")).toBeTruthy()
     // gh is not here: nothing to add an account with at the title.
     expect(screen.getAllByRole('button', { name: 'Add a GitHub account' })).toHaveLength(1)
     expect(within(row).getByRole('button', { name: 'Add a GitHub account' }).textContent).toBe('Add account')

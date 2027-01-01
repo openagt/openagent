@@ -22,7 +22,7 @@ describe('SessionLine', () => {
     expect(screen.queryByRole('button')).toBeNull()
     // The card is there and names the coding agent: its checkout is being made.
     rerender(<SessionLine setup={{ driver: 'claude-code' }} />)
-    await waitFor(() => expect(shownText(screen.getByRole('status'))).toBe('Making the checkout'))
+    await waitFor(() => expect(shownText(screen.getByRole('status'))).toBe("Creating the session's folder"))
     // An agent that runs elsewhere has no checkout made here.
     rerender(<SessionLine setup={{ driver: 'claude-code', elsewhere: true }} />)
     expect(shownText(screen.getByRole('status'))).toBe('Starting session')

@@ -140,9 +140,9 @@ describe('the hover', () => {
   })
 
   test('a press refused says why', async () => {
-    const { host } = hostSaying({ asked: false }, { ok: false, error: 'The session is working: it fixes one thing at a time.' })
+    const { host } = hostSaying({ asked: false }, { ok: false, error: 'This session is still working: ask again once it has finished.' })
     renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, host)
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('The session is working: it fixes one thing at a time.')
+    expect((await screen.findByRole('alert')).textContent).toBe('This session is still working: ask again once it has finished.')
   })
 })

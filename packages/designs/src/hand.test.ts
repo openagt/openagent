@@ -31,7 +31,7 @@ test("an element's words are changed in the board's file, and nothing else in it
   // An element with no closing tag in the file: its words end where the next one starts.
   assert.equal(handEdit(BOARD, { path: [1, 0], tag: 'li', said: 'One' }, { kind: 'words', text: 'First' }), BOARD.replace('<li>One\n    <li>Two', '<li>First<li>Two'))
   // One that holds elements would lose them.
-  assert.throws(() => handEdit(BOARD, { path: [1, 1], tag: 'li', said: 'Two bold' }, { kind: 'words', text: 'x' }), /holds more than words/)
+  assert.throws(() => handEdit(BOARD, { path: [1, 1], tag: 'li', said: 'Two bold' }, { kind: 'words', text: 'x' }), /contains more than text/)
 })
 
 test('a line of words is written with what is set among them, and nothing that runs: no script, no handler, no element a line does not hold', () => {
@@ -46,10 +46,10 @@ test('a line of words is written with what is set among them, and nothing that r
   assert.equal(lineOf('<svg onload="x()"><script>x()</script><foreignObject><iframe src="x"></iframe></foreignObject><circle r="2" onclick="x()"></circle><a href="javascript:x()"><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text'), '<svg><circle r="2"></circle><a><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text')
   assert.equal(lineOf('<style>*{x:y}</style><iframe src="x"></iframe><span contenteditable="true" style="color: red">x</span>'), '<span style="color: red">x</span>')
   // An element that holds more than a line, or a handler of the board's own, is not typed over: it would lose it.
-  assert.throws(() => handEdit(HERO, { path: [0, 2], tag: 'div', said: 'One two' }, { kind: 'words', html: 'x' }), /holds more than words/)
-  assert.throws(() => handEdit(HERO, { path: [0, 3], tag: 'p', said: 'Go now' }, { kind: 'words', html: 'Go <b>later</b>' }), /holds more than words/)
+  assert.throws(() => handEdit(HERO, { path: [0, 2], tag: 'div', said: 'One two' }, { kind: 'words', html: 'x' }), /contains more than text/)
+  assert.throws(() => handEdit(HERO, { path: [0, 3], tag: 'p', said: 'Go now' }, { kind: 'words', html: 'Go <b>later</b>' }), /contains more than text/)
   // Words alone are still not written over a line with things in it: they would be lost.
-  assert.throws(() => handEdit(HERO, hero, { kind: 'words', text: 'x' }), /holds more than words/)
+  assert.throws(() => handEdit(HERO, hero, { kind: 'words', text: 'x' }), /contains more than text/)
   assert.deepEqual(handEditOf({ kind: 'words', html: '<em>x</em>', text: 'x' }), { kind: 'words', html: '<em>x</em>' })
   assert.equal(handEditOf({ kind: 'words', html: 'x'.repeat(20_001) }), undefined)
 })
@@ -64,7 +64,7 @@ test("an element's own CSS is written as its style: changed, added, or taken awa
 test("a link's address is written as its href; another element takes none", () => {
   assert.equal(handEdit(BOARD, link, { kind: 'link', href: '/menu?a=1&b="2"' }), BOARD.replace('href="#"', 'href="/menu?a=1&amp;b=&quot;2&quot;"'))
   assert.equal(handEdit(BOARD.replace(' href="#"', ''), link, { kind: 'link', href: '#menu' }), BOARD.replace('<a class="btn" href="#"', '<a href="#menu" class="btn"'))
-  assert.throws(() => handEdit(BOARD, h1, { kind: 'link', href: '#x' }), /Only a link takes an address/)
+  assert.throws(() => handEdit(BOARD, h1, { kind: 'link', href: '#x' }), /Only a link has an address/)
   assert.deepEqual(handEditOf({ kind: 'link', href: ' #menu ' }), { kind: 'link', href: '#menu' })
   assert.equal(handEditOf({ kind: 'link', href: 'JavaScript:alert(1)' }), undefined)
 })
@@ -80,7 +80,7 @@ test('an element is moved among the children of its parent: their texts change p
 })
 
 test('an element not in the file as the page drew it is not written over: another tag, other words, no such place', () => {
-  const refuses = (target: HandTarget) => assert.throws(() => handEdit(BOARD, target, { kind: 'words', text: 'x' }), (err: unknown) => err instanceof DesignError && /not in its file as it is drawn/.test(err.message))
+  const refuses = (target: HandTarget) => assert.throws(() => handEdit(BOARD, target, { kind: 'words', text: 'x' }), (err: unknown) => err instanceof DesignError && /Cannot edit this part by hand/.test(err.message))
   refuses({ ...h1, tag: 'h2' })
   refuses({ ...h1, said: 'Your invoices' })
   refuses({ path: [0, 5], tag: 'h1', said: 'Your orders' })

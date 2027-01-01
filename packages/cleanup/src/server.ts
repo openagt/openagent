@@ -62,8 +62,8 @@ export const save = act(async (host: RpcComputerHost, change: Partial<Periods>):
   const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = withLinked(change)
   const refused = refusal(host.caller)
   if (refused !== undefined) return { ok: false, error: refused }
-  if (rebuildableDays !== undefined && !isPeriod(rebuildableDays, DAYS_MOST)) return { ok: false, error: `Say a whole number of days, from 1 to ${DAYS_MOST}.` }
-  if ([wholeMonths, entireMonths].some(months => months !== undefined && !isPeriod(months, MONTHS_MOST))) return { ok: false, error: `Say a whole number of months, from 1 to ${MONTHS_MOST}.` }
+  if (rebuildableDays !== undefined && !isPeriod(rebuildableDays, DAYS_MOST)) return { ok: false, error: `Enter a whole number of days, from 1 to ${DAYS_MOST}.` }
+  if ([wholeMonths, entireMonths].some(months => months !== undefined && !isPeriod(months, MONTHS_MOST))) return { ok: false, error: `Enter a whole number of months, from 1 to ${MONTHS_MOST}.` }
   if (rebuildableDays !== undefined) await host.settings.set(REBUILDABLE_DAYS, rebuildableDays)
   if (wholeMonths !== undefined) await host.settings.set(WHOLE_MONTHS, wholeMonths)
   if (entireMonths !== undefined) await host.settings.set(ENTIRE_MONTHS, entireMonths)

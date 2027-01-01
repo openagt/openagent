@@ -10,6 +10,6 @@ import type { SkillsPlugin } from '@openagt/skills/plugin'
  */
 export default defineModule<SkillsPlugin>({
   name: 'designs',
-  plugin: { scope: 'project', label: 'Designs', about: 'Beta. Agents make mocks as designs, with options to pick from: a Designs page, and a Designs tab in a session.' },
+  plugin: { scope: 'project', label: 'Designs', about: 'Beta. Agents make mocks, which you can comment on and edit: adds a Designs page, and a Designs tab in each session.' },
   skills: { runSkills: () => [{ name: 'designs', dir: new URL('../', import.meta.url), command: 'designs' }] },
 })

@@ -16,7 +16,7 @@ export async function automationRoom(plugins: PackagePlugins, settings: Settings
       account ??= room.account
     } catch (error) {
       plugins.report(module.name, 'scheduled-agents.automationLimit', error)
-      return { reason: `${module.name} could not tell: ${errorMessage(error)}` }
+      return { reason: `${module.name} failed: ${errorMessage(error)}` }
     }
   }
   return account !== undefined ? { account } : {}

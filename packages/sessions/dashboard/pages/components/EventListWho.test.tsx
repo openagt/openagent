@@ -143,7 +143,7 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   expect(within(first!).getByRole('link', { name: 'a.ts:12' }).getAttribute('href')).toBe(`${PR}#discussion_r2`)
   expect(container.querySelector('img[src="https://github.com/suleimansh.png?size=32"]')).toBeTruthy()
   // A red check and a conflict are on one card, GitHub's: one line over both, each with its mark (the text as written: no module draws Markdown here).
-  expect(second!.textContent).toBe('GitHubPR #2618The check [build](https://ci.example/1) failed.It conflicts with main, which moved since.')
+  expect(second!.textContent).toBe('GitHubPR #2618The check [build](https://ci.example/1) failed.It conflicts with main, which has new commits.')
   expect(second!.querySelector('svg.text-danger')).toBeTruthy()
   expect(second!.querySelector('svg.text-warning')).toBeTruthy()
   expect(within(second!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(PR)
@@ -218,12 +218,12 @@ test("a wake for words still owed is no bubble, its line says so and still opens
   const { container } = render(<EventList events={[driver({ type: 'start', prompt: `/reply\n\n${resumed}\n${reminder}`, by })]} person="suleimansh" stick={false} />)
   expect(screen.queryByRole('group', { name: 'Message from the scheduler' })).toBeNull()
   expect(container.textContent).not.toContain('4 + 4')
-  fireEvent.click(screen.getByRole('button', { name: 'Scheduler reminded about a comment still owed' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scheduler reminded about a comment not answered yet' }))
   expect(container.textContent).toContain('4 + 4')
   cleanup()
 
   render(<EventList events={[driver({ type: 'steered', text: `${reminder}\n- @rom on #2725: And? (${comment}0)`, by })]} person="suleimansh" stick={false} />)
-  expect(screen.getByRole('button', { name: 'Scheduler reminded about 2 comments still owed' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Scheduler reminded about 2 comments not answered yet' })).toBeTruthy()
   cleanup()
 
   const url = 'https://github.com/o/r/issues/7'

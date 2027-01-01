@@ -3,12 +3,13 @@ name: plan-tickets
 description: Queue a plan for the open tickets that have none or whose plan is outdated, unattended; at most ten a run.
 disable-model-invocation: true
 schedule:
+  description: Queue a plan for each ticket that has none, or whose plan is outdated. At most ten at a time.
   every: 10m
   takes: all
-  waits-for: when a ticket that is not waiting, claimed, in review or queued has no plan, or an outdated one
+  waits-for: when a ticket needs a plan
   when: |-
     tickets list | jq --argjson q "$(queue)" '[.[] | select(((.planned | not) or .outdated) and .pr == null and (.waiting | not) and (.locked | not) and ((.file | rtrimstr(".md")) as $s | $q | any(contains($s)) | not)) | "tickets/\(.file)"]'
-  finishes: Only updates tickets. It never opens a pull request.
+  finishes: Only adds to the queue. It never opens a pull request.
 ---
 
 Queue plans for the tickets that need one. Nobody will answer you: never ask, decide yourself. You only queue work, you never do it: write no plan yourself, the only thing you change is the queue.

@@ -21,7 +21,7 @@ test("a run's project must hold its repository: one listed and not cloned yet sa
     const project = { id: 'shop-1', name: 'shop', dir }
     await assert.rejects(repositoryHere(project, settings), { message: `${dir} holds no repository.` })
     await settings.set(PROJECTS, [{ id: 'shop-1', path: dir, addedAt: '2026-11-01T00:00:00.000Z' }])
-    await assert.rejects(repositoryHere(project, settings), { message: `shop is not cloned on this computer yet: start the run once its clone has landed in ${dir}.` })
+    await assert.rejects(repositoryHere(project, settings), { message: `shop is not cloned on this computer yet: start the session once it is in ${dir}.` })
     execFileSync('git', ['init', '-q'], { cwd: dir })
     await repositoryHere(project, settings)
   } finally {
@@ -50,7 +50,7 @@ test("a session of a project is handed the folders of the repos the project adds
 
   // A repo that cannot be cloned refuses the run, saying which; a project that adds none is handed nothing.
   const refused = { ...beside, clone: async () => ({ ok: false as const, error: 'no account can read it' }) }
-  await assert.rejects(findBeside(project, { settings, env: {} }, refused), { message: 'github.com/vikejs/vike, a repo this project adds beside its own, could not be cloned to this computer: no account can read it' })
+  await assert.rejects(findBeside(project, { settings, env: {} }, refused), { message: 'Could not clone github.com/vikejs/vike, a repo added to this project: no account can read it' })
   assert.deepEqual(await findBeside({ id: 'lib-1', dir: '/work/lib' }, { settings, env: {} }, beside), [])
 })
 

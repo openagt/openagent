@@ -63,7 +63,7 @@ function RemovableRow({
 function EntryRow({ entry, busy, onLoad }: { entry: MenuEntry; busy: boolean; onLoad: (text: string, label: string) => void }) {
   // A skill written into the folder and not yet on the branch agents start from: an agent started now does not have its command.
   const itemProps = { disabled: busy || entry.waiting !== undefined, onClick: () => onLoad(entry.text, entry.label), className: 'items-start' }
-  const label = <OptionLabel label={entry.label} {...(entry.waiting !== undefined ? { description: `waiting to reach ${entry.waiting}` } : {})} />
+  const label = <OptionLabel label={entry.label} {...(entry.waiting !== undefined ? { description: `not on ${entry.waiting} yet` } : {})} />
   if (!entry.description) return <DropdownMenuItem {...itemProps}>{label}</DropdownMenuItem>
   return (
     <Tooltip>
@@ -154,7 +154,7 @@ export function CommandsMenu({
           <DropdownMenuGroup key={group}>
             {group !== COMMANDS && <DropdownMenuSeparator />}
             <DropdownMenuLabel>{group}</DropdownMenuLabel>
-            {listed.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">{known ? 'This project has no commands.' : 'The commands are not read yet.'}</div>}
+            {listed.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">{known ? 'This project has no commands.' : 'The commands have not loaded yet.'}</div>}
             {listed.map(entry => {
               const key = `${entry.from} ${entry.id}`
               return entry.removable ? <RemovableRow key={key} entry={entry} busy={busy} onLoad={onLoad} onDelete={onDelete} /> : <EntryRow key={key} entry={entry} busy={busy} onLoad={onLoad} />

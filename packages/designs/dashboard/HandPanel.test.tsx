@@ -18,7 +18,7 @@ const HAND: Hand = {
 
 const panel = (onStyle = vi.fn(), more: { onLayer?: (path: number[]) => void; onClose?: () => void } = {}) => {
   render(<HandPanel what="a · Pay" hand={HAND} onStyle={onStyle} onLayer={more.onLayer ?? (() => {})} onClose={more.onClose ?? (() => {})} />)
-  return screen.getByRole('complementary', { name: 'a · Pay: its look' })
+  return screen.getByRole('complementary', { name: 'Properties of a · Pay' })
 }
 
 describe("the panel of an element picked on a board", () => {
@@ -43,11 +43,11 @@ describe("the panel of an element picked on a board", () => {
     fireEvent.change(field('Colour'), { target: { value: '#00f' } })
     fireEvent.keyDown(field('Colour'), { key: 'Enter' })
     expect(onStyle).toHaveBeenLastCalledWith('color: #00f; padding: 4px')
-    fireEvent.change(screen.getByLabelText('Fill, by its well'), { target: { value: '#16a34a' } })
+    fireEvent.change(screen.getByLabelText('Fill picker'), { target: { value: '#16a34a' } })
     expect(onStyle).toHaveBeenLastCalledWith('color: red; padding: 4px; background-color: #16a34a')
     fireEvent.click(within(shown).getByRole('radio', { name: 'Centre' }))
     expect(onStyle).toHaveBeenLastCalledWith('color: red; padding: 4px; text-align: center')
-    fireEvent.change(screen.getByLabelText('Opacity, by its slider'), { target: { value: '40' } })
+    fireEvent.change(screen.getByLabelText('Opacity slider'), { target: { value: '40' } })
     expect(onStyle).toHaveBeenLastCalledWith('color: red; padding: 4px; opacity: 0.4')
     await openMenu(within(shown).getByRole('button', { name: 'Weight' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Extra bold' }))

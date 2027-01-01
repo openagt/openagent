@@ -65,18 +65,18 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
     const stop = (wentOn: boolean, pausedMs?: number): RestartStop => ({ wentOn, ...(pausedMs !== undefined ? { pausedMs } : {}), cutOff: [] })
     expect(restartTitle(stop(false))).toBe('Restarting OpenAgent')
     expect(restartTitle(stop(true))).toBe('OpenAgent restarted')
-    expect(restartSaid(stop(false))).toBe('The session is paused and goes on by itself.')
-    expect(restartSaid(stop(true, 72_000))).toBe('The session paused for 1m 12s and went on by itself.')
+    expect(restartSaid(stop(false))).toBe('The session is paused and will continue by itself.')
+    expect(restartSaid(stop(true, 72_000))).toBe('The session was paused for 1m 12s, then continued by itself.')
     // A log that does not say when: no length made up.
-    expect(restartSaid(stop(true))).toBe('The session paused and went on by itself.')
+    expect(restartSaid(stop(true))).toBe('The session was paused, then continued by itself.')
   })
 
   test('what the stop ended, short, for the hover of the grey line: nothing when it ended nothing', () => {
     const ended = (cutOff: string[]): string | undefined => restartEnded({ wentOn: true, cutOff })
     expect(ended([])).toBeUndefined()
-    expect(ended(['sleep 150 && echo finished'])).toBe('It ended sleep 150 && echo finished.')
+    expect(ended(['sleep 150 && echo finished'])).toBe('The restart stopped: sleep 150 && echo finished.')
     const long = `pnpm exec vitest run ${'components/'.repeat(10)}EventList.test.tsx`
-    expect(ended(['pnpm test:changed', long, 'Review the diff', 'pnpm dev'])).toBe(`It ended pnpm test:changed; ${long.slice(0, 59)}…; Review the diff and 1 more.`)
+    expect(ended(['pnpm test:changed', long, 'Review the diff', 'pnpm dev'])).toBe(`The restart stopped: pnpm test:changed; ${long.slice(0, 59)}…; Review the diff and 1 more.`)
   })
 
   test("the prompt OpenAgent went on with is the one whose turn continues the stopped one's", () => {

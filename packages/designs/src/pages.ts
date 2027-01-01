@@ -96,10 +96,10 @@ export function movedPage(design: Design, id: string, to: number): Design {
 export function withoutPage(design: Design, id: string): { design: Design; page: CanvasPage; at: number; boards: Deleted[] } {
   const was = paged(design)
   const page = pageIn(was, id)
-  if (was.pages.length === 1) throw new DesignError('A design keeps one page at least.')
+  if (was.pages.length === 1) throw new DesignError('A design needs at least one page.')
   const gone = boardsOn(was, id)
-  if (was.options?.some(option => gone.some(board => board.file === option.board))) throw new DesignError("The design's options are shown in a board of this page: it stays.")
-  if (gone.some(board => board.file === was.picked)) throw new DesignError('A board of this page is the one picked: pick another one first.')
+  if (was.options?.some(option => gone.some(board => board.file === option.board))) throw new DesignError("A board of this page shows the design's options: the page cannot be deleted.")
+  if (gone.some(board => board.file === was.picked)) throw new DesignError('A board of this page is picked: pick another one before you delete the page.')
   return {
     design: { ...was, pages: was.pages.filter(each => each !== page), boards: was.boards.filter(board => !gone.includes(board)) },
     page,
@@ -153,7 +153,7 @@ export async function deletePage(data: string, folder: string, id: string): Prom
 export async function restorePage(data: string, folder: string, id: string): Promise<Design> {
   const was = paged(await designAt(data, folder))
   const { [id]: kept, ...rest } = await deletedIn(data, folder)
-  if (!kept || was.pages.some(page => page.id === id)) throw new DesignError('No such deleted page.')
+  if (!kept || was.pages.some(page => page.id === id)) throw new DesignError('Could not find the deleted page.')
   if (was.pages.length >= MAX_PAGES) throw new DesignError(`A design has ${MAX_PAGES} pages at most.`)
   const back = await takeDeleted(data, folder, kept.boards.filter(file => !was.boards.some(board => board.file === file)))
   await writeDeleted(data, folder, rest)

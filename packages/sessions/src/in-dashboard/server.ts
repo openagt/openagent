@@ -104,7 +104,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
 /** Whether each run started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
 
-/** Name each run started on this computer, or not: `setNaming`. */
+/** Name each session started on this computer, or not: `setNaming`. */
 export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean }): Promise<boolean> => {
   await host.settings.set(NAME_RUNS, input.on === true)
   return input.on === true

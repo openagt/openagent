@@ -172,7 +172,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   const { publish: publishUnder, ...under } = defaults
   const pick = async (next: ProfileOptions) => {
     setPicked(next)
-    await saves.confirm(saving.run(() => onSave({ id: profile.id, options: next }, options), 'Could not save the pick.'))
+    await saves.confirm(saving.run(() => onSave({ id: profile.id, options: next }, options), 'Could not save the change.'))
     setPicked(now => (now === next ? undefined : now))
   }
   const box: ControlBox = {
@@ -214,7 +214,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
         open={removing}
         onOpenChange={setRemoving}
         title={`Remove ${profile.name}?`}
-        body="Sessions that ran on it keep their records. Nothing is removed from any account."
+        body="Sessions that used it continue with the Default agent profile."
         confirmLabel="Remove"
         onConfirm={onRemove}
         onSuccess={onRemoved}

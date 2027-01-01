@@ -805,8 +805,8 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     render(rail({ agents: [cart, inFolder] }))
     fireEvent.click(dots('Login'))
     fireEvent.click(await screen.findByText('Delete session…'))
-    expect(await screen.findByText('What it changed in the project’s folder stays there.', { exact: false })).toBeTruthy()
-    expect(screen.queryByText('Its branch and any pull request stay in git.', { exact: false })).toBeNull()
+    expect(await screen.findByText('Its changes in the project’s folder stay.', { exact: false })).toBeTruthy()
+    expect(screen.queryByText('Its commits and pull requests stay.', { exact: false })).toBeNull()
   })
 
   test('the menu holds its shape until what it says of the session is read, then has every item at once', async () => {

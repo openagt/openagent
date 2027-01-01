@@ -106,7 +106,7 @@ function PickedAccount({ in: box, accounts: read, options, defaults: under, onCh
     <>
       <SetupLine icon={LOGO(read)} label={label} value={<Login read={read} login={account} />} className="min-w-[14rem]" disabled={busy}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel {...(editor ? { title: 'Sessions push and open pull requests as this account. One this computer does not have refuses the start.' } : {})}>{`${label} for ${editor ? 'this agent profile' : 'this session'}`}</DropdownMenuLabel>
+          <DropdownMenuLabel {...(editor ? { title: 'Sessions push and open pull requests as this account.' } : {})}>{`${label} for ${editor ? 'this agent profile' : 'this session'}`}</DropdownMenuLabel>
           {/* The tick at the row's end, as every menu's (his pick, 2026-11-27). */}
           {editor && (
             <DropdownMenuItem onClick={() => pick(undefined)}>
@@ -140,7 +140,7 @@ function SessionAccount({ accounts: read, account, say }: { accounts: AccountsRe
       icon={LOGO(read)}
       label={`${read.name} account`}
       value={account !== undefined ? <Login read={read} login={account} /> : 'Not recorded'}
-      tip={account !== undefined ? `This run works as @${account} on ${read.name}` : `This project is on ${read.name}`}
+      tip={account !== undefined ? `This session works as @${account} on ${read.name}` : `This project is on ${read.name}`}
     />
   )
 }

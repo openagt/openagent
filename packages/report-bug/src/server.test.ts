@@ -329,7 +329,7 @@ test('a file comes a part at a time; one larger than GitHub takes, of another ki
     await assert.rejects(server.stage(host(), { post, type: 'image/svg+xml', data: PNG }), /PNG pictures, and MP4 or WebM videos/)
     await assert.rejects(server.stage(host(), { post, file: '../../etc/passwd', data: PNG }), /not of this report/)
     await assert.rejects(server.stage(host(), { post: '../elsewhere', type: 'image/png', data: PNG }), /no report/)
-    await assert.rejects(server.stage(host(), { post: '00000000-0000-4000-8000-000000000000', type: 'image/png', data: PNG }), /not being sent any more/)
+    await assert.rejects(server.stage(host(), { post: '00000000-0000-4000-8000-000000000000', type: 'image/png', data: PNG }), /The upload was interrupted/)
     assert.ok((server.stage.maxInput ?? 0) > (PART_MAX * 4) / 3, 'a part fits a call')
     assert.ok((server.stage.maxInput ?? 0) < 6 * 1024 * 1024, 'and a call fits a request to the dashboard')
   } finally {
@@ -370,7 +370,7 @@ test('an account that cannot write to the repository attaches no file: the page 
     const { post } = await server.begin(host(), {})
     await server.stage(host(), { post, type: 'image/png', data: PNG })
     assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: noWriteAccess('outsider'), cannot: 'no-write-access' })
-    assert.equal(noWriteAccess('outsider'), '@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.')
+    assert.equal(noWriteAccess('outsider'), '@outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent. Remove them to post the text alone.')
     assert.equal(created.length, 0)
 
     const text = (await server.begin(host(), {})).post

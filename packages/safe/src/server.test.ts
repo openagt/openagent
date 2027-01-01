@@ -12,7 +12,7 @@ test("on a machine shared by a team, only its owners switch Safe Mode and set up
   const size = { cpus: 2, memory: 4, disk: 20 }
   const before = readSafety()
   const answers = await Promise.all([setSafeMode(member, { on: !before.safeMode }), setUp(member, { size, password: 'x' }), start(member, {}), stop(member, {}), resize(member, { size }), remove(member, {})])
-  for (const answer of answers) assert.deepEqual(answer, { ok: false, error: 'Only @ann or @cy changes this.' })
+  for (const answer of answers) assert.deepEqual(answer, { ok: false, error: 'Only @ann or @cy can change this.' })
   assert.deepEqual(readSafety(), before, 'nothing was changed')
   const owner = { caller: { login: 'cy', owner: true, owners: ['ann', 'cy'] } } as unknown as RpcComputerHost
   assert.deepEqual(await setSafeMode(owner, { on: !before.safeMode }), { ok: true }, 'an owner who is not the first changes it')
@@ -42,5 +42,6 @@ test("the warning that `gh` is signed in has \"Log out\" for whoever is alone he
   assert.deepEqual(fixed(team('cy', true)), [logOut, undefined])
   assert.deepEqual(fixed(team('bob', false)), [undefined, undefined])
   const bob = { caller: team('bob', false) } as unknown as RpcComputerHost
-  assert.deepEqual(await ghLogout(bob, { login: 'ann' }), { ok: false, error: 'Only @ann or @cy logs it out.' })
+  assert.deepEqual(await ghLogout(bob, { login: 'ann' }), { ok: false, error: 'Only @ann or @cy can log it out.' })
+  assert.deepEqual(await ghLogout(bob, { login: 'Cy' }), { ok: false, error: 'Only @Cy can log it out.' }, 'an owner is named once')
 })

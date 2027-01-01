@@ -36,13 +36,13 @@ export async function fetchLima(places: VmPlaces, release: { url: string; sha256
   try {
     const archive = join(next, 'lima.tar.gz')
     const answered = await fetch(release.url).catch(() => {
-      throw new Error('GitHub did not answer, where Lima, which runs the VM, is downloaded from. Is this computer online? Try again.')
+      throw new Error('Could not download Lima, which runs the VM: GitHub did not answer. Is this computer online? Try again.')
     })
-    if (!answered.ok || !answered.body) throw new Error(`GitHub answered ${answered.status} for ${release.url}`)
+    if (!answered.ok || !answered.body) throw new Error(`Could not download Lima, which runs the VM: GitHub answered ${answered.status} for ${release.url}`)
     await pipeline(Readable.fromWeb(answered.body as Parameters<typeof Readable.fromWeb>[0]), createWriteStream(archive))
     const hash = createHash('sha256')
     await pipeline(createReadStream(archive), hash)
-    if (hash.digest('hex') !== release.sha256) throw new Error(`What was downloaded from ${release.url} is not Lima ${VERSION}: its checksum is another`)
+    if (hash.digest('hex') !== release.sha256) throw new Error(`The file downloaded from ${release.url} is not Lima ${VERSION}: its checksum does not match`)
     const unpacked = join(next, 'lima')
     await mkdir(unpacked)
     await new Promise<void>((resolve, reject) => execFile('tar', ['-xzf', archive, '-C', unpacked], (err, _out, said) => (err ? reject(new Error(String(said).trim() || err.message)) : resolve())))
@@ -78,8 +78,13 @@ export function lima(args: readonly string[], { input, timeoutMs = 60_000, place
     child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
     child.on('error', reject)
-    child.on('close', (code, signal) => (code === 0 ? resolve(out) : reject(new Error(signal ? `it took longer than ${Math.round(timeoutMs / 60_000)} minutes` : lastSaid(said) || lastSaid(out) || `limactl ${args[0]} failed`))))
+    child.on('close', (code, signal) => (code === 0 ? resolve(out) : reject(new Error(signal ? `OpenAgent stopped waiting after ${minutes(timeoutMs)}` : lastSaid(said) || lastSaid(out) || `limactl ${args[0]} failed`))))
   })
+}
+
+function minutes(ms: number): string {
+  const count = Math.round(ms / 60_000)
+  return `${count} minute${count === 1 ? '' : 's'}`
 }
 
 /** The last line a program said, out of Lima's own way of saying it (`time=… level=fatal msg="…"`). */

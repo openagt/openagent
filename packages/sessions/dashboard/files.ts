@@ -15,10 +15,10 @@ export const files = {
   keep: async (file: { name: string; data: Blob }): Promise<Kept> => {
     // A send that never reached OpenAgent says so, as a call that never did.
     const res = await fetch(FILES_ROUTE, { method: 'POST', headers: { [FILE_NAME_HEADER]: encodeURIComponent(file.name), 'content-type': 'application/octet-stream' }, body: file.data }).catch(() => undefined)
-    if (res === undefined) return { ok: false, error: `The file could not be kept. ${UNREACHABLE_SAID}` }
+    if (res === undefined) return { ok: false, error: `Could not attach the file. ${UNREACHABLE_SAID}` }
     if (res.status === 401) return { ok: false, error: 'Sign in first.' }
     const answer = (await res.json().catch(() => undefined)) as { ok: true; name: string } | { ok: false; error: string } | undefined
-    return answer ?? { ok: false, error: `The file could not be kept (${res.status})` }
+    return answer ?? { ok: false, error: `Could not attach the file (${res.status})` }
   },
   /** Where a kept one downloads from. */
   src: fileAddress,

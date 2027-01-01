@@ -11,7 +11,7 @@ import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuS
  */
 export function ProjectOpenItems({ projectId }: { projectId: string }) {
   const { busy, error, run } = useAction(projectId)
-  const open = (target: 'files' | 'editor') => void run(() => sendOpenInApp(projectId, target), 'Failed to open.')
+  const open = (target: 'files' | 'editor') => void run(() => sendOpenInApp(projectId, target), 'Could not open the project.')
   return (
     <>
       <DropdownMenuItem disabled={busy} onClick={() => open('files')}>

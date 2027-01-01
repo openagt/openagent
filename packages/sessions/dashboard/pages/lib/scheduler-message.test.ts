@@ -55,8 +55,8 @@ test("what the module reads as none of its things, a row of no module's, or a pe
 
 test("a JSON list of texts that a check of no module's printed, a person's own automation's: a list, its entries; one cut short says so; anything else is no list", () => {
   const of = (printed: string) => schedulerNews(driver({ type: 'start', prompt: '/mine', found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row: 'mine' } }), [])?.cards
-  expect(of('["one", " "]')).toEqual([{ icon: ListTodo, heading: 'Listed by its check', entries: ['one'] }])
-  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ icon: ListTodo, heading: 'Listed by its check', entries: ['a', 'b'], note: 'More were listed' }])
+  expect(of('["one", " "]')).toEqual([{ icon: ListTodo, heading: 'Found by the automation', entries: ['one'] }])
+  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ icon: ListTodo, heading: 'Found by the automation', entries: ['a', 'b'], note: 'More were listed' }])
   expect(of('[{"file":"a.md"}]')).toBeUndefined()
   expect(of('[]')).toBeUndefined()
   expect(of('Something new')).toBeUndefined()

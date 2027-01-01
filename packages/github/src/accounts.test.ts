@@ -125,8 +125,8 @@ test(
         if (args[0] === 'auth') return 'tok-octo\n'
         throw new Error(words)
       }).then(() => '', (err: Error) => err.message)
-    assert.equal(await says('gh: Bad credentials (HTTP 401)'), "GitHub no longer takes octo's login: add octo again in OpenAgent's Settings › Accounts")
-    assert.equal(await says('error connecting to api.github.com'), "GitHub could not be asked about octo's login: error connecting to api.github.com")
+    assert.equal(await says('gh: Bad credentials (HTTP 401)'), "GitHub no longer accepts octo's login: add octo again in OpenAgent's Settings › Accounts")
+    assert.equal(await says('error connecting to api.github.com'), "Could not ask GitHub about octo's login: error connecting to api.github.com")
   }),
 )
 

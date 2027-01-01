@@ -77,7 +77,7 @@ export function TicketHeader({
     onReleased()
   }
   const release = async () => {
-    const outcome = await run(() => releaseClaim(host, projectId, ticket.file), 'The claim could not be lifted.')
+    const outcome = await run(() => releaseClaim(host, projectId, ticket.file), 'Could not release the claim.')
     if (outcome.ok) lifted()
   }
   // A run at work on it keeps working, and the ticket is then free for another agent: the release asks first.
@@ -173,7 +173,7 @@ export function TicketHeader({
         onOpenChange={setAsking}
         title="An agent is working on this ticket. Release it anyway?"
         // A run's name is not a sentence's start: it may begin in lowercase, and with a colon in it.
-        body={`${holder ? `The run “${holder}”` : 'The agent'} goes on working, and the ticket can be started or queued again.`}
+        body={`${holder ? `Session “${holder}”` : 'The agent'} keeps working, so a second agent may start on the same ticket.`}
         confirmLabel="Release"
         confirmBusyLabel="Releasing…"
         onConfirm={async () => {
@@ -181,7 +181,7 @@ export function TicketHeader({
           if (!outcome.ok) throw new Error(outcome.error)
         }}
         onSuccess={lifted}
-        fallbackError="The claim could not be lifted."
+        fallbackError="Could not release the claim."
       />
       {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
       {/* The ticket's two pages, as tabs: what it asks, and how it will be done. */}
@@ -303,7 +303,7 @@ export function TicketFacts({
       </dl>
       {sessions.length > 0 && (
         <div className="mt-4 border-t border-hairline pt-4">
-          <h2 className="mb-2 text-xs font-medium text-faint-foreground">Runs on this ticket</h2>
+          <h2 className="mb-2 text-xs font-medium text-faint-foreground">Sessions on this ticket</h2>
           <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={agentId => host.agentHref(projectId, agentId)} onOpen={agentId => host.openAgent(projectId, agentId)} />
         </div>
       )}

@@ -6,7 +6,7 @@ export function BatchCount({ count, max, onChange, className }: { count: number;
   return (
     <Tooltip>
       <TooltipTrigger render={<Stepper value={count} max={max} label="How many agents to start" fewer="One agent fewer" more="One agent more" onChange={onChange} {...(className !== undefined ? { className } : {})} />} />
-      <TooltipContent>How many agents to start: one per entry, from the top of the queue, so at most {max}.</TooltipContent>
+      <TooltipContent>One agent per entry, from the top of the queue. At most {max}.</TooltipContent>
     </Tooltip>
   )
 }

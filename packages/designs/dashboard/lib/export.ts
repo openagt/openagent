@@ -8,9 +8,9 @@ import { download } from './picture.js'
 
 /** What the Share menu downloads, in its order: what each is called, and what it gives. */
 export const EXPORTS: readonly { as: ExportAs; label: string; gives: string }[] = [
-  { as: 'png', label: 'Download as PNG', gives: 'One picture of every board' },
-  { as: 'pdf', label: 'Download as PDF', gives: 'A page per board' },
-  { as: 'html', label: 'Download as HTML', gives: "The design's files, zipped" },
+  { as: 'png', label: 'Download as PNG', gives: "This page's boards in one picture" },
+  { as: 'pdf', label: 'Download as PDF', gives: 'One PDF page per board' },
+  { as: 'html', label: 'Download as HTML', gives: "This page's boards, zipped" },
 ]
 
 /** Download a design as one file, its boards in the views the page shows them in; with `page`, the boards of that page of it. Throws, in words for the person, when it cannot be made. */

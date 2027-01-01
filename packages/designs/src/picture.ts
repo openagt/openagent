@@ -66,9 +66,10 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
     const drawn = failed?.killed ? undefined : await readFile(out).catch(() => undefined)
     if (drawn !== undefined && drawn.length > 0) return drawn
     // Chrome told to stop may close as if all went well: how long it took says it was stopped.
-    if (Date.now() - started >= SHOOT_MS) throw new Error(`Chrome had not drawn it after ${SHOOT_MS / 1000} seconds: a script in it may never end`)
+    if (Date.now() - started >= SHOOT_MS) throw new Error(`Chrome took longer than ${SHOOT_MS / 1000} seconds: a script in a board may never end`)
     // What Chrome said last, after the line that holds the whole command.
-    throw new Error(`Chrome did not draw it: ${failed?.message.trim().split('\n').slice(1).at(-1) ?? 'it closed, and said nothing of why'}`)
+    const said = failed?.message.trim().split('\n').slice(1).at(-1)
+    throw new Error(said ? `Chrome failed: ${said}` : 'Chrome closed without an error message')
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }

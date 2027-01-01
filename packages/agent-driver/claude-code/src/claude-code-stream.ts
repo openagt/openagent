@@ -98,7 +98,7 @@ function retriesNotice(retry: Record<string, unknown>): string {
   const status = typeof retry['error_status'] === 'number' ? ` ${retry['error_status']}` : ''
   const why = typeof retry['error'] === 'string' && retry['error'] !== 'unknown' ? ` (${retry['error'].replace(/_/g, ' ')})` : ''
   const most = typeof retry['max_retries'] === 'number' ? `, up to ${retry['max_retries']} times` : ''
-  return `${status !== '' ? `Claude's API answered${status}${why}` : `Claude's API gave no answer${why}`}: Claude Code asks it again by itself${most}`
+  return `${status !== '' ? `Claude's API answered${status}${why}` : `Claude's API gave no answer${why}`}. Claude Code is retrying${most}.`
 }
 
 /**
@@ -109,7 +109,7 @@ function droppedNotice(line: Record<string, unknown>): string | undefined {
   const outcome = line['prompt_submit_outcome']
   if (typeof outcome !== 'object' || outcome === null || (outcome as Record<string, unknown>)['kind'] !== 'blocked_by_hook') return undefined
   const reason = (outcome as Record<string, unknown>)['reason']
-  return `A hook of Claude Code's settings stopped this message, so Claude did not read it${typeof reason === 'string' && reason.trim() !== '' ? `: ${oneLine(reason)}` : ''}`
+  return `A hook in your Claude Code settings blocked this message, so Claude did not read it${typeof reason === 'string' && reason.trim() !== '' ? `: ${oneLine(reason)}` : ''}`
 }
 
 /** The ids of the requests for what the CLI loaded, and for its MCP servers. */
@@ -198,7 +198,7 @@ export const STOPPED_WAKE_MS = 5_000
 function backgroundStopped(tasks: readonly BackgroundTask[], ms: number): string {
   const named = tasks.map(task => `\`${task.command ?? task.description ?? task.id}\``)
   const minutes = Math.round(ms / 60_000)
-  return `${named.join(', ')} still ran ${minutes} minute${minutes === 1 ? '' : 's'} after the agent's last message, so it was stopped and the turn ended there.`
+  return `${named.join(', ')} still ran ${minutes} minute${minutes === 1 ? '' : 's'} after the agent's last message, so OpenAgent stopped it and ended the turn.`
 }
 
 /**
@@ -918,7 +918,7 @@ export class StreamJsonParser {
         return []
       }
       this.deny(id, 'This question could not be shown. Ask it in your reply instead.')
-      return [{ type: 'notice', message: `Claude Code asked a question in a shape this version of OpenAgent cannot read, so the agent was told to ask it in words.` }]
+      return [{ type: 'notice', message: 'OpenAgent could not show a question Claude asked, so it told Claude to ask it in a message instead.' }]
     }
     this.deny(id, `${tool} needs a person's approval, and nobody here can give it.`)
     return []

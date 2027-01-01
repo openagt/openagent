@@ -85,13 +85,13 @@ describe('the installed skills', () => {
 
   test('no installed skill asks no project for its own', async () => {
     const call = render({ own: { shop: ['notes'] } })
-    await screen.findByText(/No skill is added yet/)
+    await screen.findByText('No skills yet.')
     expect(call.mock.calls.filter(([, name]) => name === 'projectSkills')).toEqual([])
   })
 
-  test('none added says how to add one', async () => {
+  test('none added says so', async () => {
     render()
-    expect(await screen.findByText('No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
+    expect(await screen.findByText('No skills yet.')).toBeTruthy()
   })
 
   test('its switch changes whether every agent gets it by default; Update fetches it again; Remove asks first', async () => {
@@ -105,7 +105,7 @@ describe('the installed skills', () => {
     expect(await screen.findByText('Remove human-parsable?')).toBeTruthy()
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'removeSkill', { name: 'human-parsable' }))
-    expect(await screen.findByText(/No skill is added yet/)).toBeTruthy()
+    expect(await screen.findByText('No skills yet.')).toBeTruthy()
   })
 
   test('its source and its commit are links; the commit is named by its hash, then its place on its branch, with a check for the newest, else Update says the branch it brings (#2919)', async () => {
@@ -219,22 +219,22 @@ describe('installing', () => {
     const call = render({ answers: { installSkill: { ok: true, skill: STYLE } } })
     const install = screen.getByRole('button', { name: 'Add' })
     expect(install.hasAttribute('disabled')).toBe(true)
-    fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: STYLE.source!.address } })
+    fireEvent.change(screen.getByLabelText(/^Address of the skill’s SKILL.md/), { target: { value: STYLE.source!.address } })
     fireEvent.click(install)
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('Apply it to every agent by default?')).toBeTruthy()
+    expect(within(dialog).getByText('Turn this skill on for every agent by default?')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, every agent' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { address: STYLE.source!.address, on: true }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(await screen.findByRole('switch', { name: 'human-parsable: every agent gets it by default' })).toBeTruthy()
-    expect((screen.getByLabelText(/The address of its SKILL.md/) as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText(/^Address of the skill’s SKILL.md/) as HTMLInputElement).value).toBe('')
   })
 
   test('pasted, off by default: no run gets it until a project, a profile or a session turns it on', async () => {
     const call = render({ answers: { installSkill: { ok: true, skill: NOTES } } })
     fireEvent.click(screen.getByRole('radio', { name: 'Paste' }))
     const text = '---\nname: notes\ndescription: Keep notes as you go.\n---\n'
-    fireEvent.change(screen.getByLabelText(/Its SKILL.md/), { target: { value: text } })
+    fireEvent.change(screen.getByLabelText(/^The skill’s SKILL.md/), { target: { value: text } })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'No, only where turned on' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { text, on: false }))
@@ -242,7 +242,7 @@ describe('installing', () => {
 
   test('once added, the keyboard is in the emptied field, as Add is disabled by then; a Cancel gives it back to Add', async () => {
     render({ answers: { installSkill: { ok: true, skill: STYLE } } })
-    const field = screen.getByLabelText(/The address of its SKILL.md/)
+    const field = screen.getByLabelText(/^Address of the skill’s SKILL.md/)
     const add = screen.getByRole('button', { name: 'Add' })
     fireEvent.change(field, { target: { value: STYLE.source!.address } })
     add.focus()
@@ -256,7 +256,7 @@ describe('installing', () => {
 
   test('a refusal is said in the question, which stays', async () => {
     render({ answers: { installSkill: { ok: false, error: 'There is no SKILL.md there.' } } })
-    fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: 'https://github.com/me/skills/tree/main/nothing' } })
+    fireEvent.change(screen.getByLabelText(/^Address of the skill’s SKILL.md/), { target: { value: 'https://github.com/me/skills/tree/main/nothing' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, every agent' }))
     expect((await within(screen.getByRole('alertdialog')).findByRole('alert')).textContent).toBe('There is no SKILL.md there.')

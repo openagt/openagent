@@ -7,7 +7,7 @@ export function LostStreamNotice() {
   return (
     <div role="status" className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-2 md:px-8 text-sm text-muted-foreground">
       <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
-      Live stream lost — reconnecting. The session keeps running; this view may be behind.
+      Reconnecting… This page may be out of date. The session keeps running.
     </div>
   )
 }

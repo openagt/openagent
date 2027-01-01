@@ -87,13 +87,13 @@ export function atRowsPace(opened: AutomationDraft, row: SchedulerCommand): Auto
  * for the form is then changed in that file.
  */
 export function draftProblem(draft: AutomationDraft, file?: string): string | undefined {
-  if (draft.name.trim() === '') return draft.onThisMachine ? 'Give it a name, like answer-comments.' : 'Give it a name. It becomes the command, like /answer-comments.'
-  if (nameProblem(draft.name) !== undefined) return "Give it another name: the one above cannot be an automation's."
-  if (draft.prompt.trim() === '') return 'Write what the agent is told.'
-  if (draft.prompt.trim().length > TEXT_MAX) return `What the agent is told is ${draft.prompt.trim().length} characters, and this form takes ${TEXT_MAX} at most. ${file === undefined ? 'Save a shorter one, then write the rest into the file.' : `Change it in its file, ${file}.`}`
-  if (draft.when.trim().length > TEXT_MAX) return `The shell line is ${draft.when.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
-  if (draft.when.trim() !== '' && draft.waitsFor.trim().length > TEXT_MAX) return `What the line waits for is ${draft.waitsFor.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
-  if (draft.pace.kind === 'work' && draft.when.trim() === '') return 'Say when it runs: on a pace, by a shell line, or both.'
+  if (draft.name.trim() === '') return 'Give it a name, like answer-comments.'
+  if (nameProblem(draft.name) !== undefined) return 'Give it a valid name.'
+  if (draft.prompt.trim() === '') return 'Write a prompt.'
+  if (draft.prompt.trim().length > TEXT_MAX) return `The prompt is ${draft.prompt.trim().length} characters, and this form takes ${TEXT_MAX} at most. ${file === undefined ? 'Save a shorter one, then add the rest in its file.' : `Change it in its file, ${file}.`}`
+  if (draft.when.trim().length > TEXT_MAX) return `The shell command is ${draft.when.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
+  if (draft.when.trim() !== '' && draft.waitsFor.trim().length > TEXT_MAX) return `The condition is ${draft.waitsFor.trim().length} characters, and this form takes ${TEXT_MAX} at most.`
+  if (draft.pace.kind === 'work' && draft.when.trim() === '') return 'Set how often it runs, or write a shell command.'
   return paceProblem(draft.pace)
 }
 
@@ -101,7 +101,7 @@ export function draftProblem(draft: AutomationDraft, file?: string): string | un
 export function nameProblem(typed: string): string | undefined {
   const name = typed.trim()
   if (name === '') return undefined
-  if (!isCommandName(name)) return 'A name is lower-case letters, digits and dashes, never three dashes in a row, like answer-comments.'
+  if (!isCommandName(name)) return 'Use lower-case letters and digits, with single dashes between them, like answer-comments.'
   if (name.length > MAX_NAME) return `A name is ${MAX_NAME} characters at most.`
   return undefined
 }
@@ -192,15 +192,15 @@ export function triedLine(output: unknown): TriedLine {
   const answer = record(output)
   const printed = typeof answer['printed'] === 'string' ? answer['printed'] : ''
   const lastRun = typeof answer['lastRun'] === 'string' ? { lastRun: answer['lastRun'] } : {}
-  if (answer['ran'] !== true) return { ...lastRun, printed, verdict: `The line failed${typeof answer['error'] === 'string' && answer['error'] !== '' ? `: ${answer['error']}` : '.'}`, tone: 'failed' }
-  return answer['due'] === true ? { ...lastRun, printed, verdict: 'It printed something: an agent would start now.', tone: 'start' } : { ...lastRun, printed, verdict: 'It printed nothing to do: no agent would start.', tone: 'quiet' }
+  if (answer['ran'] !== true) return { ...lastRun, printed, verdict: `The command failed${typeof answer['error'] === 'string' && answer['error'] !== '' ? `: ${answer['error']}` : '.'}`, tone: 'failed' }
+  return answer['due'] === true ? { ...lastRun, printed, verdict: 'It found work: an agent would start now.', tone: 'start' } : { ...lastRun, printed, verdict: 'It found no work: no agent would start.', tone: 'quiet' }
 }
 
 /** Read what `scheduler write-line` printed: the line, or why no line can do it. Forgiving: an answer that is neither reads as a line not written. */
 export function writtenLine(output: unknown): { line: string } | { said: string } {
   const answer = record(output)
   if (typeof answer['line'] === 'string' && answer['line'] !== '') return { line: answer['line'] }
-  return { said: typeof answer['none'] === 'string' ? `No line can do that: ${answer['none']}` : 'The line was not written.' }
+  return { said: typeof answer['none'] === 'string' ? `No shell command can do that: ${answer['none']}` : 'Could not write the command.' }
 }
 
 /** Read what `scheduler add` or `edit` printed: the file it wrote, where a run's checkout starts, whether it is kept on this machine alone, and the tool's name for what the file says now, when it gives one. */
@@ -209,13 +209,9 @@ export function savedFile(output: unknown): { file: string; startsFrom: string; 
   return { file: typeof answer['file'] === 'string' ? answer['file'] : 'a skill file', startsFrom: typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD', onThisMachine: answer['onThisMachine'] === true, ...(typeof answer['version'] === 'string' ? { version: answer['version'] } : {}) }
 }
 
-/** When a row kept on this machine can start: at once once switched on while the scheduler runs, else once it runs too. */
-const canStart = (schedulerRuns: boolean): string => (schedulerRuns ? 'can start as soon as you switch it on' : 'can start once you switch it on and the scheduler runs')
-
 /** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a run's checkout starts; one kept on this machine needs nothing. */
-export function savedWords(saved: { startsFrom: string; onThisMachine: boolean }, schedulerRuns: boolean): string {
-  if (saved.onThisMachine) return `It is kept on this computer alone: nothing to commit, and nobody else gets the row. Its row ${canStart(schedulerRuns)}. Its prompt is in the record of each run, which is shared where this project shares its records.`
-  return `It is a file of yours, in this project, and nothing was committed for you. ${startsWhen(saved.startsFrom)}`
+export function savedWords(saved: { startsFrom: string; onThisMachine: boolean }): string {
+  return saved.onThisMachine ? 'Nothing to commit: it is kept on this computer only.' : startsWhen(saved.startsFrom)
 }
 
 /**
@@ -226,8 +222,8 @@ export function savedWords(saved: { startsFrom: string; onThisMachine: boolean }
  * shows the change.
  */
 export function editedWords(saved: { startsFrom: string }): string {
-  const once = saved.startsFrom === 'HEAD' ? 'once you commit the change' : `once the change is on ${saved.startsFrom}: commit it and bring it there`
-  return `It is a change to a file of yours, in this project, and nothing was committed for you. An agent is told the new words only ${once}. The pace and the shell line are read from your file, so the scheduler uses the new ones from its next look. Its past runs, its switch and your picks for it stay.`
+  const once = saved.startsFrom === 'HEAD' ? 'once you commit the file' : `once the file is committed and on ${saved.startsFrom}`
+  return `A new schedule applies now. A new prompt applies ${once}.`
 }
 
 /**
@@ -236,16 +232,16 @@ export function editedWords(saved: { startsFrom: string }): string {
  * a change of theirs to commit when it is shared, and the rest on this machine.
  */
 export function keptWhereHint(opened: OpenedAutomation | undefined): string {
-  if (!opened) return 'Saved for you, in this project, on this computer. No tracked file changes.'
-  return opened.draft.onThisMachine ? `Kept on this computer alone, outside git: ${opened.file}.` : `Its words and its pace are in a skill file of this project, ${opened.file}: a change to them is yours to commit. The rest is saved on this computer.`
+  if (!opened) return 'Applies only to this project on this computer.'
+  return opened.draft.onThisMachine ? `Saved on this computer only, in ${opened.file}.` : `The prompt and the schedule are saved in ${opened.file}, for you to commit. A time of day and everything else apply on this computer only.`
 }
 
 /** What a row says before its automation is removed, for the person to confirm: what is deleted, what of it can be brought back, and what stays. */
 export function removeWarning(command: { onThisMachine?: true; untracked?: true }): string {
-  const rest = 'Its switch and your picks for it go with it. The records of its past runs stay.'
-  if (command.onThisMachine) return `Its file is deleted. It is kept on this computer alone, outside git, so it cannot be brought back. ${rest}`
-  if (command.untracked) return `Its skill file is deleted from your files in this project. It was never committed, so nobody else has it, and it cannot be brought back. ${rest}`
-  return `Its skill file is deleted from your files in this project, and nothing is committed for you. Git can bring back only what you committed of it: a file never committed, or your last changes to it, cannot be brought back. Everyone else who has the project keeps the row until your deletion reaches them. ${rest}`
+  const rest = 'Its past sessions stay.'
+  if (command.onThisMachine) return `It is deleted forever: it exists only on this computer. ${rest}`
+  if (command.untracked) return `It is deleted forever: its file was never committed. ${rest}`
+  return `Its skill file is deleted. Everyone else keeps the automation until you commit and push the deletion. Changes you never committed are lost forever. ${rest}`
 }
 
 /**
@@ -257,19 +253,19 @@ export function removedWords(title: string, output: unknown): string {
   const answer = record(output)
   const file = typeof answer['file'] === 'string' ? answer['file'] : 'its file'
   const startsFrom = typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD'
-  if (answer['onThisMachine'] === true) return `Removed ${title}: ${file} is deleted. Nothing to commit.`
-  if (answer['git'] === 'committed') return `Removed ${title}: ${file} is deleted, and nothing was committed for you. ${startsFrom === 'HEAD' ? 'Commit the deletion.' : `Commit the deletion and bring it to ${startsFrom}: until then everyone else who has the project keeps the row.`}`
-  if (answer['git'] === 'staged') return `Removed ${title}: ${file} is deleted. It was staged and never committed, so a commit made now would still add it: take it out of the next commit with "git rm --cached ${file}".`
-  if (answer['git'] === 'nothing') return `Removed ${title}: ${file} is deleted. Git never had the file, so there is nothing to commit.`
-  return `Removed ${title}: ${file} is deleted. What git holds of it could not be read: look with "git status".`
+  if (answer['onThisMachine'] === true) return `Deleted ${title}.`
+  if (answer['git'] === 'committed') return `Deleted ${title}. ${startsFrom === 'HEAD' ? `Commit the deletion of ${file}.` : `Everyone else keeps it until the deletion of ${file} is committed and on ${startsFrom}.`}`
+  if (answer['git'] === 'staged') return `Deleted ${title}. Its file is still staged, so your next commit would add it: unstage it with "git rm --cached ${file}".`
+  if (answer['git'] === 'nothing') return `Deleted ${title}. Nothing to commit: its file was never in git.`
+  return `Deleted ${title}. Could not read whether there is something to commit: check ${file} with "git status".`
 }
 
 /** What the form says of where a draft will be saved, under its two choices. */
-export function whereHint(draft: AutomationDraft, schedulerRuns: boolean): string {
-  return draft.onThisMachine ? `Kept on this computer alone, outside git. The row starts switched off, and ${canStart(schedulerRuns)}.` : 'Saved as a skill file in this project, which you commit. The row starts switched off.'
+export function whereHint(draft: AutomationDraft): string {
+  return draft.onThisMachine ? 'It is saved switched off, on this computer only.' : 'It is saved switched off, as a skill file for you to commit.'
 }
 
 /** Where a saved automation's file has to get to before its row can start, in a sentence. */
 export function startsWhen(startsFrom: string): string {
-  return startsFrom === 'HEAD' ? 'Its row cannot start before you commit the file.' : `Its row cannot start before the file is on ${startsFrom}: commit it and bring it there.`
+  return startsFrom === 'HEAD' ? 'It cannot start until you commit the file.' : `It cannot start until the file is committed and on ${startsFrom}.`
 }

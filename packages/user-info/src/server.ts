@@ -27,7 +27,7 @@ export const removePicture = act(async (host: RpcComputerHost, _input: object): 
  * their sign-in: the one kept here is the machine owner's, and nobody signed in changes it.
  */
 function fromGitHub(host: RpcComputerHost): void {
-  if (host.caller) throw new Error('On a shared machine, your name and picture are your GitHub account’s.')
+  if (host.caller) throw new Error('On a shared computer, your name and picture come from your GitHub account.')
 }
 
 /** What copying a GitHub profile did: whether the person's name or picture changed, and the login GitHub answered for. */
@@ -44,7 +44,7 @@ export function copyingFrom(profile: (login: string) => Promise<ProfileOutcome>)
   return async (host: RpcComputerHost, input: { login: string }): Promise<Copied> => {
     fromGitHub(host)
     const login = typeof input.login === 'string' ? input.login.trim().replace(/^@/, '') : ''
-    if (!login) throw new Error('Type a GitHub login.')
+    if (!login) throw new Error('Type a GitHub username.')
     const said = await profile(login)
     if (!said.ok) throw new Error(said.detail)
     const kept = await host.settings.get(PERSON_INFO)

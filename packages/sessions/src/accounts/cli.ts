@@ -93,7 +93,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     const account = readAccounts(wiring.path(list)).find(a => (named === undefined ? a.login === undefined : a.name === named))
     return account === undefined || ownsIt(caller, account)
   }
-  const notTheirs = (named: string | undefined): number => refuse(`That ${list} account is ${named === undefined && caller ? whoseIs(caller, {}) : 'someone else’s'}: only they change it.`)
+  const notTheirs = (named: string | undefined): number => refuse(`That ${logins.service} account is ${named === undefined && caller ? whoseIs(caller, {}) : 'someone else’s'}: only they can change it.`)
   if (command === 'share' && argv.length === 4 && name !== undefined && (argv[3] === 'on' || argv[3] === 'off')) {
     if (!caller) return refuse('Sharing is for a machine shared by a team.')
     try {

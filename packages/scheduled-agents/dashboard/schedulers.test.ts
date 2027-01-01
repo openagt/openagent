@@ -110,14 +110,14 @@ describe('a scheduler row, from what status printed', () => {
         at: '2026-10-03T10:00:00.000Z',
         decisions: [
           { command: 'triage', outcome: 'unreadable schedule: unknown key evry' },
-          { command: 'plan', outcome: 'unlisted automation: a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want' },
+          { command: 'plan', outcome: 'unlisted automation: a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want' },
           { command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' },
         ],
       },
       schedule: [{ command: 'plan', every: '1d' }],
       unreadable: [
         { skill: 'triage', reason: 'unknown key evry' },
-        { skill: 'plan', reason: 'a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want', own: true },
+        { skill: 'plan', reason: 'a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want', own: true },
         { skill: 'half' },
         { reason: 'no name' },
         { skill: 'odd', reason: 7 },
@@ -127,11 +127,11 @@ describe('a scheduler row, from what status printed', () => {
     })
     expect(row.unreadable).toEqual([
       { skill: 'triage', reason: 'unknown key evry' },
-      { skill: 'plan', reason: 'a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want', own: true },
+      { skill: 'plan', reason: 'a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want', own: true },
     ])
     expect(row.unreadable.map(unlistedWords)).toEqual([
-      'The schedule of the triage skill cannot be read, so it is not listed: unknown key evry',
-      'The automation plan, kept on this computer, is not listed: a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want',
+      'Could not read the schedule of triage: unknown key evry',
+      'The automation plan is not listed: a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want',
     ])
     expect(row.commands[0]!.decision).toEqual({ command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' })
   })
@@ -174,13 +174,13 @@ describe('in words', () => {
     expect(schedulerStatus({ ...row, on: false }).label).toBe('off')
   })
 
-  test('the pace, as a sentence: an interval spelled out, what the check waits for, or both; a check with no plain line is "when its shell line prints something"', () => {
+  test('the pace, as a sentence: an interval spelled out, what the check waits for, or both; a check with no plain line is "when its shell command prints something"', () => {
     const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect(pace({ ...base, every: '1d' })).toBe('Every day')
-    expect(pace({ ...base, when: 'npx queue' })).toBe('When its shell line prints something')
+    expect(pace({ ...base, when: 'npx queue' })).toBe('When its shell command prints something')
     expect(pace({ ...base, when: 'npx queue', waitsFor: 'when the queue holds a task' })).toBe('When the queue holds a task')
-    expect(pace({ ...base, every: '6h', when: 'x' })).toBe('Every 6 hours at most, when its shell line prints something')
-    expect(pace({ ...base, every: '15m', when: 'x', waitsFor: 'when a ticket has no plan' })).toBe('Every 15 minutes at most, when a ticket has no plan')
+    expect(pace({ ...base, every: '6h', when: 'x' })).toBe('When its shell command prints something, at most every 6 hours')
+    expect(pace({ ...base, every: '15m', when: 'x', waitsFor: 'when a ticket has no plan' })).toBe('When a ticket has no plan, at most every 15 minutes')
     expect([spelled('1m'), spelled('1h'), spelled('7d'), spelled('2w'), spelled('1mo'), spelled('soon'), spelled('0d'), spelled('d'), spelled('-3h'), spelled('06h')]).toEqual(['1 minute', '1 hour', '7 days', '2 weeks', '1 month', 'soon', '0d', 'd', '-3h', '6 hours'])
     // An interval of the skill's the tool would not have read is shown as written.
     expect(pace({ ...base, every: '2y' })).toBe('Every 2y')
@@ -189,10 +189,10 @@ describe('in words', () => {
   test("the pace in force is this computer's where a person set one: its interval, a time of day, or whenever there is work; a pick that cannot be followed leaves the skill's", () => {
     const skill = { command: 'a', on: true, publish: 'pr' as const, ...MADE, every: '6h', when: 'x', waitsFor: 'when a ticket has no plan' }
     const since = '2026-10-08T07:00:00.000Z'
-    expect(pace({ ...skill, pace: { every: '30m', since } })).toBe('Every 30 minutes at most, when a ticket has no plan')
+    expect(pace({ ...skill, pace: { every: '30m', since } })).toBe('When a ticket has no plan, at most every 30 minutes')
     // Beside a check a time of day is "from": the command starts once the check finds work, which may be later that day.
-    expect(pace({ ...skill, pace: { every: '2d', at: '10:00', since } })).toBe('Every 2 days from 10:00, when a ticket has no plan')
-    expect(pace({ ...skill, pace: { every: '2w', since } })).toBe('Every 2 weeks at most, when a ticket has no plan')
+    expect(pace({ ...skill, pace: { every: '2d', at: '10:00', since } })).toBe('When a ticket has no plan, at most every 2 days, not before 10:00')
+    expect(pace({ ...skill, pace: { every: '2w', since } })).toBe('When a ticket has no plan, at most every 2 weeks')
     expect(pace({ ...skill, pace: { work: true } })).toBe('When a ticket has no plan')
     expect(pace({ command: 'a', on: true, publish: 'pr', ...MADE, every: '1d', pace: { every: '1mo', at: '9:05', since } })).toBe('Every month at 09:05')
     // No check to ask: "whenever there is work" cannot be followed, the skill's interval stands.
@@ -236,9 +236,9 @@ describe('in words', () => {
     expect(draftOf({ ...skill, pace: { work: false, every: '2d', since } as never })).toEqual({ kind: 'every', count: '2', unit: 'd', at: '' })
 
     // What the row would read as, saved.
-    expect(pace(withDraft(skill, { kind: 'every', count: '2', unit: 'd', at: '10:00' }))).toBe('Every 2 days from 10:00, when its shell line prints something')
-    expect(pace(withDraft({ ...skill, pace: { every: '30m', since } }, { kind: 'skill' }))).toBe('Every 6 hours at most, when its shell line prints something')
-    expect(pace(withDraft(skill, { kind: 'work' }))).toBe('When its shell line prints something')
+    expect(pace(withDraft(skill, { kind: 'every', count: '2', unit: 'd', at: '10:00' }))).toBe('When its shell command prints something, at most every 2 days, not before 10:00')
+    expect(pace(withDraft({ ...skill, pace: { every: '30m', since } }, { kind: 'skill' }))).toBe('When its shell command prints something, at most every 6 hours')
+    expect(pace(withDraft(skill, { kind: 'work' }))).toBe('When its shell command prints something')
     expect(withDraft(skill, { kind: 'every', count: '', unit: 'd', at: '' })).toBe(skill)
   })
 
@@ -251,8 +251,8 @@ describe('in words', () => {
     expect(nextWords(new Date(2026, 9, 15, 10, 0), now)).toBe('15 Oct 10:00')
     expect(nextWords(new Date(2026, 10, 7, 10, 0), now)).toBe('7 Nov 10:00')
     // Read off an old tick: the time has passed, and the scheduler has not looked since.
-    expect(nextWords(new Date(2026, 9, 8, 10, 0), now)).toBe('as soon as the scheduler looks')
-    expect(nextWords(new Date(2026, 9, 3, 10, 0), now)).toBe('as soon as the scheduler looks')
+    expect(nextWords(new Date(2026, 9, 8, 10, 0), now)).toBe('within a minute')
+    expect(nextWords(new Date(2026, 9, 3, 10, 0), now)).toBe('within a minute')
     const waiting = { command: 'a', on: true, publish: 'pr' as const, ...MADE, decision: { command: 'a', outcome: 'not due (next start from 2026-10-10 10:00, every 2d at 10:00)' } }
     expect(decided(waiting, now)).toBe('Next start Saturday 10:00')
     // Beside a shell line the time is where the wait ends, not the start: it still needs work.
@@ -267,8 +267,6 @@ describe('in words', () => {
     expect(atOnce({ ...base, skillAgents: 2, agents: 1 })).toBe(1)
     expect(atOnce({ ...base, agents: 3 })).toBe(3)
     expect([atOnceWords(1), atOnceWords(2), atOnceWords(10)]).toEqual(['One at a time', 'Up to 2 at once', 'Up to 10 at once'])
-    // A row with each counts across what it answers, one agent each.
-    expect([atOnceWords(1, true), atOnceWords(4, true)]).toEqual(['One at a time, whatever it answers', 'Up to 4 at once, one per thing it answers'])
     // Worth saying when it is more than one, or a person set it, even to one.
     expect([saysAtOnce(base), saysAtOnce({ ...base, skillAgents: 2 }), saysAtOnce({ ...base, agents: 1 }), saysAtOnce({ ...base, skillAgents: 2, agents: 1 })]).toEqual([false, true, true, true])
 
@@ -342,7 +340,7 @@ describe('in words', () => {
 
   test("what a row's runs do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
     const base = { command: 'a', on: true, ...MADE }
-    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request', 'Merge every PR'])
+    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request', 'Merge every pull request'])
     expect(publishes({ ...base, publish: 'merge', finishes: 'Only updates tickets. It never opens a pull request.' })).toBe('Only updates tickets')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Follows the session it answers.' })).toBe('Follows the session it answers')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Pushes v1.2 tags' })).toBe('Pushes v1.2 tags')
@@ -360,7 +358,7 @@ describe('in words', () => {
     expect(said('cap reached (1 in flight: 2026-10-03T10-00-00-000Z on other-box)')).toBe('One is already running')
     expect(said('cap reached (3 in flight: a on x, b on y, c on z)')).toBe('3 are already running')
     // The quota holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
-    expect(said('quota: the week is 90% used')).toBe('Waits for quota: the week is 90% used')
+    expect(said('quota: the week is 90% used')).toBe('Waits: the week is 90% used')
     // A reason only the tool knows stays in the tool's words.
     expect(said('check failed: not found: queue')).toBe('Check failed: not found: queue')
     expect(said('not ready: `claude` is not logged in.')).toBe('Not ready: `claude` is not logged in.')
@@ -387,7 +385,7 @@ describe('in words', () => {
     const unpublished = "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there"
     expect(said(unpublished)).toBe('Cannot start yet: its skill is not on origin/main')
     expect(said(unpublished, { on: false })).toBeUndefined()
-    expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main, as this computer last saw it')
+    expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main (as of the last fetch)')
     expect(said("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
     // The same words for what "Run now" answered, which is a decision with no row's switch to read.
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
@@ -430,7 +428,7 @@ describe('when a row that is on starts next', () => {
     expect(nextStart(work, now)).toBe('Starts when there is work')
   })
 
-  test('"No wait" picked here, or a skill that names no interval: it starts when there is work, whenever it last started', () => {
+  test('"No limit" picked here, or a skill that names no interval: it starts when there is work, whenever it last started', () => {
     expect(nextStart({ ...work, pace: { work: true }, lastRun: ago(60_000) }, now)).toBe('Starts when there is work')
     const { every: _every, ...unpaced } = work
     expect(nextStart({ ...unpaced, lastRun: ago(60_000) }, now)).toBe('Starts when there is work')
@@ -438,8 +436,8 @@ describe('when a row that is on starts next', () => {
 
   test('a row that runs by time alone says no "if there is work": the time left, then the scheduler\'s next look', () => {
     expect(nextStart({ ...timed, lastRun: ago(HOUR) }, now)).toBe('Next start in 23h')
-    expect(nextStart({ ...timed, lastRun: ago(25 * HOUR) }, now)).toBe("Starts at the scheduler's next look")
-    expect(nextStart(timed, now)).toBe("Starts at the scheduler's next look")
+    expect(nextStart({ ...timed, lastRun: ago(25 * HOUR) }, now)).toBe('Starts within a minute')
+    expect(nextStart(timed, now)).toBe('Starts within a minute')
   })
 
   test('a pace set on this computer stands in for the skill\'s; with a time of day the next start is that time, as a day and an hour', () => {
@@ -457,7 +455,7 @@ describe('when a row that is on starts next', () => {
     expect(said('not due')).toBe('Next start in 3h, if there is work')
     expect(said('started 2026-10-08T09-00-00-000Z')).toBe('Next start in 3h, if there is work')
     expect(said('cap reached (1 in flight, cap 1)')).toBe('One is already running')
-    expect(said('quota: 96% of the week used')).toBe('Waits for quota: 96% of the week used')
+    expect(said('quota: 96% of the week used')).toBe('Waits: 96% of the week used')
     expect(said('check failed: it needs jq, which is not installed on this computer')).toBe('Check failed: it needs jq, which is not installed on this computer')
     // A row its coding agent cannot run says so whatever the pace says.
     expect(startsNext({ ...row, runsOn: 'codex', able: ['claude-code'] }, now)).toBe('Cannot start on Codex: its skill is not in .agents/skills')

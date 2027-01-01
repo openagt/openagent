@@ -53,7 +53,7 @@ export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRun
     // This tool's own link, named as the branch a kept checkout is on: it stays with its checkout.
     const target = await readlink(join(dir, name)).catch(() => undefined)
     if (target !== undefined && kept.some(entry => entry.path === `${BRANCHES_DIR}/${target}`)) continue
-    kept.push({ path, reason: 'not made by branches' })
+    kept.push({ path, reason: 'not made by OpenAgent' })
   }
   // rmdir, never a recursive remove: a file that appeared since the listing keeps the directory.
   const gone = kept.length === 0 && (await rmdir(dir).then(() => true, () => false))

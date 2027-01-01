@@ -12,12 +12,12 @@ import type { DriverEffort } from '@openagt/agent-driver/browser'
 /** How a row's runs may end, as a person picks it, in the order offered, with its label: the default first. */
 export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
   pr: 'Open a pull request',
-  merge: 'Merge every PR',
+  merge: 'Merge every pull request',
 }
 
 /** What each choice means, under its label. */
 export const PUBLISH_DETAILS: Readonly<Record<PublishPick, string>> = {
-  pr: 'The default. It merges on its own only where a skill of the run allows it.',
+  pr: 'The default. It merges on its own only if one of the agent’s skills allows it.',
   merge: 'Every pull request merges on its own once its checks pass, unreviewed.',
 }
 
@@ -120,7 +120,7 @@ export function modelLabel(agents: readonly AgentModels[], agent: AgentName, id:
 }
 
 /** What a row that also resumes runs says beside its picks: a run it continues keeps its own. */
-export const EACH_KEEPS_OWN = 'A run it continues goes on with the coding agent, model and publish level that started it'
+export const EACH_KEEPS_OWN = 'Sessions it resumes keep the settings they started with'
 
 /** The levels of effort a model of an agent takes, as the agent lists them: none for a model it does not list, or that takes none. */
 export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, model: string | undefined): readonly DriverEffort[] {
@@ -177,7 +177,7 @@ export interface UnreadableSchedule {
 
 /** What the page says of something the scheduler could not list, in a sentence. */
 export function unlistedWords(unreadable: UnreadableSchedule): string {
-  return unreadable.own ? `The automation ${unreadable.skill}, kept on this computer, is not listed: ${unreadable.reason}` : `The schedule of the ${unreadable.skill} skill cannot be read, so it is not listed: ${unreadable.reason}`
+  return `${unreadable.own ? `The automation ${unreadable.skill} is not listed` : `Could not read the schedule of ${unreadable.skill}`}: ${unreadable.reason}`
 }
 
 /** One project's scheduler, as its `status` answered. */
@@ -375,21 +375,22 @@ function everyWords(every: string): string {
   return read?.count === 1 ? UNIT_WORDS[read.unit] : spelled(every)
 }
 
-const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+/** A text as a sentence starts: with a capital. */
+export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** A sentence with its full stop, added only when it has none. */
 export const stopped = (text: string): string => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
 
 /** What a row with a shell line waits for, when its words do not say: the line itself. */
-export const PRINTS_SOMETHING = 'when its shell line prints something'
+export const PRINTS_SOMETHING = 'when its shell command prints something'
 
 /**
- * How often a scheduled command runs, as a sentence, by the pace in force: this machine's, else
- * its skill's. An interval is "Every 6 hours", with "at most" before what its check waits for
- * when it has a check; a time of day is "Every 2 days at 10:00"; a command its check alone paces
- * says what the check waits for. A check whose skill gives no plain line is "when its check finds
- * work". Beside a check a time of day is "from 10:00": the command starts once the check finds
- * work, which may be later that day.
+ * When a scheduled command runs, as a sentence, by the pace in force: this machine's, else its
+ * skill's. By time alone, an interval is "Every 6 hours", and with a time of day "Every 2 days at
+ * 10:00". With a check, what it waits for comes first, then the interval: "When a ticket needs a
+ * plan, at most every 10 minutes", and with a time of day "…, at most every 2 days, not before
+ * 10:00", since the command starts once the check finds work, which may be later that day. A check
+ * whose skill gives no plain line is {@link PRINTS_SOMETHING}.
  */
 export function pace(command: SchedulerCommand): string {
   const waits = command.waitsFor ?? PRINTS_SOMETHING
@@ -399,7 +400,7 @@ export function pace(command: SchedulerCommand): string {
   const every = inForce ? everyWords(inForce.every.text) : command.pace === undefined && command.every !== undefined ? command.every : undefined
   if (every === undefined) return sentence(waits)
   if (command.when === undefined) return inForce?.at ? `Every ${every} at ${inForce.at.text}` : `Every ${every}`
-  return inForce?.at ? `Every ${every} from ${inForce.at.text}, ${waits}` : `Every ${every} at most, ${waits}`
+  return `${sentence(waits)}, at most every ${every}${inForce?.at ? `, not before ${inForce.at.text}` : ''}`
 }
 
 /** Whether the pace a command runs at is one a person set on this machine, not its skill's. */
@@ -470,18 +471,13 @@ export function saysAtOnce(command: SchedulerCommand): boolean {
   return atOnce(command) > 1 || command.agents !== undefined
 }
 
-/**
- * A number of agents at once, as a sentence: "One at a time", "Up to 3 at once". A row with `each`
- * counts it across what its check names (an issue or a pull request, say): each thing gets one
- * agent at a time, and different ones go on side by side up to that number.
- */
-export function atOnceWords(count: number, each?: boolean): string {
-  if (each) return count === 1 ? 'One at a time, whatever it answers' : `Up to ${count} at once, one per thing it answers`
+/** A number of agents at once, as a sentence: "One at a time", "Up to 3 at once". */
+export function atOnceWords(count: number): string {
   return count === 1 ? 'One at a time' : `Up to ${count} at once`
 }
 
-/** What a row with `each`'s number at once means, said beside where it is set. */
-export const EACH_AT_ONCE = 'Each thing it answers, an issue or a pull request say, gets one agent at a time, never two; different ones go on side by side, up to this many at once'
+/** What a row with `each`'s number at once counts, said beside where it is set: each thing its check names gets one agent at a time, and different ones go on side by side. */
+export const EACH_AT_ONCE = 'Never two on the same item, such as an issue or a pull request'
 
 
 /** A number of agents at once as the Edit box holds it while a person picks: the skill's own, or a count as typed. */
@@ -513,7 +509,7 @@ export function publishes(command: Pick<SchedulerCommand, 'publish' | 'finishes'
  * for a command switched off here, whose row says "Off", for one switched on that no tick has
  * decided yet, and for one the tick started, whose row says when it last ran. A decision is said in
  * plain words where the tool's own are a rule's shorthand ("Nothing waiting now", "One is already running",
- * "Waits for quota: …"), and in the tool's words with a capital where they carry a reason only the
+ * "Waits: …" for a usage limit), and in the tool's words with a capital where they carry a reason only the
  * tool knows (`Check failed: …`). A command whose wait is not over says when it starts next:
  * "Next start in 3h, if there is work", "Next start Saturday 10:00".
  */
@@ -549,7 +545,7 @@ export function cannotRun(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'a
 }
 
 /** That a skill is not yet where a run's checkout starts: not committed, with no remote; else not on that branch, as this clone or this machine last saw it. */
-const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ', as this computer last saw it' : ''}`)
+const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ' (as of the last fetch)' : ''}`)
 
 const notThere = (agent: string, dir: string): string => `Cannot start on ${agent}: its skill is not in ${dir}`
 
@@ -585,7 +581,7 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   const capped = /^cap reached \((\d+) in flight/.exec(outcome)
   if (capped) return capped[1] === '1' ? 'One is already running' : `${capped[1]} are already running`
   const quota = /^quota: (.*)$/.exec(outcome)
-  if (quota) return `Waits for quota: ${quota[1]}`
+  if (quota) return `Waits: ${quota[1]}`
   return sentence(outcome)
 }
 
@@ -605,11 +601,11 @@ function waitWords(ms: number): string {
  * day ("Next start tomorrow 10:00"), with ", if there is work" for a row with a shell line. Once
  * the wait is over, or with no wait: "Starts when there is work" for a row with a shell line,
  * which the scheduler asks every minute; a row that runs by time alone starts at the scheduler's
- * next look. Counted from the row's last start as the scheduler lists it, like the scheduler's own.
+ * next look, within a minute. Counted from the row's last start as the scheduler lists it, like the scheduler's own.
  */
 export function nextStart(command: SchedulerCommand, now: Date = new Date()): string {
   const work = command.when !== undefined
-  const soon = work ? 'Starts when there is work' : "Starts at the scheduler's next look"
+  const soon = work ? 'Starts when there is work' : 'Starts within a minute'
   const skills = command.every === undefined ? undefined : parseInterval(command.every)
   const inForce = paceInForce(command.pace, { ...(skills ? { every: skills } : {}), ...(command.when !== undefined ? { when: command.when } : {}) })
   if (!inForce) return soon
@@ -645,10 +641,10 @@ export function schedulerStopped(row: Pick<SchedulerRow, 'on' | 'running'>): str
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** A coming local time, for a person: "today 10:00", "tomorrow 10:00", the weekday within a week ("Saturday 10:00"), else the date ("24 Oct 10:00"). A time already past, read off an old tick, is "as soon as the scheduler looks". */
+/** A coming local time, for a person: "today 10:00", "tomorrow 10:00", the weekday within a week ("Saturday 10:00"), else the date ("24 Oct 10:00"). A time already past, read off an old tick, is "within a minute", at the scheduler's next look. */
 export function nextWords(when: Date, now: Date): string {
   const two = (n: number): string => String(n).padStart(2, '0')
-  if (when.getTime() <= now.getTime()) return 'as soon as the scheduler looks'
+  if (when.getTime() <= now.getTime()) return 'within a minute'
   const time = `${two(when.getHours())}:${two(when.getMinutes())}`
   const days = Math.round((new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000)
   if (days === 0) return `today ${time}`
@@ -684,10 +680,10 @@ export function startedNow(answer: ModuleCommandResult): Answered {
     const output = record(answer.output)
     return { started: typeof output['run'] === 'string' ? output['run'] : '', ...(output['resumed'] === true ? { resumed: true as const } : {}) }
   }
-  if (answer.error === 'not due') return { note: 'Nothing started. No work: its shell line printed nothing.' }
+  if (answer.error === 'not due') return { note: 'Nothing started. There is no work.' }
   if (answer.error.startsWith('cap reached ')) return { note: `Nothing started. ${outcomeWords(answer.error)}.` }
   // The dashboard ended the command before it answered: whether it had started the run by then is not known here.
-  if (answer.error.endsWith(' took too long')) return { failed: 'No answer in time. A run may have started all the same: if one did, the row says when it last ran.' }
+  if (answer.error.endsWith(' took too long')) return { failed: 'No answer in time. A session may have started all the same: check when it last ran.' }
   const why = outcomeWords(answer.error) ?? answer.error
   return { failed: `Nothing started. ${/[.!?]$/.test(why) ? why : `${why}.`}` }
 }

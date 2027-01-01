@@ -51,7 +51,7 @@ function noneFree(accounts: AgentAccount[], agent: string, now: number): string 
   const first = accounts.filter(a => a.limitedUntil !== undefined && a.refused === undefined).sort((a, b) => a.limitedUntil! - b.limitedUntil!)[0]
   if (refused.length > 0) {
     const limited = first?.limitedUntil !== undefined ? `, and ${first.name}'s is at its limit, free again in ${freesIn(first.limitedUntil, now)}` : ''
-    return `No ${agent} account can go on: ${agent} refused ${refused.map(a => `${a.name}'s`).join(' and ')}${limited}. Settings › Accounts says why.`
+    return `No ${agent} account can be used now: ${agent} refused ${refused.map(a => `${a.name}'s`).join(' and ')}${limited}. Settings › Accounts says why.`
   }
   const count = accounts.length === 1 ? `The ${agent} account is at its` : `All ${accounts.length} ${agent} accounts are at their`
   return `${count} limit${first?.limitedUntil !== undefined ? `: ${first.name}'s is free again in ${freesIn(first.limitedUntil, now)}` : ''}.`
@@ -64,8 +64,8 @@ function noneFree(accounts: AgentAccount[], agent: string, now: number): string 
  */
 export function pickPassedOver(picked: string, on: string, agent: string, usable: readonly AgentAccount[]): string {
   const account = usable.find(one => one.name === picked)
-  const why = account === undefined ? `${picked} is not one of the ${agent} accounts this session can use` : account.refused !== undefined ? `${agent} refused ${picked}'s` : `${picked}'s ${agent} is still at its limit`
-  return `${why}: the session goes on on ${on}'s.`
+  const why = account === undefined ? `${picked} is not one of the ${agent} accounts this session can use` : account.refused !== undefined ? `${agent} refused ${picked}'s account` : `${picked}'s ${agent} account is still at its limit`
+  return `${why}: the session continues on ${on}'s.`
 }
 
 /**

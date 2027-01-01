@@ -54,7 +54,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
 
     // Answered means gone from "Waiting on human", and the question no longer open to a second answer.
     assert.equal((await rpc.onWaiting()).items.some(item => item.words === 'Needs answer' && item.run === agentId), false)
-    assert.deepEqual(await answer(right.id), { ok: false, error: 'that question is no longer open' })
+    assert.deepEqual(await answer(right.id), { ok: false, error: 'This question is no longer open.' })
   } finally {
     await world.close()
   }

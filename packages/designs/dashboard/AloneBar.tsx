@@ -36,7 +36,7 @@ export function AloneBar({
   onBack?: () => void
 }) {
   return (
-    <div data-canvas-tools role="toolbar" aria-label={`${board.title}: alone`} className="absolute inset-x-0 top-0 z-10 flex cursor-default items-center justify-center gap-1 border-b border-hairline bg-card px-2 text-xs" style={{ height: ALONE_BAR_H }}>
+    <div data-canvas-tools role="toolbar" aria-label={`${board.title}, shown alone`} className="absolute inset-x-0 top-0 z-10 flex cursor-default items-center justify-center gap-1 border-b border-hairline bg-card px-2 text-xs" style={{ height: ALONE_BAR_H }}>
       {onBack && (
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Back to all boards" onClick={onBack} />}>
@@ -77,7 +77,7 @@ export function AloneBar({
               Stop playing <kbd className="ml-1 font-sans text-muted-foreground">Esc</kbd>
             </>
           ) : (
-            'Play: click through the boards, as the real thing'
+            'Play: click through the boards as a prototype'
           )}
         </TooltipContent>
       </Tooltip>
@@ -86,7 +86,7 @@ export function AloneBar({
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Restart" onClick={onRestart} />}>
             <RotateCcw aria-hidden className="size-4" />
           </TooltipTrigger>
-          <TooltipContent>Restart: back to the first board played</TooltipContent>
+          <TooltipContent>Restart from the board you started on</TooltipContent>
         </Tooltip>
       )}
       <Segmented
@@ -96,7 +96,7 @@ export function AloneBar({
         onChange={onSize}
         options={[
           { value: 'fit', label: 'Fit', description: 'All of the board in the view' },
-          { value: 'fill', label: 'Fill', description: 'As wide as the view, scrolled within' },
+          { value: 'fill', label: 'Fill', description: 'As wide as the view: scroll to see the rest' },
         ]}
         className="flex-nowrap"
       />

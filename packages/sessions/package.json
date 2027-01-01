@@ -1,6 +1,6 @@
 {
   "name": "@openagt/sessions",
-  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too; the sessions' records; and the coding agents' accounts, the next free one taking over at a usage limit, with the skill that tells an agent how to add and list those. And their part of the dashboard: the pages of a session, its log as it is written, the box that starts one, what is at work, and the agents with their accounts, limits and updates. The agents are run by @openagt/agent-driver.",
+  "description": "OpenAgent's coding agent sessions: start, follow, steer and stop them in the dashboard, on one or more Claude Code and Codex accounts.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -61,7 +61,7 @@ test('a running checkout under a dead pid on this machine is ended, recorded fai
     assert.equal(card?.endedAt, NOW.toISOString())
     const diary = await readUntimedDiary(repo, 'dead')
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'working…' })
-    assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'failed', detail: 'its process died before the run ended' })
+    assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'failed', detail: "the session's process ended unexpectedly" })
     assert.equal((await readLiveCard(worktreePath(repo, 'alive'), 'alive'))?.status, 'running')
     assert.equal((await readLiveCard(worktreePath(repo, 'elsewhere'), 'elsewhere'))?.status, 'running')
     assert.equal((await findRun(repo, 'elsewhere'))?.status, 'running')
@@ -97,7 +97,7 @@ test('a run at work when the machine went down goes on by itself once it is up, 
     const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
     const result = await sweep(repo, deps)
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
-    assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: 'its process died before the run ended' })
+    assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: "the session's process ended unexpectedly" })
     assert.deepEqual((await readUntimedDiary(repo, 'down')).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } })
     assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }, { kind: 'message', text: 'The docs too.', id: 'q1', later: true }], 'the restart line first, with what the machine cut off, then what was queued')
     assert.deepEqual(asked.sort(), [[repo, { id: 'after', inbox: true }], [repo, { id: 'down', inbox: true }]], 'the one a message waits for goes on with it')

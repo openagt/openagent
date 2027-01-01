@@ -44,7 +44,7 @@ describe('HotTicketsCard', () => {
     expect(screen.getByText('also-urgent')).toBeTruthy()
     expect(screen.queryByText('later')).toBeNull()
     // Held by no run of the project's: held for nobody, and who claimed it said on its mark.
-    expect(screen.getByLabelText('No run holds it any more, claimed by someone')).toBeTruthy()
+    expect(screen.getByLabelText('No session works on it, claimed by someone')).toBeTruthy()
     // A priority reads as it does on Tickets: in the same words and the same tone.
     expect(screen.getByLabelText('Priority 9').className).toContain(priorityTone('9'))
     expect(screen.getByLabelText('Priority 7').className).toContain(priorityTone('7'))
@@ -89,7 +89,7 @@ describe('HotTicketsCard', () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['held.md'], 'p1')
     expect(screen.getByRole('link', { name: 'held' }).getAttribute('href')).toBe('/p1/tickets/held.md')
     // The run at work opens from the mark that says so.
-    fireEvent.click(screen.getByRole('link', { name: 'Its run is working, claimed by login-page: open the run' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Its session is working, claimed by login-page: open the session' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-1')
   })
 
@@ -117,10 +117,10 @@ describe('HotTicketsCard', () => {
     const working = screen.getByRole('region', { name: 'Being worked on' }).textContent
     expect(working).toContain('busy')
     expect(working).toContain('asking')
-    expect(screen.getByRole('region', { name: 'Claimed, run stopped' }).textContent).toContain('left')
-    expect(screen.getByLabelText('Its run waits on your answer, claimed by run-2: open the run')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Claimed, session stopped' }).textContent).toContain('left')
+    expect(screen.getByLabelText('Its session waits on your answer, claimed by run-2: open the session')).toBeTruthy()
     // The claims held for nobody come first: they are the ones a person has to act on.
-    expect(within(screen.getByRole('region', { name: 'Hot tickets' })).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Claimed, run stopped')
+    expect(within(screen.getByRole('region', { name: 'Hot tickets' })).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Claimed, session stopped')
   })
 
   test('a claim whose run stopped is gone on with in its run, or let go: the claim is lifted, whoever holds it, and the card reads again; it is not offered to the queue meanwhile', async () => {
@@ -178,7 +178,7 @@ describe('HotTicketsCard', () => {
 
   test('says what the empty state means, and names a project whose command failed while the others show', async () => {
     render({ p1: { list: [] }, p2: { list: [] } })
-    expect(await screen.findByText('Nothing claimed, high priority or waiting.')).toBeTruthy()
+    expect(await screen.findByText('No ticket is claimed, high priority or waiting.')).toBeTruthy()
     cleanup()
     render({ p1: { list: [ticket('urgent.md', { priority: '8' })] } })
     expect((await screen.findByRole('alert')).textContent).toBe('Could not read the tickets of beta: no answer for p2: list')
@@ -209,12 +209,12 @@ describe('HotTicketsCard', () => {
     expect(await screen.findByText('urgent')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'High priority' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Waiting' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Claimed, run stopped' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Claimed, session stopped' })).toBeNull()
   })
 
   test('the link at its heading opens the Tickets page', async () => {
     render({ p1: { list: [] }, p2: { list: [] } })
-    await screen.findByText('Nothing claimed, high priority or waiting.')
+    await screen.findByText('No ticket is claimed, high priority or waiting.')
     const title = screen.getByRole('link', { name: 'Tickets' })
     expect(title.getAttribute('href')).toBe('/tickets')
     fireEvent.click(title)

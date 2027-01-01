@@ -29,24 +29,24 @@ interface Shortcut {
 
 /** Every key the dashboard takes, read by the handlers that take them and by the list of shortcuts alike. */
 export const SHORTCUTS = {
-  jump: { keys: ['k'], mod: true, where: 'Anywhere', does: 'Jump to a run, a project or a page' },
+  jump: { keys: ['k'], mod: true, where: 'Anywhere', does: 'Jump to a session, a project, a page or a repo' },
   shortcuts: { keys: ['?'], outsideFields: true, where: 'Anywhere', does: 'Show the keyboard shortcuts' },
   sidebar: { keys: ['b'], mod: true, where: 'Anywhere', does: 'Hide or show the sidebar' },
-  changesTab: { keys: ['d'], mod: true, shift: true, where: 'Anywhere', does: 'Open Changes in the side panel' },
-  filesTab: { keys: ['f'], mod: true, shift: true, where: 'Anywhere', does: 'Open Files in the side panel' },
-  newTab: { keys: ['Enter'], mod: true, where: 'Jump', does: 'Open the marked place in a new tab' },
-  otherColumn: { keys: ['ArrowLeft', 'ArrowRight'], where: 'Jump', does: 'Mark the row beside it, in the other column' },
-  send: { keys: ['Enter'], where: 'The message box', does: 'Send; to a working agent, read at its next step' },
+  changesTab: { keys: ['d'], mod: true, shift: true, where: 'Anywhere', does: "On a session's page, open Changes in the side panel" },
+  filesTab: { keys: ['f'], mod: true, shift: true, where: 'Anywhere', does: "On a session's page, open Files in the side panel" },
+  newTab: { keys: ['Enter'], mod: true, where: 'Jump', does: 'Open the highlighted result in a new tab' },
+  otherColumn: { keys: ['ArrowLeft', 'ArrowRight'], where: 'Jump', does: 'Go to the other column' },
+  send: { keys: ['Enter'], where: 'The message box', does: 'Send. A working agent reads it at its next step' },
   newLine: { keys: ['Enter'], shift: true, where: 'The message box', does: 'Start a new line' },
-  sendLater: { keys: ['Enter'], mod: true, where: 'The message box', does: 'Queue: read by a working agent after its turn' },
-  earlierMessage: { keys: ['ArrowUp'], where: 'The message box', does: "Bring back the session's message sent before, from an empty box" },
-  laterMessage: { keys: ['ArrowDown'], where: 'The message box', does: 'Go back to the message sent after it, then to the empty box' },
+  sendLater: { keys: ['Enter'], mod: true, where: 'The message box', does: 'Queue: a working agent reads it when its turn ends' },
+  earlierMessage: { keys: ['ArrowUp'], where: 'The message box', does: 'Bring back the previous message of the session, when the box is empty' },
+  laterMessage: { keys: ['ArrowDown'], where: 'The message box', does: 'Go to the next message, then back to the empty box' },
   stop: { keys: ['Escape'], where: 'A working agent', does: 'Stop the agent' },
   pick: { keys: ['1-9'], outsideFields: true, where: 'A question', does: 'Pick that answer' },
   answer: { keys: ['Enter'], mod: true, where: 'A question', does: 'Send the answer' },
-  deletePrompt: { keys: ['Delete', 'Backspace'], where: 'Saved prompts', does: 'Delete the marked prompt' },
+  deletePrompt: { keys: ['Delete', 'Backspace'], where: 'Saved prompts', does: 'Delete the highlighted prompt' },
   savePrompt: { keys: ['Enter'], mod: true, where: 'Saved prompts', does: 'Save the prompt being written' },
-  leaveCustomize: { keys: ['Escape'], where: 'Customizing the Overview', does: 'Leave Customize, as Done does' },
+  leaveCustomize: { keys: ['Escape'], where: 'Customizing the Overview', does: 'Finish customizing' },
 } as const satisfies Record<string, Shortcut>
 
 export type ShortcutId = keyof typeof SHORTCUTS

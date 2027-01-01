@@ -33,7 +33,7 @@ function withPicks(body: (path: string) => void): () => void {
 test('a person works as their accounts, then the shared ones; never another’s', withPicks(path => {
   assert.deepEqual(loginsFor(DANI, LOGINS, path), ['dani-bot', 'old-bot'])
   assert.deepEqual(loginsFor(SULEIMAN, LOGINS, path), ['suleiman-bot'])
-  assert.throws(() => teamLogin(SULEIMAN, 'dani-bot', LOGINS, path), /@dani-bot is not your GitHub account here/)
+  assert.throws(() => teamLogin(SULEIMAN, 'dani-bot', LOGINS, path), /@dani-bot is not your GitHub account on this computer/)
   shareAs(DANI, 'dani-bot', true, path)
   assert.deepEqual(loginsFor(SULEIMAN, LOGINS, path), ['suleiman-bot', 'dani-bot'])
   assert.equal(teamLogin(SULEIMAN, 'dani-bot', LOGINS, path), 'dani-bot')
