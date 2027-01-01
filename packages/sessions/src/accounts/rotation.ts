@@ -128,7 +128,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     const frees = after.find(a => a.name === account.name)?.limitedUntil
     on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}), ...(refused ? { refused: true as const } : {}) }) })
     on.current.account = next.name
-    if (result.sessionId !== undefined) on.continueFrom(result.sessionId)
+    if (result.codingAgentSessionId !== undefined) on.continueFrom(result.codingAgentSessionId)
     // The prompt is in the conversation already: the next account is told to go on with it, and
     // nothing of what went with it is handed over twice.
     const { attached: _attached, added: _added, images: _images, files: _files, inbox: _inbox, onInboxLine: _onInboxLine, ...rest } = on.opts

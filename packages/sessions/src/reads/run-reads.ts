@@ -302,9 +302,9 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const published = typeof told === 'string' ? publishedBranch(told) : undefined
   const base = published !== undefined ? `origin/${published}` : told
   const facts: RunFacts = { ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}), ...(Object.keys(github).length > 0 ? { github } : {}) }
-  const sessionId = text(card, 'sessionId')
+  const codingAgentSessionId = text(card, 'codingAgentSessionId')
   const workspace = text(card, 'workspace')
-  const resume = sessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: sessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
+  const resume = codingAgentSessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: codingAgentSessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
   const pid = card.caller?.['pid']
   const ticket = (card as RunCard & { ticket?: unknown }).ticket
   // The cap its session holds, as the run's own tool keeps its pick: a run it did not start has none.
@@ -343,7 +343,7 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     ...(typeof ticket === 'string' ? { ticket } : {}),
     ...(workspace !== undefined ? { workspace } : {}),
     ...(at.checkout !== undefined ? { checkout: at.checkout } : {}),
-    ...(sessionId !== undefined ? { session: { id: sessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
+    ...(codingAgentSessionId !== undefined ? { session: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
     // Ended clean while the process its card names is alive here: it is saving the run's record and
     // cleaning up its checkout, and a row that said "done" through that read as finished with nothing coming.
     ...(card.status === 'done' && typeof pid === 'number' && computer === at.deps.here && at.deps.isAlive(pid) ? { saving: true as const } : {}),

@@ -35,7 +35,7 @@ function writingDriver(seen: { cwd?: string } = {}): Driver {
     start: async opts => {
       seen.cwd = opts.cwd
       await writeFile(join(opts.cwd, 'notes.md'), 'what I found\n')
-      return new FakeDriver({ respond: prompt => ({ text: `Done: ${prompt}`, usage: { costUsd: 0.25, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 } }), sessionId: 's-1' }).start(opts)
+      return new FakeDriver({ respond: prompt => ({ text: `Done: ${prompt}`, usage: { costUsd: 0.25, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 } }), codingAgentSessionId: 's-1' }).start(opts)
     },
   }
 }
@@ -210,7 +210,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
         cwds.push(opts.cwd)
         const work = join(sessionFolder(home, basename(opts.cwd).replace(/^agent-/, '')), 'repo', 'work.txt')
         if (cwds.length === 1) await writeFile(work, 'the agent was here\n')
-        return new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts)
+        return new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts)
       },
     })
     const first = await runCommand(project, { prompt: 'Compare them', driver: driver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
@@ -245,7 +245,7 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   try {
     const repos = await sessionRepos([picked])
     const adds = defineModule<SessionPlugin>({ name: 'adds', sessions: { beforeFolder: ctx => void ctx.repos.push(beside) } })
-    const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
+    const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]
     assert.deepEqual((await findRun(project, run.id))?.caller?.['repos'], all)

@@ -21,7 +21,7 @@ import { isPublish, type Publish } from '../on-git-host.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, namesNoWork, type AskedName } from './title.js'
-import { detailOf, effortOf, modelOf } from './session.js'
+import { detailOf, effortOf, modelOf } from './coding-agent-session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
@@ -323,7 +323,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
     // A run paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
     const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
-    const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
+    const codingAgentSessionId = typeof card.caller?.['codingAgentSessionId'] === 'string' ? (card.caller['codingAgentSessionId'] as string) : undefined
     // What waited for the run: a process before this one took it, or it goes on with it.
     let queued: PromptLine[] = []
     if (opts.inbox) {
@@ -381,7 +381,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
         ...byField(opts.by),
         ...(queued.length > 0 ? { queued } : {}),
         ...attachments(resume),
-        earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },
+        earlier: { diary, ...(codingAgentSessionId !== undefined ? { codingAgentSessionId } : {}) },
         mark,
         card,
       },

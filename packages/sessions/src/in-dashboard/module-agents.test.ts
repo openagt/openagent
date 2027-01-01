@@ -7,7 +7,7 @@ import { moduleAgents } from './module-agents.js'
 const run = (id: string, startedAt: string, more: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt, updatedAt: startedAt, cwd: `/work/${id}`, ...more }) as AgentMeta
 
 const RUNS = [
-  run('old', '2026-08-01T10:00:00.000Z', { intent: 'an old ask', branch: 'agent-old', runner: 'claude', sessionId: 's1' } as Partial<AgentMeta>),
+  run('old', '2026-08-01T10:00:00.000Z', { intent: 'an old ask', branch: 'agent-old', runner: 'claude', codingAgentSessionId: 's1' } as Partial<AgentMeta>),
   run('holder', '2026-09-01T10:00:00.000Z', { status: 'waiting', host: 'macbook' }),
   run('recent', '2026-10-20T10:00:00.000Z', { person: 'ada@example.com', cost: 1.5 }),
   run('newest', '2026-10-21T10:00:00.000Z'),

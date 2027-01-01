@@ -12,7 +12,7 @@ export * from './answers.js'
 
 // What an adapter package builds its driver with: the session with the agent's CLI, its event stream,
 // the framing and stop signals, and reading a file back.
-export { runCliSession, readInbox, AgentExitError, type AgentCliParser, type CliIo, type RunCliSessionOptions, type SteeredMessage, type SpawnLike, type SpawnedProcess } from './cli-session.js'
+export { runCodingAgentTurn, readInbox, AgentExitError, type AgentCliParser, type CliIo, type CodingAgentTurnOptions, type SteeredMessage, type SpawnLike, type SpawnedProcess } from './coding-agent-turn.js'
 export { makeEmit, promptExtras, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX, inFolder } from './session-support.js'
 export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyOptions } from './ready.js'
 export { readyPrompt } from './ready-prompt.js'
@@ -35,4 +35,4 @@ export { configFile, writePrivate } from './private-files.js'
 export { accountTurn } from './account-turn.js'
 export { parseResetsAt } from './usage/usage-boundary.js'
 // A driver with no agent behind it, for tests and the demo.
-export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
+export { FakeDriver, FakeCodingAgentSession, type FakeTurn, type FakeDriverOptions } from './fake.js'

@@ -6,7 +6,7 @@ import { findRun } from '../record-store.js'
 import type { Leg } from './leg.js'
 import { stepsOf } from './steps.js'
 import { runCommand } from './run.js'
-import { BACKGROUND_WAITS } from './session.js'
+import { BACKGROUND_WAITS } from './coding-agent-session.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeAccounts, testRun } from './run-test-support.js'
 
@@ -44,7 +44,7 @@ test("a run works as its account from its first step: its agent is handed the ac
       id: 'fake',
       start: async opts => {
         seen.push({ ...(opts.env?.['GH_TOKEN'] !== undefined ? { handed: opts.env['GH_TOKEN'] } : {}), ...(process.env['GH_TOKEN'] !== undefined ? { here: process.env['GH_TOKEN'] } : {}) })
-        return new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts)
+        return new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts)
       },
     }
     const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testRun({ accounts }) })
@@ -66,7 +66,7 @@ test("a run's agent is told, in its framing, to give every wait it leaves in the
   const repo = await testRepo()
   try {
     const framed: (string | undefined)[] = []
-    const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts))) }
+    const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts))) }
     const run = await runCommand(repo, { prompt: 'fix it', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.deepEqual(framed, [BACKGROUND_WAITS])

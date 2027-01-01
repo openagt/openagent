@@ -17,7 +17,7 @@ export { handWhileWorking, type LocalSessions } from './engine/host.js'
 export { localHost as openSessions } from './engine/host.js'
 export { projectSessions, sessionsOf } from './engine/sessions-of.js'
 export { NAME_FILE_ENV, givenName } from './engine/title.js'
-export { addedLine, BACKGROUND_WAITS } from './engine/session.js'
+export { addedLine, BACKGROUND_WAITS } from './engine/coding-agent-session.js'
 export { Told } from './engine/told.js'
 export { actedSince } from './engine/diary-end.js'
 // A session's record: its card and its diary, what the two files hold, and who did what to the session.

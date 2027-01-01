@@ -11,10 +11,10 @@ export function formatRunEvent(event: RunEvent): string {
   switch (event.kind) {
     case 'session':
       return `◆ ${event.fake ? 'fake' : event.driver}${event.model ? ` (${event.model})` : ''} in ${event.workspace}${
-        event.sessionLink ? ` — ${event.sessionLink}` : ''
+        event.codingAgentSessionLink ? ` — ${event.codingAgentSessionLink}` : ''
       }`
-    case 'session-update':
-      return `  session ${event.sessionId}${event.sessionLink ? ` — ${event.sessionLink}` : ''}`
+    case 'coding-agent-session':
+      return `  coding agent session ${event.codingAgentSessionId}${event.codingAgentSessionLink ? ` — ${event.codingAgentSessionLink}` : ''}`
     case 'screen':
       return `◆ ${event.label}`
     case 'log':
@@ -68,8 +68,8 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  › no longer queued`
     // Normally consumed by telemetry before it reaches a stream (#1322); rendered anyway so a
     // stray one reads as what it is rather than crashing the formatter.
-    case 'session':
-      return `  session ${event.sessionId}`
+    case 'coding-agent-session':
+      return `  coding agent session ${event.codingAgentSessionId}`
     case 'model':
       return `  model ${event.model}`
     case 'account':

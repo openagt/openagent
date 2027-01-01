@@ -411,7 +411,7 @@ export function EventList({
   }))
   const background = working ? backgroundWait(withSending) : undefined
   // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
-  const begun = cut || events.some(e => e.kind === 'session-update')
+  const begun = cut || events.some(e => e.kind === 'coding-agent-session')
   const subagentsAt = subagentSteps(rows, subagentList, e => isPrompt(e) || steps.has(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.

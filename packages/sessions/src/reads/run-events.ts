@@ -27,7 +27,7 @@ export function fromDiaryLine(line: AnyDiaryLine): RunEvent | undefined {
 /** Every kind of event there is: a line of another kind has nothing to show. */
 const EVENT_KINDS: Record<RunEvent['kind'], true> = {
   session: true,
-  'session-update': true,
+  'coding-agent-session': true,
   screen: true,
   log: true,
   act: true,
@@ -111,9 +111,6 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
       const { kind, ...rest } = line
       return { kind: 'driver', event: { type: kind, ...rest } as AgentEvent }
     }
-    case 'session':
-      if (typeof line['sessionId'] === 'string' && line['driver'] === undefined) return { kind: 'session-update', sessionId: line['sessionId'] }
-      return line as unknown as RunEvent
     case 'question': {
       const { kind: _kind, title, header, options, recommended, multi, file, next } = line
       return {

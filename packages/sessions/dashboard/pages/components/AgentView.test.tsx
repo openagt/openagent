@@ -1097,7 +1097,7 @@ describe('a run just started', () => {
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
     const log = [
       { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
-      { kind: 'session-update' },
+      { kind: 'coding-agent-session' },
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
     ] as RunEvent[]
     rerender(view({ agentId: 'run-2', live: true, events: log, card }))

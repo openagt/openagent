@@ -72,7 +72,7 @@ test('a pull request branch is on the record for the run\'s whole life: a resume
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async sent => void prompts.push(sent)) })
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async sent => void prompts.push(sent)) })
     const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'commit', prBase: 'login-page', driver: listening(QUESTION), now: ticking(), ...testRun() })
     assert.equal(prompts[0], `Fix the typo\n\n${PUBLISH_LINES.commit}`, 'nothing to say at a level that opens no request')
     const card = await findRun(repo, first.id)
@@ -90,7 +90,7 @@ test('a run with a publish level: its agent is told the sentence, the record kee
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
     const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testRun() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(prompts, [`Fix the typo\n\n${PUBLISH_LINES.pr}`])
@@ -123,7 +123,7 @@ test('what OpenAgent hands over besides the words goes once in a conversation (#
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string, driver: { sessionId: string; gone?: string[] } = { sessionId: 's-1' }): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], ...driver }).start(opts), async prompt => void prompts.push(prompt)) })
+    const listening = (text: string, driver: { codingAgentSessionId: string; gone?: string[] } = { codingAgentSessionId: 's-1' }): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], ...driver }).start(opts), async prompt => void prompts.push(prompt)) })
     const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
     const first = await runCommand(repo, { prompt: 'Fix the typo', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testRun() })
     assert.equal(first.status, 'waiting')
@@ -131,7 +131,7 @@ test('what OpenAgent hands over besides the words goes once in a conversation (#
     await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening(QUESTION), host: 'this-box', pid: 4243, now: ticking(), ...testRun() })
     assert.equal(prompts[1], 'Go on.')
     // Its agent no longer has the conversation: the fresh one is told all of it, after where its earlier work is.
-    await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.', { sessionId: 's-2', gone: ['s-1'] }), host: 'this-box', pid: 4244, now: ticking(), ...testRun() })
+    await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.', { codingAgentSessionId: 's-2', gone: ['s-1'] }), host: 'this-box', pid: 4244, now: ticking(), ...testRun() })
     assert.equal(prompts.at(-1), `And this.\n\n${earlierWorkLine(first.id, undefined)}\n\n${PUBLISH_LINES.commit}`, 'the text was the first prompt\'s own: what the steps said goes again')
     const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
     assert.equal(starts[1]?.['added'], undefined)
@@ -145,7 +145,7 @@ test('a level taken away while the conversation goes on is said once: the earlie
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
     const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), ...testRun() })
     await resumeRun(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), ...testRun() })
     await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), ...testRun() })
@@ -163,7 +163,7 @@ test('a run with an attached text: its agent is handed the text with the prompt,
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
     const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
     const first = await runCommand(repo, { prompt: '/answer-comments', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testRun() })
     assert.equal(first.status, 'waiting')
@@ -194,7 +194,7 @@ test('a run started from a base, continued after its empty branch went with its 
     await git(['push', '-q', 'origin', 'agent-plan'], repo)
     await git(['checkout', '-q', 'main'], repo)
 
-    const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], sessionId: 's-1' }), now: () => NOW, ...testRun() })
+    const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testRun() })
     assert.deepEqual(first.checkout, { reclaimed: false, reason: 'next-message' }, 'kept for its next message')
     await sweptWhenKeptOut(repo)
     const ended = await findRun(repo, first.id)
@@ -230,7 +230,7 @@ test("a run from origin's default branch writes down the commit its branch was m
   const repo = await testRepo()
   try {
     const mainAt = (await git(['rev-parse', 'origin/main'], repo)).trim()
-    const first = await runCommand(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], sessionId: 's-1' }), now: () => NOW, ...testRun() })
+    const first = await runCommand(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testRun() })
     await sweptWhenKeptOut(repo)
     const ended = await findRun(repo, first.id)
     assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the checkout')
@@ -262,7 +262,7 @@ test('a run whose work was landed, continued: its branch is made again from the 
     const working = (file: string): Driver => ({
       id: 'fake',
       start: async opts =>
-        wrap(await new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts), async () => {
+        wrap(await new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts), async () => {
           await writeFile(join(opts.cwd, file), 'done\n')
           await git(['add', file], opts.cwd)
           await git(['-c', 'user.email=agent@example.com', '-c', 'user.name=agent', 'commit', '-q', '-m', `Add ${file}`], opts.cwd)
@@ -373,7 +373,7 @@ test('a run started from a base, continued on the branch its work is on, keeps t
     const working: Driver = {
       id: 'fake',
       start: async opts =>
-        wrap(await new FakeDriver({ turns: [{ text: 'Task one is done.' }], sessionId: 's-1' }).start(opts), async () => {
+        wrap(await new FakeDriver({ turns: [{ text: 'Task one is done.' }], codingAgentSessionId: 's-1' }).start(opts), async () => {
           await writeFile(join(opts.cwd, 'task-one.txt'), 'done\n')
           await git(['add', 'task-one.txt'], opts.cwd)
           await git(['-c', 'user.email=agent@example.com', '-c', 'user.name=agent', 'commit', '-q', '-m', 'Task one'], opts.cwd)

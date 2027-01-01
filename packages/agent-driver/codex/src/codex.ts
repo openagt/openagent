@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CODEX_LATER_FILES, CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
-import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvents, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEffort, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
+import { accountTurn, readyPrompt, runCodingAgentTurn, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvents, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEffort, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Options for {@link CodexDriver}. */
 export interface CodexDriverOptions {
@@ -72,7 +72,7 @@ export class CodexDriver implements Driver {
   readonly namingModel = 'gpt-5.6-luna'
   constructor(private readonly opts: CodexDriverOptions = {}) {}
 
-  async start(opts: DriverStartOptions): Promise<DriverSession> {
+  async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
     // The run's own variables go over the driver's environment, for this session alone.
     const env = opts.env !== undefined ? { ...(this.opts.env ?? process.env), ...opts.env } : (this.opts.env ?? process.env)
     const personal = this.opts.personal
@@ -211,7 +211,7 @@ let sessionCounter = 0
  * for one turn: on a fresh conversation, or, for a `resume` prompt, on the session's conversation
  * continued.
  */
-export class CodexSession implements DriverSession {
+export class CodexSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   readonly log?: SessionLog
@@ -221,7 +221,7 @@ export class CodexSession implements DriverSession {
    * then the one the last turn reported. Codex keeps the id across a resume, so consecutive
    * messages chain.
    */
-  private lastSessionId: string | undefined
+  private lastCodingAgentSessionId: string | undefined
   /** Codex's model list, read once for the session the first time it is needed. */
   private listed: Promise<DriverModel[]> | undefined
   /** The Codex account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
@@ -238,14 +238,14 @@ export class CodexSession implements DriverSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `codex-${++sessionCounter}`
-    this.lastSessionId = startOpts.resumeSessionId
+    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const env = this.config.env ?? process.env
     const told = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'session') this.lastSessionId = event.sessionId
+      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, 'codex')
     const emit = this.withDefaultEffort(told, opts.effort)
@@ -258,7 +258,7 @@ export class CodexSession implements DriverSession {
           emit,
           stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
           continueFrom: id => {
-            this.lastSessionId = id
+            this.lastCodingAgentSessionId = id
           },
           run: async (account, said, sent) => {
             const turnEnv = await accountEnv(account, env, this.config.personal?.skills !== false, baseHome(this.config, env))
@@ -267,7 +267,7 @@ export class CodexSession implements DriverSession {
           },
         })
       : await this.turnOn(text, opts, this.parser(text, opts), env, emit)
-    if (turn.sessionId) this.lastSessionId = turn.sessionId
+    if (turn.codingAgentSessionId) this.lastCodingAgentSessionId = turn.codingAgentSessionId
     return finishTurn(this, turn, opts, emit)
   }
 
@@ -288,7 +288,7 @@ export class CodexSession implements DriverSession {
 
   /** The reader of one turn: on the session's conversation for a `resume` prompt, else a fresh one with the framing. Words still to come are sent once the conversation is open. */
   private parser(text: string | Promise<string>, opts: DriverPromptOptions): CodexAppServerParser {
-    const resumeId = opts.resume ? this.lastSessionId : undefined
+    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
     // A resumed conversation already carries its framing; sending it again only repeats it.
     const framing = resumeId === undefined ? combineFraming(this.startOpts.system, opts.system) : ''
     return new CodexAppServerParser({
@@ -314,7 +314,7 @@ export class CodexSession implements DriverSession {
     const gitDir = await gitCommonDir(this.cwd)
     const cap = await this.capInForce(opts.contextCap, opts.model)
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: this.config.bin ?? 'codex',
         args: this.buildArgs(gitDir, cap, opts.effort),
         cwd: this.cwd,

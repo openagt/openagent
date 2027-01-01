@@ -361,7 +361,7 @@ export function foldSteps(
  * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
  */
 export function shownAsRow(e: RunEvent): boolean {
-  if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
+  if (e.kind === 'coding-agent-session' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
   if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued' || e.event.type === 'loaded')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true

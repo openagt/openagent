@@ -9,7 +9,7 @@ import { serverInstructions } from './claude-code-instructions.js'
 import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverAccountUsage, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverAccountUsage, type CodingAgentSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Claude Code permission modes we pass through to the CLI. */
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
@@ -68,7 +68,7 @@ export interface ClaudeCodeDriverOptions {
 
 /**
  * The first real {@link Driver}: wraps the **Claude Code CLI** in print mode
- * (`claude -p --output-format stream-json`). Each {@link DriverSession.prompt}
+ * (`claude -p --output-format stream-json`). Each {@link CodingAgentSession.prompt}
  * spawns a fresh non-interactive invocation, so every loop pass gets fresh
  * context. We stream its JSON events to {@link DriverStartOptions.onEvent}
  * for the caller's UI and return the final `result` text as the turn.
@@ -85,7 +85,7 @@ export class ClaudeCodeDriver implements Driver {
   readonly namingModel = 'haiku'
   constructor(private readonly opts: ClaudeCodeDriverOptions = {}) {}
 
-  start(opts: DriverStartOptions): Promise<DriverSession> {
+  start(opts: DriverStartOptions): Promise<CodingAgentSession> {
     // The run's own variables go over the driver's environment, for this session alone.
     const options = opts.env !== undefined ? { ...this.opts, env: { ...(this.opts.env ?? process.env), ...opts.env } } : this.opts
     return Promise.resolve(new ClaudeCodeSession(withPersonal(options), opts))
@@ -149,7 +149,7 @@ function withEffort(emit: (event: DriverEvent) => void, effort: (model: string) 
 let sessionCounter = 0
 
 /** One workspace-bound Claude Code session. `prompt` is a fresh CLI invocation. */
-export class ClaudeCodeSession implements DriverSession {
+export class ClaudeCodeSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   /** Path to the written `--mcp-config` file, lazily created on first use. */
@@ -159,7 +159,7 @@ export class ClaudeCodeSession implements DriverSession {
    * {@link DriverPromptOptions.resume} prompt can `--resume` the same
    * conversation; resume keeps the id stable, so consecutive chat messages chain.
    */
-  private lastSessionId: string | undefined
+  private lastCodingAgentSessionId: string | undefined
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   /** The effort Claude Code's settings name for a model, read once for the session ({@link effortInForce}). */
@@ -176,15 +176,15 @@ export class ClaudeCodeSession implements DriverSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `claude-code-${++sessionCounter}`
-    // Resume a finished agent (#720): seeding lastSessionId makes the very first `resume` prompt
+    // Resume a finished agent (#720): seeding lastCodingAgentSessionId makes the very first `resume` prompt
     // `--resume` this conversation, exactly as a mid-run chat turn continues its own session.
-    this.lastSessionId = startOpts.resumeSessionId
+    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const told = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'session') this.lastSessionId = event.sessionId
+      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, 'claude-code')
     const emit = withEffort(told, await this.effortInForce(opts.effort))
@@ -198,7 +198,7 @@ export class ClaudeCodeSession implements DriverSession {
           emit,
           stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
           continueFrom: id => {
-            this.lastSessionId = id
+            this.lastCodingAgentSessionId = id
           },
           run: (account, said, sent) => {
             const parser = new StreamJsonParser(this.config.backgroundWaitMs)
@@ -207,7 +207,7 @@ export class ClaudeCodeSession implements DriverSession {
         })
       : await this.turnOn(text, opts, new StreamJsonParser(this.config.backgroundWaitMs), env, emit)
     // Track the agent's session so a later resume continues this exact conversation.
-    if (turn.sessionId) this.lastSessionId = turn.sessionId
+    if (turn.codingAgentSessionId) this.lastCodingAgentSessionId = turn.codingAgentSessionId
     return finishTurn(this, turn, opts, emit)
   }
 
@@ -222,15 +222,15 @@ export class ClaudeCodeSession implements DriverSession {
    * `resume` prompt, else a fresh one with the framing.
    */
   private turnOn(said: string, sent: DriverPromptOptions, parser: StreamJsonParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
-    const resumeId = sent.resume ? this.lastSessionId : undefined
+    const resumeId = sent.resume ? this.lastCodingAgentSessionId : undefined
     const turnEnv = this.envOf(env)
     const loadedEvent = loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES })
-    const sayLoaded = (loaded: Loaded, sessionId: string | undefined): DriverEvent => {
-      const instructions = serverInstructions(sessionId, turnEnv)
+    const sayLoaded = (loaded: Loaded, codingAgentSessionId: string | undefined): DriverEvent => {
+      const instructions = serverInstructions(codingAgentSessionId, turnEnv)
       return loadedEvent({ ...loaded, servers: withInstructions(loaded.servers, name => instructions.get(name)) })
     }
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), sent, resumeId),
         cwd: this.cwd,
@@ -280,7 +280,7 @@ export class ClaudeCodeSession implements DriverSession {
           return events
         },
       }
-      const turn = runCliSession({
+      const turn = runCodingAgentTurn({
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system), opts),
         cwd: this.cwd,
@@ -386,7 +386,7 @@ export class ClaudeCodeSession implements DriverSession {
  * and stdin stays open for the answers to what the CLI asks during the turn, until its `result`.
  * `sayLoaded`: the CLI is asked what it loaded too.
  */
-function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): AgentCliParser {
+function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent): AgentCliParser {
   const send = (io: CliIo, text: string): void => {
     for (const line of stdinLines(text, images).trimEnd().split('\n')) io.write(line)
   }

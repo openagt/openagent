@@ -19,7 +19,7 @@ import { RunImages } from './run-images.js'
  *
  * The diary: `said` (a text chunk), `result` (a turn's final text), `cost` (a turn's price,
  * `usd`), `question` (the question a turn ended on), `ended` (the status and a detail), and every
- * other event as a line of its own kind (`start`, `session`, `action`, `output`, `subagent`,
+ * other event as a line of its own kind (`start`, `coding-agent-session`, `action`, `output`, `subagent`,
  * `thought`, `rate-limit`, `error`, `notice`). Every line the log writes carries `at`, the time it was written (ISO 8601), so a
  * reader shows when each thing happened, whenever it reads the diary. The agent's environment
  * names the diary ({@link DIARY_ENV}), so a command it runs may append whole lines of its own
@@ -146,8 +146,8 @@ export class FileSessionLog implements SessionLog {
     // How full the conversation is now, not a total: the newest turn's reading replaces the one before.
     if (event.type === 'result' && event.usage?.contextTokens !== undefined) this.card.contextTokens = event.usage.contextTokens
     if (event.type === 'result' && event.usage?.contextWindow !== undefined) this.card.contextWindow = event.usage.contextWindow
-    if ((event.type === 'session' || event.type === 'result') && event.sessionId) {
-      this.card.caller = { ...this.card.caller, sessionId: event.sessionId }
+    if ((event.type === 'coding-agent-session' || event.type === 'result') && event.codingAgentSessionId) {
+      this.card.caller = { ...this.card.caller, codingAgentSessionId: event.codingAgentSessionId }
     }
     // Asked now, in the order the events came: a call's words are known before its output.
     const images = this.images?.of(event).catch(() => [])
@@ -174,11 +174,11 @@ export class FileSessionLog implements SessionLog {
   private turnCost(event: Extract<DriverEvent, { type: 'result' }>): number | undefined {
     const usd = event.usage?.costUsd
     if (usd === undefined || !event.usage?.costSoFar) return usd
-    const said = this.card.caller?.['sessionCost']
+    const said = this.card.caller?.['codingAgentSessionCost']
     const last = typeof said === 'object' && said !== null ? (said as { id?: unknown; usd?: unknown }) : {}
-    const id = event.sessionId ?? (typeof this.card.caller?.['sessionId'] === 'string' ? (this.card.caller['sessionId'] as string) : undefined)
+    const id = event.codingAgentSessionId ?? (typeof this.card.caller?.['codingAgentSessionId'] === 'string' ? (this.card.caller['codingAgentSessionId'] as string) : undefined)
     const before = id !== undefined && last.id === id && typeof last.usd === 'number' && last.usd <= usd ? last.usd : 0
-    if (id !== undefined) this.card.caller = { ...this.card.caller, sessionCost: { id, usd } }
+    if (id !== undefined) this.card.caller = { ...this.card.caller, codingAgentSessionCost: { id, usd } }
     return usd - before
   }
 

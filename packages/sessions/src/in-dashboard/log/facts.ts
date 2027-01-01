@@ -37,8 +37,8 @@ export function agentErrors(events: readonly RunEvent[]): AgentError[] {
 
 /** The wrapped agent session (#431): its id and a deep link, when one is known. */
 export interface SessionInfo {
-  sessionId?: string
-  sessionLink?: string
+  codingAgentSessionId?: string
+  codingAgentSessionLink?: string
   /**
    * The directory the agent ran in (#1195), from the opening `session` event.
    *
@@ -51,7 +51,7 @@ export interface SessionInfo {
 
 /**
  * The session behind the agent (#431): the workspace from the opening `session`
- * event, then the id and any deep link from the latest `session-update`. Null before the
+ * event, then the id and any deep link from the latest `coding-agent-session`. Null before the
  * session opens. The link is what the old dashboard surfaced as "open session".
  */
 export function sessionInfo(events: readonly RunEvent[]): SessionInfo | null {
@@ -60,10 +60,10 @@ export function sessionInfo(events: readonly RunEvent[]): SessionInfo | null {
     if (event.kind === 'session') {
       info = {
         workspace: event.workspace,
-        ...(event.sessionLink ? { sessionLink: event.sessionLink } : {}),
+        ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}),
       }
-    } else if (event.kind === 'session-update') {
-      info = { ...(info ?? {}), sessionId: event.sessionId, ...(event.sessionLink ? { sessionLink: event.sessionLink } : {}) }
+    } else if (event.kind === 'coding-agent-session') {
+      info = { ...(info ?? {}), codingAgentSessionId: event.codingAgentSessionId, ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}) }
     }
   }
   return info

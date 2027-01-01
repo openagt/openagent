@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
+import { FakeDriver, type FakeCodingAgentSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller } from '@openagt/team'
@@ -169,7 +169,7 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
       continueFrom: () => {},
       run: async account => {
         on = account.name
-        return { turn: { text: '', sessionId: 's' } as DriverTurn, limited: false }
+        return { turn: { text: '', codingAgentSessionId: 's' } as DriverTurn, limited: false }
       },
     })
     return on
@@ -204,12 +204,12 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
 test('a resumed run continues on the tool its record names, and a Codex run with no model resumes with none', async () => {
   const repo = await testRepo()
   try {
-    const started: Array<{ session: FakeDriverSession; token?: string }> = []
+    const started: Array<{ session: FakeCodingAgentSession; token?: string }> = []
     const codex = (turn: string): Driver => ({
       id: 'codex',
       namingModel: 'gpt-5.6-luna',
       start: async opts => {
-        const session = await new FakeDriver({ turns: [{ text: turn }], sessionId: 's-codex' }).start(opts)
+        const session = await new FakeDriver({ turns: [{ text: turn }], codingAgentSessionId: 's-codex' }).start(opts)
         // The session that names the run is its own, on the small model (`title.ts`): not one of
         // the run's own, so it is not counted here.
         if (opts.system !== TITLE_SYSTEM) started.push({ session, ...(opts.env?.['GH_TOKEN'] !== undefined ? { token: opts.env['GH_TOKEN'] } : {}) })
@@ -261,7 +261,7 @@ test("on a computer shared by a team, a continued session has its person's role 
     const seen: (TeamCaller | undefined)[] = []
     const looking = { name: 'looking', sessions: { beforeAgent: (ctx: RunContext) => void seen.push(ctx.options.caller) } }
     const through = testRun({ also: [looking] })
-    const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
+    const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
     const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
     const member: TeamCaller = { ...rom, owner: false, owners: ['suleimansh'] }
@@ -294,7 +294,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
     const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(worktreePath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
     const through = testRun({ also: [looking] })
-    const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
+    const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
       runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), ...through, profile: 'quiet', profileOptions: quiet, ...picks })
@@ -331,7 +331,7 @@ test("a run starts with its profile's context and repos, Default's for what its 
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
-    const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
+    const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-1' }) }
     const through = testRun({ also: [defineModule<SessionPlugin>({ name: 'scripted', sessions: { agents: [scripted] } })] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)

@@ -362,8 +362,8 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       return `done: ${words(said)}`
     },
   })
-  const driverSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
-  const log = driverSession.log!
+  const codingAgentSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
+  const log = codingAgentSession.log!
   if (!continued) {
     // Its record while it works, as agent-runner has one: a rename is kept there. It lists the run as running, so it comes
     // only once a Stop is handled and the live card is there, which a message to a working run needs.
@@ -446,7 +446,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (answers) lastText = await answerComment(words(prompt), log, checkout, id, extras)
     const designs = prompt.includes('design') && !continued && !answers
     if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await codingAgentSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
   } catch {
     status = 'failed'
   }

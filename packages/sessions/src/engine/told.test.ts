@@ -13,10 +13,10 @@ const told = (...texts: string[]) => texts.map(text => ({ text }))
 
 const DIARY = [
   { kind: 'start', prompt: 'Fix it', attached: `${FORK}\n\n${COMMENTS}`, added: COMMIT },
-  { kind: 'session', sessionId: 'a' },
+  { kind: 'coding-agent-session', codingAgentSessionId: 'a' },
   { kind: 'said', text: 'Done.' },
   { kind: 'start', prompt: 'And this.', attached: 'Your earlier conversation in this run is gone.', added: COMMIT },
-  { kind: 'session', sessionId: 'b' },
+  { kind: 'coding-agent-session', codingAgentSessionId: 'b' },
   { kind: 'steered', text: 'Ship it.', id: 'm1', added: PR },
   // One that never reached a conversation: no session line after it.
   { kind: 'start', prompt: 'Lost.', attached: 'Never read.' },

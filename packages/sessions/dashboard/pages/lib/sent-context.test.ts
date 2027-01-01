@@ -7,7 +7,7 @@ import { messageContexts, sentPrompt, type LoadedEvent } from './sent-context.js
 const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
 const DOCS = { name: 'docs', text: 'Search first.' }
 const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): RunEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
-const conversation = (sessionId: string): RunEvent => ({ kind: 'session-update', sessionId })
+const conversation = (codingAgentSessionId: string): RunEvent => ({ kind: 'coding-agent-session', codingAgentSessionId })
 const none = { added: [], changed: [], gone: [] }
 
 describe('the context of each message', () => {

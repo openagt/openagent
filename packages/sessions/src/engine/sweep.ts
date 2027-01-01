@@ -14,7 +14,7 @@ import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
 import { requestMerged } from './git-host.js'
 import { cutOffIn, parkForRestart, queuedIn } from './restart.js'
 import { detachResume } from './runner.js'
-import { PAUSED_DETAIL } from './session.js'
+import { PAUSED_DETAIL } from './coding-agent-session.js'
 
 /**
  * The belt (#1774): what a run's own process could not do because it died. A scheduler runs it on

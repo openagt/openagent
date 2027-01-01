@@ -27,7 +27,7 @@ export type Sender = object
  *
  * Everything runs *through* the driver: a role is prompt framing
  * ({@link DriverStartOptions.system}), and each pass is a **fresh**
- * {@link DriverSession.prompt} call, so `prompt` is the fresh-context unit.
+ * {@link CodingAgentSession.prompt} call, so `prompt` is the fresh-context unit.
  *
  * `Driver` is intentionally tiny: `start` a session, `prompt` it, read the code,
  * `dispose` — four moves a second CLI slots in behind.
@@ -40,7 +40,7 @@ export type Sender = object
  */
 export type DriverImplId = 'claude-code' | 'github-actions' | 'codex' | 'fake'
 
-/** A wrapped coding-agent CLI. Boots {@link DriverSession}s bound to a workspace. */
+/** A wrapped coding-agent CLI. Boots {@link CodingAgentSession}s bound to a workspace. */
 export interface Driver {
   /**
    * Stable id for this concrete implementation, e.g. `"claude-code"`. Not the driver's *name*
@@ -57,11 +57,11 @@ export interface Driver {
   /** A small, quick model of the agent's, which a run's short name is asked of; none, and its runs are not named. */
   readonly namingModel?: string
   /** Boot a session bound to a workspace directory. */
-  start(opts: DriverStartOptions): Promise<DriverSession>
+  start(opts: DriverStartOptions): Promise<CodingAgentSession>
   /**
    * Ask the agent where the account's usage stands (#521), for the
    * consumption limits in #519. Account-wide and independent of any session, so
-   * it hangs off the driver rather than off {@link DriverSession}.
+   * it hangs off the driver rather than off {@link CodingAgentSession}.
    *
    * Optional: an agent that can't report it omits the method entirely, the same
    * way {@link DriverRateLimit} is omitted by drivers that can't emit it.
@@ -194,7 +194,7 @@ export const PERSONAL_PARTS = ['memory', 'connectors', 'skills'] as const
  */
 export type PersonalSetup = Record<(typeof PERSONAL_PARTS)[number], boolean>
 
-/** How to boot a {@link DriverSession}. */
+/** How to boot a {@link CodingAgentSession}. */
 export interface DriverStartOptions {
   /** Absolute path to the workspace the agent reads and edits. */
   cwd: string
@@ -248,10 +248,10 @@ export interface DriverStartOptions {
    * A driver that can't resume ignores it and runs fresh (the best-effort contract). One that can,
    * asked to continue a conversation its agent no longer has, throws `ConversationGoneError`.
    */
-  resumeSessionId?: string
+  resumeCodingAgentSessionId?: string
   /**
    * Keep the session's log, two files in a run record's shape at this directory, written as the
-   * agent works (agent-driver's `attachLog`). The session exposes it as {@link DriverSession.log} for the
+   * agent works (agent-driver's `attachLog`). The session exposes it as {@link CodingAgentSession.log} for the
    * caller to patch and to end.
    */
   log?: SessionLogOptions
@@ -264,8 +264,8 @@ export interface DriverStartOptions {
 }
 
 /** A booted agent session, bound to one workspace. */
-export interface DriverSession {
-  /** Stable id the driver mints for this session. The wrapped CLI's own session id, when it has one, is {@link DriverTurn.sessionId}. */
+export interface CodingAgentSession {
+  /** Stable id the driver mints for this session. The wrapped CLI's own session id, when it has one, is {@link DriverTurn.codingAgentSessionId}. */
   readonly id: string
   /** Absolute workspace path the agent is bound to. */
   readonly cwd: string
@@ -294,7 +294,7 @@ export interface DriverSession {
   dispose(): Promise<void>
 }
 
-/** A prompt whose process was started before its words were known ({@link DriverSession.ready}). */
+/** A prompt whose process was started before its words were known ({@link CodingAgentSession.ready}). */
 export interface ReadyPrompt {
   /** Send the words and wait for the turn. A process takes one prompt: a second, or one after it ended, is refused. */
   prompt(text: string): Promise<DriverTurn>
@@ -332,7 +332,7 @@ export interface DriverPromptOptions {
    * live-chat path resumes the same session so the message lands in the ongoing
    * conversation with full context. Best-effort — a driver that can't resume
    * (or has no prior turn yet) runs a fresh invocation, the normal case. Honored
-   * by the Claude Code driver via `--resume <sessionId>` and by the Codex driver via
+   * by the Claude Code driver via `--resume <codingAgentSessionId>` and by the Codex driver via
    * its app server's `thread/resume`.
    */
   resume?: boolean
@@ -435,12 +435,12 @@ export interface DriverPromptOptions {
   questionIn?: (text: string) => Question | undefined
 }
 
-/** The outcome of one {@link DriverSession.prompt} turn. */
+/** The outcome of one {@link CodingAgentSession.prompt} turn. */
 export interface DriverTurn {
   /** The agent's final assistant text for this prompt. */
   text: string
   /** The agent's session id for this turn, when it exposes one: the handle a UI links to. */
-  sessionId?: string
+  codingAgentSessionId?: string
   /** Token + cost accounting for this turn, when the agent reports it (#322). */
   usage?: DriverUsage
   /**
@@ -702,7 +702,7 @@ export type DriverEvent =
    * with it, and with it the agent's `claude --resume` handle. A caller records this one rather
    * than showing it: the id is plumbing, not conversation.
    */
-  | { type: 'session'; sessionId: string }
+  | { type: 'coding-agent-session'; codingAgentSessionId: string }
   /**
    * The model the turn runs on, as the agent's CLI names it once it has started: its full id
    * (`claude-opus-5-5` for `opus`, or for no model picked), so a run says which model ran even
@@ -810,14 +810,14 @@ export type DriverEvent =
    */
   | { type: 'background'; tasks: BackgroundTask[] }
   /**
-   * The turn settled with this final text. `sessionLink` is the real URL of the session,
+   * The turn settled with this final text. `codingAgentSessionLink` is the real URL of the session,
    * for a driver whose session has one of its own (#1317) — a cloud session, say — so a
    * caller can link there instead of the generic entry point; drivers without one omit it.
    * `anchorSha` is the hand-off anchor commit (#1601), for a driver whose session does its
    * work on a branch of its own naming that this computer can only recognize later by
    * ancestry; drivers whose work stays on the designated branch omit it.
    */
-  | { type: 'result'; text: string; sessionId?: string; sessionLink?: string; anchorSha?: string; usage?: DriverUsage }
+  | { type: 'result'; text: string; codingAgentSessionId?: string; codingAgentSessionLink?: string; anchorSha?: string; usage?: DriverUsage }
   /** Where the account's usage stands (#517). */
   | { type: 'rate-limit'; limit: DriverRateLimit }
   /** The agent (or its transport) errored. */
@@ -966,7 +966,7 @@ export interface WrittenCard extends LogCard {
 }
 
 /**
- * A session's log, as its caller uses it ({@link DriverSession.log}): the card it keeps, patched as
+ * A session's log, as its caller uses it ({@link CodingAgentSession.log}): the card it keeps, patched as
  * the run goes and ended once it is over. agent-driver keeps it in two files at the directory
  * {@link SessionLogOptions.dir} names, in the shape of a run record.
  */
@@ -1058,7 +1058,7 @@ export interface AccountReading {
   /** The account's windows as the turn said them. */
   windows?: DriverRateWindow[]
   /** The conversation, so far as the turn got: what the next account continues. */
-  sessionId?: string
+  codingAgentSessionId?: string
 }
 
 /** What one turn on one account came to, as its agent read it. */
@@ -1079,7 +1079,7 @@ export interface RotatedTurn {
   /** Whether the session or the turn was stopped: a stop is never a limit to switch over. */
   stopped: () => boolean
   /** The conversation the next account continues. */
-  continueFrom: (sessionId: string) => void
+  continueFrom: (codingAgentSessionId: string) => void
   /** One turn on `account`: the person's own login, as the agent keeps it, when the account has none. */
   run: (account: AgentAccount, said: string, sent: DriverPromptOptions) => Promise<AccountTurn>
 }

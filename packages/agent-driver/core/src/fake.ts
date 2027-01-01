@@ -2,7 +2,7 @@ import { makeEmit, promptSent, startEvent } from './session-support.js'
 import { finishTurn } from './inbox.js'
 import { attachLog } from './session-log.js'
 import { ConversationGoneError } from './gone.js'
-import type { Driver, DriverEvent, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn, DriverUsage, SessionLog, Question } from './agent.js'
+import type { Driver, DriverEvent, DriverPromptOptions, CodingAgentSession, DriverStartOptions, DriverTurn, DriverUsage, SessionLog, Question } from './agent.js'
 
 /** One scripted turn the {@link FakeDriver} replays. */
 export interface FakeTurn {
@@ -26,10 +26,10 @@ export interface FakeDriverOptions {
   turns?: FakeTurn[]
   /** Answer dynamically from the prompt. Takes precedence over {@link turns}. */
   respond?: (prompt: string, index: number) => FakeTurn | string
-  /** Files each session is pre-seeded with, exposed via {@link DriverSession.readCode}. */
+  /** Files each session is pre-seeded with, exposed via {@link CodingAgentSession.readCode}. */
   files?: Record<string, string>
   /** Session id to report (default `"fake-session"`). */
-  sessionId?: string
+  codingAgentSessionId?: string
   /** The model each turn says it runs on, as a real coding agent names it once started; the one its prompt names when absent, and none said when neither does. */
   model?: string
   /** Conversations this agent no longer has: a `resume` prompt continuing one throws {@link ConversationGoneError}. */
@@ -51,13 +51,13 @@ export class FakeDriver implements Driver {
   constructor(private readonly opts: FakeDriverOptions = {}) {}
 
   // Narrowed to the concrete session so callers can read `prompts` for assertions.
-  start(opts: DriverStartOptions): Promise<FakeDriverSession> {
-    return Promise.resolve(new FakeDriverSession(this.opts, opts))
+  start(opts: DriverStartOptions): Promise<FakeCodingAgentSession> {
+    return Promise.resolve(new FakeCodingAgentSession(this.opts, opts))
   }
 }
 
 /** A single {@link FakeDriver} session. Records every prompt for assertions. */
-export class FakeDriverSession implements DriverSession {
+export class FakeCodingAgentSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   /** Every prompt this session received, in order. */
@@ -75,7 +75,7 @@ export class FakeDriverSession implements DriverSession {
     const attached = attachLog(startOpts)
     this.startOpts = attached.opts
     if (attached.log) this.log = attached.log
-    this.id = config.sessionId ?? 'fake-session'
+    this.id = config.codingAgentSessionId ?? 'fake-session'
     this.cwd = startOpts.cwd
   }
 
@@ -83,7 +83,7 @@ export class FakeDriverSession implements DriverSession {
     if (this.startOpts.signal?.aborted || opts.signal?.aborted) {
       return Promise.reject(new Error('fake prompt aborted'))
     }
-    const resumed = opts.resume ? this.startOpts.resumeSessionId : undefined
+    const resumed = opts.resume ? this.startOpts.resumeCodingAgentSessionId : undefined
     if (resumed !== undefined && this.index === 0 && this.config.gone?.includes(resumed)) return Promise.reject(new ConversationGoneError('fake', resumed))
     const i = this.index++
     const sent = promptSent(text, opts)
@@ -93,15 +93,15 @@ export class FakeDriverSession implements DriverSession {
 
     this.emit(startEvent(text, opts))
     // The conversation it goes to, said as its turn starts, as a real coding agent says it.
-    this.emit({ type: 'session', sessionId: this.id })
+    this.emit({ type: 'coding-agent-session', codingAgentSessionId: this.id })
     // The model the script names, as an agent names the full id it resolved; else the one the prompt asked for.
     const model = this.config.model ?? opts.model
     if (model !== undefined) this.emit({ type: 'model', model, ...(opts.effort !== undefined ? { effort: opts.effort } : {}) })
     for (const label of turn.actions ?? []) this.emit({ type: 'action', label })
     if (turn.text) this.emit({ type: 'text', text: turn.text })
-    this.emit({ type: 'result', text: turn.text, sessionId: this.id, ...(turn.usage ? { usage: turn.usage } : {}) })
+    this.emit({ type: 'result', text: turn.text, codingAgentSessionId: this.id, ...(turn.usage ? { usage: turn.usage } : {}) })
 
-    return finishTurn(this, { text: turn.text, sessionId: this.id, ...(turn.usage ? { usage: turn.usage } : {}), ...(turn.question ? { question: turn.question } : {}) }, opts, e => this.emit(e))
+    return finishTurn(this, { text: turn.text, codingAgentSessionId: this.id, ...(turn.usage ? { usage: turn.usage } : {}), ...(turn.question ? { question: turn.question } : {}) }, opts, e => this.emit(e))
   }
 
   readCode(path: string): Promise<string> {

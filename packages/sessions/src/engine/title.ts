@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Driver, DriverSession, ReadyPrompt } from '@openagt/agent-driver'
+import type { Driver, CodingAgentSession, ReadyPrompt } from '@openagt/agent-driver'
 
 // A run's short name, the way Claude Code on the web names a session: "README.md condensing" for
 // "make readme.md shorter". The person's own words are the whole prompt — too long for a list and
@@ -177,7 +177,7 @@ export function titleOf(said: string, named: string): string | undefined {
 
 /** A session that names runs, and how to end it. */
 export interface NamingSession {
-  session: DriverSession
+  session: CodingAgentSession
   /** What each of its prompts goes with: the agent's small model. */
   on: { model: string }
   /** End the session and remove its folder. Never throws. */
@@ -283,7 +283,7 @@ export async function nameRun(
     naming = await startNaming(driver, stop.signal)
     if (!naming) return undefined
     // Through a ready prompt where the driver has one: the same fresh turn, over at its answer
-    // rather than when the agent's process is gone (`DriverSession.ready`).
+    // rather than when the agent's process is gone (`CodingAgentSession.ready`).
     const asked = titlePrompt(opts.prompt, opts.from)
     ready = naming.session.ready?.(naming.on)
     return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked, naming.on)).text, opts.prompt)

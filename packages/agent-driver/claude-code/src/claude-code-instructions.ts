@@ -8,9 +8,9 @@ import { conversationLines } from '@openagt/agent-driver'
  * file it keeps the conversation in, each time that changed: the names of the servers whose instructions came, each with
  * a block (`## <server>`, then the text, cut short where the agent's is), and of those gone. `env`: what it ran with.
  */
-export function serverInstructions(sessionId: string | undefined, env: NodeJS.ProcessEnv): ReadonlyMap<string, string> {
+export function serverInstructions(codingAgentSessionId: string | undefined, env: NodeJS.ProcessEnv): ReadonlyMap<string, string> {
   const said = new Map<string, string>()
-  const file = sessionId !== undefined ? conversationFile(sessionId, env) : undefined
+  const file = codingAgentSessionId !== undefined ? conversationFile(codingAgentSessionId, env) : undefined
   if (file === undefined) return said
   for (const { attachment } of conversationLines(file, 'mcp_instructions_delta')) {
     const { type, addedNames, addedBlocks, removedNames } = (attachment ?? {}) as Record<string, unknown>
@@ -26,10 +26,10 @@ export function serverInstructions(sessionId: string | undefined, env: NodeJS.Pr
 }
 
 /** The file Claude Code keeps a conversation in: named by its id, in a folder of the one it began in. */
-function conversationFile(sessionId: string, env: NodeJS.ProcessEnv): string | undefined {
+function conversationFile(codingAgentSessionId: string, env: NodeJS.ProcessEnv): string | undefined {
   const projects = join(env['CLAUDE_CONFIG_DIR'] || join(env['HOME'] || homedir(), '.claude'), 'projects')
   if (!existsSync(projects)) return undefined
   return readdirSync(projects)
-    .map(folder => join(projects, folder, `${sessionId}.jsonl`))
+    .map(folder => join(projects, folder, `${codingAgentSessionId}.jsonl`))
     .find(file => existsSync(file))
 }

@@ -4,26 +4,26 @@ import { test } from 'node:test'
 import { sessionInfo, agentErrors } from './facts.js'
 import type { RunEvent } from '../../log/run-event.js'
 
-test('sessionInfo merges the opening session with the latest session-update link (#431)', () => {
+test('sessionInfo merges the opening session with the latest coding-agent-session link (#431)', () => {
   const events: RunEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo', fake: false },
-    { kind: 'session-update', sessionId: 'sess-1', sessionLink: 'https://claude.ai/code/sess-1' },
+    { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1', codingAgentSessionLink: 'https://claude.ai/code/sess-1' },
   ]
   const info = sessionInfo(events)
-  assert.equal(info?.sessionId, 'sess-1')
-  assert.equal(info?.sessionLink, 'https://claude.ai/code/sess-1')
+  assert.equal(info?.codingAgentSessionId, 'sess-1')
+  assert.equal(info?.codingAgentSessionLink, 'https://claude.ai/code/sess-1')
   assert.equal(sessionInfo([{ kind: 'log', message: 'x' }]), null)
 })
 
 test('sessionInfo keeps the workspace the run used, so a removed worktree is still nameable (#1195)', () => {
   const events: RunEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/run-1', fake: false },
-    { kind: 'session-update', sessionId: 'sess-1' },
+    { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
   ]
-  // The later session-update must not drop it: the id arrives after the workspace, and it is the
+  // The later coding-agent-session must not drop it: the id arrives after the workspace, and it is the
   // pair together that reopens the session in a terminal.
   assert.equal(sessionInfo(events)?.workspace, '/repo/.openagent/worktrees/run-1')
-  assert.equal(sessionInfo(events)?.sessionId, 'sess-1')
+  assert.equal(sessionInfo(events)?.codingAgentSessionId, 'sess-1')
 })
 
 test('agentErrors folds the errors the agent reported, oldest first (#1500)', () => {

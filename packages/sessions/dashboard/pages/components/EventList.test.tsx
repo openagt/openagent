@@ -80,7 +80,7 @@ describe('EventList conversation rows', () => {
   test("the agent's session id is not a row: it is plumbing, read by the run's menu", () => {
     const events: RunEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'hello' } },
-      { kind: 'session-update', sessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
+      { kind: 'coding-agent-session', codingAgentSessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
       { kind: 'driver', event: { type: 'text', text: 'hi' } },
     ]
     render(<EventList events={events} stick={false} />)
@@ -895,13 +895,13 @@ describe('EventList, the session being set up', () => {
     const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as RunEvent
     const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
     const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
-    const before: RunEvent[] = [prompt, { kind: 'session-update', sessionId: 'a' }, has(), said, answer]
-    const { unmount } = render(<EventList events={[...before, { kind: 'session-update', sessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const before: RunEvent[] = [prompt, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has(), said, answer]
+    const { unmount } = render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Context changed'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(listed('Skills', row())).toEqual(['deploy (added)'])
     unmount()
-    render(<EventList events={[...before, { kind: 'session-update', sessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Sent prompt'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(within(row()).getByRole('region', { name: "Your answer, as sent to the agent" })).toBeTruthy()

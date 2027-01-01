@@ -33,10 +33,10 @@ test("a session's menu is told what its row in a list is not: its agent session,
   try {
     const log: RunEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false },
-      { kind: 'session-update', sessionId: 's-1', sessionLink: 'https://claude.ai/code/s-1' },
+      { kind: 'coding-agent-session', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' },
     ]
     const sessions = sessionsWith({ summary: { id: HERE, checkout: folder, session: { id: 's-1', resume: 'claude --resume s-1' } }, log })
-    assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', sessionId: 's-1', sessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
+    assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
     // Its log not there yet, and its folder gone.
     assert.deepEqual(await menuFactsOf(sessionsWith({ summary: { id: HERE, checkout: join(folder, 'gone') } }), rpcHost(), HERE), { session: null, ownFolder: false })
     assert.equal(await menuFactsOf(sessions, rpcHost(), GONE), null)

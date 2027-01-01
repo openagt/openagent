@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FakeDriver, type FakeDriverSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, type FakeCodingAgentSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,10 +11,10 @@ import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, names
 // asking is a session of its own that never touches the run's record.
 
 /** A fake agent that answers with `said` and records how it was started. */
-function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeDriverSession[] } {
+function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeCodingAgentSession[] } {
   const fake = new FakeDriver({ respond: () => said })
   const starts: DriverStartOptions[] = []
-  const sessions: FakeDriverSession[] = []
+  const sessions: FakeCodingAgentSession[] = []
   return {
     id: 'claude-code',
     namingModel: 'haiku',

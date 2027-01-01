@@ -62,11 +62,11 @@ test('formatRunEvent renders a resolved subset, and (none) when empty (#332)', (
   )
 })
 
-test('formatRunEvent renders a session-update line', () => {
-  assert.equal(formatRunEvent({ kind: 'session-update', sessionId: 'abc123' }), '  session abc123')
+test('formatRunEvent renders a coding-agent-session line', () => {
+  assert.equal(formatRunEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123' }), '  coding agent session abc123')
   assert.equal(
-    formatRunEvent({ kind: 'session-update', sessionId: 'abc123', sessionLink: 'https://x.dev/s/abc123' }),
-    '  session abc123 — https://x.dev/s/abc123',
+    formatRunEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123', codingAgentSessionLink: 'https://x.dev/s/abc123' }),
+    '  coding agent session abc123 — https://x.dev/s/abc123',
   )
 })
 

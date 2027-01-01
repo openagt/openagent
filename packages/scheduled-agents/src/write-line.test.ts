@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { access, chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { WRITE_LINE_SYSTEM, lineContext, lineOf, writeLine, writeLinePrompt, writtenOf } from './write-line.js'
 
 // A shell line written from plain words: what the agent is asked, what is taken from its answer,
@@ -71,7 +71,7 @@ test('an agent that hangs ends at the timeout as failed', async () => {
     id: 'claude-code',
     start: async opts => {
       cwd = opts.cwd
-      return { id: 'hang', cwd: opts.cwd, prompt: () => new Promise(() => {}), dispose: async () => {} } as unknown as DriverSession
+      return { id: 'hang', cwd: opts.cwd, prompt: () => new Promise(() => {}), dispose: async () => {} } as unknown as CodingAgentSession
     },
   }
   assert.deepEqual(await writeLine(hanging, 'anything', GH, 50), { failed: 'the agent took longer than 0.05 seconds' })

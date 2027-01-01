@@ -46,10 +46,10 @@ test('FakeDriver emits start, actions, text, result events', async () => {
   const driver = new FakeDriver({ turns: [{ text: 'done', actions: ['Write', 'Bash'] }] })
   const session = await driver.start({ cwd: '/ws', onEvent: e => events.push(e) })
   const turn = await session.prompt('go')
-  assert.equal(turn.sessionId, 'fake-session')
+  assert.equal(turn.codingAgentSessionId, 'fake-session')
   assert.deepEqual(
     events.map(e => e.type),
-    ['start', 'session', 'action', 'action', 'text', 'result'],
+    ['start', 'coding-agent-session', 'action', 'action', 'text', 'result'],
   )
 })
 

@@ -8,7 +8,7 @@ import { sessionsHome } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
 import { sessionFolder } from '../folder/session-folders.js'
 import { fakePlugins } from '@openagt/plugins/testing'
-import { FakeDriver, appendInbox, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, appendInbox, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { hostname } from 'node:os'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 import { findRun } from '../record-store.js'
@@ -17,7 +17,7 @@ import { inboxPath } from './live-card.js'
 import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedRun } from './runner.js'
 import { resumeRun, runCommand } from './run.js'
-import { IN_FOLDER_COMMIT_LINE } from './session.js'
+import { IN_FOLDER_COMMIT_LINE } from './coding-agent-session.js'
 import type { SessionPlugin } from '../plugin.js'
 import { noFolder, testRun, ticking, wrap } from './run-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
@@ -42,9 +42,9 @@ function workingDriver(work: (cwd: string, prompt: string, own: string) => Promi
   return {
     id: 'fake',
     starts,
-    start: async (opts: DriverStartOptions): Promise<DriverSession> => {
+    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
       starts.push(opts)
-      return wrap(await new FakeDriver({ respond: () => 'Done.', sessionId: 's-1' }).start(opts), prompt => work(opts.cwd, prompt, opts.skillsFolder ?? opts.cwd))
+      return wrap(await new FakeDriver({ respond: () => 'Done.', codingAgentSessionId: 's-1' }).start(opts), prompt => work(opts.cwd, prompt, opts.skillsFolder ?? opts.cwd))
     },
   }
 }

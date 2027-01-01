@@ -59,14 +59,14 @@ test('the agent’s AskUserQuestion is the turn’s question: the call is no ste
   const events = asked.flatMap(line => parser.push(line))
   // What the agent said before it asked is its message; the call and what came back are not steps.
   assert.deepEqual(
-    events.filter(e => e.type !== 'session' && e.type !== 'tokens'),
+    events.filter(e => e.type !== 'coding-agent-session' && e.type !== 'tokens'),
     [{ type: 'text', text: 'One thing first.' }],
   )
   // Asked over stdin, the CLI is told to stop the turn, as Esc stops it; then, the turn over, stdin closes.
   assert.deepEqual(io.lines, [{ type: 'control_request', request_id: 'stop-req-1', request: { subtype: 'interrupt' } }])
   assert.equal(io.ended, true)
   assert.equal(parser.answered, true)
-  assert.deepEqual(parser.result(), { text: 'One thing first.', sessionId: 's1', usage: { costUsd: 0.01, costSoFar: true, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
+  assert.deepEqual(parser.result(), { text: 'One thing first.', codingAgentSessionId: 's1', usage: { costUsd: 0.01, costSoFar: true, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
 })
 
 test('any other tool the CLI asks about is refused, as `claude -p` refuses what nobody can approve', () => {

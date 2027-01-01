@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AgentExitError, FakeDriver, type FakeDriverSession, type Driver } from '@openagt/agent-driver'
+import { AgentExitError, FakeDriver, type FakeCodingAgentSession, type Driver } from '@openagt/agent-driver'
 import { findRun, readLiveCard, lockHolder, runCommand, markerCard, writeMarker, sweep, NAME_FILE_ENV, git, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, wrap, QUESTION, committingDriver } from '@openagt/sessions/testing/run'
 import { worktreePath } from '@openagt/sessions/folder'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
@@ -63,10 +63,10 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.equal(recorded?.cost, 0.5)
     assert.equal(recorded?.model, 'claude-opus-5-5', 'the record names the model the agent ran, not the alias it was given')
     assert.equal(recorded?.driver, 'fake')
-    assert.equal(recorded?.caller?.['sessionId'], 's-1')
+    assert.equal(recorded?.caller?.['codingAgentSessionId'], 's-1')
     assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt })
     const diary = await readUntimedDiary(repo, outcome.id)
-    assert.deepEqual(diary.map(line => line.kind), ['start', 'session', 'said', 'result', 'cost', 'ended'])
+    assert.deepEqual(diary.map(line => line.kind), ['start', 'coding-agent-session', 'said', 'result', 'cost', 'ended'])
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'Fixed it and committed.' })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
 
@@ -155,7 +155,7 @@ test('a fresh run is named while its checkout is made, not after its agent has s
       id: 'claude-code',
       namingModel: 'haiku',
       start: async opts =>
-        wrap((await new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'Readme condensing' : 'Done.') }).start(opts)) as FakeDriverSession, async text => {
+        wrap((await new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'Readme condensing' : 'Done.') }).start(opts)) as FakeCodingAgentSession, async text => {
           if (text.includes('Name this coding session')) askedToName()
         }),
     }
@@ -388,7 +388,7 @@ test('a run\'s card says its name is being asked while it is, not once the ask e
       id: 'claude-code',
       namingModel: 'haiku',
       start: async opts => {
-        const fake = (await new FakeDriver({ respond: () => 'Done.' }).start(opts)) as FakeDriverSession
+        const fake = (await new FakeDriver({ respond: () => 'Done.' }).start(opts)) as FakeCodingAgentSession
         // What the card says once the writes made so far have landed.
         const naming = async () => {
           await fake.log?.settled()
@@ -418,7 +418,7 @@ test('a run\'s card says its name is being asked while it is, not once the ask e
 test('a run told how hard to think starts its agent that way and keeps it on its record', async () => {
   const repo = await testRepo()
   try {
-    const sessions: FakeDriverSession[] = []
+    const sessions: FakeCodingAgentSession[] = []
     const driver: Driver = {
       id: 'claude-code',
       namingModel: 'haiku',

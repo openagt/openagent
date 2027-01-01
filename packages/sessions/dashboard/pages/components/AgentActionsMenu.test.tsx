@@ -137,7 +137,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     const events = [
       { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/run-1', fake: false },
-      { kind: 'session-update', sessionId: '45015d11-755b-423c-ae71-8dbfd54f7cce' },
+      { kind: 'coding-agent-session', codingAgentSessionId: '45015d11-755b-423c-ae71-8dbfd54f7cce' },
     ] as never
     // The command is the run's coding agent's to say, and comes with the run's read.
     const resume = "mkdir -p '/repo/.openagent/worktrees/run-1' && cd '/repo/.openagent/worktrees/run-1' && claude --resume 45015d11-755b-423c-ae71-8dbfd54f7cce"

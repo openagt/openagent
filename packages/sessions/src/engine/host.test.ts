@@ -551,7 +551,7 @@ test("the runs it lists are the project's records and its runs at work, newest f
     // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
     await patchRun(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
     await git(['worktree', 'add', '-q', '-b', 'agent-first', worktreePath(repo, first), 'main'], repo)
-    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, sessionId: 's-1', workspace: '/w' })
+    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, codingAgentSessionId: 's-1', workspace: '/w' })
     const [, again] = await here.list(project)
     assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.session], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
 

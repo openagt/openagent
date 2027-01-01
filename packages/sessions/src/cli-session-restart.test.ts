@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { test } from 'node:test'
 import { restartedPrompt, restartOf } from './log/go-on.js'
-import { runCliSession, type AgentCliParser, type SpawnLike, type SpawnedProcess, takeInbox, FOR_RESTART } from '@openagt/agent-driver'
+import { runCodingAgentTurn, type AgentCliParser, type SpawnLike, type SpawnedProcess, takeInbox, FOR_RESTART } from '@openagt/agent-driver'
 import { parkForRestart } from './engine/restart.js'
 import { waitingPath } from './engine/run-lock.js'
 
@@ -56,7 +56,7 @@ function workingParser(running: string[]): AgentCliParser {
 test('a turn a restart ends says what its agent was running as the pause came', async () => {
   const agent = drivenProcess()
   const stop = new AbortController()
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: workingParser(['pnpm test:changed', 'pnpm dev']), stop: stop.signal })
+  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: workingParser(['pnpm test:changed', 'pnpm dev']), stop: stop.signal })
   stop.abort(FOR_RESTART)
   agent.exit(1)
   assert.deepEqual(await turn, { text: 'Running the tests.', stopped: true, cutOff: ['pnpm test:changed', 'pnpm dev'] })
@@ -65,7 +65,7 @@ test('a turn a restart ends says what its agent was running as the pause came', 
 test("the person's Stop cuts nothing off: what runs in the background goes on", async () => {
   const agent = drivenProcess()
   const stop = new AbortController()
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: workingParser(['pnpm test:changed']), stop: stop.signal })
+  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: workingParser(['pnpm test:changed']), stop: stop.signal })
   stop.abort()
   agent.exit(1)
   assert.deepEqual(await turn, { text: 'Running the tests.', stopped: true })

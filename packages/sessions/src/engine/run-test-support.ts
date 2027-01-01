@@ -4,7 +4,7 @@ import { worktreePath } from '../folder/own-folder.js'
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, promptSent, type FakeCodingAgentSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import type { PullRequest } from '../pull-request.js'
@@ -43,7 +43,7 @@ export function fakeGitHost(branch: string, hook?: () => Promise<void>): GitHost
 }
 
 /** A fake session with something done before each prompt, handed the prompt as the agent is sent it, the attached text and the added sentence after it: the spread of a class instance loses its methods, so the wrapper is explicit. */
-export function wrap(fake: FakeDriverSession, before: (text: string) => Promise<void>): DriverSession & { prompts: string[] } {
+export function wrap(fake: FakeCodingAgentSession, before: (text: string) => Promise<void>): CodingAgentSession & { prompts: string[] } {
   return {
     id: fake.id,
     cwd: fake.cwd,
@@ -67,10 +67,10 @@ const SHIP_IT: Question = { title: 'Ship it?', options: [{ id: 'opt:0', label: '
 export function committingDriver(): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<DriverSession> => {
+    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
       const fake = await new FakeDriver({
         respond: () => ({ text: 'Fixed it and committed.', usage: { costUsd: 0.5, inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheCreationTokens: 0 } }),
-        sessionId: 's-1',
+        codingAgentSessionId: 's-1',
         model: 'claude-opus-5-5',
       }).start(opts)
       return wrap(fake, async () => {
@@ -95,8 +95,8 @@ export function ticking(): () => Date {
 export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: { prompt?: string }): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<DriverSession> => {
-      const fake = await new FakeDriver({ turns: [{ text: 'Fixed it and published.' }], sessionId: 's-1' }).start(opts)
+    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
+      const fake = await new FakeDriver({ turns: [{ text: 'Fixed it and published.' }], codingAgentSessionId: 's-1' }).start(opts)
       return wrap(fake, async text => {
         seen.prompt = text
         await git(['config', 'user.email', 'agent@example.com'], opts.cwd)

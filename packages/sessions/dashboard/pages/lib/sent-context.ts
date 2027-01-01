@@ -60,7 +60,7 @@ export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWi
   // What the agent had as the turn before ended, and what it last said it has.
   let had = before?.earlier.map(loadedIn).filter(loaded => loaded !== undefined).at(-1)
   let has = had
-  let conversation = before?.earlier.flatMap(e => (e.kind === 'session-update' ? [e.sessionId] : [])).at(-1)
+  let conversation = before?.earlier.flatMap(e => (e.kind === 'coding-agent-session' ? [e.codingAgentSessionId] : [])).at(-1)
   let prompt: RunEvent | undefined
   /** The turn's own prompt is the message `prompt`, not one OpenAgent went on with after it. */
   let itsTurn = false
@@ -74,12 +74,12 @@ export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWi
       first = false
       continue
     }
-    if (e.kind === 'session-update') {
-      if (e.sessionId !== conversation && prompt !== undefined && itsTurn) {
+    if (e.kind === 'coding-agent-session') {
+      if (e.codingAgentSessionId !== conversation && prompt !== undefined && itsTurn) {
         had = undefined
         contexts.set(prompt, { first: true, ...(has !== undefined ? { loaded: has } : {}) })
       }
-      conversation = e.sessionId
+      conversation = e.codingAgentSessionId
       continue
     }
     const loaded = loadedIn(e)

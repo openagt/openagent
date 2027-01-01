@@ -60,7 +60,7 @@ export function runProcess(deps: RunDeps): RunProcess {
 /** The run a leg goes on from: its record as it was, and the conversation the record names. */
 export interface EarlierLeg {
   diary: AnyDiaryLine[]
-  sessionId?: string
+  codingAgentSessionId?: string
 }
 
 /**

@@ -6,7 +6,7 @@ import type { ListedSession, SessionRow } from './sessions.js'
 
 // The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks OpenAgent is faked at its own calls.
 const log = vi.hoisted(() => vi.fn((_projectId: string, _of: { agentId: string }) => Promise.resolve([])))
-const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
+const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }) => ({ session: { workspace: '/w', codingAgentSessionId: 'abc', codingAgentSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
 const onPerson = vi.hoisted(() => vi.fn(async () => ({ name: 'Ada Lovelace' }) as { name: string; email?: string; avatar?: string }))
 vi.mock('../../ui/dashboard/rpc/person.js', async original => ({ ...(await original<object>()), onPerson }))
 // The person's preferences: the order of the list, what a row shows, the pins.
@@ -817,7 +817,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     const menu = await screen.findByRole('menu')
     expect(menu.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
     expect(screen.queryAllByRole('menuitem')).toEqual([])
-    await act(async () => answer({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true }))
+    await act(async () => answer({ session: { workspace: '/w', codingAgentSessionId: 'abc', codingAgentSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true }))
     await waitFor(() => expect(items()).toEqual(['Pin', 'Rename…', 'Copy link', "Open session's folder", 'Open in editor', 'Open session (abc)', 'Copy resume commandabc', 'Delete session…']))
     expect(menu.querySelector('[data-slot="skeleton"]')).toBeNull()
   })
