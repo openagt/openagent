@@ -49,20 +49,20 @@ test('an automation becomes a command skill: the prompt is its text, its first l
     ].join('\n'),
   )
   assert.deepEqual(skillSchedule('answer-comments', text, '.claude/skills'), {
-    commands: [{ name: 'answer-comments', when: CHECK, every: { count: 15, unit: 'm', ms: 15 * 60_000, text: '15m' }, waitsFor: 'when someone commented: at last', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'], description: 'Answer: each new comment below.' }],
+    automations: [{ name: 'answer-comments', when: CHECK, every: { count: 15, unit: 'm', ms: 15 * 60_000, text: '15m' }, waitsFor: 'when someone commented: at last', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'], description: 'Answer: each new comment below.' }],
     unreadable: [],
   })
   // A check of several lines, and a prompt whose own text holds a line of dashes.
   const lines = 'since="$LAST_RUN"\n  echo "[\\"$since\\"]" # new'
   const several = automationSkill({ name: 'm', prompt: 'First.\n---\nLast.', when: lines })
-  assert.equal(skillSchedule('m', several, '.claude/skills').commands[0]!.when, lines)
+  assert.equal(skillSchedule('m', several, '.claude/skills').automations[0]!.when, lines)
   assert.ok(several.endsWith('---\n\nFirst.\n---\nLast.\n'))
   // By a pace alone: no check, and no line saying what one waits for.
-  assert.deepEqual(skillSchedule('daily', automationSkill({ name: 'daily', prompt: 'Tidy up.', every: '1d' }), '.claude/skills').commands, [{ name: 'daily', every: { count: 1, unit: 'd', ms: 86_400_000, text: '1d' }, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'], description: 'Tidy up.' }])
+  assert.deepEqual(skillSchedule('daily', automationSkill({ name: 'daily', prompt: 'Tidy up.', every: '1d' }), '.claude/skills').automations, [{ name: 'daily', every: { count: 1, unit: 'd', ms: 86_400_000, text: '1d' }, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'], description: 'Tidy up.' }])
   // A long first line is cut for the description, never for the prompt.
   const long = 'x'.repeat(400)
   const cut = automationSkill({ name: 'long', prompt: long, every: '1d' })
-  assert.equal(skillSchedule('long', cut, '.claude/skills').commands[0]!.description, `${'x'.repeat(149)}…`)
+  assert.equal(skillSchedule('long', cut, '.claude/skills').automations[0]!.description, `${'x'.repeat(149)}…`)
   assert.ok(cut.endsWith(`\n\n${long}\n`))
 })
 
@@ -81,7 +81,7 @@ test('whatever a person types changes no other key of the file, and reads the sa
       const whole = file.slice(4, file.indexOf('\n---\n', 4) + 1)
       assert.equal(agentReads(file), whole, `the agent's reader sees the whole front matter: ${JSON.stringify(automation)}`)
       assert.ok(whole.includes('\ndisable-model-invocation: true\n') && !/^disable-model-invocation: false/m.test(whole) && !/^allowed-tools:/m.test(whole), `no key of the file's own level is added or changed: ${JSON.stringify(automation)}`)
-      const read = skillSchedule('x', file, '.claude/skills').commands[0]!
+      const read = skillSchedule('x', file, '.claude/skills').automations[0]!
       assert.equal(read.when, automation.when?.trim(), JSON.stringify(automation))
       assert.equal(read.waitsFor, 'waitsFor' in automation ? automation.waitsFor?.trim() : undefined, JSON.stringify(automation))
       assert.ok(file.endsWith(`\n---\n\n${automation.prompt.trim()}\n`), 'the prompt as typed')
@@ -95,21 +95,21 @@ test('whatever a person types changes no other key of the file, and reads the sa
   assert.ok(dashed.endsWith('\n\nReview open PRs --- only mine\n'))
   // A description cut inside an emoji keeps whole characters, and half a character typed is replaced.
   const cut = automationSkill({ name: 'e', prompt: `${'x'.repeat(148)}😀😀😀`, every: '1d' })
-  assert.equal(skillSchedule('e', cut, '.claude/skills').commands[0]!.description, `${'x'.repeat(148)}😀…`)
-  assert.equal(skillSchedule('h', automationSkill({ name: 'h', prompt: 'p', when: 'echo \ud83d' }), '.claude/skills').commands[0]!.when, 'echo \ufffd')
+  assert.equal(skillSchedule('e', cut, '.claude/skills').automations[0]!.description, `${'x'.repeat(148)}😀…`)
+  assert.equal(skillSchedule('h', automationSkill({ name: 'h', prompt: 'p', when: 'echo \ud83d' }), '.claude/skills').automations[0]!.when, 'echo \ufffd')
   // A check a block cannot hold as typed is written quoted, and reads back the same.
   for (const when of ['a\n \nb', 'trail \nnext', 'tab\tin', 'cr\rin', 'echo "---"']) {
     const file = automationSkill({ name: 'q', prompt: 'p', when })
     assert.ok(!file.includes('when: |-'), when)
-    assert.equal(skillSchedule('q', file, '.claude/skills').commands[0]!.when, when.trim())
+    assert.equal(skillSchedule('q', file, '.claude/skills').automations[0]!.when, when.trim())
   }
   // A check of several lines with its own indents stays a block, line for line.
   const indented = 'if true; then\n  echo "[1]"\n\nfi'
   assert.ok(automationSkill({ name: 'b', prompt: 'p', when: indented }).includes('  when: |-\n    if true; then\n      echo "[1]"\n\n    fi\n---'))
-  assert.equal(skillSchedule('b', automationSkill({ name: 'b', prompt: 'p', when: indented }), '.claude/skills').commands[0]!.when, indented)
+  assert.equal(skillSchedule('b', automationSkill({ name: 'b', prompt: 'p', when: indented }), '.claude/skills').automations[0]!.when, indented)
 })
 
-test('what cannot be saved says why: a name that is no command, no prompt, and a schedule the tick could not read, in the reader\'s own words', () => {
+test('what cannot be saved says why: a name that is no automation, no prompt, and a schedule the tick could not read, in the reader\'s own words', () => {
   assert.equal(automationProblem(ANSWER), undefined)
   assert.deepEqual(automationProblem({ ...ANSWER, name: 'Answer comments' }), { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' })
   assert.deepEqual(automationProblem({ ...ANSWER, name: '-x' }), { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' })
@@ -131,9 +131,9 @@ test('saving writes the skill file into the folder the coding agent reads, and t
   const repo = await testRepo()
   try {
     const saved = await addAutomation(repo, ANSWER, git)
-    assert.deepEqual(saved, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })
+    assert.deepEqual(saved, { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })
     assert.equal(await readFile(join(repo, '.claude', 'skills', 'answer-comments', 'SKILL.md'), 'utf8'), automationSkill(ANSWER))
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => [c.name, c.when]), [['answer-comments', CHECK]])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => [c.name, c.when]), [['answer-comments', CHECK]])
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), '?? .claude/skills/answer-comments/', 'a file of the person\'s to commit: nothing is committed for them')
     // Twice: the first is kept as it is.
     assert.deepEqual(await addAutomation(repo, { ...ANSWER, prompt: 'Other words.' }, git), { ok: false, reason: 'taken', folder: '.claude/skills/answer-comments' })
@@ -153,7 +153,7 @@ test('saving writes the skill file into the folder the coding agent reads, and t
     assert.deepEqual(await addAutomation(repo, { ...ANSWER, name: 'hollow' }, git), { ok: false, reason: 'taken', folder: '.claude/skills/hollow' })
     // What cannot be saved writes nothing.
     assert.deepEqual(await addAutomation(repo, { name: 'nothing-says-when', prompt: 'p' }, git), { ok: false, reason: 'bad-schedule', detail: 'it needs every or when, or both' })
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => c.name), ['answer-comments'])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => c.name), ['answer-comments'])
     assert.deepEqual((await readdir(join(repo, '.claude', 'skills'))).sort(), ['Loud', 'answer-comments', 'hollow', 'linked', 'work-queue'], 'no folder left behind by a save that was refused')
   } finally {
     await removeRepo(repo)
@@ -168,7 +168,7 @@ test("a shared automation knows whether a session of it can start: not before it
     await git(['add', '-A'], repo)
     assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'staged: git has it')
     await git(['commit', '-q', '-m', 'answer comments'], repo)
-    assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'committed, not pushed: a copy from origin/main has no such command')
+    assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'committed, not pushed: a copy from origin/main has no such automation')
     await git(['push', '-q', 'origin', 'main'], repo)
     assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), {})
     await git(['remote', 'remove', 'origin'], repo)
@@ -183,8 +183,8 @@ test('a project with no remote and no skills folder yet: the folder is made, and
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-automation-')))
   try {
     await git(['init', '-q', '-b', 'main'], repo)
-    assert.deepEqual(await addAutomation(repo, { name: 'daily', prompt: 'Tidy up.', every: '1d' }, git), { ok: true, command: 'daily', file: '.claude/skills/daily/SKILL.md', startsFrom: 'HEAD' })
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => c.name), ['daily'])
+    assert.deepEqual(await addAutomation(repo, { name: 'daily', prompt: 'Tidy up.', every: '1d' }, git), { ok: true, automation: 'daily', file: '.claude/skills/daily/SKILL.md', startsFrom: 'HEAD' })
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => c.name), ['daily'])
     // The file cannot be written (a full disk): the save fails, and the folder made for it is taken away again.
     await assert.rejects(addAutomation(repo, { name: 'weekly', prompt: 'Tidy more.', every: '7d' }, git, { write: async () => Promise.reject(new Error('ENOSPC: no space left on device')) }), /ENOSPC/)
     assert.deepEqual(await readdir(join(repo, '.claude', 'skills')), ['daily'])
@@ -201,10 +201,10 @@ test('kept on this computer alone, an automation is one file in the tool\'s own 
   const repo = await testRepo()
   try {
     const kept = await addAutomation(repo, ANSWER, git, { onThisComputer: true })
-    assert.deepEqual(kept, { ok: true, command: 'answer-comments', file: '.scheduler/automations/answer-comments.md', startsFrom: 'origin/main', onThisComputer: true })
+    assert.deepEqual(kept, { ok: true, automation: 'answer-comments', file: '.scheduler/automations/answer-comments.md', startsFrom: 'origin/main', onThisComputer: true })
     assert.equal(await readFile(join(repo, '.scheduler', 'automations', 'answer-comments.md'), 'utf8'), automationSkill(ANSWER), 'written like a skill\'s file')
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), '', 'nothing of it shows in git: the folder is hidden before the file is written')
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => [c.name, c.dir, c.when, c.text]), [['answer-comments', '.scheduler/automations', CHECK, 'Answer: each new comment below.\n\nBe short.']])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => [c.name, c.dir, c.when, c.text]), [['answer-comments', '.scheduler/automations', CHECK, 'Answer: each new comment below.\n\nBe short.']])
     // The name is taken now, for one kept here and for one shared, whatever the capitals of the file there.
     assert.deepEqual(await addAutomation(repo, { ...ANSWER, prompt: 'Other.' }, git, { onThisComputer: true }), { ok: false, reason: 'taken', folder: '.scheduler/automations/answer-comments.md' })
     assert.deepEqual(await addAutomation(repo, { ...ANSWER, prompt: 'Other.' }, git), { ok: false, reason: 'taken', folder: '.scheduler/automations/answer-comments.md' })
@@ -234,12 +234,12 @@ test('an automation saved from here is found again, shared or kept on this compu
     await addAutomation(repo, { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, git, { onThisComputer: true })
     assert.deepEqual(unversioned(await savedAutomation(repo, plugins, 'answer-comments')), { automation: { ...ANSWER, prompt: 'Answer: each new comment below.\n\nBe short.' }, file: '.claude/skills/answer-comments/SKILL.md' })
     assert.deepEqual(unversioned(await savedAutomation(repo, plugins, 'tidy')), { automation: { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, file: '.scheduler/automations/tidy.md', onThisComputer: true })
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => [c.name, c.editable]), [['answer-comments', true], ['tidy', true]], 'and the schedule marks both')
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => [c.name, c.editable]), [['answer-comments', true], ['tidy', true]], 'and the schedule marks both')
 
     /** Why a name is left alone; and the schedule, the one place that says what is the tool's, must not mark it. */
     const left = async (name: string): Promise<string> => {
       const found = await savedAutomation(repo, plugins, name)
-      assert.equal((await readSchedule(repo, plugins)).commands.some(c => c.name === name && c.editable), false, `the schedule marks ${name}`)
+      assert.equal((await readSchedule(repo, plugins)).automations.some(c => c.name === name && c.editable), false, `the schedule marks ${name}`)
       return 'reason' in found ? found.detail : assert.fail(`${name} was taken for an automation`)
     }
     const SKILL = 'is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself'
@@ -288,7 +288,7 @@ test('an automation saved from here is found again, shared or kept on this compu
       await writeFile(kept, automationSkill({ name: 'tidy', prompt: 'Tidy up.', every: '1d' }).replace('description: "Tidy up."\n', theirs))
       assert.equal(await left('tidy'), '.scheduler/automations/tidy.md is a link, or was changed by hand since it was saved: edit or delete the file itself', theirs)
     }
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.filter(c => c.name === 'answer-comments' || c.name === 'tidy').map(c => c.name), ['answer-comments', 'tidy'], 'both are still listed')
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.filter(c => c.name === 'answer-comments' || c.name === 'tidy').map(c => c.name), ['answer-comments', 'tidy'], 'both are still listed')
 
     // One name, a skill and an automation kept here: the schedule lists neither, and says so in its own words.
     await writeFile(join(repo, '.scheduler', 'automations', 'work-queue.md'), automationSkill({ name: 'work-queue', prompt: 'Mine.', every: '1d' }))
@@ -297,7 +297,7 @@ test('an automation saved from here is found again, shared or kept on this compu
     await mkdir(join(repo, '.claude', 'skills', 'notes'))
     await writeFile(join(repo, '.scheduler', 'automations', 'notes.md'), automationSkill({ name: 'notes', prompt: 'Write notes.', every: '1d' }))
     assert.equal('reason' in (await savedAutomation(repo, plugins, 'notes')), false)
-    assert.equal((await readSchedule(repo, plugins)).commands.find(c => c.name === 'notes')?.editable, true)
+    assert.equal((await readSchedule(repo, plugins)).automations.find(c => c.name === 'notes')?.editable, true)
     // A skill whose schedule cannot be read, nothing of that name, and a name that is a path.
     await writeSkill(repo, 'broken', 'schedule:\n  every: often\n')
     assert.equal(await left('broken'), 'the schedule of broken cannot be read: every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)')
@@ -317,7 +317,7 @@ test('editing saves an automation again under its name, where it is: what is giv
     const shared = join(repo, '.claude', 'skills', 'answer-comments', 'SKILL.md')
     const waitsFor = 'when someone commented: at last'
     // The prompt alone: the pace, the check and its plain words stay.
-    assert.deepEqual(unversioned(await editAutomation(repo, plugins, 'answer-comments', { prompt: 'Answer each new comment, in one line.' }, git)), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })
+    assert.deepEqual(unversioned(await editAutomation(repo, plugins, 'answer-comments', { prompt: 'Answer each new comment, in one line.' }, git)), { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '15m', when: CHECK, waitsFor }))
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), 'M .claude/skills/answer-comments/SKILL.md', 'a change of the person\'s to commit: nothing is committed for them')
     // The pace alone, then the pace removed: the check stays, and is then all that says when.
@@ -336,7 +336,7 @@ test('editing saves an automation again under its name, where it is: what is giv
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { when: 'gh api comments', waitsFor: 'when someone commented' }, git)).ok, true)
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { waitsFor: null }, git)).ok, true)
     assert.equal(await readFile(shared, 'utf8'), automationSkill({ name: 'answer-comments', prompt: 'Answer each new comment, in one line.', every: '1d', when: 'gh api comments' }))
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => [c.name, c.every?.text, c.when, c.description, c.editable]), [['answer-comments', '1d', 'gh api comments', 'Answer each new comment, in one line.', true]])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => [c.name, c.every?.text, c.when, c.description, c.editable]), [['answer-comments', '1d', 'gh api comments', 'Answer each new comment, in one line.', true]])
     // A prompt whose first line was changed in the file by hand: saved again, its description follows it.
     await writeFile(shared, (await readFile(shared, 'utf8')).replace('\nAnswer each new comment, in one line.\n', '\nAnswer the newest comment only.\n'))
     assert.equal((await editAutomation(repo, plugins, 'answer-comments', { every: '2d' }, git)).ok, true)
@@ -345,9 +345,9 @@ test('editing saves an automation again under its name, where it is: what is giv
     // Kept on this computer: the same, and git sees nothing.
     await addAutomation(repo, { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, git, { onThisComputer: true })
     await git(['checkout', '-q', '--', '.'], repo)
-    assert.deepEqual(unversioned(await editAutomation(repo, plugins, 'tidy', { prompt: 'Tidy up, gently.', every: '2d' }, git)), { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', startsFrom: 'origin/main', onThisComputer: true })
+    assert.deepEqual(unversioned(await editAutomation(repo, plugins, 'tidy', { prompt: 'Tidy up, gently.', every: '2d' }, git)), { ok: true, automation: 'tidy', file: '.scheduler/automations/tidy.md', startsFrom: 'origin/main', onThisComputer: true })
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), '')
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.filter(c => c.name === 'tidy').map(c => [c.every?.text, c.text]), [['2d', 'Tidy up, gently.']])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.filter(c => c.name === 'tidy').map(c => [c.every?.text, c.text]), [['2d', 'Tidy up, gently.']])
 
     // What is no automation saved from here is not written.
     await writeSkill(repo, 'triage', 'disable-model-invocation: true\nschedule:\n  every: 6h\n')
@@ -366,7 +366,7 @@ test('editing saves an automation again under its name, where it is: what is giv
       throw new Error('ENOSPC: no space left on device')
     }
     await assert.rejects(editAutomation(repo, plugins, 'tidy', { prompt: 'Lost?' }, git, { write: cut }), /ENOSPC/)
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.filter(c => c.name === 'tidy').map(c => [c.every?.text, c.text, c.editable]), [['2d', 'Tidy up, gently.', true]])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.filter(c => c.name === 'tidy').map(c => [c.every?.text, c.text, c.editable]), [['2d', 'Tidy up, gently.', true]])
     assert.deepEqual(await readdir(join(repo, '.scheduler', 'automations')), ['tidy.md'])
     await assert.rejects(editAutomation(repo, plugins, 'answer-comments', { prompt: 'Lost?' }, git, { write: cut }), /ENOSPC/)
     assert.deepEqual(await readdir(join(repo, '.claude', 'skills', 'answer-comments')), ['SKILL.md'])
@@ -419,7 +419,7 @@ test('an automation has a version, a name for what its file says: the same for t
     const kept = await versionOf('tidy')
     await writeFile(join(repo, '.scheduler', 'automations', 'tidy.md'), automationSkill({ name: 'tidy', prompt: 'Tidy up, by hand.', every: '1d' }))
     assert.deepEqual(await editAutomation(repo, plugins, 'tidy', { prompt: 'Tidy up, from the form.' }, git, { was: kept }), { ok: false, reason: 'changed-since', detail: '.scheduler/automations/tidy.md was changed since it was opened here: open it again to see what it says now' })
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.filter(c => c.name === 'tidy').map(c => c.text), ['Tidy up, by hand.'])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.filter(c => c.name === 'tidy').map(c => c.text), ['Tidy up, by hand.'])
   } finally {
     await removeRepo(repo)
   }
@@ -430,7 +430,7 @@ test("what a save that was cut short left beside a shared automation's file, `SK
   try {
     await addAutomation(repo, ANSWER, git)
     const folder = join(repo, '.claude', 'skills', 'answer-comments')
-    const editable = async (): Promise<boolean> => (await readSchedule(repo, plugins)).commands.some(c => c.name === 'answer-comments' && c.editable === true)
+    const editable = async (): Promise<boolean> => (await readSchedule(repo, plugins)).automations.some(c => c.name === 'answer-comments' && c.editable === true)
     await writeFile(join(folder, 'SKILL.md.new'), '---\nname: answer-comm')
     assert.equal(await editable(), true)
     assert.equal('reason' in (await savedAutomation(repo, plugins, 'answer-comments')), false)
@@ -474,13 +474,13 @@ test('removing deletes an automation\'s file and the folder that held it alone, 
     // Never committed, while another file of the project is changed: git holds nothing of this one, and it is gone for good.
     await writeFile(join(repo, 'README.md'), '# changed\n')
     await addAutomation(repo, ANSWER, git)
-    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'nothing', startsFrom: 'origin/main' })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'nothing', startsFrom: 'origin/main' })
     assert.deepEqual(await readdir(join(repo, '.claude', 'skills')), ['work-queue'])
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), 'M README.md')
     // Staged and never committed: git still holds the staged file, and a commit made now would add it.
     await addAutomation(repo, ANSWER, git)
     await git(['add', '.claude'], repo)
-    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'staged', startsFrom: 'origin/main' })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'staged', startsFrom: 'origin/main' })
     assert.equal((await git(['status', '--porcelain', '--', '.claude'], repo)).trim(), 'AD .claude/skills/answer-comments/SKILL.md', 'the index is the person\'s: left as it was')
     await git(['rm', '-q', '--cached', '.claude/skills/answer-comments/SKILL.md'], repo)
     // Committed, with what a file manager left beside it: the deletion is a change of the person's, and the folder goes.
@@ -488,16 +488,16 @@ test('removing deletes an automation\'s file and the folder that held it alone, 
     await git(['add', '.claude'], repo)
     await git(['commit', '-q', '-m', 'an automation'], repo)
     await writeFile(join(repo, '.claude', 'skills', 'answer-comments', '.DS_Store'), 'x')
-    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'committed', startsFrom: 'origin/main' })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'committed', startsFrom: 'origin/main' })
     assert.equal((await git(['status', '--porcelain', '--', '.claude'], repo)).trim(), 'D .claude/skills/answer-comments/SKILL.md')
     assert.deepEqual(await readdir(join(repo, '.claude', 'skills')), ['work-queue'], 'the folder is gone, so the name is free')
-    assert.deepEqual((await readSchedule(repo, plugins)).commands, [], 'and the schedule lists it no more')
+    assert.deepEqual((await readSchedule(repo, plugins)).automations, [], 'and the schedule lists it no more')
     assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', git), { ok: false, reason: 'not-an-automation', detail: 'the schedule lists nothing named answer-comments' }, 'twice: nothing is there')
 
     // Kept on this computer: the file goes, and the folder with the last one.
     await addAutomation(repo, { name: 'tidy', prompt: 'Tidy up.', every: '1d' }, git, { onThisComputer: true })
     await addAutomation(repo, { name: 'notes', prompt: 'Write notes.', every: '1d' }, git, { onThisComputer: true })
-    assert.deepEqual(await removeAutomation(repo, plugins, 'tidy', git), { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'tidy', git), { ok: true, automation: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true })
     assert.deepEqual(await readdir(join(repo, '.scheduler', 'automations')), ['notes.md'])
     assert.equal((await removeAutomation(repo, plugins, 'notes', git)).ok, true)
     assert.deepEqual(await readdir(join(repo, '.scheduler')), [], 'the folder made for the first one is not left empty')
@@ -509,7 +509,7 @@ test('removing deletes an automation\'s file and the folder that held it alone, 
     // Git cannot be asked: the file is deleted all the same, and the answer says what git holds is not known.
     await addAutomation(repo, ANSWER, git)
     const deaf: typeof git = async (args, cwd) => (args[0] === 'status' ? Promise.reject(new Error('git: not found')) : git(args, cwd))
-    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', deaf), { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'unknown', startsFrom: 'origin/main' })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'answer-comments', deaf), { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'unknown', startsFrom: 'origin/main' })
   } finally {
     await removeRepo(repo)
   }
@@ -527,10 +527,10 @@ test('a project whose skills folder is a link to another one: a shared automatio
     assert.equal((await addAutomation(repo, { name: 'daily', prompt: 'Tidy up.', every: '1d' }, git)).ok, true)
     await git(['add', '-A'], repo)
     await git(['commit', '-q', '-m', 'an automation'], repo)
-    assert.deepEqual((await readSchedule(repo, plugins)).commands.map(c => [c.name, c.editable]), [['daily', true]])
+    assert.deepEqual((await readSchedule(repo, plugins)).automations.map(c => [c.name, c.editable]), [['daily', true]])
     assert.equal((await editAutomation(repo, plugins, 'daily', { prompt: 'Tidy more.' }, git)).ok, true)
     assert.equal(await readFile(join(repo, '.agents', 'skills', 'daily', 'SKILL.md'), 'utf8'), automationSkill({ name: 'daily', prompt: 'Tidy more.', every: '1d' }))
-    assert.deepEqual(await removeAutomation(repo, plugins, 'daily', git), { ok: true, command: 'daily', file: '.claude/skills/daily/SKILL.md', git: 'committed', startsFrom: 'HEAD' })
+    assert.deepEqual(await removeAutomation(repo, plugins, 'daily', git), { ok: true, automation: 'daily', file: '.claude/skills/daily/SKILL.md', git: 'committed', startsFrom: 'HEAD' })
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), 'D .agents/skills/daily/SKILL.md')
   } finally {
     await rm(repo, RETRIED_RM)

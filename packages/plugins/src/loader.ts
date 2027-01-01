@@ -30,7 +30,7 @@ export interface PluginsOptions {
   without?: string[]
   /**
    * The plugins this leg goes with, by name, switched on where the session is or not: it
-   * gets their skills and their steps. A scheduler's row that resumes
+   * gets their skills and their steps. An automation that resumes
    * a session of another project brings its own plugin so (#2770). One named in `without` too goes without.
    */
   with?: string[]

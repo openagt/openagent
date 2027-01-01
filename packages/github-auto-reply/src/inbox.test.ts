@@ -13,7 +13,7 @@ import { readOwed } from './owed.js'
 
 // The inbox of a project's repository (#3044): every kind of comment ends with a session, or for no agent and why, also one the
 // read of the open threads leaves out; what is neither is tried again, and said. A fake GitHub with one thread, asked as the
-// scheduler's row asks it.
+// scheduler's automation asks it.
 
 const SESSION = '2026-12-20T07-00-00-000Z'
 const HERE = 'https://box.example'
@@ -274,7 +274,7 @@ test("a comment written a moment before a session went on for something else, wh
   }
 })
 
-test("what a caller says before the session their call starts is at work goes with the call, with its 👀: the row's cap may hold that session for hours", async () => {
+test("what a caller says before the session their call starts is at work goes with the call, with its 👀: the automation's cap may hold that session for hours", async () => {
   const f = await fixture({ kind: 'issue', words: [{ id: 'C', body: CALL }, { id: 'W', body: 'With tests', at: '2026-12-20T10:01:40Z' }] })
   try {
     await f.look(FIRST_LOOK)

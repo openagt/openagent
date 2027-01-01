@@ -2,23 +2,23 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { markerCard, recordSession, writeMarker, listSessions } from '@openagt/sessions'
-import { commandOf, inFlight, lastSessions, lastStart } from './records.js'
+import { automationOfSession, inFlight, lastSessions, lastStart } from './records.js'
 import { parseInterval } from './pace.js'
 import type { Schedule } from './schedule.js'
 import { removeRepo, testRepo } from './testing.js'
 
-// The sessions a command has, counted off agent-runner's records on the real branch, every computer's.
+// The sessions an automation has, counted off agent-runner's records on the real branch, every computer's.
 
 const mark = { host: 'this-box', pid: 4242 }
-const NONE: Schedule = { commands: [], unreadable: [] }
+const NONE: Schedule = { automations: [], unreadable: [] }
 
 /** A schedule of skills' commands, by name. */
-const skills = (...names: string[]): Schedule => ({ commands: names.map(name => ({ name, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] })), unreadable: [] })
+const skills = (...names: string[]): Schedule => ({ automations: names.map(name => ({ name, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] })), unreadable: [] })
 
 test("a session whose prompt is the name of an automation kept on this computer counts for that automation, whatever its text was when it ran, and on this computer alone: another person's automation of the same name is another one", async () => {
   const repo = await testRepo()
   try {
-    const schedule: Schedule = { commands: [{ name: 'answer-comments', text: 'Answer each new comment below, in two lines.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
+    const schedule: Schedule = { automations: [{ name: 'answer-comments', text: 'Answer each new comment below, in two lines.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
     await writeMarker(repo, markerCard({ id: 'o1', startedAt: '2026-09-16T14:01:00.000Z', prompt: 'answer-comments', driver: 'claude-code', model: 'opus', mark }))
     await recordSession(repo, { id: 'o0', startedAt: '2026-09-16T09:00:00.000Z', status: 'done', intent: 'answer-comments', caller: { runner: { host: 'this-box' } } }, [])
     // A plain prompt that happens to be the automation's text, one that starts with its name, and the name typed as a command, are other sessions.
@@ -30,17 +30,17 @@ test("a session whose prompt is the name of an automation kept on this computer 
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'this-box'), '2026-09-16T14:01:00.000Z')
     assert.deepEqual((await inFlight(repo, 'answer-comments', schedule, 'this-box')).map(c => c.id), ['o1'])
     assert.equal(await lastStart(repo, 'answer-comments', schedule, 'their-box'), '2026-09-16T16:00:00.000Z')
-    // Where the name is a skill's command, a session with no slash is no session of it, on any computer.
+    // Where the name is a skill's automation, a session with no slash is no session of it, on any computer.
     assert.equal(await lastStart(repo, 'answer-comments', skills('answer-comments'), 'this-box'), '2026-09-16T15:20:00.000Z', 'only the one typed as a command')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("each command's last session, with its id and its start: the latest session of a command, and it says failed only when that session failed, so a later session that is going, ended well, was stopped or waits takes the failure's place; an automation kept on this computer counts this computer's sessions alone", async () => {
+test("each automation's last session, with its id and its start: the latest session of an automation, and it says failed only when that session failed, so a later session that is going, ended well, was stopped or waits takes the failure's place; an automation kept on this computer counts this computer's sessions alone", async () => {
   const repo = await testRepo()
   try {
-    const schedule: Schedule = { commands: [...skills('work-queue', 'update-tickets', 'triage', 'plan-tickets', 'never-ran').commands, { name: 'tidy', text: 'Tidy up.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
+    const schedule: Schedule = { automations: [...skills('work-queue', 'update-tickets', 'triage', 'plan-tickets', 'never-ran').automations, { name: 'tidy', text: 'Tidy up.', cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'] }], unreadable: [] }
     const run = (id: string, startedAt: string, status: 'done' | 'failed' | 'stopped' | 'waiting' | 'running', intent: string, host = 'this-box') => recordSession(repo, { id, startedAt, status, intent, caller: { runner: { host } } }, [])
     // Failed last, after a good one: said, with the failed session's id.
     await run('q1', '2026-09-16T09:00:00.000Z', 'done', '/work-queue')
@@ -55,7 +55,7 @@ test("each command's last session, with its id and its start: the latest session
     // An automation kept here: its own failed session counts, a teammate's later good session of that name does not.
     await run('o1', '2026-09-16T09:00:00.000Z', 'failed', 'tidy')
     await run('o2', '2026-09-16T10:00:00.000Z', 'done', 'tidy', 'their-box')
-    // A failed session of no command, and a record written by hand with no time: neither is anyone's last session.
+    // A failed session of no automation, and a record written by hand with no time: neither is anyone's last session.
     await run('x1', '2026-09-16T11:00:00.000Z', 'failed', 'fix the tests')
     await run('q3', 'later', 'done', '/work-queue')
     const at = '2026-09-16T10:00:00.000Z'
@@ -79,7 +79,7 @@ test('a record whose start is not a time is not counted as a start: a record wri
   }
 })
 
-test("the last start of a skill's command is its newest card on any computer, whatever became of the session; a command never started has none", async () => {
+test("the last start of a skill's automation is its newest card on any computer, whatever became of the session; an automation never started has none", async () => {
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
@@ -93,7 +93,7 @@ test("the last start of a skill's command is its newest card on any computer, wh
   }
 })
 
-test("in flight counts the running cards of one skill's command, whatever the computer, and those paused while OpenAgent restarts; a card agent-runner did not write is not counted", async () => {
+test("in flight counts the running cards of one skill's automation, whatever the computer, and those paused while OpenAgent restarts; a card agent-runner did not write is not counted", async () => {
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
@@ -110,24 +110,24 @@ test("in flight counts the running cards of one skill's command, whatever the co
   }
 })
 
-test("a session counts for the skill's command its prompt names with a slash, else for the one its first word is; a prompt that names no automation, a prompt with no slash, and a session agent-runner did not start count for none", () => {
-  const schedule: Schedule = { commands: [{ name: 'triage quick', every: parseInterval('6h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'triage', every: parseInterval('7d')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'work-queue', when: 'npx queue', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'post-merge-cleanup', every: parseInterval('1h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }], unreadable: [] }
+test("a session counts for the skill's automation its prompt names with a slash, else for the one its first word is; a prompt that names no automation, a prompt with no slash, and a session agent-runner did not start count for none", () => {
+  const schedule: Schedule = { automations: [{ name: 'triage quick', every: parseInterval('6h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'triage', every: parseInterval('7d')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'work-queue', when: 'npx queue', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'post-merge-cleanup', every: parseInterval('1h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }], unreadable: [] }
   const card = (intent: string) => markerCard({ id: 'x', startedAt: '2026-09-16T14:01:00.000Z', prompt: intent, driver: 'claude-code', mark })
-  const of = (intent: string, among: Schedule = schedule) => commandOf(card(intent), among, 'this-box')
+  const of = (intent: string, among: Schedule = schedule) => automationOfSession(card(intent), among, 'this-box')
   assert.equal(of('/triage quick'), 'triage quick')
   assert.equal(of('/triage'), 'triage')
-  assert.equal(of('/triage other'), 'triage', 'a word no automation has: the skill\'s own command')
+  assert.equal(of('/triage other'), 'triage', 'a word no automation has: the skill\'s own automation')
   assert.equal(of('/work-queue now'), 'work-queue')
-  assert.equal(of('/post-merge-cleanup 2268'), 'post-merge-cleanup', 'what follows the command is the command\'s own')
+  assert.equal(of('/post-merge-cleanup 2268'), 'post-merge-cleanup', 'what follows the automation is the automation\'s own')
   assert.equal(of('Read the docs'), undefined)
-  assert.equal(of('work-queue'), undefined, 'no slash: no skill\'s command')
+  assert.equal(of('work-queue'), undefined, 'no slash: no skill\'s automation')
   assert.equal(of('work-queue is stuck, look at it'), undefined)
-  assert.equal(of('/review the open pull requests'), undefined, 'a command nothing schedules')
+  assert.equal(of('/review the open pull requests'), undefined, 'an automation nothing schedules')
   assert.equal(of('/triage quick', NONE), undefined)
-  assert.equal(commandOf({ id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: '/triage quick' }, schedule, 'this-box'), undefined)
+  assert.equal(automationOfSession({ id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: '/triage quick' }, schedule, 'this-box'), undefined)
 })
 
-test('a session an automation resumed counts for that automation from its resume on, on the computer that resumed it: in flight while it runs, its resume as the automation\'s last start and last session; it still counts for the command it was started for', async () => {
+test('a session an automation resumed counts for that automation from its resume on, on the computer that resumed it: in flight while it runs, its resume as the automation\'s last start and last session; it still counts for the automation it was started for', async () => {
   const repo = await testRepo()
   try {
     const schedule = skills('work-queue', 'reply')
@@ -141,7 +141,7 @@ test('a session an automation resumed counts for that automation from its resume
     assert.equal(await lastStart(repo, 'reply', schedule, 'this-box'), '2026-09-16T12:00:00.000Z')
     const last = await lastSessions(repo, schedule, 'this-box')
     assert.deepEqual(last['reply'], { id: 'w1', at: '2026-09-16T12:00:00.000Z', running: true })
-    // The command it was started for keeps counting it, by its own start.
+    // The automation it was started for keeps counting it, by its own start.
     assert.deepEqual(last['work-queue'], { id: 'w4', at: '2026-09-16T10:40:00.000Z', running: true })
     assert.deepEqual((await inFlight(repo, 'work-queue', schedule, 'this-box')).map(c => c.id).sort(), ['w1', 'w3', 'w4'])
     assert.equal(await lastStart(repo, 'reply', schedule, 'their-box'), '2026-09-16T13:00:00.000Z')

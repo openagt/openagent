@@ -30,7 +30,7 @@ test('a stop ends the scheduler after the tick in flight: ticks that outlasted t
   }
 })
 
-test("a command whose session was deleted waits for its next time all the same: its last start is kept apart from the session's record", async () => {
+test("an automation whose session was deleted waits for its next time all the same: its last start is kept apart from the session's record", async () => {
   const repo = await testRepo()
   const settings = memorySettings()
   try {
@@ -42,7 +42,7 @@ test("a command whose session was deleted waits for its next time all the same: 
     while (!ticked) await new Promise(resolve => setTimeout(resolve, 5))
     process.emit('SIGINT', 'SIGINT')
     await running
-    assert.deepEqual((await readState(repo, settings)).lastTick?.decisions.find(d => d.command === 'nightly'), { command: 'nightly', outcome: 'not due (last start 1h ago, every 1d)' })
+    assert.deepEqual((await readState(repo, settings)).lastTick?.decisions.find(d => d.automation === 'nightly'), { automation: 'nightly', outcome: 'not due (last start 1h ago, every 1d)' })
   } finally {
     await removeRepo(repo)
   }

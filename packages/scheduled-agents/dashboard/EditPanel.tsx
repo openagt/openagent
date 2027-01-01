@@ -24,14 +24,14 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 // skill's row.
 //
 // Save sends only what changed: the file's words, then, once they are taken, every pick in one
-// command. One that is not taken stops there and says why, with everything still as picked.
+// automation. One that is not taken stops there and says why, with everything still as picked.
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
 
 /** What a save of an automation's file answered: the file, where a session's copy starts, and whether it is kept on this computer alone. */
 type Written = ReturnType<typeof savedFile>
 
-/** The pace this computer holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */
+/** The pace this computer holds for a row, as `pace <automation>` would be given it: `skill` when it holds none. */
 function heldPace(row: AutomationStatus): string[] {
   const pick = row.pace
   if (pick === undefined) return ['skill']
@@ -165,7 +165,7 @@ export function EditPanel({
       const drafted = draftRow(own)
       if (!drafted) return undefined
       const { pace: _pace, every: _every, when: _when, waitsFor: _waitsFor, ...rest } = scheduled
-      const { command: _command, on: _on, publish: _publish, ...said } = drafted
+      const { automation: _command, on: _on, publish: _publish, ...said } = drafted
       row = { ...rest, ...said }
     } else {
       if (!paceArgs(paceDraft)) return undefined
@@ -192,7 +192,7 @@ export function EditPanel({
       ...(changes.account && !(changes.agent && runsOn.account === 'skill') ? [`--account=${runsOn.account}`] : []),
       ...(changes.publish ? [`--publish=${publish}`] : []),
     ]
-    if (settings.length > 0) steps.push(['Its settings were', ['set', scheduled.command, ...settings]])
+    if (settings.length > 0) steps.push(['Its settings were', ['set', scheduled.automation, ...settings]])
     setSaving(true)
     setFailed(undefined)
     let wrote = written
@@ -222,7 +222,7 @@ export function EditPanel({
   const remove = async (): Promise<void> => {
     setSaving(true)
     setFailed(undefined)
-    const answer = await run(['remove', scheduled.command])
+    const answer = await run(['remove', scheduled.automation])
     if (answer.ok) onRemoved(removedWords(title, answer.output))
     await reload().catch(() => {})
     setSaving(false)
@@ -319,7 +319,7 @@ export function EditPanel({
               refused !== undefined
                 ? `Its prompt cannot be changed here: ${refused}`
                 : scheduled.onThisComputer
-                  ? `Its file was changed by hand: change its prompt there, in ${OWN_AUTOMATIONS_DIR}/${scheduled.command}.md.`
+                  ? `Its file was changed by hand: change its prompt there, in ${OWN_AUTOMATIONS_DIR}/${scheduled.automation}.md.`
                   : 'Set by its skill, so it cannot be changed here.'
             }
           />
@@ -368,7 +368,7 @@ export function EditPanel({
         />
       </Section>
       <Section title="What it runs on">
-        <RunsOnFields command={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
+        <RunsOnFields automation={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
       </Section>
       <Section title="When it finishes">
         <PublishField finishes={scheduled.finishes} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />

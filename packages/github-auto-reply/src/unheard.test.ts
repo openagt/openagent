@@ -250,7 +250,7 @@ test("a call whose session did not take it is no call heard: its 👀 is taken b
   const lines: string[] = []
   const f = await fixture(PING, { log: line => void lines.push(line) })
   f.deps.start = async start => {
-    if (refuses) throw new Error("the session's process ended before it took the session: --called-by names, with --row, the username on the git host whose words called for the session")
+    if (refuses) throw new Error("the session's process ended before it took the session: --called-by names, with --automation, the username on the git host whose words called for the session")
     f.started.push(start)
   }
   try {

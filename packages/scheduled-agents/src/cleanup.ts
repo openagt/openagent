@@ -13,7 +13,7 @@ import { readPicks, savePicks } from './picks.js'
  * asks for the tools' files to go too (`projectRemoved`, `lifecycle.ts`). The
  * tool removes its own and nothing else: `projects` holds no list of this tool's files.
  *
- * What goes is this computer's switches and paces of the project's commands, the state file and the
+ * What goes is this computer's switches and paces of the project's automations, the state file and the
  * scheduler's log, then the directory once it is empty, then the rule hiding it from git
  * (`removeOwnDirectory`). The automations a person keeps on this
  * computer stay: they are the person's own writing and exist nowhere else, so the directory and its

@@ -12,7 +12,7 @@ import { SCHEDULER_BIN, schedulerStatus, type Status } from './scheduler.js'
 /**
  * The project's scheduler, as `status` says it: the state with this computer's switches and paces,
  * read from OpenAgent's settings, whether its process is alive, and the schedule as the project's
- * files say it now, each command with its last session.
+ * files say it now, each automation with its last session.
  */
 export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, host, nodeGitRunner()))
 

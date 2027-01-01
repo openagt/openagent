@@ -12,7 +12,7 @@ import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
 import { inFlight, lastSessions, lastStart, type LastSession } from './records.js'
 import { readSchedule, type Schedule, type Automation, type Unlisted } from './schedule.js'
-import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedCommand, type State, type TickRecord } from './state.js'
+import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedAutomation, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
 import { automationRoom } from './automation-room.js'
 import type { Handed } from './handed.js'
@@ -41,7 +41,7 @@ export function fetchingAsSessionsAccount(repo: string, plugins: PackagePlugins,
 
 /**
  * The tool's process side (#1774): a tick wired to the real project, and the scheduler's own small
- * process that ticks every minute between `start` and `stop`. A due command is a session of
+ * process that ticks every minute between `start` and `stop`. A due automation is a session of
  * `agent-runner`, spawned in its own process. State in files throughout; the process holds nothing
  * a restart would lose.
  */
@@ -125,9 +125,9 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: computerBooted(), now, log }),
     atStart: atStartOf(repo, fetchingAsSessionsAccount(repo, plugins, git)),
     check: (shell, lastRun, switchedOn) => checkAsSessions(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
-    stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
-    lastStart: async command => [await lastStart(repo, command, schedule, host), state.starts?.[command]].filter(isTime).sort().at(-1),
-    inFlight: command => inFlight(repo, command, schedule, host),
+    stillOn: async automation => isSwitchedOn(await readState(repo, settings), automation),
+    lastStart: async automation => [await lastStart(repo, automation, schedule, host), state.starts?.[automation]].filter(isTime).sort().at(-1),
+    inFlight: automation => inFlight(repo, automation, schedule, host),
     findSession: async id => findSession(await sessionHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await sessionHome(repo, id), id, isPidAlive)) !== undefined,
     ready: (agent, { caller, profile }) => readyToRun(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
@@ -159,8 +159,8 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
  * scheduler running: the session is started from here. Its check has less time than a tick gives one:
  * whoever asked waits for the answer.
  */
-export async function runNow(repo: string, command: Automation, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
-  return startNow(projectDeps(repo, await readState(repo, wiring.settings), await readSchedule(repo, wiring.plugins), NOW_CHECK_TIMEOUT_MS, wiring), command)
+export async function runNow(repo: string, automation: Automation, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
+  return startNow(projectDeps(repo, await readState(repo, wiring.settings), await readSchedule(repo, wiring.plugins), NOW_CHECK_TIMEOUT_MS, wiring), automation)
 }
 
 /** One tick of the real project, and the state written with what it decided. */
@@ -169,7 +169,7 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
   const schedule = await readSchedule(repo, plugins)
   const read = await readState(repo, settings)
   // What an automation kept on this computer was given goes when it goes, and when a skill has its
-  // name too: a switch left under the name would start the skill's command unasked.
+  // name too: a switch left under the name would start the skill's automation unasked.
   const givenUp = namesGivenUp(read.lastTick, schedule)
   const state = givenUp.length ? await updateState(repo, settings, s => givenUp.reduce(withoutName, s), wiring.git) : read
   const decided = await tick(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring))
@@ -177,11 +177,11 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
   // A tick cut short by a stop records nothing: `stop` already removed this scheduler from the state,
   // and a write now would put the state file back after a clean-up removed it.
   if (!wiring.stopped?.()) {
-    // A command whose file went while the tick ran, removed by its person, is not on the record: what lists the record's commands would show it for another minute.
+    // An automation whose file went while the tick ran, removed by its person, is not on the record: what lists the record's automations would show it for another minute.
     // An automation kept on this computer that went so is given up here: off the record, the next tick would not know it had been listed.
-    const there = new Set((await readSchedule(repo, plugins)).commands.map(c => c.name))
-    const gone = decided.schedule.filter(c => !there.has(c.command))
-    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisComputer ? withoutName(state, c.command) : state, c.command), { ...withStarts(s, decided), lastTick: decided }), wiring.git)
+    const there = new Set((await readSchedule(repo, plugins)).automations.map(c => c.name))
+    const gone = decided.schedule.filter(c => !there.has(c.automation))
+    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisComputer ? withoutName(state, c.automation) : state, c.automation), { ...withStarts(s, decided), lastTick: decided }), wiring.git)
     // What is answered and logged is the record as written.
     record = written.lastTick ?? decided
   }
@@ -194,7 +194,7 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
  * due again by `due`; what one of them started or resumed is a log line. The `signals` of those
  * switched on are kept running.
  */
-async function glanceProject(repo: string, due: (command: Automation) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
+async function glanceProject(repo: string, due: (automation: Automation) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
   const { plugins, settings } = wiring
   const schedule = await readSchedule(repo, plugins)
   const state = await readState(repo, settings)
@@ -204,10 +204,10 @@ async function glanceProject(repo: string, due: (command: Automation) => boolean
     const given = await checkEnv(repo, plugins, schedule)
     return typeof given === 'string' || wiring.stopped?.() ? undefined : given
   }
-  await signals.keep(state.on ? schedule.commands.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)
-  if (!schedule.commands.some(command => command.checkEvery)) return
+  await signals.keep(state.on ? schedule.automations.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)
+  if (!schedule.automations.some(automation => automation.checkEvery)) return
   const decided = await glance(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring), due)
-  for (const decision of decided) if (decision.session !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
+  for (const decision of decided) if (decision.session !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.automation}: ${decision.outcome}`)
 }
 
 /** Whether the project's scheduler is on and its process ended on its own, killed or crashed: a stop removes its pid from the state. */
@@ -278,10 +278,10 @@ async function loop(repo: string, handed: Handed, everyMs: number, log: (line: s
   // one look at a time, after the tick in flight, and none queued while one waits. An automation whose signal came is due at once.
   const glanced = new Map<string, number>()
   const signalled = new Set<string>()
-  const due = (command: Automation): boolean => {
-    const at = glanced.get(command.name)
-    if (!signalled.delete(command.name) && at !== undefined && Date.now() - at < command.checkEvery!.ms) return false
-    glanced.set(command.name, Date.now())
+  const due = (automation: Automation): boolean => {
+    const at = glanced.get(automation.name)
+    if (!signalled.delete(automation.name) && at !== undefined && Date.now() - at < automation.checkEvery!.ms) return false
+    glanced.set(automation.name, Date.now())
     return true
   }
   let waiting = false
@@ -339,38 +339,38 @@ export async function stopScheduler(repo: string, settings: Settings | undefined
   return { ...stopped, kept: false }
 }
 
-/** A command as `status` lists it: what its file says, its last session when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
-export type StatusCommand = ListedCommand & { lastSession?: LastSession; untracked?: true; notOn?: string }
+/** An automation as `status` lists it: what its file says, its last session when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
+export type StatusAutomation = ListedAutomation & { lastSession?: LastSession; untracked?: true; notOn?: string }
 
-/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's sessions can be picked to start on. */
-export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
+/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which an automation's sessions can be picked to start on. */
+export type Status = State & { running: boolean; schedule: StatusAutomation[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
 
 /**
- * `status`: the state, whether its process is alive, and the schedule read now, each command with
+ * `status`: the state, whether its process is alive, and the schedule read now, each automation with
  * its last session off the session records. Read from the files and the records, not off the last tick,
- * so a command saved, changed, removed or started a moment ago is listed as it stands, also where
+ * so an automation saved, changed, removed or started a moment ago is listed as it stands, also where
  * no scheduler is running. Records that cannot be read list no last session and stop nothing. Each
  * coding agent's accounts are read off their files: no account is asked anything.
  */
 export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
   const last = await lastSessions(repo, schedule, hostname()).catch((): Record<string, LastSession> => ({}))
-  const shared = (command: Automation): boolean => command.editable === true && command.text === undefined
+  const shared = (automation: Automation): boolean => automation.editable === true && automation.text === undefined
   // Where a session's copy starts is asked once, and only where a shared automation is listed.
-  const ref = schedule.commands.some(shared) ? await startRef(repo, git) : undefined
-  const commands = await Promise.all(
-    schedule.commands.map(async (command): Promise<StatusCommand> => ({
-      ...listed(command),
-      ...(last[command.name] ? { lastSession: last[command.name]! } : {}),
-      ...(ref !== undefined && shared(command) ? await sharedInGit(repo, command.name, ref, git) : {}),
+  const ref = schedule.automations.some(shared) ? await startRef(repo, git) : undefined
+  const automations = await Promise.all(
+    schedule.automations.map(async (automation): Promise<StatusAutomation> => ({
+      ...listed(automation),
+      ...(last[automation.name] ? { lastSession: last[automation.name]! } : {}),
+      ...(ref !== undefined && shared(automation) ? await sharedInGit(repo, automation.name, ref, git) : {}),
     })),
   )
   const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(agent).map(account => account.name)])) as Record<AgentName, string[]>
-  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
+  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: automations, unreadable: schedule.unreadable, codingAccounts }
 }
 
 function describe(record: TickRecord): string[] {
   const lines = [`[scheduler] tick ${record.at}${record.note ? `: ${record.note}` : ''}`]
-  for (const d of record.decisions) lines.push(`[scheduler]   ${d.command}: ${d.outcome}`)
+  for (const d of record.decisions) lines.push(`[scheduler]   ${d.automation}: ${d.outcome}`)
   return lines
 }

@@ -4,7 +4,7 @@ import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import { codingAgent, driverFor } from '@openagt/sessions'
 import { checkAsSessions, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
-import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
+import { readState, updateState, withoutAutomation, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
 import { AGENTS, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent } from './names.js'
 import { readSchedule, whyUnlisted, type Automation } from './schedule.js'
@@ -23,24 +23,24 @@ import { handedHere, type Handed } from './handed.js'
 const USAGE = `usage: scheduler <command>
 
 ${helpRows([
-  ['tick', `sweep, read the commands the project's skills schedule, start what is due, each a session of agent-runner`],
-  ['start [--keep-alive]', 'the scheduler on, ticking every minute in its own process; OpenAgent starts it in each project where some command is switched on, for as long as it runs itself'],
+  ['tick', `sweep, read the automations the project's skills schedule, start what is due, each a session of agent-runner`],
+  ['start [--keep-alive]', 'the scheduler on, ticking every minute in its own process; OpenAgent starts it in each project where some automation is switched on, for as long as it runs itself'],
   ['stop [--unless-keep-alive]', 'the scheduler off; runs in flight go to the end; with the flag a keep-alive scheduler is left running, as OpenAgent leaves it when it stops'],
   ['status', `the state file with this computer's switches and paces, whether the scheduler's process is alive, and the schedule as the project's files say it now`],
-  ['model <command> <id|skill>', `the model this computer's sessions of an automation start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the one the person's Default agent profile picks for that agent, with its effort, as their sessions start on, taken for any name`],
-  ['effort <command> <level|skill>', `how hard this computer's sessions of an automation think, a level of the model they start on, as its coding agent names it (low, high, …); kept with that model, and holding only while the sessions start on it, so refused while the command names no model here (neither picked nor its skill's); skill for the person's Default agent profile's again, with its model, else the model's own level, taken for any name. Picking another model takes it back`],
-  ['account <command> <name|skill>', `the account of its coding agent's that this computer's sessions of an automation start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; a start waits while that account is at its limit, and a usage limit moves a session on to the next account with room. skill for whichever account has room again, taken for any name`],
-  ['agent <command> <claude-code|codex|skill>', `the coding agent this computer's sessions of an automation are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model, effort and account picked for the command go with either: each is one agent's.`],
-  ['set <command> [--pace <p>] [--agents <n>] [--agent <a>] [--model <id>] [--effort <level>] [--account <name>] [--publish <p>]', `several of an automation's settings at once, each as the command of its name takes it, a pace with its time of day as one value ("2d 10:00"): all are saved, or none when one is refused`],
-  ['switch <command> <on|off>', "whether an automation runs on this computer, the command as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name, but one that is part of a plugin is on wherever that plugin is, and is switched off with it. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this command: from its dashboard, or an agent it started"],
-  ['publish <command> <pr|merge>', `how this computer's sessions of an automation end: pr, the default, opens their pull request, which merges on its own only where a skill of the session allows it; merge sets every one to merge on its own once its checks pass, unreviewed. Refused for an automation whose skill says how its sessions finish (finishes:). Of an automation that also resumes sessions, as its agent and model, only for the sessions it starts: one it resumes goes on with its own`],
-  ['pace <command> <skill|work|N<m|h|d|w|mo>> [HH:MM]', `how often at most an automation starts on this computer: an interval (15m, 6h, 2d, 2w, 1mo; 1 to 9999), with a time of day for days, weeks or months (2d 10:00, this computer's time); work for whenever its check finds work; skill for the skill's own pace again, taken for any name`],
-  ['agents <command> <skill|N>', `how many sessions of an automation may be in flight at once: another starts only while fewer than N are in flight; a whole number from 1 to ${MAX_AGENTS}; skill for the skill's own number again, taken for any name`],
-  ['add <name> --prompt <text> [--every <N<m|h|d|w|mo>>] [--when <shell line>] [--waits-for <line>] [--private]', `a person's own automation, saved as a command skill of the project: the prompt is the skill's text, and its schedule a pace (--every), a check (--when, a shell line that prints what is new; it may read $LAST_RUN), or both; --waits-for says in one plain line what the check waits for. The file is yours to commit: its command starts no session before it is on the commit a session's copy starts from. With --private it is kept on this computer alone, in this tool's own folder: nothing to commit, nobody else gets the automation, and it can start at once: a session is named by the automation's name and handed the prompt. The prompt is in each session's record. Refused for a name a skill of the project, or an automation kept on this computer, already has`],
+  ['model <automation> <id|skill>', `the model this computer's sessions of an automation start on, by the id its coding agent knows it by, the automation quoted when it has a word after it; kept with the agent the automation runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the one the person's Default agent profile picks for that agent, with its effort, as their sessions start on, taken for any name`],
+  ['effort <automation> <level|skill>', `how hard this computer's sessions of an automation think, a level of the model they start on, as its coding agent names it (low, high, …); kept with that model, and holding only while the sessions start on it, so refused while the automation names no model here (neither picked nor its skill's); skill for the person's Default agent profile's again, with its model, else the model's own level, taken for any name. Picking another model takes it back`],
+  ['account <automation> <name|skill>', `the account of its coding agent's that this computer's sessions of an automation start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; a start waits while that account is at its limit, and a usage limit moves a session on to the next account with room. skill for whichever account has room again, taken for any name`],
+  ['agent <automation> <claude-code|codex|skill>', `the coding agent this computer's sessions of an automation are on; refused for an agent whose own skills folder does not hold the automation's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the automation quoted when it has a word after it. The model, effort and account picked for the automation go with either: each is one agent's.`],
+  ['set <automation> [--pace <p>] [--agents <n>] [--agent <a>] [--model <id>] [--effort <level>] [--account <name>] [--publish <p>]', `several of an automation's settings at once, each as the command of its name takes it, a pace with its time of day as one value ("2d 10:00"): all are saved, or none when one is refused`],
+  ['switch <automation> <on|off>', "whether an automation runs on this computer, the automation as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name, but one that is part of a plugin is on wherever that plugin is, and is switched off with it. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this automation: from its dashboard, or an agent it started"],
+  ['publish <automation> <pr|merge>', `how this computer's sessions of an automation end: pr, the default, opens their pull request, which merges on its own only where a skill of the session allows it; merge sets every one to merge on its own once its checks pass, unreviewed. Refused for an automation whose skill says how its sessions finish (finishes:). Of an automation that also resumes sessions, as its agent and model, only for the sessions it starts: one it resumes goes on with its own`],
+  ['pace <automation> <skill|work|N<m|h|d|w|mo>> [HH:MM]', `how often at most an automation starts on this computer: an interval (15m, 6h, 2d, 2w, 1mo; 1 to 9999), with a time of day for days, weeks or months (2d 10:00, this computer's time); work for whenever its check finds work; skill for the skill's own pace again, taken for any name`],
+  ['agents <automation> <skill|N>', `how many sessions of an automation may be in flight at once: another starts only while fewer than N are in flight; a whole number from 1 to ${MAX_AGENTS}; skill for the skill's own number again, taken for any name`],
+  ['add <name> --prompt <text> [--every <N<m|h|d|w|mo>>] [--when <shell line>] [--waits-for <line>] [--private]', `a person's own automation, saved as a command skill of the project: the prompt is the skill's text, and its schedule a pace (--every), a check (--when, a shell line that prints what is new; it may read $LAST_RUN), or both; --waits-for says in one plain line what the check waits for. The file is yours to commit: its automation starts no session before it is on the commit a session's copy starts from. With --private it is kept on this computer alone, in this tool's own folder: nothing to commit, nobody else gets the automation, and it can start at once: a session is named by the automation's name and handed the prompt. The prompt is in each session's record. Refused for a name a skill of the project, or an automation kept on this computer, already has`],
   ['show <name>', 'an automation saved with add, as it stands: its prompt, its pace, its check, its file, whether it is kept on this computer alone, and its version, a name for what the file says now. Refused, like edit and remove, for anything whose file does not read as add writes one: a skill of the project, or an automation changed by hand since; those are edited and removed by hand'],
   ['edit <name> [--prompt <text>] [--every <N<m|h|d|w|mo>>] [--when <shell line>] [--waits-for <line>] [--was <version>]', `save an automation again under its name: what is given takes the place of what its file said, what is left out stays, and --every, --when or --waits-for given empty (--when=) removes that part; what a check waits for goes out with the check. Its past sessions, its switch and your picks for it stay. A shared one is a change of yours to commit: a session is told the new prompt only once the change is on the commit a session's copy starts from. With --was, the version show answered, it is refused when the file was changed since: a form opened a while ago writes over no change made by hand`],
-  ['remove <name>', `delete an automation's file, and what this computer held for it: its switch, its pace, its number of agents, its coding agent, its model, its effort, its account, its publish pick. Nothing is committed: the deletion of a shared one is yours to commit, and everyone else keeps the command until it reaches them. What was never committed cannot be brought back: all of one kept on this computer, and a shared one's file or its last changes. The records of its past sessions stay`],
-  ['now <command>', `start one session of an automation now, whatever its switch, its pace and how near the usage limit is: a person asked for it. A command with a check starts only when the check finds work (it has 10 seconds); how many at once, where a session's copy starts and whether the coding agent can start hold as on a tick. It needs no scheduler running. Not ready within 20 seconds, it starts nothing`],
+  ['remove <name>', `delete an automation's file, and what this computer held for it: its switch, its pace, its number of agents, its coding agent, its model, its effort, its account, its publish pick. Nothing is committed: the deletion of a shared one is yours to commit, and everyone else keeps the automation until it reaches them. What was never committed cannot be brought back: all of one kept on this computer, and a shared one's file or its last changes. The records of its past sessions stay`],
+  ['now <automation>', `start one session of an automation now, whatever its switch, its pace and how near the usage limit is: a person asked for it. An automation with a check starts only when the check finds work (it has 10 seconds); how many at once, where a session's copy starts and whether the coding agent can start hold as on a tick. It needs no scheduler running. Not ready within 20 seconds, it starts nothing`],
   ['try --when <shell line>', 'run a check once, as a tick would, asking what is new since a day ago: what it printed and whether an agent would start; nothing is saved or started; it has 20 seconds, less than a tick gives a check'],
   ['write-line --words <plain words> [--agent <claude-code|codex>]', `a shell line for --when, written from what it waits for said in plain words, by one session of the coding agent (Claude Code unless named) with no tools: a fraction of a cent. The line is only printed, as {line}, or {none} with why no line can do it; nothing is run or saved. It has ${WRITE_LINE_TIMEOUT_MS / 1000} seconds`],
 ])}
@@ -123,7 +123,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     const repo = await project(io.cwd, git)
     const { plugins, settings } = await handed()
     // One that comes and goes with its plugin has no switch: off, it would leave the plugin on and doing nothing.
-    const follows = to === 'off' ? (await readSchedule(repo, plugins)).commands.find(command => command.name === name)?.withPlugin : undefined
+    const follows = to === 'off' ? (await readSchedule(repo, plugins)).automations.find(automation => automation.name === name)?.withPlugin : undefined
     if (follows !== undefined) throw new Refused({ ok: false, reason: 'with-plugin', plugin: follows }, `${name} is part of ${follows}: switch that off instead, in OpenAgent's Settings › Plugins`)
     // Off needs no automation: a switch left on for a skill that is gone can always be taken back.
     if (to === 'off') return saved(repo, settings, s => withSwitchedOff(s, name), git)
@@ -139,8 +139,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     const repo = await project(io.cwd, git)
     const outcome = await addAutomation(repo, typed(positionals[0]!, values.prompt, values), git, values.private ? { onThisComputer: true } : {})
     if (outcome.ok) {
-      // A new command starts off, at its own pace, on this computer: nothing a command of that name left behind here decides for it.
-      await forget(repo, (await handed()).settings, s => withoutCommand(s, outcome.command), git)
+      // A new automation starts off, at its own pace, on this computer: nothing an automation of that name left behind here decides for it.
+      await forget(repo, (await handed()).settings, s => withoutAutomation(s, outcome.automation), git)
       return outcome
     }
     throw new Refused(outcome, whyRefused(outcome))
@@ -169,8 +169,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     const { plugins, settings } = await handed()
     const outcome = await removeAutomation(repo, plugins, positionals[0]!, git)
     if (!outcome.ok) throw new Refused(outcome, whyRefused(outcome))
-    // What this computer held for the command goes with it, and the last tick's record stops naming it, so a dashboard stops listing it at once.
-    await forget(repo, settings, s => withoutListed(withoutCommand(s, outcome.command), outcome.command), git)
+    // What this computer held for the automation goes with it, and the last tick's record stops naming it, so a dashboard stops listing it at once.
+    await forget(repo, settings, s => withoutListed(withoutAutomation(s, outcome.automation), outcome.automation), git)
     return outcome
   },
 
@@ -178,10 +178,10 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(io.cwd, git)
     const given = await handed()
-    const command = await scheduled(repo, given.plugins, positionals[0]!)
-    const started = await runNow(repo, command, { ...given, git, log: io.stderr })
-    if (started.ok) return { ok: true, command: command.name, session: started.session.id, ...(started.resumed ? { resumed: true } : {}) }
-    throw new Refused({ ok: false, reason: 'not-started', command: command.name, outcome: started.outcome }, started.outcome)
+    const automation = await scheduled(repo, given.plugins, positionals[0]!)
+    const started = await runNow(repo, automation, { ...given, git, log: io.stderr })
+    if (started.ok) return { ok: true, automation: automation.name, session: started.session.id, ...(started.resumed ? { resumed: true } : {}) }
+    throw new Refused({ ok: false, reason: 'not-started', automation: automation.name, outcome: started.outcome }, started.outcome)
   },
 
   async try(args, io, git, handed) {
@@ -212,14 +212,14 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
 function setting(name: SettingName, most = 2): Command<[CliIo, GitRunner, () => Promise<Handed>]> {
   return async (args, io, git, handed) => {
     const { positionals } = parseCommandArgs(args, {}, 2, most)
-    const [command, to, at] = positionals as [string, string, string | undefined]
+    const [automation, to, at] = positionals as [string, string, string | undefined]
     const repo = await project(io.cwd, git)
     const { plugins, settings } = await handed()
-    return saved(repo, settings, await SETTINGS[name](targetOf(repo, plugins, command), to, at), git)
+    return saved(repo, settings, await SETTINGS[name](targetOf(repo, plugins, automation), to, at), git)
   }
 }
 
-/** The command of that name as what settings are made for: read once, and only where one of them needs it. */
+/** The automation of that name as what settings are made for: read once, and only where one of them needs it. */
 function targetOf(repo: string, plugins: PackagePlugins, name: string): Target {
   let read: Promise<Automation> | undefined
   return { name, scheduled: () => (read ??= scheduled(repo, plugins, name)) }
@@ -244,12 +244,12 @@ function typed(name: string, prompt: string, values: { every?: string | undefine
 /** The automation of that name; refused where no skill of the project schedules it, with why when its skill's schedule cannot be read. */
 async function scheduled(repo: string, plugins: PackagePlugins, name: string): Promise<Automation> {
   const schedule = await readSchedule(repo, plugins)
-  const command = schedule.commands.find(c => c.name === name)
-  if (command) return command
+  const automation = schedule.automations.find(c => c.name === name)
+  if (automation) return automation
   const skill = name.split(' ')[0]!
   const unreadable = schedule.unreadable.find(u => u.skill === skill)
   if (unreadable) throw new Refused(unreadable.own ? { ok: false, reason: 'unlisted-automation', automation: skill, detail: unreadable.reason } : { ok: false, reason: 'unreadable-schedule', skill, detail: unreadable.reason }, whyUnlisted(unreadable))
-  throw new Refused({ ok: false, reason: 'not-scheduled', command: name }, `no skill of this project schedules ${name}`)
+  throw new Refused({ ok: false, reason: 'not-scheduled', automation: name }, `no skill of this project schedules ${name}`)
 }
 
 /** The project the working directory belongs to, even from inside a copy under `.branches/`. */

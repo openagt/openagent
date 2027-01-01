@@ -19,7 +19,7 @@ test("status is the project's scheduler with this computer's switches and paces 
     await settings.set(AUTOMATIONS, { [projectId(repo)]: { triage: { on, pace: { every: '2d', since: on } } }, [projectId('/work/other')]: { triage: { on: '2026-10-04T08:00:00.000Z' } } })
     const read = await status(rpcHost({ root: repo, settings }), {})
     assert.deepEqual([read.on, read.running, read.switches, read.paces], [false, false, { triage: on }, { triage: { every: '2d', since: on } }])
-    assert.deepEqual(read.schedule.map(command => command.command), ['triage'])
+    assert.deepEqual(read.schedule.map(automation => automation.automation), ['triage'])
     assert.deepEqual(read.unreadable, [])
   } finally {
     await removeRepo(repo)

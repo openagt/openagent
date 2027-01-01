@@ -5,7 +5,7 @@ import { FakeDriver, type Driver } from '@openagt/agent-driver'
 import { findSession } from '../record-store.js'
 import type { Leg } from './leg.js'
 import { stepsOf } from './steps.js'
-import { runCommand } from './session.js'
+import { runSession } from './session.js'
 import { BACKGROUND_WAITS } from './coding-agent-session.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeAccounts, testSession } from './session-test-support.js'
@@ -47,10 +47,10 @@ test("a session works as its account from its first step: its agent is handed th
         return new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts)
       },
     }
-    const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testSession({ accounts }) })
+    const picked = await runSession(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testSession({ accounts }) })
     assert.equal(picked.status, 'done')
     assert.equal((await findSession(repo, picked.id))?.caller?.['gitAccount'], 'octo-two')
-    const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testSession({ accounts }) })
+    const unpicked = await runSession(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testSession({ accounts }) })
     assert.equal((await findSession(repo, unpicked.id))?.caller?.['gitAccount'], 'octo-one', 'none picked: the account sessions use, by its login')
     assert.deepEqual(seen, [{ handed: 'tok-two', here: 'tok-two' }, { handed: 'tok-one', here: 'tok-one' }])
     assert.deepEqual(accounts.workedAs, ['octo-two', 'octo-one'])
@@ -67,7 +67,7 @@ test("a session's agent is told, in its framing, to give every wait it leaves in
   try {
     const framed: (string | undefined)[] = []
     const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts))) }
-    const session = await runCommand(repo, { prompt: 'fix it', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'fix it', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.deepEqual(framed, [BACKGROUND_WAITS])
     assert.match(BACKGROUND_WAITS, /^Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`/)
@@ -80,7 +80,7 @@ test('a session whose account cannot be worked as is recorded failed at its firs
   const repo = await testRepo()
   try {
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testSession({ accounts: fakeAccounts({ 'octo-one': {} }) }) })
+    const outcome = await runSession(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testSession({ accounts: fakeAccounts({ 'octo-one': {} }) }) })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^run git-host's part as the session starts: OpenAgent has no account stranger$/)
     assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'no copy' })

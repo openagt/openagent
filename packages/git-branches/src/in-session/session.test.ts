@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AgentExitError, FakeDriver, type FakeCodingAgentSession, type Driver } from '@openagt/agent-driver'
-import { findSession, readLiveCard, lockHolder, runCommand, markerCard, writeMarker, sweep, NAME_FILE_ENV, git, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, wrap, QUESTION, committingDriver } from '@openagt/sessions/testing/session'
+import { findSession, readLiveCard, lockHolder, runSession, markerCard, writeMarker, sweep, NAME_FILE_ENV, git, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, wrap, QUESTION, committingDriver } from '@openagt/sessions/testing/session'
 import { copyPath } from '@openagt/sessions/folder'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { ModuleDefinition } from '@openagt/plugins'
@@ -35,7 +35,7 @@ test('a session: marker, copy, the live card, the prompt once, the record, the c
     }
     const gitHost = fakeGitHost('agent-fix-it')
     gitHost.open()
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: wrapped, host: 'this-box', pid: 4242, now: () => NOW, ...testSession({ gitHost }) })
+    const outcome = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: wrapped, host: 'this-box', pid: 4242, now: () => NOW, ...testSession({ gitHost }) })
     assert.equal(outcome.id, '2026-09-16T14-01-00-000Z')
     assert.equal(outcome.status, 'done')
     assert.equal(outcome.branch, 'agent-fix-it')
@@ -84,7 +84,7 @@ test('a session: marker, copy, the live card, the prompt once, the record, the c
 test("an agent that commits nothing: done, no PR, its copy and empty branch kept for its next message, until the sweep takes both; a driver that throws: failed with the reason", async () => {
   const repo = await testRepo()
   try {
-    const quiet = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, ...testSession() })
+    const quiet = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, ...testSession() })
     assert.equal(quiet.status, 'done')
     assert.equal(quiet.pr, undefined)
     assert.deepEqual(quiet.copy, { reclaimed: false, reason: 'next-message' })
@@ -97,7 +97,7 @@ test("an agent that commits nothing: done, no PR, its copy and empty branch kept
     assert.equal(quietRecord?.branch, undefined, 'and the record names no branch that is gone')
 
     const dying: Driver = { id: 'fake', start: async () => { throw new Error('claude: not logged in') } }
-    const failed = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: dying, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
+    const failed = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: dying, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.equal(failed.status, 'failed')
     assert.equal(failed.detail, 'claude: not logged in')
     const card = await findSession(repo, failed.id)
@@ -118,7 +118,7 @@ test('a session is named by the agent\'s small model: the name on its record, an
       namingModel: 'haiku',
       start: opts => new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'README.md condensing' : 'Done.') }).start(opts),
     }
-    const session = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     const record = await findSession(repo, session.id)
     assert.equal(record?.title, 'README.md condensing')
@@ -134,7 +134,7 @@ test('a session is named by the agent\'s small model: the name on its record, an
     const was = process.env.OPENAGENT_NAME_SESSION
     process.env.OPENAGENT_NAME_SESSION = '0'
     try {
-      const unnamed = await runCommand(repo, { prompt: 'make readme.md shorter again', driver, now: () => new Date(NOW.getTime() + 120_000), ...testSession() })
+      const unnamed = await runSession(repo, { prompt: 'make readme.md shorter again', driver, now: () => new Date(NOW.getTime() + 120_000), ...testSession() })
       assert.equal((await findSession(repo, unnamed.id))?.title, undefined)
       assert.deepEqual((await readUntimedDiary(repo, unnamed.id)).filter(line => line.kind === 'title'), [])
     } finally {
@@ -171,7 +171,7 @@ test('a fresh session is named while its copy is made, not after its agent has s
         },
       },
     }
-    const session = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession({ also: [slow] }) })
+    const session = await runSession(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession({ also: [slow] }) })
     assert.equal(session.status, 'done')
     assert.equal(namedFirst, true)
     assert.equal((await findSession(repo, session.id))?.title, 'Readme condensing')
@@ -200,12 +200,12 @@ test('a session handed the name its starter asked for keeps that one, and asks n
     const file = join(dir, 'name.json')
     await writeFile(file, JSON.stringify({ title: 'Readme condensing' }))
     process.env[NAME_FILE_ENV] = file
-    const session = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testSession() })
     assert.equal((await findSession(repo, session.id))?.title, 'Readme condensing')
     assert.ok(!asked.some(prompt => prompt.includes('Name this coding session')), 'no name asked twice')
 
     // Asked before the session's driver could be made (`runProject`, before the git host's account): taken as it is.
-    const early = await runCommand(repo, {
+    const early = await runSession(repo, {
       prompt: 'make readme.md shorter again',
       naming: { title: Promise.resolve('Started early'), stop: new AbortController() },
       driver,
@@ -236,7 +236,7 @@ test('a session asked only a slash command keeps it while it works, and is named
           },
         }).start(opts),
     }
-    const session = await runCommand(repo, { prompt: '/work-queue', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: '/work-queue', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from the command')
     assert.match(asked[0]!, /--------\nI planned the ticket "base-ui rename warnings"\.\n--------/)
@@ -250,7 +250,7 @@ test('a session asked only a slash command keeps it while it works, and is named
 
     // A session that ends on a question has not reported its work: it is not named from the question.
     const asking: Driver = { id: 'claude-code', namingModel: 'haiku', start: opts => new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'Ship it question' : QUESTION) }).start(opts) }
-    const waiting = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
+    const waiting = await runSession(repo, { prompt: '/work-queue', driver: asking, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.equal(waiting.status, 'waiting')
     assert.equal((await findSession(repo, waiting.id))?.title, undefined)
   } finally {
@@ -275,7 +275,7 @@ test('a bare command run for a thread on the git host is named, as it starts, af
         }).start(opts),
     }
     const handed = '- @rom commented (https://github.com/o/r/issues/7#c1):\nCan the project card show its repos?'
-    const session = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.match(asked[0]!, /what people wrote on an issue or a pull request/)
@@ -303,7 +303,7 @@ test('a bare command started for a known task is named after that task as it sta
         }).start(opts),
     }
     const task = '[Login page](tickets/2026-08-01_login-page.md)'
-    const session = await runCommand(repo, { prompt: '/work-queue', attached: `Found:\n["${task}","Another task"]`, task, driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: '/work-queue', attached: `Found:\n["${task}","Another task"]`, task, driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.ok(asked[0]!.includes(`--------\n${task}\n--------`), 'asked from the task alone, not the rest of what was found')
@@ -336,7 +336,7 @@ test('a bare command started for the items it works on is named after the comman
         }).start(opts),
     }
     const items = ['tickets/2026-08-01_login-page.md', 'tickets/2026-08-02_cart-totals.md']
-    const session = await runCommand(repo, { prompt: '/plan-tickets', attached: `Found:\n${JSON.stringify(items)}`, items, driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: '/plan-tickets', attached: `Found:\n${JSON.stringify(items)}`, items, driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.ok(asked[0]!.includes(`--------\n/plan-tickets\n${items.join('\n')}\n--------`), 'asked from the command and its items alone')
@@ -367,7 +367,7 @@ test('a bare command run for a thread on the git host that its thread gives no n
         }).start(opts),
     }
     const handed = '- @rom opened (https://github.com/o/r/issues/7):\nPossible to re-use these?'
-    const session = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.equal(asked.length, 2, 'named from the thread, then from its report')
     assert.ok(asked[0]!.includes(`--------\n${handed}\n--------`))
@@ -402,13 +402,13 @@ test('a session\'s card says its name is being asked while it is, not once the a
         })
       },
     }
-    const session = await runCommand(repo, { prompt: 'make readme.md shorter', naming: { title, stop: new AbortController() }, driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'make readme.md shorter', naming: { title, stop: new AbortController() }, driver, now: () => NOW, ...testSession() })
     assert.deepEqual(seen, [true, undefined])
     assert.equal((await findSession(repo, session.id))?.title, undefined)
 
     // A slash command is named from its report, at its end: nothing is asked while it works.
     seen.length = 0
-    await runCommand(repo, { prompt: '/work-queue', driver, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
+    await runSession(repo, { prompt: '/work-queue', driver, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.deepEqual(seen, [undefined, undefined])
   } finally {
     await removeRepo(repo)
@@ -428,7 +428,7 @@ test('a session told how hard to think starts its agent that way and keeps it on
         return codingAgentSession
       },
     }
-    const session = await runCommand(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     // The naming session is the agent's own small model and thinks as it does by default; the session's
     // own session is the one told.
@@ -446,7 +446,7 @@ test('a session marked by another tool keeps that tool\'s own fields on its reco
     // and keys of its own under its own key. Neither is an argument of the session.
     const marker = markerCard({ id: 'sub-1', startedAt: NOW.toISOString(), prompt: 'write about.html', driver: 'fake', mark: { host: 'laptop', pid: 1 } })
     await writeMarker(repo, { ...marker, title: 'Write about.html from the README', caller: { ...marker.caller, task: 'write-about-html', retries: 'sub-0' } })
-    const session = await runCommand(repo, { prompt: 'write about.html', id: 'sub-1', marked: true, driver: new FakeDriver({ respond: () => 'Done.' }), now: () => NOW, ...testSession() })
+    const session = await runSession(repo, { prompt: 'write about.html', id: 'sub-1', marked: true, driver: new FakeDriver({ respond: () => 'Done.' }), now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     const ended = await findSession(repo, 'sub-1')
     assert.equal(ended?.status, 'done', 'the session ended and wrote its own record')
@@ -473,7 +473,7 @@ test('the tick\'s run does not mark itself again, and a dirty tree keeps the cop
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', id: 'given-id', marked: true, model: 'opus', driver: messy, now: () => NOW, ...testSession() })
+    const outcome = await runSession(repo, { prompt: '/work-queue', id: 'given-id', marked: true, model: 'opus', driver: messy, now: () => NOW, ...testSession() })
     assert.equal(outcome.id, 'given-id')
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'dirty' })
@@ -507,7 +507,7 @@ test("a session holds its lock while the agent works: a sweep of this computer l
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: working, host: 'this-box', pid: 4242, isAlive, now: () => NOW, ...testSession() })
+    const outcome = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: working, host: 'this-box', pid: 4242, isAlive, now: () => NOW, ...testSession() })
     assert.equal(seen.holder, 4242, 'the lock is held through the session')
     assert.deepEqual(seen.swept, { recorded: [], reclaimed: [], kept: [] })
     assert.equal(seen.card, 'running')
@@ -528,7 +528,7 @@ test("a copy whose project tracks its own .gitignore in the live directory keeps
     await git(['add', '.openagent'], repo)
     await git(['commit', '-qm', 'add the project'], repo)
     await git(['push', '-q', 'origin', 'HEAD'], repo)
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, ...testSession() })
+    const outcome = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, ...testSession() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' }, 'the copy stayed clean: its tracked .gitignore unchanged, the live files ignored')
   } finally {
@@ -546,7 +546,7 @@ test("an agent whose process exits with an error: the ended line says it exited,
         return Object.assign(session, { prompt: async () => Promise.reject(new AgentExitError('codex', 1, "You've hit your usage limit.")) })
       },
     }
-    const failed = await runCommand(repo, { prompt: 'say hi', driver: exiting, now: () => NOW, ...testSession() })
+    const failed = await runSession(repo, { prompt: 'say hi', driver: exiting, now: () => NOW, ...testSession() })
     assert.equal(failed.status, 'failed')
     assert.equal(failed.detail, "codex exited (1): You've hit your usage limit.")
     assert.deepEqual((await readUntimedDiary(repo, failed.id)).at(-1), { kind: 'ended', status: 'failed', detail: 'codex exited (1)' })

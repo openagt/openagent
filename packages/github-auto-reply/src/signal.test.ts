@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { ASK_EVERY_MS, signalComments } from './signal.js'
 
-// The signal of the replies row, GitHub scripted: each round's answers to the list of comments and to that of line comments.
+// The signal of the replies automation, GitHub scripted: each round's answers to the list of comments and to that of line comments.
 
 type Answer = { status: number; etag?: string } | Error
 

@@ -11,9 +11,9 @@ import { pluginSkills } from './plugin-skills.js'
 
 /**
  * The schedule (#2022): the automations of a project, each brought by the skill it runs.
- * The tool knows no command by name; a skill says it can be scheduled with a `schedule` in the
+ * The tool knows no automation by name; a skill says it can be scheduled with a `schedule` in the
  * front matter of its `SKILL.md`: a skill of the project's, or one a plugin on in it gives its
- * sessions (#2394). A skill neither has gives no command here.
+ * sessions (#2394). A skill neither has gives no automation here.
  *
  *     ---
  *     name: update-tickets
@@ -34,21 +34,21 @@ import { pluginSkills } from './plugin-skills.js'
  *         every: 7d
  *
  * Each automation may say what its own mode does, in one line, as its `description`: it stands over the
- * skill's own, which the command of an automation that says none shows.
+ * skill's own, which an automation that says none shows.
  *
- * A command is named as a person types it, without the slash: the skill's folder name, then the
- * automation's word when it has one. The whole name is the command's identity (its prompt, its switch,
+ * An automation is named as a person types it, without the slash: the skill's folder name, then the
+ * automation's word when it has one. The whole name is the automation's identity (its prompt, its switch,
  * its interval, its cap, its session records).
  *
- * `when` is a shell command, run at the repository root. The command is due while the check
+ * `when` is a shell command, run at the repository root. The automation is due while the check
  * exits 0 and prints something other than an empty JSON value. The check may read `$LAST_RUN`,
- * the time its command last started, or was switched on when that is
+ * the time its automation last started, or was switched on when that is
  * later: a check that asks what is new since then goes quiet once a session was started for it.
  * Inside a single-quoted `jq` program the shell does not fill it in: `env.LAST_RUN` reads it there. `every` is how often at most: the
- * command is due only once that long has passed since its last recorded start. An automation carries one
- * or both; with both, the command starts only when both hold. `waits-for` is one plain line
+ * automation is due only once that long has passed since its last recorded start. An automation carries one
+ * or both; with both, the automation starts only when both hold. `waits-for` is one plain line
  * saying what the check waits for, for a person: a check is a shell line nothing can turn into a
- * sentence. `agents` is how many sessions of the command may be in flight at once, across every
+ * sentence. `agents` is how many sessions of the automation may be in flight at once, across every
  * computer that shares the repository, from 1 to 99, or `by-computer`, as many as the size of the computer it is read on allows
  * ({@link agentsByComputer}). `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for an automation whose answer is waited for:
@@ -61,47 +61,47 @@ import { pluginSkills } from './plugin-skills.js'
  *
  * An automation with `each: true` has its check print a list, one item per session, each with its words. An
  * item that names a session, `{ "session": "<id>", "text": "…" }`, continues that ended session with the
- * command and its words, on the coding agent, model and publish level its own record names; only
+ * automation and its words, on the coding agent, model and publish level its own record names; only
  * a session this computer started, as only this computer holds its conversation. An item that names what
  * a new session is for, `{ "for": "<what>", "text": "…" }`, starts one, on the automation's agent and model as
  * any automation's session, its record naming what it is for: one session for it, so the
  * check names it next time by its session. `"branch": "<name>"` beside it has the session work on that
  * branch, one that exists, instead of a fresh one. Such a check is told `$SWITCHED_ON` too, when
- * the command was switched on on this computer: what came before, it leaves. What the words and
+ * the automation was switched on on this computer: what came before, it leaves. What the words and
  * what a session is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *
  * An automation with `takes: first` has its check print a JSON list of tasks, each a text, of which a session
  * works the first: the session is named after it as it starts. One with `takes: all` has it print a
  * JSON list of what its session works on, all of it (the tickets `/plan-tickets` queues a plan for):
- * the session is named after its command and those as it starts. A session of any other automation with no `each`
+ * the session is named after its automation and those as it starts. A session of any other automation with no `each`
  * is named from its report, once it ends.
  *
  * A plugin's automation with `with-plugin: true` has no switch of its own: it is on wherever the plugin is
  * (`plugin-rows.ts`), as `reply`, without which GitHub replies would answer nothing.
  *
- * Whether a command runs is not the skill's to say: each person switches it on on their own
+ * Whether an automation runs is not the skill's to say: each person switches it on on their own
  * computer, and whether its sessions merge by themselves is theirs too. The pace and the number of
  * agents are where the skill starts: each person may set their own there, in the tool's state.
  *
  * A `schedule` the reader cannot read is skipped and named, so a typo stands down one skill's
- * commands and says so rather than silently doing nothing.
+ * automations and says so rather than silently doing nothing.
  *
  * The schedule is read from every folder a coding agent reads skills from, so a project's skills
- * are all listed; a command whose skill is not in the folder of the agent that runs scheduled
- * commands is listed and never started, and the tick says so. A plugin's skill is linked into each
- * session's copy, so any coding agent can run its commands.
+ * are all listed; an automation whose skill is not in the folder of the agent that runs
+ * automations is listed and never started, and the tick says so. A plugin's skill is linked into each
+ * session's copy, so any coding agent can run its automations.
  */
 
 /** What a session takes of the list its check prints (`takes`): the first, or all of it. */
 export type Takes = 'first' | 'all'
 
-/** One command as its skill schedules it. */
+/** One automation as its skill schedules it. */
 export interface Automation {
-  /** The command as typed without its slash: the skill's folder name, then at most one word the skill gets as its argument (`triage quick`). */
+  /** The automation's name, as typed without its slash: the skill's folder name, then at most one word the skill gets as its argument (`triage quick`). */
   name: string
   /** The check, a shell command line; absent when the automation paces by time alone. */
   when?: string
-  /** How often at most, where no person set another pace: the least time since the command's last recorded start. */
+  /** How often at most, where no person set another pace: the least time since the automation's last recorded start. */
   every?: Interval
   /** What the check waits for, in one plain line for a person. */
   waitsFor?: string
@@ -115,31 +115,31 @@ export interface Automation {
   finishes?: string
   /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a session on Claude Code finds it linked in. */
   dir: string
-  /** Every skills folder that holds the skill: a coding agent can run the command only when its own folder is among them. */
+  /** Every skills folder that holds the skill: a coding agent can run the automation only when its own folder is among them. */
   dirs: string[]
   /** The coding agent the skill is made for, when it names one: a session is on it where no person picked another. */
   agent?: AgentName
   /** The model the skill is made for, when it names one: a model of the agent the skill names, of Claude Code when it names none. A session on that agent starts on it where no person picked another; a session on another agent does not. */
   model?: string
-  /** What the command does, in the skill's own words: its automation's `description`, else the `description` of the skill's front matter, when either says one. */
+  /** What the automation does, in the skill's own words: its automation's `description`, else the `description` of the skill's front matter, when either says one. */
   description?: string
-  /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each session's copy, and no copy needs to hold them. */
+  /** The plugin that gives the skill, for an automation of a plugin's skill: its files are the plugin's, linked into each session's copy, and no copy needs to hold them. */
   plugin?: string
   /** Whether the automation's check prints one item per session: a session it continues, on that session's own coding agent, model and publish level, or what a new session is for. */
   each?: true
-  /** What a session takes of the JSON list of texts the automation's check prints: the first, a task it works, or all, what its command works on. The session is named after it as it starts. */
+  /** What a session takes of the JSON list of texts the automation's check prints: the first, a task it works, or all, what its skill works on. The session is named after it as it starts. */
   takes?: Takes
   /** It comes and goes with its plugin, and has no switch of its own: that plugin, as a person reads it (`GitHub replies`). */
   withPlugin?: string
   /**
-   * The text of a command that is no skill: an automation a person keeps on this computer alone.
+   * The text of an automation that is no skill: an automation a person keeps on this computer alone.
    * Its text is in no copy, so a session of it is handed the text with its prompt, which is the
-   * automation's name. A skill's command has none: its session is sent the command
+   * automation's name. A skill's automation has none: its session is sent its command
    * (`/update-tickets`), and the coding agent reads the skill's text from the copy.
    */
   text?: string
   /**
-   * Whether the command is a person's own automation whose file reads as the tool writes one, and
+   * Whether it is a person's own automation whose file reads as the tool writes one, and
    * is no link: the tool can show it, save it again and remove it. Neither a skill a person or a
    * package wrote, nor an automation changed by hand into something the tool does not write. The
    * one place that says so: the command line asks the schedule.
@@ -161,7 +161,7 @@ export function whyUnlisted(unlisted: Unlisted): string {
 
 /** The schedule as read. */
 export interface Schedule {
-  commands: Automation[]
+  automations: Automation[]
   /** The skills whose `schedule` could not be read, and the automations kept on this computer that are not listed. */
   unreadable: Unlisted[]
   /** The names a skill of the project and an automation kept on this computer both have: neither is listed, and this computer's picks under such a name are taken back. */
@@ -169,8 +169,8 @@ export interface Schedule {
   /**
    * The folders of the commands every plugin on in the project gives its sessions' agents, each once:
    * a check runs them by name, as a session's agent does. Every skill's, not only those with an automation: a
-   * command's check runs another skill's command (`update-tickets` runs `tickets`, a skill with no
-   * row), as its session's agent has every skill's.
+   * automation's check runs another skill's command (`update-tickets` runs `tickets`, a skill with no
+   * automation), as its session's agent has every skill's.
    */
   commandDirs?: string[]
 }
@@ -183,37 +183,37 @@ const AUTOMATION_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'c
 const CHECK_EVERY = /^([1-5][0-9])s$/
 
 /**
- * The commands a skill schedules, out of its `SKILL.md` in the skills folder `dir`: none when the
+ * The automations a skill schedules, out of its `SKILL.md` in the skills folder `dir`: none when the
  * file has no front matter or the front matter no `schedule`. One automation or a list of them; any one
  * that cannot be read makes the whole `schedule` unreadable, and the reason names the automation. Pure.
  */
 export function skillSchedule(skill: string, md: string, dir: string): Schedule {
-  const unreadable = (reason: string): Schedule => ({ commands: [], unreadable: [{ skill, reason }] })
+  const unreadable = (reason: string): Schedule => ({ automations: [], unreadable: [{ skill, reason }] })
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(md)
-  if (!front) return { commands: [], unreadable: [] }
+  if (!front) return { automations: [], unreadable: [] }
   let data: unknown
   try {
     data = parseYaml(front[1]!)
   } catch {
     // Only a skill that tries to schedule something is named: a coding agent reads front matter
     // more loosely than YAML does, and a skill with no `schedule` is none of this tool's business.
-    return /^schedule\s*:/m.test(front[1]!) ? unreadable('the front matter is not YAML') : { commands: [], unreadable: [] }
+    return /^schedule\s*:/m.test(front[1]!) ? unreadable('the front matter is not YAML') : { automations: [], unreadable: [] }
   }
   const written = isMap(data) ? data['schedule'] : undefined
-  if (written === undefined) return { commands: [], unreadable: [] }
+  if (written === undefined) return { automations: [], unreadable: [] }
   // A `schedule:` with nothing after it is YAML's null: no automation, like an empty list.
   const rows = Array.isArray(written) ? written : written === null ? [] : [written]
   if (rows.length === 0) return unreadable('the schedule is empty')
   const said = isMap(data) ? data['description'] : undefined
   const description = typeof said === 'string' && said.trim() ? { description: said.trim() } : {}
-  const commands: Automation[] = []
+  const automations: Automation[] = []
   for (const row of rows) {
-    const command = parseAutomation(skill, row, dir)
-    if (typeof command === 'string') return unreadable(rows.length > 1 ? `automation ${commands.length + 1}: ${command}` : command)
-    if (commands.some(c => c.name === command.name)) return unreadable(`two automations are named ${command.name}`)
-    commands.push({ ...description, ...command })
+    const automation = parseAutomation(skill, row, dir)
+    if (typeof automation === 'string') return unreadable(rows.length > 1 ? `automation ${automations.length + 1}: ${automation}` : automation)
+    if (automations.some(c => c.name === automation.name)) return unreadable(`two automations are named ${automation.name}`)
+    automations.push({ ...description, ...automation })
   }
-  return { commands, unreadable: [] }
+  return { automations, unreadable: [] }
 }
 
 /**
@@ -223,7 +223,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so an automation without `when` has none. An automation with `each`
  * needs `when`, which names the sessions, and so does one with `takes`, whose `when` lists the tasks; an automation has one of the two at most.
- * Answers the command, or why the automation cannot be read.
+ * Answers the automation, or why the automation cannot be read.
  */
 function parseAutomation(skill: string, row: unknown, dir: string): Automation | string {
   if (!isMap(row)) return 'an automation is a list of keys'
@@ -281,7 +281,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The project's schedule: every skill's commands, the skills in name order, then the automations
+ * The project's schedule: every skill's automations, the skills in name order, then the automations
  * a person keeps on this computer alone, in name order. Skills are read from each folder a coding
  * agent reads skills from, the folder of the agent that runs automations first; a skill in
  * two folders is read once, from the first folder that holds its `SKILL.md`. Then the skills the
@@ -291,7 +291,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * An automation kept on this computer is one file, written like a skill's: its front matter holds
  * one automation of the schedule, and its text is what a session is handed. One that cannot be listed is named
  * with why. One whose name a skill of the project has too is not listed, and neither are that
- * skill's commands: a session is counted by its command's name and this computer's picks are kept
+ * skill's automations: a session is counted by its automation's name and this computer's picks are kept
  * under it, so the two cannot be told apart.
  */
 export async function readSchedule(repo: string, plugins: PackagePlugins, readSkills: typeof pluginSkills = pluginSkills): Promise<Schedule> {
@@ -315,14 +315,14 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
     if (md !== undefined) files.set(skill.name, { md, dir: SESSION_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, label: skill.label })
   }
   const commandDirs = [...new Set(given.skills.flatMap(skill => skill.commands ?? []))]
-  const schedule: Schedule = { commands: [], unreadable: [], ...(commandDirs.length > 0 ? { commandDirs } : {}) }
+  const schedule: Schedule = { automations: [], unreadable: [], ...(commandDirs.length > 0 ? { commandDirs } : {}) }
   for (const skill of [...files.keys()].sort()) {
     const { md, dir, dirs, plugin, label } = files.get(skill)!
     const read = skillSchedule(skill, md, dir)
     // A shared automation is a skill the tool wrote: its file reads as the tool writes one, alone in its folder where the tool saves them, a folder that is no link.
     const editable = plugin === undefined && automationOf(skill, md) !== undefined && (await standsAlone(repo, skill))
     // A skill of the project's own has no plugin to come and go with.
-    schedule.commands.push(...read.commands.map(({ withPlugin, ...command }) => ({ ...command, dirs, ...(withPlugin !== undefined && label !== undefined ? { withPlugin: label } : {}), ...(plugin !== undefined ? { plugin } : {}), ...(editable ? { editable: true as const } : {}) })))
+    schedule.automations.push(...read.automations.map(({ withPlugin, ...automation }) => ({ ...automation, dirs, ...(withPlugin !== undefined && label !== undefined ? { withPlugin: label } : {}), ...(plugin !== undefined ? { plugin } : {}), ...(editable ? { editable: true as const } : {}) })))
     schedule.unreadable.push(...read.unreadable)
   }
   schedule.unreadable.push(...given.unreadable)
@@ -340,24 +340,24 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
       continue
     }
     if (files.has(name)) {
-      // One name, two things: a session is counted by its command's name, and this computer's picks are
-      // kept under it. Neither is listed, and the picks are taken back, so that the skill's command
+      // One name, two things: a session is counted by its automation's name, and this computer's picks are
+      // kept under it. Neither is listed, and the picks are taken back, so that the skill's automation
       // does not start on the switch the automation was given, now or once the file is gone.
-      const before = schedule.commands.length
-      schedule.commands = schedule.commands.filter(c => c.name.split(' ')[0] !== name)
+      const before = schedule.automations.length
+      schedule.automations = schedule.automations.filter(c => c.name.split(' ')[0] !== name)
       schedule.clashes = [...(schedule.clashes ?? []), name]
       const taken = files.get(name)!.plugin
-      unlisted(`${taken !== undefined ? `the ${taken} plugin's skill` : 'a skill of the project'} has this name too${schedule.commands.length < before ? ', so neither is listed' : ''}: rename or delete ${OWN_AUTOMATIONS_DIR}/${file}, then switch on what you want`)
+      unlisted(`${taken !== undefined ? `the ${taken} plugin's skill` : 'a skill of the project'} has this name too${schedule.automations.length < before ? ', so neither is listed' : ''}: rename or delete ${OWN_AUTOMATIONS_DIR}/${file}, then switch on what you want`)
       continue
     }
     const read = skillSchedule(name, md, OWN_AUTOMATIONS_DIR)
     const text = skillText(md)
     if (read.unreadable.length > 0) unlisted(read.unreadable[0]!.reason)
-    else if (read.commands.length === 0) unlisted('it has no schedule')
-    else if (read.commands.length !== 1 || read.commands[0]!.name !== name) unlisted('its schedule must be one automation, with no word')
+    else if (read.automations.length === 0) unlisted('it has no schedule')
+    else if (read.automations.length !== 1 || read.automations[0]!.name !== name) unlisted('its schedule must be one automation, with no word')
     else if (text === '') unlisted('it has no text after its front matter')
     else if (text.length > OWN_TEXT_MAX) unlisted(`its text is ${text.length} characters, and ${OWN_TEXT_MAX} is the most`)
-    else schedule.commands.push({ ...read.commands[0]!, text, ...(automationOf(name, md) !== undefined && (await isPlainFile(join(repo, OWN_AUTOMATIONS_DIR, file))) ? { editable: true as const } : {}) })
+    else schedule.automations.push({ ...read.automations[0]!, text, ...(automationOf(name, md) !== undefined && (await isPlainFile(join(repo, OWN_AUTOMATIONS_DIR, file))) ? { editable: true as const } : {}) })
   }
   return schedule
 }
@@ -380,56 +380,56 @@ export function skillText(md: string): string {
   return (front ? md.slice(front[0].length) : md).replaceAll('\0', '').trim()
 }
 
-/** The file a command's skill is, from the repository root: the skills folder it was read from, or the one given, the command's first word, the skill's file (`.claude/skills/triage/SKILL.md` for `triage quick`). */
-export function skillFile(command: Pick<Automation, 'name' | 'dir'>, dir: string = command.dir): string {
-  return `${dir}/${command.name.split(' ')[0]}/${SKILL_FILE}`
+/** The file an automation's skill is, from the repository root: the skills folder it was read from, or the one given, the automation's first word, the skill's file (`.claude/skills/triage/SKILL.md` for `triage quick`). */
+export function skillFile(automation: Pick<Automation, 'name' | 'dir'>, dir: string = automation.dir): string {
+  return `${dir}/${automation.name.split(' ')[0]}/${SKILL_FILE}`
 }
 
 /**
- * The coding agents that can run a command: those whose own skills folder holds its skill. An
+ * The coding agents that can run an automation: those whose own skills folder holds its skill. An
  * automation kept on this computer is no skill: a session is handed its text, so any agent can.
  */
-export function ableAgents(command: Pick<Automation, 'dirs' | 'text'>): AgentName[] {
-  return AGENTS.filter(agent => command.text !== undefined || command.dirs.includes(AGENT_SKILLS_DIR[agent]))
+export function ableAgents(automation: Pick<Automation, 'dirs' | 'text'>): AgentName[] {
+  return AGENTS.filter(agent => automation.text !== undefined || automation.dirs.includes(AGENT_SKILLS_DIR[agent]))
 }
 
 /**
- * The coding agent a command is made for: the one its skill names, else Claude Code when it can
- * run the command, else the one that can. Where a session is on when no person picked another, and
+ * The coding agent an automation is made for: the one its skill names, else Claude Code when it can
+ * run the automation, else the one that can. Where a session is on when no person picked another, and
  * the agent the skill's own model goes with.
  */
-export function homeAgent(command: Pick<Automation, 'agent' | 'dirs' | 'text'>): AgentName {
-  if (command.agent !== undefined) return command.agent
-  const able = ableAgents(command)
+export function homeAgent(automation: Pick<Automation, 'agent' | 'dirs' | 'text'>): AgentName {
+  if (automation.agent !== undefined) return automation.agent
+  const able = ableAgents(automation)
   return able.includes(DEFAULT_AGENT) ? DEFAULT_AGENT : (able[0] ?? DEFAULT_AGENT)
 }
 
 /**
- * The prompt a command runs with: its slash command, which the agent's harness expands, the word
+ * The prompt an automation runs with: its slash command, which the agent's harness expands, the word
  * after it handed to the skill. An automation kept on this computer is no command in a session's
  * copy: its prompt is its name alone, with no slash, and its text is handed over with it
- * (`ownAttached`, in `check.ts`). Either way the prompt names the command, which is what its sessions are
+ * (`ownAttached`, in `check.ts`). Either way the prompt names the automation, which is what its sessions are
  * counted by, whatever its text says and however the text changes.
  */
-export function commandPrompt(command: Pick<Automation, 'name' | 'text'>): string {
-  return command.text === undefined ? `/${command.name}` : command.name
+export function promptOf(automation: Pick<Automation, 'name' | 'text'>): string {
+  return automation.text === undefined ? `/${automation.name}` : automation.name
 }
 
 /**
- * The command a session's prompt is counted under, so a session a person started counts against that
- * command's cap and interval like a scheduled one; nothing for a prompt that names none.
+ * The automation a session's prompt is counted under, so a session a person started counts against that
+ * automation's cap and interval like a scheduled one; nothing for a prompt that names none.
  *
- * A prompt that opens with a slash names a skill's command: the automation whose name it
+ * A prompt that opens with a slash names a skill's automation: the automation whose name it
  * is (`/triage quick` → `triage quick`), else the one its first word is (`/work-queue now` →
- * `work-queue`). A prompt with no slash names no skill's command: it is a session of an automation
+ * `work-queue`). A prompt with no slash names no skill's automation: it is a session of an automation
  * kept on this computer when it is that automation's name and nothing else (`answer-comments`).
- * The two never cross: a skill's command typed by hand is no session of an automation of that name,
+ * The two never cross: a skill's automation typed by hand is no session of an automation of that name,
  * and an automation's session is none of a skill's.
  */
-export function promptCommand(prompt: string, schedule: Schedule): string | undefined {
+export function automationOfPrompt(prompt: string, schedule: Schedule): string | undefined {
   const typed = prompt.trim()
-  if (!typed.startsWith('/')) return schedule.commands.some(c => c.text !== undefined && c.name === typed) ? typed : undefined
-  const skills = schedule.commands.filter(c => c.text === undefined)
+  if (!typed.startsWith('/')) return schedule.automations.some(c => c.text !== undefined && c.name === typed) ? typed : undefined
+  const skills = schedule.automations.filter(c => c.text === undefined)
   const named = typed.slice(1)
   if (skills.some(c => c.name === named)) return named
   const first = named.split(/\s+/)[0]!

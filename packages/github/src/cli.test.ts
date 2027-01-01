@@ -780,7 +780,7 @@ test("comment from a session's copy of a repo its project adds: the first line l
     // The session's log is kept in its copy of the project, its record beside it.
     mkdirSync(join(vikeCopy, '.openagent'))
     writeFileSync(join(vikeCopy, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(join(vikeCopy, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
+    writeFileSync(join(vikeCopy, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'reply' } })}\n`)
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(vikeCopy, '.openagent', 'r9.jsonl') }
@@ -819,7 +819,7 @@ test("comment and open from a session with no project: the first line links the 
     await git(['commit', '-q', '--allow-empty', '-m', 'init'], clone)
     const diary = join(session, '.openagent', '2026-12-13T08-00-00-000Z.jsonl')
     writeFileSync(diary.replace(/\.jsonl$/, '.json'), JSON.stringify({ id: '2026-12-13T08-00-00-000Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(diary, `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply', for: 'suleimansh' } })}\n`)
+    writeFileSync(diary, `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'reply', for: 'suleimansh' } })}\n`)
     const asked: string[][] = []
     const created: string[][] = []
     const gh: GhRunner = onIssues(async args => {
@@ -853,7 +853,7 @@ test("header: what a comment opens with, for what an agent posts any other way, 
     mkdirSync(logs)
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     writeFileSync(join(logs, 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-6', effort: 'high' }))
-    writeFileSync(join(logs, 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'work-queue' } })}\n`)
+    writeFileSync(join(logs, 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', automation: 'work-queue' } })}\n`)
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(logs, 'r9.jsonl') }
@@ -962,13 +962,13 @@ test("who started the session that writes, as its log's first prompt says: an au
   try {
     const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))
     const title = { kind: 'title', text: 'A name', at: '2026-12-07T00:00:00.000Z' }
-    assert.deepEqual(await startedIn(await log('a', title, { kind: 'start', prompt: '/work-queue', by: { openagent: 'scheduler', row: 'work-queue' } }, { kind: 'start', prompt: 'more', by: { login: 'rom' } })), { automation: 'work-queue' })
+    assert.deepEqual(await startedIn(await log('a', title, { kind: 'start', prompt: '/work-queue', by: { openagent: 'scheduler', automation: 'work-queue' } }, { kind: 'start', prompt: 'more', by: { login: 'rom' } })), { automation: 'work-queue' })
     assert.deepEqual(await startedIn(await log('t', { kind: 'start', prompt: 'fix it', by: { login: 'rom', name: 'Rom' } })), { person: true, login: 'rom' })
     assert.deepEqual(await startedIn(await log('p', { kind: 'start', prompt: 'fix it' })), { person: true })
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, session: 'w', started: { person: true, login: 'rom', scheduled: true } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', automation: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, session: 'w', started: { person: true, login: 'rom', scheduled: true } })
     assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })

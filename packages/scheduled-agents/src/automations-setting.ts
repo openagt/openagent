@@ -8,26 +8,26 @@ import { switchedOnByOf, type AutomationPicks, type AutomationsPicks, type Sched
  * often. A part that is not valid reads as unset, and the rest stays.
  */
 export const AUTOMATIONS = defineSetting<Record<string, AutomationsPicks>>({
-  key: 'scheduled-agents.commands',
+  key: 'scheduled-agents.automations',
   scope: 'computer',
   default: {},
   parse: value => {
     if (!isMap(value)) return undefined
-    const projects = Object.entries(value).flatMap(([project, commands]): [string, AutomationsPicks][] => {
-      const kept = isMap(commands) ? Object.entries(commands).flatMap(([command, picks]) => picksFrom(command, picks)) : []
+    const projects = Object.entries(value).flatMap(([project, automations]): [string, AutomationsPicks][] => {
+      const kept = isMap(automations) ? Object.entries(automations).flatMap(([automation, picks]) => picksFrom(automation, picks)) : []
       return kept.length > 0 ? [[project, Object.fromEntries(kept)]] : []
     })
     return Object.fromEntries(projects)
   },
 })
 
-/** One command's picks, read strictly: a switch is a time, a pace one of its two readings; a command with neither is none. */
-function picksFrom(command: string, value: unknown): [string, AutomationPicks][] {
+/** One automation's picks, read strictly: a switch is a time, a pace one of its two readings; an automation with neither is none. */
+function picksFrom(automation: string, value: unknown): [string, AutomationPicks][] {
   if (!isMap(value)) return []
   const on = typeof value['on'] === 'string' && !Number.isNaN(Date.parse(value['on'])) ? { on: value['on'] } : {}
   const by = on.on !== undefined ? switchedOnByOf(value['by']) : undefined
   const pace = paceFrom(value['pace'])
-  return on.on !== undefined || pace !== undefined ? [[command, { ...on, ...(by ? { by } : {}), ...(pace ? { pace } : {}) }]] : []
+  return on.on !== undefined || pace !== undefined ? [[automation, { ...on, ...(by ? { by } : {}), ...(pace ? { pace } : {}) }]] : []
 }
 
 function paceFrom(value: unknown): SchedulePace | undefined {

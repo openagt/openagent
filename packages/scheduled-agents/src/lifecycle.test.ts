@@ -131,7 +131,7 @@ test('a start that fails is told, the other projects start, and it is tried agai
 })
 
 test("a plugin switched on that an automation comes and goes with has the scheduler started at once, in the project, or in every one", async () => {
-  const { app, context, lifecycle, calls } = scheduling([], { follow: async one => (one.dir === '/b' ? [] : [{ command: 'reply', plugin: 'github-auto-reply' }]) })
+  const { app, context, lifecycle, calls } = scheduling([], { follow: async one => (one.dir === '/b' ? [] : [{ automation: 'reply', plugin: 'github-auto-reply' }]) })
   app.listed = ['/a', '/b']
   await lifecycle.pluginSwitchedOn!('github-auto-reply', project('/a'), context)
   assert.deepEqual(calls, ['start /a'])
@@ -174,7 +174,7 @@ test('a project added after a plugin was switched on for every project has the a
     const follow = () => followPlugins(added, new Date(), { plugins, settings: plugins.settings })
     const switches = async () => Object.keys((await readState(added.dir, plugins.settings)).switches ?? {})
     await updateState(added.dir, plugins.settings, state => withSwitchedOn(withSwitchedOff(state, 'reply'), 'triage', new Date(), {}))
-    assert.deepEqual(await follow(), [{ command: 'reply', plugin: 'github-auto-reply' }])
+    assert.deepEqual(await follow(), [{ automation: 'reply', plugin: 'github-auto-reply' }])
     assert.deepEqual((await switches()).sort(), ['reply', 'triage'])
     // Off with its plugin; one a person switched on by itself stays as they left it, its plugin off or not.
     await app.switchPlugin('github-auto-reply', false)

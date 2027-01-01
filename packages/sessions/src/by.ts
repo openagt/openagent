@@ -14,11 +14,11 @@ export interface Person {
 /**
  * Why OpenAgent did something to a session of itself: `update`, it stopped the session to update
  * itself, from the commit `from` that ran to the commit `to` it built, when it knew them; `restart`,
- * to start again with no update, and went on with it once back; `scheduler`, a row of its scheduler
- * (`row`, by its name) started or went on with it, for what `for` wrote on the git host (their
+ * to start again with no update, and went on with it once back; `scheduler`, an automation of its scheduler
+ * (`automation`, by its name) started or went on with it, for what `for` wrote on the git host (their
  * username), when that was one person.
  */
-export type OpenAgentDid = ({ openagent: 'update' } & UpdatedCommits) | { openagent: 'restart' } | { openagent: 'scheduler'; row?: string; for?: string }
+export type OpenAgentDid = ({ openagent: 'update' } & UpdatedCommits) | { openagent: 'restart' } | { openagent: 'scheduler'; automation?: string; for?: string }
 
 /** The commits an update of OpenAgent went from and to, when it knew them. */
 export interface UpdatedCommits {
@@ -59,7 +59,7 @@ export function byOf(value: unknown): By | undefined {
   if (v['openagent'] === 'scheduler') {
     return {
       openagent: 'scheduler',
-      ...(typeof v['row'] === 'string' && v['row'] !== '' ? { row: v['row'] } : {}),
+      ...(typeof v['automation'] === 'string' && v['automation'] !== '' ? { automation: v['automation'] } : {}),
       ...(typeof v['for'] === 'string' && LOGIN.test(v['for']) ? { for: v['for'] } : {}),
     }
   }
@@ -89,6 +89,6 @@ export function sameBy(a: By | undefined, b: By | undefined): boolean {
  */
 export function byWords(by: By): string {
   if (!isOpenAgent(by)) return by.name !== undefined ? `${by.name} (@${by.login})` : `@${by.login}`
-  if (by.openagent === 'scheduler') return `OpenAgent's scheduler${by.row !== undefined ? ` (its row ${by.row})` : ''}${by.for !== undefined ? `, for @${by.for}'s comment` : ''}`
+  if (by.openagent === 'scheduler') return `OpenAgent's scheduler${by.automation !== undefined ? ` (its automation ${by.automation})` : ''}${by.for !== undefined ? `, for @${by.for}'s comment` : ''}`
   return by.openagent === 'update' ? 'OpenAgent, to update itself' : 'OpenAgent, to start again'
 }

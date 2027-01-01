@@ -76,9 +76,9 @@ describe('a new automation', () => {
     // With a time of day, which this computer holds: at that time by time alone, from that time beside a shell line.
     expect(draftSentence(draft({ pace: every('2', 'd', '10:00') }))).toBe('Every 2 days at 10:00')
     expect(draftSentence(draft({ pace: every('1', 'w', '09:30'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('When someone commented, at most every week, not before 09:30')
-    expect(draftRow(draft({ pace: every('2', 'd', '10:00') }))).toEqual({ command: 'answer-comments', on: false, publish: 'pr', every: '2d', pace: { every: '2d', at: '10:00', since: '' }, home: 'claude-code', able: ['claude-code', 'codex'] })
+    expect(draftRow(draft({ pace: every('2', 'd', '10:00') }))).toEqual({ automation: 'answer-comments', on: false, publish: 'pr', every: '2d', pace: { every: '2d', at: '10:00', since: '' }, home: 'claude-code', able: ['claude-code', 'codex'] })
     expect(draftRow(draft({ pace: WORK }))).toBeUndefined()
-    // Before a name is typed the sentence is already there: it does not name the command.
+    // Before a name is typed the sentence is already there: it does not name the automation.
     expect(draftSentence({ ...EMPTY_DRAFT })).toBe('Every day')
   })
 
@@ -92,7 +92,7 @@ describe('a new automation', () => {
   })
 
   test('what a save answered: the file, and where it has to get to before its row can start', () => {
-    expect(savedFile({ ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })).toEqual({ file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main', onThisComputer: false })
+    expect(savedFile({ ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' })).toEqual({ file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main', onThisComputer: false })
     expect(savedFile({ ok: true })).toEqual({ file: 'a skill file', startsFrom: 'HEAD', onThisComputer: false })
     // The tool's name for what the file says now, when it gives one: what the next save from the same panel is held against.
     expect(savedFile({ ok: true, file: 'f', startsFrom: 'HEAD', version: 'abc' })).toEqual({ file: 'f', startsFrom: 'HEAD', onThisComputer: false, version: 'abc' })
@@ -149,7 +149,7 @@ describe('an automation opened from its row', () => {
 
   test("a row has one pace: the panel opens at the pace the row runs at on this computer, and saving writes the interval into the file and leaves this computer only a time of day", () => {
     const opened = openedAutomation(SHOWN)!.draft
-    const row = { command: 'answer-comments', on: true, publish: 'pr' as const, every: '15m', when: CHECK, home: 'claude-code' as const, able: ['claude-code', 'codex'] as const }
+    const row = { automation: 'answer-comments', on: true, publish: 'pr' as const, every: '15m', when: CHECK, home: 'claude-code' as const, able: ['claude-code', 'codex'] as const }
     // Nobody picked anything here: as the file says.
     expect(atRowsPace(opened, row)).toBe(opened)
     // A time of day picked here, or another interval picked before: the row runs at it, so the panel shows it.
@@ -188,7 +188,7 @@ describe('an automation opened from its row', () => {
     // A shared one git never had: nobody else has the row, so nobody else keeps it.
     expect(removeWarning({ untracked: true })).toBe('It is deleted forever: its file was never committed. Its past sessions stay.')
     // In a commit: the deletion is the person's to commit.
-    expect(removedWords('/answer-comments', { ok: true, command: 'answer-comments', file: FILE, git: 'committed', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Everyone else keeps it until the deletion of ${FILE} is committed and on origin/main.`)
+    expect(removedWords('/answer-comments', { ok: true, automation: 'answer-comments', file: FILE, git: 'committed', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Everyone else keeps it until the deletion of ${FILE} is committed and on origin/main.`)
     expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'committed', startsFrom: 'HEAD' })).toBe(`Deleted /answer-comments. Commit the deletion of ${FILE}.`)
     // Staged and never committed: "commit the deletion" would commit the file.
     expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'staged', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Its file is still staged, so your next commit would add it: unstage it with "git rm --cached ${FILE}".`)

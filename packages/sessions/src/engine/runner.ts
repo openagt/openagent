@@ -17,7 +17,7 @@ import { readPersonal } from './config.js'
 import { sessionProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
 import type { SessionDeps } from './leg.js'
-import { namedAtStart, resumeSession, runCommand, type SessionResult, type SessionRequest } from './session.js'
+import { namedAtStart, resumeSession, runSession, type SessionResult, type SessionRequest } from './session.js'
 import { sessionIdFrom } from '../record.js'
 import { NAME_FILE_ENV, askName } from './title.js'
 import { handedLine, readRunLine } from './run-line.js'
@@ -94,9 +94,9 @@ export function runArgs(session: SpawnedSession): string[] {
   if (session.prBase !== undefined) args.push('--pr-base', session.prBase)
   if (session.branch !== undefined) args.push('--branch', session.branch)
   if (session.for !== undefined) args.push('--for', session.for)
-  if (session.row !== undefined) args.push('--row', session.row)
+  if (session.automation !== undefined) args.push('--automation', session.automation)
   if (session.calledBy !== undefined) args.push('--called-by', session.calledBy)
-  if (session.scheduled !== undefined && session.row !== undefined) args.push('--scheduled')
+  if (session.scheduled !== undefined && session.automation !== undefined) args.push('--scheduled')
   if (session.startedBy !== undefined) args.push('--by-agent')
   // One argument, the folders one per line, each with the branch its copy starts from after a tab: the process reads them as the start did. None at all is said too: its profile's are left out.
   if (session.repos !== undefined) args.push(`--repos=${session.repos.map(repo => (repo.base !== undefined ? `${repo.from}\t${repo.base}` : repo.from)).join('\n')}`)
@@ -122,7 +122,7 @@ export interface SpawnedSession extends SessionRequest {
   env?: Readonly<Record<string, string>>
 }
 
-/** A resume spawned in its own process: the text or the answer it continues with, and who resumes it, when that is a scheduler's row. */
+/** A resume spawned in its own process: the text or the answer it continues with, and who resumes it, when that is an automation. */
 export interface SpawnedResume {
   id: string
   text?: string
@@ -133,11 +133,11 @@ export interface SpawnedResume {
   answer?: string
   model?: string
   effort?: string
-  /** The scheduler's row that resumes the session (`run --resume --row`), kept on its mark. */
-  row?: string
-  /** The plugin whose skill gives that row (`run --resume --plugin`): the leg goes with it, switched on where the session is or not. */
+  /** The automation that resumes the session (`run --resume --automation`), kept on its mark. */
+  automation?: string
+  /** The plugin whose skill gives that automation (`run --resume --plugin`): the leg goes with it, switched on where the session is or not. */
   plugin?: string
-  /** Whose words on the git host that row resumes it for (`run --resume --called-by`), by their username. */
+  /** Whose words on the git host that automation resumes it for (`run --resume --called-by`), by their username. */
   calledBy?: string
   /** How far the session takes its work from here on (`run --resume --publish`): a level, or `nothing`; its record's level when absent. */
   publish?: Publish | typeof NO_PUBLISH
@@ -161,7 +161,7 @@ export function resumeArgs(session: SpawnedResume): string[] {
   if (session.answer !== undefined) args.push('--answer', session.answer)
   if (session.model !== undefined) args.push('--model', session.model)
   if (session.effort !== undefined) args.push('--effort', session.effort)
-  if (session.row !== undefined) args.push('--row', session.row)
+  if (session.automation !== undefined) args.push('--automation', session.automation)
   if (session.plugin !== undefined) args.push('--plugin', session.plugin)
   if (session.calledBy !== undefined) args.push('--called-by', session.calledBy)
   if (session.publish !== undefined) args.push('--publish', session.publish)
@@ -380,7 +380,7 @@ export async function runProject(repo: string, opts: ProjectSession, { plugins }
   // step, which takes a second or more, and is nothing the small model naming the session needs.
   const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt) : undefined
   const asked = gitAccount ?? (await profileLoginFor(plugins, repo, profile))
-  return runCommand(repo, {
+  return runSession(repo, {
     ...rest,
     ...(context !== undefined ? { context } : {}),
     ...(repos.length > 0 ? { repos } : {}),
@@ -432,7 +432,7 @@ export async function resumeProject(
     ...(opts.answer !== undefined ? { answer: opts.answer } : {}),
     ...(opts.model !== undefined ? { model: opts.model } : {}),
     ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
-    ...(opts.row !== undefined ? { row: opts.row } : {}),
+    ...(opts.automation !== undefined ? { automation: opts.automation } : {}),
     ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}),
     ...(opts.calledBy !== undefined ? { calledBy: opts.calledBy } : {}),
     ...(opts.publish !== undefined ? { publish: publishChange(opts.publish) ?? null } : {}),

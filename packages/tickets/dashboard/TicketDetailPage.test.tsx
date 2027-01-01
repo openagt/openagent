@@ -245,7 +245,7 @@ describe('TicketDetailPage (#1144)', () => {
     await release()
     // An act, not a read: the dashboard syncs the branch and reads the lifted lock back at once.
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force'], 'tickets'))
-    expect(host.runCommand).not.toHaveBeenCalled()
+    expect(host.runSession).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryAllByText(/Claimed/)).toHaveLength(0))
     // Released, it is a ticket like any other: it may be queued.
     expect(screen.getByRole('button', { name: 'Plan now' })).toBeTruthy()

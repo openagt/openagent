@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { FakeDriver, type Driver } from '@openagt/agent-driver'
 import type { GitRunner } from '@openagt/git'
 import { copyPath } from '@openagt/sessions/folder'
-import { committingDriver, findSession, git, NOW, readUntimedDiary, removeRepo, resumeSession, runCommand, STOPPED_DETAIL, testRepo } from '@openagt/sessions/testing/session'
+import { committingDriver, findSession, git, NOW, readUntimedDiary, removeRepo, resumeSession, runSession, STOPPED_DETAIL, testRepo } from '@openagt/sessions/testing/session'
 import { testSession } from './support.js'
 
 // A session whose copy is not made, or is as the session is stopped: its end, its record, and what is kept.
@@ -19,7 +19,7 @@ test('a session whose copy cannot be made is recorded failed, saying which step 
   const repo = await testRepo()
   try {
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', base: 'no-such-branch', driver: unstarted(started), now: () => NOW, ...testSession() })
+    const outcome = await runSession(repo, { prompt: '/work-queue', base: 'no-such-branch', driver: unstarted(started), now: () => NOW, ...testSession() })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^make the session's folder: .*no-such-branch/)
     assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'no copy' })
@@ -44,7 +44,7 @@ test('a session stopped while its copy is made is not started: the agent never r
       return out
     }
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, ...testSession({ git: signalling }) })
+    const outcome = await runSession(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, ...testSession({ git: signalling }) })
     assert.equal(outcome.status, 'stopped', outcome.detail)
     assert.equal(outcome.detail, STOPPED_DETAIL)
     assert.equal(started.yes, false, 'the steps still to prepare the session, and its turns, are skipped')
@@ -63,7 +63,7 @@ test('a continued session whose copy cannot be made is recorded failed, its reco
   const repo = await testRepo()
   const elsewhere = await mkdtemp(join(tmpdir(), 'agent-runner-elsewhere-'))
   try {
-    const first = await runCommand(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, ...testSession() })
     assert.equal(first.status, 'done')
     assert.equal(first.branch, 'agent-fix-it')
     const before = await readUntimedDiary(repo, first.id)

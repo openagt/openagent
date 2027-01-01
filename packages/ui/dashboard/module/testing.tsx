@@ -32,7 +32,7 @@ export type FakeHost = { [K in keyof ModuleHost]: ModuleHost[K] extends (...args
 export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'package'>> = {}): FakeHost {
   const nothing = async () => ({ ok: false as const, error: 'not in this test' })
   const host: Omit<ModuleHost, 'package'> = {
-    runCommand: nothing,
+    runSession: nothing,
     act: nothing,
     call: nothing,
     callComputer: nothing,

@@ -7,7 +7,7 @@ import { SESSION_SKILLS_DIR, SKILL_FILE } from './names.js'
  * The file of a person's own automation, written and read back. Shared with the project it is a
  * command skill's file (`.claude/skills/<name>/SKILL.md`); kept on this computer alone it is the
  * same text in the tool's own folder (`.scheduler/automations/<name>.md`). The front matter
- * makes it a command (`disable-model-invocation`) and carries the `schedule` the person picked;
+ * makes it an automation (`disable-model-invocation`) and carries the `schedule` the person picked;
  * the text after it is the prompt.
  *
  * The tool rewrites and removes a file only while the file reads as the tool writes one: rewriting
@@ -17,7 +17,7 @@ import { SESSION_SKILLS_DIR, SKILL_FILE } from './names.js'
 
 /** An automation as a person fills it in. */
 export interface NewAutomation {
-  /** The command's name, without its slash: the skill's folder. */
+  /** The automation's name, without its slash: the skill's folder. */
   name: string
   /** What the agent is told: the skill's whole text. */
   prompt: string

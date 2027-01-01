@@ -32,13 +32,13 @@ export interface AutomationPicks {
   pace?: SchedulePace
 }
 
-/** A project's automations as a computer keeps them, by the command as a person types it without its slash (`work-queue`). */
+/** A project's automations as a computer keeps them, by its name as a person types it, without the slash (`work-queue`). */
 export type AutomationsPicks = Record<string, AutomationPicks>
 
 /** Where a person changes {@link AUTOMATIONS}: scheduled-agents' page, by its segment and its name. */
 export const AUTOMATIONS_PAGE = { segment: 'automations', label: 'Automations' } as const
 
-/** Who switched a command on, as far as `value` says it: its parts that are words, the rest left out; none for no map. */
+/** Who switched an automation on, as far as `value` says it: its parts that are words, the rest left out; none for no map. */
 export function switchedOnByOf(value: unknown): SwitchedOnBy | undefined {
   if (!isMap(value)) return undefined
   const word = (key: keyof SwitchedOnBy) => (typeof value[key] === 'string' && value[key] !== '' && (value[key] as string).length <= 200 ? { [key]: value[key] as string } : {})

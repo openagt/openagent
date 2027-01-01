@@ -49,7 +49,7 @@ async function coveredBy(app: AppContext): Promise<string[]> {
 
 /** The session a session started for a call off this computer's projects is: the reply automation's, for the thread, for its caller, as the account called. */
 export function unheardSession(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedSession {
-  return { id: sessionIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
+  return { id: sessionIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, automation: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
 }
 
 /** The plugin's name: a session its watcher wakes goes on with it, wherever it is switched off. */
@@ -60,7 +60,7 @@ export const PLUGIN = 'github-auto-reply'
  * them, with this plugin, so a session of a project that has it off still gets its command and its owed list (#2770).
  */
 export function unheardResume(id: string, text: string, by: string | undefined): SpawnedResume {
-  return { id, text, row: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}) }
+  return { id, text, automation: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}) }
 }
 
 /** Every session of this computer where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */

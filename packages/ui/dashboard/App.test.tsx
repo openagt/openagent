@@ -692,7 +692,7 @@ describe('module pages in the shell (#1774)', () => {
     const { useModuleHost } = await import('./module/index.js')
     function Sessions({ projects }: UiPageProps) {
       const host = useModuleHost()
-      return createElement('button', { onClick: () => void host.runCommand(projects[0]!.id, ['--limit', '5']) }, 'read')
+      return createElement('button', { onClick: () => void host.runSession(projects[0]!.id, ['--limit', '5']) }, 'read')
     }
     answerShell([{ package: '@acme/logs', url: moduleModule('__runsModule', { place: 'app.page', id: 'runs', label: 'Runs', View: Sessions }), projects: [PROJECT.id] }])
     window.history.replaceState(null, '', '/runs')

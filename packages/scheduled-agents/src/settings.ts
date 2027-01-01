@@ -5,7 +5,7 @@ import { ableAgents, homeAgent, type Automation } from './schedule.js'
 import { agentAccounts } from './scheduler.js'
 import { PUBLISH_PICKS, agentInForce, modelInForce, withAgent, withModel, withPacePicked, withPick, type PublishPick, type State } from './state.js'
 
-/** The command a setting is for: its name, and the command as its skill schedules it, refused where none does. */
+/** The automation a setting is for: its name, and the automation as its skill schedules it, refused where none does. */
 export interface Target {
   name: string
   scheduled: () => Promise<Automation>
@@ -31,8 +31,8 @@ export const SETTINGS = {
     if (at !== undefined && !time) throw new UsageError(`${at} is no time of day like 10:00`)
     if (time && !(interval && takesTimeOfDay(interval.unit))) throw new UsageError('a time of day goes with days, weeks or months')
     if (to === 'skill') return s => withPick(s, 'paces', name, undefined)
-    const command = await scheduled()
-    if (to === 'work' && command.when === undefined) throw new Refused({ ok: false, reason: 'no-check', command: name }, `${name} has no check, so nothing would say when there is work`)
+    const automation = await scheduled()
+    if (to === 'work' && automation.when === undefined) throw new Refused({ ok: false, reason: 'no-check', automation: name }, `${name} has no check, so nothing would say when there is work`)
     const pace = interval ? { every: interval.text, ...(time ? { at: time.text } : {}) } : { work: true as const }
     return s => withPacePicked(s, name, pace, new Date())
   },
@@ -47,41 +47,41 @@ export const SETTINGS = {
   async agent({ name, scheduled }, to) {
     if (to === 'skill') return s => withAgent(s, name, undefined)
     if (!isAgent(to)) throw new UsageError(`${to} is none of skill, ${AGENTS.join(', ')}`)
-    const command = await scheduled()
-    if (!ableAgents(command).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', command: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${AGENT_SKILLS_DIR[to]}, and the skill of ${name} is only under ${command.dirs.join(' and ')}`)
-    // The agent the command is made for is no pick to keep: the command then follows its skill again. The model picked for the command goes either way: a model is one agent's.
-    return s => withAgent(s, name, to === homeAgent(command) ? undefined : to)
+    const automation = await scheduled()
+    if (!ableAgents(automation).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', automation: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${AGENT_SKILLS_DIR[to]}, and the skill of ${name} is only under ${automation.dirs.join(' and ')}`)
+    // The agent the automation is made for is no pick to keep: the automation then follows its skill again. The model picked for the automation goes either way: a model is one agent's.
+    return s => withAgent(s, name, to === homeAgent(automation) ? undefined : to)
   },
 
   async model({ name, scheduled }, to) {
     if (to === 'skill') return s => withModel(s, name, undefined)
     if (!to.trim()) throw new UsageError('a model is the id its coding agent knows it by')
-    const command = await scheduled()
-    // A model is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
-    return s => withModel(s, name, { agent: agentInForce(s, command), model: to })
+    const automation = await scheduled()
+    // A model is one agent's: the pick is kept with the agent the automation runs on here, and holds only while it does.
+    return s => withModel(s, name, { agent: agentInForce(s, automation), model: to })
   },
 
   async effort({ name, scheduled }, to) {
     if (to === 'skill') return s => withPick(s, 'efforts', name, undefined)
     if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the coding agent names it (low, high, …)')
-    const command = await scheduled()
+    const automation = await scheduled()
     return s => {
-      // A level is one model's: the pick is kept with the model the command's sessions start on here, and holds only while they do.
-      const agent = agentInForce(s, command)
-      const model = modelInForce(s, command, agent)
-      if (model === undefined) throw new Refused({ ok: false, reason: 'no-model', command: name }, `${name} names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first`)
+      // A level is one model's: the pick is kept with the model the automation's sessions start on here, and holds only while they do.
+      const agent = agentInForce(s, automation)
+      const model = modelInForce(s, automation, agent)
+      if (model === undefined) throw new Refused({ ok: false, reason: 'no-model', automation: name }, `${name} names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first`)
       return withPick(s, 'efforts', name, { agent, model, effort: to })
     }
   },
 
   async account({ name, scheduled }, to) {
     if (to === 'skill') return s => withPick(s, 'accounts', name, undefined)
-    const command = await scheduled()
+    const automation = await scheduled()
     return s => {
-      // An account is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
-      const agent = agentInForce(s, command)
+      // An account is one agent's: the pick is kept with the agent the automation runs on here, and holds only while it does.
+      const agent = agentInForce(s, automation)
       const names = agentAccounts(agent).map(account => account.name)
-      if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', command: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
+      if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', automation: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
       return withPick(s, 'accounts', name, { agent, account: to })
     }
   },
@@ -89,7 +89,7 @@ export const SETTINGS = {
   async publish({ name, scheduled }, to) {
     if (!(PUBLISH_PICKS as readonly string[]).includes(to)) throw new UsageError(`${to} is none of ${PUBLISH_PICKS.join(', ')}`)
     const { finishes } = await scheduled()
-    if (finishes !== undefined) throw new Refused({ ok: false, reason: 'no-choice', command: name, finishes }, `${name} has no choice of how its sessions end: ${finishes}`)
+    if (finishes !== undefined) throw new Refused({ ok: false, reason: 'no-choice', automation: name, finishes }, `${name} has no choice of how its sessions end: ${finishes}`)
     // The default is no pick to keep.
     return s => withPick(s, 'publishes', name, to === DEFAULT_PUBLISH ? undefined : (to as PublishPick))
   },

@@ -78,8 +78,8 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('a row with a shell line says its next start as its Edit panel would: the wait left, if there is work; then that it starts when there is work', async () => {
-    const queue = { command: 'work-queue', every: '6h', when: 'npx queue', waitsFor: 'when the queue holds a task', ...ON_CLAUDE }
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, switches: { 'work-queue': '2026-10-03T08:00:00.000Z', 'plan-tickets': '2026-10-03T08:00:00.000Z' }, lastTick: { at: STATUS.lastTick.at, decisions: [] }, schedule: [{ ...queue, lastSession: { id: 'r1', at: ago(3 * HOUR) } }, { ...queue, command: 'plan-tickets', lastSession: { id: 'r2', at: ago(9 * HOUR) } }] } }))
+    const queue = { automation: 'work-queue', every: '6h', when: 'npx queue', waitsFor: 'when the queue holds a task', ...ON_CLAUDE }
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, switches: { 'work-queue': '2026-10-03T08:00:00.000Z', 'plan-tickets': '2026-10-03T08:00:00.000Z' }, lastTick: { at: STATUS.lastTick.at, decisions: [] }, schedule: [{ ...queue, lastSession: { id: 'r1', at: ago(3 * HOUR) } }, { ...queue, automation: 'plan-tickets', lastSession: { id: 'r2', at: ago(9 * HOUR) } }] } }))
     show(host, [GEMSTACK])
     expect(await screen.findByText('Next start in 3h, if there is work')).toBeTruthy()
     expect(screen.getByText('Starts when there is work')).toBeTruthy()
@@ -110,7 +110,7 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('a row the last look held back has no green dot, and says why as a warning', async () => {
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome: 'not ready: `claude` not found' }] } } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome: 'not ready: `claude` not found' }] } } }))
     show(host, [GEMSTACK])
     const reason = (await screen.findByText(/^Not ready:/)).closest('span')!
     expect(reason.className).toMatch(/text-warning/)
@@ -120,15 +120,15 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('a row whose check failed at the last look has no green dot either: it starts nothing until that is put right', async () => {
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome: 'check failed: gh: not found' }] } } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome: 'check failed: gh: not found' }] } } }))
     show(host, [GEMSTACK])
     expect((await screen.findByText('Check failed: gh: not found')).closest('[title]')!.className).toMatch(/text-warning/)
     expect(screen.getByText('/post-merge-cleanup').previousElementSibling!.className).not.toMatch(/bg-success/)
   })
 
   test('"Run now" is offered on a row only where the last look did not hold every start back; the usage limit holds back only the scheduler\'s own', async () => {
-    for (const [outcome, offered] of [['not ready: `claude` not found', false], ["not on HEAD: a session's copy starts from HEAD, and the command's skill is not there", false], ['usage limit: Current week is 99% used', true]] as const) {
-      const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
+    for (const [outcome, offered] of [['not ready: `claude` not found', false], ["not on HEAD: a session's copy starts from HEAD, and the automation's skill is not there", false], ['usage limit: Current week is 99% used', true]] as const) {
+      const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome }] } } }))
       show(host, [GEMSTACK])
       await screen.findByText('/post-merge-cleanup')
       expect(screen.queryByRole('button', { name: 'Run /post-merge-cleanup now' }) !== null, outcome).toBe(offered)

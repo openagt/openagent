@@ -384,7 +384,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
 
 /**
  * The session's short name, asked of a small model beside the first turn (`title.ts`), or as the session
- * began, before its copy was made, when it was a fresh one no other tool marked (`runCommand`):
+ * began, before its copy was made, when it was a fresh one no other tool marked (`runSession`):
  * a session that is being continued was named when it began, and one whose agent never started has
  * nothing to name. `OPENAGENT_NAME_SESSION=0` is the person's setting, put in this process's environment by whoever
  * started it: naming costs money for something only a person looks at, so it can be declined.
@@ -416,7 +416,7 @@ function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefine
             ? { prompt: leg.attached, from: 'handed' }
             : undefined
   let fromReport = unnamed && bare
-  // A fresh session's name was asked for as the session began (`runCommand`): it is dropped when the session will
+  // A fresh session's name was asked for as the session began (`runSession`): it is dropped when the session will
   // not take it, and stopped with the session.
   const asked = leg.named
   if (asked && (!mayName || stopped.aborted)) asked.stop.abort()

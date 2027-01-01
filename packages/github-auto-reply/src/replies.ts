@@ -19,7 +19,7 @@ import { calledHere, runsHere } from './accounts-here.js'
 
 /**
  * What came on the project's open issues and pull requests for this computer's agents (#2042), and
- * the calls on the ones closed last, and on its discussions (#2631): the check of a scheduler's row with `each`. It prints one item per session: `{ "session": "<id>", "text":
+ * the calls on the ones closed last, and on its discussions (#2631): the check of an automation with `each`. It prints one item per session: `{ "session": "<id>", "text":
  * "…" }` for a session to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no session is on, where someone called the agent, and the scheduler starts a session for it, its record
  * naming the thread, so the next call there finds that session.
@@ -57,7 +57,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * under the thread's address until it takes them (`owedForPath`).
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
- * on with it at once: its row's cap is held by another session, the usage limit is reached, the coding agent is
+ * on with it at once: its automation's cap is held by another session, the usage limit is reached, the coding agent is
  * not ready. Its 👀 stays: while something handed is not taken, every look hands it again, until
  * it is, so it is read in the end (taking it back while it waits made it flicker): as it was told,
  * when nothing changed on GitHub since, else read anew, with no second 👀.
@@ -97,7 +97,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * saw as it began, or left. One whose record is from before the runner kept that time counts from
  * its start while it works, from its end once it ended, as one whose agent never started does. The
  * cache lost, a session counts from its last turn's start again. For a thread no session is on, new is
- * after the row was switched on on this computer (`--since`): a call made before starts nothing.
+ * after the automation was switched on on this computer (`--since`): a call made before starts nothing.
  * Without `--since`, no session is started. Nor for a call an agent elsewhere took already, the 👀 of
  * an agent's account other than its writer on it since it was written (#2665: a computer started a session
  * 35s after another put its 👀), or of the account it names for a call naming one; a person's own 👀
@@ -202,7 +202,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * under its first comment), and what counts of it kept in the cache. The read is GraphQL's, which
  * GitHub charges by what it asks for, from 5000 points an hour an account has for everything: it
  * asks for few more open threads than the read before found ({@link OPEN_SLACK}). A look can be
- * every few seconds (a row's `check-every`), so it first asks GitHub, in REST's cheap questions,
+ * every few seconds (an automation's `check-every`), so it first asks GitHub, in REST's cheap questions,
  * whether any issue, pull request or comment of the repository changed, or a workflow run failed,
  * by the answer it last had (its ETag): "not modified" is free, and then nothing is read.
  * Discussions have no such question (REST's list of a repository's discussions has the oldest first,
@@ -220,7 +220,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * How long a whole read holds when no cheap question says something changed: conflicts, a red check
  * of no workflow, and whatever else no question tells, are seen at least this often.
  * Not more often: the whole read costs GitHub's GraphQL points, which an account has 5000 of an hour
- * for everything it does, and every project's row reads as that account (seven projects' rows, each
+ * for everything it does, and every project's automation reads as that account (seven projects' automations, each
  * reading once a minute at 21 points, spent about 8800 an hour, and a session could not open its
  * pull request).
  */
@@ -1073,7 +1073,7 @@ export function ran(card: ReadSession): Ran {
   }
 }
 
-/** The skill whose scheduler row checks for replies (`/reply`), and so that row's name. */
+/** The skill whose automation checks for replies (`/reply`), and so that automation's name. */
 export const REPLY = 'reply'
 
 /** Each thing once: words that call several agents are a call of each, and a session that works as more than one of them is told them once. */
@@ -1871,7 +1871,7 @@ async function assignedSessionsOf(plugins: Plugins, repo: string, git: GitRunner
 
 /**
  * What came on the project's open issues and pull requests for this computer's agents, and the calls
- * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no session is on where someone called the agent
+ * on the ones closed last, as an automation reads it; with `since`, the threads no session is on where someone called the agent
  * since then too. What it tells the scheduler gets its 👀 as it is first told, each as its session's
  * account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account sessions use), and
  * keeps it while it waits for a session. A working session is read as it stands, its live card over its record. What came for a session that
@@ -1959,7 +1959,7 @@ export async function listReplies(
     const handed = new Date(at).toISOString()
     await updateOwed(owedOf(session), lines => owe(lines, owed.map(line => ({ ...line, handed }))).map(line => (wake.includes(line.url) ? { ...line, woken: handed } : line)))
   }
-  // What was handed and is taken now is the session's, its 👀 put as it was told. What no session took (its row's cap is held, the usage limit is reached)
+  // What was handed and is taken now is the session's, its 👀 put as it was told. What no session took (its automation's cap is held, the usage limit is reached)
   // keeps its 👀, and is read again below, and handed again, until a session takes it.
   // What was given a session no record names any more is forgotten.
   // A session started for a thread has what it was started for; what came there meanwhile is read at once.
@@ -2002,7 +2002,7 @@ export async function listReplies(
     if (asked.etag !== undefined) etags[what] = asked.etag
     changed ||= asked.changed
   }
-  // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the usage limit is reached) is told again as it was.
+  // Nothing changed, the discussions included: what was handed and not taken yet (its automation's cap is held, the usage limit is reached) is told again as it was.
   if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS && !(looked.discussionsOn && (await discussionChanged(gh, repo, looked.discussions?.[0])))) {
     if (looked.handed !== undefined || looked.given !== undefined || looked.inbox !== undefined) await keep(etags)
     return waiting.map(handed => handed.told)
@@ -2102,8 +2102,8 @@ export async function listReplies(
   for (const answer of found) {
     if (!answer.hand || !('session' in answer)) continue
     const card = cards.find(one => one.id === answer.session)
-    // OpenAgent's scheduler hands them, by the reply row whose check this is, for whoever wrote them: the session's log says so.
-    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
+    // OpenAgent's scheduler hands them, by the reply automation whose check this is, for whoever wrote them: the session's log says so.
+    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, automation: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
     // Whoever wrote a comment waits for its 🚀, which its agent puts once it read it: no command it waits on holds that (#3056).
     if (card === undefined || !(await hand(card, message, answer.owed !== undefined).catch(() => false))) {
       for (const key of answer.keys ?? []) inbox.hold(key, `Session ${answer.session} could not be handed it`)

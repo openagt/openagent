@@ -12,7 +12,7 @@ import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
 import replies from './module.js'
 import type { SessionContext } from '@openagt/sessions/plugin'
 
-// The command the plugin's scheduler row checks GitHub with: JSON on stdout, a line for a person on
+// The command the plugin's automation checks GitHub with: JSON on stdout, a line for a person on
 // stderr, an exit code that says refusal or usage error. gh is scripted throughout.
 
 /** A session's environment: the account it was given, one of OpenAgent's, so gh works as it. */
@@ -53,7 +53,7 @@ test('replies asks GitHub as the account the session was given, and a GitHub tha
   }
 })
 
-test('replies --since lists the new issues an agent answers too, after the calls, as the account the session was given: one row answers both (#3024); with no --since, none is looked for', async () => {
+test('replies --since lists the new issues an agent answers too, after the calls, as the account the session was given: one automation answers both (#3024); with no --since, none is looked for', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-issues-'))
   try {
     const asked: { args: string[]; env: Record<string, string> | undefined }[] = []

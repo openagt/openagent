@@ -109,7 +109,7 @@ test('the items an automation with each printed: each session with its words, a 
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a', gitAccount: 'dani-agent', by: 'rom' }] })
 })
 
-test("what a resumed session is told: the command, then the opening words and the check's words for it; an automation kept on this computer, its name, its text, then the same; long words are cut as a check's output is", () => {
+test("what a resumed session is told: its command, then the opening words and the check's words for it; an automation kept on this computer, its name, its text, then the same; long words are cut as a check's output is", () => {
   assert.equal(resumeText({ name: 'reply' }, 'Someone asked why.', '2026-10-19T10:00:00Z'), `/reply\n\n${RESUMED_OPENING}\nSomeone asked why.`)
   assert.equal(resumeText({ name: 'answer', text: 'Answer in two lines.' }, 'Someone asked why.', '2026-10-19T10:00:00Z'), `answer\n\nAnswer in two lines.\n\n${RESUMED_OPENING_OWN}\nSomeone asked why.`)
   assert.match(resumeText({ name: 'reply' }, 'x'.repeat(FOUND_MAX + 1), '2026-10-19T10:00:00Z'), /\(cut: the check printed 8001 characters, these are the first 8000; it asked what is new since 2026-10-19T10:00:00Z\)$/)

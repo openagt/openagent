@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FakeDriver, type Driver } from '@openagt/agent-driver'
-import { findSession, patchSession, readDiary, resumeSession, runCommand, addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, recordSession, runnerMark, git, removeRepo, testRepo, NOW, wrap, QUESTION, ticking } from '@openagt/sessions/testing/session'
+import { findSession, patchSession, readDiary, resumeSession, runSession, addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, recordSession, runnerMark, git, removeRepo, testRepo, NOW, wrap, QUESTION, ticking } from '@openagt/sessions/testing/session'
 import { copyPath } from '@openagt/sessions/folder'
 
 /** A session started an hour after a test's others: an id of its own. */
@@ -29,7 +29,7 @@ test('a session given a branch that exists works on it, and writes down no start
         seen.branch = (await git(['branch', '--show-current'], opts.cwd)).trim()
       }),
     }
-    const outcome = await runCommand(repo, { prompt: '/reply', branch: 'dark-mode', driver, host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
+    const outcome = await runSession(repo, { prompt: '/reply', branch: 'dark-mode', driver, host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal(outcome.status, 'done')
     assert.equal(seen.branch, 'dark-mode')
     assert.deepEqual((await findSession(repo, outcome.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000 })
@@ -42,10 +42,10 @@ test('a session given its start keeps it as its record\'s start, whatever its ow
   const repo = await testRepo()
   try {
     const asked = '2026-09-16T14:00:40.000Z'
-    const given = await runCommand(repo, { prompt: '/answer-comments', id: 'given-1', startedAt: asked, driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession() })
+    const given = await runSession(repo, { prompt: '/answer-comments', id: 'given-1', startedAt: asked, driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession() })
     assert.equal(given.status, 'done')
     assert.equal((await findSession(repo, 'given-1'))?.startedAt, asked)
-    const own = await runCommand(repo, { prompt: '/answer-comments', id: 'own-1', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession() })
+    const own = await runSession(repo, { prompt: '/answer-comments', id: 'own-1', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession() })
     assert.equal((await findSession(repo, own.id))?.startedAt, NOW.toISOString(), 'no start given: this process\'s clock')
   } finally {
     await removeRepo(repo)
@@ -73,7 +73,7 @@ test('a pull request branch is on the record for the session\'s whole life: a re
   try {
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async sent => void prompts.push(sent)) })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'commit', prBase: 'login-page', driver: listening(QUESTION), now: ticking(), ...testSession() })
+    const first = await runSession(repo, { prompt: 'Fix the typo', publish: 'commit', prBase: 'login-page', driver: listening(QUESTION), now: ticking(), ...testSession() })
     assert.equal(prompts[0], `Fix the typo\n\n${PUBLISH_LINES.commit}`, 'nothing to say at a level that opens no request')
     const card = await findSession(repo, first.id)
     assert.equal(runnerMark(card!)?.prBase, 'login-page')
@@ -91,7 +91,7 @@ test('a session with a publish level: its agent is told the sentence, the record
   try {
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
+    const first = await runSession(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(prompts, [`Fix the typo\n\n${PUBLISH_LINES.pr}`])
     const recorded = await findSession(repo, first.id)
@@ -101,17 +101,17 @@ test('a session with a publish level: its agent is told the sentence, the record
     assert.equal(started?.['added'], PUBLISH_LINES.pr, 'and the sentence apart from it')
     assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, publish: 'pr', context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
 
-    const resumed = await resumeSession(repo, { id: first.id, text: 'Go on.', row: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), ...testSession() })
+    const resumed = await resumeSession(repo, { id: first.id, text: 'Go on.', automation: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), ...testSession() })
     assert.equal(resumed.status, 'done')
     assert.equal(prompts[1], 'Go on.', 'its conversation has the sentence: not told again')
     assert.equal((await readDiary(repo, first.id))?.filter(line => line.kind === 'start')[1]?.['added'], undefined, 'and its message shows none')
     assert.equal(runnerMark((await findSession(repo, first.id))!)?.publish, 'pr', 'and the record still names it')
-    // The row that resumed it is on the record with the time, and gone with the next resume that names nobody.
+    // The automation that resumed it is on the record with the time, and gone with the next resume that names nobody.
     assert.deepEqual(runnerMark((await findSession(repo, first.id))!)?.resumed, { by: 'reply', at: '2026-09-16T18:00:00.000Z' })
     await resumeSession(repo, { id: first.id, text: 'And this.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), ...testSession() })
     assert.equal(runnerMark((await findSession(repo, first.id))!)?.resumed, undefined)
 
-    const plain = await runCommand(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: () => LATER, ...testSession() })
+    const plain = await runSession(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: () => LATER, ...testSession() })
     assert.equal(prompts[3], 'Fix the typo', 'no level: the prompt as written')
     assert.deepEqual((await findSession(repo, plain.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
   } finally {
@@ -125,7 +125,7 @@ test('what OpenAgent hands over besides the words goes once in a conversation (#
     const prompts: string[] = []
     const listening = (text: string, driver: { codingAgentSessionId: string; gone?: string[] } = { codingAgentSessionId: 's-1' }): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], ...driver }).start(opts), async prompt => void prompts.push(prompt)) })
     const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
-    const first = await runCommand(repo, { prompt: 'Fix the typo', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
+    const first = await runSession(repo, { prompt: 'Fix the typo', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(prompts, [`Fix the typo\n\n${found}\n\n${PUBLISH_LINES.commit}`])
     await resumeSession(repo, { id: first.id, text: 'Go on.', driver: listening(QUESTION), host: 'this-box', pid: 4243, now: ticking(), ...testSession() })
@@ -146,12 +146,12 @@ test('a level taken away while the conversation goes on is said once: the earlie
   try {
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
+    const first = await runSession(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     await resumeSession(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), ...testSession() })
     await resumeSession(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), ...testSession() })
     await resumeSession(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), ...testSession() })
     assert.deepEqual(prompts, [`Fix the typo\n\n${PUBLISH_LINES.pr}`, `Keep it local.\n\n${NO_LEVEL_LINE}`, 'Go on.', `Ship it.\n\n${PUBLISH_LINES.pr}`])
-    const plain = await runCommand(repo, { prompt: 'Read it', driver: listening('Done.'), host: 'this-box', pid: 4246, now: () => LATER, ...testSession() })
+    const plain = await runSession(repo, { prompt: 'Read it', driver: listening('Done.'), host: 'this-box', pid: 4246, now: () => LATER, ...testSession() })
     await resumeSession(repo, { id: plain.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4247, now: ticking(), ...testSession() })
     assert.deepEqual(prompts.slice(4), ['Read it', 'Go on.'], 'a conversation never told a level is told nothing of one')
   } finally {
@@ -165,7 +165,7 @@ test('a session with an attached text: its agent is handed the text with the pro
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
     const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
-    const first = await runCommand(repo, { prompt: '/answer-comments', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
+    const first = await runSession(repo, { prompt: '/answer-comments', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(prompts, [`/answer-comments\n\n${found}\n\n${PUBLISH_LINES.commit}`])
     assert.equal((await findSession(repo, first.id))?.intent, '/answer-comments', 'the record keeps the bare prompt: it is what the session is counted under')
@@ -194,7 +194,7 @@ test('a session started from a base, continued after its empty branch went with 
     await git(['push', '-q', 'origin', 'agent-plan'], repo)
     await git(['checkout', '-q', 'main'], repo)
 
-    const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
     assert.deepEqual(first.copy, { reclaimed: false, reason: 'next-message' }, 'kept for its next message')
     await sweptWhenKeptOut(repo)
     const ended = await findSession(repo, first.id)
@@ -230,7 +230,7 @@ test("a session from origin's default branch writes down the commit its branch w
   const repo = await testRepo()
   try {
     const mainAt = (await git(['rev-parse', 'origin/main'], repo)).trim()
-    const first = await runCommand(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
     await sweptWhenKeptOut(repo)
     const ended = await findSession(repo, first.id)
     assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the copy')
@@ -268,7 +268,7 @@ test('a session whose work was landed, continued: its branch is made again from 
           await git(['-c', 'user.email=agent@example.com', '-c', 'user.name=agent', 'commit', '-q', '-m', `Add ${file}`], opts.cwd)
         }),
     })
-    const first = await runCommand(repo, { prompt: 'Do task one', driver: working('one.txt'), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: 'Do task one', driver: working('one.txt'), now: () => NOW, ...testSession() })
     const branch = `agent-${first.id}`
     // A person merges it on this computer: the default branch has the work, the copy it kept and the branch go, the record keeps its last commit.
     const tip = (await git(['rev-parse', branch], repo)).trim()
@@ -296,7 +296,7 @@ test('a session in a project with no remote: one that commits nothing loses its 
   try {
     await git(['remote', 'remove', 'origin'], repo)
     const startAt = (await git(['rev-parse', 'HEAD'], repo)).trim()
-    const idle = await runCommand(repo, { prompt: 'Look around', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }] }), now: () => NOW, ...testSession() })
+    const idle = await runSession(repo, { prompt: 'Look around', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }] }), now: () => NOW, ...testSession() })
     assert.deepEqual(idle.copy, { reclaimed: false, reason: 'next-message' })
     await sweptWhenKeptOut(repo)
     const idleCard = await findSession(repo, idle.id)
@@ -313,7 +313,7 @@ test('a session in a project with no remote: one that commits nothing loses its 
           await git(['-c', 'user.email=agent@example.com', '-c', 'user.name=agent', 'commit', '-q', '-m', 'Work'], opts.cwd)
         }),
     }
-    const worked = await runCommand(repo, { prompt: 'Do the work', driver: working, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
+    const worked = await runSession(repo, { prompt: 'Do the work', driver: working, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.deepEqual(worked.copy, { reclaimed: false, reason: 'holds-work' }, 'its work is not merged: the copy stays for a message sent to it later')
     const workedCard = await findSession(repo, worked.id)
     assert.equal(workedCard?.branch, `agent-${worked.id}`)
@@ -341,14 +341,14 @@ test("a session whose commit another session's pushed branch holds keeps its bra
           await git(['push', '-q', 'origin', `HEAD:refs/heads/agent-after-${name}`], opts.cwd)
         }),
     })
-    const main = await runCommand(repo, { prompt: 'Do the plan', driver: pushedElsewhere('main'), now: () => NOW, ...testSession() })
+    const main = await runSession(repo, { prompt: 'Do the plan', driver: pushedElsewhere('main'), now: () => NOW, ...testSession() })
     assert.deepEqual(main.copy, { reclaimed: false, reason: 'holds-work' })
     const branch = (await findSession(repo, main.id))?.branch
     assert.equal(branch, `agent-${main.id}`, 'the branch is still on the record')
     assert.match(await git(['show', `refs/heads/${branch}:main.txt`], repo), /own work/, 'and still here')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'and not pushed: publishing is the person\'s call')
 
-    const based = await runCommand(repo, { prompt: 'Do the rest', base: branch!, driver: pushedElsewhere('based'), now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
+    const based = await runSession(repo, { prompt: 'Do the rest', base: branch!, driver: pushedElsewhere('based'), now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.deepEqual(based.copy, { reclaimed: false, reason: 'holds-work' })
     const basedBranch = (await findSession(repo, based.id))?.branch
     assert.equal(basedBranch, `agent-${based.id}`)
@@ -379,7 +379,7 @@ test('a session started from a base, continued on the branch its work is on, kee
           await git(['-c', 'user.email=agent@example.com', '-c', 'user.name=agent', 'commit', '-q', '-m', 'Task one'], opts.cwd)
         }),
     }
-    const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: working, now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: 'Do task one', base: 'agent-plan', driver: working, now: () => NOW, ...testSession() })
     assert.deepEqual(first.copy, { reclaimed: false, reason: 'holds-work' })
     // A person published the branch; then the record lost its branch's name, and this clone the
     // copy and the branch: only origin still has it.

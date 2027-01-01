@@ -43,8 +43,8 @@ export interface RunnerMark extends Lasting {
   /** The session's process on that computer, while it runs. */
   pid?: number
   /**
-   * Who resumed the session last, and when (`run --resume --row`): a scheduler's row, which counts the
-   * session as its own from then on; and the plugin whose skill gives that row (`--plugin`), which the
+   * Who resumed the session last, and when (`run --resume --automation`): an automation, which counts the
+   * session as its own from then on; and the plugin whose skill gives that automation (`--plugin`), which the
    * leg goes with wherever it is switched off, a leg a restart paused too. Not kept past the next resume.
    */
   resumed?: { by: string; at: string; plugin?: string }
@@ -91,7 +91,7 @@ export interface Lasting {
   installedSkills?: InstalledSkillsPick
   /** On a computer shared by a team, who the session was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
-  /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a session someone's words called for, or a person started by hand. */
+  /** The automation that started it on its own, nobody asking, by its name (`update-tickets`): none for a session someone's words called for, or a person started by hand. */
   scheduled?: string
   /** The agent's account that started it, no person asking (an issue the account opened), by its username: a list puts a clock on its person's picture and names it. */
   startedBy?: string

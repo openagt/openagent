@@ -10,7 +10,7 @@ import { isPublish, PUBLISH_LEVELS, type Publish } from '../on-git-host.js'
 
 /**
  * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does
- * anything (#2758: a watcher spawned sessions with `--called-by` and no `--row`, which every session
+ * anything (#2758: a watcher spawned sessions with `--called-by` and no `--automation`, which every session
  * refused at once, and nothing said so but the session's stderr). Its own command reads it here, and
  * so does whoever spawns it ({@link spawnSession}): a line it would refuse is refused in the spawner,
  * before any process.
@@ -40,7 +40,7 @@ export const RUN_FLAGS = {
   branch: { type: 'string' },
   'in-folder': { type: 'boolean' },
   for: { type: 'string' },
-  row: { type: 'string' },
+  automation: { type: 'string' },
   plugin: { type: 'string' },
   'called-by': { type: 'string' },
   scheduled: { type: 'boolean' },
@@ -106,11 +106,11 @@ export function readRunLine(args: string[]): RunLine {
     if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a session')
     if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the session goes on with what waits for it')
   }
-  if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a session")
-  if (values.plugin !== undefined && (values.resume === undefined || values.row === undefined || !values.plugin.trim())) throw new UsageError('--plugin names, on a resume with --row, the plugin whose skill gives the row')
+  if (values.automation !== undefined && !values.automation.trim()) throw new UsageError("--automation names the automation that starts or resumes a session")
+  if (values.plugin !== undefined && (values.resume === undefined || values.automation === undefined || !values.plugin.trim())) throw new UsageError('--plugin names, on a resume with --automation, the plugin whose skill gives the automation')
   const calledBy = values['called-by']?.trim()
-  if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the session')
-  if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new session: the row started it on its own')
+  if (calledBy !== undefined && (values.automation === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --automation, the username on the git host whose words called for the session')
+  if (values.scheduled && (values.automation === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --automation and no --called-by, that nobody asked for a new session: the automation started it on its own')
   if (values['by-agent'] && (calledBy === undefined || values.resume !== undefined)) throw new UsageError("--by-agent says, with --called-by, that an agent's account, no person, called for a new session")
   const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
   if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)

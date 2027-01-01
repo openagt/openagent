@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, realpath, rename, rmdir, unlink, writeFile } 
 import { dirname, join } from 'node:path'
 import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { excludeFromGit, type GitRunner } from '@openagt/git'
-import { MAX_NAME, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, STATE_DIR, isCommandName } from './names.js'
+import { MAX_NAME, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, SESSION_SKILLS_DIR, SKILL_FILE, STATE_DIR, isAutomationName } from './names.js'
 import { createHash } from 'node:crypto'
 import { FOLDER_LITTER, HALF_SAVED, automationOf, automationSkill, frontMatterOf, wellFormed, type NewAutomation } from './automation-file.js'
 import type { PackagePlugins } from '@openagt/plugins'
@@ -12,7 +12,7 @@ import { isOnCommit, startRef } from './start-point.js'
 /**
  * A person's own automation: a prompt they wrote, saved as a command skill of the project, so it
  * is listed like any skill's automation and the tick treats it as one. The skill's text is the
- * prompt; its front matter makes it a command (`disable-model-invocation`) and carries the
+ * prompt; its front matter makes it an automation (`disable-model-invocation`) and carries the
  * `schedule` the person picked: a pace, a check, or both.
  *
  * Shared with the project, it is a file in the person's folder, in the folder the coding agent
@@ -39,7 +39,7 @@ export type AddRefusal =
  * front matter at the first three dashes it meets anywhere.
  */
 export function automationProblem(automation: NewAutomation): AddRefusal | undefined {
-  if (!isCommandName(automation.name)) return { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' }
+  if (!isAutomationName(automation.name)) return { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' }
   if (automation.name.length > MAX_NAME) return { ok: false, reason: 'bad-name', detail: `a name is ${MAX_NAME} characters at most` }
   // A NUL character is no text: a file holds none of it for an agent.
   if (!automation.prompt.replaceAll('\0', '').trim()) return { ok: false, reason: 'no-prompt' }
@@ -47,10 +47,10 @@ export function automationProblem(automation: NewAutomation): AddRefusal | undef
   const read = skillSchedule(automation.name, text, SESSION_SKILLS_DIR)
   const unreadable = read.unreadable[0]
   if (unreadable) return { ok: false, reason: 'bad-schedule', detail: unreadable.reason }
-  const command = read.commands[0]
+  const back = read.automations[0]
   const when = automation.when === undefined ? undefined : wellFormed(automation.when.trim())
   const waitsFor = automation.waitsFor === undefined ? undefined : wellFormed(automation.waitsFor.trim())
-  if (!command || command.when !== when || command.waitsFor !== waitsFor || frontMatterOf(text).includes('---')) return { ok: false, reason: 'bad-schedule', detail: 'it would not read back as typed' }
+  if (!back || back.when !== when || back.waitsFor !== waitsFor || frontMatterOf(text).includes('---')) return { ok: false, reason: 'bad-schedule', detail: 'it would not read back as typed' }
   return undefined
 }
 
@@ -63,12 +63,12 @@ function tooLongHere(automation: NewAutomation): AddRefusal | undefined {
 /** Where an automation's file was written, new or anew, and what whoever asked needs to say about it. */
 export interface Written {
   ok: true
-  command: string
+  automation: string
   /** The file written, from the repository root. */
   file: string
-  /** What a session's copy starts from, as git names it: where a shared automation's file has to get to before its command can start. */
+  /** What a session's copy starts from, as git names it: where a shared automation's file has to get to before its automation can start. */
   startsFrom: string
-  /** Whether it is kept on this computer alone: it needs no commit, and its command can start at once. */
+  /** Whether it is kept on this computer alone: it needs no commit, and its automation can start at once. */
   onThisComputer?: true
   /** What the file says now, as {@link SavedAutomation.version} names it, when it was written anew: what the next save from the same place is held against. */
   version?: string
@@ -82,7 +82,7 @@ function versionOf(text: string): string {
 /**
  * Save an automation, shared with the project or kept on this computer alone.
  *
- * Shared, it is a skill file of the project, which the person commits; like any skill, its command
+ * Shared, it is a skill file of the project, which the person commits; like any skill, its automation
  * starts no session before the file is on the commit a session's copy starts from. Kept on this
  * computer, it is one file in the tool's own folder, hidden from git like the state: nobody else
  * gets it, nothing is to commit, and a session of it is handed its text.
@@ -119,7 +119,7 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
       await rmdir(join(repo, OWN_AUTOMATIONS_DIR)).catch(() => {})
       throw err
     }
-    return { ok: true, command: automation.name, file, startsFrom, onThisComputer: true }
+    return { ok: true, automation: automation.name, file, startsFrom, onThisComputer: true }
   }
   const folder = join(repo, SESSION_SKILLS_DIR, automation.name)
   await mkdir(join(repo, SESSION_SKILLS_DIR), { recursive: true })
@@ -136,7 +136,7 @@ export async function addAutomation(repo: string, automation: NewAutomation, git
     await rmdir(folder).catch(() => {})
     throw err
   }
-  return { ok: true, command: automation.name, file: `${SESSION_SKILLS_DIR}/${automation.name}/${SKILL_FILE}`, startsFrom }
+  return { ok: true, automation: automation.name, file: `${SESSION_SKILLS_DIR}/${automation.name}/${SKILL_FILE}`, startsFrom }
 }
 
 /** An automation where it is saved: what `show` answers, and what `edit` and `remove` act on. */
@@ -160,7 +160,7 @@ export type ChangedSince = { ok: false; reason: 'changed-since'; detail: string 
  * The automation of that name, where it is saved, or why the tool leaves what has the name alone.
  *
  * The tool rewrites and removes only what it wrote, and the schedule says what that is
- * (`editable`): a command whose file reads as the tool writes one, in the tool's own folder, or
+ * (`editable`): an automation whose file reads as the tool writes one, in the tool's own folder, or
  * alone in a skill folder of the project that is no link. A skill a person or a package wrote, and
  * an automation changed by hand into something the tool does not write, are edited and removed by
  * hand: rewriting one from here would lose what the tool does not write. What the schedule does
@@ -169,19 +169,19 @@ export type ChangedSince = { ok: false; reason: 'changed-since'; detail: string 
 export async function savedAutomation(repo: string, plugins: PackagePlugins, name: string): Promise<SavedAutomation | NotAnAutomation> {
   const none = (detail: string): NotAnAutomation => ({ ok: false, reason: 'not-an-automation', detail })
   const schedule = await readSchedule(repo, plugins)
-  const command = schedule.commands.find(c => c.name === name)
-  if (!command) {
+  const automation = schedule.automations.find(c => c.name === name)
+  if (!automation) {
     const unlisted = schedule.unreadable.find(u => u.skill === name)
     if (!unlisted) return none(`the schedule lists nothing named ${name}`)
     return none(whyUnlisted(unlisted))
   }
-  if (command.plugin !== undefined) return none(`${name} is a command of the ${command.plugin} plugin's skill, whose files are the plugin's own`)
-  const kept = command.text !== undefined
-  const file = kept ? `${OWN_AUTOMATIONS_DIR}/${name}.md` : skillFile(command)
+  if (automation.plugin !== undefined) return none(`${name} is an automation of the ${automation.plugin} plugin's skill, whose files are the plugin's own`)
+  const kept = automation.text !== undefined
+  const file = kept ? `${OWN_AUTOMATIONS_DIR}/${name}.md` : skillFile(automation)
   // The schedule says the file is the tool's to rewrite; what it holds is read from it now.
-  const text = command.editable ? await readFile(join(repo, file), 'utf8').catch(() => '') : ''
-  const automation = command.editable ? automationOf(name, text) : undefined
-  if (automation) return { automation, file, version: versionOf(text), ...(kept ? { onThisComputer: true as const } : {}) }
+  const text = automation.editable ? await readFile(join(repo, file), 'utf8').catch(() => '') : ''
+  const written = automation.editable ? automationOf(name, text) : undefined
+  if (written) return { automation: written, file, version: versionOf(text), ...(kept ? { onThisComputer: true as const } : {}) }
   return none(kept ? `${file} is a link, or was changed by hand since it was saved: edit or delete the file itself` : `${dirname(file)} is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself`)
 }
 
@@ -251,11 +251,11 @@ export async function editAutomation(repo: string, plugins: PackagePlugins, name
     await unlink(`${path}.new`).catch(() => {})
     throw err
   }
-  return { ok: true, command: name, file: found.file, startsFrom: await startRef(repo, git), version: versionOf(text), ...(found.onThisComputer ? { onThisComputer: true as const } : {}) }
+  return { ok: true, automation: name, file: found.file, startsFrom: await startRef(repo, git), version: versionOf(text), ...(found.onThisComputer ? { onThisComputer: true as const } : {}) }
 }
 
 /** What removing an automation did, and what whoever asked needs to say about it. */
-export type Removed = { ok: true; command: string; /** The file that was deleted, from the repository root. */ file: string } & (
+export type Removed = { ok: true; automation: string; /** The file that was deleted, from the repository root. */ file: string } & (
   | {
       /** Kept on this computer alone: it was in no git, and nothing of it is left anywhere. */
       onThisComputer: true
@@ -269,7 +269,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
        * not be asked.
        */
       git: 'committed' | 'staged' | 'nothing' | 'unknown'
-      /** What a session's copy starts from, as git names it: until the deletion is there, everyone else who has the project keeps the command. */
+      /** What a session's copy starts from, as git names it: until the deletion is there, everyone else who has the project keeps the automation. */
       startsFrom: string
     }
 )
@@ -278,7 +278,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
  * Remove an automation: its file is deleted, and the folder that held it alone, with what a file
  * manager left beside it. Nothing is committed, and nothing git holds is changed: the deletion of
  * a shared one is a change of the person's where the file is in a commit, and everyone else keeps
- * the command until the deletion reaches them. What was never committed, a shared one's file or
+ * the automation until the deletion reaches them. What was never committed, a shared one's file or
  * its last changes, and all of one kept on this computer, cannot be brought back. The records of
  * its past sessions stay.
  *
@@ -291,7 +291,7 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
     await unlink(join(repo, found.file))
     // The folder made for the first automation goes with the last one.
     await rmdir(join(repo, OWN_AUTOMATIONS_DIR)).catch(() => {})
-    return { ok: true, command: name, file: found.file, onThisComputer: true }
+    return { ok: true, automation: name, file: found.file, onThisComputer: true }
   }
   // Git is asked about the file where it really is: the skills folder may be a link to another one.
   const folder = join(await realpath(join(repo, SESSION_SKILLS_DIR)), name)
@@ -300,7 +300,7 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
   await rmdir(folder).catch(() => {})
   // One line for the one file, its first letter what the index holds: `A` for a file added and never committed.
   const held = await git(['status', '--porcelain', '--', join(folder, SKILL_FILE)], repo).catch(() => undefined)
-  return { ok: true, command: name, file: found.file, git: held === undefined ? 'unknown' : held.trim() === '' ? 'nothing' : held.startsWith('A') ? 'staged' : 'committed', startsFrom: await startRef(repo, git) }
+  return { ok: true, automation: name, file: found.file, git: held === undefined ? 'unknown' : held.trim() === '' ? 'nothing' : held.startsWith('A') ? 'staged' : 'committed', startsFrom: await startRef(repo, git) }
 }
 
 /**

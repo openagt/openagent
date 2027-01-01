@@ -28,7 +28,7 @@ export const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code'] }
 /** The same for an automation kept on this computer, which is no skill: made for Claude Code, and any agent can run it. */
 export const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] }
 
-/** What `status` answers for a scheduler that ticked once in a project whose skills schedule two commands: one switched on here, one with a publish pick made here. */
+/** What `status` answers for a scheduler that ticked once in a project whose skills schedule two automations: one switched on here, one with a publish pick made here. */
 export const STATUS = {
   on: true,
   keepAlive: false,
@@ -39,14 +39,14 @@ export const STATUS = {
   lastTick: {
     at: '2026-10-03T10:00:00.000Z',
     decisions: [
-      { command: 'post-merge-cleanup', outcome: 'started 2026-10-03T10-00-00-000Z', session: '2026-10-03T10-00-00-000Z' },
-      { command: 'work-queue', outcome: 'switched off on this computer' },
+      { automation: 'post-merge-cleanup', outcome: 'started 2026-10-03T10-00-00-000Z', session: '2026-10-03T10-00-00-000Z' },
+      { automation: 'work-queue', outcome: 'switched off on this computer' },
     ],
   },
   // The schedule as the project's files say it at the moment of the answer, and what of it cannot be read: not the last tick's.
   schedule: [
-    { command: 'post-merge-cleanup', every: '1d', description: 'Write up merged pull requests.', ...ON_CLAUDE },
-    { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', ...ON_CLAUDE },
+    { automation: 'post-merge-cleanup', every: '1d', description: 'Write up merged pull requests.', ...ON_CLAUDE },
+    { automation: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', ...ON_CLAUDE },
   ],
   unreadable: [],
 }

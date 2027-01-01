@@ -96,11 +96,11 @@ export interface SessionRequest {
   branch?: string
   /** What the session is started for (`run --for`), kept on its mark: a thread on the git host, by its address. */
   for?: string
-  /** The scheduler's row that starts it (`run --row`): its log says the scheduler started it. */
-  row?: string
+  /** The automation that starts it (`run --automation`): its log says the scheduler started it. */
+  automation?: string
   /** Whose words on the git host called for it (`run --called-by`), by their username: its log says the scheduler started it for them. */
   calledBy?: string
-  /** The scheduler's row that started it on its own, nobody asking (`run --row <name> --scheduled`), kept on its mark: the session is the scheduler's (`Lasting.scheduled`). */
+  /** The automation that started it on its own, nobody asking (`run --automation <name> --scheduled`), kept on its mark: the session is the scheduler's (`Lasting.scheduled`). */
   scheduled?: string
   /** The agent's account that started it, no person asking (`run --called-by <login> --by-agent`), kept on its mark (`Lasting.startedBy`). */
   startedBy?: string
@@ -116,7 +116,7 @@ interface OnProfile {
   profileOptions?: SessionOptions
 }
 
-export interface RunCommandOptions extends SessionRequest, SessionDeps, OnProfile {
+export interface RunSessionOptions extends SessionRequest, SessionDeps, OnProfile {
   /**
    * The session's name, already being asked for by whoever starts the session, from before it could make
    * this session's driver ({@link namedAtStart}); asked for here as the session begins when absent.
@@ -169,7 +169,7 @@ export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolea
   return process.env.OPENAGENT_NAME_SESSION !== '0' && !opts.marked && !namesNoWork(opts.prompt)
 }
 
-export async function runCommand(repo: string, opts: RunCommandOptions): Promise<SessionResult> {
+export async function runSession(repo: string, opts: RunSessionOptions): Promise<SessionResult> {
   const here = sessionProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? sessionIdFrom(startedAt)
@@ -201,8 +201,8 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
         prompt: opts.prompt,
-        // The session's first prompt is from the scheduler's row that started it, else from the person it was started for.
-        ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
+        // The session's first prompt is from the automation that started it, else from the person it was started for.
+        ...byField(opts.automation !== undefined ? scheduled(opts.automation, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.task !== undefined ? { task: opts.task } : {}),
         ...(opts.items !== undefined ? { items: opts.items } : {}),
@@ -232,13 +232,13 @@ export interface ResumeOptions extends SessionDeps, OnProfile {
   publish?: Publish | null
   /** On a computer shared by a team, whom the session is for, in their role as it stands now; as its record has them when absent. */
   startedFor?: TeamCaller
-  /** The scheduler's row that resumes the session, kept on its mark with the time: it counts the session as its own from then on. */
-  row?: string
-  /** The plugin whose skill gives that row, kept with it: the leg goes with it, switched on where the session is or not (#2770). */
+  /** The automation that resumes the session, kept on its mark with the time: it counts the session as its own from then on. */
+  automation?: string
+  /** The plugin whose skill gives that automation, kept with it: the leg goes with it, switched on where the session is or not (#2770). */
   plugin?: string
-  /** Who the text or the answer is from: a person, or OpenAgent itself; the scheduler, for a resume its row asks for. */
+  /** Who the text or the answer is from: a person, or OpenAgent itself; the scheduler, for a resume its automation asks for. */
   by?: By
-  /** Whose words on the git host the scheduler's row resumes it for (`run --resume --called-by`), by their username. */
+  /** Whose words on the git host the automation resumes it for (`run --resume --called-by`), by their username. */
   calledBy?: string
   /** The model the session goes on with from this leg on (`run --resume --model`), at its own default effort unless one is given; the record's own when absent. */
   model?: string
@@ -320,8 +320,8 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
     if (card.status === 'running') throw new Error(`session ${opts.id} is still recorded running`)
     const previous = runnerMark(card)
     if (!previous) throw new Error(`session ${opts.id} is not this tool's`)
-    // A session paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
-    const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
+    // A session paused for a restart goes on as it was: still the automation's it was, if one resumed it.
+    const resumed = opts.automation !== undefined ? { by: opts.automation, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const codingAgentSessionId = typeof card.caller?.['codingAgentSessionId'] === 'string' ? (card.caller['codingAgentSessionId'] as string) : undefined
     // What waited for the session: a process before this one took it, or it goes on with it.
@@ -334,8 +334,8 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
       opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(byOf(first.by)) }
     }
 
-    // A resume its scheduler's row asks for is the scheduler's.
-    if (opts.by === undefined && opts.row !== undefined) opts = { ...opts, by: scheduled(opts.row, opts.calledBy) }
+    // A resume its automation asks for is the scheduler's.
+    if (opts.by === undefined && opts.automation !== undefined) opts = { ...opts, by: scheduled(opts.automation, opts.calledBy) }
 
     let prompt: string
     let resume: SessionInput
@@ -401,9 +401,9 @@ function untakenPrompt(leg: Leg): PromptLine | undefined {
   return { kind: 'message', text: leg.prompt, ...attachments(leg), ...byField(leg.by) }
 }
 
-/** The scheduler's row `row` as who did something to a session, for `calledBy`'s words when someone's called for it. */
-function scheduled(row: string, calledBy: string | undefined): By {
-  return { openagent: 'scheduler', row, ...(calledBy !== undefined ? { for: calledBy } : {}) }
+/** The automation `automation` as who did something to a session, for `calledBy`'s words when someone's called for it. */
+function scheduled(automation: string, calledBy: string | undefined): By {
+  return { openagent: 'scheduler', automation, ...(calledBy !== undefined ? { for: calledBy } : {}) }
 }
 
 /** What the session's record keeps of what its modules found out: where a resume starts from. */
@@ -425,8 +425,8 @@ function optionsOf(mark: RunnerMark, branch: string | undefined, profile: Sessio
 }
 
 /**
- * The options of a leg a scheduler's row resumed, with the plugin whose skill gives the row: the
- * leg goes with it where the session is, switched on there or not. The reply row of the project a session
+ * The options of a leg an automation resumed, with the plugin whose skill gives the automation: the
+ * leg goes with it where the session is, switched on there or not. The reply automation of the project a session
  * of another project opened a pull request in wakes it in its own project, which may have GitHub
  * replies off: the leg still gets the plugin's skill and its owed list, to clear what it answers (#2770).
  */

@@ -16,7 +16,7 @@ export const thisComputer = (): ComputerSize => ({ cpus: availableParallelism(),
 export const LEAST_BY_COMPUTER = 4
 
 /**
- * How many sessions of a command may be in flight at once where its skill says `agents: by-computer`: one for every 2 CPUs and
+ * How many sessions of an automation may be in flight at once where its skill says `agents: by-computer`: one for every 2 CPUs and
  * every 4 GB of memory, whichever gives fewer. A session mostly waits for its model, but takes several GB and CPUs while it builds
  * and tests, and not all do at once.
  */

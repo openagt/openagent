@@ -4,9 +4,9 @@
  * the dashboard part reads the same rules.
  *
  * A pace is an interval, a number and a unit: minutes, hours, days, weeks or months. A week is 7
- * days and a month 30. The interval is the least time since the command last started, on any
+ * days and a month 30. The interval is the least time since the automation last started, on any
  * computer. A pace in days, weeks or months may also name a time of day, like a calendar event:
- * the command is then due from that time on, on a day at least that many days after the day it
+ * the automation is then due from that time on, on a day at least that many days after the day it
  * last started; one with a check, which may find work on a later day, never starts earlier than
  * that time on any day. The time is the computer's own local time.
  */
@@ -57,7 +57,7 @@ export function parseTimeOfDay(text: string): { hour: number; minute: number; te
   return { hour, minute, text: `${String(hour).padStart(2, '0')}:${read[2]}` }
 }
 
-/** A pick with its time of day counted from now on: what switching the command on does, so an automation ticked after its time waits for the next one. Any other pick is unchanged. */
+/** A pick with its time of day counted from now on: what switching the automation on does, so an automation ticked after its time waits for the next one. Any other pick is unchanged. */
 export function sinceNow(pick: PacePick | undefined, now: Date): PacePick | undefined {
   if (typeof pick !== 'object' || pick === null || !('every' in pick) || typeof pick.at !== 'string') return pick
   return { ...pick, since: now.toISOString() }
@@ -66,12 +66,12 @@ export function sinceNow(pick: PacePick | undefined, now: Date): PacePick | unde
 /**
  * A person's pick of a pace for one automation, on their computer: `work` for "whenever
  * there is work", which takes the interval away and leaves the check alone to say when; else an
- * interval, with a time of day when it has one and when the pick was made, or the command last
+ * interval, with a time of day when it has one and when the pick was made, or the automation last
  * switched on with it.
  */
 export type PacePick = { work: true } | { every: string; at?: string; since: string }
 
-/** The pace a command runs at: its interval, and the time of day when it has one, with when that pick was made. Absent for a command its check alone paces. */
+/** The pace an automation runs at: its interval, and the time of day when it has one, with when that pick was made. Absent for an automation its check alone paces. */
 export interface Pace {
   every: Interval
   at?: { hour: number; minute: number; text: string }
@@ -79,9 +79,9 @@ export interface Pace {
 }
 
 /**
- * The pace in force for a command: this computer's pick, else the skill's. A pick that cannot be
+ * The pace in force for an automation: this computer's pick, else the skill's. A pick that cannot be
  * read (a state file edited by hand) is no pick. "Whenever there is work" holds only while the
- * command has a check: without one nothing would say when, so the skill's pace stands.
+ * automation has a check: without one nothing would say when, so the skill's pace stands.
  */
 export function paceInForce(pick: PacePick | undefined, skill: { every?: Interval; when?: string }): Pace | undefined {
   const skills = skill.every ? { every: skill.every } : undefined
@@ -95,14 +95,14 @@ export function paceInForce(pick: PacePick | undefined, skill: { every?: Interva
 }
 
 /**
- * From when a command is due, by its pace: a time already past means it is due now.
+ * From when an automation is due, by its pace: a time already past means it is due now.
  *
  * Without a time of day: the interval after its last start, and at once when it never started.
  *
  * With a time of day: that time on the day the interval's days after the day it last started, so
  * a time that was missed (the scheduler not running then) is still due when the scheduler next
  * looks, once, since the start that follows moves the next day on. Never earlier than the first
- * such time after the pick was made, or after the command was last switched on with it: setting
+ * such time after the pick was made, or after the automation was last switched on with it: setting
  * "every day at 10:00" at 11:00, or ticking its switch at 11:00, starts nothing until tomorrow's
  * 10:00, like a calendar event. Days are the computer's own local days.
  *

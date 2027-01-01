@@ -42,7 +42,7 @@ test('a write of the state that changes no switch or pace saves none: a switch s
   const repo = await testRepo()
   try {
     await updateState(repo, settings, s => ({ ...s, on: true }))
-    // The dashboard switches a command on while the tick holds the state it read.
+    // The dashboard switches an automation on while the tick holds the state it read.
     await savePicks(repo, settings, { switches: { 'work-queue': ON } })
     await updateState(repo, settings, s => ({ ...s, on: false }))
     assert.deepEqual(await readPicks(repo, settings), { switches: { 'work-queue': ON } })
@@ -51,7 +51,7 @@ test('a write of the state that changes no switch or pace saves none: a switch s
   }
 })
 
-test('outside OpenAgent, with no settings to reach, every command reads off, a state with none writes, and a switch or a pace is refused with why', async () => {
+test('outside OpenAgent, with no settings to reach, every automation reads off, a state with none writes, and a switch or a pace is refused with why', async () => {
   const settings = undefined
   const repo = await testRepo()
   try {

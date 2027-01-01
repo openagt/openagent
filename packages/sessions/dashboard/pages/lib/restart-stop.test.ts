@@ -49,7 +49,7 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
 
   test("a session paused before its agent took its own prompt goes on with that prompt: its own row, the stop gone on there, and an update's still no row", () => {
     // Session 2026-12-10T16-01-02-132Z: `/update-tickets` paused by an update before its first turn.
-    const command: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', row: 'update-tickets' } }, at: '2026-12-10T16:01:09.000Z' }
+    const command: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', automation: 'update-tickets' } }, at: '2026-12-10T16:01:09.000Z' }
     const restart: SessionEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: '2026-12-10T16:01:07.000Z' }
     const restarted = restartStops([restart, command])
     expect(restarted.stops.get(restart)).toEqual({ wentOn: true, pausedMs: 2_000, cutOff: [] })

@@ -96,14 +96,14 @@ test("an answer someone else gave names them over it, as their message does", ()
 })
 
 test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, its message that went on with it, and a pause to restart', () => {
-  const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'brillout' }
+  const scheduler = { openagent: 'scheduler' as const, automation: 'reply', for: 'brillout' }
   render(
     <EventList
       events={[
         driver({ type: 'start', prompt: '/reply', by: scheduler }),
         driver({ type: 'text', text: 'Replied.' }),
         { kind: 'end', ok: true },
-        driver({ type: 'start', prompt: 'New on your pull request', by: { openagent: 'scheduler', row: 'reply' } }),
+        driver({ type: 'start', prompt: 'New on your pull request', by: { openagent: 'scheduler', automation: 'reply' } }),
         driver({ type: 'text', text: 'Working.' }),
         { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' } },
       ]}
@@ -126,11 +126,11 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   const { container } = render(
     <EventList
       events={[
-        driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by: { openagent: 'scheduler', row: 'reply', for: 'suleimansh' } }),
+        driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by: { openagent: 'scheduler', automation: 'reply', for: 'suleimansh' } }),
         driver({ type: 'text', text: 'Answered.' }),
         { kind: 'end', ok: true },
         driver({ type: 'start', prompt: 'go on', by: suleiman }),
-        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- The check "build" failed (https://ci.example/1).\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler', row: 'reply' } }),
+        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- The check "build" failed (https://ci.example/1).\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler', automation: 'reply' } }),
       ]}
       person="suleimansh"
       stick={false}
@@ -161,11 +161,11 @@ test("under each of the scheduler's messages its automation's command, a working
   render(
     <EventList
       events={[
-        driver({ type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', row: 'update-tickets' } }),
+        driver({ type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', automation: 'update-tickets' } }),
         driver({ type: 'text', text: 'Updated.' }),
         { kind: 'end', ok: true },
         driver({ type: 'start', prompt: 'and answer the review', by: suleiman }),
-        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler', row: 'reply' } }),
+        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler', automation: 'reply' } }),
       ]}
       person="suleimansh"
       stick={false}
@@ -179,7 +179,7 @@ test("under each of the scheduler's messages its automation's command, a working
 test("a session the scheduler started for a new issue: the issue in its bubble, who opened it, its number and title, not the command", () => {
   const url = 'https://github.com/openagt/openagent/issues/2628'
   const found = `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\nA new issue: #2628, "Using Ctrl-K to select projects" (${url}), opened by @brillout, who can write to the project.`
-  const by = { openagent: 'scheduler' as const, row: 'reply' }
+  const by = { openagent: 'scheduler' as const, automation: 'reply' }
   render(<EventList events={[driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by })]} person="suleimansh" stick={false} />)
   expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@brillout openedissue #2628Using Ctrl-K to select projects')
   expect(screen.getByRole('link', { name: 'issue #2628' }).getAttribute('href')).toBe(url)
@@ -188,7 +188,7 @@ test("a session the scheduler started for a new issue: the issue in its bubble, 
 
 test("a ticket sync: a changed issue and a merged pull request, each with its title, in today's style; what the page cannot read, as the check printed it", () => {
   const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
-  const by = { openagent: 'scheduler' as const, row: 'update-tickets' }
+  const by = { openagent: 'scheduler' as const, automation: 'update-tickets' }
   const found = `${FOUND}\nAn issue changed: #2637, "Frontend deploy sync" (https://github.com/o/r/issues/2637).\nA pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.\n- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).`
   render(
     <EventList
@@ -213,7 +213,7 @@ test("a wake for words still owed is no bubble, its line says so and still opens
   // Session 2026-12-11T04-08-18-536Z's wake, as its log has it.
   const comment = 'https://github.com/openagt/openagent/issues/2725#issuecomment-7609659755'
   const reminder = `On GitHub, you were handed these and have not cleared them:\n- @suleimansh on #2725: @suleimansh-agent please ask @brillout-agent, in your own comment, what 4 + 4 is. (${comment})`
-  const by = { openagent: 'scheduler' as const, row: 'reply' }
+  const by = { openagent: 'scheduler' as const, automation: 'reply' }
   const resumed = 'The scheduler continues this session with this command because its check said what is below for it. It says why the session continues; what the work is, the command says.'
   const { container } = render(<EventList events={[driver({ type: 'start', prompt: `/reply\n\n${resumed}\n${reminder}`, by })]} person="suleimansh" stick={false} />)
   expect(screen.queryByRole('group', { name: 'Message from the scheduler' })).toBeNull()
@@ -258,7 +258,7 @@ test("a Stop's bubble has the time it was pressed under it; a stop that is nobod
 })
 
 test("a session the scheduler started for the queue: its entry by its ticket's title, linked to the ticket, and how many more wait; an entry of words alone is those words", async () => {
-  const by = { openagent: 'scheduler' as const, row: 'work-queue' }
+  const by = { openagent: 'scheduler' as const, automation: 'work-queue' }
   const started = (entries: string[]) => [driver({ type: 'start', prompt: '/work-queue', found: `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/a.plan.md': { title: 'Plan: Login page', href: 'tickets/a.md' }, 'tickets/b.md': { title: 'Renamed since' } })
   const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.promptCards': READERS } })
@@ -288,7 +288,7 @@ test("a session the scheduler started for the queue: its entry by its ticket's t
 })
 
 test("a session the scheduler started with /plan-tickets: a line saying what the list is, then each ticket by its title, linked to it", async () => {
-  const by = { openagent: 'scheduler' as const, row: 'plan-tickets' }
+  const by = { openagent: 'scheduler' as const, automation: 'plan-tickets' }
   const entries = ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/gone.md']
   const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/2026-12-20_safe-repo-list-emojis.md': { title: 'Safe repo list emojis' } })

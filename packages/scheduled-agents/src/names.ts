@@ -50,10 +50,10 @@ export const SKILL_FILE = 'SKILL.md'
 /** How a session of an automation ends on a computer where nobody picked: its pull request opened. */
 export const DEFAULT_PUBLISH = 'pr'
 
-/** Sessions of one command in flight at once, where neither its skill nor a person names a number. */
+/** Sessions of one automation in flight at once, where neither its skill nor a person names a number. */
 export const DEFAULT_CAP = 1
 
-/** The most sessions of one command a skill or a person may let be in flight at once. */
+/** The most sessions of one automation a skill or a person may let be in flight at once. */
 export const MAX_AGENTS = 99
 
 /** What a skill's `agents` says for as many sessions at once as the size of the computer allows, in place of a number. */
@@ -64,13 +64,13 @@ export function isAgents(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_AGENTS
 }
 
-/** The name a check reads the time of its command's last start under (`$LAST_RUN`). */
+/** The name a check reads the time of its automation's last start under (`$LAST_RUN`). */
 export const LAST_RUN_ENV = 'LAST_RUN'
 
-/** Where a check finds when its command was switched on on this computer: a check that starts sessions for what is new leaves what came before. */
+/** Where a check finds when its automation was switched on on this computer: a check that starts sessions for what is new leaves what came before. */
 export const SWITCHED_ON_ENV = 'SWITCHED_ON'
 
-/** Whether a value is a time as the tools write one: an ISO date and time a date reads (`2026-10-09T10:00:00.000Z`). What a switched-on command's switch holds, and a session record's start. */
+/** Whether a value is a time as the tools write one: an ISO date and time a date reads (`2026-10-09T10:00:00.000Z`). What a switched-on automation's switch holds, and a session record's start. */
 export function isTime(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value))
 }
@@ -83,7 +83,7 @@ export const MAX_NAME = 64
  * letter or a digit first, and never three dashes in a row, which end a skill file's front matter
  * for a coding agent wherever they stand.
  */
-export function isCommandName(text: string): boolean {
+export function isAutomationName(text: string): boolean {
   return /^[a-z0-9][a-z0-9-]*$/.test(text) && !text.includes('---')
 }
 
@@ -99,19 +99,19 @@ export const GLANCE_MS = 5_000
 /** How much of what a check printed a session is handed, in characters: enough for a list of work, short of a prompt nobody can read. */
 export const FOUND_MAX = 8_000
 
-/** How far back a check asks from when nothing says since when: a line that is only being tried, and a command started by hand that never started and is switched off. "Since now" would never find anything. */
+/** How far back a check asks from when nothing says since when: a line that is only being tried, and an automation started by hand that never started and is switched off. "Since now" would never find anything. */
 export const NEVER_STARTED_SINCE_MS = 24 * 60 * 60 * 1000
 
 /** How long a check that is only being tried may run: less than a tick gives one, and less than a dashboard waits for a command's answer. */
 export const TRY_TIMEOUT_MS = 20_000
 
-/** How long a command started by hand may take to get ready, its pull, its check and its readings: past it nothing is written and nothing starts, since a dashboard ends a command at 30 seconds and the marker and the start are still to come. */
+/** How long an automation started by hand may take to get ready, its pull, its check and its readings: past it nothing is written and nothing starts, since a dashboard ends a command at 30 seconds and the marker and the start are still to come. */
 export const NOW_READY_MS = 20_000
 
-/** How long the check of a command started by hand may run: whoever asked, a dashboard, waits for the whole answer, the pull and the start with it. */
+/** How long the check of an automation started by hand may run: whoever asked, a dashboard, waits for the whole answer, the pull and the start with it. */
 export const NOW_CHECK_TIMEOUT_MS = 10_000
 
-/** How long a command's check may run before it counts as failed. */
+/** How long an automation's check may run before it counts as failed. */
 export const CHECK_TIMEOUT_MS = 60_000
 
 /** How long the coding agent may take to write a shell line from a person's words: one turn with no tools takes seconds, and a dashboard ends a command at 30. */

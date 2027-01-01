@@ -3,7 +3,7 @@ import { originDefaultBranch, type GitRunner } from '@openagt/git'
 import { START_POINT_FETCH_MS } from './names.js'
 
 /**
- * Where a scheduled session's folder starts, and whether a command's skill is there. A session works in
+ * Where a scheduled session's folder starts, and whether an automation's skill is there. A session works in
  * a fresh folder made from origin's default branch, fetched first, or from HEAD in a repository
  * with no remote: never from the files a person has in their own folder. So a skill a person
  * wrote and has not yet committed, or, with a remote, not yet brought onto its default branch, is
@@ -48,8 +48,8 @@ export async function readStartPoint(repo: string, git: GitRunner): Promise<Star
 
 /**
  * One tick's question, "is this file where a session's folder starts": the start point is read, and
- * so fetched, the first time it is asked and once only, however many commands are about to start.
- * A commit that cannot be read says nothing: the file counts as there, the command is not held
+ * so fetched, the first time it is asked and once only, however many automations are about to start.
+ * A commit that cannot be read says nothing: the file counts as there, the automation is not held
  * back, and its session says what is wrong.
  */
 export function atStartOf(repo: string, git: GitRunner): (file: string) => Promise<StartPoint & { there: boolean }> {

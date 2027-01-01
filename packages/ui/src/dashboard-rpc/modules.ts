@@ -1,6 +1,6 @@
 import { contextProjects, resolveProjectPath, type DashboardContext } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
-import { findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runCommand, type ModuleCommandResult } from '../project-modules.js'
+import { findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runSession, type ModuleCommandResult } from '../project-modules.js'
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
 import { readsOf } from '../dashboard/module-host.js'
 import { keptRead } from '../dashboard/kept-reads.js'
@@ -84,5 +84,5 @@ export async function runModuleCommand(_ctx: DashboardContext, projectId: string
   if (!Array.isArray(args)) return { ok: false, error: 'arguments must be a list' }
   const module = await findProjectModule(root, pkg)
   if (!module) return { ok: false, error: `${pkg} brings no module to this project` }
-  return runCommand(root, module, args, typeof command === 'string' ? command : undefined, typeof input === 'string' ? input : undefined)
+  return runSession(root, module, args, typeof command === 'string' ? command : undefined, typeof input === 'string' ? input : undefined)
 }

@@ -8,7 +8,7 @@ export { markerCard, recordSession, runnerMark, writeMarker } from './engine/rec
 export { PAUSE_SIGNAL, listenForPause, pausable, resumePaused } from './engine/restart.js'
 export { acquireSessionLock, lockHolder, releaseSessionLock, sessionStderrPath, waitingPath } from './engine/session-lock.js'
 export { type GitHost, NOW, QUESTION, committingDriver, fakeAccounts, fakeGitHost, linking, testSession, ticking, wrap, type GitHostAccounts } from './engine/session-test-support.js'
-export { resumeSession, runCommand } from './engine/session.js'
+export { resumeSession, runSession } from './engine/session.js'
 export { resumeArgs, runArgs } from './engine/runner.js'
 export { AFRESH_NOTICE, NO_LEVEL_LINE, PAUSED_DETAIL, PUBLISH_LINES, STOPPED_DETAIL, addedLine, earlierWorkLine } from './engine/coding-agent-session.js'
 export { EMPTY_KEPT_MS, sweep } from './engine/sweep.js'

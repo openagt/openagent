@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline'
 import type { GhRunner } from './gh.js'
 
 /**
- * A comment on an issue's, a pull request's or a discussion's thread: how an agent a row woke
+ * A comment on an issue's, a pull request's or a discussion's thread: how an agent an automation woke
  * answers there (#2042, #2631). Asked of GitHub's REST API through `gh`, in the repository the
  * working directory is in; a discussion's comment of its GraphQL API, which alone writes one.
  *
@@ -42,7 +42,7 @@ const LOGOS: Record<string, string> = {
 const AUTOMATED = '🤖 *automated*'
 
 /**
- * Who started the session that writes: one of the scheduler's rows, an automation, by its name
+ * Who started the session that writes: an automation, by its name
  * (`work-queue`), that nobody asked for; or a person, in a session of theirs, by their GitHub
  * username on a computer shared by a team, or whose words on GitHub called for it: then
  * `scheduled`, since the scheduler started the session for them.
@@ -115,7 +115,7 @@ export async function writerOf(diary: string | undefined): Promise<Writer | unde
 }
 
 /**
- * Who started the session whose log is `diary`, as its first prompt says (`start`'s `by`): a row of
+ * Who started the session whose log is `diary`, as its first prompt says (`start`'s `by`): an automation of
  * the scheduler, the person whose words it started the session for when it says one (the session is
  * theirs: "@brillout's session"), else a person; read up to that line alone, a long log is not read whole.
  */
@@ -129,7 +129,7 @@ export async function startedIn(diary: string): Promise<StartedBy | undefined> {
       const by = entry.by
       if (by?.['openagent'] === 'scheduler') {
         if (typeof by['for'] === 'string') return { person: true, login: by['for'], scheduled: true }
-        return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
+        return typeof by['automation'] === 'string' ? { automation: by['automation'] } : undefined
       }
       return { person: true, ...(typeof by?.['login'] === 'string' ? { login: by['login'] } : {}) }
     }

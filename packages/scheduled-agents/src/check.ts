@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process'
 import { FOUND_MAX, LAST_RUN_ENV, NEVER_STARTED_SINCE_MS, SWITCHED_ON_ENV, TRY_TIMEOUT_MS } from './names.js'
-import { commandPrompt, type Automation, type Takes } from './schedule.js'
+import { promptOf, type Automation, type Takes } from './schedule.js'
 
 /**
- * A command's check (#1774): the shell line its skill gives as `when`, run through the shell at
- * the repository root, told when its command last started (`$LAST_RUN`) and when it was switched
- * on here (`$SWITCHED_ON`). What it prints says whether the command is due and, for an automation with
+ * An automation's check (#1774): the shell line its skill gives as `when`, run through the shell at
+ * the repository root, told when the automation last started (`$LAST_RUN`) and when it was switched
+ * on here (`$SWITCHED_ON`). What it prints says whether the automation is due and, for an automation with
  * `each`, which runs to continue or start. A session the check started is handed what it printed,
- * after its command and apart from it; a person trying a line is shown it the same way.
+ * after its automation and apart from it; a person trying a line is shown it the same way.
  */
 
 /** The most a check may print, in characters. */
@@ -92,7 +92,7 @@ export function neverStartedSince(now: Date): string {
 }
 
 /**
- * Whether a check's output says the command is due (#1774): the output parsed as JSON is
+ * Whether a check's output says the automation is due (#1774): the output parsed as JSON is
  * something other than empty — `[]`, `{}`, `null`, `false`, `""`, `0` and no output at all are not
  * due. Every skill command prints JSON on stdout, so a check like `queue` needs no piping.
  * Output that is not JSON counts by its text: anything non-blank is due.
@@ -207,7 +207,7 @@ function onePerson(by: readonly (string | undefined)[]): { by?: string } {
 
 /**
  * What a session is handed with its prompt when a check started it: {@link FOUND_OPENING}, then what
- * the check printed, so an agent whose command asks for the new thing has it. The command's prompt
+ * the check printed, so an agent whose automation asks for the new thing has it. The automation's prompt
  * stays the command alone: it is what the session is counted under.
  *
  * A NUL character is dropped: the text travels as a command-line argument, which can hold none.
@@ -251,15 +251,15 @@ export function ownAttached(text: string, found?: { stdout: string; lastRun: str
 export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this session started; what the work is, the text above says.'
 
 /**
- * What a session an automation resumes is told: the command, as a session it starts is sent, then
+ * What a session an automation resumes is told: its command, as a session it starts is sent, then
  * {@link RESUMED_OPENING} and the check's words for that session; for an automation kept on this
  * computer, its name, its text, then the opening and the words. One text: a resume takes no
  * attached text.
  */
-export function resumeText(command: Pick<Automation, 'name' | 'text'>, words: string, lastRun: string): string {
+export function resumeText(automation: Pick<Automation, 'name' | 'text'>, words: string, lastRun: string): string {
   const found = foundOutput(words, lastRun)
-  const said = command.text !== undefined ? `${command.text}\n\n${RESUMED_OPENING_OWN}\n${found}` : `${RESUMED_OPENING}\n${found}`
-  return `${commandPrompt(command)}\n\n${said}`
+  const said = automation.text !== undefined ? `${automation.text}\n\n${RESUMED_OPENING_OWN}\n${found}` : `${RESUMED_OPENING}\n${found}`
+  return `${promptOf(automation)}\n\n${said}`
 }
 
 /** What is said before the check's words to a session an automation resumes: the session has never seen the check, and the command, not the words, says what the work is. */

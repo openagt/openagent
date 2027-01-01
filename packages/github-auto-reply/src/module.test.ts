@@ -21,7 +21,7 @@ import { skillsOf } from '@openagt/skills/plugin'
 /** This OpenAgent's people, whom an `@` names. */
 const people = async () => ['suleimansh']
 
-// GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
+// GitHub replies: its skill's automation is the scheduler's, whose check runs this package's command.
 
 test('its check runs the command OpenAgent ships, by name, never npx: the package is on no registry; its skill names that command', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
@@ -30,7 +30,7 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string> }
   assert.ok(manifest.bin['github-auto-reply'], 'the command is this package\'s')
   const given = await replies.skills.sessionSkills!({ options: {} })
-  // One row answers both calls and new issues (#3024): no answer-issue row of its own.
+  // One automation answers both calls and new issues (#3024): no answer-issue automation of its own.
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
 })
 
@@ -48,7 +48,7 @@ test("its skill's rule against gh is about comments: a session updates its own p
   assert.match(skill, /That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says\./)
 })
 
-test('its row comes and goes with the plugin, and lets as many sessions work at once as the size of the computer allows, each on a thread of its own: one busy thread holds up no other', async () => {
+test('its automation comes and goes with the plugin, and lets as many sessions work at once as the size of the computer allows, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^schedule:\n {2}with-plugin: true\n {2}each: true\n {2}agents: by-computer\n/m)
 })
@@ -72,7 +72,7 @@ test("an \"ok\" to the agent's plan gets 🚀, as the agent acts on it, also wit
   }
 })
 
-test("a new issue someone with write access opened is its opener's call to the reply row: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
+test("a new issue someone with write access opened is its opener's call to the reply automation: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^ {2}waits-for: [^\n]*a maintainer opens an issue/m)
   assert.match(skill, /or someone with write access opened a new issue, one of OpenAgent's accounts too, which is their call to you;/)
@@ -166,19 +166,19 @@ test("the watcher of pings off this computer's projects looks while the plugin i
   assert.equal(replies.ui.lifecycle?.started !== undefined, true)
 })
 
-// #2758 on experiment: the watcher started its sessions with --called-by and no --row, which
+// #2758 on experiment: the watcher started its sessions with --called-by and no --automation, which
 // agent-runner refuses, so no session ever ran; the tests had a stand-in for the start.
 
 const CALL = { for: 'https://github.com/suleimansh/test-project/issues/58', account: 'suleimansh-agent', by: 'suleimansh', prompt: 'Do what the call asks.', attached: '- @suleimansh commented: @suleimansh-agent fix it' }
 
-test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply row's, for whose call it is, for the thread, as the account", () => {
+test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply automation's, for whose call it is, for the thread, as the account", () => {
   const session = unheardSession(CALL, undefined, '2026-12-12T21:00:00.000Z')
   const line = readRunLine(runArgs(session).slice(1))
-  assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
+  assert.deepEqual({ automation: line.values.automation, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { automation: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
   assert.equal(session.gitAccount, 'suleimansh-agent')
   const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
-  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a session of a project that has it off goes on with it (#2770)')
-  // Words of more than one person resume it for nobody in particular: still the reply row's.
+  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], automation: resume.values.automation, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', automation: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a session of a project that has it off goes on with it (#2770)')
+  // Words of more than one person resume it for nobody in particular: still the reply automation's.
   assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
 })
 
@@ -186,20 +186,20 @@ test("the watcher's start spawns the real agent-runner, which reads its line and
   const app = { signal: new AbortController().signal, projects: async () => [] } as unknown as AppContext
   // No distribution is handed down to a test: past its command line, the real process stops there, and says so.
   await assert.rejects(unheardDeps(app).start(CALL), (err: Error) => {
-    assert.doesNotMatch(err.message, /--called-by|--row|usage/i)
+    assert.doesNotMatch(err.message, /--called-by|--automation|usage/i)
     assert.match(err.message, /the session's process ended before the session started: no distribution was handed down/)
     return true
   })
 })
 
-test("#2770: a session woken by the reply row of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
+test("#2770: a session woken by the reply automation of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
   const plugins = createPlugins([{ module: replies }], { store: memoryStore() })
   const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
   const id = '2026-12-13T12-30-59-325Z'
   assert.equal(await plugins.enabled(replies.name, app), false, 'off in its project')
   assert.deepEqual(await plugins.on(app), [], 'a leg of its own gets nothing of it')
-  // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
-  assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
+  // The resume of release-me's reply automation names the plugin its skill is: the leg goes with it.
+  assert.equal(readRunLine(resumeArgs({ id, text: '/reply', automation: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
   assert.deepEqual((await skillsOf(plugins, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
   const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as SessionContext

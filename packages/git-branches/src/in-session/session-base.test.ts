@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { publishedBase } from '@openagt/git'
 import { FakeDriver, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
-import { findSession, resumeSession, runCommand, runnerMark, git, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
+import { findSession, resumeSession, runSession, runnerMark, git, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 
 // A session told to start from a branch as origin has it, end to end on a real repository and a real
 // bare origin, with the agent faked. Its own file: `session.test.ts` is at the runner's time limit.
@@ -38,7 +38,7 @@ test('a session started from a branch only origin has starts on origin\'s copy, 
     const theirs = (await git(['rev-parse', 'HEAD'], other)).trim()
 
     const seen = { head: '' }
-    const outcome = await runCommand(repo, { prompt: 'Do it', base: publishedBase('feature-x'), driver: looking(seen), now: () => NOW, ...testSession() })
+    const outcome = await runSession(repo, { prompt: 'Do it', base: publishedBase('feature-x'), driver: looking(seen), now: () => NOW, ...testSession() })
     assert.equal(outcome.status, 'done')
     assert.equal(seen.head, theirs)
     const ended = await findSession(repo, outcome.id)
@@ -55,7 +55,7 @@ test('a session started from a branch only origin has starts on origin\'s copy, 
 
     // Gone from origin: the session fails on its record, with words, and started from nothing else.
     await git(['push', '-q', 'origin', '--delete', 'feature-x'], other)
-    const gone = await runCommand(repo, { prompt: 'Do it again', base: publishedBase('feature-x'), driver: new FakeDriver({ turns: [{ text: 'Never asked.' }] }), now: () => NOW, ...testSession() })
+    const gone = await runSession(repo, { prompt: 'Do it again', base: publishedBase('feature-x'), driver: new FakeDriver({ turns: [{ text: 'Never asked.' }] }), now: () => NOW, ...testSession() })
     assert.equal(gone.status, 'failed')
     assert.match(gone.detail ?? '', /the branch feature-x could not be fetched from origin/)
   } finally {

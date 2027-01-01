@@ -64,7 +64,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
     assert.equal((await fetch(url)).status, 200)
     // Automations came with it and works: the plugin's automation is on.
     const status = await callPart<Status>('@openagt/scheduled-agents', 'status', id, {})
-    assert.deepEqual(status.schedule.map(row => [row.command, row.withPlugin]), [['reply', 'GitHub replies']])
+    assert.deepEqual(status.schedule.map(row => [row.automation, row.withPlugin]), [['reply', 'GitHub replies']])
     assert.deepEqual(Object.keys(status.switches ?? {}), ['reply'])
   } finally {
     cli.kill('SIGINT')

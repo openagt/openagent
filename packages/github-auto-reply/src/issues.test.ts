@@ -9,13 +9,13 @@ import type { SessionCard } from '@openagt/sessions'
 import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listSessionsOnIssues, newIssues, sessionsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
 
-// The new issues an agent answers (#2588): opened since the row was switched on, and none that a
+// The new issues an agent answers (#2588): opened since the automation was switched on, and none that a
 // session, an agent or a maintainer has already taken.
 
 const SINCE = '2026-12-08T16:00:00Z'
 const LATER = '2026-12-08T16:05:00Z'
 
-/** An issue as GitHub answers it: opened after the row was switched on by a collaborator, who can write to the project, nothing on it, unless said. */
+/** An issue as GitHub answers it: opened after the automation was switched on by a collaborator, who can write to the project, nothing on it, unless said. */
 const issue = (number: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt: LATER, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'COLLABORATOR', comments: { nodes: [] }, ...over })
 const answer = (issues: Record<string, unknown>[]): unknown => ({ data: { repository: { issues: { nodes: issues } } } })
 const comment = (login: string, body: string, authorAssociation = 'NONE') => ({ author: { login }, authorAssociation, body })
@@ -30,7 +30,7 @@ test("a new issue is told as what its session is for, with who opened it; only s
   ])
 })
 
-test("left out: opened before the row was switched on, one a session is for, one that calls the agent, one an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered, and so is one an agent's account opened (#3093)", () => {
+test("left out: opened before the automation was switched on, one a session is for, one that calls the agent, one an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered, and so is one an agent's account opened (#3093)", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
@@ -172,7 +172,7 @@ test('when no issue changed since a read that found no new issue, a look reads n
     let now = 1_000_000
     const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
-    // Its session not started yet (the row's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
+    // Its session not started yet (the automation's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
     changed = false
     now += 30_000
     assert.deepEqual(numbers(await look()), [1])
@@ -217,7 +217,7 @@ test("a new issue gets 👀 as it is first told, as its session's account, and i
       listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [2, 1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'sessions repos/o/r/issues/1/reactions -f content=eyes'])
-    // Both wait for a session (the row's cap is held), the check's 👀 on them, whatever account sessions use by then; a third, with an
+    // Both wait for a session (the automation's cap is held), the check's 👀 on them, whatever account sessions use by then; a third, with an
     // agent elsewhere's 👀, is that agent's.
     put.length = 0
     runsAs = 'other-agent'

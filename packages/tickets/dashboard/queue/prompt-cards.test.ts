@@ -7,7 +7,7 @@ import type { UiPrompt, UiPromptCard } from '@openagt/sessions/parts'
 // The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard removes
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
-const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
+const scheduler = { openagent: 'scheduler' as const, automation: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 const CUT = /\n\(cut: the check printed .*\)$/
@@ -19,15 +19,15 @@ function news(e: SessionEvent): { items: UiPromptCard[] } | undefined {
   const opening = OPENING.exec(sent)
   const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
   const by = e.event.by
-  const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
+  const automation = by !== undefined && 'openagent' in by ? (by as { automation: string }).automation : ''
   const cut = CUT.test(printed)
-  const prompt: UiPrompt = { automation: row, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
+  const prompt: UiPrompt = { automation, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
   const items = queueCards(prompt)?.cards
   return items !== undefined ? { items } : undefined
 }
 
 test("work-queue's check: the first of the queue's entries, the one the session works, and how many wait after it; no list is no entry", () => {
-  const by = { openagent: 'scheduler' as const, row: 'work-queue' }
+  const by = { openagent: 'scheduler' as const, automation: 'work-queue' }
   const of = (printed: string, prompt = '/work-queue') => news(driver({ type: 'start', prompt, found: `${FOUND}\n${printed}`, by }))?.items
   expect(of('[\n  "Create tickets/2026-08-01_login-page.plan.md"\n]')).toEqual([{ icon: ListTodo, heading: 'From the queue', entries: ['Create tickets/2026-08-01_login-page.plan.md'] }])
   expect(of('[\n  "[Login \\"page\\"](tickets/a.md)",\n  "b",\n  "c"\n]')).toEqual([{ icon: ListTodo, heading: 'From the queue', entries: ['[Login "page"](tickets/a.md)'], note: '2 more wait in the queue' }])

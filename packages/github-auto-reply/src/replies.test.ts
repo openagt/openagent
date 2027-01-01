@@ -17,7 +17,7 @@ import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 const ENDED = '2026-10-19T10:00:00.250Z'
 const BEFORE = '2026-10-19T09:00:00Z'
 const AFTER = '2026-10-19T11:00:00Z'
-/** When the row was switched on: what came before starts no session. */
+/** When the automation was switched on: what came before starts no session. */
 const SINCE = '2026-10-19T10:30:00Z'
 
 /** A session's record on branch `b<n>`, the branch of pull request n in {@link pr}; none with no number. */
@@ -767,7 +767,7 @@ test("a session started for a thread is that thread's: an issue's call continues
   assert.deepEqual(answersFor(threads, cards, 'this-box')[1]?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', 'Why a new file?', '- The check "test" failed (u-test).'], 'on its own, a word with no call wakes it, with the red check')
 })
 
-test("a thread no session was ever on, where a maintainer called the agent since the row was switched on: a new session for it, on a pull request's branch; a fork's is worked on from no branch; nothing before then, nothing without a time", () => {
+test("a thread no session was ever on, where a maintainer called the agent since the automation was switched on: a new session for it, on a pull request's branch; a fork's is worked on from no branch; nothing before then, nothing without a time", () => {
   const threads = parseThreads(
     answer(
       [
@@ -798,7 +798,7 @@ test("a thread whose session is another computer's is left to it, a call there t
   assert.deepEqual(who(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5')], 'this-box', SINCE)), ['r5'])
 })
 
-test("on a closed issue or someone else's closed pull request no session is on, only a call counts: one since the row was switched on starts a session, told the thread is closed (vikejs/vike#3848: the maintainer named the agent's account as they closed the issue); on the agent's own merged or closed pull request every word wakes its session, a red check does not (vikejs/vike#3860)", () => {
+test("on a closed issue or someone else's closed pull request no session is on, only a call counts: one since the automation was switched on starts a session, told the thread is closed (vikejs/vike#3848: the maintainer named the agent's account as they closed the issue); on the agent's own merged or closed pull request every word wakes its session, a red check does not (vikejs/vike#3860)", () => {
   const agents = ['brillout-agent']
   const closing = comment('brillout', 'Closing but feel free to continue the discussion. @brillout-agent links to all previous discussions about this.', AFTER, 'MEMBER', 'IC_3848')
   const fresh = parseThreads(
@@ -1200,7 +1200,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
   }
 })
 
-test("a 👀 is put as what came is told, as its session's account, never the account that reads; one no session took (its row's cap held by another session) keeps it, and is handed again, though nothing changed on GitHub, as it was told, read from no GitHub, until a session takes it, with no second 👀 (vikejs/vike#3820)", async () => {
+test("a 👀 is put as what came is told, as its session's account, never the account that reads; one no session took (its automation's cap held by another session) keeps it, and is handed again, though nothing changed on GitHub, as it was told, read from no GitHub, until a session takes it, with no second 👀 (vikejs/vike#3820)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-handed-'))
   try {
     const cache = join(dir, 'replies.json')
@@ -1225,7 +1225,7 @@ test("a 👀 is put as what came is told, as its session's account, never the ac
     assert.deepEqual(who(first), ['r1'])
     assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_1']) }], 'seen: its 👀 at once, as the account of the session it goes to')
     assert.ok(read.every(args => !args[3]?.startsWith('query=mutation')), 'the account that reads puts nothing')
-    // The scheduler could not go on with it: another session holds the row's cap. The next look, 15 seconds on, hands it again; its 👀 stays, as it is read in the end.
+    // The scheduler could not go on with it: another session holds the automation's cap. The next look, 15 seconds on, hands it again; its 👀 stays, as it is read in the end.
     now += 15_000
     read.length = 0
     reacted.length = 0
@@ -1637,7 +1637,7 @@ test("what lands on a working session's thread is handed to it at once, in its t
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
     assert.equal(queued[0]!.now, true, 'read now, whatever command the agent waits on: its writer waits for the 🚀 (#3056)')
     assert.match(queued[0]!.message.id, /^github-/)
-    assert.deepEqual((queued[0]!.message as { by?: unknown }).by, { openagent: 'scheduler', row: 'reply' }, "the reply row's (a red check with the comment: nobody's alone): the page names its command")
+    assert.deepEqual((queued[0]!.message as { by?: unknown }).by, { openagent: 'scheduler', automation: 'reply' }, "the reply automation's (a red check with the comment: nobody's alone): the page names its command")
     assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the session's account")
     assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [{ url: url('r1'), said: "@brillout on #3841, src/a.ts line 3: Why? Let's remove?", id: 'r1', handed: '2026-12-06T15:18:40.000Z' }], 'the comment is owed, with its id on GitHub for its 🚀; the red check is not')
 
@@ -1984,7 +1984,7 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its session 
     const second = look('second.json')
     assert.deepEqual(who(await second('2026-12-06T18:36:33Z')), ['r1'])
     assert.deepEqual(await owed(), ['issuecomment-2'])
-    // Not taken yet (the row's cap is held): told again as it was, never as one it owes since it ended.
+    // Not taken yet (the automation's cap is held): told again as it was, never as one it owes since it ended.
     assert.deepEqual((await second('2026-12-06T18:36:34Z')).map(a => a.text.includes('have not cleared')), [false])
     assert.deepEqual((await second('2026-12-06T18:36:37Z')).map(a => a.text.includes('have not cleared')), [false], 'a look later too: it was handed after the session ended')
 

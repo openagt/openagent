@@ -40,13 +40,13 @@ type StartSessionResult = { ok: true; sessionId: string } | { ok: false; error: 
  * session, a page, a command — and none names a skill: what a module composes out of them is its own.
  */
 export interface ModuleHost {
-  /** The package the module came from: the one whose commands {@link runCommand} runs. */
+  /** The package the module came from: the one whose commands {@link runSession} runs. */
   package: string
   /**
    * Run one of the module package's own commands in one project and get its JSON output: the
    * same command an agent runs (`npx <command> …`). `command` names one when the package has several.
    */
-  runCommand(projectId: string, args: string[], command?: string): Promise<ModuleCommandResult>
+  runSession(projectId: string, args: string[], command?: string): Promise<ModuleCommandResult>
   /**
    * The same, for a command that changes the project's data (a claim released, an entry added):
    * the dashboard then forgets what it had read, so the change shows at once instead of at the

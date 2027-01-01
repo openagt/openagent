@@ -1,8 +1,8 @@
-import { AGENTS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_NAME, isCommandName, parseInterval } from '../src/browser.js'
+import { AGENTS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_NAME, isAutomationName, parseInterval } from '../src/browser.js'
 import { draftOf, pace, paceArgs, paceProblem, record, type PaceDraft, type AutomationStatus } from './schedulers.js'
 
 // A person's own automation as data: what they have typed so far, into the "New automation" form
-// or into the Edit panel of a row they made; what still keeps it from being saved; the commands
+// or into the Edit panel of a row they made; what still keeps it from being saved; the automations
 // that save it (`scheduler add …` for a new one, `edit …` for one opened from its row, and
 // `pace …` for a time of day, which is this computer's); the sentence its row would say; what
 // trying its shell line answered (`scheduler try …`); and what the page says before and
@@ -13,7 +13,7 @@ export type OwnPace = Exclude<PaceDraft, { kind: 'skill' }>
 
 /** A person's own automation while they fill it in. The count and the time are text, as typed, so a half-typed one is no pace yet. */
 export interface AutomationDraft {
-  /** The command's name, without its slash. */
+  /** The automation's name, without its slash. */
   name: string
   /** What the agent is told. */
   prompt: string
@@ -102,7 +102,7 @@ export function draftProblem(draft: AutomationDraft, file?: string): string | un
 export function nameProblem(typed: string): string | undefined {
   const name = typed.trim()
   if (name === '') return undefined
-  if (!isCommandName(name)) return 'Use lower-case letters and digits, with single dashes between them, like answer-comments.'
+  if (!isAutomationName(name)) return 'Use lower-case letters and digits, with single dashes between them, like answer-comments.'
   if (name.length > MAX_NAME) return `A name is ${MAX_NAME} characters at most.`
   return undefined
 }
@@ -161,7 +161,7 @@ export function draftRow(draft: AutomationDraft): AutomationStatus | undefined {
   const when = draft.when.trim()
   if (!args || (every === undefined && when === '')) return undefined
   const waitsFor = draft.waitsFor.trim()
-  return { command: draft.name.trim(), on: false, publish: DEFAULT_PUBLISH, home: DEFAULT_AGENT, able: AGENTS, ...(every !== undefined ? { every } : {}), ...(when !== '' ? { when, ...(waitsFor !== '' ? { waitsFor } : {}) } : {}), ...(every !== undefined && args[1] !== undefined ? { pace: { every, at: args[1], since: '' } } : {}) }
+  return { automation: draft.name.trim(), on: false, publish: DEFAULT_PUBLISH, home: DEFAULT_AGENT, able: AGENTS, ...(every !== undefined ? { every } : {}), ...(when !== '' ? { when, ...(waitsFor !== '' ? { waitsFor } : {}) } : {}), ...(every !== undefined && args[1] !== undefined ? { pace: { every, at: args[1], since: '' } } : {}) }
 }
 
 /** When a draft would run, as the sentence its row would say; nothing while it has no pace and no shell line that could say. */
@@ -236,10 +236,10 @@ export function keptWhereHint(opened: OpenedAutomation | undefined): string {
 }
 
 /** What a row says before its automation is removed, for the person to confirm: what is deleted, what of it can be brought back, and what stays. */
-export function removeWarning(command: { onThisComputer?: true; untracked?: true }): string {
+export function removeWarning(automation: { onThisComputer?: true; untracked?: true }): string {
   const rest = 'Its past sessions stay.'
-  if (command.onThisComputer) return `It is deleted forever: it exists only on this computer. ${rest}`
-  if (command.untracked) return `It is deleted forever: its file was never committed. ${rest}`
+  if (automation.onThisComputer) return `It is deleted forever: it exists only on this computer. ${rest}`
+  if (automation.untracked) return `It is deleted forever: its file was never committed. ${rest}`
   return `Its skill file is deleted. Everyone else keeps the automation until you commit and push the deletion. Changes you never committed are lost forever. ${rest}`
 }
 

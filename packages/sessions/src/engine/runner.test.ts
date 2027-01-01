@@ -15,7 +15,7 @@ import { PROFILES } from '../profiles-setting.js'
 import type { SessionOptions } from '../session-options.js'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
-import { runCommand } from './session.js'
+import { runSession } from './session.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachSession, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startSession } from './runner.js'
 import { lockHolder, sessionStderrPath } from './session-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
@@ -75,9 +75,9 @@ test('run --detach --resume spawns the resume of a recorded session and answers 
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'keep it', publish: 'nothing' }), ['run', '--resume', 'r1', 'keep it', '--publish', 'nothing'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'keep less', context: 200_000 }), ['run', '--resume', 'r1', 'keep less', '--context', '200000'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'read it all', context: 'full' }), ['run', '--resume', 'r1', 'read it all', '--context', 'full'])
-    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply'])
-    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply', calledBy: 'rom' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply', '--called-by', 'rom'])
-    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply', plugin: 'github-auto-reply' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply', '--plugin', 'github-auto-reply'])
+    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', automation: 'reply' }), ['run', '--resume', 'r1', '/reply', '--automation', 'reply'])
+    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', automation: 'reply', calledBy: 'rom' }), ['run', '--resume', 'r1', '/reply', '--automation', 'reply', '--called-by', 'rom'])
+    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', automation: 'reply', plugin: 'github-auto-reply' }), ['run', '--resume', 'r1', '/reply', '--automation', 'reply', '--plugin', 'github-auto-reply'])
     // The images a text goes with, each by its name in the image store: one flag apiece.
     const images = [`${'a'.repeat(64)}.png`, `${'b'.repeat(64)}.jpg`]
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'and these?', images }), ['run', '--resume', 'r1', 'and these?', '--image', images[0], '--image', images[1]])
@@ -226,7 +226,7 @@ test('a resumed session continues on the tool its record names, and a Codex run 
       // The computer's own account at GitHub is another one by the time the session resumes.
       const accounts = fakeAccounts({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
       const through = testSession({ accounts })
-      const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
+      const first = await runSession(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
       assert.equal(first.status, 'done')
       assert.equal((await findSession(repo, first.id))?.caller?.['profile'], 'reviewer')
       assert.deepEqual((await findSession(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
@@ -266,7 +266,7 @@ test("on a computer shared by a team, a continued session has its person's role 
     const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
     const member: TeamCaller = { ...rom, owner: false, owners: ['suleimansh'] }
     const owner: TeamCaller = { ...rom, owner: true, owners: ['suleimansh', 'brillout'] }
-    const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => NOW, ...through, startedFor: member })
+    const first = await runSession(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => NOW, ...through, startedFor: member })
     for (const now of [owner, member]) {
       await teamIs(now.owner)
       let driven: TeamCaller | undefined
@@ -297,7 +297,7 @@ test("a session goes without the plugins its profile leaves out, where the sessi
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
-      runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), ...through, profile: 'quiet', profileOptions: quiet, ...picks })
+      runSession(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), ...through, profile: 'quiet', profileOptions: quiet, ...picks })
     const onProfile = await run(0, {})
     const none = await run(1000, { pluginsWithout: [] })
     const ask = await run(2000, { pluginsWithout: ['ask'] })
@@ -353,7 +353,7 @@ test('a spawned session is told its tool, and its model only when it has one', (
   // No repo at all is said: the ones of its profile are left out.
   assert.deepEqual(runArgs({ id: 'r1', prompt: 'x', repos: [] }), ['run', 'x', '--id', 'r1', '--repos='])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', driver: 'codex' }), ['run', '/work-queue', '--id', 'r1', '--driver', 'codex'])
-  assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', for: 'https://x/issues/5', row: 'reply', calledBy: 'rom' }), ['run', '/reply', '--id', 'r1', '--for', 'https://x/issues/5', '--row', 'reply', '--called-by', 'rom'])
+  assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', for: 'https://x/issues/5', automation: 'reply', calledBy: 'rom' }), ['run', '/reply', '--id', 'r1', '--for', 'https://x/issues/5', '--automation', 'reply', '--called-by', 'rom'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', prBase: 'login-page' }), ['run', '/work-queue', '--id', 'r1', '--pr-base', 'login-page'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', publish: 'merge' }), ['run', '/work-queue', '--id', 'r1', '--publish', 'merge'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', mark: true }), ['run', '/work-queue', '--id', 'r1', '--mark'])
@@ -454,14 +454,14 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
   }
 })
 
-// #2758: a watcher spawned every session with --called-by and no --row; each process refused it at
+// #2758: a watcher spawned every session with --called-by and no --automation; each process refused it at
 // once, on its stderr alone, and the watcher counted the call as answered.
 
 test("a start whose command line the session refuses is refused at once, in the starter, and nothing is spawned", async () => {
   const repo = await testRepo()
   try {
-    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the session/)
-    await assert.rejects(startResume(repo, { id: 'r1', text: 'and the docs', calledBy: 'rom' }), /--called-by names, with --row/)
+    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --automation, the username on the git host whose words called for the session/)
+    await assert.rejects(startResume(repo, { id: 'r1', text: 'and the docs', calledBy: 'rom' }), /--called-by names, with --automation/)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined, 'no lock is left behind')
     await assert.rejects(access(sessionStderrPath(repo, 'r1')), 'no process was spawned')
   } finally {
@@ -473,7 +473,7 @@ test("a start whose session's process ended before it took the session is refuse
   const repo = await testRepo()
   try {
     // A line every session takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
-    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the session's process ended before the session started: no distribution was handed down to this process/)
+    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', automation: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the session's process ended before the session started: no distribution was handed down to this process/)
     assert.equal(await findSession(repo, 'r1'), undefined)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined)
   } finally {

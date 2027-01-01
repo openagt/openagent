@@ -12,7 +12,7 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // The Automations page: the agents that start by themselves. One part per
 // project the page is given (every project that has this package, or the one picked in the
 // dashboard), under its name and its scheduler's status. A project's rows come in three groups: the
-// automations a person made with "New automation", the commands the project's skills schedule, as
+// automations a person made with "New automation", the automations the project's skills schedule, as
 // the project's files say them now, and those the skills of the plugins on in it schedule.
 //
 // A row is the same whichever group it is in, two lines after the mark of its last session: its name with
@@ -26,7 +26,7 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
 // (`AutomationForm.tsx`). The rest is this computer's, read with `scheduler status`: no
-// tracked file changes. A command is off until its switch is flipped here, but one that comes and goes
+// tracked file changes. An automation is off until its switch is flipped here, but one that comes and goes
 // with its plugin: its switch only shows where the plugin's stands, and its line says which to press.
 
 const EMPTY: SchedulerRow[] = []
@@ -84,7 +84,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
   // button that opens one.
   useEffect(() => {
     if (state === 'unknown') return
-    if (panel && !rows.some(row => row.commands.some(c => `${row.project.id}/${c.command}` === panel.id))) setPanel(undefined)
+    if (panel && !rows.some(row => row.automations.some(c => `${row.project.id}/${c.automation}` === panel.id))) setPanel(undefined)
     if (creating !== undefined && !rows.some(row => row.project.id === creating)) setCreating(undefined)
   }, [rows, state, panel, creating])
   const editButtons = useRef(new Map<string, HTMLButtonElement>())
@@ -113,8 +113,8 @@ export function AutomationsPage({ projects }: UiPageProps) {
     return answer
   }
   /** A row switched on or off. The first one on in a project whose scheduler is off starts it: one press is enough. */
-  const switchRow = async (row: SchedulerRow, command: string, on: boolean): Promise<ModuleCommandResult> => {
-    const answer = await run(row.project, ['switch', command, on ? 'on' : 'off'])
+  const switchRow = async (row: SchedulerRow, automation: string, on: boolean): Promise<ModuleCommandResult> => {
+    const answer = await run(row.project, ['switch', automation, on ? 'on' : 'off'])
     if (answer.ok && on && !row.on && !isAnyOn(row)) await run(row.project, ['start'])
     return answer
   }
@@ -133,9 +133,9 @@ export function AutomationsPage({ projects }: UiPageProps) {
   }
 
   /** Start one session of a row at once (`scheduler now`): its button says so until the session is started, or why none was. */
-  const startNow = async (id: string, project: UiProject, command: string): Promise<void> => {
+  const startNow = async (id: string, project: UiProject, automation: string): Promise<void> => {
     setStarting(current => [...current, id])
-    await save(id, ask(project, ['now', command]), startedNow)
+    await save(id, ask(project, ['now', automation]), startedNow)
     setStarting(current => current.filter((_, index) => index !== current.indexOf(id)))
   }
 
@@ -153,7 +153,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
     }
     hold(id)
     const answer = await server(host)
-      .show(project.id, { name: scheduled.command })
+      .show(project.id, { name: scheduled.automation })
       .then((shown): ModuleCommandResult => ({ ok: true, output: shown }), notAsked)
     letGo(id)
     // Nothing opens over a change made, meanwhile, in what is open.
@@ -208,10 +208,10 @@ export function AutomationsPage({ projects }: UiPageProps) {
       >
         {rows =>
           rows.map(row => {
-            const groups: [title: string, commands: AutomationStatus[]][] = [
-              ['Your automations', row.commands.filter(isOwn)],
-              ["From the project's skills", row.commands.filter(c => !isOwn(c) && c.plugin === undefined)],
-              ['From plugins', row.commands.filter(c => !isOwn(c) && c.plugin !== undefined)],
+            const groups: [title: string, automations: AutomationStatus[]][] = [
+              ['Your automations', row.automations.filter(isOwn)],
+              ["From the project's skills", row.automations.filter(c => !isOwn(c) && c.plugin === undefined)],
+              ['From plugins', row.automations.filter(c => !isOwn(c) && c.plugin !== undefined)],
             ]
             return (
               // A project's part, named by the project: under its heading beside its own "New automation" when
@@ -257,21 +257,21 @@ export function AutomationsPage({ projects }: UiPageProps) {
                     {unlistedWords(unreadable)}
                   </p>
                 ))}
-                {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && creating !== row.project.id && (
+                {row.error === undefined && row.automations.length === 0 && row.unreadable.length === 0 && creating !== row.project.id && (
                   <p className="text-sm text-muted-foreground">
                     No automations yet. Create one with New automation, or switch on a plugin that has some, such as Tickets.
                   </p>
                 )}
                 {groups.map(
-                  ([group, commands]) =>
-                    commands.length > 0 && (
+                  ([group, automations]) =>
+                    automations.length > 0 && (
                       <div key={group} className="not-last:mb-8">
                         <PanelGroup bare title={group}>
                           {/* Clipped to its corners without being a box that scrolls, so an open panel's Save row
                               keeps to the window's foot. */}
                           <Panel className="overflow-clip">
-                            {commands.map(scheduled => {
-                              const id = `${row.project.id}/${scheduled.command}`
+                            {automations.map(scheduled => {
+                              const id = `${row.project.id}/${scheduled.automation}`
                               const title = rowTitle(scheduled)
                               const saving = busy.includes(id)
                               const shown = panel?.id === id ? panel : undefined
@@ -312,7 +312,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     <div className="-my-1 flex shrink-0 items-center gap-1 self-center">
                                       {phone ? null : (
                                         <div className="flex items-center gap-2">
-                                          <Button variant="secondary" size="sm" disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.command)} aria-label={`Run ${title} now`}>
+                                          <Button variant="secondary" size="sm" disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.automation)} aria-label={`Run ${title} now`}>
                                             <Play className="size-3.5" aria-hidden />
                                             {starting.includes(id) ? 'Starting…' : 'Run now'}
                                           </Button>
@@ -336,7 +336,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         disabled={saving || down || scheduled.withPlugin !== undefined}
                                         onSwitch={async next => {
                                           setSwitched(current => ({ ...current, [id]: next }))
-                                          const answer = await save(id, switchRow(row, scheduled.command, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
+                                          const answer = await save(id, switchRow(row, scheduled.automation, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
                                           setSwitched(({ [id]: _pressed, ...rest }) => rest)
                                           return answer
                                         }}
@@ -356,7 +356,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                             <MoreHorizontal className="size-4" aria-hidden />
                                           </DropdownMenuTrigger>
                                           <DropdownMenuContent align="end" className="min-w-44">
-                                            <DropdownMenuItem disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.command)}>
+                                            <DropdownMenuItem disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.automation)}>
                                               {starting.includes(id) ? 'Starting…' : 'Run now'}
                                             </DropdownMenuItem>
                                             <DropdownMenuItem disabled={saving || held} onClick={() => void open(id, row.project, scheduled)}>
@@ -386,7 +386,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                           setRemoved({ project: row.project.id, text })
                                           // Gone from what is kept of the last read too: a read that fails right now does not bring the row back.
                                           const before = lastRead.current.get(row.project.id)
-                                          if (before) lastRead.current.set(row.project.id, { ...before, commands: before.commands.filter(c => c.command !== scheduled.command) })
+                                          if (before) lastRead.current.set(row.project.id, { ...before, automations: before.automations.filter(c => c.automation !== scheduled.automation) })
                                         }}
                                       />
                                     )}
@@ -432,7 +432,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
 }
 
 /** Whether some automation of the project is switched on. */
-const isAnyOn = (row: SchedulerRow): boolean => row.commands.some(command => command.on)
+const isAnyOn = (row: SchedulerRow): boolean => row.automations.some(automation => automation.on)
 
 /** The scheduler's line while it is read: a bar in its likely words' room, so the line lands in its own place. */
 function StatusShape() {
@@ -532,7 +532,7 @@ function PhoneRowShapes() {
  * A row's second line, joined as a card's row joins its facts: where it stands (when it last ran, that its
  * last session failed, or that it is still going, which opens that session); what holds it or when it starts next,
  * when there is something to say (what the scheduler last decided for it while it is on, or, while the
- * scheduler is stopped, that it does not start; a command the coding agent cannot run says so whatever its
+ * scheduler is stopped, that it does not start; an automation the coding agent cannot run says so whatever its
  * switch); then its picks: its pace, and how many agents at once when that is worth saying. What its sessions do
  * when they finish is its tag's, beside its name; its other picks are its Edit dialog's. One line, cut, under a
  * mouse; wrapped whole on a phone.

@@ -56,7 +56,7 @@ test("a session the scheduler started on its own keeps its command from the tick
     const listed = async (): Promise<SessionSummary | undefined> => (await listedSessions(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
     // The tick: its marker, then the session's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', scheduled: 'update-tickets' } }))
-    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', scheduled: 'update-tickets' })
+    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', automation: 'update-tickets', scheduled: 'update-tickets' })
     assert.ok(argv.includes('--scheduled'), 'the command line says nobody asked for it')
     let working: SessionSummary | undefined
     global.duringRun = async () => {
@@ -89,7 +89,7 @@ test("a session an agent's account started keeps that account from the tick's ma
     const listed = async (): Promise<SessionSummary | undefined> => (await listedSessions(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
     // The tick: its marker, then the session's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', startedBy: 'octo-agent' } }))
-    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })
+    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', automation: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })
     assert.ok(argv.includes('--by-agent'), 'the command line says no person asked for it')
     let working: SessionSummary | undefined
     global.duringRun = async () => {

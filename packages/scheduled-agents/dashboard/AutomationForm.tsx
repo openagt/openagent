@@ -4,7 +4,7 @@ import { EMPTY_DRAFT, addArgs, draftProblem, draftSentence, isUntouched, namePro
 import { FormFoot, LineFields, PHONE_FIELD, PaceFields, PromptField, SaveWords, Section } from './fields.js'
 import { DEFAULT_AGENT } from '../src/browser.js'
 
-// The "New automation" form of the Automations page: a person's own prompt, saved as a command of
+// The "New automation" form of the Automations page: a person's own prompt, saved as an automation of
 // the project with a row like any skill's. A name; what it does, the same fields a row's Edit panel
 // has for it: what the agent is told; when it runs, the same pace control, then an optional shell
 // line that prints what is new, with "Try it"; and who gets it.
@@ -35,7 +35,7 @@ export function AutomationForm({
   const [saving, setSaving] = useState(false)
   const down = useOpenAgentDown()
   const [failed, setFailed] = useState<string | undefined>()
-  const [saved, setSaved] = useState<{ command: string; file: string; startsFrom: string; onThisComputer: boolean; timeNotKept?: string } | undefined>()
+  const [saved, setSaved] = useState<{ automation: string; file: string; startsFrom: string; onThisComputer: boolean; timeNotKept?: string } | undefined>()
   const set = (change: Partial<AutomationDraft>): void => {
     setDraft(current => ({ ...current, ...change }))
     setFailed(undefined)
@@ -62,7 +62,7 @@ export function AutomationForm({
     const kept = time[0] === 'skill' ? undefined : await run(['pace', draft.name.trim(), ...time])
     setSaving(false)
     forget()
-    setSaved({ command: draft.name.trim(), ...savedFile(answer.output), ...(kept && !kept.ok ? { timeNotKept: kept.error } : {}) })
+    setSaved({ automation: draft.name.trim(), ...savedFile(answer.output), ...(kept && !kept.ok ? { timeNotKept: kept.error } : {}) })
     onSaved()
   }
 
@@ -70,7 +70,7 @@ export function AutomationForm({
     return (
       <div role="group" aria-label="New automation" className="mb-8 rounded-lg border border-hairline p-4 text-sm">
         <p>
-          Saved <span className="font-mono">{saved.onThisComputer ? saved.command : `/${saved.command}`}</span> as <span className="font-mono">{saved.file}</span>.
+          Saved <span className="font-mono">{saved.onThisComputer ? saved.automation : `/${saved.automation}`}</span> as <span className="font-mono">{saved.file}</span>.
         </p>
         <p className="mt-2">{savedWords(saved)}</p>
         {saved.timeNotKept !== undefined && (
@@ -102,7 +102,7 @@ export function AutomationForm({
       <fieldset disabled={saving} className="min-w-0 space-y-6">
         <Section title="Name">
           <div className="flex items-center gap-1 text-sm">
-            {/* A shared one is a command a person can type; one kept on this computer is no command, so it has no slash. */}
+            {/* A shared one is an automation a person can type; one kept on this computer is no automation, so it has no slash. */}
             {!draft.onThisComputer && <span className="font-mono text-muted-foreground">/</span>}
             <Input
               type="text"

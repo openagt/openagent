@@ -36,8 +36,8 @@ const MINE = {
   ...STATUS,
   schedule: [
     ...STATUS.schedule,
-    { command: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true },
-    { command: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true },
+    { automation: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true },
+    { automation: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true },
   ],
 }
 
@@ -121,7 +121,7 @@ function unfold(scope: HTMLElement): void {
 }
 
 describe('the Automations page: its rows', () => {
-  test("one row per automation: the command, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its sessions publish, and its switch", async () => {
+  test("one row per automation: the automation, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its sessions publish, and its switch", async () => {
     const { host } = scheduler()
     show(host)
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -174,8 +174,8 @@ describe('the Automations page: its rows', () => {
     }
   })
 
-  test("a command a plugin's skill schedules is in a group of its own, after the project's skills", async () => {
-    const withPlugin = { ...STATUS, schedule: [...STATUS.schedule, { command: 'update-tickets', every: '15m', agent: 'claude-code', able: ['claude-code', 'codex'], plugin: 'tickets' }] }
+  test("an automation a plugin's skill schedules is in a group of its own, after the project's skills", async () => {
+    const withPlugin = { ...STATUS, schedule: [...STATUS.schedule, { automation: 'update-tickets', every: '15m', agent: 'claude-code', able: ['claude-code', 'codex'], plugin: 'tickets' }] }
     const { host } = hostAnswering(() => ({ ok: true, output: withPlugin }))
     show(host)
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -183,7 +183,7 @@ describe('the Automations page: its rows', () => {
     expect(within(within(gemstack).getByRole('region', { name: 'From plugins' })).getAllByRole('listitem').map(li => li.getAttribute('aria-label'))).toEqual(['/update-tickets'])
   })
 
-  test('a project\'s rows come in two groups, the automations a person made and the commands of the project\'s skills; a row a person made says in its panel who gets it, and one kept on this computer is named without a slash; only a row that could follow its skill has a pick of the person\'s own', async () => {
+  test('a project\'s rows come in two groups, the automations a person made and the automations of the project\'s skills; a row a person made says in its panel who gets it, and one kept on this computer is named without a slash; only a row that could follow its skill has a pick of the person\'s own', async () => {
     const since = '2026-10-03T08:00:00.000Z'
     const picked = { ...MINE, paces: { tidy: { every: '1d', at: '10:00', since }, 'post-merge-cleanup': { every: '2d', since } }, agents: { 'answer-comments': 2, 'work-queue': 3 } }
     const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: picked } : args[0] === 'show' ? { ok: true, output: args[1] === 'tidy' ? KEPT : SHOWN } : { ok: true, output: { ok: true } }))
@@ -237,21 +237,21 @@ describe('the Automations page: its rows', () => {
       lastTick: {
         ...STATUS.lastTick,
         decisions: [
-          { command: 'post-merge-cleanup', outcome: 'not due (last start 2h ago, every 1d)' },
-          { command: 'update-tickets', outcome: 'not due' },
-          { command: 'triage', outcome: 'cap reached (1 in flight: r9 on other-box)' },
-          { command: 'plan-tickets', outcome: 'not due (next start from 2099-01-03 10:00, every 2d at 10:00)' },
-          { command: 'check-links', outcome: 'check failed: gh: not found' },
-          { command: 'work-queue', outcome: 'switched off on this computer' },
+          { automation: 'post-merge-cleanup', outcome: 'not due (last start 2h ago, every 1d)' },
+          { automation: 'update-tickets', outcome: 'not due' },
+          { automation: 'triage', outcome: 'cap reached (1 in flight: r9 on other-box)' },
+          { automation: 'plan-tickets', outcome: 'not due (next start from 2099-01-03 10:00, every 2d at 10:00)' },
+          { automation: 'check-links', outcome: 'check failed: gh: not found' },
+          { automation: 'work-queue', outcome: 'switched off on this computer' },
         ],
       },
       schedule: [
-        { command: 'post-merge-cleanup', every: '1d', lastSession: { id: 'r1', at: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
-        { command: 'update-tickets', every: '15m', when: 'gh issue list' },
-        { command: 'triage', every: '6h' },
-        { command: 'plan-tickets', every: '2d' },
-        { command: 'check-links', when: 'gh api' },
-        { command: 'work-queue', when: 'npx queue', lastSession: { id: '2026-10-03T09-00-00-000Z', at: '2026-10-03T09:00:00.000Z', failed: true } },
+        { automation: 'post-merge-cleanup', every: '1d', lastSession: { id: 'r1', at: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
+        { automation: 'update-tickets', every: '15m', when: 'gh issue list' },
+        { automation: 'triage', every: '6h' },
+        { automation: 'plan-tickets', every: '2d' },
+        { automation: 'check-links', when: 'gh api' },
+        { automation: 'work-queue', when: 'npx queue', lastSession: { id: '2026-10-03T09-00-00-000Z', at: '2026-10-03T09:00:00.000Z', failed: true } },
       ],
     }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
@@ -299,8 +299,8 @@ describe('the Automations page: its rows', () => {
   test('a row set to a coding agent that cannot read its skill says so whatever its switch, read off the files and not off the last look, and its "Run now" is held: it would start nothing', async () => {
     // One skill only in Codex's folder and picked for Claude Code here; one in Claude Code's folder alone whose skill names Codex.
     const schedule = [
-      { command: 'post-merge-cleanup', every: '1d', agent: 'codex', able: ['codex'] },
-      { command: 'work-queue', when: 'npx queue', agent: 'codex', able: ['claude-code'] },
+      { automation: 'post-merge-cleanup', every: '1d', agent: 'codex', able: ['codex'] },
+      { automation: 'work-queue', when: 'npx queue', agent: 'codex', able: ['claude-code'] },
     ]
     const status = { ...STATUS, schedule, runsOn: { 'post-merge-cleanup': 'claude-code' }, lastTick: { ...STATUS.lastTick, decisions: [] } }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
@@ -317,7 +317,7 @@ describe('the Automations page: its rows', () => {
   })
 
   test("a shared automation whose file is not yet where a session's copy starts says so before \"Run now\" is pressed, and its \"Run now\" is held: it would start nothing", async () => {
-    const status = { ...MINE, schedule: MINE.schedule.map(c => (c.command === 'answer-comments' ? { ...c, notOn: 'HEAD' } : c)) }
+    const status = { ...MINE, schedule: MINE.schedule.map(c => (c.automation === 'answer-comments' ? { ...c, notOn: 'HEAD' } : c)) }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -385,7 +385,7 @@ describe('the Automations page: its rows', () => {
 
   test('"Run now" runs `now` for its row, switched on or off, and the row says it started a session, which "Open it" opens; an answer that names no session still says it started', async () => {
     const answers: ModuleCommandResult[] = [
-      { ok: true, output: { ok: true, command: 'work-queue', session: '2026-10-09T18-50-37-688Z' } },
+      { ok: true, output: { ok: true, automation: 'work-queue', session: '2026-10-09T18-50-37-688Z' } },
       { ok: true, output: { ok: true } },
     ]
     const { host, runCommand, call } = scheduler((_, args) => (args[0] === 'now' ? answers.shift()! : { ok: true, output: { ok: true } }))
@@ -460,7 +460,7 @@ describe('the Automations page: its rows', () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: 'not due' },
       { ok: false, error: 'cap reached (1 in flight: 2026-10-09T18-50-37-688Z on this-box)' },
-      { ok: false, error: "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there" },
+      { ok: false, error: "not on origin/main: a session's copy starts from origin/main, and the automation's skill is not there" },
       { ok: false, error: 'check failed: gh: not found' },
       { ok: false, error: 'scheduler took too long' },
       { ok: false, error: 'not ready: `claude` is not signed in. Run `claude /login`, then start again.' },
@@ -544,12 +544,12 @@ describe('the Automations page: its rows', () => {
 
   test('a row switched on says who switched it on: a teammate, their agent (its session a link), or you; nothing where it was not kept, nor once off', async () => {
     const at = '2026-10-03T08:00:00.000Z'
-    const commands = ['post-merge-cleanup', 'work-queue', 'tidy', 'old']
+    const automations = ['post-merge-cleanup', 'work-queue', 'tidy', 'old']
     const status = {
       ...STATUS,
-      switches: Object.fromEntries(commands.map(command => [command, at])),
+      switches: Object.fromEntries(automations.map(automation => [automation, at])),
       switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'session-7' }, tidy: {}, gone: { login: 'x' } },
-      schedule: commands.map(command => ({ command, every: '1d', ...ON_CLAUDE })),
+      schedule: automations.map(automation => ({ automation, every: '1d', ...ON_CLAUDE })),
     }
     const { host } = hostAnswering(() => ({ ok: true, output: status }))
     show(host, [GEMSTACK])
@@ -565,7 +565,7 @@ describe('the Automations page: its rows', () => {
 
   test("a row that comes and goes with its plugin: its switch cannot be pressed, and its line says which plugin to switch off instead, a link there; it is edited as any", async () => {
     const at = '2026-10-03T08:00:00.000Z'
-    const status = { ...STATUS, switches: { reply: at }, switchedBy: { reply: { plugin: 'github-auto-reply' } }, schedule: [{ command: 'reply', every: '1d', ...ON_CLAUDE, plugin: 'github-auto-reply', withPlugin: 'GitHub replies' }] }
+    const status = { ...STATUS, switches: { reply: at }, switchedBy: { reply: { plugin: 'github-auto-reply' } }, schedule: [{ automation: 'reply', every: '1d', ...ON_CLAUDE, plugin: 'github-auto-reply', withPlugin: 'GitHub replies' }] }
     const { host } = hostAnswering(() => ({ ok: true, output: status }))
     show(host, [GEMSTACK])
     await screen.findByRole('region', { name: 'gemstack' })
@@ -598,7 +598,7 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['now', 'work-queue']))
   })
 
-  test('a row is held, its three controls with it, until its save has answered and the rows were read again; the same command in another project is not; and saves go one at a time', async () => {
+  test('a row is held, its three controls with it, until its save has answered and the rows were read again; the same automation in another project is not; and saves go one at a time', async () => {
     const answers: ((result: ModuleCommandResult) => void)[] = []
     const { host, runCommand } = scheduler()
     runCommand.mockImplementation(() => new Promise<ModuleCommandResult>(resolve => answers.push(resolve)))
@@ -611,7 +611,7 @@ describe('the Automations page: its rows', () => {
     expect(disabled(within(held).getByRole('button', { name: 'Run /work-queue now' }))).toBe(true)
     expect(disabled(within(held).getByRole('button', { name: 'Edit /work-queue' }))).toBe(true)
     expect(within(held).getByRole('switch', { name: 'Run /work-queue by itself' }).hasAttribute('data-disabled')).toBe(true)
-    // The same command in the other project is not held.
+    // The same automation in the other project is not held.
     expect(within(screen.getByRole('region', { name: 'other' })).getByRole('listitem', { name: '/work-queue' }).className).not.toMatch(/opacity-60/)
     // A second save waits for the first: each reads the state file, changes it and writes it back.
     fireEvent.click(within(gemstack).getByRole('switch', { name: 'Run /post-merge-cleanup by itself' }))
@@ -679,13 +679,13 @@ describe('the Automations page: its rows', () => {
   test('"Run now" is held where the last look held every start back, a person\'s too, while the scheduler looks; not for the usage limit, which a session asked for now does not wait for', async () => {
     const shown = async (outcome: string, over: object = {}): Promise<HTMLElement> => {
       cleanup()
-      const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, ...over, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
+      const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, ...over, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome }] } } }))
       show(host)
       await screen.findByRole('region', { name: 'gemstack' })
       return within(row('/post-merge-cleanup')).getByRole('button', { name: 'Run /post-merge-cleanup now', hidden: true })
     }
     expect(disabled(await shown('not ready: `claude` not found'))).toBe(true)
-    expect(disabled(await shown("not on HEAD: a session's copy starts from HEAD, and the command's skill is not there"))).toBe(true)
+    expect(disabled(await shown("not on HEAD: a session's copy starts from HEAD, and the automation's skill is not there"))).toBe(true)
     expect(disabled(await shown('usage limit: Current week is 99% used'))).toBe(false)
     expect(disabled(await shown('not due'))).toBe(false)
     // A stopped scheduler's last look is old: what it said may be fixed since.
@@ -694,7 +694,7 @@ describe('the Automations page: its rows', () => {
 
   test('what the last look said is set as the tool wrote it: its backticked words as code, its address a link that opens in a new tab, the sentence\'s full stop left out of it', async () => {
     const notFound = 'not ready: `claude` not found — install Claude Code and make sure `claude` is on your PATH: https://claude.com/claude-code'
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome: notFound }] } } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome: notFound }] } } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const reason = within(row('/post-merge-cleanup'))
@@ -713,14 +713,14 @@ describe('the Automations page: its rows', () => {
       ['not ready: Claude Code is not signed in.', 'Not ready: Claude Code is not signed in.'],
       ['usage limit: Current week is 99% used', 'Waits: Current week is 99% used'],
     ] as const) {
-      const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
+      const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome }] } } }))
       show(host)
       await screen.findByRole('region', { name: 'gemstack' })
       expect(within(row('/post-merge-cleanup')).getByText(words).className, outcome).toMatch(/text-warning/)
       cleanup()
     }
     // A look that found no work holds nothing back.
-    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome: 'not due' }] } } }))
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome: 'not due' }] } } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(row('/post-merge-cleanup').querySelector('.text-warning')).toBeNull()
@@ -833,7 +833,7 @@ describe("the Edit panel of a skill's row", () => {
   })
 
   test('a skill that does not say what it does is said so', async () => {
-    const status = { ...STATUS, schedule: [{ command: 'triage', every: '6h' }] }
+    const status = { ...STATUS, schedule: [{ automation: 'triage', every: '6h' }] }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -943,7 +943,7 @@ describe("the Edit panel of a skill's row", () => {
               switches: { 'post-merge-cleanup': '2026-10-03T08:00:00.000Z', 'update-tickets': '2026-10-03T08:00:00.000Z' },
               paces: { 'post-merge-cleanup': { every: '2d', at: '10:00', since } },
               lastTick: { ...STATUS.lastTick, decisions: [] },
-              schedule: [...STATUS.schedule, { command: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' }],
+              schedule: [...STATUS.schedule, { automation: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' }],
             },
           },
     )
@@ -980,7 +980,7 @@ describe("the Edit panel of a skill's row", () => {
   })
 
   test('a row whose skill lets its check run more often says how often the scheduler looks', async () => {
-    const lines = [{ command: 'watch-prs', every: '1h', when: 'npx replies', waitsFor: 'when someone answered', checkEvery: '15s' }]
+    const lines = [{ automation: 'watch-prs', every: '1h', when: 'npx replies', waitsFor: 'when someone answered', checkEvery: '15s' }]
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, ...lines] } } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -989,9 +989,9 @@ describe("the Edit panel of a skill's row", () => {
 
   test('a row with a shell line says what it waits for in a plain line, which is no choice, and how often that is checked; the one choice is how often it runs at most, of three: as the skill says, an interval of one\'s own, or no limit', async () => {
     const lines = [
-      { command: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' },
-      { command: 'check-links', every: '1h', when: 'gh api' },
-      { command: 'triage', every: '6h', when: 'gh api', waitsFor: 'when a ticket has no label.' },
+      { automation: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' },
+      { automation: 'check-links', every: '1h', when: 'gh api' },
+      { automation: 'triage', every: '6h', when: 'gh api', waitsFor: 'when a ticket has no label.' },
     ]
     const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, ...lines] } } : { ok: true, output: { ok: true } }))
     show(host)
@@ -1037,7 +1037,7 @@ describe("the Edit panel of a skill's row", () => {
   })
 
   test('beside a shell line a time of day is "not before": the row starts once the line finds work, which may be later that day, and the field is named so; a row that runs by time alone starts "at" it, in a field named "Time of day"', async () => {
-    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, { command: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' }] } } : { ok: true, output: { ok: true } }))
+    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, { automation: 'update-tickets', every: '15m', when: 'gh issue list', waitsFor: 'when an issue changed' }] } } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const editor = await edit('/update-tickets')
@@ -1063,7 +1063,7 @@ describe("the Edit panel of a skill's row", () => {
   })
 
   test('a wait typed while another choice is picked is the pick: the number, the unit and the time of day are open whatever is picked, and typing in one, or picking a unit, picks "An interval you set"; Save runs `pace` with what was typed', async () => {
-    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, { command: 'update-tickets', every: '15m', when: 'gh issue list' }] } } : { ok: true, output: { ok: true } }))
+    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, schedule: [...STATUS.schedule, { automation: 'update-tickets', every: '15m', when: 'gh issue list' }] } } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const picks = (when: HTMLElement): [string, boolean][] => radioNames(when).map(name => [name, checked(radio(when, name))])
@@ -1151,7 +1151,7 @@ describe("the Edit panel of a skill's row", () => {
     const { host, runCommand } = hostAnswering((projectId, args) =>
       args[0] !== 'status'
         ? { ok: true, output: { ok: true } }
-        : { ok: true, output: { ...STATUS, agents: { 'work-queue': 3 }, schedule: [{ command: 'post-merge-cleanup', every: '1d', agents: 2 }, STATUS.schedule[1]] } },
+        : { ok: true, output: { ...STATUS, agents: { 'work-queue': 3 }, schedule: [{ automation: 'post-merge-cleanup', every: '1d', agents: 2 }, STATUS.schedule[1]] } },
     )
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1234,7 +1234,7 @@ describe("the Edit panel of a skill's row", () => {
 
   test("a row whose skill says how its sessions finish offers no choice: its line, as the skill says it, in the dialog, and its first sentence as the row's tag; every other row's tag is its pick", async () => {
     const TICKETS = 'Only updates tickets. It never opens a pull request.'
-    const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'plan-tickets', every: '10m', finishes: TICKETS, ...ON_CLAUDE }, { command: 'reply', when: 'replies', each: true, finishes: 'Follows the session it answers.', ...ON_CLAUDE }], publishes: { 'work-queue': 'merge', 'plan-tickets': 'merge' } }
+    const status = { ...STATUS, schedule: [...STATUS.schedule, { automation: 'plan-tickets', every: '10m', finishes: TICKETS, ...ON_CLAUDE }, { automation: 'reply', when: 'replies', each: true, finishes: 'Follows the session it answers.', ...ON_CLAUDE }], publishes: { 'work-queue': 'merge', 'plan-tickets': 'merge' } }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1342,7 +1342,7 @@ describe("the Edit panel of a skill's row", () => {
 
 describe('the Edit panel of a row a person made', () => {
   test('Edit reads the automation with `show` and opens the same panel with its words to change: what the agent is told and its shell line, one pace control with no skill to follow, a lone number of agents, the publish menu, and Delete; one Save runs `edit`, `agents` and `publish` in that order and then says what is left to commit', async () => {
-    const { host, runCommand, call } = mine(() => ({ ok: true, output: { ok: true, command: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main' } }))
+    const { host, runCommand, call } = mine(() => ({ ok: true, output: { ok: true, automation: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main' } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const own = row('/answer-comments')
@@ -1409,7 +1409,7 @@ describe('the Edit panel of a row a person made', () => {
     const answers: ModuleCommandResult[] = [
       { ok: true, output: { ok: true } },
       { ok: false, error: 'it cannot run as written: it needs every or when, or both' },
-      { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } },
+      { ok: true, output: { ok: true, automation: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } },
     ]
     const { host, runCommand, call } = mine(() => answers.shift()!)
     show(host)
@@ -1507,7 +1507,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('an interval changed with a time of day is two saves: the interval into the file with `edit`, then the two on this computer with `set`; a pick alone writes no file', async () => {
-    const { host, runCommand } = mine(() => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } }))
+    const { host, runCommand } = mine(() => ({ ok: true, output: { ok: true, automation: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     let panel = await edit('tidy')
@@ -1527,7 +1527,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('"No limit" waits for a shell line; picked, the automation is saved with no interval; with the line removed again nothing says when, and Save waits; "Try it" tries the line as it stands, and saves nothing', async () => {
-    const { host, runCommand } = mine((_, args) => (args[0] === 'try' ? { ok: true, output: { ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[1]' } } : { ok: true, output: { ok: true, command: args[1], file: 'f', startsFrom: 'HEAD', onThisComputer: true } }))
+    const { host, runCommand } = mine((_, args) => (args[0] === 'try' ? { ok: true, output: { ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[1]' } } : { ok: true, output: { ok: true, automation: args[1], file: 'f', startsFrom: 'HEAD', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     // No shell line: nothing could say when there is something new.
@@ -1575,7 +1575,7 @@ describe('the Edit panel of a row a person made', () => {
     const since = '2026-10-03T08:00:00.000Z'
     // A number of agents picked here that is the file's own is no pick to take back either.
     let picks: unknown = { paces: { tidy: { every: '1d', at: '10:00', since } }, agents: { tidy: 1 } }
-    const kept = (): ModuleCommandResult => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } })
+    const kept = (): ModuleCommandResult => ({ ok: true, output: { ok: true, automation: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } })
     const { host, runCommand } = mine(kept, () => ({ ...MINE, ...(picks as object) }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1641,7 +1641,7 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('an automation kept on this computer whose file the tool no longer reads as its own opens without asking for it: its picks follow "As its file says", and it has no Delete', async () => {
-    const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'watch-competitor', every: '1h', description: 'Look for new threads.', onThisComputer: true }] }
+    const status = { ...STATUS, schedule: [...STATUS.schedule, { automation: 'watch-competitor', every: '1h', description: 'Look for new threads.', onThisComputer: true }] }
     const { host, runCommand, call } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1670,7 +1670,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(disabled(screen.getByRole('button', { name: 'Edit tidy', hidden: true }))).toBe(true)
     expect(disabled(screen.getByRole('button', { name: 'New automation in gemstack', hidden: true }))).toBe(true)
     // Its file is deleted in a terminal; any save on the page reads the rows again.
-    status = { ...MINE, schedule: MINE.schedule.filter(c => c.command !== 'answer-comments') }
+    status = { ...MINE, schedule: MINE.schedule.filter(c => c.automation !== 'answer-comments') }
     fireEvent.click(within(row('tidy')).getByRole('switch', { name: 'Run tidy by itself', hidden: true }))
     await waitFor(() => expect(screen.queryByRole('listitem', { name: '/answer-comments' })).toBeNull())
     await waitFor(() => expect(disabled(screen.getByRole('button', { name: 'New automation in gemstack' }))).toBe(false))
@@ -1711,8 +1711,8 @@ describe('the Edit panel of a row a person made', () => {
     const { host, runCommand } = hostAnswering((projectId, args) => {
       if (args[0] === 'status') return { ok: true, output: projectId === 'p1' ? status : { ...STATUS, schedule: [] } }
       if (args[0] === 'show') return { ok: true, output: SHOWN }
-      status = { ...MINE, schedule: MINE.schedule.filter(c => c.command !== args[1]) }
-      return { ok: true, output: { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'committed', startsFrom: 'origin/main' } }
+      status = { ...MINE, schedule: MINE.schedule.filter(c => c.automation !== args[1]) }
+      return { ok: true, output: { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'committed', startsFrom: 'origin/main' } }
     })
     show(host, [GEMSTACK, OTHER])
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -1759,7 +1759,7 @@ describe('the Edit panel of a row a person made', () => {
   test('removing an automation kept on this computer says first that it cannot be brought back; a removal that is refused says why in the question, and the row stays', async () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: '.scheduler/automations/tidy.md was changed by hand since it was saved: edit or delete the file itself' },
-      { ok: true, output: { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true } },
+      { ok: true, output: { ok: true, automation: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true } },
     ]
     const { host, runCommand } = mine(() => answers.shift()!)
     show(host)
@@ -1809,7 +1809,7 @@ describe('the Edit panel of a row a person made', () => {
 
   test('a save that stops midway says that the file was written already, and the save that goes through later still says what is left to commit', async () => {
     const answers: ModuleCommandResult[] = [
-      { ok: true, output: { ok: true, command: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main' } },
+      { ok: true, output: { ok: true, automation: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main' } },
       { ok: false, error: 'the state could not be written' },
       { ok: true, output: { ok: true } },
     ]
@@ -1831,10 +1831,10 @@ describe('the Edit panel of a row a person made', () => {
   })
 
   test('a pick of "No limit" left on this computer for a row whose file has only a shell line goes once the person picks a pace: it would stand in for the pace in the file', async () => {
-    const watch = { command: 'watch', when: 'gh api threads', description: 'Look for new threads.', onThisComputer: true, editable: true }
+    const watch = { automation: 'watch', when: 'gh api threads', description: 'Look for new threads.', onThisComputer: true, editable: true }
     const status = { ...STATUS, paces: { watch: { work: true } }, schedule: [...STATUS.schedule, watch] }
     const shown = { ok: true, name: 'watch', prompt: 'Look for new threads.', when: 'gh api threads', file: '.scheduler/automations/watch.md', onThisComputer: true }
-    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : args[0] === 'show' ? { ok: true, output: shown } : { ok: true, output: { ok: true, command: 'watch', file: shown.file, startsFrom: 'HEAD', onThisComputer: true } }))
+    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : args[0] === 'show' ? { ok: true, output: shown } : { ok: true, output: { ok: true, automation: 'watch', file: shown.file, startsFrom: 'HEAD', onThisComputer: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('watch')
@@ -1854,10 +1854,10 @@ describe('what a row runs on', () => {
   const RUNS = {
     ...STATUS,
     schedule: [
-      { command: 'post-merge-cleanup', every: '1d', ...ON_CLAUDE },
-      { command: 'update-tickets', every: '15m', model: 'haiku', modelAgent: 'claude-code', ...ON_CLAUDE },
-      { command: 'say-pear', every: '1d', agent: 'codex', able: ['claude-code', 'codex'] },
-      { command: 'tidy', every: '1d', onThisComputer: true, editable: true, ...ANY_AGENT },
+      { automation: 'post-merge-cleanup', every: '1d', ...ON_CLAUDE },
+      { automation: 'update-tickets', every: '15m', model: 'haiku', modelAgent: 'claude-code', ...ON_CLAUDE },
+      { automation: 'say-pear', every: '1d', agent: 'codex', able: ['claude-code', 'codex'] },
+      { automation: 'tidy', every: '1d', onThisComputer: true, editable: true, ...ANY_AGENT },
     ],
   }
   const runs = (over: object = {}, saved: () => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) =>
@@ -1876,7 +1876,7 @@ describe('what a row runs on', () => {
     expect(await inForce('tidy')).toContain('. Claude Code. ')
     cleanup()
     // A model picked while the row ran on another agent is none: the row says what it starts on now.
-    const moved = runs({ models: { 'post-merge-cleanup': { agent: 'codex', model: 'gpt-5.5' } }, lastTick: { ...STATUS.lastTick, decisions: [{ command: 'post-merge-cleanup', outcome: 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills' }] } })
+    const moved = runs({ models: { 'post-merge-cleanup': { agent: 'codex', model: 'gpt-5.5' } }, lastTick: { ...STATUS.lastTick, decisions: [{ automation: 'post-merge-cleanup', outcome: 'not an automation of Codex: its skill is only under .claude/skills, not .agents/skills' }] } })
     show(moved.host)
     await screen.findByRole('region', { name: 'gemstack' })
     // What the last look said of an agent the row is no longer on is not said: the files say Claude Code can run it.
@@ -2342,7 +2342,7 @@ describe('the "New automation" form', () => {
   test("Save runs `add` in the project and then says where the file is, that it is the person's to commit, and where it has to get to before its row can start; a save that is refused says why and keeps what was typed", async () => {
     const added: ModuleCommandResult[] = [
       { ok: false, error: 'that name is taken: .claude/skills/answer-comments' },
-      { ok: true, output: { ok: true, command: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } },
+      { ok: true, output: { ok: true, automation: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } },
     ]
     const { host, runCommand, call } = scheduler((_, args) => (args[0] === 'add' ? added.shift()! : { ok: true, output: { ok: true } }))
     show(host)
@@ -2396,7 +2396,7 @@ describe('the "New automation" form', () => {
     fireEvent.keyDown(form, { key: 'Escape' })
     expect(screen.getByRole('group', { name: 'New automation' })).toBeTruthy()
     await waitFor(() => expect(runCommand.mock.calls.filter(([, args]) => args[0] === 'add').length).toBe(1))
-    answer({ ok: true, output: { ok: true, command: 'daily-notes', file: '.claude/skills/daily-notes/SKILL.md', startsFrom: 'HEAD' } })
+    answer({ ok: true, output: { ok: true, automation: 'daily-notes', file: '.claude/skills/daily-notes/SKILL.md', startsFrom: 'HEAD' } })
     const panel = await screen.findByText(/^It cannot start until/)
     expect(panel.textContent).toContain('It cannot start until you commit the file.')
     expect(screen.getByRole('group', { name: 'New automation' }).textContent).toContain('It is in the list now, switched off.')
@@ -2442,7 +2442,7 @@ describe('the "New automation" form', () => {
   })
 
   test('"Who gets it": shared with the project by default; "Only on this computer" saves with --private, and the saved panel says nothing is to commit and the row can start at once', async () => {
-    const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? { ok: true, output: { ok: true, command: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisComputer: true } } : { ok: true, output: { ok: true } }))
+    const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? { ok: true, output: { ok: true, automation: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisComputer: true } } : { ok: true, output: { ok: true } }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))
     const form = screen.getByRole('group', { name: 'New automation' })
@@ -2471,7 +2471,7 @@ describe('the "New automation" form', () => {
   })
 
   test('a time of day typed in the form is this computer\'s: Save runs `add`, then `pace` with the interval and the time; a `pace` that is not taken still leaves the automation saved, and the form says its time was not kept', async () => {
-    const added = { ok: true as const, output: { ok: true, command: 'daily-notes', file: '.claude/skills/daily-notes/SKILL.md', startsFrom: 'origin/main' } }
+    const added = { ok: true as const, output: { ok: true, automation: 'daily-notes', file: '.claude/skills/daily-notes/SKILL.md', startsFrom: 'origin/main' } }
     let keep: ModuleCommandResult = { ok: true, output: { ok: true } }
     const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? added : keep))
     show(host)
@@ -2509,12 +2509,12 @@ describe('the "New automation" form', () => {
 describe("the rows are the project's files as they stand", () => {
   test("a new row is in the list the moment Save is pressed, also where no scheduler is running: the rows are read again from the project's files while the saved note is still open", async () => {
     let added = false
-    const made = { command: 'answer-replies', every: '1d', description: 'Answer each new reply.', editable: true }
+    const made = { automation: 'answer-replies', every: '1d', description: 'Answer each new reply.', editable: true }
     const { host } = hostAnswering((_, args) => {
       // No scheduler runs here, and none ever looked: there is no last tick to list anything.
       if (args[0] === 'status') return { ok: true, output: { ok: true, on: false, keepAlive: false, running: false, schedule: added ? [...STATUS.schedule, made] : STATUS.schedule, unreadable: [] } }
       if (args[0] === 'add') added = true
-      return { ok: true, output: args[0] === 'add' ? { ok: true, command: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } : { ok: true } }
+      return { ok: true, output: args[0] === 'add' ? { ok: true, automation: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } : { ok: true } }
     })
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))
@@ -2534,10 +2534,10 @@ describe("the rows are the project's files as they stand", () => {
   test("an edited row says its new words the moment its save is over: what it does and its pace are read again from its file, with no scheduler having looked since", async () => {
     let edited = false
     const { host, runCommand } = hostAnswering((_, args) => {
-      if (args[0] === 'status') return { ok: true, output: edited ? { ...MINE, schedule: MINE.schedule.map(c => (c.command === 'tidy' ? { ...c, every: '2d', description: 'Tidy up, gently.' } : c)) } : MINE }
+      if (args[0] === 'status') return { ok: true, output: edited ? { ...MINE, schedule: MINE.schedule.map(c => (c.automation === 'tidy' ? { ...c, every: '2d', description: 'Tidy up, gently.' } : c)) } : MINE }
       if (args[0] === 'show') return { ok: true, output: KEPT }
       if (args[0] === 'edit') edited = true
-      return { ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } }
+      return { ok: true, output: { ok: true, automation: 'tidy', file: KEPT.file, startsFrom: 'HEAD', onThisComputer: true } }
     })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2585,7 +2585,7 @@ describe("the rows are the project's files as they stand", () => {
 describe('a save held against what the panel opened', () => {
   /** What `show` answers for the shared automation, with the tool's name for what its file says. */
   const VERSIONED = { ...SHOWN, version: 'v1' }
-  const written = (version: string): ModuleCommandResult => ({ ok: true, output: { ok: true, command: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main', version } })
+  const written = (version: string): ModuleCommandResult => ({ ok: true, output: { ok: true, automation: 'answer-comments', file: SHOWN.file, startsFrom: 'origin/main', version } })
   const versioned = (saved: (args: string[]) => ModuleCommandResult) => hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: MINE } : args[0] === 'show' ? { ok: true, output: VERSIONED } : saved(args)))
 
   test("Save says which version of the file the panel opened, last on the line, so a change made to the file by hand since is not written over; the refusal is said like any other, and the panel stays open with what was typed", async () => {
@@ -2644,7 +2644,7 @@ describe('a row with each', () => {
   const EACH = {
     ...STATUS,
     switches: { reply: '2026-10-03T08:00:00.000Z' },
-    schedule: [STATUS.schedule[1], { command: 'reply', when: 'npx replies', waitsFor: 'when a maintainer wrote /agent', description: 'Answer /agent.', each: true, ...ON_CLAUDE }],
+    schedule: [STATUS.schedule[1], { automation: 'reply', when: 'npx replies', waitsFor: 'when a maintainer wrote /agent', description: 'Answer /agent.', each: true, ...ON_CLAUDE }],
   }
   const each = (over: object = {}, saved: (args: string[]) => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) =>
     hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...EACH, ...over } } : saved(args)))
@@ -2659,7 +2659,7 @@ describe('a row with each', () => {
   })
 
   test('a session the last look could not continue, its coding agent not ready, holds back that session alone: the row still runs now, beside a session it continued', async () => {
-    const decisions = [{ command: 'reply', outcome: 'session on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
+    const decisions = [{ automation: 'reply', outcome: 'session on-codex not resumed: not ready: codex is not signed in.' }, { automation: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
     const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], able: ['claude-code', 'codex'] }], lastTick: { at: STATUS.lastTick.at, decisions } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2693,18 +2693,18 @@ describe('a row with each', () => {
   })
 
   test("what the scheduler last decided says the reason of a session it did not resume or start in the page's words, and nothing of one it did; \"Run now\" says whether it resumed or started a session, which \"Open it\" opens", async () => {
-    const capped = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'session r2 not resumed: cap reached (1 in flight: r1 on this-box)' }] } })
+    const capped = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ automation: 'reply', outcome: 'session r2 not resumed: cap reached (1 in flight: r1 on this-box)' }] } })
     show(capped.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('One is already running')).toBeTruthy()
     cleanup()
-    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
+    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ automation: 'reply', outcome: 'no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
     show(usageLimit.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('Waits: Current week is 99% used')).toBeTruthy()
     cleanup()
     for (const [answer, said] of [[{ session: 'r1', resumed: true }, 'Resumed a session. Open it'], [{ session: 'r2' }, 'Started a session. Open it']] as const) {
-      const { host, runCommand } = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'resumed r1', session: 'r1' }] } }, args => (args[0] === 'now' ? { ok: true, output: { ok: true, command: 'reply', ...answer } } : { ok: true, output: { ok: true } }))
+      const { host, runCommand } = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ automation: 'reply', outcome: 'resumed r1', session: 'r1' }] } }, args => (args[0] === 'now' ? { ok: true, output: { ok: true, automation: 'reply', ...answer } } : { ok: true, output: { ok: true } }))
       show(host)
       await screen.findByRole('region', { name: 'gemstack' })
       expect(within(row('/reply')).queryByText(/resumed/i)).toBeNull()

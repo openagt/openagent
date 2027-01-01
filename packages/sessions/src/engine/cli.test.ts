@@ -58,13 +58,13 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.equal(relabelled.code, 2)
     assert.match(relabelled.err, /--resume takes no --id/)
     // An image is named by its name in the image store, one this computer keeps: never a path.
-    // Nobody asked for a session a row started: said with the row, and of a new session nobody's words called for.
-    for (const argv of [['--scheduled'], ['--row', 'reply', '--called-by', 'rom', '--scheduled'], ['--resume', '2026-09-17T20-00-00-000Z', '--row', 'reply', '--scheduled']]) {
+    // Nobody asked for a session an automation started: said with the automation, and of a new session nobody's words called for.
+    for (const argv of [['--scheduled'], ['--automation', 'reply', '--called-by', 'rom', '--scheduled'], ['--resume', '2026-09-17T20-00-00-000Z', '--automation', 'reply', '--scheduled']]) {
       const unasked = await run(repo, 'run', 'go on', ...argv)
       assert.equal(unasked.code, 2, argv.join(' '))
-      assert.match(unasked.err, /--scheduled says, with --row and no --called-by, that nobody asked for a new session/)
+      assert.match(unasked.err, /--scheduled says, with --automation and no --called-by, that nobody asked for a new session/)
     }
-    const byAgent = await run(repo, 'run', 'go on', '--row', 'reply', '--by-agent')
+    const byAgent = await run(repo, 'run', 'go on', '--automation', 'reply', '--by-agent')
     assert.equal(byAgent.code, 2)
     assert.match(byAgent.err, /--by-agent says, with --called-by/)
     const pathed = await run(repo, 'run', 'What does it say?', '--image', '/etc/passwd')
@@ -163,18 +163,18 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.match(emptyHanded.err, /--attach needs a text/)
     const rowless = await run(repo, 'run', 'Read the docs', '--called-by', 'brillout')
     assert.equal(rowless.code, 2)
-    assert.match(rowless.err, /--called-by names, with --row, the username on the git host whose words called for the session/)
-    const nobody = await run(repo, 'run', 'Read the docs', '--row', 'reply', '--called-by', 'two words')
+    assert.match(rowless.err, /--called-by names, with --automation, the username on the git host whose words called for the session/)
+    const nobody = await run(repo, 'run', 'Read the docs', '--automation', 'reply', '--called-by', 'two words')
     assert.equal(nobody.code, 2)
     assert.match(nobody.err, /--called-by names/)
-    for (const line of [['run', 'Read the docs', '--row', 'reply', '--plugin', 'replies'], ['run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--plugin', 'replies']]) {
+    for (const line of [['run', 'Read the docs', '--automation', 'reply', '--plugin', 'replies'], ['run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--plugin', 'replies']]) {
       const pluginNoRow = await run(repo, ...line)
       assert.equal(pluginNoRow.code, 2)
-      assert.match(pluginNoRow.err, /--plugin names, on a resume with --row, the plugin whose skill gives the row/)
+      assert.match(pluginNoRow.err, /--plugin names, on a resume with --automation, the plugin whose skill gives the automation/)
     }
-    const unnamed = await run(repo, 'run', 'Read the docs', '--row', ' ')
+    const unnamed = await run(repo, 'run', 'Read the docs', '--automation', ' ')
     assert.equal(unnamed.code, 2)
-    assert.match(unnamed.err, /--row names the scheduler's row that starts or resumes a session/)
+    assert.match(unnamed.err, /--automation names the automation that starts or resumes a session/)
     const restarted = await run(repo, 'run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--started', '2026-10-09T10:00:00.000Z')
     assert.equal(restarted.code, 2)
     assert.match(restarted.err, /--resume takes no --started/)

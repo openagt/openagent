@@ -68,8 +68,8 @@ export function SchedulerCard({ projects }: UiCardProps) {
             {rows.map(row => {
               const status = schedulerStatus(row)
               const stopped = schedulerStopped(row)
-              const on = row.commands.filter(command => command.on)
-              const off = offWords(row.commands.length - on.length, on.length)
+              const on = row.automations.filter(automation => automation.on)
+              const off = offWords(row.automations.length - on.length, on.length)
               return (
                 <li key={row.project.id} aria-label={row.project.name} className="relative px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
                   <div className="flex items-center gap-2">
@@ -88,11 +88,11 @@ export function SchedulerCard({ projects }: UiCardProps) {
                   </div>
                   {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground"><CodeWords text={row.error} /></p>}
                   {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">No automation starts. {toPage('How to start the scheduler')}</p>}
-                  {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No automations yet. {toPage('New automation')}</p>}
+                  {row.error === undefined && row.automations.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No automations yet. {toPage('New automation')}</p>}
                   {on.length > 0 && (
                     <ul className="mt-2">
-                      {on.map(command => (
-                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} sessionHref={session => host.sessionHref(row.project.id, session)} onOpenSession={session => host.openSession(row.project.id, session)} reload={reload} />
+                      {on.map(automation => (
+                        <OnRow key={automation.automation} project={row.project} automation={automation} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} sessionHref={session => host.sessionHref(row.project.id, session)} onOpenSession={session => host.openSession(row.project.id, session)} reload={reload} />
                       ))}
                     </ul>
                   )}
@@ -121,18 +121,18 @@ export function SchedulerCard({ projects }: UiCardProps) {
  * started opens from it. At its end, "Run now" starts one at once, and what it answered
  * stays on the row: the session it started, or why none did.
  */
-function OnRow({ project, command, stopped, lookedAt, sessionHref, onOpenSession, reload }: { project: UiProject; command: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; sessionHref: (session: string) => string; onOpenSession: (session: string) => void; reload: () => Promise<void> }) {
+function OnRow({ project, automation, stopped, lookedAt, sessionHref, onOpenSession, reload }: { project: UiProject; automation: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; sessionHref: (session: string) => string; onOpenSession: (session: string) => void; reload: () => Promise<void> }) {
   const host = useModuleHost()
   const down = useOpenAgentDown()
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<Answered>()
-  const started = said?.started || command.decision?.session
+  const started = said?.started || automation.decision?.session
   // Switched on, and still not starting: no green dot, and why in the warning colour.
-  const held = cannotRun(command) !== undefined || heldBy(command) !== undefined || checkFailed(command)
+  const held = cannotRun(automation) !== undefined || heldBy(automation) !== undefined || checkFailed(automation)
   const runNow = async (): Promise<void> => {
     setBusy(true)
     setSaid(undefined)
-    const answer = await runScheduler(host, project.id, ['now', command.command])
+    const answer = await runScheduler(host, project.id, ['now', automation.automation])
     await reload().catch(() => {})
     setBusy(false)
     setSaid(startedNow(answer))
@@ -142,11 +142,11 @@ function OnRow({ project, command, stopped, lookedAt, sessionHref, onOpenSession
     // whole on hover), so "Run now" stays in the card, never a second line that leaves the rows at uneven gaps.
     <li className="-mx-4 flex items-center gap-3 bg-card px-4 text-sm transition-colors hover:bg-accent md:h-10 max-md:h-11">
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', stopped || held ? 'bg-muted-foreground/50' : 'bg-success')} />
-      <span title={rowTitle(command)} className="min-w-0 truncate font-mono text-xs font-medium">{rowTitle(command)}</span>
+      <span title={rowTitle(automation)} className="min-w-0 truncate font-mono text-xs font-medium">{rowTitle(automation)}</span>
       {/* While the scheduler is stopped a row has no next start: the line above says why. */}
       {!stopped && (
-        <span title={startsNext(command)} className={cn('min-w-0 shrink-[1000] truncate text-xs', held ? 'text-warning' : 'text-muted-foreground')}>
-          <CodeWords text={startsNext(command)} />
+        <span title={startsNext(automation)} className={cn('min-w-0 shrink-[1000] truncate text-xs', held ? 'text-warning' : 'text-muted-foreground')}>
+          <CodeWords text={startsNext(automation)} />
         </span>
       )}
       {started !== undefined && started !== '' && (
@@ -165,13 +165,13 @@ function OnRow({ project, command, stopped, lookedAt, sessionHref, onOpenSession
         </span>
       )}
       {/* Not where it would start nothing: what held every start back at the last look holds this one too. */}
-      {cannotRun(command) === undefined && (stopped || heldBy(command) !== 'every start') && (
+      {cannotRun(automation) === undefined && (stopped || heldBy(automation) !== 'every start') && (
         <Button
           variant="secondary"
           size="sm"
           disabled={busy || down}
           onClick={() => void runNow()}
-          aria-label={`Run ${rowTitle(command)} now`}
+          aria-label={`Run ${rowTitle(automation)} now`}
           className="ml-auto"
         >
           {busy ? 'Starting…' : 'Run now'}

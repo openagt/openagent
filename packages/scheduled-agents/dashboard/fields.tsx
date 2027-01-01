@@ -477,14 +477,14 @@ function withPicked(first: string, offered: readonly { value: string; label: str
  * and another model its level: each is one agent's, a level one model's.
  */
 export function RunsOnFields({
-  command,
+  automation,
   agents,
   accounts,
   picked,
   disabled,
   onChange,
 }: {
-  command: Pick<AutomationStatus, 'skillModel' | 'skillModelAgent' | 'able'>
+  automation: Pick<AutomationStatus, 'skillModel' | 'skillModelAgent' | 'able'>
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
   /** Each coding agent's accounts on this computer, by name. */
@@ -496,9 +496,9 @@ export function RunsOnFields({
   const { agent, model, effort, account } = picked
   const lists = agents.find(a => a.value === agent)
   const listed = lists?.models ?? []
-  const skillsModel = agent === command.skillModelAgent ? command.skillModel : undefined
+  const skillsModel = agent === automation.skillModelAgent ? automation.skillModel : undefined
   const follows = skillsModel !== undefined ? `As the skill says (${modelLabel(agents, agent, skillsModel)})` : AS_DEFAULT
-  const unable = AGENTS.filter(a => !command.able.includes(a))
+  const unable = AGENTS.filter(a => !automation.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
   const models = withPicked(follows, listed, model)
   // The model the sessions start on, where the row names one: the levels are its own.
@@ -519,7 +519,7 @@ export function RunsOnFields({
           </SelectTrigger>
           <SelectContent>
             {AGENTS.map(a => (
-              <SelectItem key={a} value={a} disabled={!command.able.includes(a) && a !== agent}>
+              <SelectItem key={a} value={a} disabled={!automation.able.includes(a) && a !== agent}>
                 {AGENT_LABELS[a]}
               </SelectItem>
             ))}

@@ -16,7 +16,7 @@ import { localHost } from './host.js'
 import { inboxPath } from './live-card.js'
 import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedSession } from './runner.js'
-import { resumeSession, runCommand } from './session.js'
+import { resumeSession, runSession } from './session.js'
 import { IN_FOLDER_COMMIT_LINE } from './coding-agent-session.js'
 import type { SessionPlugin } from '../plugin.js'
 import { noFolder, testSession, ticking, wrap } from './session-test-support.js'
@@ -62,7 +62,7 @@ test("a session in the project's folder edits it where the person left it, commi
       await writeFile(join(cwd, prompt.includes('more') ? 'more.txt' : 'fixed.txt'), 'fixed\n')
     })
     const now = ticking()
-    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now, ...testSession() })
+    const outcome = await runSession(repo, { prompt: 'fix it', driver, inFolder: true, now, ...testSession() })
     assert.equal(outcome.status, 'done')
     const own = copyPath(repo, outcome.id)
     assert.deepEqual([driver.starts[0]?.cwd, driver.starts[0]?.skillsFolder], [repo, own])
@@ -106,7 +106,7 @@ test("a session in the project's folder edits it where the person left it, commi
 test("a session in the project's folder at Commit is told to commit only its own changes, on the branch the folder is on", async () => {
   const repo = await busyRepo()
   try {
-    const outcome = await runCommand(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), ...testSession() })
+    const outcome = await runSession(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), ...testSession() })
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
     assert.equal(start?.['added'], IN_FOLDER_COMMIT_LINE)
     assert.match(IN_FOLDER_COMMIT_LINE, /none of the person's/)
@@ -125,7 +125,7 @@ test("two sessions in the project's folder at once: a message to one reaches it 
     const names = ['one', 'two'] as const
     const outcomes = await Promise.all(
       names.map(name =>
-        runCommand(repo, {
+        runSession(repo, {
           prompt: `run ${name}`,
           driver: workingDriver(async (_cwd, _prompt, own) => {
             if (++up === names.length) bothUp()

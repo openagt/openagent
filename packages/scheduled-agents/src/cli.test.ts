@@ -113,27 +113,27 @@ test('stop --unless-keep-alive leaves a keep-alive scheduler running, and stops 
   }
 })
 
-test('switch writes this computer\'s switch for an automation: only a command switched on is kept; switching on a command no skill schedules is refused, with why when its skill\'s schedule cannot be read; off is taken for any name', async () => {
+test('switch writes this computer\'s switch for an automation: only an automation switched on is kept; switching on an automation no skill schedules is refused, with why when its skill\'s schedule cannot be read; off is taken for any name', async () => {
   const repo = await testRepo()
   try {
     // The project's one skill schedules nothing.
     const none = await run(repo, 'switch', 'work-queue', 'on')
     assert.equal(none.code, 1)
-    assert.deepEqual(none.out, { ok: false, reason: 'not-scheduled', command: 'work-queue' })
+    assert.deepEqual(none.out, { ok: false, reason: 'not-scheduled', automation: 'work-queue' })
     assert.equal(none.err, 'no skill of this project schedules work-queue')
 
     await writeSkill(repo, 'work-queue', 'schedule:\n  when: npx queue\n')
     await writeSkill(repo, 'triage', 'schedule:\n  - word: quick\n    every: 6h\n  - word: consensual\n    every: 7d\n')
     const on = await run(repo, 'switch', 'triage quick', 'on')
     assert.equal(on.code, 0)
-    // The switch holds when it was switched on: a check of a command that never started asks what is new since then.
+    // The switch holds when it was switched on: a check of an automation that never started asks what is new since then.
     const before = Date.now()
     const switched = (on.out as { switches: Record<string, string> }).switches
     assert.deepEqual(Object.keys(switched), ['triage quick'])
     const at = Date.parse(switched['triage quick']!)
     assert.ok(at <= before && at > before - 60_000, `switched on just now, not at ${switched['triage quick']}`)
     await run(repo, 'switch', 'work-queue', 'on')
-    // Switching off a command nobody switched on changes nothing, and switching on one that is on keeps its time.
+    // Switching off an automation nobody switched on changes nothing, and switching on one that is on keeps its time.
     await run(repo, 'switch', 'triage consensual', 'off')
     await run(repo, 'switch', 'triage quick', 'on')
     const both = (await readState(repo, settings)).switches!
@@ -144,10 +144,10 @@ test('switch writes this computer\'s switch for an automation: only a command sw
     await run(repo, 'switch', 'work-queue', 'off')
     assert.equal((await readState(repo, settings)).switches, undefined)
 
-    // The skill alone is no command when its automations carry a word.
+    // The skill alone is no automation when its automations carry a word.
     const unknown = await run(repo, 'switch', 'triage', 'on')
     assert.equal(unknown.code, 1)
-    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
     assert.equal(unknown.err, 'no skill of this project schedules triage')
 
     // A skill whose schedule cannot be read: the refusal says why, not that nothing schedules it.
@@ -169,7 +169,7 @@ test('switch writes this computer\'s switch for an automation: only a command sw
   }
 })
 
-test("a command that comes and goes with its plugin is not switched off by itself: refused, with the plugin to switch off instead", async () => {
+test("an automation that comes and goes with its plugin is not switched off by itself: refused, with the plugin to switch off instead", async () => {
   const repo = await testRepo()
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-with-plugin-'))
   try {
@@ -187,7 +187,7 @@ test("a command that comes and goes with its plugin is not switched off by itsel
   }
 })
 
-test('who switched a command on is kept with its switch: the teammate it was run for, the agent whose session ran it, or on a computer of one person nobody named; switched off, it goes with the switch', async () => {
+test('who switched an automation on is kept with its switch: the teammate it was run for, the agent whose session ran it, or on a computer of one person nobody named; switched off, it goes with the switch', async () => {
   const repo = await testRepo()
   const env = { caller: process.env[CALLER_ENV], agent: process.env[SESSION_ID_ENV] }
   try {
@@ -213,12 +213,12 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes whether this computer\'s sessions of an automation merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its sessions finish, is refused', async () => {
+test('publish writes whether this computer\'s sessions of an automation merge every PR; the default is no pick to keep; an automation no skill schedules, or one whose skill says how its sessions finish, is refused', async () => {
   const repo = await testRepo()
   try {
     const none = await run(repo, 'publish', 'work-queue', 'merge')
     assert.equal(none.code, 1)
-    assert.deepEqual(none.out, { ok: false, reason: 'not-scheduled', command: 'work-queue' })
+    assert.deepEqual(none.out, { ok: false, reason: 'not-scheduled', automation: 'work-queue' })
 
     await writeSkill(repo, 'work-queue', 'schedule:\n  when: npx queue\n')
     await writeSkill(repo, 'triage', 'schedule:\n  word: quick\n  every: 6h\n')
@@ -233,11 +233,11 @@ test('publish writes whether this computer\'s sessions of an automation merge ev
     assert.deepEqual((await readState(repo, settings)).publishes, { 'triage quick': 'merge' })
 
     const tickets = await run(repo, 'publish', 'plan-tickets', 'merge')
-    assert.deepEqual([tickets.code, tickets.out, tickets.err], [1, { ok: false, reason: 'no-choice', command: 'plan-tickets', finishes: 'Only updates tickets. It never opens a pull request.' }, 'plan-tickets has no choice of how its sessions end: Only updates tickets. It never opens a pull request.'])
+    assert.deepEqual([tickets.code, tickets.out, tickets.err], [1, { ok: false, reason: 'no-choice', automation: 'plan-tickets', finishes: 'Only updates tickets. It never opens a pull request.' }, 'plan-tickets has no choice of how its sessions end: Only updates tickets. It never opens a pull request.'])
 
     const unknown = await run(repo, 'publish', 'triage-quick', 'pr')
     assert.equal(unknown.code, 1)
-    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', command: 'triage-quick' })
+    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', automation: 'triage-quick' })
     assert.equal(unknown.err, 'no skill of this project schedules triage-quick')
   } finally {
     await removeRepo(repo)
@@ -278,7 +278,7 @@ test("pace writes this computer's pace for an automation: an interval, a time of
     await run(repo, 'pace', 'triage quick', 'skill')
     await run(repo, 'pace', 'work-queue', 'skill')
 
-    // Switching a command on counts its time of day from then, so an automation ticked after its time waits for the next one.
+    // Switching an automation on counts its time of day from then, so an automation ticked after its time waits for the next one.
     await run(repo, 'pace', 'triage quick', '1d', '10:00')
     const pickedAt = ((await readState(repo, settings)).paces!['triage quick'] as { since: string }).since
     await new Promise(resolve => setTimeout(resolve, 5))
@@ -293,7 +293,7 @@ test("pace writes this computer's pace for an automation: an interval, a time of
     await run(repo, 'switch', 'triage quick', 'off')
     assert.equal(((await readState(repo, settings)).paces!['triage quick'] as { since: string }).since, switched.since, 'off changes nothing of the pace')
     await run(repo, 'pace', 'triage quick', 'skill')
-    // A command with no time of day is switched on with nothing else written.
+    // An automation with no time of day is switched on with nothing else written.
     await run(repo, 'switch', 'work-queue', 'on')
     assert.equal((await readState(repo, settings)).paces, undefined)
     await run(repo, 'switch', 'work-queue', 'off')
@@ -301,11 +301,11 @@ test("pace writes this computer's pace for an automation: an interval, a time of
     // "Whenever there is work" needs a check to ask.
     const noCheck = await run(repo, 'pace', 'triage quick', 'work')
     assert.equal(noCheck.code, 1)
-    assert.deepEqual(noCheck.out, { ok: false, reason: 'no-check', command: 'triage quick' })
+    assert.deepEqual(noCheck.out, { ok: false, reason: 'no-check', automation: 'triage quick' })
     assert.equal(noCheck.err, 'triage quick has no check, so nothing would say when there is work')
     const unknown = await run(repo, 'pace', 'triage', '1h')
     assert.equal(unknown.code, 1)
-    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
     assert.equal((await readState(repo, settings)).paces, undefined, 'a refusal writes nothing')
     // A pace left for a skill that is gone, or cannot be read any more, can always be taken back.
     await run(repo, 'pace', 'triage quick', '2d')
@@ -342,7 +342,7 @@ test("agents writes this computer's number of agents at once for an automation, 
 
     const unknown = await run(repo, 'agents', 'triage', '2')
     assert.equal(unknown.code, 1)
-    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+    assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
     // A number left for a skill that is gone can always be taken back.
     assert.equal((await run(repo, 'agents', 'never-heard-of', 'skill')).code, 0)
     // A skill whose schedule cannot be read: the refusal says why.
@@ -363,14 +363,14 @@ test("agents writes this computer's number of agents at once for an automation, 
   }
 })
 
-test("effort writes a level of the model a command's sessions start on here, kept with that model and taken back when the model or the agent changes; account writes one of the agent's accounts, refused for a name the agent has none by; `skill` takes either back", async () => {
+test("effort writes a level of the model an automation's sessions start on here, kept with that model and taken back when the model or the agent changes; account writes one of the agent's accounts, refused for a name the agent has none by; `skill` takes either back", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
     await writeSkill(repo, 'review', 'schedule:\n  every: 1d\n')
     // No model named here: a level would be one of whatever model is picked for new sessions.
     const unnamed = await run(repo, 'effort', 'review', 'high')
-    assert.deepEqual([unnamed.code, unnamed.out], [1, { ok: false, reason: 'no-model', command: 'review' }])
+    assert.deepEqual([unnamed.code, unnamed.out], [1, { ok: false, reason: 'no-model', automation: 'review' }])
     assert.equal(unnamed.err, 'review names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first')
     // The skill's model is one: the level is kept with it.
     assert.equal((await run(repo, 'effort', 'update-tickets', 'low')).code, 0)
@@ -388,7 +388,7 @@ test("effort writes a level of the model a command's sessions start on here, kep
     const own = await run(repo, 'account', 'review', 'This computer')
     assert.deepEqual([own.code, (own.out as { accounts: unknown }).accounts], [0, { review: { agent: 'claude-code', account: 'This computer' } }])
     const nobody = await run(repo, 'account', 'review', 'Work')
-    assert.deepEqual([nobody.code, nobody.out, nobody.err], [1, { ok: false, reason: 'no-account', command: 'review', agent: 'claude-code', account: 'Work' }, 'Claude Code has no account named Work on this computer: This computer'])
+    assert.deepEqual([nobody.code, nobody.out, nobody.err], [1, { ok: false, reason: 'no-account', automation: 'review', agent: 'claude-code', account: 'Work' }, 'Claude Code has no account named Work on this computer: This computer'])
     // An agent picked: the model, the level and the account go with it, each being one agent's.
     await run(repo, 'effort', 'review', 'high')
     await run(repo, 'model', 'review', 'opus')
@@ -418,7 +418,7 @@ test("effort writes a level of the model a command's sessions start on here, kep
   }
 })
 
-test("model writes, with a command and a word, the model this computer's sessions of that command start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the command's skill, and takes the command's model pick back; `skill` takes either back, for any name", async () => {
+test("model writes, with an automation and a word, the model this computer's sessions of that automation start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the automation's skill, and takes the automation's model pick back; `skill` takes either back, for any name", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
@@ -427,11 +427,11 @@ test("model writes, with a command and a word, the model this computer's session
     await mkdir(join(repo, '.agents', 'skills'), { recursive: true })
     await symlink(join('..', '..', '.claude', 'skills', 'review'), join(repo, '.agents', 'skills', 'review'))
     type Rows = { schedule: Record<string, unknown>[] }
-    const listed = async (): Promise<unknown[]> => ((await run(repo, 'status')).out as Rows).schedule.map(c => [c['command'], c['agent'], c['model'], c['able']])
+    const listed = async (): Promise<unknown[]> => ((await run(repo, 'status')).out as Rows).schedule.map(c => [c['automation'], c['agent'], c['model'], c['able']])
     // What the skills say: the agent each is made for, its model when it names one, and who can run it.
     assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
 
-    // A command and a model: that command's, on this computer. One word alone sets no model: a session named by none is on the person's own pick.
+    // An automation and a model: that automation's, on this computer. One word alone sets no model: a session named by none is on the person's own pick.
     assert.equal((await run(repo, 'model', 'sonnet')).code, 2)
     const cheap = await run(repo, 'model', 'review', 'haiku')
     assert.deepEqual([cheap.code, (cheap.out as { models: unknown }).models], [0, { review: { agent: 'claude-code', model: 'haiku' } }])
@@ -444,21 +444,21 @@ test("model writes, with a command and a word, the model this computer's session
     // What the skills say is listed as before: this computer's picks are the state's.
     assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
 
-    // An agent picked: the model picked for the command goes with it, since a model is one agent's.
+    // An agent picked: the model picked for the automation goes with it, since a model is one agent's.
     const codex = await run(repo, 'agent', 'review', 'codex')
     assert.deepEqual([codex.code, (codex.out as { runsOn: unknown }).runsOn, (codex.out as { models?: unknown }).models], [0, { review: 'codex' }, undefined])
     await run(repo, 'model', 'review', 'gpt-5.5')
     assert.deepEqual([(await readState(repo, settings)).runsOn, (await readState(repo, settings)).models], [{ review: 'codex' }, { review: { agent: 'codex', model: 'gpt-5.5' } }])
-    // The agent the command is made for is no pick to keep: the command follows its skill again, and Codex's model goes.
+    // The agent the automation is made for is no pick to keep: the automation follows its skill again, and Codex's model goes.
     await run(repo, 'agent', 'review', 'claude-code')
     assert.deepEqual([(await readState(repo, settings)).runsOn, (await readState(repo, settings)).models], [undefined, undefined])
     await run(repo, 'model', 'review', 'haiku')
     await run(repo, 'agent', 'review', 'skill')
     assert.deepEqual([(await readState(repo, settings)).runsOn, (await readState(repo, settings)).models], [undefined, undefined], 'taken back: no trace of either')
 
-    // An agent whose own skills folder does not hold the command's skill cannot run it: refused, in a sentence, and nothing is written.
+    // An agent whose own skills folder does not hold the automation's skill cannot run it: refused, in a sentence, and nothing is written.
     const elsewhere = await run(repo, 'agent', 'update-tickets', 'codex')
-    assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err], [1, { ok: false, reason: 'no-skill-there', command: 'update-tickets', agent: 'codex' }, "Codex reads a project's skills from .agents/skills, and the skill of update-tickets is only under .claude/skills"])
+    assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err], [1, { ok: false, reason: 'no-skill-there', automation: 'update-tickets', agent: 'codex' }, "Codex reads a project's skills from .agents/skills, and the skill of update-tickets is only under .claude/skills"])
     await mkdir(join(repo, '.agents', 'skills', 'codex-only'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'codex-only', 'SKILL.md'), '---\nname: codex-only\nschedule:\n  every: 1d\n---\nDo the job.\n')
     assert.equal((await run(repo, 'agent', 'codex-only', 'claude-code')).err, "Claude Code reads a project's skills from .claude/skills, and the skill of codex-only is only under .agents/skills")
@@ -474,9 +474,9 @@ test("model writes, with a command and a word, the model this computer's session
     assert.equal((await run(repo, 'agent', 'tidy', 'codex')).code, 0)
     assert.equal((await run(repo, 'model', 'tidy', 'gpt-5.5')).code, 0)
 
-    // A command no skill schedules is refused; a pick left for a skill that is gone can always be taken back.
-    assert.deepEqual((await run(repo, 'model', 'triage', 'haiku')).out, { ok: false, reason: 'not-scheduled', command: 'triage' })
-    assert.deepEqual((await run(repo, 'agent', 'triage', 'codex')).out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+    // An automation no skill schedules is refused; a pick left for a skill that is gone can always be taken back.
+    assert.deepEqual((await run(repo, 'model', 'triage', 'haiku')).out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
+    assert.deepEqual((await run(repo, 'agent', 'triage', 'codex')).out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
     assert.deepEqual([(await run(repo, 'model', 'never-heard-of', 'skill')).code, (await run(repo, 'agent', 'never-heard-of', 'skill')).code], [0, 0])
     const before = await readState(repo, settings)
     assert.match((await run(repo, 'agent', 'review', 'cursor')).err, /^cursor is none of skill, claude-code, codex/)
@@ -489,13 +489,13 @@ test("model writes, with a command and a word, the model this computer's session
     await writeState(repo, settings, { ...after, runsOn: { ...after.runsOn, 'new-one': 'codex' }, models: { ...after.models, 'new-one': { agent: 'codex', model: 'gpt-5.5' } } })
     assert.equal((await run(repo, 'add', 'new-one', '--prompt', 'Do the new thing.', '--every', '1d', '--private')).code, 0)
     const anew = await readState(repo, settings)
-    assert.deepEqual([anew.runsOn, anew.models], [{ review: 'codex' }, { 'codex-only': { agent: 'codex', model: 'gpt-5.5' } }], 'a name saved anew starts with nothing a command of that name left behind')
+    assert.deepEqual([anew.runsOn, anew.models], [{ review: 'codex' }, { 'codex-only': { agent: 'codex', model: 'gpt-5.5' } }], 'a name saved anew starts with nothing an automation of that name left behind')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test('set saves several settings of a command at once, each held against the ones given with it, whatever their order; when one is refused none is saved', async () => {
+test('set saves several settings of an automation at once, each held against the ones given with it, whatever their order; when one is refused none is saved', async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'review', 'schedule:\n  every: 1d\n')
@@ -521,7 +521,7 @@ test('set saves several settings of a command at once, each held against the one
       publishes: { review: 'merge' },
     })
 
-    // One refused, by its own words, by the command's skill, or by what the state says: none is saved.
+    // One refused, by its own words, by the automation's skill, or by what the state says: none is saved.
     for (const [argv, code, why] of [
       [['--agents=5', '--pace=often'], 2, /^often is none of skill, work/],
       [['--agents=5', '--pace=2d 10:00 11:00'], 2, /is no pace like 2d 10:00/],
@@ -535,7 +535,7 @@ test('set saves several settings of a command at once, each held against the one
       assert.deepEqual(await kept(), saved, argv.join(' '))
     }
     assert.match((await run(repo, 'set', 'review')).err, /^set needs what to set: --pace, --agents, --agent, --model, --effort, --account, --publish/)
-    assert.deepEqual((await run(repo, 'set', 'triage', '--agents=2')).out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+    assert.deepEqual((await run(repo, 'set', 'triage', '--agents=2')).out, { ok: false, reason: 'not-scheduled', automation: 'triage' })
 
     // Another agent takes back what was the last one's.
     assert.equal((await run(repo, 'set', 'review', '--agent=skill', '--publish=pr', '--pace=skill', '--agents=skill')).code, 0)
@@ -549,14 +549,14 @@ test("add saves a person's own automation as a command skill of the project, whi
   const repo = await testRepo()
   try {
     const added = await run(repo, 'add', 'answer-comments', '--prompt=- Answer each new comment below.', '--every', '15m', '--when=gh api comments --jq .', '--waits-for', 'when someone commented')
-    assert.deepEqual([added.code, added.out, added.err], [0, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
+    assert.deepEqual([added.code, added.out, added.err], [0, { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
     const text = await readFile(join(repo, '.claude', 'skills', 'answer-comments', 'SKILL.md'), 'utf8')
     assert.equal(text, '---\nname: answer-comments\ndescription: "- Answer each new comment below."\ndisable-model-invocation: true\nschedule:\n  every: 15m\n  waits-for: "when someone commented"\n  when: |-\n    gh api comments --jq .\n---\n\n- Answer each new comment below.\n')
     // An automation like any other: its switch is this computer's.
     assert.equal((await run(repo, 'switch', 'answer-comments', 'on')).code, 0)
     assert.deepEqual(Object.keys((await readState(repo, settings)).switches ?? {}), ['answer-comments'])
 
-    // Saved anew under a name a command had before: what that one left on this computer does not decide for the new one.
+    // Saved anew under a name an automation had before: what that one left on this computer does not decide for the new one.
     await run(repo, 'publish', 'answer-comments', 'merge')
     await run(repo, 'pace', 'answer-comments', '5m')
     await run(repo, 'agents', 'answer-comments', '3')
@@ -593,7 +593,7 @@ test('add --private keeps the automation on this computer alone: one file in the
   const repo = await testRepo()
   try {
     const added = await run(repo, 'add', 'watch-competitor', '--prompt', 'Look for new threads.', '--every', '1h', '--private')
-    assert.deepEqual([added.code, added.out, added.err], [0, { ok: true, command: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisComputer: true }, ''])
+    assert.deepEqual([added.code, added.out, added.err], [0, { ok: true, automation: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisComputer: true }, ''])
     assert.equal((await run(repo, 'switch', 'watch-competitor', 'on')).code, 0)
     assert.equal((await run(repo, 'pace', 'watch-competitor', '2h')).code, 0)
     const again = await run(repo, 'add', 'watch-competitor', '--prompt', 'Other.', '--every', '1d')
@@ -611,7 +611,7 @@ test("an automation kept on this computer that is not listed is refused in its o
     assert.equal((await run(repo, 'publish', 'tidy', 'merge')).code, 0)
     assert.equal((await run(repo, 'agents', 'tidy', '5')).code, 0)
     assert.equal((await run(repo, 'tick')).code, 0)
-    assert.deepEqual(((await readState(repo, settings)).lastTick?.schedule ?? []).map(c => [c.command, c.onThisComputer]), [['tidy', true]])
+    assert.deepEqual(((await readState(repo, settings)).lastTick?.schedule ?? []).map(c => [c.automation, c.onThisComputer]), [['tidy', true]])
     assert.deepEqual(Object.keys((await readState(repo, settings)).switches ?? {}), ['tidy'], 'a tick leaves the picks of an automation that is there')
     // A skill of the project gets the name: neither is listed, and the command line says so of the automation.
     await writeSkill(repo, 'tidy', 'schedule:\n  every: 1h\n')
@@ -622,11 +622,11 @@ test("an automation kept on this computer that is not listed is refused in its o
     assert.equal((await run(repo, 'tick')).code, 0)
     const cleared = await readState(repo, settings)
     assert.deepEqual([cleared.switches, cleared.publishes, cleared.agents], [undefined, undefined, undefined], 'what the automation was given is taken back')
-    // The person removes their file: the skill's command is listed, and it is off, like any skill that arrives.
+    // The person removes their file: the skill's automation is listed, and it is off, like any skill that arrives.
     await rm(join(repo, '.scheduler', 'automations', 'tidy.md'))
     assert.equal((await run(repo, 'tick')).code, 0)
     const after = await readState(repo, settings)
-    assert.deepEqual((after.lastTick?.schedule ?? []).map(c => [c.command, c.onThisComputer]), [['tidy', undefined]])
+    assert.deepEqual((after.lastTick?.schedule ?? []).map(c => [c.automation, c.onThisComputer]), [['tidy', undefined]])
     assert.equal(after.switches, undefined)
 
     // Removed with no skill of that name around: the switch does not wait for whatever takes the name next.
@@ -661,16 +661,16 @@ test("show answers an automation as it stands; edit saves it again under its nam
     }
     assert.equal((await run(repo, 'tick')).code, 0)
     const before = await readState(repo, settings)
-    assert.deepEqual((before.lastTick?.schedule ?? []).map(c => [c.command, c.editable]), [['answer-comments', true], ['tidy', true]])
+    assert.deepEqual((before.lastTick?.schedule ?? []).map(c => [c.automation, c.editable]), [['answer-comments', true], ['tidy', true]])
 
     // Saved again: a text that opens with a dash is the flag's own; the flags left out leave their parts as the file says them, and the state is as it was.
     const edited = await run(repo, 'edit', 'answer-comments', '--prompt=- Answer in one line.', '--every', '1h')
-    assert.deepEqual([edited.code, unversioned(edited.out), edited.err], [0, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
+    assert.deepEqual([edited.code, unversioned(edited.out), edited.err], [0, { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
     assert.deepEqual(unversioned((await run(repo, 'show', 'answer-comments')).out), { ok: true, name: 'answer-comments', prompt: '- Answer in one line.', every: '1h', when: 'gh api comments --jq .', waitsFor: 'when someone commented', file: '.claude/skills/answer-comments/SKILL.md' })
     // A schedule flag given empty removes its part: the check, and what it waited for with it.
     assert.equal((await run(repo, 'edit', 'answer-comments', '--when=')).code, 0)
     assert.deepEqual(unversioned((await run(repo, 'show', 'answer-comments')).out), { ok: true, name: 'answer-comments', prompt: '- Answer in one line.', every: '1h', file: '.claude/skills/answer-comments/SKILL.md' })
-    assert.deepEqual(unversioned((await run(repo, 'edit', 'tidy', '--prompt', 'Tidy up, gently.', '--when', 'true', '--every=')).out), { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', startsFrom: 'origin/main', onThisComputer: true })
+    assert.deepEqual(unversioned((await run(repo, 'edit', 'tidy', '--prompt', 'Tidy up, gently.', '--when', 'true', '--every=')).out), { ok: true, automation: 'tidy', file: '.scheduler/automations/tidy.md', startsFrom: 'origin/main', onThisComputer: true })
     assert.deepEqual(unversioned((await run(repo, 'show', 'tidy')).out), { ok: true, name: 'tidy', prompt: 'Tidy up, gently.', when: 'true', file: '.scheduler/automations/tidy.md', onThisComputer: true })
     assert.deepEqual(await readState(repo, settings), before, 'its switch, its pace, its number of agents and its publish pick stay its own')
     const unsaid = await run(repo, 'edit', 'tidy')
@@ -682,15 +682,15 @@ test("show answers an automation as it stands; edit saves it again under its nam
 
     // Removed: the file, what this computer held for it, and its line on the last tick's record; the other one keeps its own.
     const removed = await run(repo, 'remove', 'tidy')
-    assert.deepEqual([removed.code, removed.out, removed.err], [0, { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true }, ''])
+    assert.deepEqual([removed.code, removed.out, removed.err], [0, { ok: true, automation: 'tidy', file: '.scheduler/automations/tidy.md', onThisComputer: true }, ''])
     const after = await readState(repo, settings)
     assert.deepEqual([after.switches, after.paces, after.agents, after.publishes], [{ 'answer-comments': before.switches!['answer-comments'] }, { 'answer-comments': before.paces!['answer-comments'] }, { 'answer-comments': 3 }, { 'answer-comments': 'merge' }])
-    assert.deepEqual((after.lastTick?.schedule ?? []).map(c => c.command), ['answer-comments'])
-    assert.deepEqual((after.lastTick?.decisions ?? []).map(d => d.command), (before.lastTick?.decisions ?? []).map(d => d.command).filter(c => c !== 'tidy'))
-    assert.deepEqual((await run(repo, 'remove', 'answer-comments')).out, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'nothing', startsFrom: 'origin/main' })
+    assert.deepEqual((after.lastTick?.schedule ?? []).map(c => c.automation), ['answer-comments'])
+    assert.deepEqual((after.lastTick?.decisions ?? []).map(d => d.automation), (before.lastTick?.decisions ?? []).map(d => d.automation).filter(c => c !== 'tidy'))
+    assert.deepEqual((await run(repo, 'remove', 'answer-comments')).out, { ok: true, automation: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'nothing', startsFrom: 'origin/main' })
     const last = await readState(repo, settings)
     assert.deepEqual([last.switches, last.paces, last.agents, last.publishes], [undefined, undefined, undefined, undefined])
-    assert.deepEqual((last.lastTick?.schedule ?? []).map(c => c.command), [])
+    assert.deepEqual((last.lastTick?.schedule ?? []).map(c => c.automation), [])
     assert.deepEqual(await readdir(join(repo, '.claude', 'skills')), ['work-queue'])
     // A name saved anew after a removal starts off: nothing was left under it.
     assert.equal((await run(repo, 'add', 'tidy', '--prompt', 'Tidy again.', '--every', '1d', '--private')).code, 0)
@@ -711,7 +711,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
   }
 })
 
-test('a removal that finds nothing of the command in the state writes no state: a project that never had one gets none; and a command removed while a tick runs is not on that tick\'s record', async () => {
+test('a removal that finds nothing of the automation in the state writes no state: a project that never had one gets none; and an automation removed while a tick runs is not on that tick\'s record', async () => {
   const repo = await testRepo()
   try {
     assert.equal((await run(repo, 'add', 'tidy', '--prompt', 'Tidy up.', '--every', '1d', '--private')).code, 0)
@@ -726,16 +726,16 @@ test('a removal that finds nothing of the command in the state writes no state: 
     const ticked = await run(repo, 'tick')
     assert.equal(ticked.code, 0)
     const state = await readState(repo, settings)
-    assert.deepEqual((ticked.out as { schedule: { command: string }[] }).schedule.map(c => c.command), ['stays'], 'the answer is the record as written')
-    assert.deepEqual((state.lastTick?.schedule ?? []).map(c => c.command), ['stays'], 'what lists the record shows no automation for a file that is gone')
-    assert.deepEqual((state.lastTick?.decisions ?? []).map(d => [d.command, d.outcome]), [['stays', 'switched off on this computer']])
+    assert.deepEqual((ticked.out as { schedule: { automation: string }[] }).schedule.map(c => c.automation), ['stays'], 'the answer is the record as written')
+    assert.deepEqual((state.lastTick?.schedule ?? []).map(c => c.automation), ['stays'], 'what lists the record shows no automation for a file that is gone')
+    assert.deepEqual((state.lastTick?.decisions ?? []).map(d => [d.automation, d.outcome]), [['stays', 'switched off on this computer']])
     assert.equal(state.switches, undefined, 'and what it was given is taken back with it: off the record, the next tick would not know to')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("status lists the schedule as the project's files say it at that moment, with no tick and no scheduler: a command saved a moment ago, its new words once saved again, and none once removed; what cannot be listed is named with why; each command's last session is the one the last tick recorded", async () => {
+test("status lists the schedule as the project's files say it at that moment, with no tick and no scheduler: an automation saved a moment ago, its new words once saved again, and none once removed; what cannot be listed is named with why; each automation's last session is the one the last tick recorded", async () => {
   const repo = await testRepo()
   try {
     type Listed = { schedule: Record<string, unknown>[]; unreadable: unknown[]; lastTick?: unknown; running: boolean }
@@ -753,21 +753,21 @@ test("status lists the schedule as the project's files say it at that moment, wi
     assert.deepEqual(added.schedule, [
       // Each with the coding agent it is made for and the ones that can run it: a shared one's skill is in Claude Code's folder alone, one kept on this computer is handed to any.
       // A shared one is not yet where a session's copy starts, nor in git at all: nothing is committed for the person.
-      { command: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code'], untracked: true, notOn: 'origin/main' },
-      { command: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] },
+      { automation: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code'], untracked: true, notOn: 'origin/main' },
+      { automation: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] },
     ])
     // Saved again: its new words and its new pace at once.
     assert.equal((await run(repo, 'edit', 'tidy', '--prompt', 'Tidy up, gently.', '--every', '2d')).code, 0)
-    assert.deepEqual((await status()).schedule[1], { command: 'tidy', every: '2d', description: 'Tidy up, gently.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] })
+    assert.deepEqual((await status()).schedule[1], { automation: 'tidy', every: '2d', description: 'Tidy up, gently.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] })
     // A skill of the project counts the same, with how many at once when its skill says more than one.
     await writeSkill(repo, 'triage', 'description: Put the ready tickets on the queue.\nschedule:\n  every: 6h\n  agents: 2\n')
-    assert.deepEqual((await status()).schedule.map(c => [c['command'], c['agents'], c['editable']]), [['answer-comments', undefined, true], ['triage', 2, undefined], ['tidy', undefined, true]])
+    assert.deepEqual((await status()).schedule.map(c => [c['automation'], c['agents'], c['editable']]), [['answer-comments', undefined, true], ['triage', 2, undefined], ['tidy', undefined, true]])
 
     // What cannot be listed, read now: a skill whose schedule cannot be read, and an automation kept on this computer that has none.
     await writeSkill(repo, 'plan', 'schedule:\n  evry: 6h\n')
     await writeFile(join(repo, '.scheduler', 'automations', 'notes.md'), '---\nname: notes\n---\nWrite notes.\n')
     const partly = await status()
-    assert.deepEqual(partly.schedule.map(c => c['command']), ['answer-comments', 'triage', 'tidy'])
+    assert.deepEqual(partly.schedule.map(c => c['automation']), ['answer-comments', 'triage', 'tidy'])
     assert.equal(partly.unreadable.length, 2)
     assert.deepEqual(partly.unreadable.map(u => [(u as { skill: string }).skill, (u as { own?: true }).own, typeof (u as { reason: unknown }).reason]), [['plan', undefined, 'string'], ['notes', true, 'string']])
     assert.deepEqual((partly.unreadable[1] as { reason: string }).reason, 'it has no schedule')
@@ -776,18 +776,18 @@ test("status lists the schedule as the project's files say it at that moment, wi
     await rm(join(repo, '.scheduler', 'automations', 'notes.md'))
     assert.deepEqual((await status()).unreadable, [])
 
-    // The last session of each command is read off the session records, with no tick: a skill's command counts every computer's sessions, an automation kept here this computer's.
+    // The last session of each automation is read off the session records, with no tick: a skill's automation counts every computer's sessions, an automation kept here this computer's.
     const at = '2026-10-09T10:00:00.000Z'
     await recordSession(repo, { id: 'r1', startedAt: at, status: 'failed', intent: 'tidy', caller: { runner: { host: hostname() } } }, [])
     await recordSession(repo, { id: 'r2', startedAt: at, status: 'done', intent: '/triage', caller: { runner: { host: 'another-box' } } }, [])
     await recordSession(repo, { id: 'r0', startedAt: at, status: 'done', intent: '/gone', caller: { runner: { host: hostname() } } }, [])
     const ran = await status()
-    assert.deepEqual(ran.schedule.map(c => [c['command'], c['every'], c['lastSession']]), [['answer-comments', '15m', undefined], ['triage', '6h', { id: 'r2', at }], ['tidy', '2d', { id: 'r1', at, failed: true }]])
+    assert.deepEqual(ran.schedule.map(c => [c['automation'], c['every'], c['lastSession']]), [['answer-comments', '15m', undefined], ['triage', '6h', { id: 'r2', at }], ['tidy', '2d', { id: 'r1', at, failed: true }]])
     assert.equal((await readState(repo, settings)).lastTick, undefined)
     // Removed: gone at once, whatever the last tick's record still says.
     assert.equal((await run(repo, 'remove', 'answer-comments')).code, 0)
     assert.equal((await run(repo, 'remove', 'tidy')).code, 0)
-    assert.deepEqual((await status()).schedule.map(c => c['command']), ['triage'])
+    assert.deepEqual((await status()).schedule.map(c => c['automation']), ['triage'])
     // Reading it wrote nothing.
     const before = await readFile(statePath(repo), 'utf8').catch(() => 'no state')
     await status()
@@ -860,20 +860,20 @@ test('write-line needs the words and an agent it knows: a usage error, with no a
   }
 })
 
-test('now starts nothing for a command no skill schedules, or one its coding agent cannot run, and says why: a refusal, with the decision in the tick\'s words', async () => {
+test('now starts nothing for an automation no skill schedules, or one its coding agent cannot run, and says why: a refusal, with the decision in the tick\'s words', async () => {
   const repo = await testRepo()
   try {
     const unknown = await run(repo, 'now', 'nope')
-    assert.deepEqual([unknown.code, unknown.out], [1, { ok: false, reason: 'not-scheduled', command: 'nope' }])
+    assert.deepEqual([unknown.code, unknown.out], [1, { ok: false, reason: 'not-scheduled', automation: 'nope' }])
     // Made for Codex, as its skill says, and only in Claude Code's folder: Codex would find no skill of that name.
     await writeSkill(repo, 'for-codex', 'schedule:\n  every: 1d\n  agent: codex\n')
     const elsewhere = await run(repo, 'now', 'for-codex')
-    const outcome = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
-    assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err.split('\n').at(-1)], [1, { ok: false, reason: 'not-started', command: 'for-codex', outcome }, outcome])
+    const outcome = 'not an automation of Codex: its skill is only under .claude/skills, not .agents/skills'
+    assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err.split('\n').at(-1)], [1, { ok: false, reason: 'not-started', automation: 'for-codex', outcome }, outcome])
     // A skill that is only in Codex's folder is Codex's to run: it gets as far as where a session's copy starts, where nobody published it.
     await mkdir(join(repo, '.agents', 'skills', 'codex-only'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'codex-only', 'SKILL.md'), '---\nname: codex-only\nschedule:\n  every: 1d\n---\nDo the job.\n')
-    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there")
+    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a session's copy starts from origin/main, and the automation's skill is not there")
     // Nothing was written for a session that never was.
     assert.equal((await readState(repo, settings)).lastTick, undefined)
   } finally {
@@ -890,8 +890,8 @@ test('tick on a project with the scheduler off: the branch is pulled, nothing is
     const out = ticked.out as { ok: boolean; note?: string; decisions: unknown[]; schedule: unknown[] }
     assert.equal(out.note, 'off')
     assert.deepEqual(out.decisions, [])
-    // The tick lists the commands the project's skills schedule, on or off: what a dashboard draws.
-    assert.deepEqual(out.schedule, [{ command: 'work-queue', when: 'echo []', waitsFor: 'when the queue holds a task', agent: 'claude-code', able: ['claude-code'] }])
+    // The tick lists the automations the project's skills schedule, on or off: what a dashboard draws.
+    assert.deepEqual(out.schedule, [{ automation: 'work-queue', when: 'echo []', waitsFor: 'when the queue holds a task', agent: 'claude-code', able: ['claude-code'] }])
     assert.equal((await readState(repo, settings)).lastTick?.note, 'off')
   } finally {
     await removeRepo(repo)
@@ -903,8 +903,8 @@ test('an automation with each takes this computer\'s coding agent, model and pub
   try {
     await writeSkill(repo, 'reply', 'schedule:\n  each: true\n  when: npx replies\n')
     for (const args of [['switch', 'reply', 'on'], ['pace', 'reply', '10m'], ['agents', 'reply', '2'], ['model', 'reply', 'sonnet'], ['publish', 'reply', 'merge']]) assert.equal((await run(repo, ...args)).code, 0)
-    const status = (await run(repo, 'status')).out as { schedule: { command: string; each?: true }[] }
-    assert.deepEqual(status.schedule.map(c => [c.command, c.each]), [['reply', true]])
+    const status = (await run(repo, 'status')).out as { schedule: { automation: string; each?: true }[] }
+    assert.deepEqual(status.schedule.map(c => [c.automation, c.each]), [['reply', true]])
   } finally {
     await removeRepo(repo)
   }

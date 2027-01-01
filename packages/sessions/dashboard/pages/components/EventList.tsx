@@ -8,7 +8,7 @@ import { isPerson } from '../../../src/in-dashboard/log/by-words.js'
 import { formatSessionEvent } from '../../../src/in-dashboard/log/event-line.js'
 import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
-import { schedulerAutomation, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
+import { automationCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentStarts, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { rowWords, type RowWords } from '../lib/row-words.js'
@@ -153,7 +153,7 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
   if (answer) return <Answer {...answer} asked={askedIn(asked)} sent={sent} from={byOther(sentBy(e))} />
   if (answeredHere) return <Answer {...answeredHere} asked={askedIn(choiceRow?.choice)} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e, chat.promptCards)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerAutomation(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e, chat.promptCards)} text={schedulerPrinted(e) ?? message} sent={sent} command={automationCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
         <Prompt text={message} at={e.at} sent={sent} attachments={attachmentsSent(e)} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />

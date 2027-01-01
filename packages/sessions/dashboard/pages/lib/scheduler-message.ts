@@ -20,7 +20,7 @@ const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 /** The line that ends a long print the scheduler cut after a whole line (`scheduled-agents`' `check.ts`). */
 const CUT = /\n\(cut: the check printed .*\)$/
 
-/** What the row's check printed, in the text the scheduler sent: after its opening sentence, when it has one. */
+/** What the automation's check printed, in the text the scheduler sent: after its opening sentence, when it has one. */
 function printedIn(sent: string): string {
   const opening = OPENING.exec(sent)
   return opening ? sent.slice(opening.index + opening[0].length) : sent
@@ -33,13 +33,13 @@ function printedIn(sent: string): string {
  */
 export function schedulerNews(e: SessionEvent, readers: readonly PromptCards[]): UiPromptCards | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
-  const row = schedulerRow(e)
-  if (row === undefined) return undefined
+  const automation = automationOf(e)
+  if (automation === undefined) return undefined
   const event = e.event
   const sent = printedIn(event.type === 'steered' ? event.text : (event.found ?? event.prompt))
   const cut = CUT.test(sent)
   const printed = cut ? sent.replace(CUT, '') : sent
-  const prompt: UiPrompt = { text: printed, automation: row, ...(cut ? { shortened: true as const } : {}) }
+  const prompt: UiPrompt = { text: printed, automation, ...(cut ? { shortened: true as const } : {}) }
   return cardsOf(prompt, readers) ?? listed(printed, cut)
 }
 
@@ -66,7 +66,7 @@ function listed(printed: string, cut: boolean): UiPromptCards | undefined {
 }
 
 /**
- * What the row's check printed, that the scheduler's message `e` brought, as it was printed: after the scheduler's
+ * What the automation's check printed, that the scheduler's message `e` brought, as it was printed: after the scheduler's
  * opening, a new session's from what its check found, a session it went on with from its prompt, after the command; a
  * working one's, the message it was handed. None for a session started by its command alone. The page shows it as it
  * is when no module reads it.
@@ -81,23 +81,23 @@ export function schedulerPrinted(e: SessionEvent): string | undefined {
 }
 
 /**
- * The row of the automation whose message `e` is, its command without its slash and its word (`triage quick`): the
- * one that started or went on with it, or handed it the message. None for a message of no row.
+ * The automation whose message `e` is, by its name (`triage quick`): the one that started or went on with
+ * the session, or handed it the message. None for a message of no automation.
  */
-function schedulerRow(e: SessionEvent): string | undefined {
+function automationOf(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const by = e.event.by
-  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.automation : undefined
 }
 
 /**
  * The command of the automation whose message `e` is, without its slash (`reply`): what a session it started or went
- * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
+ * on with was sent first; for one it handed a message while it worked, its name, which is its command's.
  * None for an automation kept on this computer, whose prompt is its own text.
  */
-export function schedulerAutomation(e: SessionEvent): string | undefined {
+export function automationCommand(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   if (e.event.type === 'start') return /^\/(\S+)/.exec(e.event.prompt)?.[1]
   const by = e.event.by
-  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.automation : undefined
 }

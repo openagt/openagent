@@ -19,24 +19,24 @@ import { readPicks, samePicks, savePicks } from './picks.js'
  * is, so no tracked file changes and nothing rides a sweeping `git add -A`.
  *
  * What is here is what would otherwise live in a process's memory: whether the scheduler is on,
- * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this computer's sessions of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
- * decided per command. A restart loses nothing. Which commands this computer switched on, and the
+ * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for an automation here, how far this computer's sessions of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
+ * decided per automation. A restart loses nothing. Which automations this computer switched on, and the
  * pace a person set for one here, are OpenAgent's settings (`picks.ts`): the state as read and
  * written holds them, and the file does not.
  */
 
-/** What the tick decided for one command. */
+/** What the tick decided for one automation. */
 export interface TickDecision {
-  command: string
+  automation: string
   /** One line, for a person: `started`, `not due`, `cap reached (…)`, `usage limit: …`, … */
   outcome: string
   /** The session's id, when one was started or resumed. */
   session?: string
 }
 
-/** One command of the schedule as the tick read it, for a dashboard to list with its switch. */
-export interface ListedCommand {
-  command: string
+/** One automation of the schedule as the tick read it, for a dashboard to list with its switch. */
+export interface ListedAutomation {
+  automation: string
   /** How often at most, as written (`1d`). */
   every?: string
   /** The check, when the skill gives one. */
@@ -45,35 +45,35 @@ export interface ListedCommand {
   waitsFor?: string
   /** How often the check runs between the minute's ticks, as written (`15s`), when the skill says. */
   checkEvery?: string
-  /** What the command's skill does, in the skill's own words, when it says. */
+  /** What the automation's skill does, in the skill's own words, when it says. */
   description?: string
   /** Whether the automation's check prints one item per session: a session it resumes, on that session's own coding agent and model, or what a new session is for. */
   each?: true
-  /** How many sessions of the command its skill lets be in flight at once, when it is more than one. */
+  /** How many sessions of the automation its skill lets be in flight at once, when it is more than one. */
   agents?: number
-  /** Whether the command is an automation a person keeps on this computer alone, not a skill of the project. */
+  /** Whether it is an automation a person keeps on this computer alone, not a skill of the project. */
   onThisComputer?: true
-  /** Whether the command is a person's own automation as the tool wrote it: `show`, `edit` and `remove` take it. */
+  /** Whether it is a person's own automation as the tool wrote it: `show`, `edit` and `remove` take it. */
   editable?: true
-  /** The plugin whose skill schedules the command, for one of a plugin's skills, not the project's. */
+  /** The plugin whose skill schedules the automation, for one of a plugin's skills, not the project's. */
   plugin?: string
-  /** That plugin as a person reads it, for a command that comes and goes with it and has no switch of its own. */
+  /** That plugin as a person reads it, for an automation that comes and goes with it and has no switch of its own. */
   withPlugin?: string
   /** How its sessions end, in one line, for an automation whose sessions publish nothing a person picks. */
   finishes?: string
-  /** The coding agent the command is made for: the one its skill names, else Claude Code when it can run the command, else the one that can. */
+  /** The coding agent the automation is made for: the one its skill names, else Claude Code when it can run the automation, else the one that can. */
   agent: AgentName
   /** The model its skill names, when it names one. */
   model?: string
   /** The coding agent that model is a model of: the one the skill names, Claude Code when it names none. Said with the model. */
   modelAgent?: AgentName
-  /** The coding agents that can run the command: those whose own skills folder holds its skill; every one for an automation kept on this computer. */
+  /** The coding agents that can run the automation: those whose own skills folder holds its skill; every one for an automation kept on this computer. */
   able: AgentName[]
 }
 
-/** A command as a dashboard lists it: what its skill says; not this computer's switch or picks, which the state carries, nor its sessions, which the records do. */
-export function listed(command: Automation): ListedCommand {
-  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisComputer: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.withPlugin !== undefined ? { withPlugin: command.withPlugin } : {}), ...(command.finishes !== undefined ? { finishes: command.finishes } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
+/** An automation as a dashboard lists it: what its skill says; not this computer's switch or picks, which the state carries, nor its sessions, which the records do. */
+export function listed(automation: Automation): ListedAutomation {
+  return { automation: automation.name, ...(automation.each ? { each: true as const } : {}), ...(automation.every ? { every: automation.every.text } : {}), ...(automation.when !== undefined ? { when: automation.when } : {}), ...(automation.waitsFor !== undefined ? { waitsFor: automation.waitsFor } : {}), ...(automation.checkEvery ? { checkEvery: automation.checkEvery.text } : {}), ...(automation.description !== undefined ? { description: automation.description } : {}), ...(automation.cap > 1 ? { agents: automation.cap } : {}), ...(automation.text !== undefined ? { onThisComputer: true as const } : {}), ...(automation.editable ? { editable: true as const } : {}), ...(automation.plugin !== undefined ? { plugin: automation.plugin } : {}), ...(automation.withPlugin !== undefined ? { withPlugin: automation.withPlugin } : {}), ...(automation.finishes !== undefined ? { finishes: automation.finishes } : {}), agent: homeAgent(automation), ...(automation.model !== undefined ? { model: automation.model, modelAgent: automation.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(automation) }
 }
 
 /** One tick as the state remembers it. */
@@ -81,9 +81,9 @@ export interface TickRecord {
   /** ISO timestamp. */
   at: string
   decisions: TickDecision[]
-  /** The schedule's commands, as this tick read them. */
-  schedule: ListedCommand[]
-  /** Why the tick decided nothing for the automations, when it could not: the scheduler is off, no skill schedules a command, the pull failed. */
+  /** The schedule's automations, as this tick read them. */
+  schedule: ListedAutomation[]
+  /** Why the tick decided nothing for the automations, when it could not: the scheduler is off, no skill schedules an automation, the pull failed. */
   note?: string
 }
 
@@ -92,23 +92,23 @@ export interface State {
   on: boolean
   /** Whether the scheduler's process outlives whatever started it. Read by `stop --unless-keep-alive` only, the line a dashboard runs when it closes. */
   keepAlive: boolean
-  /** The automations this computer switched on, each with when it was, ISO, kept in OpenAgent's settings. Every command starts switched off: a skill that arrives in a project starts no agent by itself. */
+  /** The automations this computer switched on, each with when it was, ISO, kept in OpenAgent's settings. Every automation starts switched off: a skill that arrives in a project starts no agent by itself. */
   switches?: Record<string, string>
   /** Who switched each of those on, kept with it; none for a switch from before it was kept. */
   switchedBy?: Record<string, SwitchedOnBy>
-  /** This computer's publish pick per command. */
+  /** This computer's publish pick per automation. */
   publishes?: Record<string, PublishPick>
-  /** This computer's pace per command, kept in OpenAgent's settings, only where a person set one: a command without one runs at its skill's pace. */
+  /** This computer's pace per automation, kept in OpenAgent's settings, only where a person set one: an automation without one runs at its skill's pace. */
   paces?: Record<string, PacePick>
-  /** This computer's number of sessions of a command in flight at once, kept only where a person set one: a command without one has its skill's number. */
+  /** This computer's number of sessions of an automation in flight at once, kept only where a person set one: an automation without one has its skill's number. */
   agents?: Record<string, number>
-  /** The coding agent this computer's sessions of a command are on, kept only where a person picked one: a command without one is on the agent its skill is made for. */
+  /** The coding agent this computer's sessions of an automation are on, kept only where a person picked one: an automation without one is on the agent its skill is made for. */
   runsOn?: Record<string, AgentName>
-  /** The model this computer's sessions of a command start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the command runs on that agent. */
+  /** The model this computer's sessions of an automation start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the automation runs on that agent. */
   models?: Record<string, ModelPick>
-  /** How hard this computer's sessions of a command think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the command runs on that model. */
+  /** How hard this computer's sessions of an automation think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the automation runs on that model. */
   efforts?: Record<string, EffortPick>
-  /** The account of its coding agent's this computer's sessions of a command start on, kept only where a person picked one, with the agent it is an account of: a command without one starts on whichever of the agent's accounts has room. */
+  /** The account of its coding agent's this computer's sessions of an automation start on, kept only where a person picked one, with the agent it is an account of: an automation without one starts on whichever of the agent's accounts has room. */
   accounts?: Record<string, AccountPick>
   /** The scheduler's own process, while `start` has one running. */
   pid?: number
@@ -126,37 +126,37 @@ export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
 export const PUBLISH_PICKS: readonly PublishPick[] = ['pr', 'merge']
 
-/** A person's pick of a model for one command: the model's id, and the coding agent it is a model of. */
+/** A person's pick of a model for one automation: the model's id, and the coding agent it is a model of. */
 export interface ModelPick {
   agent: AgentName
   model: string
 }
 
-/** A person's pick of how hard one command's sessions think: a level of one model of one coding agent. */
+/** A person's pick of how hard one automation's sessions think: a level of one model of one coding agent. */
 export interface EffortPick {
   agent: AgentName
   model: string
   effort: string
 }
 
-/** A person's pick of the account one command's sessions start on: an account of one coding agent's, by its name. */
+/** A person's pick of the account one automation's sessions start on: an account of one coding agent's, by its name. */
 export interface AccountPick {
   agent: AgentName
   account: string
 }
 
-/** The state with what the scheduler keeps in it for itself: when a tick last started each command here, ISO, also once its session was deleted, which is no reason to start it again. */
+/** The state with what the scheduler keeps in it for itself: when a tick last started each automation here, ISO, also once its session was deleted, which is no reason to start it again. */
 export type KeptState = State & { starts?: Record<string, string> }
 
-/** Where the state keeps what a person set for one command on this computer, and when it last started, each a map by command. */
+/** Where the state keeps what a person set for one automation on this computer, and when it last started, each a map by automation. */
 const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts', 'starts'] as const
 
-/** The state with when `tick` started each command it started a session of. */
+/** The state with when `tick` started each automation it started a session of. */
 export function withStarts(state: KeptState, { at, decisions }: Pick<TickRecord, 'at' | 'decisions'>): KeptState {
-  return decisions.reduce((kept, { command, session }) => (session === undefined ? kept : withPick(kept, 'starts', command, at)), state)
+  return decisions.reduce((kept, { automation, session }) => (session === undefined ? kept : withPick(kept, 'starts', automation, at)), state)
 }
 
-/** One of the maps the state keeps a person's picks for a command in. */
+/** One of the maps the state keeps a person's picks for an automation in. */
 export type PickKey = (typeof PICKS)[number]
 
 export const DEFAULT_STATE: State = { on: false, keepAlive: false }
@@ -219,16 +219,16 @@ export function withoutPid(state: State, pid: number): State {
 }
 
 /**
- * The state with one command's pick in `key` set, or taken back when there is none: the command
+ * The state with one automation's pick in `key` set, or taken back when there is none: the automation
  * then follows its skill again, or is off. Only what a person set is kept, so a map left empty goes
  * and a pick taken back leaves no trace. The state itself is answered when there is nothing to
  * take back, so a caller can tell there is nothing to write.
  */
-export function withPick<K extends PickKey>(state: KeptState, key: K, command: string, pick: NonNullable<KeptState[K]>[string] | undefined): KeptState {
+export function withPick<K extends PickKey>(state: KeptState, key: K, automation: string, pick: NonNullable<KeptState[K]>[string] | undefined): KeptState {
   const picks: Record<string, unknown> = state[key] ?? {}
-  if (pick === undefined && !Object.hasOwn(picks, command)) return state
-  const { [command]: _previous, ...others } = picks
-  const kept = pick === undefined ? others : { ...picks, [command]: pick }
+  if (pick === undefined && !Object.hasOwn(picks, automation)) return state
+  const { [automation]: _previous, ...others } = picks
+  const kept = pick === undefined ? others : { ...picks, [automation]: pick }
   const next = { ...state }
   if (Object.keys(kept).length) Object.assign(next, { [key]: kept })
   else delete next[key]
@@ -236,24 +236,24 @@ export function withPick<K extends PickKey>(state: KeptState, key: K, command: s
 }
 
 /**
- * The state with nothing of one command left: its switch, its publish pick, its pace, its number
- * of agents, its coding agent, its model, its effort and its account. What a command saved anew under a name starts from: a switch left on for a
- * command of that name that is gone would start the new one unasked.
+ * The state with nothing of one automation left: its switch, its publish pick, its pace, its number
+ * of agents, its coding agent, its model, its effort and its account. What an automation saved anew under a name starts from: a switch left on for an
+ * automation of that name that is gone would start the new one unasked.
  */
-export function withoutCommand(state: KeptState, command: string): KeptState {
-  return PICKS.reduce((rest, key) => withPick(rest, key, command, undefined), state)
+export function withoutAutomation(state: KeptState, automation: string): KeptState {
+  return PICKS.reduce((rest, key) => withPick(rest, key, automation, undefined), state)
 }
 
 /**
- * The state with a command off the last tick's record: the schedule it read and what it decided.
- * For a command removed since that tick, so whoever lists the record's commands, a dashboard,
+ * The state with an automation off the last tick's record: the schedule it read and what it decided.
+ * For an automation removed since that tick, so whoever lists the record's automations, a dashboard,
  * stops listing it at once and not a tick later. The state itself is answered when the record
- * names no such command.
+ * names no such automation.
  */
-export function withoutListed(state: State, command: string): State {
+export function withoutListed(state: State, automation: string): State {
   const tick = state.lastTick
-  if (!tick || !(tick.schedule.some(c => c.command === command) || tick.decisions.some(d => d.command === command))) return state
-  return { ...state, lastTick: { ...tick, schedule: tick.schedule.filter(c => c.command !== command), decisions: tick.decisions.filter(d => d.command !== command) } }
+  if (!tick || !(tick.schedule.some(c => c.automation === automation) || tick.decisions.some(d => d.automation === automation))) return state
+  return { ...state, lastTick: { ...tick, schedule: tick.schedule.filter(c => c.automation !== automation), decisions: tick.decisions.filter(d => d.automation !== automation) } }
 }
 
 /**
@@ -264,49 +264,49 @@ export function withoutListed(state: State, command: string): State {
  * An automation whose file is still there keeps its picks, also while a slip in the file keeps it
  * off the list.
  */
-export function namesGivenUp(lastTick: TickRecord | undefined, schedule: { commands: { name: string; text?: string }[]; unreadable?: { skill: string; own?: true }[]; clashes?: string[] }): string[] {
-  const kept = new Set([...schedule.commands.filter(c => c.text !== undefined).map(c => c.name), ...(schedule.unreadable ?? []).filter(u => u.own).map(u => u.skill)])
-  const gone = (lastTick?.schedule ?? []).filter(c => c.onThisComputer === true && !kept.has(c.command)).map(c => c.command)
+export function namesGivenUp(lastTick: TickRecord | undefined, schedule: { automations: { name: string; text?: string }[]; unreadable?: { skill: string; own?: true }[]; clashes?: string[] }): string[] {
+  const kept = new Set([...schedule.automations.filter(c => c.text !== undefined).map(c => c.name), ...(schedule.unreadable ?? []).filter(u => u.own).map(u => u.skill)])
+  const gone = (lastTick?.schedule ?? []).filter(c => c.onThisComputer === true && !kept.has(c.automation)).map(c => c.automation)
   return [...new Set([...gone, ...(schedule.clashes ?? [])])]
 }
 
-/** The state with nothing left under a name: the picks of the command of that name, and of every command that is that name and a word (`triage quick`). */
+/** The state with nothing left under a name: the picks of the automation of that name, and of every automation that is that name and a word (`triage quick`). */
 export function withoutName(state: KeptState, name: string): KeptState {
-  const named = PICKS.flatMap(key => Object.keys(state[key] ?? {})).filter(command => command.split(' ')[0] === name)
-  return named.reduce(withoutCommand, state)
+  const named = PICKS.flatMap(key => Object.keys(state[key] ?? {})).filter(automation => automation.split(' ')[0] === name)
+  return named.reduce(withoutAutomation, state)
 }
 
-/** When a person switched an automation on on this computer, ISO; nothing for a command that is off. The state is a file a person may edit: anything but a time is off. */
-export function switchedOnAt(state: State, command: string): string | undefined {
-  const at = state.switches?.[command]
+/** When a person switched an automation on on this computer, ISO; nothing for an automation that is off. The state is a file a person may edit: anything but a time is off. */
+export function switchedOnAt(state: State, automation: string): string | undefined {
+  const at = state.switches?.[automation]
   return isTime(at) ? at : undefined
 }
 
 /** Whether an automation runs on this computer: only where a person switched it on. */
-export function isSwitchedOn(state: State, command: string): boolean {
-  return switchedOnAt(state, command) !== undefined
+export function isSwitchedOn(state: State, automation: string): boolean {
+  return switchedOnAt(state, automation) !== undefined
 }
 
 /** Who switched an automation on on this computer; nothing for one that is off, or one switched on before who was kept. */
-export function switchedOnBy(state: State, command: string): SwitchedOnBy | undefined {
-  return isSwitchedOn(state, command) ? state.switchedBy?.[command] : undefined
+export function switchedOnBy(state: State, automation: string): SwitchedOnBy | undefined {
+  return isSwitchedOn(state, automation) ? state.switchedBy?.[automation] : undefined
 }
 
 /**
- * The state with a command switched on at `now`, by `by`. The switch keeps when: a check of a command that
+ * The state with an automation switched on at `now`, by `by`. The switch keeps when: a check of an automation that
  * never started asks what is new since then. A time of day of its pace counts from now on: an automation
- * switched on after its time waits for the next one, as when the time was picked. A command
+ * switched on after its time waits for the next one, as when the time was picked. An automation
  * already on is left as it is, so switching it on twice does not put a missed time off, nor say
  * someone else switched it on.
  */
-export function withSwitchedOn(state: State, command: string, now: Date, by: SwitchedOnBy): State {
-  if (isSwitchedOn(state, command)) return state
-  const on = withPick(withPick(state, 'switches', command, now.toISOString()), 'switchedBy', command, by)
-  return withPick(on, 'paces', command, sinceNow(state.paces?.[command], now))
+export function withSwitchedOn(state: State, automation: string, now: Date, by: SwitchedOnBy): State {
+  if (isSwitchedOn(state, automation)) return state
+  const on = withPick(withPick(state, 'switches', automation, now.toISOString()), 'switchedBy', automation, by)
+  return withPick(on, 'paces', automation, sinceNow(state.paces?.[automation], now))
 }
 
 /**
- * Who switches a command on from a process with the environment `env`: the teammate it runs for on a
+ * Who switches an automation on from a process with the environment `env`: the teammate it runs for on a
  * computer shared by a team (`OPENAGENT_CALLER`), and the session whose agent runs it (`OPENAGENT_SESSION_ID`). On a
  * computer of one person, the person's own switch names nobody: it is theirs.
  */
@@ -316,21 +316,21 @@ export function switcherOf(env: NodeJS.ProcessEnv = process.env): SwitchedOnBy {
   return { ...(caller ? { login: caller.login, ...(caller.name !== undefined ? { name: caller.name } : {}) } : {}), ...(agent ? { agent } : {}) }
 }
 
-/** The state with a command switched off, who switched it on going with its switch. */
-export function withSwitchedOff(state: State, command: string): State {
-  return withPick(withPick(state, 'switches', command, undefined), 'switchedBy', command, undefined)
+/** The state with an automation switched off, who switched it on going with its switch. */
+export function withSwitchedOff(state: State, automation: string): State {
+  return withPick(withPick(state, 'switches', automation, undefined), 'switchedBy', automation, undefined)
 }
 
 /**
- * The state with a pace picked for a command at `now`: whenever there is work, or an interval, with
+ * The state with a pace picked for an automation at `now`: whenever there is work, or an interval, with
  * a time of day when it has one. The same interval and time picked again is the same pick: when it
  * was made stays, so a time that was missed is still due.
  */
-export function withPacePicked(state: State, command: string, pace: { work: true } | { every: string; at?: string }, now: Date): State {
-  if ('work' in pace) return withPick(state, 'paces', command, pace)
-  const before = state.paces?.[command]
+export function withPacePicked(state: State, automation: string, pace: { work: true } | { every: string; at?: string }, now: Date): State {
+  if ('work' in pace) return withPick(state, 'paces', automation, pace)
+  const before = state.paces?.[automation]
   const same = typeof before === 'object' && before !== null && 'every' in before && before.every === pace.every && before.at === pace.at && typeof before.since === 'string'
-  return withPick(state, 'paces', command, { ...pace, since: same ? before.since : now.toISOString() })
+  return withPick(state, 'paces', automation, { ...pace, since: same ? before.since : now.toISOString() })
 }
 
 /**
@@ -338,76 +338,76 @@ export function withPacePicked(state: State, command: string, pace: { work: true
  * its sessions finish; else what a person picked here, else a pull request. The state is a
  * file a person may edit: a word that is no pick is no pick.
  */
-export function publishInForce(state: State, command: Pick<Automation, 'name' | 'finishes'>): PublishPick | undefined {
-  if (command.finishes !== undefined) return undefined
-  const pick = state.publishes?.[command.name]
+export function publishInForce(state: State, automation: Pick<Automation, 'name' | 'finishes'>): PublishPick | undefined {
+  if (automation.finishes !== undefined) return undefined
+  const pick = state.publishes?.[automation.name]
   return pick !== undefined && PUBLISH_PICKS.includes(pick) ? pick : DEFAULT_PUBLISH
 }
 
 /**
- * How many sessions of a command may be in flight at once, as this computer counts: the number a
- * person set here, else the skill's. The count it is held against is the command's sessions. The
+ * How many sessions of an automation may be in flight at once, as this computer counts: the number a
+ * person set here, else the skill's. The count it is held against is the automation's sessions. The
  * state is a file a person may edit: a value that is no such number is no number set.
  */
-export function capInForce(state: State, command: { name: string; cap: number }): number {
-  const own = state.agents?.[command.name]
-  return isAgents(own) ? own : command.cap
+export function capInForce(state: State, automation: { name: string; cap: number }): number {
+  const own = state.agents?.[automation.name]
+  return isAgents(own) ? own : automation.cap
 }
 
 /**
- * The coding agent a session of a command is on, on this computer: the one a person picked here, else
- * the one the command is made for ({@link homeAgent}). The state is a file a person may edit: a
+ * The coding agent a session of an automation is on, on this computer: the one a person picked here, else
+ * the one the automation is made for ({@link homeAgent}). The state is a file a person may edit: a
  * word that names no agent is no pick.
  */
-export function agentInForce(state: State, command: Pick<Automation, 'name' | 'agent' | 'dirs' | 'text'>): AgentName {
-  const pick = state.runsOn?.[command.name]
-  return isAgent(pick) ? pick : homeAgent(command)
+export function agentInForce(state: State, automation: Pick<Automation, 'name' | 'agent' | 'dirs' | 'text'>): AgentName {
+  const pick = state.runsOn?.[automation.name]
+  return isAgent(pick) ? pick : homeAgent(automation)
 }
 
 /**
- * The model the command names for a session of it on this computer, given the agent it is on: the one a
+ * The model the automation names for a session of it on this computer, given the agent it is on: the one a
  * person picked here for that agent; else the one its skill names for that agent
  * ({@link Automation.model}). None: the session starts on the person's Default profile's for that agent,
- * as their sessions do. A pick made for another agent is no pick: the agent a command runs on can
+ * as their sessions do. A pick made for another agent is no pick: the agent an automation runs on can
  * change without a person's doing, when its skill comes to name one or reaches another agent's folder.
  */
-export function modelInForce(state: State, command: Pick<Automation, 'name' | 'agent' | 'model'>, agent: AgentName): string | undefined {
-  const pick = state.models?.[command.name]
+export function modelInForce(state: State, automation: Pick<Automation, 'name' | 'agent' | 'model'>, agent: AgentName): string | undefined {
+  const pick = state.models?.[automation.name]
   if (pick && typeof pick === 'object' && pick.agent === agent && typeof pick.model === 'string' && pick.model.trim()) return pick.model
-  return command.model !== undefined && agent === (command.agent ?? DEFAULT_AGENT) ? command.model : undefined
+  return automation.model !== undefined && agent === (automation.agent ?? DEFAULT_AGENT) ? automation.model : undefined
 }
 
 /**
- * The effort a person picked here for a session of a command, given the agent it is on and the model
- * the command names for it ({@link modelInForce}); none where they picked none for that model of
+ * The effort a person picked here for a session of an automation, given the agent it is on and the model
+ * the automation names for it ({@link modelInForce}); none where they picked none for that model of
  * that agent: the session then thinks as hard as the person's Default profile says, with its own model, else
  * as its model does by default. The state is a file a person may edit: a pick that is not one is none.
  */
-export function effortInForce(state: State, command: string, agent: AgentName, model: string | undefined): string | undefined {
-  const pick = state.efforts?.[command]
+export function effortInForce(state: State, automation: string, agent: AgentName, model: string | undefined): string | undefined {
+  const pick = state.efforts?.[automation]
   if (model === undefined || !pick || typeof pick !== 'object' || pick.agent !== agent || pick.model !== model) return undefined
   return typeof pick.effort === 'string' && pick.effort.trim() ? pick.effort : undefined
 }
 
 /**
- * The account a person picked here for the sessions of a command on `agent`; none where they picked
+ * The account a person picked here for the sessions of an automation on `agent`; none where they picked
  * none for that agent: the session then starts on whichever of the agent's accounts has room. The
  * state is a file a person may edit: a pick that is not one is none.
  */
-export function accountInForce(state: State, command: string, agent: AgentName): string | undefined {
-  const pick = state.accounts?.[command]
+export function accountInForce(state: State, automation: string, agent: AgentName): string | undefined {
+  const pick = state.accounts?.[automation]
   if (!pick || typeof pick !== 'object' || pick.agent !== agent) return undefined
   return typeof pick.account === 'string' && pick.account.trim() ? pick.account : undefined
 }
 
-/** The state with the coding agent of one command picked, or the pick taken back when there is none. The model, the effort and the account picked for the command go with it either way: each is one agent's. */
-export function withAgent(state: State, command: string, agent: AgentName | undefined): State {
-  return withPick(withPick(withPick(withPick(state, 'models', command, undefined), 'efforts', command, undefined), 'accounts', command, undefined), 'runsOn', command, agent)
+/** The state with the coding agent of one automation picked, or the pick taken back when there is none. The model, the effort and the account picked for the automation go with it either way: each is one agent's. */
+export function withAgent(state: State, automation: string, agent: AgentName | undefined): State {
+  return withPick(withPick(withPick(withPick(state, 'models', automation, undefined), 'efforts', automation, undefined), 'accounts', automation, undefined), 'runsOn', automation, agent)
 }
 
-/** The state with the model of one command picked, or the pick taken back when there is none. The effort picked for the command goes with it: a level is one model's. */
-export function withModel(state: State, command: string, model: ModelPick | undefined): State {
-  return withPick(withPick(state, 'efforts', command, undefined), 'models', command, model)
+/** The state with the model of one automation picked, or the pick taken back when there is none. The effort picked for the automation goes with it: a level is one model's. */
+export function withModel(state: State, automation: string, model: ModelPick | undefined): State {
+  return withPick(withPick(state, 'efforts', automation, undefined), 'models', automation, model)
 }
 
 /** Read, change, write: one edit of the state. */
