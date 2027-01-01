@@ -270,6 +270,19 @@ test("where GitHub requires no check, and so would merge at once: a check still 
   for (const conclusion of ['', 'FAILURE']) assert.equal((await land(ran(conclusion), { required: ['build'] })).merged, 1)
 })
 
+test('a request GitHub lists no checks of yet, pushed a moment ago, is left to the watcher, which waits for them; one that has had none for minutes is merged at once', async () => {
+  const says = 'GraphQL: Pull request Pull request is in clean status (enablePullRequestAutoMerge)'
+  const land = async (agoMs: number, mergeStateStatus: string) => {
+    const { gh, calls } = fakeGh({ view: { mergeStateStatus, statusCheckRollup: [], updatedAt: new Date(Date.now() - agoMs).toISOString() }, merge: async args => (mergeStateStatus === 'UNKNOWN' && args.includes('--auto') ? Promise.reject(new Error(says)) : '') })
+    const { outcome } = await mergeRequest('/r', 5, { gh, watch: async () => {} })
+    return [outcome, calls.filter(call => call[1] === 'merge' && !(mergeStateStatus === 'UNKNOWN' && call.includes('--auto'))).length]
+  }
+  for (const status of ['CLEAN', 'UNKNOWN']) {
+    assert.deepEqual(await land(3_000, status), ['watching', 0], status)
+    assert.equal((await land(10 * 60_000, status))[1], 1, status)
+  }
+})
+
 test('a repository that allows no squash gets a merge commit, or a rebase where it allows only that; any other refusal is said', async () => {
   const allowing = (method: string, refusal: (how: string) => string) => fakeGh({ merge: async args => (args.includes(method) ? '' : Promise.reject(new Error(refusal(args[3]!)))) })
   const off = (how: string) => ({ '--squash': 'GraphQL: Squash merges are not allowed on this repository. (mergePullRequest)', '--merge': 'GraphQL: Merge commits are not allowed on this repository. (mergePullRequest)', '--rebase': 'GraphQL: Rebase merges are not allowed on this repository. (mergePullRequest)' })[how]!
