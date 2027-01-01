@@ -12,7 +12,7 @@ import { discardWorktree, reclaimWorktree, type ReclaimOutcome } from './reclaim
 export type RemoveRefusal = { ok: false; reason: 'no-copy'; sessionId: string }
 
 /**
- * The directory of agent `sessionId`'s copy, as it really is; none when there is no such
+ * The directory of session `sessionId`'s copy, as it really is; none when there is no such
  * directory. The argument may be the session name a rename link carries rather than the id: the
  * link leads to the copy itself.
  */
