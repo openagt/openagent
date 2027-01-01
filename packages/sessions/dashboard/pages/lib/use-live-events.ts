@@ -6,32 +6,32 @@ import { NO_WINDOW, reachingBack } from '../../../src/browser.js'
 import { projectSessions } from '../../parts/server.js'
 import { openEvents, type EventChannel } from './open-events.js'
 
-// The live agent feed (#405), shared. The dashboard is a projection of the selected run's diary,
-// the file the run's own tool writes as the agent works, streamed over Server-Sent Events that
+// The live agent feed (#405), shared. The dashboard is a projection of the selected session's diary,
+// the file the session's own tool writes as the agent works, streamed over Server-Sent Events that
 // push one `SessionEvent` per new line. Both the main event view and the choice
 // gates (#440) read this same stream, so the subscription lives here and each consumer owns one
 // channel rather than opening a second.
 //
-// The feed is per RUN, not per project (#749): each run has a diary of its own, so the selected
-// run's id picks the file to follow. Changing it resubscribes, which is what makes selecting run A
-// vs run B show different output. Without an id there is nothing to follow (OpenAgent streams no
-// run for none), so nothing is subscribed.
+// The feed is per SESSION, not per project (#749): each session has a diary of its own, so the selected
+// session's id picks the file to follow. Changing it resubscribes, which is what makes selecting session A
+// vs session B show different output. Without an id there is nothing to follow (OpenAgent streams no
+// session for none), so nothing is subscribed.
 //
 // A tab out of sight holds no stream: each stream holds one of the six connections a browser opens
 // to the dashboard, shared by all its tabs, and the calls of the tab in sight waited for a free one.
 // Back in sight, the feed opens again as a reconnect does: the replay swaps in whole, so the feed
 // on screen never blanks.
 //
-// The feed is the end of the run's log, not the whole of it (`src/log/log-window.ts`): the stream
-// replays the run's last turn or so and follows from there, and the lines before are read a batch
+// The feed is the end of the session's log, not the whole of it (`src/log/log-window.ts`): the stream
+// replays the session's last turn or so and follows from there, and the lines before are read a batch
 // at a time, when the person scrolls up to them (`loadOlder`). A stream opened again replays from
 // the first line the page holds, so what was read stays read.
 
 /** The live feed plus whether its channel is currently down (#948). */
 export interface LiveEvents {
-  /** The lines of the run the page holds: its end, and what was read before that. */
+  /** The lines of the session the page holds: its end, and what was read before that. */
   events: SessionEvent[]
-  /** Those lines by their place in the run's log, with what the page reads of the ones before them. */
+  /** Those lines by their place in the session's log, with what the page reads of the ones before them. */
   window: LogWindow
   /** Read the batch of lines before the place `before`, which the page shows from: they are put before the ones held. */
   loadOlder: (before: number) => void
@@ -43,7 +43,7 @@ export interface LiveEvents {
   writing: string
   /** What the agent is thinking, as far as it has got; empty when it is thinking nothing, or nothing it has said yet. Never in `events`. */
   thinking: string
-  /** What OpenAgent held of the run when the feed was opened has all come: what comes after is new. */
+  /** What OpenAgent held of the session when the feed was opened has all come: what comes after is new. */
   replayed: boolean
 }
 
@@ -55,7 +55,7 @@ function retryDelay(attempt: number): number {
 }
 
 /**
- * The key the feed a run last had on this page is remembered under: going back to a run shows its
+ * The key the feed a session last had on this page is remembered under: going back to a session shows its
  * chat at once, while its replay comes, as the chat it was and not its first prompt alone.
  */
 function feedKey(projectId: string | null, agentId: string | null | undefined): string | null {
@@ -71,8 +71,8 @@ const OLDER_RETRY_MS = 2000
 
 export function useLiveEvents(projectId: string | null, agentId?: string | null): LiveEvents {
   const key = feedKey(projectId, agentId)
-  // The events with the run they are of: the page swaps runs without a remount, and for the frame
-  // before the effect below runs, one run's events must not show as the next one's.
+  // The events with the session they are of: the page swaps sessions without a remount, and for the frame
+  // before the effect below runs, one session's events must not show as the next one's.
   const [feed, setFeed] = useState<{ key: string | null; window: LogWindow }>(() => ({ key, window: lastFeed(key) }))
   // The same, as the stream's own handlers and a read of older lines last left it: each builds on the other's.
   const page = useRef(feed)
@@ -90,8 +90,8 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     if (feed.key !== null && feed.window.events.length > 0) rememberUnder(feed.key, feed.window)
   }, [feed])
 
-  // Another run, or one just started, is a feed of its own: it starts as that run's feed was last
-  // seen here, or empty, and the live tail streams the run in as soon as its diary exists.
+  // Another session, or one just started, is a feed of its own: it starts as that session's feed was last
+  // seen here, or empty, and the live tail streams the session in as soon as its diary exists.
   useEffect(() => {
     const key = feedKey(projectId, agentId)
     show(key, lastFeed(key))
@@ -124,10 +124,10 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     const subscribe = () => {
       // Every subscribe replays the log before following live, and the replay is swapped in whole,
       // on the server's stream-sync marker and at no other moment. Drawn as it arrived, a replay
-      // that took seconds showed the run's first turn as if it were going on, its timer counting
-      // from the run's start, and none of the person's later messages, until the rest came. A feed
-      // already on screen (a reconnect, a tab back in sight, a run seen before) stays while the
-      // replay comes: blanking it was #1383's mid-run flicker, and the feed never shows less than
+      // that took seconds showed the session's first turn as if it were going on, its timer counting
+      // from the session's start, and none of the person's later messages, until the rest came. A feed
+      // already on screen (a reconnect, a tab back in sight, a session seen before) stays while the
+      // replay comes: blanking it was #1383's mid-session flicker, and the feed never shows less than
       // it already showed (#1402's rule, applied to the live channel).
       //
       // No deadline swaps it sooner. One did, once the replay held as many lines as the page: for a
@@ -148,7 +148,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         attempt = 0
         setLost(false)
         let buffer: SessionEvent[] | undefined = []
-        // Where the replay starts in the run's log; a stream that does not say replays all of it.
+        // Where the replay starts in the session's log; a stream that does not say replays all of it.
         let start: Omit<LogWindow, 'events'> = NO_WINDOW
         // The whole message just arrived: its pieces, read a beat late, would show it twice.
         let finished = ''
@@ -188,7 +188,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
             if (held === '') setWriting(text)
             return
           }
-          // A whole message replaces its pieces, and a run that ended writes nothing more. The whole
+          // A whole message replaces its pieces, and a session that ended writes nothing more. The whole
           // line of a block held on screen lets the next block's pieces show.
           // A subagent's words are none of the agent's, which it may be writing meanwhile.
           const whole = event.kind === 'driver' && event.event.type === 'text' && event.event.subagent === undefined ? event.event.text : undefined
@@ -250,7 +250,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   const window = feed.key === key ? feed.window : lastFeed(key)
 
   // The lines before the ones shown, a batch at a time. They are put before the feed's own lines,
-  // which they meet: up to the feed's first when the page shows an earlier one (an ended run's
+  // which they meet: up to the feed's first when the page shows an earlier one (an ended session's
   // record, read apart from the feed).
   const reading = useRef<string | null>(null)
   // A read asked for while another is under way, the furthest back of them: asked once that one ends. A jump to a message

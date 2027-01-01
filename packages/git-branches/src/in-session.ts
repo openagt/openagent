@@ -26,7 +26,7 @@ export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
         const { id, project, settings } = ctx
         const run = git ?? nodeGitRunner(ctx.env)
         const options = ctx.options['git-branches']
-        // The repos are named by whoever wrote the options: a name that is no folder's, or a folder that is no repository's, refuses the run, before anything is made.
+        // The repos are named by whoever wrote the options: a name that is no folder's, or a folder that is no repository's, refuses the session, before anything is made.
         await checkedRepos(options?.repos ?? [], run)
         if (project && !worksInFolder(ctx.options)) {
           const checkout = await makeCheckout({ id, project, options, ...(ctx.resume ? { resumed: { branch: ctx.facts['git-branches']?.branch } } : {}), settings }, run)

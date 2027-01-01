@@ -35,7 +35,7 @@ test("it is made in the session's folder; dropped while empty it goes with the f
     await dropScratch(home, ID, 'unused', unused)
     assert.deepEqual(await readdir(join(home, ID)), ['site'], 'the copies in the session folder stay')
 
-    // An id that is no run's names no folder: nothing beside the home goes.
+    // An id that is no session's names no folder: nothing beside the home goes.
     await mkdir(join(home, 'tmp'))
     await dropScratch(join(home, ID), '..', 'all')
     assert.equal(await exists(join(home, 'tmp')), true)

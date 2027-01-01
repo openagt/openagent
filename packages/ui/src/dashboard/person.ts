@@ -12,7 +12,7 @@ import { distributionSettings } from '../distribution-app.js'
  */
 export interface Person {
   name: string
-  /** The email git commits as on this computer, lowered: what the records of their runs are kept under. */
+  /** The email git commits as on this computer, lowered: what the records of their sessions are kept under. */
   email?: string
   /** A picture of them: an https address. */
   avatar?: string
@@ -24,7 +24,7 @@ export interface Person {
   team?: true
 }
 
-/** The person this computer's OpenAgent knows: their own name and picture, else git's name or this computer's user; and git's email, which their runs are kept under. */
+/** The person this computer's OpenAgent knows: their own name and picture, else git's name or this computer's user; and git's email, which their sessions are kept under. */
 export async function readPerson(deps: { info?: () => Promise<PersonInfo>; gitName?: () => Promise<string | undefined>; gitEmail?: () => Promise<string | undefined> } = {}): Promise<Person> {
   const [info, email] = await Promise.all([(deps.info ?? readPersonInfo)().catch((): PersonInfo => ({})), (deps.gitEmail ?? readGitEmail)()])
   return {
@@ -47,7 +47,7 @@ async function readGitName(): Promise<string | undefined> {
   return name || undefined
 }
 
-/** git's `user.email`, the same way, lowered as the runs' records keep it. */
+/** git's `user.email`, the same way, lowered as the sessions' records keep it. */
 async function readGitEmail(): Promise<string | undefined> {
   const email = (await nodeGitRunner()(['config', '--get', 'user.email'], homedir()).catch(() => '')).trim().toLowerCase()
   return email || undefined

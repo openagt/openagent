@@ -28,7 +28,7 @@ test('the inbox: lines appended are taken once, in order, and a torn line is ski
     assert.deepEqual(await takeInbox(path), [], 'no inbox is no lines')
     await appendInbox(path, { kind: 'message', text: 'first' })
     await appendInbox(path, { kind: 'answer', question: 'Ship it?', answer: 'Approve' })
-    // A message may say how far the run takes its work from here on, for the tool that runs it.
+    // A message may say how far the session takes its work from here on, for the tool that runs it.
     await appendInbox(path, { kind: 'message', text: 'ship it', publish: 'pr' })
     // A task's ■ names the task it stops.
     await appendInbox(path, { kind: 'stop-task', task: 'b6pgvzpj0' })
@@ -74,7 +74,7 @@ test('what waits when a turn ends goes in the order it came, one prompt at a tim
   try {
     const inbox = join(dir, 'inbox.jsonl')
     const line = (value: unknown) => appendFileSync(inbox, JSON.stringify(value) + '\n')
-    // While B runs, the person queues E and takes C back to edit it: the run's reading of the inbox puts the line
+    // While B runs, the person queues E and takes C back to edit it: the session's reading of the inbox puts the line
     // that takes it back where the drain reads it, as the CLI session does.
     const driver = new FakeDriver({
       respond: text => {

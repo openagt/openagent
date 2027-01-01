@@ -35,7 +35,7 @@ export function designsPut(calls: UiCallProps['calls'], puts: readonly SessionPu
 }
 
 /**
- * The designs that opened the Designs tab, by their run and folder: each opens it once in the page's
+ * The designs that opened the Designs tab, by their session and folder: each opens it once in the page's
  * life, so a card drawn again (its turn folded) or the design's next board opens nothing, and a tab
  * the person closed stays closed.
  */

@@ -38,7 +38,7 @@ export type ScratchUse = (path: string, id: string) => Promise<boolean>
 
 /**
  * How a session's scratch folder goes:
- * - `empty`: at a run's end, while it holds nothing and nothing uses it, so an empty one does not keep the session's folder;
+ * - `empty`: at a session's end, while it holds nothing and nothing uses it, so an empty one does not keep the session's folder;
  * - `unused`: its checkout went: all of it, unless something the session left running uses it, which keeps it, marked to go once nothing does ({@link SCRATCH_GOES});
  * - `all`: the session is deleted: all of it, whatever uses it.
  */
@@ -47,7 +47,7 @@ export type ScratchDrop = 'empty' | 'unused' | 'all'
 /**
  * The session's scratch folder gone as `how` says ({@link ScratchDrop}), then the session's folder
  * too, when that left it empty. `repo`: the project whose checkout went, for its mark. Never
- * throws; an id that is no run's (`..`) names no folder.
+ * throws; an id that is no session's (`..`) names no folder.
  */
 export async function dropScratch(home: string, id: string, how: ScratchDrop, opts: { repo?: string; inUse?: ScratchUse } = {}): Promise<void> {
   const inUse = opts.inUse ?? scratchInUse
@@ -67,7 +67,7 @@ export async function dropScratch(home: string, id: string, how: ScratchDrop, op
       await rm(mark, { force: true })
     }
   } catch {
-    // What could not go stays: a later run's end, the sweep, or the session's delete takes it.
+    // What could not go stays: a later session's end, the sweep, or the session's delete takes it.
   }
   await rmdir(folder).catch(() => {})
 }

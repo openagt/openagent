@@ -14,7 +14,7 @@ import { listedProjects, repositoryHere } from './in-session.js'
 
 // The package's part of a session.
 
-test("a run's project must hold its repository: one listed and not cloned yet says so, and a folder with none says it holds none", async () => {
+test("a session's project must hold its repository: one listed and not cloned yet says so, and a folder with none says it holds none", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-clone-')))
   const settings = memorySettings()
   try {
@@ -29,7 +29,7 @@ test("a run's project must hold its repository: one listed and not cloned yet sa
   }
 })
 
-test("a session of a project is handed the folders of the repos the project adds beside its own: a project's, a repo found here, else one cloned as the run's account", async () => {
+test("a session of a project is handed the folders of the repos the project adds beside its own: a project's, a repo found here, else one cloned as the session's account", async () => {
   const settings = memorySettings()
   const project = { id: 'shop-1', name: 'shop', dir: '/work/shop' }
   const repos = ['github.com/me/lib', 'github.com/me/docs', 'github.com/vikejs/vike']
@@ -48,7 +48,7 @@ test("a session of a project is handed the folders of the repos the project adds
   assert.deepEqual(await findBeside(project, { settings, env: { GIT_CONFIG_COUNT: '0' } }, beside), ['/work/lib', '/home/me/docs', '/home/me/projects/vike'], "in the project's order")
   assert.deepEqual(cloned, [{ address: 'github.com/vikejs/vike', env: { GIT_CONFIG_COUNT: '0' } }])
 
-  // A repo that cannot be cloned refuses the run, saying which; a project that adds none is handed nothing.
+  // A repo that cannot be cloned refuses the session, saying which; a project that adds none is handed nothing.
   const refused = { ...beside, clone: async () => ({ ok: false as const, error: 'no account can read it' }) }
   await assert.rejects(findBeside(project, { settings, env: {} }, refused), { message: 'Could not clone github.com/vikejs/vike, a repo added to this project: no account can read it' })
   assert.deepEqual(await findBeside({ id: 'lib-1', dir: '/work/lib' }, { settings, env: {} }, beside), [])

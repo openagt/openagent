@@ -9,12 +9,12 @@ import { LAST_RUN_ENV, OWN_TEXT_MAX, WRITE_LINE_TIMEOUT_MS } from './names.js'
 // comments on an issue"): a line printing the new thing is a `gh api … --jq …` only someone who
 // knows the command line writes, and the form's "Write the line" asks the coding agent for it.
 //
-// The way a run is named (sessions' `engine/title.ts`): one throwaway session, no tools, in an empty
-// folder of its own, one prompt, disposed straight after. A run with tools in the project would
+// The way a session is named (sessions' `engine/title.ts`): one throwaway session, no tools, in an empty
+// folder of its own, one prompt, disposed straight after. A session with tools in the project would
 // take far longer than the 30 seconds a dashboard waits for a command, for a one-line answer. With
 // no tools the agent cannot look anything up, so the prompt hands it what it would have: how the
 // line is run, where the project is hosted, and whether `gh` is on this computer. It cannot run the
-// line either: nothing runs that the person has not read; "Try it" is how they check it.
+// line either: nothing sessions that the person has not read; "Try it" is how they check it.
 
 /** What the session is for, so the agent writes a line rather than doing what the words say. */
 export const WRITE_LINE_SYSTEM = [

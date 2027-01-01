@@ -50,7 +50,7 @@ describe('At work (#1139)', () => {
     host.openAgent.mockClear()
     render(<AtWorkPanel state="fresh" working={[active('r1')]} namesSessions />)
     fireEvent.click(screen.getByText('working on r1'))
-    // Project *and* run: a project alone would land on the launcher, which is the regression (#1189).
+    // Project *and* session: a project alone would land on the launcher, which is the regression (#1189).
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
   })
 
@@ -70,7 +70,7 @@ describe('At work (#1139)', () => {
     expect(screen.getByText('oauth-work')).toBeTruthy()
   })
 
-  test('a run goes by the name the sidebar gives it, and holds its place only while its card says that name is being asked', () => {
+  test('a session goes by the name the sidebar gives it, and holds its place only while its card says that name is being asked', () => {
     const now = new Date().toISOString()
     render(<AtWorkPanel state="fresh" working={[active('named', { title: 'Cart page' }), active('new', { startedAt: now, naming: true }), active('command', { startedAt: now })]} namesSessions />)
     expect(screen.getByText('Cart page')).toBeTruthy()
@@ -81,7 +81,7 @@ describe('At work (#1139)', () => {
   })
 })
 
-test("a row says the step its run is at as the run's chat does, not the command it ran; and the last thing it said when that came after", () => {
+test("a row says the step its session is at as the session's chat does, not the command it ran; and the last thing it said when that came after", () => {
   const claude = { id: 'claude-code', label: 'Claude Code', models: { models: [] }, calls: SAMPLE_CALLS }
   const doing = {
     'p1/testing': { doing: 'Bash cd /work/app && pnpm test --filter web', step: { label: 'Bash', detail: 'cd /work/app && pnpm test --filter web', summary: 'Run the web tests' }, driver: 'claude-code', calls: 3 },

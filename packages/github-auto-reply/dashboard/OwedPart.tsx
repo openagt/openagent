@@ -3,11 +3,11 @@ import { HoverDetails, rpcClient, useModuleHost, usePolled } from '@openagt/ui/m
 import { ActivityPart, EnvironmentRow, type UiSessionProps } from '@openagt/sessions/parts'
 import type { OwedLine } from '../src/server.js'
 
-// What the session's run owes on GitHub, in its Activity panel (`chat.part` at `activity`): each comment
+// What the session owes on GitHub, in its Activity panel (`chat.part` at `activity`): each comment
 // OpenAgent handed it, open or answered, oldest first, each opening the comment on GitHub. Nothing
 // when it was handed none.
 
-/** How often the list is read while the run works: a comment is handed, or the agent clears one. At rest, the check still clears what the run's account answered. */
+/** How often the list is read while the session works: a comment is handed, or the agent clears one. At rest, the check still clears what the session's account answered. */
 export const WORKING_MS = 5_000
 export const RESTING_MS = 30_000
 

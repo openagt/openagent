@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { ANONYMOUS_DIR, agentLines, formatDiary, formatSessionCard, isSessionId, newestFirst, parseDiary, parseSessionCard, personDir, publicCard, sessionIdFrom, sessionIdOfFile, startOfId } from './record.js'
 
-test('a run id is letters, digits, dashes and underscores; a card file is named after one', () => {
+test('a session id is letters, digits, dashes and underscores; a card file is named after one', () => {
   assert.equal(isSessionId('2026-09-08T18-14-30-111Z'), true)
   assert.equal(isSessionId('hand_picked'), true)
   for (const bad of ['', '../escape', 'a/b', '.', '..', 'with space', 'dot.json']) assert.equal(isSessionId(bad), false, bad)
@@ -71,8 +71,8 @@ test('a card reads back with the package\'s fields and the writer\'s under calle
 })
 
 test('a card a writer put its own fields on keeps them through the reads and writes of a continuation', () => {
-  // A run that ends, is continued, and ends again is read and written three times over, each time
-  // by whatever version is running — the run's own process, a resume, a tool landing a subagent's
+  // A session that ends, is continued, and ends again is read and written three times over, each time
+  // by whatever version is running — the session's own process, a resume, a tool landing a subagent's
   // work. `ticket` stands for any field this version does not know: it must come out as it went in.
   const started = '{"id":"r1","startedAt":"t","status":"done","intent":"split it","ticket":"tickets/2026-09-01_fix.md","caller":{"pid":1}}'
 
@@ -146,8 +146,8 @@ test('newest first is the id order reversed', () => {
   ])
 })
 
-test('a run id says when its run started, and an id of another shape says no time (#1251)', () => {
+test('a session id says when its session started, and an id of another shape says no time (#1251)', () => {
   const startedAt = '2026-07-26T21:17:39.507Z'
   assert.equal(startOfId(sessionIdFrom(startedAt)), Date.parse(startedAt))
-  for (const other of ['not-a-run-id', '', '2026', '2026-07-26']) assert.equal(startOfId(other), NaN, other)
+  for (const other of ['not-a-session-id', '', '2026', '2026-07-26']) assert.equal(startOfId(other), NaN, other)
 })

@@ -17,7 +17,7 @@ export interface AccountsOption {
   prefer?: string
   /** The accounts this session may use, by name: a project's own few. All of them when unsaid, or when none of these is there any more. */
   only?: readonly string[]
-  /** On a computer shared by a team, who the run is for: only their accounts and the shared ones are taken. */
+  /** On a computer shared by a team, who the session is for: only their accounts and the shared ones are taken. */
   caller?: TeamCaller
   /** The clock, for tests. */
   now?: () => number

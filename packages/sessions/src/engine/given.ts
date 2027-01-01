@@ -12,7 +12,7 @@ function optionsOf(line: PromptLine): SessionOptions {
 
 /**
  * The repos a message gives the session, by their folders: the ones its options name (the session
- * box's Repos), which the run copies into the session's folder; the ones it has already add nothing.
+ * box's Repos), which the session copies into the session's folder; the ones it has already add nothing.
  */
 export function givenRepos(line: PromptLine): string[] {
   const repos = optionsOf(line)['git-branches']?.repos

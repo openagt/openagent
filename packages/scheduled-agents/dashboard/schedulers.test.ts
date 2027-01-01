@@ -21,7 +21,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
   })
 
-  test("until a person picks here, a command opens its pull request; a word that is no pick is none; a row whose skill says how its runs finish carries that line", () => {
+  test("until a person picks here, a command opens its pull request; a word that is no pick is none; a row whose skill says how its sessions finish carries that line", () => {
     const TICKETS = 'Only updates tickets. It never opens a pull request.'
     const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue' }, { command: 'triage', every: '1h', finishes: TICKETS }, { command: 'tidy', every: '1d' }], publishes: { 'work-queue': 'merge', tidy: 'commit' } })
     expect(row.commands.map(c => [c.command, c.publish, c.finishes])).toEqual([['work-queue', 'merge', undefined], ['triage', 'pr', TICKETS], ['tidy', 'pr', undefined]])
@@ -67,7 +67,7 @@ describe('a scheduler row, from what status printed', () => {
     ])
   })
 
-  test("a command the tick lists with its last run carries that run's id, its start and whether it failed; anything else said there is no run", () => {
+  test("a command the tick lists with its last session carries that session's id, its start and whether it failed; anything else said there is no session", () => {
     const at = '2026-10-03T09:00:00.000Z'
     const schedule = [
       { command: 'work-queue', when: 'npx queue', lastSession: { id: 'r1', at, failed: true } },
@@ -291,7 +291,7 @@ describe('in words', () => {
     const schedule = [
       { command: 'update-tickets', every: '15m', agent: 'claude-code', model: 'haiku', modelAgent: 'claude-code', able: ['claude-code'] },
       { command: 'review', every: '1d', agent: 'codex', model: 'gpt-5.5', modelAgent: 'codex', able: ['claude-code', 'codex'] },
-      // A pick of the agent the row is made for is no pick; a model picked for another agent than the one its runs are on is none.
+      // A pick of the agent the row is made for is no pick; a model picked for another agent than the one its sessions are on is none.
       { command: 'audit', every: '1d', agent: 'claude-code', able: ['claude-code', 'codex'] },
       { command: 'codex-only', every: '1d', agent: 'codex', able: ['codex'] },
       // Not what the command promises: an agent nobody knows, a model that is no word, a list with strangers in it.
@@ -309,14 +309,14 @@ describe('in words', () => {
     ])
   })
 
-  test("what a row's runs are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else none named (the person's own pick); said by the names the agents list", () => {
+  test("what a row's sessions are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else none named (the person's own pick); said by the names the agents list", () => {
     const agents = [
       { value: 'claude-code', label: 'Claude Code', models: [{ value: 'opus', label: 'Opus 5.5' }, { value: 'haiku', label: 'Haiku 5.5' }] },
       { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5.5', label: 'GPT-5.5' }] },
     ]
     const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect([agentOf(base), agentOf({ ...base, runsOn: 'codex' }), agentOf({ ...base, home: 'codex' }), agentOf({ ...base, home: 'codex', runsOn: 'claude-code' })]).toEqual(['claude-code', 'codex', 'codex', 'claude-code'])
-    // Nobody picked and the skill names none: no model is named, the runs start on the person's own pick.
+    // Nobody picked and the skill names none: no model is named, the sessions start on the person's own pick.
     expect([modelOf(base), runsOnWords(base, agents)]).toEqual([undefined, 'Claude Code'])
     // The skill names its model, for the agent it is made for.
     const cheap = { ...base, skillModel: 'haiku', skillModelAgent: 'claude-code' as const }
@@ -338,7 +338,7 @@ describe('in words', () => {
     expect(runsOnWords(cheap, [])).toBe('Claude Code, haiku')
   })
 
-  test("what a row's runs do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
+  test("what a row's sessions do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
     const base = { command: 'a', on: true, ...MADE }
     expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request', 'Merge every pull request'])
     expect(publishes({ ...base, publish: 'merge', finishes: 'Only updates tickets. It never opens a pull request.' })).toBe('Only updates tickets')
@@ -381,23 +381,23 @@ describe('in words', () => {
     // The tick's own line for it, which "Run now" answers, reads the same; every folder it names is left out.
     const elsewhere = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
     expect(outcomeWords('not a command of Claude Code: its skill is only under .agents/skills and .cursor/skills, not .claude/skills')).toBe('Cannot start on Claude Code: its skill is not in .claude/skills')
-    // A command that was due and whose skill is not yet where a run's checkout starts: in the remote's words, saying when origin was not reached, or, with no remote, as not committed. Switched off, nothing.
-    const unpublished = "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there"
+    // A command that was due and whose skill is not yet where a session's checkout starts: in the remote's words, saying when origin was not reached, or, with no remote, as not committed. Switched off, nothing.
+    const unpublished = "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there"
     expect(said(unpublished)).toBe('Cannot start yet: its skill is not on origin/main')
     expect(said(unpublished, { on: false })).toBeUndefined()
-    expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main (as of the last fetch)')
-    expect(said("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
+    expect(said("not on origin/main as this clone last saw it: a session's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main (as of the last fetch)')
+    expect(said("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
     // The same words for what "Run now" answered, which is a decision with no row's switch to read.
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
   })
 
-  test('what the last look held a row back by: a skill not where a run starts and an agent not ready hold every start, the usage limit only the scheduler\'s own; one run of a row with each holds that run alone', () => {
+  test('what the last look held a row back by: a skill not where a session starts and an agent not ready hold every start, the usage limit only the scheduler\'s own; one session of a row with each holds that session alone', () => {
     const by = (outcome: string) => heldBy({ decision: { command: 'a', outcome } })
-    expect(by("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('every start')
+    expect(by("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there")).toBe('every start')
     expect(by('not ready: `claude` not found')).toBe('every start')
     expect(by('usage limit: Current week is 99% used')).toBe('usage limit')
-    expect(by('no run for https://github.com/o/r/issues/5: usage limit: Current week is 99% used')).toBeUndefined()
-    expect(by('run r2 not resumed: not ready: `claude` not found')).toBeUndefined()
+    expect(by('no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used')).toBeUndefined()
+    expect(by('session r2 not resumed: not ready: `claude` not found')).toBeUndefined()
     expect([by('not due'), by('started r1'), by('cap reached (1 in flight: r1 on this-box)'), heldBy({})]).toEqual([undefined, undefined, undefined, undefined])
   })
 

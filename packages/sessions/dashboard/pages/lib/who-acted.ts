@@ -2,7 +2,7 @@ import type { SessionEvent } from '../../../src/log/session-event.js'
 import { STOPPED_ACT, isPrompt, type By } from '../../../src/browser.js'
 
 // Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop
-// is written in the log as an `act` before the end the run's process writes once its agent heard it:
+// is written in the log as an `act` before the end the session's process writes once its agent heard it:
 // the bubble is that end's.
 
 /** Who sent a message: its `start` or `steered` says, on a computer shared by a team. */

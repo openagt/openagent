@@ -21,7 +21,7 @@ export interface RestartStop {
  * Each stop OpenAgent made to restart, by the row that shows it: the paused end, or the prompt it
  * went on with when the log has no paused end before it (the lines read start there). `said`: the
  * rows of no row of their own: the prompts shown by their stop's row, and an update's paused end
- * and the prompt it went on with. A run paused before its agent took its own prompt goes on with
+ * and the prompt it went on with. A session paused before its agent took its own prompt goes on with
  * that prompt, which is its own row: the stop went on there all the same.
  */
 export function restartStops(events: readonly SessionEvent[]): { stops: Map<SessionEvent, RestartStop>; said: Set<SessionEvent> } {

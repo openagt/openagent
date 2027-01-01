@@ -44,7 +44,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
 // (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
 // own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
-// with their models, the accounts each agent's runs take (read and changed as the
+// with their models, the accounts each agent's sessions take (read and changed as the
 // `account-rotation` command does it for an agent), how full the account is against its
 // boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
 // for its message; what sessions left running here, and a disk almost full (#2608).
@@ -101,7 +101,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
   return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
-/** Whether each run started on this computer is named by a small model: `naming`. */
+/** Whether each session started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_SESSIONS))
 
 /** Name each session started on this computer, or not: `setNaming`. */
@@ -262,19 +262,19 @@ export const files = read(async (host: RpcHost, input: { agentId?: string }): Pr
   projectFiles((input.agentId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.agentId) : undefined) ?? host.root),
 )
 
-/** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
+/** Whether the session `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
   if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return null
   return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
-/** The runs told here to go on after a limit, by id, with when. */
+/** The sessions told here to go on after a limit, by id, with when. */
 const toldToGoOn = new Map<string, number>()
 
-/** How long a run just told is taken to be starting, not working yet: a second press, here or in another tab, tells it nothing more. */
+/** How long a session just told is taken to be starting, not working yet: a second press, here or in another tab, tells it nothing more. */
 const GO_ON_STARTING_MS = 30_000
 
-/** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
+/** Have a session its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
 export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return { ok: false, error: 'No such session.' }
   try {
@@ -292,7 +292,7 @@ export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promi
   }
 })
 
-/** Where this computer's runs are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
+/** Where this computer's sessions are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
 async function sessionPlaces(host: RpcComputerHost): Promise<SessionPlace[]> {
   return [...(await host.projects()).map(project => ({ dir: project.dir, projectId: project.id })), { dir: sessionsHome() }]
 }
@@ -308,7 +308,7 @@ function recentScan(): Promise<SeenProcess[]> {
 
 /**
  * What the sessions of this computer left running (#2608): each session's processes that live on
- * outside its run's own, and what its agent waits on in the background while it works, and the
+ * outside its session's own, and what its agent waits on in the background while it works, and the
  * sessions it could not read this time; with `agentId`, that session's alone: `leftRunning`.
  */
 export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRead> => {

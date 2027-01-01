@@ -57,7 +57,7 @@ describe('what waits on the person (#627)', () => {
     expect(made.mock.calls[0]![1]?.body).toBe('pr 2 — Needs merge: #2')
   })
 
-  test('a run that comes to wait on a question is told with its question (#636)', () => {
+  test('a session that comes to wait on a question is told with its question (#636)', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([awaiting('g1', 'Cache the auth store?')]) })
@@ -105,7 +105,7 @@ describe('what waits on the person (#627)', () => {
     expect(made.mock.calls.map(call => call[1]?.tag)).toEqual(['p:ask:r1:g1', 'p:ask:r1:g1'])
   })
 
-  test('a click on a question opens the run that asks it, in this tab; one on a pull request opens it on the git host', () => {
+  test('a click on a question opens the session that asks it, in this tab; one on a pull request opens it on the git host', () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const { rerender } = render(true)
     rerender({ items: read([] as WaitingItem[]) })
@@ -170,17 +170,17 @@ describe('what waits on the person (#627)', () => {
   })
 })
 
-describe('runs that start or end (#627)', () => {
+describe('sessions that start or end (#627)', () => {
   const startedAgent = (agentId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', agentId, kind: 'started', ...(title ? { title } : {}) })
   const finishedAgent = (agentId: string, title?: string): ActivityItem => ({ projectId: 'p', projectName: 'p', agentId, kind: 'finished', ...(title ? { title } : {}) })
 
   const render = (enabled: boolean) => renderHook(({ items }) => useNewItemNotifications(items, enabled, ACTIVITY, openAgent), { initialProps: { items: unread<ActivityItem>() } })
 
-  test("an item's key is its kind, project and run, so a run's start and its end are two", () => {
+  test("an item's key is its kind, project and session, so a session's start and its end are two", () => {
     expect([activityKey(startedAgent('r1')), activityKey(finishedAgent('r1'))]).toEqual(['started:p:r1', 'finished:p:r1'])
   })
 
-  test('quiet for the runs there as the page opens, then told of a run that starts', () => {
+  test('quiet for the sessions there as the page opens, then told of a session that starts', () => {
     const { rerender } = render(true)
     rerender({ items: read([finishedAgent('r1', 'seed')]) })
     expect(made).not.toHaveBeenCalled()
@@ -190,7 +190,7 @@ describe('runs that start or end (#627)', () => {
     expect(openAgent.mock.calls).toEqual([['p', 'r2']])
   })
 
-  test('told again when the same run finishes', () => {
+  test('told again when the same session finishes', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as ActivityItem[]) })
     rerender({ items: read([startedAgent('r1', 'work')]) })

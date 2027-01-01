@@ -9,12 +9,12 @@ import { worktreePath } from '@openagt/sessions/folder'
 import { restartedPrompt, findSession, readDiary, inboxPath, recordSession, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeSession, runCommand, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type CodingAgentSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
 
-// A run paused for an OpenAgent restart (#2452), in this process, on a real repository with the
+// A session paused for an OpenAgent restart (#2452), in this process, on a real repository with the
 // agent faked: recorded paused with its checkout and what it had not read, kept by the sweep, and
 // resumed with the restart said first, still the scheduler's row's it was. The same with real
 // processes is `restart-process.test.ts`.
 
-// This process is the run's process here: it hears the pause as `agent-runner` does.
+// This process is the session's process here: it hears the pause as `agent-runner` does.
 listenForPause()
 
 /** An agent that works until asked to stop, and then ends its turn stopped, as agent-driver's drivers do; `said` reaches its inbox while it works. */
@@ -42,7 +42,7 @@ function patientDriver(prompted: () => void, said: readonly InboxLine[] = [{ kin
   }
 }
 
-test('a pause stops the turn where it is: the run recorded paused, not stopped, its checkout kept, the sweep keeping it, and what reached it waiting behind the restart line; it goes on with both, still the row\'s it was', async () => {
+test('a pause stops the turn where it is: the session recorded paused, not stopped, its checkout kept, the sweep keeping it, and what reached it waiting behind the restart line; it goes on with both, still the row\'s it was', async () => {
   const repo = await testRepo()
   try {
     let prompted!: () => void
@@ -59,7 +59,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.equal(card.status, 'paused')
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
-    // The sweep finds it ended and keeps its checkout, as it keeps a waiting run's.
+    // The sweep finds it ended and keeps its checkout, as it keeps a waiting session's.
     const swept = await sweep(repo, { plugins: withCheckouts(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
     assert.deepEqual(swept.kept, [{ id: outcome.id, reason: 'paused' }])
     assert.ok(existsSync(worktreePath(repo, outcome.id)))
@@ -86,13 +86,13 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
   }
 })
 
-test("a run paused before its agent's first turn goes on with its own prompt, from whoever gave it: no line says OpenAgent restarted, and its log says OpenAgent paused it to start again", async () => {
+test("a session paused before its agent's first turn goes on with its own prompt, from whoever gave it: no line says OpenAgent restarted, and its log says OpenAgent paused it to start again", async () => {
   // Session 2026-12-10T16-01-02-132Z: `/update-tickets`, paused before its first turn, went on with the restart line
   // joined to its command, sent as OpenAgent's, and its paused end named no one, so the chat showed the stop.
   const repo = await testRepo()
   try {
     const id = '2026-12-10T16-01-02-132Z'
-    // The pause comes as the run begins: its leg is paused before any of its steps.
+    // The pause comes as the session begins: its leg is paused before any of its steps.
     process.kill(process.pid, PAUSE_SIGNAL)
     await new Promise(resolve => setTimeout(resolve, 100))
     const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, ...testSession() })
@@ -116,17 +116,17 @@ test("a run paused before its agent's first turn goes on with its own prompt, fr
     assert.equal(second.status, 'done')
     assert.equal(sent.length, 1)
     assert.equal(sent[0]!.split('\n')[0], '/update-tickets')
-    assert.ok(!sent[0]!.includes('OpenAgent restarted') && !sent[0]!.includes('earlier conversation'), 'begun as the run would have, not as a turn going on')
+    assert.ok(!sent[0]!.includes('OpenAgent restarted') && !sent[0]!.includes('earlier conversation'), 'begun as the session would have, not as a turn going on')
     const diary = await readUntimedDiary(repo, id)
     const starts = diary.filter(line => line.kind === 'start')
-    assert.deepEqual(starts.map(line => [line['prompt'], line['by']]), [['/update-tickets', scheduler]], "the command, the run's own prompt, the scheduler's")
+    assert.deepEqual(starts.map(line => [line['prompt'], line['by']]), [['/update-tickets', scheduler]], "the command, the session's own prompt, the scheduler's")
     assert.deepEqual(diary.filter(line => line.kind === 'notice'), [], 'no earlier conversation said gone: there was none')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test('a message to an ended run, paused before its agent took it, waits as it was said: the run goes on with it, not with the restart', async () => {
+test('a message to an ended session, paused before its agent took it, waits as it was said: the session goes on with it, not with the restart', async () => {
   const repo = await testRepo()
   try {
     const id = '2026-12-10T17-01-02-132Z'
@@ -148,9 +148,9 @@ test('a message to an ended run, paused before its agent took it, waits as it wa
   }
 })
 
-test('messages queued for after the turn outlive two restarts in a row: paused again before the run sent them, they wait for it again', async () => {
+test('messages queued for after the turn outlive two restarts in a row: paused again before the session sent them, they wait for it again', async () => {
   // Session 2026-12-06T02-39-14-231Z: two messages queued with ⌘Enter, a restart, and a second one while the
-  // run went on with the restart line; the two were in no prompt, the inbox, nor the waiting file after it.
+  // session went on with the restart line; the two were in no prompt, the inbox, nor the waiting file after it.
   const repo = await testRepo()
   try {
     const queuedLines: InboxLine[] = [
@@ -197,7 +197,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
   }
 })
 
-/** A coding agent that names runs: its naming session (no tools, `title.ts`) answers through `name`, its run's through `run`. */
+/** A coding agent that names sessions: its naming session (no tools, `title.ts`) answers through `name`, its session's through `run`. */
 function naming(name: (opts: DriverStartOptions, prompt: string) => Promise<string>, run: (opts: DriverStartOptions) => Promise<CodingAgentSession>, asked: string[] = []): Driver {
   return {
     id: 'fake',
@@ -254,8 +254,8 @@ test('a bare command paused in its first turn is named from the report of the le
   }
 })
 
-test('a pause that comes while a bare command is named from its report does not cut the naming: the run ends done, named', async () => {
-  // Session 2026-12-08T14-27-52-026Z: `/plan-tickets` ended done as an update paused the runs; its naming was
+test('a pause that comes while a bare command is named from its report does not cut the naming: the session ends done, named', async () => {
+  // Session 2026-12-08T14-27-52-026Z: `/plan-tickets` ended done as an update paused the sessions; its naming was
   // asked, cut 0.16 s later, and no leg came after to name it.
   const repo = await testRepo()
   try {
@@ -288,7 +288,7 @@ test('a pause that came while no turn ran pauses the next as it begins, and that
   assert.equal(next.signal.aborted, false)
 })
 
-test('the runs a restart paused go on, each once, with what waits for it: of this computer, and paused, alone', async () => {
+test('the sessions a restart paused go on, each once, with what waits for it: of this computer, and paused, alone', async () => {
   const repo = await testRepo()
   try {
     const here = 'this-box'

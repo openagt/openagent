@@ -4,19 +4,19 @@ import type { UiSessionProps } from '@openagt/sessions/parts'
 import type { FileChange } from '../src/diff.js'
 import { readCounts } from './reads.js'
 
-// What a working run has changed so far, on its page (#817): a count in the bar above the message
+// What a working session has changed so far, on its page (#817): a count in the bar above the message
 // box. Which files changed, and their diffs, are in the Changes pane.
 //
-// Read from the run's own checkout, not from the agent's tool calls: a tool's name reaches the
+// Read from the session's own checkout, not from the agent's tool calls: a tool's name reaches the
 // dashboard but not its arguments, and git is both the honest source (the outcome, not the intent)
-// and the one that works for every coding agent. Read only while the run works: once it has ended,
+// and the one that works for every coding agent. Read only while the session works: once it has ended,
 // the dashboard's handoff says what its branch holds, and until that is read the count stays as the
-// run left it (#1030) rather than blanking.
+// session left it (#1030) rather than blanking.
 
 /**
- * The changes each run was last read to have, by its project and id: going back to a run shows its
+ * The changes each session was last read to have, by its project and id: going back to a session shows its
  * count at once, while it is read again, and not a moment after the rest of its page. Capped: the
- * run left longest ago goes first.
+ * session left longest ago goes first.
  */
 const lastCounts = new Map<string, FileChange[]>()
 const LAST_COUNTS_MAX = 100
@@ -27,21 +27,21 @@ function keepCounts(session: string, changes: FileChange[]): void {
   if (lastCounts.size > LAST_COUNTS_MAX) lastCounts.delete(lastCounts.keys().next().value!)
 }
 
-/** Forget the counts the runs were last read to have (for tests). */
+/** Forget the counts the sessions were last read to have (for tests). */
 export function forgetLastCounts(): void {
   lastCounts.clear()
 }
 
-/** How many files the working run has touched, and how many lines, in the bar above the message box (#1023). */
+/** How many files the working session has touched, and how many lines, in the bar above the message box (#1023). */
 export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) {
   const host = useModuleHost()
-  // The changes last read, with the run they are of: the page swaps runs without a remount, and
-  // one run's count must never show as the next one's. Until this run's are read, what it was last
+  // The changes last read, with the session they are of: the page swaps sessions without a remount, and
+  // one session's count must never show as the next one's. Until this session's are read, what it was last
   // read to have.
   const session = `${projectId}\0${agentId}`
   const [read, setRead] = useState<{ session: string; changes: FileChange[] } | null>(null)
   const changes = read?.session === session ? read.changes : (lastCounts.get(session) ?? [])
-  // Read every 8 seconds while the run works, and never after: a run with no checkout left has
+  // Read every 8 seconds while the session works, and never after: a session with no checkout left has
   // nothing to read, and the count it ended with stays until the handoff takes over.
   const [tick, setTick] = useState(0)
   useEffect(() => {
@@ -61,7 +61,7 @@ export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) 
       () => {}, // a failed read keeps the last count; the next tick usually succeeds
     )
     return () => void (live = false)
-    // `host` is the same services every render; the read is keyed by the run and the tick.
+    // `host` is the same services every render; the read is keyed by the session and the tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, agentId, working, tick])
 

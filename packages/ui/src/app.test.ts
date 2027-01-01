@@ -34,14 +34,14 @@ test('where something works is what every module on says, each project once; one
   assert.deepEqual(messages(errors), ['broken ui.working: no idea'])
 })
 
-test('what is known of the runs is what every module on says; one that throws is told, and they are not read whole', async () => {
+test('what is known of the sessions is what every module on says; one that throws is told, and they are not read whole', async () => {
   const errors: PluginError[] = []
   const knows = (name: string, sessions: () => Promise<Map<string, AttentionSession>>) => ({ module: defineModule<UiPlugin>({ name, ui: { sessions } }) })
   const sessions = knows('sessions', async () => new Map([['r1', { working: true }]]))
   assert.deepEqual(await appOf([sessions]).sessions(P1), { sessions: new Map([['r1', { working: true }]]), whole: true })
   const app = appOf([sessions, knows('broken', async () => Promise.reject(new Error('no idea')))], errors)
   assert.deepEqual(await app.sessions(undefined), { sessions: new Map([['r1', { working: true }]]), whole: false })
-  assert.deepEqual(messages(errors), ['broken ui.runs: no idea'])
+  assert.deepEqual(messages(errors), ['broken ui.sessions: no idea'])
 })
 
 test('while someone follows the changes, the modules watch: each change said is told, and no answer read before it stands in; the last one gone, they stop', async () => {
@@ -86,7 +86,7 @@ test('a project was last active at the latest any module says; one that throws i
   assert.equal(await appOf([]).lastActive(P1), undefined)
 })
 
-test('a run goes without the plugins its options name: nothing they say needs the person', async () => {
+test('a session goes without the plugins its options name: nothing they say needs the person', async () => {
   const app = appOf([{ module: defineModule<UiPlugin>({ name: 'browser', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }] } }) }])
   await app.switchPlugin('browser', true, P1)
   assert.deepEqual(await app.attention({ project: P1, options: {} }), { items: [{ kind: 'setup', scope: 'project', words: 'Chrome is missing', module: 'browser' }], whole: true })
@@ -278,7 +278,7 @@ test('a project removed with its files: each module answers what it removed and 
           ui: {
             lifecycle: {
               projectRemoved: () => {
-                throw new Error('a run is still working here')
+                throw new Error('a session is still working here')
               },
             },
           },
@@ -291,9 +291,9 @@ test('a project removed with its files: each module answers what it removed and 
   assert.deepEqual(await app.lifecycle.removed(P1, { files: true }), {
     removed: ['.branches', '.scheduler'],
     kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }],
-    failed: ['sessions: a run is still working here'],
+    failed: ['sessions: a session is still working here'],
   })
-  assert.deepEqual(await app.lifecycle.removed(P1, { files: false }), { removed: ['.scheduler'], kept: [], failed: ['sessions: a run is still working here'] })
+  assert.deepEqual(await app.lifecycle.removed(P1, { files: false }), { removed: ['.scheduler'], kept: [], failed: ['sessions: a session is still working here'] })
   assert.deepEqual(said, [true, false])
 })
 

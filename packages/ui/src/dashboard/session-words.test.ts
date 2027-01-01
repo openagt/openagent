@@ -5,9 +5,9 @@ import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-// A run's state has one word and one mark wherever it is shown: `session-words.ts` of `@openagt/sessions/parts`
+// A session's state has one word and one mark wherever it is shown: `session-words.ts` of `@openagt/sessions/parts`
 // holds them, and its `SessionMark` draws the mark. This reads the code of the dashboard and of every module for
-// a run's state given a colour or a word anywhere else.
+// a session's state given a colour or a word anywhere else.
 
 const PACKAGES = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -23,9 +23,9 @@ const WORDED = new RegExp(`[sS]tatus\\s*===\\s*'(${STATES})'\\s*\\?\\s*'(?!(${ST
 const ALLOWED: Record<string, string> = {
   'sessions/dashboard/parts/session-words.ts': 'the one table',
 
-  'ui/dashboard/components/ui/state.tsx': "where any piece of work stands (a queue entry, a ticket, a run), drawn as the look's cell: a run's state is mapped to one, its word and colour stay in the table",
+  'ui/dashboard/components/ui/state.tsx': "where any piece of work stands (a queue entry, a ticket, a session), drawn as the look's cell: a session's state is mapped to one, its word and colour stay in the table",
 
-  'tickets/dashboard/TicketBoard.tsx': "a ticket's stages, not a run's states: its Waiting is a ticket's that waits on something outside, the colour of its board column's dot",
+  'tickets/dashboard/TicketBoard.tsx': "a ticket's stages, not a session's states: its Waiting is a ticket's that waits on something outside, the colour of its board column's dot",
 }
 
 function said(pattern: RegExp): Record<string, string[]> {
@@ -45,10 +45,10 @@ function said(pattern: RegExp): Record<string, string[]> {
   return found
 }
 
-test("a run's state is given its word in one table: no list picks one of its own", () => {
+test("a session's state is given its word in one table: no list picks one of its own", () => {
   assert.deepEqual(said(WORDED), {})
 })
 
-test("a run's state is given its colour in one table: no list keeps a map of its own", () => {
+test("a session's state is given its colour in one table: no list keeps a map of its own", () => {
   assert.deepEqual(said(COLOURED), {})
 })

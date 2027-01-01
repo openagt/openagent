@@ -29,7 +29,7 @@ function page(run: () => Promise<{ ok: true; said?: string } | { ok: false; erro
   )
 }
 
-test("a project's items are said with their words, and nothing else is: an item about this computer or a run is drawn elsewhere", async () => {
+test("a project's items are said with their words, and nothing else is: an item about this computer or a session is drawn elsewhere", async () => {
   attention.onAttention.mockResolvedValue({ items: [BEHIND, { ...BEHIND, id: 'other', scope: 'computer', words: 'Not here' }, { ...BEHIND, id: 'run', scope: 'session', words: 'Nor here' }], whole: true })
   page(async () => ({ ok: true }))
   expect(await screen.findByText('The folder is 2 commits behind main.')).toBeTruthy()

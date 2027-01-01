@@ -19,14 +19,14 @@ async function outside(repo: string): Promise<string> {
   return [await git(['ls-remote', 'origin'], repo), await git(['for-each-ref', 'refs/heads'], repo), await git(['status', '--porcelain'], repo)].join('---\n')
 }
 
-/** A run that came and went: its lock taken and let go, its stderr file left. */
+/** A session that came and went: its lock taken and let go, its stderr file left. */
 async function ranOnce(repo: string, id: string): Promise<void> {
   await acquireSessionLock(repo, id, { pid: 10, isAlive: () => true })
   await writeFile(sessionStderrPath(repo, id), 'a warning\n')
   await releaseSessionLock(repo, id, 10)
 }
 
-test('the runs\' files, the directory and the rule hiding it go; the project and the remote stay as they were', async () => {
+test('the sessions\' files, the directory and the rule hiding it go; the project and the remote stay as they were', async () => {
   const repo = await testRepo()
   try {
     const before = await outside(repo)
@@ -68,7 +68,7 @@ test('the settings file is the person\'s and stays, with the directory and the r
   }
 })
 
-test('while a run\'s process is alive nothing is removed', async () => {
+test('while a session\'s process is alive nothing is removed', async () => {
   const repo = await testRepo()
   try {
     await ranOnce(repo, 'r1')
@@ -89,7 +89,7 @@ test('files git tracks are never removed', async () => {
     await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(join(repo, '.agent-runner', 'runs', 'kept.stderr'), 'tracked\n')
     await git(['add', '-f', '.agent-runner/runs/kept.stderr'], repo)
-    await git(['commit', '-q', '-m', 'track a run file'], repo)
+    await git(['commit', '-q', '-m', 'track a session file'], repo)
 
     await writeFile(join(repo, '.agent-runner', 'runs', 'gone.stderr'), 'not tracked\n')
     assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/kept.stderr', reason: 'git tracks it' }] })
@@ -100,7 +100,7 @@ test('files git tracks are never removed', async () => {
   }
 })
 
-test('only the tool\'s own kinds of file go from the runs\' directory: a person\'s file there stays, and keeps the directories', async () => {
+test('only the tool\'s own kinds of file go from the sessions\' directory: a person\'s file there stays, and keeps the directories', async () => {
   const repo = await testRepo()
   try {
     await ranOnce(repo, 'r1')

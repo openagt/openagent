@@ -17,7 +17,7 @@ function owned(team: TeamPicks, login: string): { owner?: string; shared?: boole
   return { ...(owner !== undefined ? { owner } : {}), ...(team.shared.includes(login) ? { shared: true } : {}) }
 }
 
-/** The logins `caller` may work as, in the order their runs take them: theirs, then the shared ones. */
+/** The logins `caller` may work as, in the order their sessions take them: theirs, then the shared ones. */
 export function loginsFor(caller: TeamCaller, logins: readonly string[], path: string = picksPath()): string[] {
   const team = readTeamPicks(path)
   return inTurnFor(caller, logins, login => owned(team, login))
@@ -30,9 +30,9 @@ export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly st
 }
 
 /**
- * The login a run of `caller`'s works as: `wanted` (the session's pick, or their Default profile's),
+ * The login a session of `caller`'s works as: `wanted` (the session's pick, or their Default profile's),
  * when it is theirs or shared, else the first of theirs, else a shared one. Refused when `wanted` is
- * someone else's: a run never goes as an account its person may not use.
+ * someone else's: a session never goes as an account its person may not use.
  */
 export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins: readonly string[], path: string = picksPath()): string | undefined {
   const usable = loginsFor(caller, logins, path)
@@ -45,13 +45,13 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
 }
 
 /**
- * The account a run works as that `writer`, a GitHub user who can write to the project, called for
+ * The account a session works as that `writer`, a GitHub user who can write to the project, called for
  * on a thread (`/agent`, or `@` and the login of one of OpenAgent's accounts, `named`), whoever's
  * session it is: the caller's. On a computer shared by a team: the account they named when it is a
  * teammate's, theirs or another's (brillout's `@suleimansh-agent` works as suleimansh-agent, and is
  * brillout's session all the same), else the agent account they added in Settings › Accounts, the
  * one their Default profile names (`picked`) when they added several, else none: the project's
- * agent, the account runs use. Someone not on the team has no account of their own here. While Team mode is
+ * agent, the account sessions use. Someone not on the team has no account of their own here. While Team mode is
  * off, the account they named; none when they named none: the project's agent.
  */
 export async function calledAs(writer: string, where: { named?: string; picked?: (caller: TeamCaller) => Promise<string | undefined>; team?: string; root?: string; picks?: string } = {}): Promise<string | undefined> {

@@ -7,7 +7,7 @@ import { fakeHost } from '@openagt/ui/module/testing'
 /** The words a call is answered by: its name, then its input's words, as the command is asked (`show` with `{ name: 'x' }` is `show x`). */
 export const callWords = (name: string, input: object): string[] => [name, ...Object.values(input).filter((value): value is string => typeof value === 'string')]
 
-/** What `opensAs` answers where a test says nothing of it: the account at the git host runs work as. */
+/** What `opensAs` answers where a test says nothing of it: the account at the git host sessions work as. */
 export const OPENS_AS = { login: 'openagent-bot' }
 
 /**

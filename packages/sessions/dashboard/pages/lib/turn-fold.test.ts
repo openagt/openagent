@@ -91,7 +91,7 @@ describe('turnWork', () => {
 test('the part the person stopped is every event since its prompt, and no other turn', () => {
   const d = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
   const done = [d({ type: 'start', prompt: 'one' }), d({ type: 'text', text: 'Did it.' }), d({ type: 'result', text: 'Did it.' }), { kind: 'end', ok: true } as SessionEvent]
-  // The turn's own end comes before the run's: a stop is of the part that end closed.
+  // The turn's own end comes before the session's: a stop is of the part that end closed.
   const cut = [d({ type: 'start', prompt: 'two' }), d({ type: 'text', text: 'Starting.' }), d({ type: 'action', label: 'Bash', detail: 'sleep 9', id: 'a' }), d({ type: 'result', text: 'Starting.' })]
   // What it spent is counted after that end, and is no work of a part it was woken for.
   const cost: SessionEvent = { kind: 'usage', costUsd: 0.01 }

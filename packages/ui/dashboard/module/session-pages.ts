@@ -28,7 +28,7 @@ export interface UiSessionPagesProps {
   /** The project's name as it is listed; none for a session with no project. */
   projectName: string | null
   projects: ProjectSummary[]
-  /** The run this browser tab started last. */
+  /** The session this browser tab started last. */
   started: LastStarted
   /** Bumped each time a new session is asked for: what was picked on the page for the last one goes. */
   asked: number

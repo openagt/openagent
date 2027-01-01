@@ -3,7 +3,7 @@ import { whyNotOn } from './accounts.js'
 import { LINE } from './line.js'
 
 /**
- * The limit (`automationLimit`): a run an automation starts by itself goes on the first account
+ * The limit (`automationLimit`): a session an automation starts by itself goes on the first account
  * under the line ({@link LINE}), each measured against its own week, or nowhere, saying of each account why not.
  */
 export const usageLimit: AutomationLimit = async ({ model, accounts, usage, now, settings }) => {

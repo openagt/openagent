@@ -9,8 +9,8 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 // every row. What it does; when it runs: what it waits for, and how often it runs at most; how many agents at once; what it runs on, a coding agent,
 // a model, how hard it thinks and the account; when it finishes: its pull request opened, or every one merged
 // by itself once its checks pass, with the account at the git host they push and open pull requests as, which is the computer's and
-// no pick of the row's; or, for a row whose skill says how its runs end, that one line and no choice. A row that also
-// resumes runs says those go on with their own.
+// no pick of the row's; or, for a row whose skill says how its sessions end, that one line and no choice. A row that also
+// resumes sessions says those go on with their own.
 //
 // A row that comes from a skill of the project shows what it does greyed, since its words are the
 // skill's, and its picks are this computer's (`scheduler set`): no tracked file changes. Its pace may
@@ -28,7 +28,7 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
 
-/** What a save of an automation's file answered: the file, where a run's checkout starts, and whether it is kept on this computer alone. */
+/** What a save of an automation's file answered: the file, where a session's checkout starts, and whether it is kept on this computer alone. */
 type Written = ReturnType<typeof savedFile>
 
 /** The pace this computer holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */
@@ -41,7 +41,7 @@ function heldPace(row: AutomationStatus): string[] {
 }
 
 /**
- * The account at the git host the row's runs push and open pull requests as, in a line: asked once
+ * The account at the git host the row's sessions push and open pull requests as, in a line: asked once
  * as the panel opens, since asking may spawn the git host's tool. Nothing while it is asked, where
  * it could not be asked, and in a project on no host OpenAgent has an account at.
  */

@@ -93,7 +93,7 @@ describe('TicketsPage (#1144)', () => {
     expect(presses.slice(-3)).toEqual(['Update tickets', 'Other ways to update the tickets', 'New ticket'])
   })
 
-  test("Update tickets' menu sets the run up before it starts: Configure first opens the launcher with the update", async () => {
+  test("Update tickets' menu sets the session up before it starts: Configure first opens the launcher with the update", async () => {
     onAllTickets.mockResolvedValue([{ projectId: 'p1', projectName: 'Alpha', tickets: [ticket({ title: 'Do the thing' })] }])
     render()
     await screen.findByText('Do the thing')
@@ -198,11 +198,11 @@ describe('TicketsPage (#1144)', () => {
     expect(within(screen.getByRole('region', { name: 'Beta' })).getByRole('alert').textContent).toMatch(/Could not read the tickets: no answer for p2/)
   })
 
-  test("a claim naming one of the project's runs reads as its session name and opens the run (#1748)", async () => {
+  test("a claim naming one of the project's sessions reads as its session name and opens the session (#1748)", async () => {
     const session = { id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running' as const, startedAt: '2026-08-30T10:00:00.000Z' }
     host = fakeHost({ p1: { list: [ticket({ locked: true, lockedBy: session.id })], meta: {} } }, { p1: [session] })
     renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host)
-    // Named as its run, and how that run stands.
+    // Named as its session, and how that session stands.
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', session.id)
   })

@@ -17,7 +17,7 @@ test('the agents assigned to an issue are what every plugin on in the project sa
   const issue = 'https://github.com/o/r/issues/7'
   const plugins = createPlugins(
     [
-      { module: defineModule<GithubPlugin>({ name: 'tickets', plugin: { scope: 'project' }, github: { issueAssignedAgents: async ({ project }) => [{ issue, agents: [`run-${project.id}`, 'agent-fix'] }, { issue: 'https://github.com/o/r/issues/8', agents: [] }] } }) },
+      { module: defineModule<GithubPlugin>({ name: 'tickets', plugin: { scope: 'project' }, github: { issueAssignedAgents: async ({ project }) => [{ issue, agents: [`session-${project.id}`, 'agent-fix'] }, { issue: 'https://github.com/o/r/issues/8', agents: [] }] } }) },
       { module: defineModule<GithubPlugin>({ name: 'board', github: { issueAssignedAgents: async () => [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'session-b'] }] } }) },
       {
         module: defineModule<GithubPlugin>({

@@ -22,12 +22,12 @@ import { lasting } from '../engine/records.js'
 import type { SessionFeedEvent } from '../log/stream.js'
 import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.js'
 
-// What this computer's host answers of its runs (`list`, `events`): read off the
-// files agent-driver writes, the live card and diary in a working run's checkout and the run's
-// record in the project's data. A read never writes: a run whose process died is closed by the
+// What this computer's host answers of its sessions (`list`, `events`): read off the
+// files agent-driver writes, the live card and diary in a working session's checkout and the session's
+// record in the project's data. A read never writes: a session whose process died is closed by the
 // sweep (`engine/sweep.ts`), not by whoever reads it.
 
-/** A run's own folder while it has one: its checkout of the project, the folder in its place of a run that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
+/** A session's own folder while it has one: its checkout of the project, the folder in its place of a session that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
 export interface OwnFolder {
   id: string
   path: string
@@ -36,10 +36,10 @@ export interface OwnFolder {
 }
 
 /**
- * A run's card as it stands: its live card's facts over its record's, fact by fact, so a fact only
- * the record learned stays (the pull request a press opened once the run's process was gone), and
- * the name a person gave the run is its record's ({@link byGivenName}). The
- * one merge of the two: a resumed run has a record from its first leg and works again, and the
+ * A session's card as it stands: its live card's facts over its record's, fact by fact, so a fact only
+ * the record learned stays (the pull request a press opened once the session's process was gone), and
+ * the name a person gave the session is its record's ({@link byGivenName}). The
+ * one merge of the two: a resumed session has a record from its first leg and works again, and the
  * record alone would show it ended.
  */
 export function standing(record: SessionCard | undefined, live: SessionCard | undefined): SessionCard | undefined {
@@ -50,9 +50,9 @@ export function standing(record: SessionCard | undefined, live: SessionCard | un
 }
 
 /**
- * The folders a project's runs work in now: each checkout under its `.branches/`, at the branch it
+ * The folders a project's sessions work in now: each checkout under its `.branches/`, at the branch it
  * has out while git can read it there, or each session's folder in the sessions home. A checkout
- * git cannot read (its clean-up is removing it) is still its run's folder.
+ * git cannot read (its clean-up is removing it) is still its session's folder.
  */
 export async function sessionFolders(dir: string): Promise<OwnFolder[]> {
   const home = await sessionsHomeOf(dir)
@@ -65,7 +65,7 @@ export async function sessionFolders(dir: string): Promise<OwnFolder[]> {
   )
 }
 
-/** The run's folder while it is there: see {@link sessionFolders}. */
+/** The session's folder while it is there: see {@link sessionFolders}. */
 export async function folderOf(dir: string, id: string): Promise<OwnFolder | undefined> {
   const home = await sessionsHomeOf(dir)
   const path = home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
@@ -74,16 +74,16 @@ export async function folderOf(dir: string, id: string): Promise<OwnFolder | und
   return { id, path, ...(branch !== undefined ? { branch } : {}) }
 }
 
-/** Where the run of `card` works, as it was started: in the project's own folder, or on a branch of its own. */
+/** Where the session of `card` works, as it was started: in the project's own folder, or on a branch of its own. */
 export function workedIn(card: Pick<Partial<SessionCard>, 'caller'>): WorksIn {
   const options = card.caller?.['options']
   return isOptions(options) && worksInFolder(options) ? 'folder' : 'branch'
 }
 
 /**
- * The run's own folder while its work, or its live record, is there: a session's folder, the folder of a
- * run that works in the project's own, or a checkout of the project with a `.git` of its own; without one, git in that folder would read the project's own checkout, and its
- * branch would pass for the run's.
+ * The session's own folder while its work, or its live record, is there: a session's folder, the folder of a
+ * session that works in the project's own, or a checkout of the project with a `.git` of its own; without one, git in that folder would read the project's own checkout, and its
+ * branch would pass for the session's.
  */
 export async function ownFolder(dir: string, id: string): Promise<OwnFolder | undefined> {
   const folder = await folderOf(dir, id)
@@ -91,31 +91,31 @@ export async function ownFolder(dir: string, id: string): Promise<OwnFolder | un
   return folder
 }
 
-/** Whether a run's folder in a project has a `.git` of its own: one git read its branch in does. */
+/** Whether a session's folder in a project has a `.git` of its own: one git read its branch in does. */
 async function hasGit(folder: OwnFolder): Promise<boolean> {
   return folder.branch !== undefined || stat(join(folder.path, '.git')).then(() => true, () => false)
 }
 
 /**
- * The folder the work of the run of `card` is in while that is there (`SessionSummary.checkout`), `folder` its own:
- * the project's, `dir`, for a run that works there; else its checkout, or its session's folder in the sessions home (`sessions`).
+ * The folder the work of the session of `card` is in while that is there (`SessionSummary.checkout`), `folder` its own:
+ * the project's, `dir`, for a session that works there; else its checkout, or its session's folder in the sessions home (`sessions`).
  */
 async function workFolder(dir: string, inSessionsHome: boolean, card: SessionCard, folder: OwnFolder | undefined): Promise<string | undefined> {
   if (!inSessionsHome && workedIn(card) === 'folder') return dir
   return folder && (inSessionsHome || (await hasGit(folder))) ? folder.path : undefined
 }
 
-/** A run's live card, in its folder while it works there; none when it has none, whatever tool wrote it. */
+/** A session's live card, in its folder while it works there; none when it has none, whatever tool wrote it. */
 export async function liveCard(folder: string, id: string): Promise<SessionCard | undefined> {
   const raw = await readFile(join(liveDir(folder), logCardFile(id)), 'utf8').catch(() => undefined)
   return raw === undefined ? undefined : parseSessionCard(raw)
 }
 
 /**
- * A run's card as it stands while it works: its record's, with the live card in its folder over it
+ * A session's card as it stands while it works: its record's, with the live card in its folder over it
  * ({@link standing}). A first leg's record is the marker written as it started until it ends, which
- * names no branch yet: a reader that tells a run by its branch reads this one. `dir` is where the
- * project's runs work, or the sessions home. A run that does not work is its record.
+ * names no branch yet: a reader that tells a session by its branch reads this one. `dir` is where the
+ * project's sessions work, or the sessions home. A session that does not work is its record.
  */
 export async function workingCard(dir: string, card: SessionCard): Promise<SessionCard> {
   if (card.status !== 'running') return card
@@ -123,9 +123,9 @@ export async function workingCard(dir: string, card: SessionCard): Promise<Sessi
   return (folder && standing(card, await liveCard(folder.path, card.id))) ?? card
 }
 
-/** What reading this computer's runs works with. */
+/** What reading this computer's sessions works with. */
 export interface SessionReadsDeps {
-  /** This computer's name, as the cards of its runs say it. */
+  /** This computer's name, as the cards of its sessions say it. */
   here: string
   isAlive: (pid: number) => boolean
   /** The coding agents, which say how one of their sessions is picked back up. */
@@ -136,10 +136,10 @@ export interface SessionReadsDeps {
 type Listed = SessionCard & { person?: string }
 
 /**
- * A project's runs, newest first, each as it stands: the ones with a folder, their live card over
+ * A project's sessions, newest first, each as it stands: the ones with a folder, their live card over
  * their record, and the recorded ones, but those an earlier OpenAgent ran elsewhere (GitHub Actions,
- * Claude Code on the web). Asked for some by their ids, no other run is read: a session's
- * page asks for its one run every few seconds, in a project that keeps hundreds.
+ * Claude Code on the web). Asked for some by their ids, no other session is read: a session's
+ * page asks for its one session every few seconds, in a project that keeps hundreds.
  */
 export async function listedSessions(dir: string, project: string | undefined, wanted: SessionsWanted, deps: SessionReadsDeps): Promise<SessionSummary[]> {
   const ids = wanted.ids && [...new Set(wanted.ids)].filter(isSessionId).sort()
@@ -148,19 +148,19 @@ export async function listedSessions(dir: string, project: string | undefined, w
 }
 
 /**
- * The lists being read, by the folder and the project they are of, and the runs they name. A page asks a
- * project's runs a dozen times at once (its list, each module's rows of it, what waits on the
+ * The lists being read, by the folder and the project they are of, and the sessions they name. A page asks a
+ * project's sessions a dozen times at once (its list, each module's rows of it, what waits on the
  * person), and each of them read every checkout and every card again: the session page's batch
  * made 7,000 file calls and 2,160 process checks, on OpenAgent's one thread.
  */
 const reading = new WeakMap<SessionReadsDeps, Map<string, Promise<SessionSummary[]>>>()
 
-/** A run was changed from here (started, told something, stopped, deleted): a list asked from now on is read after it. */
+/** A session was changed from here (started, told something, stopped, deleted): a list asked from now on is read after it. */
 export function sessionsChangedHere(deps: SessionReadsDeps): void {
   reading.delete(deps)
 }
 
-/** The runs of `dir` ({@link readSessions}): a list asked while one of the same runs is being read is answered by that read. */
+/** The sessions of `dir` ({@link readSessions}): a list asked while one of the same sessions is being read is answered by that read. */
 function sessionsRead(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: SessionReadsDeps): Promise<SessionSummary[]> {
   const lists = reading.get(deps) ?? new Map<string, Promise<SessionSummary[]>>()
   reading.set(deps, lists)
@@ -174,7 +174,7 @@ function sessionsRead(dir: string, project: string | undefined, ids: readonly st
   return read
 }
 
-/** Every run of `dir`, or the ones `ids` names alone. */
+/** Every session of `dir`, or the ones `ids` names alone. */
 async function readSessions(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: SessionReadsDeps): Promise<SessionSummary[]> {
   const folders = ids ? (await Promise.all(ids.map(id => folderOf(dir, id)))).filter(folder => folder !== undefined) : await sessionFolders(dir).catch((): OwnFolder[] => [])
   const [records, agents] = await Promise.all([ids ? findSessions(dir, ids).catch((): Listed[] => []) : keptSessions(dir, folders.map(folder => folder.id)), deps.agents().catch((): CodingAgent[] => [])])
@@ -186,7 +186,7 @@ async function readSessions(dir: string, project: string | undefined, ids: reado
     if (card) byId.set(folder.id, { card: { ...card, ...(recorded?.person !== undefined ? { person: recorded.person } : {}) }, folder })
   }
   const sessions = [...byId.values()]
-  // A run of this computer's that has no record yet is its project's git user's, as its record will be.
+  // A session of this computer's that has no record yet is its project's git user's, as its record will be.
   const unkept = (card: Listed): boolean => card.person === undefined && card.caller?.['host'] === deps.here
   const person = sessions.some(({ card }) => unkept(card)) ? await gitUserOf(dir) : undefined
   const inSessionsHome = (await sessionsHomeOf(dir)) !== undefined
@@ -196,7 +196,7 @@ async function readSessions(dir: string, project: string | undefined, ids: reado
   return summaries.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
 
-/** Whether a record is of a run that ran elsewhere than on a person's computer, as an earlier OpenAgent could have it: its record names where. */
+/** Whether a record is of a session that ran elsewhere than on a person's computer, as an earlier OpenAgent could have it: its record names where. */
 function ranElsewhere(card: SessionCard): boolean {
   const target = card.caller?.['target']
   return typeof target === 'string' && target !== 'local'
@@ -206,7 +206,7 @@ function ranElsewhere(card: SessionCard): boolean {
 const GIT_USER_KEPT_MS = 60_000
 const gitUsers = new Map<string, { person?: string; until: number }>()
 
-/** Whom git commits as in the project, as the runs' records are kept under it: its email, lowered. */
+/** Whom git commits as in the project, as the sessions' records are kept under it: its email, lowered. */
 async function gitUserOf(dir: string): Promise<string | undefined> {
   const known = gitUsers.get(dir)
   if (known && known.until > Date.now()) return known.person
@@ -228,14 +228,14 @@ function pullRequests(value: unknown): PullRequest[] | undefined {
   return prs.length > 0 ? prs : undefined
 }
 
-/** The pull requests of a run's copies, as its card keeps them, by the copy's name; what is no such request is left out. */
+/** The pull requests of a session's copies, as its card keeps them, by the copy's name; what is no such request is left out. */
 export function copyPullRequests(value: unknown): CopyPullRequest[] | undefined {
   if (!Array.isArray(value)) return undefined
   const prs = value.flatMap(pr => (pr && typeof pr === 'object' && typeof pr.repo === 'string' && typeof pr.number === 'number' && typeof pr.url === 'string' ? [{ repo: pr.repo as string, number: pr.number as number, url: pr.url as string, ...(typeof pr.branch === 'string' ? { branch: pr.branch as string } : {}) }] : []))
   return prs.length > 0 ? prs : undefined
 }
 
-/** Where a summary is read: the project it is in, the branch the run's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and this computer. */
+/** Where a summary is read: the project it is in, the branch the session's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and this computer. */
 interface SummaryAt {
   project: string | undefined
   branch: string | undefined
@@ -250,12 +250,12 @@ function isOptions(options: unknown): options is SessionOptions {
 }
 
 /**
- * A run's card as a list has it: the record's own fields, where its work is (its branch, the one
+ * A session's card as a list has it: the record's own fields, where its work is (its branch, the one
  * it started from, its pull requests), and what its writer kept under `caller` that a page shows
  * (its options, its facts, the computer it ran on, its agent's session).
  */
 /**
- * A run's options as its box says them: as it was asked, and where it was asked no agent, model or
+ * A session's options as its box says them: as it was asked, and where it was asked no agent, model or
  * effort, the ones it ran on (the coding agent's own default model, by its name): a session's model
  * button says what ran, never nothing. Its repos and its Context are the ones its record says it has
  * now: the repos it started with, and the ones it took in while it went on (a repo given with a
@@ -277,7 +277,7 @@ function withRan(options: SessionOptions | undefined, card: Listed): { options?:
   return Object.keys(merged).length > 0 ? { options: merged } : {}
 }
 
-/** The mark the run's own tool keeps on its record, as far as it is one: nothing for any other. */
+/** The mark the session's own tool keeps on its record, as far as it is one: nothing for any other. */
 function runnerMarkOf(card: Listed): Record<string, unknown> {
   const mark = card.caller?.['runner']
   return mark !== null && typeof mark === 'object' && !Array.isArray(mark) ? (mark as Record<string, unknown>) : {}
@@ -297,7 +297,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
   const earlierPrs = pullRequests(card.caller?.['earlierPrs'])
   const copyPrs = copyPullRequests(card.caller?.['copyPrs'])
   const github: GitHostFacts = account !== undefined ? { account } : {}
-  // The branch the run was told to start from, as the options it was started with name it: origin's, by the short name (`origin/develop`).
+  // The branch the session was told to start from, as the options it was started with name it: origin's, by the short name (`origin/develop`).
   const told = isOptions(options) ? options['git-branches']?.base : undefined
   const published = typeof told === 'string' ? publishedBranch(told) : undefined
   const base = published !== undefined ? `origin/${published}` : told
@@ -307,7 +307,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
   const resume = codingAgentSessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: codingAgentSessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
   const pid = card.caller?.['pid']
   const ticket = (card as SessionCard & { ticket?: unknown }).ticket
-  // The cap its session holds, as the run's own tool keeps its pick: a run it did not start has none.
+  // The cap its session holds, as the session's own tool keeps its pick: a session it did not start has none.
   const mark = runnerMarkOf(card)
   const kept = lasting(mark)
   const contextCap = typeof mark['host'] === 'string' ? contextCapOf(kept.context) : undefined
@@ -316,7 +316,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
     ...(at.project !== undefined ? { project: at.project } : {}),
     status,
     startedAt: card.startedAt,
-    // A record from before the date was kept says when the run last went running.
+    // A record from before the date was kept says when the session last went running.
     promptedAt: card.promptedAt ?? card.turnStartedAt ?? card.startedAt,
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(card.title !== undefined ? { title: card.title } : {}),
@@ -344,7 +344,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
     ...(workspace !== undefined ? { workspace } : {}),
     ...(at.checkout !== undefined ? { checkout: at.checkout } : {}),
     ...(codingAgentSessionId !== undefined ? { session: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
-    // Ended clean while the process its card names is alive here: it is saving the run's record and
+    // Ended clean while the process its card names is alive here: it is saving the session's record and
     // cleaning up its checkout, and a row that said "done" through that read as finished with nothing coming.
     ...(card.status === 'done' && typeof pid === 'number' && computer === at.deps.here && at.deps.isAlive(pid) ? { saving: true as const } : {}),
     // Says it works, under a process of this computer's that is gone: read as it is, for the sweep to end.
@@ -352,14 +352,14 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
   }
 }
 
-/** How long after its start a run with neither a folder nor a record may still be on its way: as long as a run may take to start. */
+/** How long after its start a session with neither a folder nor a record may still be on its way: as long as a session may take to start. */
 const STARTING_MS = 30_000
 
 /**
- * Where a run's diary is, for the tail that follows it: a file while the run has its folder, the
- * finished run's lines once it has none, or nowhere yet (`pending`: started a moment ago, or
+ * Where a session's diary is, for the tail that follows it: a file while the session has its folder, the
+ * finished session's lines once it has none, or nowhere yet (`pending`: started a moment ago, or
  * resumed with its checkout on its way back, its record saying it is running). Nothing for an id
- * that is no run's.
+ * that is no session's.
  */
 export async function diaryOf(dir: string, id: string): Promise<TailTarget<AnyDiaryLine> | undefined> {
   if (!isSessionId(id)) return undefined
@@ -370,17 +370,17 @@ export async function diaryOf(dir: string, id: string): Promise<TailTarget<AnyDi
   return { finished: (await readDiary(dir, id).catch(() => undefined)) ?? [] }
 }
 
-/** All of a run's diary as it stands: in its folder while it has one, else its record's. None for no such run. */
+/** All of a session's diary as it stands: in its folder while it has one, else its record's. None for no such session. */
 export async function wholeDiary(dir: string, id: string): Promise<AnyDiaryLine[]> {
   const folder = await folderOf(dir, id)
   return folder ? readLiveDiary(folder.path, id) : ((await readDiary(dir, id)) ?? [])
 }
 
 /**
- * A run's events, as its page follows them: the diary's lines from the start, read as events, the
+ * A session's events, as its page follows them: the diary's lines from the start, read as events, the
  * end-of-replay marker once they are in, the message being written as it changes, and every line
- * after, across the diary's move from the run's checkout to its record (`events-tail.ts`). A run
- * with neither a folder nor a record, long after its start, is no run here: nothing comes.
+ * after, across the diary's move from the session's checkout to its record (`events-tail.ts`). A session
+ * with neither a folder nor a record, long after its start, is no session here: nothing comes.
  */
 export async function* sessionEvents(dir: string, id: string, signal: AbortSignal): AsyncGenerator<SessionFeedEvent> {
   const first = await diaryOf(dir, id)

@@ -7,10 +7,10 @@ import { thisComputersRepos } from './repos.js'
 
 // The repos a project adds beside its own (Rom: "1 project can have multiple repos"; Settings ›
 // Project): every session of the project has a copy of each in its folder, as a repo ticked in the
-// launcher. What a copy is made from is a folder on this computer: here, at the run's start, each
+// launcher. What a copy is made from is a folder on this computer: here, at the session's start, each
 // address the project names is found as a folder (a project's, or a repo the look through this
 // computer found), or cloned into `~/projects` as a project added by its address is.
-// They are copied beside the ones picked for the run (`SessionContext.repos` of `@openagt/sessions/plugin`).
+// They are copied beside the ones picked for the session (`SessionContext.repos` of `@openagt/sessions/plugin`).
 
 /** What finding the folders works with; the real ones when absent. */
 export interface BesideDeps {
@@ -23,9 +23,9 @@ export interface BesideDeps {
 }
 
 /**
- * The folders of the repos the project of a run adds beside its own, in the project's order. One
- * that is nowhere on this computer is cloned, as the run's account at its host (`env`, what its
- * account gave the run); one that cannot be refuses the run, saying which, rather than starting a
+ * The folders of the repos the project of a session adds beside its own, in the project's order. One
+ * that is nowhere on this computer is cloned, as the session's account at its host (`env`, what its
+ * account gave the session); one that cannot be refuses the session, saying which, rather than starting a
  * session without it.
  */
 export async function findBeside({ id, dir }: Pick<ProjectRef, 'id' | 'dir'>, { settings, env }: { settings: Pick<Settings, 'get'>; env: Record<string, string> }, deps: BesideDeps = {}): Promise<string[]> {

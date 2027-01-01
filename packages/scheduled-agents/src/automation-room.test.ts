@@ -6,7 +6,7 @@ import { memoryStore } from '@openagt/local-data/testing'
 import { automationRoom } from './automation-room.js'
 import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from './plugin.js'
 
-// Where a run an automation starts by itself may go, as the plugins that limit automations say (`ScheduledAgentsPlugin`).
+// Where a session an automation starts by itself may go, as the plugins that limit automations say (`ScheduledAgentsPlugin`).
 
 const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This computer' }, { name: 'Work' }], usage: async () => undefined, now: 0 }
 
@@ -17,7 +17,7 @@ function roomOf(limits: AutomationLimit[], errors: PluginError[] = []) {
   return automationRoom(plugins, plugins.settings, ARGS)
 }
 
-test('with no limit, a run goes wherever runs go; else on the first account a limit names', async () => {
+test('with no limit, a session goes wherever sessions go; else on the first account a limit names', async () => {
   assert.deepEqual(await roomOf([]), {})
   assert.deepEqual(await roomOf([async () => ({})]), {})
   assert.deepEqual(await roomOf([async () => ({}), async () => ({ account: 'Work' }), async () => ({ account: 'This computer' })]), { account: 'Work' })
@@ -32,7 +32,7 @@ test('the first limit that holds it back says why, and the next is not asked; ea
   assert.equal(typeof asked[0]?.settings.get, 'function')
 })
 
-test('a limit that throws holds the run back, named, and is told', async () => {
+test('a limit that throws holds the session back, named, and is told', async () => {
   const errors: PluginError[] = []
   const throws: AutomationLimit = async () => {
     throw new Error('the usage could not be read')

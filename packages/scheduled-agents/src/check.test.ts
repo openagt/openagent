@@ -34,9 +34,9 @@ test('a check that runs out of its time ends with everything it started: a progr
 /** The time the check was given, which a cut output names. */
 const SINCE = '2026-10-09T10:00:00Z'
 
-test('what a run is handed of its check: the opening words, then what the check printed without its outer blank lines and without NUL characters', () => {
+test('what a session is handed of its check: the opening words, then what the check printed without its outer blank lines and without NUL characters', () => {
   assert.equal(checkFound('\n[{"number": 12}]\n', SINCE), `${FOUND_OPENING}\n[{"number": 12}]`)
-  assert.equal(FOUND_OPENING, 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.')
+  assert.equal(FOUND_OPENING, 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.')
   assert.equal(checkFound('a.md\0b.md\0', SINCE), `${FOUND_OPENING}\na.mdb.md`, 'a command-line argument can hold no NUL')
 })
 
@@ -75,41 +75,41 @@ test('due is a check whose JSON is not empty; a non-JSON answer is due by its te
   assert.equal(isDue('three entries'), true)
 })
 
-test('the items an automation with each printed: each run with its words, a run named twice once with both; each new run with what it is for and its branch, named twice once with both; nothing for no work; why for anything else', () => {
-  assert.deepEqual(eachItems('[{"run":"r1","text":" one "},{"run":"r2","text":"two"},{"run":"r1","text":"three"}]\n'), { resumes: [{ session: 'r1', text: 'one\n\nthree' }, { session: 'r2', text: 'two' }], starts: [] })
-  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a"},{"for":"pr 6","text":"b","branch":" fix "},{"for":"issue 5","text":"c"},{"run":"r1","text":"d"}]'), {
+test('the items an automation with each printed: each session with its words, a session named twice once with both; each new session with what it is for and its branch, named twice once with both; nothing for no work; why for anything else', () => {
+  assert.deepEqual(eachItems('[{"session":"r1","text":" one "},{"session":"r2","text":"two"},{"session":"r1","text":"three"}]\n'), { resumes: [{ session: 'r1', text: 'one\n\nthree' }, { session: 'r2', text: 'two' }], starts: [] })
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a"},{"for":"pr 6","text":"b","branch":" fix "},{"for":"issue 5","text":"c"},{"session":"r1","text":"d"}]'), {
     resumes: [{ session: 'r1', text: 'd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nc' }, { for: 'pr 6', text: 'b', branch: 'fix' }],
   })
   // The first branch named holds, a later item's for the same thing too.
   assert.deepEqual(eachItems('[{"for":"pr 6","text":"a"},{"for":"pr 6","text":"b","branch":"fix"},{"for":"pr 6","text":"c","branch":"other"}]'), { resumes: [], starts: [{ for: 'pr 6', text: 'a\n\nb\n\nc', branch: 'fix' }] })
-  // Whose words a run to resume is: kept while every one of an item named twice is the same person's.
-  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"run":"r1","text":"c","by":"rom"},{"run":"r1","text":"d","by":"dani"}]'), {
+  // Whose words a session to resume is: kept while every one of an item named twice is the same person's.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"session":"r1","text":"c","by":"rom"},{"session":"r1","text":"d","by":"dani"}]'), {
     resumes: [{ session: 'r1', text: 'c\n\nd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }],
   })
-  // A new run two people called for at once is the first's, as their guest when they are one.
+  // A new session two people called for at once is the first's, as their guest when they are one.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"eve","guest":true},{"for":"issue 5","text":"b","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'eve', guest: true }] })
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"eve","guest":true}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }] })
   assert.equal(typeof eachItems('[{"for":"issue 5","text":"a","by":"two words"}]'), 'string', 'by is a username')
   for (const nothing of ['', '[]', 'null']) assert.deepEqual(eachItems(nothing), { resumes: [], starts: [] })
   assert.equal(eachItems('r1'), 'the check printed no JSON')
-  assert.equal(eachItems('{"run":"r1","text":"x"}'), 'the check printed no list')
-  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
-  for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"run":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}', '{"for":"issue 5","text":"x","guest":true}', '{"for":"issue 5","text":"x","by":"rom","guest":"yes"}', '{"run":"r1","text":"x","by":"rom","guest":true}', '{"for":"issue 5","text":"x","agent":true}', '{"for":"issue 5","text":"x","by":"rom","person":"rom"}', '{"for":"issue 5","text":"x","by":"rom","agent":true,"guest":true}', '{"run":"r1","text":"x","by":"rom","agent":true}']) assert.equal(eachItems(`[${item}]`), odd, item)
-  // The account a new run works as at the git host: one run for a thing as each account, a thread called as two accounts gets two (#2671).
+  assert.equal(eachItems('{"session":"r1","text":"x"}'), 'the check printed no list')
+  const odd = 'an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
+  for (const item of ['{"session":"r1","text":""}', '{"session":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"session":"r1","for":"issue 5","text":"x"}', '{"session":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"session":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}', '{"for":"issue 5","text":"x","guest":true}', '{"for":"issue 5","text":"x","by":"rom","guest":"yes"}', '{"session":"r1","text":"x","by":"rom","guest":true}', '{"for":"issue 5","text":"x","agent":true}', '{"for":"issue 5","text":"x","by":"rom","person":"rom"}', '{"for":"issue 5","text":"x","by":"rom","agent":true,"guest":true}', '{"session":"r1","text":"x","by":"rom","agent":true}']) assert.equal(eachItems(`[${item}]`), odd, item)
+  // The account a new session works as at the git host: one session for a thing as each account, a thread called as two accounts gets two (#2671).
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent"},{"for":"issue 5","text":"b","gitAccount":"brillout-agent"},{"for":"issue 5","text":"c","gitAccount":"Dani-Agent"}]'), {
     resumes: [],
     starts: [{ for: 'issue 5', text: 'a\n\nc', gitAccount: 'Dani-Agent' }, { for: 'issue 5', text: 'b', gitAccount: 'brillout-agent' }],
   })
-  // Whoever called is whose run it is, whichever agent's account they called by its name; as its guest, when they are none of this OpenAgent's people.
+  // Whoever called is whose session it is, whichever agent's account they called by its name; as its guest, when they are none of this OpenAgent's people.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"someone","guest":true},{"for":"issue 5","text":"b","by":"someone","guest":true}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'someone', guest: true }] })
   // One an agent's account started: whoever's added it, when the check knows.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom-agent","agent":true,"person":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a', by: 'rom-agent', agent: true, person: 'rom' }] })
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a', gitAccount: 'dani-agent', by: 'rom' }] })
 })
 
-test("what a resumed run is told: the command, then the opening words and the check's words for it; an automation kept on this computer, its name, its text, then the same; long words are cut as a check's output is", () => {
+test("what a resumed session is told: the command, then the opening words and the check's words for it; an automation kept on this computer, its name, its text, then the same; long words are cut as a check's output is", () => {
   assert.equal(resumeText({ name: 'reply' }, 'Someone asked why.', '2026-10-19T10:00:00Z'), `/reply\n\n${RESUMED_OPENING}\nSomeone asked why.`)
   assert.equal(resumeText({ name: 'answer', text: 'Answer in two lines.' }, 'Someone asked why.', '2026-10-19T10:00:00Z'), `answer\n\nAnswer in two lines.\n\n${RESUMED_OPENING_OWN}\nSomeone asked why.`)
   assert.match(resumeText({ name: 'reply' }, 'x'.repeat(FOUND_MAX + 1), '2026-10-19T10:00:00Z'), /\(cut: the check printed 8001 characters, these are the first 8000; it asked what is new since 2026-10-19T10:00:00Z\)$/)
@@ -125,7 +125,7 @@ test('trying a check runs it once as a tick would, asking what is new since a da
   assert.deepEqual(failed, { lastRun: '2026-10-08T10:00:00Z', ran: false, due: false, printed: 'half', error: 'no such thing' })
   const withoutJq = await tryCheck(process.cwd(), 'PATH=/nowhere; echo "[]" | jq length', now)
   assert.equal(withoutJq.error, 'it needs jq, which is not installed on this computer')
-  // A long output is cut as a run is handed it, and says so.
+  // A long output is cut as a session is handed it, and says so.
   const long = await tryCheck(process.cwd(), 'unused', now, async () => ({ ok: true, stdout: 'y'.repeat(FOUND_MAX + 10), stderr: '' }))
   assert.equal(long.printed, `${'y'.repeat(FOUND_MAX)}\n(cut: the check printed ${FOUND_MAX + 10} characters, these are the first ${FOUND_MAX}; it asked what is new since 2026-10-08T10:00:00Z)`)
   // The check is the tick's own runner, with less time: a dashboard waits for the answer and gives up before a tick would.
@@ -153,7 +153,7 @@ test("a failed check says why in one line: the line that says it, not the last, 
     'npm error 404',
     'npm error 404 Note that you can also install from a',
     'npm error 404 tarball, folder, http url, or git url.',
-    'npm error A complete log of this run can be found in: /home/a/.npm/_logs/2026-12-03T10_00_00_000Z-debug-0.log',
+    'npm error A complete log of this session can be found in: /home/a/.npm/_logs/2026-12-03T10_00_00_000Z-debug-0.log',
   ].join('\n')
   assert.equal(checkFailure(npm), 'the package @openagt/github-auto-reply is not on npm')
   assert.equal(checkFailure('sh: 1: github-auto-reply: not found\n'), 'sh: 1: github-auto-reply: not found')

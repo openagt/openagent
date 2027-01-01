@@ -3,20 +3,20 @@ import { isTime } from './names.js'
 import { promptCommand, type Schedule } from './schedule.js'
 
 /**
- * The runs a command has, read off the run records in the project's data, so
+ * The sessions a command has, read off the session records in the project's data, so
  * every process counts the same ones against a command's cap and pace. A
- * record names only what its run was asked; which command of the schedule that is, is decided
+ * record names only what its session was asked; which command of the schedule that is, is decided
  * here when the records are counted: the automation the prompt names, else the prompt's first
- * word without its slash. A run a person started from a dashboard counts like a scheduled one.
+ * word without its slash. A session a person started from a dashboard counts like a scheduled one.
  * Only runs `agent-runner` started, which carry its mark, are counted.
  *
- * A run an automation resumed counts for that automation too, from its resume on: its record keeps who resumed it
+ * A session an automation resumed counts for that automation too, from its resume on: its record keeps who resumed it
  * and when, and the automation counts the resume as its start.
  */
 
 /**
- * The command a run counts for, as the computer `host` counts; `undefined` for a run
- * `agent-runner` did not start, and for one whose prompt names no command. A run of an automation
+ * The command a session counts for, as the computer `host` counts; `undefined` for a session
+ * `agent-runner` did not start, and for one whose prompt names no command. A session of an automation
  * kept on a computer counts on that computer alone: another person may keep one of the same name,
  * and theirs is another automation.
  */
@@ -29,13 +29,13 @@ export function commandOf(card: SessionCard, schedule: Schedule, host: string): 
   return own && mark.host !== host ? undefined : command
 }
 
-/** The automation that last resumed a run, and when, as the computer `host` counts: only its own runs are resumed here. */
+/** The automation that last resumed a session, and when, as the computer `host` counts: only its own sessions are resumed here. */
 function resumedBy(card: SessionCard, host: string): { by: string; at: string } | undefined {
   const mark = runnerMark(card)
   return mark?.host === host && mark.resumed !== undefined && isTime(mark.resumed.at) ? mark.resumed : undefined
 }
 
-/** When a run started for a command, as `host` counts: its own start for the command it was started for, its last resume for the automation that resumed it; nothing for any other command. */
+/** When a session started for a command, as `host` counts: its own start for the command it was started for, its last resume for the automation that resumed it; nothing for any other command. */
 function startFor(card: SessionCard, command: string, schedule: Schedule, host: string): string | undefined {
   const resumed = resumedBy(card, host)
   if (resumed?.by === command) return resumed.at
@@ -43,9 +43,9 @@ function startFor(card: SessionCard, command: string, schedule: Schedule, host: 
 }
 
 /**
- * When one command last started, whatever became of the run; nothing when it never did. A
- * scheduled run's start is when its command was asked about, before its check ran: the tick gives
- * the run that moment as its start. A record whose start is not a time is not counted.
+ * When one command last started, whatever became of the session; nothing when it never did. A
+ * scheduled session's start is when its command was asked about, before its check ran: the tick gives
+ * the session that moment as its start. A record whose start is not a time is not counted.
  */
 export async function lastStart(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<string | undefined> {
   const cards = await listSessions(repo, {}, deps)
@@ -57,21 +57,21 @@ export async function lastStart(repo: string, command: string, schedule: Schedul
   return latest
 }
 
-/** A command's last run, as a dashboard lists it: which run, when it started, and whether it failed. */
+/** A command's last session, as a dashboard lists it: which run, when it started, and whether it failed. */
 export interface LastSession {
   id: string
-  /** When the run started, ISO. */
+  /** When the session started, ISO. */
   at: string
-  /** Whether the run ended `failed`. */
+  /** Whether the session ended `failed`. */
   failed?: true
-  /** Whether the run is still going: its record says `running`. */
+  /** Whether the session is still going: its record says `running`. */
   running?: true
 }
 
 /**
- * Each command's last run: the latest run it has, by its start, whatever became of it. It says
- * `failed` only when that run ended `failed`: one still going, ended well, stopped by a person or
- * waiting for an answer does not, so a later run takes a failure's place. One still going says
+ * Each command's last session: the latest session it has, by its start, whatever became of it. It says
+ * `failed` only when that session ended `failed`: one still going, ended well, stopped by a person or
+ * waiting for an answer does not, so a later session takes a failure's place. One still going says
  * `running`. Counted like the starts.
  */
 export async function lastSessions(repo: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<Record<string, LastSession>> {
@@ -87,7 +87,7 @@ export async function lastSessions(repo: string, schedule: Schedule, host: strin
   return Object.fromEntries(latest)
 }
 
-/** The runs of one command still in flight: one paused while OpenAgent restarts too, which goes on once it is back (#2452). */
+/** The sessions of one command still in flight: one paused while OpenAgent restarts too, which goes on once it is back (#2452). */
 export async function inFlight(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<SessionCard[]> {
   const cards = await listSessions(repo, {}, deps)
   return cards.filter(card => (card.status === 'running' || card.status === 'paused') && (commandOf(card, schedule, host) === command || resumedBy(card, host)?.by === command))

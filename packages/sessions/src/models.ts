@@ -26,7 +26,7 @@ export interface ModelsRead {
 /** Whose account a read is asked on. */
 type OnAccount = Pick<ModelsRead, 'caller' | 'account'>
 
-/** An agent's models, kept for each account: `read` answers what the account a read's runs take first last said; `fresh` waits for a new answer. */
+/** An agent's models, kept for each account: `read` answers what the account a read's sessions take first last said; `fresh` waits for a new answer. */
 export interface KeptModels {
   read(opts?: ModelsRead): Promise<DriverModel[]>
 }
@@ -36,7 +36,7 @@ export const MODELS_FRESH_MS = 15 * 60_000
 
 /**
  * Keep what a coding agent answers of its models (`ask`), for each account: `whose` names the
- * account a read's runs take first, its caller's on a computer shared by a team, so two teammates on
+ * account a read's sessions take first, its caller's on a computer shared by a team, so two teammates on
  * two accounts each read their own (#2523: a free plan's two models are not a pro plan's eight). An
  * answer {@link MODELS_FRESH_MS} old still answers at once, and the agent is asked again behind it:
  * the next read gets what it says then, or the same answer where it could not say. With no answer

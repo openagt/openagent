@@ -10,7 +10,7 @@ import { isAgentsOwn } from './subagents.js'
 import { isOpenAgentsPrompt } from './row-words.js'
 import { isStopAct, sentBy } from './who-acted.js'
 
-// What the session's chat reads off the run's log, apart from how it draws it: which events are
+// What the session's chat reads off the session's log, apart from how it draws it: which events are
 // rows, how a run of the agent's steps folds into one, what its questions and turns came to, and
 // what the agent waits on.
 
@@ -18,7 +18,7 @@ import { isStopAct, sentBy } from './who-acted.js'
 // the agent writes in Markdown, and a prompt may too.
 export function messageText(e: SessionEvent): string | null {
   if (e.kind !== 'driver') return null
-  // The prompt OpenAgent resumes a run with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
+  // The prompt OpenAgent resumes a session with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
   if (e.event.type === 'start') return isOpenAgentsPrompt(e.event.prompt) ? null : e.event.prompt
   if (e.event.type === 'text') return e.event.text
   return null
@@ -42,8 +42,8 @@ export function steeredText(e: SessionEvent): string | undefined {
 
 /**
  * Whether a row reports a failure, which reads in red (#1199). Two shapes say it: the agent (or
- * its transport) erroring mid-run, and the agent settling badly. A *stopped* run is neither, since
- * the user asked for that, and neither is a run *waiting* on the question it ended on (#1774): both
+ * its transport) erroring mid-session, and the agent settling badly. A *stopped* session is neither, since
+ * the user asked for that, and neither is a session *waiting* on the question it ended on (#1774): both
  * stay neutral rather than being coloured like a fault.
  */
 export function isFailure(e: SessionEvent): boolean {
@@ -55,30 +55,30 @@ export function isFailure(e: SessionEvent): boolean {
 }
 
 /**
- * The log in its turns, each opened by its prompt (#1170): what a run writes before its first
+ * The log in its turns, each opened by its prompt (#1170): what a session writes before its first
  * prompt is the first turn's, under it, so the log reads as "what I asked, then everything that
  * followed". A later turn stays where it happened. A message being sent is its turn's prompt
- * already, where its own line will stand: first in a run with no prompt yet, else last. `cut`: the
+ * already, where its own line will stand: first in a session with no prompt yet, else last. `cut`: the
  * events are not the log from its first line (`EventList`'s `before`).
  */
 export function inTurns(events: SessionEvent[], sent: SessionEvent | undefined, cut = false): SessionEvent[] {
-  // Lines that start after the log's first are no run's opening: what stands before their first prompt is the end of the turn before it.
+  // Lines that start after the log's first are no session's opening: what stands before their first prompt is the end of the turn before it.
   const at = cut ? 0 : events.findIndex(isPrompt)
   if (at < 0) return sent === undefined ? events : [sent, ...events]
   const turns = at === 0 ? events : [events[at]!, ...events.slice(0, at), ...events.slice(at + 1)]
   return sent === undefined ? turns : [...turns, sent]
 }
 
-/** The one gate every question of a run's diary is to the chat. */
+/** The one gate every question of a session's diary is to the chat. */
 const SESSION_GATE = 'question'
 
-/** The gate a question is to the chat: its own id, or, for a question of the run's diary (whose id is its line's time), the run's one gate. */
+/** The gate a question is to the chat: its own id, or, for a question of the session's diary (whose id is its line's time), the session's one gate. */
 export function chatGate(choice: { id: string; at?: string | undefined }): string {
   return choice.id === choice.at ? SESSION_GATE : choice.id
 }
 
 /** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
-export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; /** Picked by a headless run itself, not by a person. */ auto?: true; passed?: true }
+export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; /** Picked by a headless session itself, not by a person. */ auto?: true; passed?: true }
 
 /**
  * Fold the log's choice traffic: which gates are a ✓ card, and which lines are no row.
@@ -105,7 +105,7 @@ export function foldChoiceRows(events: SessionEvent[]): {
     if (e.kind === 'choice') lastFiring.set(chatGate(e), { e, at })
     else if (e.kind === 'choice-resolved') lastResolved.set(e.id, { e, at })
   })
-  // A question answered in its card: every firing of it, not only the last. A run's questions are
+  // A question answered in its card: every firing of it, not only the last. A session's questions are
   // one gate here, so an earlier question is an earlier firing.
   const answered = new Set(events.flatMap(e => (isPrompt(e) ? [answeredQuestion(e.event.prompt)?.question] : [])))
   const asked = new Map<SessionEvent, ChoiceRequest>()
@@ -142,7 +142,7 @@ export function foldChoiceRows(events: SessionEvent[]): {
 
 /**
  * The message a question may yet follow: a turn's last message, while the turn has not ended, with
- * nothing after it but what counts or times the turn. The run says the question its block asks only
+ * nothing after it but what counts or times the turn. The session says the question its block asks only
  * once the agent's process is done, about a second later; till then its block is left out as it is
  * once the question came. A turn that ended without one shows its block as written: nothing came of it.
  */
@@ -185,7 +185,7 @@ export function askedReplies(events: readonly SessionEvent[]): Set<SessionEvent>
   return asked
 }
 
-/** The images the run's log kept with an agent's message. */
+/** The images the session's log kept with an agent's message. */
 export function replyImages(e: SessionEvent): KeptImage[] | undefined {
   return e.kind === 'driver' && e.event.type === 'text' ? e.event.images : undefined
 }
@@ -353,8 +353,8 @@ export function foldSteps(
 
 /**
  * Whether an event is a row at all. The agent's session id is plumbing, not conversation: the
- * session's menu reads it from the events. A turn's end and what the run has spent are not rows
- * either: the run's details count the turns and total the spend. A usage reading is worth a row
+ * session's menu reads it from the events. A turn's end and what the session has spent are not rows
+ * either: the session's details count the turns and total the spend. A usage reading is worth a row
  * only when the usage limit is almost reached or reached; the agent reports it after every turn,
  * "allowed" included. The name the session was given is not a row: it is the name, written where
  * a name goes — the top bar and the rail — and a line announcing it read as a step the agent took.

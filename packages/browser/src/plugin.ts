@@ -3,7 +3,7 @@ import type { SkillsPlugin } from '@openagt/skills/plugin'
 
 /**
  * browser, a plugin kept per project (#2394): a headless Chrome the agent drives. Where its Enabled
- * row is on, the project's runs get its skill and the command the skill teaches.
+ * row is on, the project's sessions get its skill and the command the skill teaches.
  */
 export default defineModule<SkillsPlugin>({
   name: 'browser',

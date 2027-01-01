@@ -17,7 +17,7 @@ async function project(config?: string): Promise<string> {
 
 const ON = { memory: true, connectors: true, skills: true }
 
-test('a run loads every part of the person\'s own setup unless this computer\'s `personal:` turns it off', async () => {
+test('a session loads every part of the person\'s own setup unless this computer\'s `personal:` turns it off', async () => {
   const log: string[] = []
   assert.deepEqual(await readPersonal(await project(), l => log.push(l)), ON, 'no file: all on')
   assert.deepEqual(await readPersonal(await project('other: 1\n'), l => log.push(l)), ON, 'no `personal:` map: all on')

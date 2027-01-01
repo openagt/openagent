@@ -15,8 +15,8 @@ const waitingIn = (items: readonly Waiting[], project: string | null) => (projec
 export function useWaitingShown({ scope, column, deleted }: { scope: string | null; column: string | null; deleted: ReadonlySet<string> }) {
   // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
   // on this computer. Polled here in the shell so the sidebar's badge, the marks of its sessions and the
-  // Overview card share one poll. Read again the moment a run changes, as the sidebar
-  // is, and every five seconds for what no run tells (a pull request on the git host, read no more
+  // Overview card share one poll. Read again the moment a session changes, as the sidebar
+  // is, and every five seconds for what no session tells (a pull request on the git host, read no more
   // often for it, its listing being cached); while OpenAgent tells of every change, every fifteen:
   // each read costs it a tenth of a second, and every tab open made twelve a minute.
   // The read as a whole goes to every part as `all` (a module's notifier among them), which tells of
@@ -31,12 +31,12 @@ export function useWaitingShown({ scope, column, deleted }: { scope: string | nu
     sessionsAgain(undefined),
   )
   // What waited on the sessions a message or an answer sent from this page goes on with: it goes the
-  // moment it is sent. A read lists it for seconds more, until the run's own process is up and its
-  // record says it works. Kept out until a read no longer lists it: the run may wait on it again.
+  // moment it is sent. A read lists it for seconds more, until the session's own process is up and its
+  // record says it works. Kept out until a read no longer lists it: the session may wait on it again.
   const [wentOn, setWentOn] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => setWentOn(over => stillListed(over, waitingPolled)), [waitingPolled])
   const waitingRead = useMemo(() => withoutItems(withoutSessions(waitingPolled, deleted), wentOn), [waitingPolled, deleted, wentOn])
-  /** Run `id` goes on: what waited on it waits on the person no more. */
+  /** Session `id` goes on: what waited on it waits on the person no more. */
   const goneOn = (id: string) => {
     const waited = waitingOn(waitingPolled, id)
     if (waited.length > 0) setWentOn(over => new Set([...over, ...waited]))

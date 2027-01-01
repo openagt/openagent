@@ -11,19 +11,19 @@ import { owe, owedForPath, updateOwed } from './owed.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588), as the reply automation's check reads them with
- * `github-auto-reply replies --since`: the automation has `each`, so the scheduler starts one `/reply` run per item, its record
- * naming the issue (`for`), for whoever opened it, as for a call. The run answers it as the reply skill says, and its
+ * `github-auto-reply replies --since`: the automation has `each`, so the scheduler starts one `/reply` session per item, its record
+ * naming the issue (`for`), for whoever opened it, as for a call. The session answers it as the reply skill says, and its
  * uncertainty skill decides whether it works on it.
  *
- * Only an issue someone who can write to the project opened starts a run: only they start a session,
+ * Only an issue someone who can write to the project opened starts a session: only they start a session,
  * which is theirs. An outsider's issue starts nothing; once a maintainer calls the agent there,
  * the reply look starts a session, the caller's.
  *
  * New is opened since the automation was switched on on this computer (`since`), and still open. Left out:
- * - an issue a run of this computer is for: answered already, or a maintainer called the agent there
- *   and the reply look started a run for it;
+ * - an issue a session of this computer is for: answered already, or a maintainer called the agent there
+ *   and the reply look started a session for it;
  * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account
- *   (not a person's own, `callable`): the reply look starts its run as for any call;
+ *   (not a person's own, `callable`): the reply look starts its session as for any call;
  * - one an agent answered, from this computer or another (a comment with an agent's mark), or took:
  *   an agent's account (`isAgentLogin`) put 👀 on it, as this check does (#2665). Anyone else's 👀 takes nothing: nobody
  *   says they answer it (#3323: a 👀 as a person's own account, with no answer after it, kept every agent off the issue);
@@ -32,20 +32,20 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  *   issue, answered as one they opened when they can write to the project, which GitHub is asked
  *   ({@link writesArgs}), and none else (#2973). A person may write 🤖 or paste an agent's words in
  *   their own issue, and it is still theirs to be answered;
- * - one a maintainer other than whoever opened it commented on before its run started: a person took it.
+ * - one a maintainer other than whoever opened it commented on before its session started: a person took it.
  *   Whoever opened it adding to it in a comment takes nothing, it is more of the report (#2877: #2848
- *   waited for a free run, its opener commented twice meanwhile, and no look listed it again), unless
- *   the comment calls the agent: the reply look starts that run, as for a call in the issue's text.
+ *   waited for a free session, its opener commented twice meanwhile, and no look listed it again), unless
+ *   the comment calls the agent: the reply look starts that session, as for a call in the issue's text.
  *
- * Each issue it tells gets 👀 as it is first told, as the account its run works as, so whoever opened
- * it sees at once that OpenAgent saw it, also while it waits for a run (the automation's cap is held, no
+ * Each issue it tells gets 👀 as it is first told, as the account its session works as, so whoever opened
+ * it sees at once that OpenAgent saw it, also while it waits for a session (the automation's cap is held, no
  * usage limit). It is told again at each look until then: this check's own 👀, kept in its cache, takes it
- * from no run of this computer (#2829), another agent's does. Of several that wait, the oldest is told
- * first, and takes the next free run (#3090). The comments its opener wrote in it get
- * their 👀 with it, or at the first look after they were written (#2886). Its run owes the issue and
- * those comments, as a call's run owes the call, but for a comment that begins with @ and a person,
+ * from no session of this computer (#2829), another agent's does. Of several that wait, the oldest is told
+ * first, and takes the next free session (#3090). The comments its opener wrote in it get
+ * their 👀 with it, or at the first look after they were written (#2886). Its session owes the issue and
+ * those comments, as a call's session owes the call, but for a comment that begins with @ and a person,
  * which is for that person (#2597): its agent puts its 🚀 on each as it starts on it, and clears it. So it is told each, with its
- * address, as a call's run is (#3084: told the issue alone, #3080's put its 🚀 there and on neither comment).
+ * address, as a call's session is (#3084: told the issue alone, #3080's put its 🚀 there and on neither comment).
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last, a GraphQL read, which costs
  * the account it reads as a point of the 5000 it has an hour for everything. A look is every
@@ -53,17 +53,17 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * by the answer it last had (its ETag), free when nothing did: a new issue, a comment and a closing
  * each change one. When nothing changed since a read that found no new issue, nothing is read, but
  * every {@link ISSUES_READ_EVERY_MS}, for a 👀 an agent elsewhere put, which changes no issue. A
- * read that found one reads again at the next look, until none is left: its run is not started yet
+ * read that found one reads again at the next look, until none is left: its session is not started yet
  * (the automation's cap is held), and an agent elsewhere may take it meanwhile. What the question last
- * answered, when the last read found none, and the issues and comments this check put 👀 on that wait for a run,
+ * answered, when the last read found none, and the issues and comments this check put 👀 on that wait for a session,
  * are a cache in the clone's own `.git` folder.
  *
- * Whoever opened an issue is its run's caller, as a call's writer is, and the run is
+ * Whoever opened an issue is its session's caller, as a call's writer is, and the session is
  * theirs: on a computer shared by a team, a teammate with an agent account here has their own agent
  * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
- * account runs use; someone who is none of this OpenAgent's people as the run's guest.
+ * account sessions use; someone who is none of this OpenAgent's people as the session's guest.
  * An issue one of OpenAgent's accounts opened is whoever's added the account ({@link adderOf}), its
- * run's record naming the account; the scheduler's own when nobody is known (#3199).
+ * session's record naming the account; the scheduler's own when nobody is known (#3199).
  */
 
 /** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
@@ -77,7 +77,7 @@ export const ISSUES_READ_EVERY_MS = 5 * 60_000
 
 /**
  * What the cheap question last answered, by its ETag, when the last read found no new issue, the 👀 this check put on the
- * issues that wait for a run, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`).
+ * issues that wait for a session, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`).
  */
 interface Looked {
   etag?: string
@@ -115,21 +115,21 @@ export function issuesArgs(): string[] {
   return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${QUERY}`]
 }
 
-/** A new issue as the scheduler is told it: what its run is for, and its first words; for a teammate's, theirs (`by`), and the account their agent works as. */
+/** A new issue as the scheduler is told it: what its session is for, and its first words; for a teammate's, theirs (`by`), and the account their agent works as. */
 export interface NewIssue {
   for: string
   text: string
-  /** Whoever opened it: the run is theirs, but for an agent's account's. None for an agent's account nobody is known to have added: the run is the scheduler's own. */
+  /** Whoever opened it: the session is theirs, but for an agent's account's. None for an agent's account nobody is known to have added: the session is the scheduler's own. */
   by?: string
-  /** `by` is one of OpenAgent's accounts, no person: the run is `person`'s, who added it, else this computer's own person's. */
+  /** `by` is one of OpenAgent's accounts, no person: the session is `person`'s, who added it, else this computer's own person's. */
   agent?: true
   person?: string
   gitAccount?: string
-  /** Whoever opened it is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts. */
+  /** Whoever opened it is none of this OpenAgent's people: the session is theirs as its guest, on this computer's accounts. */
   guest?: true
 }
 
-/** A comment whoever opened a new issue wrote in it: GitHub's id of it, its words, and, with its address, as its run is told it and owes it. */
+/** A comment whoever opened a new issue wrote in it: GitHub's id of it, its words, and, with its address, as its session is told it and owes it. */
 export interface OpenerComment {
   id: string
   body: string
@@ -137,8 +137,8 @@ export interface OpenerComment {
 }
 
 /**
- * A new issue as the check finds it: the issue as its run owes it, a call (`call`), and the comments its opener wrote in it,
- * which its run reads with it; for a report from the dashboard, `reported`: `by` is the person it was posted for, whose write
+ * A new issue as the check finds it: the issue as its session owes it, a call (`call`), and the comments its opener wrote in it,
+ * which its session reads with it; for a report from the dashboard, `reported`: `by` is the person it was posted for, whose write
  * access to the project is still to be asked.
  */
 export interface FoundIssue extends NewIssue {
@@ -184,16 +184,16 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
 }
 
 /**
- * The issues of GitHub's answer `output` that a new run answers, oldest first, each with whoever opened it (`by`): opened after `since` by
+ * The issues of GitHub's answer `output` that a new session answers, oldest first, each with whoever opened it (`by`): opened after `since` by
  * someone who can write to the project, one of OpenAgent's accounts among them (an agent's own issue, such as a shortcoming it
  * reports, #3093), or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that person, whose write access
- * is still to be asked), none a run of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
+ * is still to be asked), none a session of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
 export function newIssues(output: unknown, cards: readonly SessionCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
-  // GitHub lists the newest first; the scheduler gives the next free run to the first (#3090).
+  // GitHub lists the newest first; the scheduler gives the next free session to the first (#3090).
   const oldestFirst = nodes(repository?.['issues']).sort((a, b) => Date.parse(text(a['createdAt'])) - Date.parse(text(b['createdAt'])))
   return oldestFirst.flatMap(issue => {
     const url = issue['url']
@@ -228,20 +228,20 @@ export function newIssues(output: unknown, cards: readonly SessionCard[], since:
   })
 }
 
-/** The runs of the project at `repo`, and the runs of elsewhere that worked on a copy of it. */
+/** The sessions of the project at `repo`, and the sessions of elsewhere that worked on a copy of it. */
 const projectSessions = async (repo: string): Promise<SessionCard[]> => [...(await listSessions(repo)), ...(await listCopiedSessions(repo))]
 
-/** The issue a run was started for, by its address, as its record says: none for a run started for a pull request, a discussion or nothing. */
+/** The issue a session was started for, by its address, as its record says: none for a session started for a pull request, a discussion or nothing. */
 const issueFor = (card: SessionCard): string | undefined => {
   const thread = card.caller?.['for']
   return typeof thread === 'string' && /\/issues\/\d+$/.test(thread) ? thread : undefined
 }
 
-/** A run that is over: any other goes on, waiting on an answer or paused while OpenAgent restarts. */
+/** A session that is over: any other goes on, waiting on an answer or paused while OpenAgent restarts. */
 const over = (card: SessionCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
 
 /**
- * The agents github-auto-reply assigns to issues (`issueAssignedAgents`): each run of `cards` still at work that was started
+ * The agents github-auto-reply assigns to issues (`issueAssignedAgents`): each session of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
  * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */
@@ -254,14 +254,14 @@ export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedAgents[
   return [...by].map(([issue, agents]) => ({ issue, agents }))
 }
 
-/** {@link sessionsOnIssues} of the runs of the project at `repo`. */
+/** {@link sessionsOnIssues} of the sessions of the project at `repo`. */
 export async function listSessionsOnIssues(repo: string, sessions: () => Promise<SessionCard[]> = () => projectSessions(repo)): Promise<AssignedAgents[]> {
   return sessionsOnIssues(await sessions())
 }
 
 /**
- * The new issues of the repository at `repo` that a run answers, as the reply automation's check reads them, each given its 👀 as it
- * is first told, and its opener's comments in it theirs; and owed by its run from its start, as a call is, each as it gets its 👀
+ * The new issues of the repository at `repo` that a session answers, as the reply automation's check reads them, each given its 👀 as it
+ * is first told, and its opener's comments in it theirs; and owed by its session from its start, as a call is, each as it gets its 👀
  * (`owedFor`). Throws when GitHub cannot answer.
  */
 export async function listNewIssues(
@@ -270,23 +270,23 @@ export async function listNewIssues(
   deps: {
     since: string
     gh?: GhRunner
-    /** `gh` acting as one of OpenAgent's accounts, none for the account runs use: a 👀 is put as the account of the issue's run. */
+    /** `gh` acting as one of OpenAgent's accounts, none for the account sessions use: a 👀 is put as the account of the issue's session. */
     actAs?: (login: string | undefined) => Promise<GhRunner>
-    /** The account runs use, which an issue's run with no account of its own works as. */
+    /** The account sessions use, which an issue's session with no account of its own works as. */
     runsAs?: () => string | undefined | Promise<string | undefined>
     sessions?: () => Promise<SessionCard[]>
     /** OpenAgent's GitHub accounts, by login. */
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
-    /** Whose the run is for an issue one of OpenAgent's accounts opened ({@link adderOf}): none when nobody is known. */
+    /** Whose the session is for an issue one of OpenAgent's accounts opened ({@link adderOf}): none when nobody is known. */
     adder?: (agent: string) => Promise<{ person?: string } | undefined>
-    /** The account an issue's opener's run works as ({@link calledHere}): none for the project's agent. */
+    /** The account an issue's opener's session works as ({@link calledHere}): none for the project's agent. */
     calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
-    /** Where what a run started for an issue will owe waits, by the issue's address and the account it works as, until the run takes it as it starts. */
+    /** Where what a session started for an issue will owe waits, by the issue's address and the account it works as, until the session takes it as it starts. */
     owedFor?: (thread: string, account?: string) => string
   },
 ): Promise<NewIssue[]> {
@@ -313,7 +313,7 @@ export async function listNewIssues(
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
   const runsAs = await (deps.runsAs ?? (() => runsHere(settings)))()
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's;
-  // an agent's own, that account's. Whoever opened it is its run's: its guest when they are none of this OpenAgent's people. An
+  // an agent's own, that account's. Whoever opened it is its session's: its guest when they are none of this OpenAgent's people. An
   // agent's own is whoever's added its account (#3199); an account among the people is a person's own, as anyone's.
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledHere(settings, opener))
@@ -328,7 +328,7 @@ export async function listNewIssues(
       const guest = agent === undefined && !isPerson
       const adder = agent !== undefined && !isPerson ? await (deps.adder ?? adderOf)(agent) : undefined
       const whose = agent === undefined || isPerson ? { by } : adder && { by, agent: true as const, ...adder }
-      // One written to a person is that person's (#2597): the run is not told it, and owes nothing for it.
+      // One written to a person is that person's (#2597): the session is not told it, and owes nothing for it.
       const itsOwn = comments.map(({ owed, ...comment }): OpenerComment => (owed !== undefined && !toSomeoneElse(comment.body, login ?? runsAs, people) ? { ...comment, owed } : comment))
       const text = [issue.text, ...itsOwn.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : []))].join('\n')
       return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments: itsOwn, call }
@@ -337,7 +337,7 @@ export async function listNewIssues(
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and
   // would leave the issue to that one. So none is put with no cache, or by an account not known. Its opener's comments get
   // theirs as the issue does, each once: one written after the issue's 👀, at the first look after it (#2886).
-  // Its run owes each as it gets its 👀, but a comment written to a person.
+  // Its session owes each as it gets its 👀, but a comment written to a person.
   const had = (looked.seen ?? []).filter(eye => told.some(({ issue }) => eye.startsWith(`${issue.for} `)))
   const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.some(comment => comment.id === id)))
   const unseen = told.flatMap(({ issue, comments, call }) => {

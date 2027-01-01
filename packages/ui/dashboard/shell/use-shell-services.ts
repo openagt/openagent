@@ -37,7 +37,7 @@ export function useShellServices({ route, addresses, adjust, go, hrefOf, pageRou
       // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
       const result = await sessionsModule.start(inProject, { prompt, ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { ownBranch: true } : {}) })
       if (!result.ok) return result
-      // A module starting several runs in a row asks not to land (#1818): the rail learns of the run as of any other.
+      // A module starting several sessions in a row asks not to land (#1818): the rail learns of the session as of any other.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
       return result
     },

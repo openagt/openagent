@@ -1,6 +1,6 @@
 // Who did something to a session: on a computer shared by a team, each thing done to a
 // session from outside its agent (a message, a Stop, an answer, a press) is kept in its log with
-// who did it, and so is what OpenAgent did of itself. A run's record said only who started it.
+// who did it, and so is what OpenAgent did of itself. A session's record said only who started it.
 
 /** A person, as a session's log names who did something to it. */
 export interface Person {

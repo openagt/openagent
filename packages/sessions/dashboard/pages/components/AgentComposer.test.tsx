@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type { SessionOptions } from '../../../src/session-options.js'
 
-// The two writes this component makes: what the person says to the run, and the slot's Stop (#1455).
+// The two writes this component makes: what the person says to the session, and the slot's Stop (#1455).
 const sendMessage = vi.hoisted(() => vi.fn())
 const sendStop = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true, profileDefaults: async () => ({}) }, projectSessions: { message: sendMessage, stop: sendStop } }))
@@ -196,7 +196,7 @@ describe('AgentComposer box', () => {
 })
 
 describe('AgentComposer slot control (#1455)', () => {
-  test('a live session offers Stop in the slot, and pressing it stops this run', async () => {
+  test('a live session offers Stop in the slot, and pressing it stops this session', async () => {
     sendStop.mockResolvedValue({ ok: true })
     renderComposer({ agentId: 'session-stopped' })
     const stop = screen.getByRole('button', { name: 'Stop agent' })
@@ -237,7 +237,7 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
   })
 
-  test('a message sent while a Stop is on its way says so to the page, which waits before it takes it for one the run never read', async () => {
+  test('a message sent while a Stop is on its way says so to the page, which waits before it takes it for one the session never read', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     sendStop.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
@@ -250,7 +250,7 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(onQueued.mock.calls.map(([message]) => message.stopping)).toEqual([undefined, true])
   })
 
-  test('the Stopping… latch releases when the stop lands, so a continued run gets a working Stop again', async () => {
+  test('the Stopping… latch releases when the stop lands, so a continued session gets a working Stop again', async () => {
     // A message continues the SAME agent (#762) — same id — so a latch keyed to the agent id alone
     // re-engaged on the resumed session and froze its Stop as a disabled spinner.
     sendStop.mockResolvedValue({ ok: true })
@@ -258,8 +258,8 @@ describe('AgentComposer slot control (#1455)', () => {
     const { rerender } = render(ui(true))
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
-    rerender(ui(false)) // the end lands: the run is no longer live
-    rerender(ui(true)) // the resume brings the same run back
+    rerender(ui(false)) // the end lands: the session is no longer live
+    rerender(ui(true)) // the resume brings the same session back
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
   })
 
@@ -351,7 +351,7 @@ describe('AgentComposer, live (#714)', () => {
     }
   })
 
-  test('a submit goes to the run as a message named by an id, and the page is told it waits to be read', async () => {
+  test('a submit goes to the session as a message named by an id, and the page is told it waits to be read', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
     const { onContinued } = renderComposer({ onQueued })
@@ -359,7 +359,7 @@ describe('AgentComposer, live (#714)', () => {
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
     const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
-    // The run was live already: nothing was started, so the shell is told nothing.
+    // The session was live already: nothing was started, so the shell is told nothing.
     expect(onContinued).not.toHaveBeenCalled()
   })
 
@@ -491,7 +491,7 @@ describe('AgentComposer, another session picked', () => {
     expect(keptDraft('p1:session-1')).toBe('and one more thing\n\nhello')
   })
 
-  test('a message to an ended run that met OpenAgent restarting goes once it is back, though the page was left meanwhile, and nothing goes back to the box', async () => {
+  test('a message to an ended session that met OpenAgent restarting goes once it is back, though the page was left meanwhile, and nothing goes back to the box', async () => {
     const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
     sendMessage.mockRejectedValueOnce(new Unreachable()).mockResolvedValue({ ok: true })
     const onContinued = vi.fn()
@@ -536,7 +536,7 @@ describe('AgentComposer, another session picked', () => {
   })
 })
 
-describe('AgentComposer, given back what the run never sent', () => {
+describe('AgentComposer, given back what the session never sent', () => {
   test('says the words were not sent and why, until the next message goes', async () => {
     const giveBack: { current: GiveBack | null } = { current: null }
     sendMessage.mockResolvedValue({ ok: true })
@@ -558,7 +558,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     expect(props().busyLabel).toBe('Continuing…')
   })
 
-  test('a message\'s images go with it: to a working run, and shown waiting with it; to an ended run, and shown with it as it goes', async () => {
+  test('a message\'s images go with it: to a working session, and shown waiting with it; to an ended session, and shown with it as it goes', async () => {
     const shot = `${'a'.repeat(64)}.png`
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
@@ -575,7 +575,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'and this?', images: [shot] }))
   })
 
-  test('a message sent to an ended run is not queued: it continues the run', async () => {
+  test('a message sent to an ended session is not queued: it continues the session', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
     const { onContinued } = renderComposer({ live: false, onQueued })
@@ -584,7 +584,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     expect(onQueued).not.toHaveBeenCalled()
   })
 
-  test('a send is the same message call: OpenAgent resumes the run, and the shell is told the run it was shown for goes on', async () => {
+  test('a send is the same message call: OpenAgent resumes the session, and the shell is told the session it was shown for goes on', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
@@ -593,16 +593,16 @@ describe('AgentComposer, ended (#720, #1774)', () => {
   })
 
   test('a refused resume shows why and moves nowhere', async () => {
-    sendMessage.mockResolvedValue({ ok: false, error: 'the resume hook: no run session-1 in this project' })
+    sendMessage.mockResolvedValue({ ok: false, error: 'the resume hook: no session session-1 in this project' })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no run session-1 in this project'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no session session-1 in this project'))
     expect(onContinued).not.toHaveBeenCalled()
   })
 })
 
-// An ended run's continuation takes seconds to write its first line: the message shows at once.
-describe('AgentComposer sending to an ended run', () => {
+// An ended session's continuation takes seconds to write its first line: the message shows at once.
+describe('AgentComposer sending to an ended session', () => {
   test('the message is handed to the feed before the send resolves', async () => {
     let resolve: (value: unknown) => void = () => {}
     sendMessage.mockReturnValue(new Promise(r => (resolve = r)))
@@ -623,7 +623,7 @@ describe('AgentComposer sending to an ended run', () => {
     await waitFor(() => expect(onSending).toHaveBeenLastCalledWith(null))
   })
 
-  test('a live run is not shown this way: its message waits in the inbox, under its own note', async () => {
+  test('a live session is not shown this way: its message waits in the inbox, under its own note', async () => {
     sendMessage.mockResolvedValue(undefined)
     const onSending = vi.fn()
     renderComposer({ live: true, onSending })
@@ -653,7 +653,7 @@ describe('AgentComposer sending to an ended run', () => {
     expect(reset).not.toHaveBeenCalled()
   })
 
-  test('"Auto" shows the run\'s level; a pick goes with the next message, and shows until the run\'s record says it (his pick)', async () => {
+  test('"Auto" shows the session\'s level; a pick goes with the next message, and shows until the session\'s record says it (his pick)', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} publish="commit" />)
     expect(screen.getByText(/Auto: commit/)).toBeTruthy()
@@ -664,14 +664,14 @@ describe('AgentComposer sending to an ended run', () => {
     expect(screen.getByText(/Auto: pr/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
-    expect(screen.getByText(/Auto: pr/), 'still shown while the run has not taken it').toBeTruthy()
+    expect(screen.getByText(/Auto: pr/), 'still shown while the session has not taken it').toBeTruthy()
     // Picked back to what the record says: nothing to send.
     fireEvent.click(screen.getByText('pick Commit'))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
   })
 
-  test('sent to an ended run, the menu goes back to what the record says: a resume that never records the level must not read as changed', async () => {
+  test('sent to an ended session, the menu goes back to what the record says: a resume that never records the level must not read as changed', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     render(<AgentComposer projectId="p1" agentId="session-1" live={false} files={[]} publish="commit" />)
     fireEvent.click(screen.getByText('pick Open PR'))
@@ -680,7 +680,7 @@ describe('AgentComposer sending to an ended run', () => {
     await waitFor(() => expect(screen.getByText(/Auto: commit/)).toBeTruthy())
   })
 
-  test('a run with no level shows Off', () => {
+  test('a session with no level shows Off', () => {
     render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
     expect(screen.getByText(/Auto: nothing/)).toBeTruthy()
   })

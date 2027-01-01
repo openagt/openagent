@@ -6,7 +6,7 @@ import type { UiContext } from '@openagt/sessions/parts'
 // The Files pane's tree (#492): a lazy, collapsible tree built from the flat list of paths, with
 // "Filter files…" over it. As in Claude Code on the web: one click on a file opens it as a
 // preview, a double click keeps it open, and a right click opens a menu that attaches it to the
-// next run's Context or copies its path or its name.
+// next session's Context or copies its path or its name.
 //
 // Folders are native `<details>`: open/closed state, keyboard operation and the disclosure
 // semantics come from the browser; a folder's contents exist only while it is open (see Folder).
@@ -125,9 +125,9 @@ export function FileTree({ files, first, last, caption, shown, context, filter, 
   files: string[]
   /** The top folder drawn before the others, which follow by name: the project's, over its copies. */
   first?: string | undefined
-  /** The top folder drawn after the others, with a note beside its name and a title saying what it is: the run's scratch folder, with the disk it takes. */
+  /** The top folder drawn after the others, with a note beside its name and a title saying what it is: the session's scratch folder, with the disk it takes. */
   last?: { name: string; note?: string | undefined; title?: string | undefined } | undefined
-  /** Where a run's files were read from, said over the tree. */
+  /** Where a session's files were read from, said over the tree. */
   caption?: string | undefined
   /** The file the pane shows: its row is lit. */
   shown?: string | undefined

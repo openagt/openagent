@@ -53,6 +53,6 @@ export function reclaimRefusalLine(agentId: string, outcome: Extract<ReclaimOutc
     case 'holds-work':
       return `${outcome.branch} holds work that is not merged; the checkout was kept`
     case 'next-message':
-      return `${outcome.branch} holds nothing yet; the checkout was kept for its run's next message`
+      return `${outcome.branch} holds nothing yet; the checkout was kept for its session's next message`
   }
 }

@@ -13,7 +13,7 @@ import { mergeNow, readPr, spawnMergeWatch } from './merge-watch.js'
  *
  * A request that closes an issue opened by someone who cannot write to the project never merges by
  * itself: an agent's arming is refused, whatever its skill says, and a person merges it. Only a
- * person's own (`byPerson`, outside any agent's run) arms it: they looked.
+ * person's own (`byPerson`, outside any agent's session) arms it: they looked.
  *
  * Nor is a request armed, a person's either, into a branch a ruleset forbids the account to update:
  * GitHub would refuse it, naming no ruleset (#3225).
@@ -35,7 +35,7 @@ export interface OutsidersIssue {
   by?: string
 }
 
-/** Who asks for the arming: a person, outside any agent's run, is not held back by whose issue it closes. */
+/** Who asks for the arming: a person, outside any agent's session, is not held back by whose issue it closes. */
 export interface ArmOptions {
   watch?: WatchStarter
   byPerson?: boolean

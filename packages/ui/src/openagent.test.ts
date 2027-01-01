@@ -119,7 +119,7 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
 })
 
-test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dashboard closed first; Ctrl+C stops them as before, the runs left at work (#2452)", async () => {
+test("a SIGTERM, a service's stop, stops the modules, the sessions pausing, the dashboard closed first; Ctrl+C stops them as before, the sessions left at work (#2452)", async () => {
   for (const [signal, pause] of [['SIGTERM', true], ['SIGINT', false]] as const) {
     const cwd = await tmpWorkspace()
     const env = await configEnv(cwd)

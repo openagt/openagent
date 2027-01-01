@@ -53,7 +53,7 @@ test("the menu lists what origin has now, by asking origin: not the main branch,
 })
 
 // The menu is offered only where the pick would be obeyed: a real repository, its branches changed one step at a time.
-test('the menu names the two branches a run can start from only when the repository has a remote and the folder is on a branch; the pick saved is read with them', async () => {
+test('the menu names the two branches a session can start from only when the repository has a remote and the folder is on a branch; the pick saved is read with them', async () => {
   const dir = await folder('git-branches-places-')
   const host = rpcHost({ root: dir })
   try {
@@ -96,7 +96,7 @@ test("a pick is saved for the project on this computer, the main branch by savin
   assert.deepEqual(await pickStart(rpcHost({ project: async () => undefined }), {}), { ok: false, error: 'A session with no project starts from no branch.' })
 })
 
-/** A project whose run `session1` kept its checkout, holding an uncommitted edit, beside an origin that has none of its work. */
+/** A project whose session `session1` kept its checkout, holding an uncommitted edit, beside an origin that has none of its work. */
 async function keptCheckout(): Promise<{ dir: string; worktree: string; branch: string }> {
   const dir = await folder('git-branches-remove-')
   git(dir, 'init', '-q', '-b', 'main')
@@ -125,7 +125,7 @@ test('Remove worktree keeps a checkout holding uncommitted work, and says so; on
     git(at.worktree, 'add', '-A')
     git(at.worktree, 'commit', '-q', '-m', 'work')
     assert.deepEqual(await removeCheckout(host, { agentId: 'session1' }), { ok: true, said: 'Removed the worktree.' })
-    assert.match(git(at.dir, 'show', `${at.branch}:index.html`), /Welcome!/, 'the committed edit survived on the run branch')
+    assert.match(git(at.dir, 'show', `${at.branch}:index.html`), /Welcome!/, 'the committed edit survived on the session branch')
     await assert.rejects(() => stat(at.worktree), 'the checkout is gone')
     assert.throws(() => git(at.dir, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${at.branch}`), 'and nothing reached the remote')
     assert.equal((await checkout(host, { agentId: 'session1' })).kept, false, 'nothing left to offer')
@@ -134,7 +134,7 @@ test('Remove worktree keeps a checkout holding uncommitted work, and says so; on
   }
 })
 
-test('the presses refuse a run still going, an id that is no run, and a run with no checkout, touching nothing', async () => {
+test('the presses refuse a session still going, an id that is no session, and a session with no checkout, touching nothing', async () => {
   const at = await keptCheckout()
   try {
     const going = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ status: 'working' })] }) })
@@ -206,7 +206,7 @@ test('Discard of commits never pushed keeps them all and writes their last one o
   }
 })
 
-test('Discard is refused for a run still going, and for one with no commits of its own, writing nothing', async () => {
+test('Discard is refused for a session still going, and for one with no commits of its own, writing nothing', async () => {
   const at = await keptCheckout()
   const recorded: unknown[] = []
   try {
@@ -258,7 +258,7 @@ test("a session says the branch it started from as its record vouches for it, an
     // It made its own branch and was told none: origin's default branch, by the name it has in the clone; not the branch the folder is on.
     git(dir, 'checkout', '-q', '-b', 'mine')
     assert.deepEqual(await said({ baseCommit: 'abc', branch: 'agent-fix' }), { from: 'trunk', on: 'agent-fix' })
-    // Nothing to vouch for it, an old record or a run given a branch that exists: no name.
+    // Nothing to vouch for it, an old record or a session given a branch that exists: no name.
     assert.deepEqual(await said({ branch: 'agent-fix' }), { on: 'agent-fix' })
     assert.deepEqual(await startedFrom(rpcHost({ root: dir }), { agentId: '../x' }), {})
   } finally {
@@ -267,7 +267,7 @@ test("a session says the branch it started from as its record vouches for it, an
   }
 })
 
-test('Commit asks the run, and the bar says it is committing while the run works on that ask; once the run is seen ended the ask is forgotten', async () => {
+test('Commit asks the session, and the bar says it is committing while the session works on that ask; once the session is seen ended the ask is forgotten', async () => {
   let status: SessionStatus = 'done'
   const said: string[] = []
   const host = rpcHost({ root: tmpdir(), plugins: pluginsWithSessions({ list: async () => [sessionSummary({ status })], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
@@ -276,20 +276,20 @@ test('Commit asks the run, and the bar says it is committing while the run works
   assert.deepEqual(said, ['Commit your work.'])
   status = 'working'
   assert.equal(await committing(host, { agentId: 'session1' }), true)
-  assert.equal(await committing(host, { agentId: 'session2' }), false, 'another run was not asked')
+  assert.equal(await committing(host, { agentId: 'session2' }), false, 'another session was not asked')
   status = 'done'
   assert.equal(await committing(host, { agentId: 'session1' }), false)
   status = 'working'
-  assert.equal(await committing(host, { agentId: 'session1' }), false, 'a later turn of the run is no commit asked')
+  assert.equal(await committing(host, { agentId: 'session1' }), false, 'a later turn of the session is no commit asked')
 })
 
-test('Commit pressed again before the run began on it, here or in another tab, asks it once; once that turn ended, it asks again', async () => {
+test('Commit pressed again before the session began on it, here or in another tab, asks it once; once that turn ended, it asks again', async () => {
   let session: Partial<SessionSummary> = { status: 'done', promptedAt: new Date(Date.now() - 60_000).toISOString() }
   const said: string[] = []
   const host = rpcHost({ root: tmpdir(), plugins: pluginsWithSessions({ list: async () => [sessionSummary(session)], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
   const press = () => commit(host, { agentId: 'session3' })
   assert.deepEqual(await Promise.all([press(), press()]), [{ ok: true }, { ok: true }])
-  // Another tab asks what the bar says before the run is at work: the ask is not forgotten.
+  // Another tab asks what the bar says before the session is at work: the ask is not forgotten.
   assert.equal(await committing(host, { agentId: 'session3' }), false)
   assert.deepEqual(await press(), { ok: true })
   assert.equal(said.length, 1)
@@ -299,7 +299,7 @@ test('Commit pressed again before the run began on it, here or in another tab, a
   assert.equal(said.length, 2)
 })
 
-test("where a run works: its checkout, its branch and whether it holds uncommitted changes; with no checkout git can read, the branch its record names, never the project's own", async () => {
+test("where a session works: its checkout, its branch and whether it holds uncommitted changes; with no checkout git can read, the branch its record names, never the project's own", async () => {
   const at = await keptCheckout()
   const found = async () => [sessionSummary({ status: 'working', checkout: at.worktree, branch: 'agent-recorded' })]
   try {
@@ -311,14 +311,14 @@ test("where a run works: its checkout, its branch and whether it holds uncommitt
     await rm(join(at.worktree, '.git'))
     assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: 'session1' }), { branch: 'agent-recorded' })
     assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary()] }) }), { agentId: 'session1' }), {}, 'a record that names no branch')
-    assert.equal(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [] }) }), { agentId: 'session1' }), null, 'a run its host does not know')
+    assert.equal(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [] }) }), { agentId: 'session1' }), null, 'a session its host does not know')
     assert.equal(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: '../../etc' }), null, 'an id that would climb out of a folder')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }
 })
 
-test("what a run's branch holds, off its record: its commits and files from where its work began; a landed run by the commit its record kept; a branch gone because it changed nothing", async () => {
+test("what a session's branch holds, off its record: its commits and files from where its work began; a landed session by the commit its record kept; a branch gone because it changed nothing", async () => {
   const at = await keptCheckout()
   try {
     git(at.worktree, 'add', '-A')
@@ -332,10 +332,10 @@ test("what a run's branch holds, off its record: its commits and files from wher
     // Landed: its branch went, and what it held is read by the commit its record kept.
     const landed = await read({ facts: { 'git-branches': { landed: tip, baseCommit: start } } })
     assert.deepEqual([landed?.landed, landed?.commits.length], [true, 1])
-    // Gone with the checkout of a run that changed nothing: said as that, not as lost work.
+    // Gone with the checkout of a session that changed nothing: said as that, not as lost work.
     assert.equal((await read({ branch: 'agent-gone', computer: hostname() }))?.unchanged, true)
-    assert.equal((await read({ branch: 'agent-gone', computer: 'another' }))?.unchanged, undefined, "another computer's run may have its branch there")
-    assert.equal(await read({}), null, 'a run with neither a branch nor a landed commit')
+    assert.equal((await read({ branch: 'agent-gone', computer: 'another' }))?.unchanged, undefined, "another computer's session may have its branch there")
+    assert.equal(await read({}), null, 'a session with neither a branch nor a landed commit')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }

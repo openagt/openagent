@@ -8,8 +8,8 @@ import { SESSIONS_ID } from '../project-address.js'
 export { waitingKey } from './keys.js'
 
 // What waits on the person (#632, #2394), across the projects: the `waiting` items of
-// `ui.attention`, every module's (a run waiting on its question, an open pull request, a run's
-// work never published), with what the modules say of the runs they are about (`ui.runs`). Each is said
+// `ui.attention`, every module's (a session waiting on its question, an open pull request, a session's
+// work never published), with what the modules say of the sessions they are about (`ui.sessions`). Each is said
 // by the module it is whose (`AttentionItem`). #627 notifications ride this whole set.
 
 /**
@@ -21,12 +21,12 @@ export interface Waiting extends Attention {
   kind: 'waiting'
   projectId: string
   projectName: string
-  /** About a run with no project: the projects it is listed under too, by id, whose "Waiting on human" says it too. */
+  /** About a session with no project: the projects it is listed under too, by id, whose "Waiting on human" says it too. */
   under?: string[]
 }
 
 /**
- * What waits on the person in every registered project, and in the runs with no project, newest first. Forgiving: a project whose
+ * What waits on the person in every registered project, and in the sessions with no project, newest first. Forgiving: a project whose
  * sources cannot be read simply contributes nothing.
  *
  * Which projects were read whole comes back alongside the items (#1623): forgiveness here is what
@@ -42,24 +42,24 @@ export async function buildWaiting(projects: ProjectSummary[], app: Pick<App, 'a
   const whole = read.flatMap(project => (project.whole ? [project.id] : []))
   items.sort((a, b) => (b.since ?? '').localeCompare(a.since ?? ''))
   // The same repo can be registered under two projects (e.g. a monorepo root + a subdir), so a
-  // PR would otherwise appear once per entry, and so would what waits on a run: both entries share
-  // the repository's records, so each finds the run. Collapse by identity, keeping the first (newest-sorted).
+  // PR would otherwise appear once per entry, and so would what waits on a session: both entries share
+  // the repository's records, so each finds the session. Collapse by identity, keeping the first (newest-sorted).
   const seen = new Set<string>()
   // An item named by an address (a pull request's) is one thing in every project it is listed in.
-  const identity = (item: Waiting) => (item.id !== undefined && /^https?:\/\//.test(item.id) ? `${item.module}:${item.id}` : item.scope === 'session' ? `${item.module}:run:${item.session ?? ''}:${item.id ?? ''}` : waitingKey(item))
-  // Said by a run (a session's copy's request) and by its own project with none, the run's is kept: its row opens the session.
+  const identity = (item: Waiting) => (item.id !== undefined && /^https?:\/\//.test(item.id) ? `${item.module}:${item.id}` : item.scope === 'session' ? `${item.module}:session:${item.session ?? ''}:${item.id ?? ''}` : waitingKey(item))
+  // Said by a session (a session's copy's request) and by its own project with none, the session's is kept: its row opens the session.
   const ofSessions = new Set(items.flatMap(item => (item.scope === 'session' ? [identity(item)] : [])))
   const unique = items.filter(item => !(item.scope !== 'session' && ofSessions.has(identity(item))) && (seen.has(identity(item)) ? false : (seen.add(identity(item)), true)))
   return { items: oneStepPerSession(unique), whole }
 }
 
-/** A run's steps, the first one first: its question answered, its files committed, its work published, its pull request merged. */
+/** A session's steps, the first one first: its question answered, its files committed, its work published, its pull request merged. */
 const STEP_ORDER: readonly (Waiting['mark'] | undefined)[] = ['question', 'changes', 'branch', 'pull-request']
 
 /**
- * What waits on one run is one item: its next step. A run can wait on two at once, its pull request
+ * What waits on one session is one item: its next step. A session can wait on two at once, its pull request
  * open and files left uncommitted after it, and each list showed one of them or both: the sidebar
- * drew the run twice, and a notification said "Needs commit" of the run its row said "Needs merge"
+ * drew the session twice, and a notification said "Needs commit" of the session its row said "Needs merge"
  * of. An item of a step this list does not know comes after every known one. The order stays the
  * list's.
  */
@@ -78,7 +78,7 @@ function oneStepPerSession(items: Waiting[]): Waiting[] {
 }
 
 /**
- * One project's items, or with none those of the runs with no project, and whether every module
+ * One project's items, or with none those of the sessions with no project, and whether every module
  * answered: only then is it read whole.
  */
 async function waitingIn(project: ProjectSummary | undefined, app: Pick<App, 'attention' | 'sessions'>): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
@@ -89,7 +89,7 @@ async function waitingIn(project: ProjectSummary | undefined, app: Pick<App, 'at
     const items = said.items.flatMap((item): Waiting[] => {
       if (!isWaiting(item)) return []
       const session = item.scope === 'session' && item.session !== undefined ? sessions.get(item.session) : undefined
-      // A run waits on the person only once its agent has stopped. One that committed, pushed or opened its pull
+      // A session waits on the person only once its agent has stopped. One that committed, pushed or opened its pull
       // request mid-turn and goes on is the agent's still, and is listed under Working.
       if (session?.working) return []
       return [{ ...item, ...at, ...(session?.whose !== undefined ? { words: `${session.whose} · ${item.words}` } : {}), ...(session?.under && session.under.length > 0 ? { under: session.under } : {}) }]

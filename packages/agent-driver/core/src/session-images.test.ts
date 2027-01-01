@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { namedImages, SessionImages } from './session-images.js'
 import { FileSessionLog } from './session-log.js'
 
-// What a run's log keeps of its images: those a call gave back to the agent, the image files a
+// What a session's log keeps of its images: those a call gave back to the agent, the image files a
 // call made, and the image files a message names, each by the name the store keeps it under.
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -28,7 +28,7 @@ function memoryStore(): { keep: (bytes: Buffer) => Promise<string | undefined>; 
 }
 
 async function checkout(): Promise<string> {
-  return mkdtemp(join(tmpdir(), 'run-images-'))
+  return mkdtemp(join(tmpdir(), 'session-images-'))
 }
 
 test('the images a message names that may be files: markdown and HTML, any address but one on the web', () => {
@@ -110,7 +110,7 @@ test('the image files a call made are kept: one its CLI says it changed, and one
   }
 })
 
-test("the log names a run's images on the lines they came with, and writes none of the bytes a call gave back", async () => {
+test("the log names a session's images on the lines they came with, and writes none of the bytes a call gave back", async () => {
   const dir = await checkout()
   try {
     await writeFile(join(dir, 'chart.png'), PNG)

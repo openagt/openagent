@@ -8,7 +8,7 @@ import { projectSessions } from '../../parts/server.js'
 const NO_FILES: string[] = []
 
 /**
- * What a message box points a run at: the files to pick from, and the Context picked of them.
+ * What a message box points a session at: the files to pick from, and the Context picked of them.
  *
  * The files are the project's (`git ls-files`), or with a session its worktree's (#815), the same
  * checkout the session's branch, Serve and open-folder act on; polled, so a file the agent creates

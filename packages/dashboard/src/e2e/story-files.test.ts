@@ -8,10 +8,10 @@ import { makeWorld, waitFor } from './harness.js'
 
 // A file of any kind dropped into the box (README.md): the page sends its bytes to sessions'
 // route, which keeps it on this computer under its hash and its own name, and a
-// Start or a message names it. The run is handed the names, the agent told each one's path, and its
+// Start or a message names it. The session is handed the names, the agent told each one's path, and its
 // record keeps them with the prompt they went with; the file stays in the store, never in the checkout.
 
-test('a PDF goes with the start and a Zip with a message to the ended run, and the record names each with its prompt', async () => {
+test('a PDF goes with the start and a Zip with a message to the ended session, and the record names each with its prompt', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -34,7 +34,7 @@ test('a PDF goes with the start and a Zip with a message to the ended run, and t
     const resumed = await waitFor(async () => {
       const said = await starts()
       return said.length === 2 ? said : undefined
-    }, "the resumed turn to reach the run's diary")
+    }, "the resumed turn to reach the session's diary")
     assert.deepEqual(resumed[1], ['And these logs?', [logs.name]])
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)

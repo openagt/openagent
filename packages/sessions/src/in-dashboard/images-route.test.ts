@@ -41,7 +41,7 @@ test('an image sent as base64 is kept and served at its address for good; a name
     assert.equal((await fetch(at(imageAddress(kept.name)), { method: 'POST' })).status, 405)
     assert.equal(served.headers.get('content-security-policy'), null)
 
-    // An SVG a run's agent made is a document that may hold script: served sandboxed.
+    // An SVG a session's agent made is a document that may hold script: served sandboxed.
     const svg = await keepAnyImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))
     const drawing = await fetch(at(imageAddress(svg!)))
     assert.equal(drawing.headers.get('content-type'), 'image/svg+xml')

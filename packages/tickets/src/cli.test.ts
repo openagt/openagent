@@ -9,7 +9,7 @@ import { dataScopeAt, dataDir, writeFileWhole } from '@openagt/local-data'
 import { runCli } from './cli.js'
 
 const git = nodeGitRunner()
-// The command reads AGENT_ID from the real environment, and the scheduler sets it for every run it
+// The command reads AGENT_ID from the real environment, and the scheduler sets it for every session it
 // starts, this test run included: drop it, so only the one test that sets it on purpose sees it.
 delete process.env['AGENT_ID']
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const

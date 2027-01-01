@@ -2,9 +2,9 @@ import { isPrompt } from '../../../src/browser.js'
 import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { AgentMeta } from '../../../src/rows/row.js'
 
-// Live-run state derived from the event stream — kept pure so it can be driven and
+// Live-session state derived from the event stream — kept pure so it can be driven and
 // tested on its own, away from React. The dashboard is a projection of the diary the
-// run's tool writes; the question panel and the Stop button read that projection rather
+// session's tool writes; the question panel and the Stop button read that projection rather
 // than any extra state.
 
 
@@ -15,7 +15,7 @@ import type { AgentMeta } from '../../../src/rows/row.js'
 export function isAgentActive(events: readonly SessionEvent[]): boolean {
   // Asked of the CURRENT segment, not the whole feed: a resumed session (#762) appends a second
   // `session` boundary after its `end` to the same journal, and "was there ever an end" read a
-  // resumed-live run as inactive — hiding Stop and settling the pill while the agent worked.
+  // resumed-live session as inactive — hiding Stop and settling the pill while the agent worked.
   const current = currentAgentEvents(events)
   return current.length > 0 && !current.some(event => event.kind === 'end')
 }
@@ -47,8 +47,8 @@ export function agentOutcome(events: readonly SessionEvent[]): AgentOutcome | un
 }
 
 /**
- * How the run's card says the agent ended, or undefined while it runs. It stands in for
- * {@link agentOutcome} until the agent's events are read, and for a run whose process died
+ * How the session's card says the agent ended, or undefined while it runs. It stands in for
+ * {@link agentOutcome} until the agent's events are read, and for a session whose process died
  * before writing its ending.
  */
 export function cardOutcome(status: AgentMeta['status']): AgentOutcome | undefined {
@@ -57,13 +57,13 @@ export function cardOutcome(status: AgentMeta['status']): AgentOutcome | undefin
 }
 
 /**
- * The current leg's slice of a run's feed. A run that is continued (its question answered, a
+ * The current leg's slice of a session's feed. A session that is continued (its question answered, a
  * message after it ended) keeps writing into the same diary, so the feed holds the ended leg,
  * its `end` included, followed by the new one. The boundary is the last `end` a turn began after
  * (its prompt, the `start` every turn opens with), or the last `session` event, which opens the legs
  * of older records: a line the ended turn's agent wrote after its end (as it was being stopped)
  * goes on with nothing. Keep only the tail from there: that is the leg in progress, and "how did it
- * end" must not answer with a leg the run has since left behind (#762). A feed with no boundary is
+ * end" must not answer with a leg the session has since left behind (#762). A feed with no boundary is
  * returned whole.
  */
 export function currentAgentEvents(events: readonly SessionEvent[]): SessionEvent[] {
@@ -85,7 +85,7 @@ export function currentAgentEvents(events: readonly SessionEvent[]): SessionEven
 }
 
 /**
- * The state a run's page says it is in, as the run table names it (`session-words.ts`): waiting while a
+ * The state a session's page says it is in, as the session table names it (`session-words.ts`): waiting while a
  * question waits on the person, running while it works, else how it ended; undefined while none of
  * that is known.
  */

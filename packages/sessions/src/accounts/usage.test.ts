@@ -15,7 +15,7 @@ import { readAccountUsage, readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
 // How full each account is: what its agent reads now (`CodingAgent.accounts`, tested in each adapter),
-// else what its last run saw.
+// else what its last session saw.
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
@@ -38,7 +38,7 @@ async function usage(env: NodeJS.ProcessEnv, ...logins: AgentLogins[]): Promise<
   return JSON.parse(out[0]!) as Said
 }
 
-test("each list's accounts in the order runs try them, as their agent reads them now: shortest window first, one no person reads left out", () =>
+test("each list's accounts in the order sessions try them, as their agent reads them now: shortest window first, one no person reads left out", () =>
   inDir(async env => {
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
     const asked: string[] = []
@@ -57,7 +57,7 @@ test("each list's accounts in the order runs try them, as their agent reads them
     ])
   }))
 
-test("an agent's reading says the order runs take the accounts in, so it is the one the resets on the page say (#3418)", () =>
+test("an agent's reading says the order sessions take the accounts in, so it is the one the resets on the page say (#3418)", () =>
   inDir(async env => {
     const path = accountsPath('codex', env)
     for (const name of ['Dani', 'Free']) addAccount(name, name, path)
@@ -70,7 +70,7 @@ test("an agent's reading says the order runs take the accounts in, so it is the 
     assert.deepEqual((await usage(env, codex))['codex']!.map(one => one.name), ['Dani', 'This computer', 'Free'])
   }))
 
-test("an account its agent cannot read now says what its last run saw, as of then, a window gone past its reset empty again; its login is never said", () =>
+test("an account its agent cannot read now says what its last session saw, as of then, a window gone past its reset empty again; its login is never said", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     addAccount('Work', 'sk-ant-oat01-secret', path)
@@ -80,7 +80,7 @@ test("an account its agent cannot read now says what its last run saw, as of the
     assert.doesNotMatch(JSON.stringify(said), /secret/)
   }))
 
-test('a reading that throws is the same as none: what the last run saw, or nothing', () =>
+test('a reading that throws is the same as none: what the last session saw, or nothing', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     noteWindows('This computer', [{ window: 'seven_day', percentUsed: 30, resetsAt: NOW + HOUR }], NOW - HOUR, path)
@@ -148,7 +148,7 @@ test('an account with no reading whose plan ended is kept out as one its agent r
     ])
   }))
 
-test('one account read for what starts sessions by itself: as its own coding agent reads it now, never what its last run saw in its place', async () => {
+test('one account read for what starts sessions by itself: as its own coding agent reads it now, never what its last session saw in its place', async () => {
   const work = { name: 'Work', login: 'w', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + HOUR }], windowsAt: NOW - HOUR }
   const windows = [{ window: 'seven_day', percentUsed: 90, resetsAt: NOW + HOUR }, { window: 'seven_day_opus', percentUsed: 95 }]
   const claude = { ...testAgent('claude-code'), accounts: testLogins('claude', { usage: async () => windows }) }

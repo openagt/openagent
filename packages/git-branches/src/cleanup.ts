@@ -34,7 +34,7 @@ export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRun
   const removed: string[] = []
   const kept: CheckoutsCleanup['kept'] = []
   for (const { agentId, path } of await worktreeDirEntries(repo)) {
-    // A run that worked in the project's folder has no checkout: its own folder holds none of the project's work.
+    // A session that worked in the project's folder has no checkout: its own folder holds none of the project's work.
     if (await dropInFolder(repo, agentId, 'unused')) {
       removed.push(`${BRANCHES_DIR}/${basename(path)}`)
       continue

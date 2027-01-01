@@ -13,8 +13,8 @@ import type { ModuleAgent } from '@openagt/sessions/server'
 import { INBOX_FILE, waitingPath, writeSession, type AgentMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
-// #749, #1774: what is addressed at a RUN has to resolve the run's own checkout, not the project:
-// the run's card is there, and so is the inbox its tool reads. Addressed at the project root, a
+// #749, #1774: what is addressed at a SESSION has to resolve the session's own checkout, not the project:
+// the session's card is there, and so is the inbox its tool reads. Addressed at the project root, a
 // message reaches a file nobody reads.
 //
 // These run against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own
@@ -32,7 +32,7 @@ async function press(projectId: string, pkg: string, name: string, input: unknow
   return done.ok ? { ok: true } : done
 }
 
-/** The answer ask's card sends to a run's question. */
+/** The answer ask's card sends to a session's question. */
 const answer = (session: { projectId: string; agentId: string }, question: string, picked: string | string[]): Promise<Done> =>
   press(session.projectId, '@openagt/ask', 'answer', { agentId: session.agentId, question, picked })
 
@@ -54,7 +54,7 @@ async function readSession(projectId: string, agentId: string): Promise<AgentMet
 
 const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions', 'message', { agentId, text })
 
-/** A project with one run in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
+/** A project with one session in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
 async function projectWithWorktreeAgent(
   owner: { pid: number; host: string } = { pid: 0, host: 'elsewhere' },
   session: { status?: string; diary?: unknown[]; record?: boolean } = {},
@@ -79,7 +79,7 @@ async function projectWithWorktreeAgent(
   await addWorktree(dir, { agentId, branch: agentBranchName(agentId) }, git)
   const worktree = worktreePath(dir, agentId)
   await mkdir(join(worktree, OPENAGENT_DIR), { recursive: true })
-  // The run's card is what readLiveMetas discovers, and its id is what the caller addresses.
+  // The session's card is what readLiveMetas discovers, and its id is what the caller addresses.
   const card = { id: agentId, startedAt: '2026-07-19T10:00:00.000Z', status: session.status ?? 'running', caller: owner }
   await writeFile(join(worktree, OPENAGENT_DIR, `${agentId}.json`), JSON.stringify(card))
   await writeFile(join(worktree, OPENAGENT_DIR, `${agentId}.jsonl`), (session.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
@@ -110,9 +110,9 @@ const entries = async (path: string): Promise<unknown[]> =>
     .filter(Boolean)
     .map(line => JSON.parse(line) as unknown)
 
-// Stop is a signal to the process the run's card names, whoever runs the agent. The card here
+// Stop is a signal to the process the session's card names, whoever runs the agent. The card here
 // names this test process, whose handler catches it.
-test('a Stop signals the pid the run\'s card names, and writes nothing', async () => {
+test('a Stop signals the pid the session\'s card names, and writes nothing', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() })
   // A signal watcher does not keep the event loop alive: a bound timer holds it open until the
   // signal lands, and fails the test rather than letting the process drain with the wait pending.
@@ -139,7 +139,7 @@ test('a Stop signals the pid the run\'s card names, and writes nothing', async (
 })
 
 test('a Stop leaves an agent alone that has ended, whose process is not this computer\'s, or is gone, and says why', async () => {
-  const onSignal = (): void => assert.fail('signalled a run that was not this computer\'s live one')
+  const onSignal = (): void => assert.fail('signalled a session that was not this computer\'s live one')
   process.on('SIGINT', onSignal)
   try {
     const ended = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { status: 'done' })
@@ -170,8 +170,8 @@ test('a Stop leaves an agent alone that has ended, whose process is not this com
   }
 })
 
-test('a message and an answer to a working run are lines in the inbox of the run\'s own checkout (#749/#1774)', async () => {
-  // The card names this test process, so the run reads as working; its diary holds the question.
+test('a message and an answer to a working session are lines in the inbox of the session\'s own checkout (#749/#1774)', async () => {
+  // The card names this test process, so the session reads as working; its diary holds the question.
   const ctx = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { diary: [QUESTION] })
   try {
     assert.deepEqual(await message(ctx.projectId, '  also add tests ', ctx.agentId), { ok: true })
@@ -181,7 +181,7 @@ test('a message and an answer to a working run are lines in the inbox of the run
       { kind: 'answer', question: 'Which way?', answer: 'Right' },
     ])
     assert.deepEqual(await entries(ctx.rootInbox), [])
-    assert.equal(await readFile(join(ctx.dir, RESUMED_FILE), 'utf8').catch(() => ''), '', 'a working run is not resumed')
+    assert.equal(await readFile(join(ctx.dir, RESUMED_FILE), 'utf8').catch(() => ''), '', 'a working session is not resumed')
     assert.deepEqual(await message(ctx.projectId, '   ', ctx.agentId), { ok: true }, 'an empty message is dropped')
     assert.equal((await entries(ctx.agentInbox)).length, 2)
   } finally {
@@ -190,7 +190,7 @@ test('a message and an answer to a working run are lines in the inbox of the run
   }
 })
 
-test("a message and an answer to an ended run resume it; a run this project has no record of is refused in words", async () => {
+test("a message and an answer to an ended session resume it; a session this project has no record of is refused in words", async () => {
   const waiting = await projectWithWorktreeAgent({ pid: 2 ** 22 - 1, host: hostname() }, { status: 'waiting', diary: [QUESTION, { kind: 'ended', status: 'waiting' }] })
   try {
     assert.deepEqual(await answer(waiting, 'question', 'a'), { ok: true })
@@ -205,7 +205,7 @@ test("a message and an answer to an ended run resume it; a run this project has 
   }
   const noRecord = await projectWithWorktreeAgent({ pid: 2 ** 22 - 1, host: hostname() }, { status: 'done', record: false })
   try {
-    assert.deepEqual(await message(noRecord.projectId, 'go on', noRecord.agentId), { ok: false, error: `no run ${noRecord.agentId} in this project` })
+    assert.deepEqual(await message(noRecord.projectId, 'go on', noRecord.agentId), { ok: false, error: `no session ${noRecord.agentId} in this project` })
   } finally {
     noRecord.restore()
     await rm(noRecord.dir, { recursive: true, force: true })
@@ -216,14 +216,14 @@ test('a question takes one answer: a second, pressed at once in another tab, is 
   const asked = { ...QUESTION, at: '2026-07-19T10:01:00.000Z' }
   const ctx = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { diary: [asked] })
   try {
-    // Whichever reaches the run first is taken.
+    // Whichever reaches the session first is taken.
     const [left, right] = await Promise.all([answer(ctx, asked.at, 'a'), answer(ctx, asked.at, 'b')])
     const taken = left.ok ? 'Left' : 'Right'
     assert.deepEqual([left, right].filter(one => one.ok), [{ ok: true }])
     assert.deepEqual([left, right].find(one => !one.ok), { ok: false, error: `Already answered: ${taken}` })
     assert.deepEqual(await answer(ctx, asked.at, 'b'), { ok: false, error: `Already answered: ${taken}` })
     assert.deepEqual(await entries(ctx.agentInbox), [{ kind: 'answer', question: 'Which way?', answer: taken }])
-    // The run went on and asked again: the new question is its own, and takes its answer.
+    // The session went on and asked again: the new question is its own, and takes its answer.
     const again = { ...QUESTION, title: 'Which colour?', at: '2026-07-19T10:05:00.000Z' }
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), OPENAGENT_DIR, `${ctx.agentId}.jsonl`), [asked, { kind: 'said', text: 'Going left.' }, again].map(line => JSON.stringify(line) + '\n').join(''))
     assert.deepEqual(await answer(ctx, asked.at, 'b'), { ok: false, error: 'This question is no longer open.' })
@@ -234,7 +234,7 @@ test('a question takes one answer: a second, pressed at once in another tab, is 
   }
 })
 
-test('an answer must be to the question the run\'s diary holds open, by its own options (#1774)', async () => {
+test('an answer must be to the question the session\'s diary holds open, by its own options (#1774)', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: process.pid, host: hostname() }, { diary: [QUESTION, { kind: 'said', text: 'going on' }] })
   try {
     // The agent went on after the question: it is no longer open.
@@ -249,24 +249,24 @@ test('an answer must be to the question the run\'s diary holds open, by its own 
   }
 })
 
-test('a message with no run, or an unsafe run id, is refused (#749)', async () => {
+test('a message with no session, or an unsafe session id, is refused (#749)', async () => {
   const ctx = await projectWithWorktreeAgent()
   try {
     assert.deepEqual(await message(ctx.projectId, 'one'), { ok: false, error: 'unknown session' })
     assert.deepEqual(await message(ctx.projectId, 'two', '../escape'), { ok: false, error: 'unknown session' })
     assert.deepEqual(await message('no-such-project', 'three', ctx.agentId), { ok: false, error: 'unknown project' })
     assert.deepEqual(await entries(ctx.rootInbox), [])
-    assert.deepEqual(await entries(ctx.agentInbox), [], 'the run is left alone')
+    assert.deepEqual(await entries(ctx.agentInbox), [], 'the session is left alone')
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })
   }
 })
 
-// #768: a resumed run has a record from its first leg AND is going again in its checkout. The
+// #768: a resumed session has a record from its first leg AND is going again in its checkout. The
 // dedup used to keep the record and drop the live copy, so the dashboard showed a running agent as
 // finished.
-test('a resumed run reads as running, not as its recorded first leg (#768)', async () => {
+test('a resumed session reads as running, not as its recorded first leg (#768)', async () => {
   const ctx = await projectWithWorktreeAgent() // its checkout's card says `running`
   try {
     // Its first leg was recorded when it ended.
@@ -283,7 +283,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
   }
 })
 
-test('the run a page opens is read whole, by its id: its prompt and its options; none for an id that is not there', async () => {
+test('the session a page opens is read whole, by its id: its prompt and its options; none for an id that is not there', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done' })
   try {
     const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
@@ -304,7 +304,7 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
   }
 })
 
-test('a run another computer started is not continued from here: a message and an answer are refused with where it runs, and nothing is resumed', async () => {
+test('a session another computer started is not continued from here: a message and an answer are refused with where it runs, and nothing is resumed', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'ubuntu-s-1vcpu-2gb-fra1' }, { status: 'waiting', diary: [QUESTION, { kind: 'ended', status: 'waiting' }] })
   try {
     const refused = { ok: false, error: 'This session is on ubuntu-s-1vcpu-2gb-fra1. Continue it there.' }
@@ -317,7 +317,7 @@ test('a run another computer started is not continued from here: a message and a
   }
 })
 
-test("work a run left uncommitted is what waits on the person, as the module that keeps its checkout says it", async () => {
+test("work a session left uncommitted is what waits on the person, as the module that keeps its checkout says it", async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: hostname() }, { status: 'done' })
   try {
     // Ended, its branch recorded on its card, a file it never committed left in its checkout.

@@ -95,10 +95,10 @@ export function usageBoundaryStatus(input: {
   return { boundary, limit, windows, reached: windows.find(w => w.reached) ?? null }
 }
 
-/** Why a run does not start on an account whose usage cannot be read. */
+/** Why a session does not start on an account whose usage cannot be read. */
 export const USAGE_UNREAD = 'its usage could not be read'
 
-/** Whether a run may start against the boundary, and the one line that says why not. */
+/** Whether a session may start against the boundary, and the one line that says why not. */
 export type UsageDecision = { start: true } | { start: false; reason: string }
 
 /**

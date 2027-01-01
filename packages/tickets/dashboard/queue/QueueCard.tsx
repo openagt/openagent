@@ -15,7 +15,7 @@ import { useQueueReads, type ProjectRead } from './reads.js'
 // ticket's title).
 //
 // Two ways to act, and they are different acts. The play button beside an entry STARTS it: one
-// agent, on that entry alone, and the dashboard lands on the run. The project's batch act, at the
+// agent, on that entry alone, and the dashboard lands on the session. The project's batch act, at the
 // card's foot (at the project's name with several), is a fan-out that starts one agent per top
 // entry, as many as the count beside it says, each pinned to its own entry, without leaving the
 // Overview. Both are split buttons: the chevron beside each hands its prompt to the project's

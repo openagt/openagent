@@ -81,7 +81,7 @@ export async function writeIn(folder: string, changes: Changes): Promise<void> {
 /**
  * Write one file whole, its folders made: written aside in its directory, then moved over the old
  * one. A write in place empties the file before it fills it, so a read in between found half a
- * run's card, which does not parse, and the run was not there for that read. A write that fails
+ * session's card, which does not parse, and the session was not there for that read. A write that fails
  * leaves the old file as it was and nothing beside it.
  */
 export async function writeFileWhole(path: string, content: string): Promise<void> {

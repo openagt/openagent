@@ -12,17 +12,17 @@ import { createCheckout } from '../checkout.js'
 // The sweep on real checkouts: the live card and diary as agent-driver's log leaves them, and the
 // markers on the branch. The agent is never run.
 
-/** A run's lock as its process leaves it while it lives. */
+/** A session's lock as its process leaves it while it lives. */
 function hold(repo: string, id: string, pid: number): Promise<void> {
   return acquireSessionLock(repo, id, { pid, isAlive: () => true })
 }
 
 const NOW = new Date('2026-09-16T14:30:00.000Z')
 
-/** Long enough after NOW that a run that committed nothing and ended by then has had no message for the time its checkout is kept. */
+/** Long enough after NOW that a session that committed nothing and ended by then has had no message for the time its checkout is kept. */
 const KEPT_OUT = new Date(NOW.getTime() + EMPTY_KEPT_MS)
 
-/** A checkout with a live card and diary, as a run's session leaves them while it works. */
+/** A checkout with a live card and diary, as a session leaves them while it works. */
 async function liveSession(repo: string, id: string, host: string, pid: number, status: SessionCard['status'] = 'running', base?: string): Promise<SessionCard> {
   const checkout = await createCheckout(repo, { agentId: id, ...(base !== undefined ? { base } : {}) })
   const started = base !== undefined ? { base, baseCommit: (await git(['rev-parse', 'HEAD'], checkout.path)).trim() } : {}
@@ -70,15 +70,15 @@ test('a running checkout under a dead pid on this computer is ended, recorded fa
   }
 })
 
-test('a run at work when the computer went down goes on by itself once it is up, as after a restart: paused, told what was cut off, resumed once; one whose process died after the boot failed, its died line read after the NUL bytes the computer left', async () => {
-  // 2026-12-08: a hard reset at 14:32 UTC. Three runs at work then: one was recorded failed and stayed
+test('a session at work when the computer went down goes on by itself once it is up, as after a restart: paused, told what was cut off, resumed once; one whose process died after the boot failed, its died line read after the NUL bytes the computer left', async () => {
+  // 2026-12-08: a hard reset at 14:32 UTC. Three sessions at work then: one was recorded failed and stayed
   // so until a person wrote to it; the two that had written in the reset's last seconds were recorded
   // failed with no line saying so: the line came after the NUL bytes those writes left, and never read.
   const repo = await testRepo()
   try {
     const booted = new Date('2026-09-16T14:20:00.000Z')
     for (const id of ['down', 'after']) await liveSession(repo, id, 'this-box', 999_999)
-    // The run that died on its own began its leg after the boot.
+    // The session that died on its own began its leg after the boot.
     const card = join(liveDir(worktreePath(repo, 'after')), logCardFile('after'))
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), turnStartedAt: '2026-09-16T14:25:00.000Z' }))
     const working = [
@@ -110,7 +110,7 @@ test('a run at work when the computer went down goes on by itself once it is up,
   }
 })
 
-test('a run that ended but whose process died before the record: recorded as it ended, reclaimed once it had no message for a while; a waiting run is recorded and kept', async () => {
+test('a session that ended but whose process died before the record: recorded as it ended, reclaimed once it had no message for a while; a waiting session is recorded and kept', async () => {
   const repo = await testRepo()
   try {
     await liveSession(repo, 'ended', 'this-box', 999_999, 'done')
@@ -123,8 +123,8 @@ test('a run that ended but whose process died before the record: recorded as it 
     assert.equal((await findSession(repo, 'asked'))?.branch, 'agent-asked', 'a kept checkout keeps its branch on the record')
     assert.deepEqual(result.kept, [{ id: 'asked', reason: 'waiting' }])
     assert.equal((await findSession(repo, 'asked'))?.status, 'waiting')
-    assert.equal(await stat(worktreePath(repo, 'asked')).then(() => true, () => false), true, 'the answer resumes the run there')
-    // The next tick finds the waiting run as it left it: kept, and its record, which says so already, is not written again.
+    assert.equal(await stat(worktreePath(repo, 'asked')).then(() => true, () => false), true, 'the answer resumes the session there')
+    // The next tick finds the waiting session as it left it: kept, and its record, which says so already, is not written again.
     const again = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(again.recorded, [])
     assert.deepEqual(again.kept, [{ id: 'asked', reason: 'waiting' }])
@@ -133,7 +133,7 @@ test('a run that ended but whose process died before the record: recorded as it 
   }
 })
 
-test("a run started from another run's branch that committed nothing: its branch goes with the checkout, measured from the commit on its mark", async () => {
+test("a session started from another session's branch that committed nothing: its branch goes with the checkout, measured from the commit on its mark", async () => {
   const repo = await testRepo()
   try {
     await git(['checkout', '-q', '-b', 'agent-plan'], repo)
@@ -170,10 +170,10 @@ test('a marker of this computer with no checkout behind it: failed with the stde
   }
 })
 
-test('a marker whose lock a live process holds and whose checkout is not there yet is a run still booting: left alone', async () => {
+test('a marker whose lock a live process holds and whose checkout is not there yet is a session still booting: left alone', async () => {
   const repo = await testRepo()
   try {
-    // A detached run's marker carries no pid: the lock, taken before the marker, is what says it lives.
+    // A detached session's marker carries no pid: the lock, taken before the marker, is what says it lives.
     const mark = { host: 'this-box' }
     await writeMarker(repo, markerCard({ id: 'booting', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await hold(repo, 'booting', 1)
@@ -186,7 +186,7 @@ test('a marker whose lock a live process holds and whose checkout is not there y
   }
 })
 
-test('a run being resumed holds its lock: its kept checkout still saying waiting is not recorded over the running record', async () => {
+test('a session being resumed holds its lock: its kept checkout still saying waiting is not recorded over the running record', async () => {
   const repo = await testRepo()
   try {
     // The resume has written the record running and holds the lock; its session has not reopened the live card yet.
@@ -203,7 +203,7 @@ test('a run being resumed holds its lock: its kept checkout still saying waiting
 })
 
 
-test('an ended run that committed nothing keeps its checkout, with the files git ignores, for its next message: until it has had none for a week', async () => {
+test('an ended session that committed nothing keeps its checkout, with the files git ignores, for its next message: until it has had none for a week', async () => {
   const repo = await testRepo()
   try {
     await liveSession(repo, 'quiet', 'this-box', 999_999, 'done')
@@ -227,7 +227,7 @@ test('an ended run that committed nothing keeps its checkout, with the files git
   }
 })
 
-test('an ended run whose branch holds work not merged keeps its checkout, until its pull request merged at that commit (#2416)', async () => {
+test('an ended session whose branch holds work not merged keeps its checkout, until its pull request merged at that commit (#2416)', async () => {
   const repo = await testRepo()
   try {
     const card = await liveSession(repo, 'worked', 'this-box', 999_999, 'done')

@@ -42,7 +42,7 @@ test("a project brought in by its name is a copy in the session's folder, on the
     const copy = join(at.home, 'session1', 'shop')
     assert.deepEqual(added, { ok: true, project: 'Shop', copy, branch: 'agent-session1', existing: false })
     assert.equal((await git(['branch', '--show-current'], copy)).trim(), 'agent-session1')
-    assert.deepEqual(await foundCopies(at.home, 'session1', [], git), [{ name: 'shop', from: at.shop }], 'the copy names its folder: the run takes it in as one of its repos')
+    assert.deepEqual(await foundCopies(at.home, 'session1', [], git), [{ name: 'shop', from: at.shop }], 'the copy names its folder: the session takes it in as one of its repos')
     assert.deepEqual(await addProject(at.home, 'session1', projects, 'SHOP', git), { ok: true, project: 'Shop', copy, branch: 'agent-session1', existing: true })
   } finally {
     await rm(at.dir, { recursive: true, force: true })

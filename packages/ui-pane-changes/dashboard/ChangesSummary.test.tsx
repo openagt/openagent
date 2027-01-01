@@ -24,8 +24,8 @@ afterEach(() => {
   forgetLastCounts()
 })
 
-describe('a working run’s changes (#817)', () => {
-  test('the bar counts the files and lines the run changed, read from its own checkout, and names no file (#1023)', async () => {
+describe('a working session’s changes (#817)', () => {
+  test('the bar counts the files and lines the session changed, read from its own checkout, and names no file (#1023)', async () => {
     render(<ChangesSummary projectId="p1" agentId="session-1" working />)
     await waitFor(() => expect(readCounts).toHaveBeenCalledWith(expect.anything(), 'p1', 'session-1'))
     // 3 + 10 added, 1 removed, across two files.
@@ -35,14 +35,14 @@ describe('a working run’s changes (#817)', () => {
     expect(readCounts).toHaveBeenCalledTimes(1)
   })
 
-  test('a run that changed nothing shows no count', async () => {
+  test('a session that changed nothing shows no count', async () => {
     readCounts.mockResolvedValue([])
     const { container } = render(<ChangesSummary projectId="p1" agentId="session-1" working />)
     await waitFor(() => expect(readCounts).toHaveBeenCalled())
     expect(container.textContent).toBe('')
   })
 
-  test('a run that stops keeps the count it ended with and reads no more (#1030)', async () => {
+  test('a session that stops keeps the count it ended with and reads no more (#1030)', async () => {
     const { rerender } = render(<ChangesSummary projectId="p1" agentId="session-1" working />)
     await waitFor(() => expect(screen.getByText('2 files')).toBeTruthy())
     readCounts.mockClear()
@@ -51,27 +51,27 @@ describe('a working run’s changes (#817)', () => {
     expect(readCounts).not.toHaveBeenCalled()
   })
 
-  test('one run’s count never shows as another’s: the page swaps runs in place', async () => {
+  test('one session’s count never shows as another’s: the page swaps sessions in place', async () => {
     const { rerender, container } = render(<ChangesSummary projectId="p1" agentId="session-1" working />)
     await waitFor(() => expect(screen.getByText('2 files')).toBeTruthy())
     rerender(<ChangesSummary projectId="p1" agentId="session-2" working={false} />)
     expect(container.textContent).toBe('')
   })
 
-  test('going back to a working run shows its count at once, with the rest of its page, while it is read again', async () => {
+  test('going back to a working session shows its count at once, with the rest of its page, while it is read again', async () => {
     const { rerender } = render(<ChangesSummary projectId="p1" agentId="session-1" working />)
     await waitFor(() => expect(screen.getByText('2 files')).toBeTruthy())
     readCounts.mockResolvedValue([])
     rerender(<ChangesSummary projectId="p1" agentId="session-2" working />)
     await waitFor(() => expect(readCounts).toHaveBeenCalledWith(expect.anything(), 'p1', 'session-2'))
-    // The read of run 1 is out: its count is there in the frame that shows it, not when the read answers.
+    // The read of session 1 is out: its count is there in the frame that shows it, not when the read answers.
     readCounts.mockReturnValue(new Promise(() => {}))
     rerender(<ChangesSummary projectId="p1" agentId="session-1" working />)
     expect(screen.getByText('2 files')).toBeTruthy()
     expect(screen.getByText('+13')).toBeTruthy()
   })
 
-  test('a run never seen working reads nothing: its checkout may be gone', async () => {
+  test('a session never seen working reads nothing: its checkout may be gone', async () => {
     const { container } = render(<ChangesSummary projectId="p1" agentId="session-1" working={false} />)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(readCounts).not.toHaveBeenCalled()

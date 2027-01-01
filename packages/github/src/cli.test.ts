@@ -25,7 +25,7 @@ interface Ran {
   err: string
 }
 
-/** A run's environment: the account it was given, one of OpenAgent's, so gh works as it. */
+/** A session's environment: the account it was given, one of OpenAgent's, so gh works as it. */
 const IN_A_SESSION = { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
 
 async function run(cwd: string, argv: string[], deps: CliDeps = {}): Promise<Ran> {
@@ -128,7 +128,7 @@ test('open: on the current branch or --branch, with the words given; --merge arm
     const first = await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.', '--merge'], { gh, env: {}, watch: async (_r, n) => void watched.push(n) })
     assert.equal(first.code, 0)
     assert.deepEqual(first.out, { ok: true, branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, existing: false, merge: { outcome: 'watching' } })
-    // The body opens with the line a comment opens with: here no run record, so the 🤖 line.
+    // The body opens with the line a comment opens with: here no session record, so the 🤖 line.
     assert.deepEqual(calls[1], ['pr', 'create', '--head', 'agent-fix', '--title', 'Fix it', '--body', '🤖 *automated*\n\nFixed.'])
     assert.deepEqual(watched, [42])
 
@@ -149,7 +149,7 @@ test('open: on the current branch or --branch, with the words given; --merge arm
   }
 })
 
-test("open, pressed in the dashboard for a session: the body is signed with the session's agent, as the agent signs a request it opens itself, over any run record", async () => {
+test("open, pressed in the dashboard for a session: the body is signed with the session's agent, as the agent signs a request it opens itself, over any session record", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -171,7 +171,7 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     assert.equal(opened.code, 0)
     assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort)\n\n${body}`)
 
-    // With the automation that opened it, a link to its run on the dashboard, the project by its folder's name. The dashboard is where people
+    // With the automation that opened it, a link to its session on the dashboard, the project by its folder's name. The dashboard is where people
     // reach it: the name its secure address's certificate is for, here a Tailscale name. The tickets it closes are the body's, as the agent
     // wrote them: the command links none (#3003).
     const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
@@ -185,7 +185,7 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('https://experiment.tail928322.ts.net', 'http://localhost:4200')
     assert.equal(created[2]!.at(-1), `🤖 *automated* · [@rom's session](${installed}/r10)\n\n${closing}`)
-    // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
+    // A session whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
     await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { session: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
     await rm(config, { recursive: true, force: true })
@@ -217,7 +217,7 @@ test('open: an issue named after "does not close" in a sentence stays open, in t
   }
 })
 
-test("open --merge and merge, in an agent's run, arm whatever the body or a ticket's plan says of the uncertainty: when an agent may merge is its skills' to say, not the git host's (#3003)", async () => {
+test("open --merge and merge, in an agent's session, arm whatever the body or a ticket's plan says of the uncertainty: when an agent may merge is its skills' to say, not the git host's (#3003)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -268,7 +268,7 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
   }
 })
 
-test("open, in an agent's run, from a clone outside its session: the request is noted beside the run's log, once, so the session lists it after the clone is gone (#2664)", async () => {
+test("open, in an agent's session, from a clone outside its session: the request is noted beside the session's log, once, so the session lists it after the clone is gone (#2664)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -302,7 +302,7 @@ test("open, in an agent's run, from a clone outside its session: the request is 
     ])
     assert.deepEqual(await readOpened(note), lines)
 
-    // A press of the dashboard's records its request itself, and a person's open is no run's: neither is noted.
+    // A press of the dashboard's records its request itself, and a person's open is no session's: neither is noted.
     listed.length = 0
     await run(clone, ['open', '--title=Bump'], { gh, env, writer: { session: 'r9' } })
     listed.length = 0
@@ -344,7 +344,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   assert.match(stuck.err, /could not be landed: Pull request is not mergeable/)
 })
 
-test("merge and watch, in an agent's run: a request for an issue opened by someone who cannot write to the project is refused, said with the issue; a person's merge, outside any run, is armed", async () => {
+test("merge and watch, in an agent's session: a request for an issue opened by someone who cannot write to the project is refused, said with the issue; a person's merge, outside any session, is armed", async () => {
   const gh: GhRunner = async args => {
     if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) return JSON.stringify({ url: 'https://github.com/o/r/pull/5', body: 'Closes #9' })
     if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
@@ -353,7 +353,7 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
     if (args[1] === 'merge') return ''
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
-  const sessionEnv = { AGENT_DIARY: '/runs/r1.jsonl' }
+  const sessionEnv = { AGENT_DIARY: '/sessions/r1.jsonl' }
   const refused = await run('/r', ['merge', '5'], { gh, env: sessionEnv })
   assert.equal(refused.code, 1)
   assert.deepEqual(refused.out, { ok: false, reason: 'merge-refused', number: 5, issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
@@ -442,7 +442,7 @@ test("merged: a pull request merged otherwise than by merge (GitHub's auto-merge
   const git = nodeGitRunner()
   try {
     await git(['init', '-q', '-b', 'main', folder], folder)
-    // The run that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
+    // The session that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
     const told: string[] = []
     const merged = async ({ pullRequest }: PullRequestMergedArgs) => (told.push(`#${pullRequest.number} ${pullRequest.body}`), pullRequest.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
     let state = 'OPEN'
@@ -617,7 +617,7 @@ test("people: GitHub's own address for an account says the account, with no comm
   const people = await run('/r', ['people', '1005638+brillout@users.noreply.github.com', 'someone@users.noreply.github.com'], { gh })
   assert.deepEqual(people.out, [
     { email: '1005638+brillout@users.noreply.github.com', login: 'brillout', avatar: 'https://avatars.githubusercontent.com/u/1005638' },
-    // Its older form, with no number: a guest's runs are kept under it.
+    // Its older form, with no number: a guest's sessions are kept under it.
     { email: 'someone@users.noreply.github.com', login: 'someone', avatar: 'https://github.com/someone.png' },
   ])
 })
@@ -631,13 +631,13 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   const posted = await run('/r', ['comment', '7', '--body', 'Working on it'], { gh, env: {} })
   assert.equal(posted.code, 0)
   assert.deepEqual(posted.out, { ok: true, id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
-  assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/issues/7/comments', '-f', 'body=🤖 *automated*\n\nWorking on it\n\n<!-- openagent -->'], 'no run record: the 🤖 line first; the hidden mark after the text')
+  assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/issues/7/comments', '-f', 'body=🤖 *automated*\n\nWorking on it\n\n<!-- openagent -->'], 'no session record: the 🤖 line first; the hidden mark after the text')
   // Out of a project no ticket is linked: its line stays, the only place that names it.
   await run('/r', ['comment', '7', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_x.md'], { gh, env: {} })
   assert.equal(asked[1]![3], 'body=🤖 *automated*\n\nTicket made.\n\nTicket: tickets/2026-12-08_x.md\n\n<!-- openagent -->')
   asked.length = 1
 
-  // An agent a runner started: the run record beside its log says the coding agent, the model and the effort.
+  // An agent a runner started: the session record beside its log says the coding agent, the model and the effort.
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'claude-code', model: 'claude-sonnet-5-5', effort: 'high' }))
@@ -752,7 +752,7 @@ test("comment in a project: the first line links the session that wrote it on th
     // A body naming a ticket closes none: a comment links no ticket.
     await run(dir, ['comment', '7', '--reply-to', '123', '--body', 'Closes tickets/2026-12-06_fix-it.md'], { gh, env, writer })
     assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
-    // No run behind it: what wrote it alone.
+    // No session behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
     // A ticket the text names is the agent's to link, as the tickets skill says: the text is posted as it is (#3003).
     const tickets = join(await dataDir(await dataScopeAt(dir)), 'tickets')
@@ -766,7 +766,7 @@ test("comment in a project: the first line links the session that wrote it on th
   }
 })
 
-test("comment from a run's copy of a repo its project adds: the first line links the session in the run's project, not in one named as the copy (#2657)", async () => {
+test("comment from a session's copy of a repo its project adds: the first line links the session in the session's project, not in one named as the copy (#2657)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   try {
     const git = nodeGitRunner()
@@ -777,7 +777,7 @@ test("comment from a run's copy of a repo its project adds: the first line links
     const copy = join(sessions, 'r9', 'vike-react')
     for (const repo of [vike, checkout, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
-    // The run's log is kept in its checkout of the project, its record beside it.
+    // The session's log is kept in its checkout of the project, its record beside it.
     mkdirSync(join(checkout, '.openagent'))
     writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
     writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
@@ -957,7 +957,7 @@ test("a comment's text, as an agent wrote it: without the first line and the mar
   assert.equal(commentText('  Looks good.\n\n🤖 Generated with Claude Code\n'), 'Looks good.\n\n🤖 Generated with Claude Code')
 })
 
-test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
+test("who started the session that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'started-by-'))
   try {
     const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))

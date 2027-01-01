@@ -11,7 +11,7 @@ import { EMPTY_KEPT_MS, makePlace as makePlaceOf, reclaimCheckout, sweep, testSe
 import { inSession } from '../in-session.js'
 import { gitBranchesModule } from '../module.js'
 
-/** What a test's run goes through (`testSession` of sessions), with this package's module before the others. */
+/** What a test's session goes through (`testSession` of sessions), with this package's module before the others. */
 export function testSession(deps: Parameters<typeof testSessionWithout>[0] = {}): ReturnType<typeof testSessionWithout> {
   return testSessionWithout({ ...deps, before: [gitBranchesModule(deps.git ? { git: deps.git } : {}), ...(deps.before ?? [])] })
 }
@@ -22,9 +22,9 @@ export function withCheckouts(gives: Partial<GitPlugin> = {}): Plugins {
 }
 
 /**
- * This computer's sweep once {@link EMPTY_KEPT_MS} went by with no message to the runs: the checkout
- * of one that committed nothing goes, and its empty branch with it. A run's own process is gone.
- * Counted from the real clock: a run's end is written by it, whatever clock the run was given.
+ * This computer's sweep once {@link EMPTY_KEPT_MS} went by with no message to the sessions: the checkout
+ * of one that committed nothing goes, and its empty branch with it. A session's own process is gone.
+ * Counted from the real clock: a session's end is written by it, whatever clock the session was given.
  */
 export async function sweptWhenKeptOut(repo: string, host: string = hostname()): Promise<void> {
   await sweep(repo, { plugins: withCheckouts(), host, isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })

@@ -6,7 +6,7 @@ import { withLockFile, type LockFileDeps } from './lock-file.js'
 import type { Scope } from './store.js'
 
 // A scope's data by its folder, for what is read and written there as files rather than through the
-// store (the runs' records, the tickets, the queue, the designs): under the same lock as the store's
+// store (the sessions' records, the tickets, the queue, the designs): under the same lock as the store's
 // saves of that scope.
 
 /** Injectable seams; production takes the defaults. */

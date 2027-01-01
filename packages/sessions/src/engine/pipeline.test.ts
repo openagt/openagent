@@ -5,7 +5,7 @@ import { FOR_RESTART } from '@openagt/agent-driver'
 import { fakeSession } from '../testing.js'
 import { runPipeline, type Step } from './pipeline.js'
 
-// The run pipeline: the steps that prepare, the agent's turns, the steps that finish, and what a
+// The session pipeline: the steps that prepare, the agent's turns, the steps that finish, and what a
 // failure, a stop or a finishing step that throws does to the rest.
 
 const step = (name: string, run: Step['run'] = () => {}): Step => ({ name, run })
@@ -36,12 +36,12 @@ test('the steps run in the order given, the turns set the outcome, and the finis
   assert.deepEqual(result, { outcome: { status: 'waiting', question: 'Ship it?' }, errors: [] })
 })
 
-test('turns that set no outcome leave the run done', async () => {
+test('turns that set no outcome leave the session done', async () => {
   const result = await runPipeline({ work: [step('turns')], finish: [] }, fakeSession())
   assert.deepEqual(result.outcome, { status: 'done' })
 })
 
-test('a step that prepares and throws fails the run: the rest of the preparing and the turns are skipped, and every finishing step runs', async () => {
+test('a step that prepares and throws fails the session: the rest of the preparing and the turns are skipped, and every finishing step runs', async () => {
   const done: string[] = []
   const result = await runPipeline(
     {
@@ -65,7 +65,7 @@ test('a step that prepares and throws fails the run: the rest of the preparing a
   assert.equal(result.errors[0]?.step.name, 'clone')
 })
 
-test('a stop asked before a step starts stops the run there, and the finishing steps still run', async () => {
+test('a stop asked before a step starts stops the session there, and the finishing steps still run', async () => {
   const stop = new AbortController()
   const done: string[] = []
   const result = await runPipeline(
@@ -87,7 +87,7 @@ test('a stop asked before a step starts stops the run there, and the finishing s
   assert.deepEqual(result.outcome, { status: 'stopped' })
 })
 
-test('a stop for an OpenAgent restart pauses the run instead: the finishing steps read it paused', async () => {
+test('a stop for an OpenAgent restart pauses the session instead: the finishing steps read it paused', async () => {
   const stop = new AbortController()
   const done: string[] = []
   const result = await runPipeline(

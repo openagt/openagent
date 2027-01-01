@@ -22,7 +22,7 @@ function hostAnswering(answers: Record<string, unknown>) {
 }
 
 describe('the fixes of the coding agents’ items', () => {
-  test('an item about the run to start installs the agent it names, with the command its package declared', async () => {
+  test('an item about the session to start installs the agent it names, with the command its package declared', async () => {
     const { host, callComputer } = hostAnswering({ install: { ok: true } })
     expect(await installFix.run!(host, { item: 'agent:claude-code' })).toEqual({ ok: true })
     expect(callComputer).toHaveBeenCalledWith('install', { agent: 'claude-code' })

@@ -3,9 +3,9 @@ import type { CodingAgent } from '@openagt/agent-driver'
 import type { SessionPlugin } from './plugin.js'
 
 /**
- * The coding agents a run can be on (#2394), by the id a run's options and record name: those the
+ * The coding agents a session can be on (#2394), by the id a session's options and record name: those the
  * modules of its distribution give sessions (`SessionPlugin`), Claude Code and Codex by its own
- * module (`engine/module.ts`). The engine names none of them: a run on no named agent is on the
+ * module (`engine/module.ts`). The engine names none of them: a session on no named agent is on the
  * distribution's first.
  */
 

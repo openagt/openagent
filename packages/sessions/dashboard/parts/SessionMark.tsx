@@ -2,7 +2,7 @@ import { StateCell } from '@openagt/ui/module'
 import { sessionCell } from './session-words.js'
 
 /**
- * A run's state as its mark: the one drawing of it, the look's hexagon in the state of work the run
+ * A session's state as its mark: the one drawing of it, the look's hexagon in the state of work the session
  * is in, 14 square unless `className` sizes it. Given a `label`, the mark carries the word for a
  * reader who cannot see it.
  */

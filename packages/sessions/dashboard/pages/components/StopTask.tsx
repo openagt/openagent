@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { projectSessions } from '../../parts/server.js'
 
-// The ■ on one task of a working run, as Claude Code on the web has it on each row of its
+// The ■ on one task of a working session, as Claude Code on the web has it on each row of its
 // Background tasks: a command its agent left in the background, or a subagent. It stops that one
 // task at once, nothing asked: the agent is told, and goes on. Pressed, it turns into a spinner
 // until the row goes, which is when the agent's driver says the task ended.

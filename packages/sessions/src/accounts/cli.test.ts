@@ -58,7 +58,7 @@ const names = (answer: Run, list?: 'claude' | 'codex'): string[] => {
   return (list ? (said as Record<string, { name: string }[]>)[list]! : (said as { name: string }[])).map(a => a.name)
 }
 
-test("list answers each list's accounts in the order runs try them, how full and whether limited, and never a login", () =>
+test("list answers each list's accounts in the order sessions try them, how full and whether limited, and never a login", () =>
   inDir(async env => {
     addAccount('Dani', 'sk-ant-oat01-secret', accountsPath('claude', env))
     markLimited('Dani', Date.now() + 60_000, Date.now(), accountsPath('claude', env))
@@ -451,7 +451,7 @@ test('a command with no coding agent handed down to it says so: there is no list
     assert.equal((await run(['--help'], env, { logins: () => Promise.resolve([]) })).code, 0)
   }))
 
-test("an added account whose login is gone is listed signed out; add under its name signs in to it again, in its place, and what the agent kept of the old login goes; runs skip it meanwhile", () =>
+test("an added account whose login is gone is listed signed out; add under its name signs in to it again, in its place, and what the agent kept of the old login goes; sessions skip it meanwhile", () =>
   inDir(async env => {
     addAccount('Dani', 'old-login', accountsPath('claude', env))
     addAccount('Rom', 'rom-login', accountsPath('claude', env))

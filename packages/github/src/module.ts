@@ -20,20 +20,20 @@ import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
 /**
- * github, the module (#2394): its accounts outside a run (`GitPlugin`): the one git work goes
+ * github, the module (#2394): its accounts outside a session (`GitPlugin`): the one git work goes
  * as on GitHub (a push or a fetch a person's press makes), where a person's push goes (its fork, for
- * an account that cannot write to the project), whether a run could work as one before it starts,
+ * an account that cannot write to the project), whether a session could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
- * teaches, is in every run of a project on GitHub: its text says the project's pull requests are
- * there, which is wrong anywhere else. What it does in a run on GitHub is `in-session.ts`'s, in the dashboard `in-dashboard.ts`'s, and the pull
+ * teaches, is in every session of a project on GitHub: its text says the project's pull requests are
+ * there, which is wrong anywhere else. What it does in a session on GitHub is `in-session.ts`'s, in the dashboard `in-dashboard.ts`'s, and the pull
  * requests it read are what the lists of sessions mark theirs by.
  */
 
 /** What the module works with; the real one when absent. */
 export interface GithubDeps extends GithubSessionDeps, DashboardDeps {
-  /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
+  /** How git outside a session reaches a repository on GitHub: as the account sessions use; none when OpenAgent has none. */
   reach?: () => Promise<GitAccess | undefined>
-  /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
+  /** What a session, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one sessions use; in words why not. */
   runAs?: (dir: string, login: string | undefined) => Promise<SessionAccount | { ok: false; error: string }>
   /** The GitHub accounts behind these commit emails of the repository at `dir`. */
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
@@ -82,7 +82,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
 
 export default githubModule()
 
-/** What `github env` gives a run in `dir` to work as `login`, else as the account runs use: in this process, as an agent would run it. */
+/** What `github env` gives a session in `dir` to work as `login`, else as the account sessions use: in this process, as an agent would run it. */
 async function accountEnv(dir: string, login: string | undefined): Promise<SessionAccount | { ok: false; error: string }> {
   const said = await cliAnswer(['env', ...(login !== undefined ? ['--user', login] : [])], dir)
   if (!said.ok) return said
@@ -91,7 +91,7 @@ async function accountEnv(dir: string, login: string | undefined): Promise<Sessi
 }
 
 /**
- * git's way to GitHub as the account runs use, for git work outside a run: its token, never the
+ * git's way to GitHub as the account sessions use, for git work outside a session: its token, never the
  * person's own login; no commit is made with it, so no name on commits. None when OpenAgent has no
  * account there, or its token cannot be read: the work is then refused by git, not done as someone else.
  */

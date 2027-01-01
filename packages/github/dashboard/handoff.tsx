@@ -2,15 +2,15 @@ import { ExternalLink, GitMerge, GitPullRequest, GitPullRequestArrow, GitPullReq
 import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/ui/module'
 import { server, type Carries, type PrHandoff } from './calls.js'
 
-// The pull request presses of an ended run's work, in the bar above its message box
-// (`chat.handoff`), for the run's own checkout and for each of its copies of repos (`repo`): Open
+// The pull request presses of an ended session's work, in the bar above its message box
+// (`chat.handoff`), for the session's own checkout and for each of its copies of repos (`repo`): Open
 // PR, with a draft under its arrow, the push that brings an open request the newer commits, and
 // its merge, after its fix while it has a conflict or a failed check that no press asked the
 // agent to fix yet. What the branch holds and the presses that keep the work on this computer or publish
 // its branch are git-branches'; Open PR comes before its Publish branch, which pushes the same
 // branch without a request.
 //
-// Opening a request puts the run's work on GitHub under the person's account, so it is a
+// Opening a request puts the session's work on GitHub under the person's account, so it is a
 // deliberate press, and its word says it has not happened yet. Once a request exists it is not
 // offered again: the bar names it. What is offered is what it still needs (`../src/handoff.ts`),
 // and under the arrow of an open one its page on GitHub and its Close, asked first.
@@ -18,10 +18,10 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 /** The presses, by the action that offers each. */
 export type PressId = 'open-pr' | 'draft-pr' | 'update-pr' | 'fix-pr' | 'merge-pr' | 'pr-page' | 'close-pr'
 
-/** A run, or one of its copies of repos (`repo`), or one of the requests it opened before its last (`pr`, by its number), as the bar names it. */
+/** A session, or one of its copies of repos (`repo`), or one of the requests it opened before its last (`pr`, by its number), as the bar names it. */
 type WorkOn = { projectId: string; agentId: string; repo?: string; pr?: number }
 
-/** What each press offers now, for what was read of the run's request; a press left out is not offered. */
+/** What each press offers now, for what was read of the session's request; a press left out is not offered. */
 export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
   const pr = read.pr
   const opened = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
@@ -74,10 +74,10 @@ function openPrPresses(pr: NonNullable<PrHandoff['pr']>): Partial<Record<PressId
 }
 
 /**
- * What a request would carry beyond the run's own work, beside the press that opens it: the run
+ * What a request would carry beyond the session's own work, beside the press that opens it: the session
  * started from a branch of this computer, and that branch's own unlanded commits go up with it.
  * Said, never blocked: the request is still one press, and this is where a person sees before it
- * that it takes more than this run's changes.
+ * that it takes more than this session's changes.
  */
 function carriesNote(carries: Carries): Pick<UiOffer, 'note' | 'title'> {
   const base = /^[0-9a-f]{40}$/.test(carries.base) ? 'the main branch' : carries.base.replace(/^origin\//, '')
@@ -87,13 +87,13 @@ function carriesNote(carries: Carries): Pick<UiOffer, 'note' | 'title'> {
 }
 
 /**
- * The read of each run's request still on its way, which every press that asks meanwhile shares: the
+ * The read of each session's request still on its way, which every press that asks meanwhile shares: the
  * bar asks each at once. Only while it is on its way: a bar asked again as the request moves (it
  * conflicts now) must not be answered by the read from before.
  */
 const shared = new Map<string, Promise<PrHandoff>>()
 
-/** What the bar offers for the run's request, or a copy's: one read shared by the presses that ask while it is on its way. */
+/** What the bar offers for the session's request, or a copy's: one read shared by the presses that ask while it is on its way. */
 function readPresses(host: ModuleHost, on: WorkOn): Promise<PrHandoff> {
   const key = keyOf(on)
   const known = shared.get(key)
@@ -113,14 +113,14 @@ function pressed(on: WorkOn, answer: UiActionResult): UiActionResult {
 
 const keyOf = (on: WorkOn) => `${on.projectId}\n${on.agentId}\n${on.repo ?? ''}\n${on.pr ?? ''}`
 
-/** One press: offered as {@link prPresses} says, for the run's request as it is read now. */
+/** One press: offered as {@link prPresses} says, for the session's request as it is read now. */
 function press(id: PressId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id' | 'offer'>): UiActionAt<'chat.handoff'> {
   return { place: 'chat.handoff', id, ...action, offer: async (host, on) => prPresses(await readPresses(host, on))[id] }
 }
 
 const repoOf = (on: WorkOn) => (on.repo !== undefined ? { repo: on.repo } : {})
 
-/** Which request a press is about: a copy's (`repo`), or an earlier one of the run's (`pr`); none for the run's own. */
+/** Which request a press is about: a copy's (`repo`), or an earlier one of the session's (`pr`); none for the session's own. */
 const whichOf = (on: WorkOn) => ({ ...repoOf(on), ...(on.pr !== undefined ? { pr: on.pr } : {}) })
 
 /** The bar's pull request presses. */

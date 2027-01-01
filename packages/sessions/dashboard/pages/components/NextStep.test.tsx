@@ -232,13 +232,13 @@ describe("the next step's card, on the message box", () => {
     expect(shownRows()).toEqual(['below #2633: its work'])
   })
 
-  test("a request's row draws its checks after its number, as the run's; the pointer on a label's checks opens their own card, not this one", () => {
+  test("a request's row draws its checks after its number, as the session's; the pointer on a label's checks opens their own card, not this one", () => {
     vi.useFakeTimers()
     const open = { number: 2633, url: 'https://github.com/o/r/pull/2633', state: 'open', checks: [{ name: 'test', state: 'failed' as const }] }
     steps = { 'oa-newuser': 'Merge PR' }
     rowPrs = { 'oa-newuser': open }
     render(draw(work, [open] as Prs))
-    // The row's mark, after its number, the run's.
+    // The row's mark, after its number, the session's.
     const mark = card().querySelector('[data-work-row] [data-checks-mark]')
     expect(mark?.textContent).toBe("checks of r1's #2633")
     // First of its checks and its count, right after the request's link: on the card the count stays beside the number.
@@ -339,7 +339,7 @@ describe("the next step's card, on the message box", () => {
 })
 
 describe('the card after a press', () => {
-  /** A run whose next step is one press, `pressed`, which says `said` and leaves nothing to press after it; and that press's run. */
+  /** A session whose next step is one press, `pressed`, which says `said` and leaves nothing to press after it; and that press's run. */
   function pressing(pressed: string, said: string) {
     let merged = false
     const run = vi.fn(async () => {

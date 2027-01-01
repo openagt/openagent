@@ -64,7 +64,7 @@ const editing = (name: string): HTMLElement => screen.getByRole('dialog', { name
 const part = (panel: HTMLElement, name: string): HTMLElement => within(panel).getByRole('region', { name })
 /** Whether a control takes no press: a button or a select held by the browser, or a radio that says it is held. */
 const disabled = (control: HTMLElement): boolean => (control as HTMLButtonElement).disabled === true || control.getAttribute('aria-disabled') === 'true'
-/** The radios of a dialog that pick what its runs do when they finish. */
+/** The radios of a dialog that pick what its sessions do when they finish. */
 const publish = (panel: HTMLElement): HTMLElement => within(panel).getByRole('radiogroup', { name: 'When it finishes' })
 const PR = 'Open a pull request'
 const MERGE = 'Merge every pull request'
@@ -86,7 +86,7 @@ async function edit(name: string): Promise<HTMLElement> {
 }
 /**
  * What a row's Edit panel says, with the part of it named open: the picks its line leaves to it (how many at once, what
- * it runs on, what its runs publish) in its sentence of what is in force, and whether a pick is the person's own in
+ * it runs on, what its sessions publish) in its sentence of what is in force, and whether a pick is the person's own in
  * its choices. The panel is closed again with Cancel.
  */
 async function inForce(name: string, check: (panel: HTMLElement) => void = () => {}): Promise<string> {
@@ -122,7 +122,7 @@ function unfold(scope: HTMLElement): void {
 }
 
 describe('the Automations page: its rows', () => {
-  test("one row per automation: the command, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its runs publish, and its switch", async () => {
+  test("one row per automation: the command, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its sessions publish, and its switch", async () => {
     const { host } = scheduler()
     show(host)
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -136,7 +136,7 @@ describe('the Automations page: its rows', () => {
 
     const cleanupRow = row('/post-merge-cleanup')
     expect(within(cleanupRow).getByText('Write up merged pull requests.')).toBeTruthy()
-    // Its line: where it stands, then when it runs and how far its runs publish; its other picks are its panel's.
+    // Its line: where it stands, then when it runs and how far its sessions publish; its other picks are its panel's.
     expect(within(cleanupRow).getByText('Never ran').parentElement!.textContent).toBe('Never ran·Every day')
     expect(await inForce('/post-merge-cleanup')).toContain('Every day. Claude Code. Open a pull request.')
     expect(within(cleanupRow).getByRole('switch', { name: 'Run /post-merge-cleanup by itself' }).getAttribute('aria-checked')).toBe('true')
@@ -230,7 +230,7 @@ describe('the Automations page: its rows', () => {
     expect(within(gemstack).getAllByRole('region').map(g => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Your automations'])
   })
 
-  test('where a row stands, in its line: never ran, when it last ran, or that its last run failed, which opens that run; and what the scheduler last decided for it while it is on, in plain words', async () => {
+  test('where a row stands, in its line: never ran, when it last ran, or that its last session failed, which opens that session; and what the scheduler last decided for it while it is on, in plain words', async () => {
     const on = '2026-10-03T08:00:00.000Z'
     const status = {
       ...STATUS,
@@ -258,7 +258,7 @@ describe('the Automations page: its rows', () => {
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
-    // When it last ran is said with its age, and is a link to that run.
+    // When it last ran is said with its age, and is a link to that session.
     const ran = within(row('/post-merge-cleanup')).getByRole('link', { name: /^Last ran \d+\w+ ago$/ })
     expect(ran.getAttribute('href')).toBe('/p1/r1')
     expect(ran.className).not.toMatch(/text-danger/)
@@ -284,7 +284,7 @@ describe('the Automations page: its rows', () => {
     expect(within(row('/update-tickets')).queryByRole('button', { name: /^Last r/, hidden: true })).toBeNull()
   })
 
-  test('a row whose run is still going says so, switched on or off, and opens that run', async () => {
+  test('a row whose session is still going says so, switched on or off, and opens that session', async () => {
     const going = { id: 'r9', at: new Date(Date.now() - 9000).toISOString(), running: true }
     const status = { ...STATUS, schedule: STATUS.schedule.map(c => ({ ...c, lastSession: going })) }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
@@ -317,7 +317,7 @@ describe('the Automations page: its rows', () => {
     }
   })
 
-  test("a shared automation whose file is not yet where a run's checkout starts says so before \"Run now\" is pressed, and its \"Run now\" is held: it would start nothing", async () => {
+  test("a shared automation whose file is not yet where a session's checkout starts says so before \"Run now\" is pressed, and its \"Run now\" is held: it would start nothing", async () => {
     const status = { ...MINE, schedule: MINE.schedule.map(c => (c.command === 'answer-comments' ? { ...c, notOn: 'HEAD' } : c)) }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
@@ -384,7 +384,7 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
   })
 
-  test('"Run now" runs `now` for its row, switched on or off, and the row says it started a run, which "Open it" opens; an answer that names no run still says it started', async () => {
+  test('"Run now" runs `now` for its row, switched on or off, and the row says it started a session, which "Open it" opens; an answer that names no session still says it started', async () => {
     const answers: ModuleCommandResult[] = [
       { ok: true, output: { ok: true, command: 'work-queue', session: '2026-10-09T18-50-37-688Z' } },
       { ok: true, output: { ok: true } },
@@ -419,7 +419,7 @@ describe('the Automations page: its rows', () => {
     expect(saves(runCommand)).toEqual([['now', 'work-queue'], ['now', 'post-merge-cleanup']])
   })
 
-  test('while OpenAgent is not answering, "Run now" is off and asks for no run', async () => {
+  test('while OpenAgent is not answering, "Run now" is off and asks for no session', async () => {
     const { host, runCommand } = scheduler()
     render(
       <OpenAgentDown>
@@ -461,7 +461,7 @@ describe('the Automations page: its rows', () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: 'not due' },
       { ok: false, error: 'cap reached (1 in flight: 2026-10-09T18-50-37-688Z on this-box)' },
-      { ok: false, error: "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there" },
+      { ok: false, error: "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there" },
       { ok: false, error: 'check failed: gh: not found' },
       { ok: false, error: 'scheduler took too long' },
       { ok: false, error: 'not ready: `claude` is not signed in. Run `claude /login`, then start again.' },
@@ -488,7 +488,7 @@ describe('the Automations page: its rows', () => {
     now()
     await waitFor(() => expect(within(queue).getByRole('alert').textContent).toBe('Nothing started. Check failed: gh: not found.'))
     now()
-    // The dashboard ended the command before it answered: whether a run started is not known, and the row does not say that none did.
+    // The dashboard ended the command before it answered: whether a session started is not known, and the row does not say that none did.
     await waitFor(() => expect(within(queue).getByRole('alert').textContent).toBe('No answer in time. A session may have started all the same: check when it last ran.'))
     // A reason that ends with its own full stop gets no second one.
     now()
@@ -543,7 +543,7 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(row('/post-merge-cleanup').className).not.toMatch(/opacity-60/))
   })
 
-  test('a row switched on says who switched it on: a teammate, their agent (its run a link), or you; nothing where it was not kept, nor once off', async () => {
+  test('a row switched on says who switched it on: a teammate, their agent (its session a link), or you; nothing where it was not kept, nor once off', async () => {
     const at = '2026-10-03T08:00:00.000Z'
     const commands = ['post-merge-cleanup', 'work-queue', 'tidy', 'old']
     const status = {
@@ -685,7 +685,7 @@ describe('the Automations page: its rows', () => {
     expect(within(within(screen.getByRole('region', { name: 'gemstack' })).getByRole('listitem', { name: '/work-queue' })).queryByText(/Does not start/)).toBeNull()
   })
 
-  test('"Run now" is held where the last look held every start back, a person\'s too, while the scheduler looks; not for the usage limit, which a run asked for now does not wait for', async () => {
+  test('"Run now" is held where the last look held every start back, a person\'s too, while the scheduler looks; not for the usage limit, which a session asked for now does not wait for', async () => {
     const shown = async (outcome: string, over: object = {}): Promise<HTMLElement> => {
       cleanup()
       const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, ...over, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
@@ -694,7 +694,7 @@ describe('the Automations page: its rows', () => {
       return within(row('/post-merge-cleanup')).getByRole('button', { name: 'Run /post-merge-cleanup now', hidden: true })
     }
     expect(disabled(await shown('not ready: `claude` not found'))).toBe(true)
-    expect(disabled(await shown("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there"))).toBe(true)
+    expect(disabled(await shown("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there"))).toBe(true)
     expect(disabled(await shown('usage limit: Current week is 99% used'))).toBe(false)
     expect(disabled(await shown('not due'))).toBe(false)
     // A stopped scheduler's last look is old: what it said may be fixed since.
@@ -1164,7 +1164,7 @@ describe("the Edit panel of a skill's row", () => {
     )
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
-    // The skill lets two run at once; a person's own number is said in the panel too, as their pick.
+    // The skill lets two session at once; a person's own number is said in the panel too, as their pick.
     expect(await inForce('/post-merge-cleanup', panel => expect(ownPick(panel, 'How many at once')).toBe(false))).toContain('Up to 2 at once.')
     expect(await inForce('/work-queue', panel => expect(ownPick(panel, 'How many at once')).toBe(true))).toContain('Up to 3 at once.')
 
@@ -1241,7 +1241,7 @@ describe("the Edit panel of a skill's row", () => {
     ])
   })
 
-  test("a row whose skill says how its runs finish offers no choice: its line, as the skill says it, in the dialog, and its first sentence as the row's tag; every other row's tag is its pick", async () => {
+  test("a row whose skill says how its sessions finish offers no choice: its line, as the skill says it, in the dialog, and its first sentence as the row's tag; every other row's tag is its pick", async () => {
     const TICKETS = 'Only updates tickets. It never opens a pull request.'
     const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'plan-tickets', every: '10m', finishes: TICKETS, ...ON_CLAUDE }, { command: 'reply', when: 'replies', each: true, finishes: 'Follows the session it answers.', ...ON_CLAUDE }], publishes: { 'work-queue': 'merge', 'plan-tickets': 'merge' } }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
@@ -1254,7 +1254,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(tickets).queryByRole('radio')).toBeNull()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     await gone('/plan-tickets')
-    // A row that resumes runs and finishes its own way says nothing of the level its continued runs keep: it has none to pick.
+    // A row that resumes sessions and finishes its own way says nothing of the level its continued sessions keep: it has none to pick.
     const reply = part(await edit('/reply'), 'When it finishes')
     expect(reply.textContent).toBe('When it finishesFollows the session it answers.')
   })
@@ -1428,7 +1428,7 @@ describe('the Edit panel of a row a person made', () => {
     // The same two choices as any row, its pull request opened until a person picks.
     expect([radioNames(publish(panel)), chosen(publish(panel))]).toEqual([[PR, MERGE], PR])
     expect(within(panel).getByText('Saved on this computer only, in .scheduler/automations/tidy.md.')).toBeTruthy()
-    // It counts this computer's runs alone.
+    // It counts this computer's sessions alone.
     expect(within(panel).getByText('Counted from its last start.')).toBeTruthy()
     expect(within(panel).queryByText(/any computer that shares this repository/)).toBeNull()
     expect(waitsFor(panel)).toBe('Run every')
@@ -1872,7 +1872,7 @@ describe('what a row runs on', () => {
     hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...over } } : args[0] === 'show' ? { ok: true, output: KEPT } : saved()))
   const menu = (panel: HTMLElement, name: 'Agent' | 'Model' | 'Effort' | 'Account'): HTMLElement => within(part(panel, 'What it runs on')).getByLabelText(name)
 
-  test("a row's panel says the agent and the model its runs are on: the skill's own where it names one, else the agent alone, its runs on the person's own pick; a pick made here is the panel's own choice on a skill's row", async () => {
+  test("a row's panel says the agent and the model its sessions are on: the skill's own where it names one, else the agent alone, its sessions on the person's own pick; a pick made here is the panel's own choice on a skill's row", async () => {
     const { host } = runs({ models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } }, runsOn: { 'say-pear': 'claude-code' } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1929,7 +1929,7 @@ describe('what a row runs on', () => {
     await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('As your Default agent profile'))
   })
 
-  test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its runs start on, both first on the person\'s own pick; Save sends the three in one command; another model takes the level back', async () => {
+  test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its sessions start on, both first on the person\'s own pick; Save sends the three in one command; another model takes the level back', async () => {
     let picks: object = {}
     const accounts = { codingAccounts: { 'claude-code': ['This computer', 'Work'], codex: ['This computer'] } }
     const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...accounts, ...picks } } : { ok: true, output: { ok: true } }))
@@ -1964,7 +1964,7 @@ describe('what a row runs on', () => {
     fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
     expect(saves(runCommand).slice(1)).toEqual([['set', 'post-merge-cleanup', '--model=haiku', '--account=skill']])
-    // A level picked for another model than the one the runs start on is none.
+    // A level picked for another model than the one the sessions start on is none.
     picks = { efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } } }
     const stale = await edit('/post-merge-cleanup')
     expect(showing(menu(stale, 'Effort'))).toBe('As your Default agent profile')
@@ -2648,7 +2648,7 @@ describe('a save held against what the panel opened', () => {
 })
 
 describe('a row with each', () => {
-  /** A skill's row whose check resumes runs and starts new ones, switched on, beside a row that starts runs. */
+  /** A skill's row whose check resumes sessions and starts new ones, switched on, beside a row that starts sessions. */
   const EACH = {
     ...STATUS,
     switches: { reply: '2026-10-03T08:00:00.000Z' },
@@ -2666,8 +2666,8 @@ describe('a row with each', () => {
     expect(said).toContain('Claude Code, Haiku 5.5. Merge every pull request.')
   })
 
-  test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {
-    const decisions = [{ command: 'reply', outcome: 'run on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
+  test('a session the last look could not continue, its coding agent not ready, holds back that session alone: the row still runs now, beside a session it continued', async () => {
+    const decisions = [{ command: 'reply', outcome: 'session on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
     const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], able: ['claude-code', 'codex'] }], lastTick: { at: STATUS.lastTick.at, decisions } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2684,7 +2684,7 @@ describe('a row with each', () => {
     expect(many.textContent).toContain('Never two on the same item, such as an issue or a pull request.')
   })
 
-  test('its panel picks an agent, a model and a publish level, for the runs it starts, and says a run it continues keeps its own', async () => {
+  test('its panel picks an agent, a model and a publish level, for the sessions it starts, and says a session it continues keeps its own', async () => {
     const { host, runCommand } = each()
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2700,13 +2700,13 @@ describe('a row with each', () => {
     expect(saves(runCommand)).toEqual([['set', 'reply', '--agents=3']])
   })
 
-  test("what the scheduler last decided says the reason of a run it did not resume or start in the page's words, and nothing of one it did; \"Run now\" says whether it resumed or started a run, which \"Open it\" opens", async () => {
-    const capped = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'run r2 not resumed: cap reached (1 in flight: r1 on this-box)' }] } })
+  test("what the scheduler last decided says the reason of a session it did not resume or start in the page's words, and nothing of one it did; \"Run now\" says whether it resumed or started a session, which \"Open it\" opens", async () => {
+    const capped = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'session r2 not resumed: cap reached (1 in flight: r1 on this-box)' }] } })
     show(capped.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('One is already running')).toBeTruthy()
     cleanup()
-    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'no run for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
+    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'reply', outcome: 'no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
     show(usageLimit.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('Waits: Current week is 99% used')).toBeTruthy()

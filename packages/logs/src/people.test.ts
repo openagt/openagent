@@ -28,11 +28,11 @@ function records(people: Record<string, { at: number; status: string; cost?: num
   }
 }
 
-test("a run's id says when it started", () => {
+test("a session's id says when it started", () => {
   assert.equal(startOfId('2026-10-25T00-36-42-115Z'), Date.parse('2026-10-25T00:36:42.115Z'))
 })
 
-test('each person who started runs, the busiest first: the runs of the last days, their cost, those going now and those waiting on an answer, the last one; the person at this computer marked, and named by git when no commit names them', async () => {
+test('each person who started sessions, the busiest first: the sessions of the last days, their cost, those going now and those waiting on an answer, the last one; the person at this computer marked, and named by git when no commit names them', async () => {
   const reader = records({
     'ada@x.dev': [
       { at: NOW - 1 * DAY, status: 'done', cost: 0.5 },

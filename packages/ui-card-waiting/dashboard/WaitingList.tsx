@@ -14,7 +14,7 @@ function hoverOf(item: WaitingItem): string {
   return item.session === undefined && item.fix !== undefined && 'href' in item.fix ? item.fix.label : 'Open the session'
 }
 
-/** The page a row's item opens when it is about no run: a page on the web that fixes it. */
+/** The page a row's item opens when it is about no session: a page on the web that fixes it. */
 function pageOf(item: WaitingItem): string | undefined {
   return item.fix !== undefined && 'href' in item.fix ? item.fix.href : undefined
 }
@@ -33,7 +33,7 @@ interface WaitingRow {
 
 /**
  * What waits on the person, row by row: the first few, the press that shows the rest, and whether
- * the rows are of several projects, which only then name theirs. Every row about a run opens it; a
+ * the rows are of several projects, which only then name theirs. Every row about a session opens it; a
  * request opened anywhere else, by hand or by a session this dashboard never ran, opens on the git host.
  */
 function useWaitingRows(items: readonly WaitingItem[]) {
@@ -66,7 +66,7 @@ export function holdsBack(items: readonly WaitingItem[]): boolean {
 /**
  * The things only a person can clear (#632/#1139), one row each, as "Waiting on human"
  * lists them: what is needed, by the sidebar's waiting hexagon in its colour, the
- * run's name as the sidebar says it, then what it is about, its project, how long ago, and an arrow
+ * session's name as the sidebar says it, then what it is about, its project, how long ago, and an arrow
  * to where the row goes. A row is one line that lights up under the pointer, with no rule between
  * rows and no panel around them (his picks). The rows read as columns: what is needed takes one
  * width, so every name starts at one place, and the time is set right. The project is named only

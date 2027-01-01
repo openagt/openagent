@@ -27,11 +27,11 @@ test('with no coding agent that can run here, one to connect is about this compu
     },
   ])
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES), [], 'one that can run is enough')
-  // A project's pages, asked about it, leave this computer's step to the onboarding card: the run's item says it under the box.
+  // A project's pages, asked about it, leave this computer's step to the onboarding card: the session's item says it under the box.
   assert.deepEqual(await agentAttention({ project: { id: 'p', name: 'p', dir: '/p' } }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES), [])
 })
 
-test("asked with the launcher's picks, what stops the agent they would run on is about the run to start: the one named, else the Default profile's, else the first", async () => {
+test("asked with the launcher's picks, what stops the agent they would run on is about the session to start: the one named, else the Default profile's, else the first", async () => {
   const settings = memorySettings()
   const states = async () => [CLAUDE, CODEX_OUT]
   assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [], 'the first can run')
@@ -40,7 +40,7 @@ test("asked with the launcher's picks, what stops the agent they would run on is
   assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states, NO_UPDATES), [codex])
   await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
   assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [codex])
-  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states, NO_UPDATES), [], 'the run names its own')
+  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states, NO_UPDATES), [], 'the session names its own')
   assert.equal(agentOfItem(codex.id), 'codex')
 })
 
@@ -60,7 +60,7 @@ test('an agent whose program is there and does not start is said with why, not a
   assert.deepEqual(items, [{ kind: 'setup', scope: 'session', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])
 })
 
-test('with no coding agent that can run, the item about the run to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
+test('with no coding agent that can run, the item about the session to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
   const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'session'))
   assert.equal(item?.step, 'connect')
   const [alone] = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES)

@@ -7,7 +7,7 @@ import { PERSONAL_PARTS, type PersonalSetup } from '@openagt/agent-driver'
 /**
  * This computer's settings for the tool: `.agent-runner/config.yml` in the project, hidden from git
  * with the rest of the directory. A missing file is no settings; a file that cannot be read as a
- * YAML map is one line on `log` and no settings either, so a broken file never stops a run.
+ * YAML map is one line on `log` and no settings either, so a broken file never stops a session.
  */
 export async function readConfig(repo: string, log: (line: string) => void): Promise<Record<string, unknown>> {
   const file = configFile(repo)
@@ -39,8 +39,8 @@ export function configFile(repo: string): string {
 export const OWN_SETUP: PersonalSetup = { memory: true, connectors: true, skills: true }
 
 /**
- * Which parts of the person's own setup this computer's runs load: the `personal:` map in the
- * config, one line per part (`memory: off`). A part is on unless its line says off, so a run
+ * Which parts of the person's own setup this computer's sessions load: the `personal:` map in the
+ * config, one line per part (`memory: off`). A part is on unless its line says off, so a session
  * loads what the coding agent loads when started by hand; anything else in the map is said on
  * `log` and changes nothing.
  */

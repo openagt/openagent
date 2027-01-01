@@ -8,7 +8,7 @@ export interface SessionSetup {
   lines: ReactNode
   /** What the lines say with the menu shut, for the menu button's hover. */
   said: string
-  /** One of its lines needs a press before a run can do its work: the menu button's gear is in the warning's colour. */
+  /** One of its lines needs a press before a session can do its work: the menu button's gear is in the warning's colour. */
   warn?: boolean | undefined
 }
 
@@ -180,7 +180,7 @@ export function SetupLine({ icon, label, value, lead, trail, note, className, di
   )
 }
 
-/** A pick of one press in a row, on or off, as a chip: a plugin a run goes with or without. */
+/** A pick of one press in a row, on or off, as a chip: a plugin a session goes with or without. */
 export function SetupChip({ on, disabled, onClick, children }: { on: boolean; disabled?: boolean | undefined; onClick: () => void; children: ReactNode }) {
   return (
     <button

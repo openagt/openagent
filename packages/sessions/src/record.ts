@@ -1,24 +1,24 @@
-// A run: one agent's work on the project, from its start to its end, recorded as two files in the
+// A session: one agent's work on the project, from its start to its end, recorded as two files in the
 // project's data — the card, `<id>.json`, and the diary, `<id>.jsonl`. This module is the pure half:
 // what the two files hold, and how they are read back. Nothing here touches git or a disk.
 
 /**
- * Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
+ * Where the sessions live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
  * (`@openagt/local-data` knows where that is, in the person's own folder).
  */
 export const SESSIONS_DIR = 'agents'
 
 /**
- * Where a project's data keeps the records of the runs of elsewhere that had a copy of it: a
- * session with no project's, and a run of another project's. `sessions/<who>/<id>.json` and
- * `<id>.jsonl`, the same two files as the run's own record, written there too each time it is.
- * Beside the project's own runs, not among them: what works on the project's runs (its sweep, its
+ * Where a project's data keeps the records of the sessions of elsewhere that had a copy of it: a
+ * session with no project's, and a session of another project's. `sessions/<who>/<id>.json` and
+ * `<id>.jsonl`, the same two files as the session's own record, written there too each time it is.
+ * Beside the project's own sessions, not among them: what works on the project's sessions (its sweep, its
  * scheduler) never takes one for its own. The project's reply check hears the pull requests they
  * opened in its repository; its logs list the sessions with no project among them.
  */
 export const COPIES_DIR = 'sessions'
 
-/** How a run stands: still going, or how it ended; `paused` while OpenAgent restarts, which resumes it (`engine/restart.ts`). */
+/** How a session stands: still going, or how it ended; `paused` while OpenAgent restarts, which resumes it (`engine/restart.ts`). */
 export type CardStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /**
@@ -28,20 +28,20 @@ export type CardStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' |
  *
  * A writer may put fields of its own beside these, as it may on a diary line: they pass through a
  * read and a write untouched, and nothing here reads them. They have to, because a card is read
- * and written again by whatever version of this package happens to be running — a run's own
+ * and written again by whatever version of this package happens to be running — a session's own
  * process, a resume, a tool landing a subagent's work — and those versions differ. A read that
  * kept only the fields it knew would have each of them quietly strip what the others wrote.
  */
 export interface SessionCard {
-  /** The run's name, file-safe; the writer's ids sort by time, so the id order is the time order. */
+  /** The session's name, file-safe; the writer's ids sort by time, so the id order is the time order. */
   id: string
   /** ISO timestamp. */
   startedAt: string
-  /** ISO timestamp, absent while the run is going. */
+  /** ISO timestamp, absent while the session is going. */
   endedAt?: string
   /**
-   * ISO timestamp: when the run last went running, its start or the start of the leg that
-   * continued it. What came after it the run's agent may not have seen. The turns one process takes
+   * ISO timestamp: when the session last went running, its start or the start of the leg that
+   * continued it. What came after it the session's agent may not have seen. The turns one process takes
    * from its inbox are one with it: its record says running all along.
    */
   turnStartedAt?: string
@@ -50,54 +50,54 @@ export interface SessionCard {
   status: CardStatus
   /** What the agent was asked to do. */
   intent?: string
-  /** The run's short name, as a list of runs shows it: the two to five words a small model gave it, or the name a person gave it ({@link renamed}). */
+  /** The session's short name, as a list of sessions shows it: the two to five words a small model gave it, or the name a person gave it ({@link renamed}). */
   title?: string
-  /** A person gave the run its {@link title}: it stays, whatever name the run's own process has for it (`given-name.ts`). */
+  /** A person gave the session its {@link title}: it stays, whatever name the session's own process has for it (`given-name.ts`). */
   renamed?: true
   /** The agent program that ran: `claude-code`, `codex`, … as the writer names it. */
   driver?: string
   model?: string
   /** How hard that model was told to think, by the agent's own names (`medium`, `high`, …). */
   effort?: string
-  /** The account of the agent's the run is on, by its name on this computer's list, where it runs on its accounts, one too. */
+  /** The account of the agent's the session is on, by its name on this computer's list, where it runs on its accounts, one too. */
   account?: string
   /** The branch the work is on. */
   branch?: string
   /** The pull request the work is on. */
   pr?: { number: number; url: string }
-  /** What the run cost, in US dollars. */
+  /** What the session cost, in US dollars. */
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */
   contextTokens?: number
-  /** How much the model's context holds, as its coding agent said at the run's last turn. */
+  /** How much the model's context holds, as its coding agent said at the session's last turn. */
   contextWindow?: number
-  /** Since when its agent's turn is over and it waits, idle, on commands it runs in the background, while the run goes on. */
+  /** Since when its agent's turn is over and it waits, idle, on commands it runs in the background, while the session goes on. */
   backgroundSince?: string
   /** The writer's own record, under one key: stored as given, never read. */
   caller?: Record<string, unknown>
   /**
-   * On the copy of a run in a project that another project's data keeps (`COPIES_DIR`): the folder
-   * of the project the run is in, where its own record is and where it goes on. None on a run's own
+   * On the copy of a session in a project that another project's data keeps (`COPIES_DIR`): the folder
+   * of the project the session is in, where its own record is and where it goes on. None on a session's own
    * record, nor on a session with no project's copy, which goes on in the sessions home.
    */
   projectDir?: string
 }
 
-/** A card as a list of runs says it: with the person it is kept under, by their email, the folder its files are in. */
+/** A card as a list of sessions says it: with the person it is kept under, by their email, the folder its files are in. */
 export type ListedSession = SessionCard & { person: string }
 
-/** What is patched onto a card from outside the run's process: two late facts, once that is gone, and the name a person gives the run, at any time. */
+/** What is patched onto a card from outside the session's process: two late facts, once that is gone, and the name a person gives the session, at any time. */
 export type SessionPatch = Partial<Pick<SessionCard, 'branch' | 'pr'>> & {
-  /** The name a person gave the run: the card keeps it as its title, marked `renamed`. */
+  /** The name a person gave the session: the card keeps it as its title, marked `renamed`. */
   name?: string
   /**
-   * The run's work was merged and its branch deleted: `commit` is the branch's last commit and
+   * The session's work was merged and its branch deleted: `commit` is the branch's last commit and
    * `from` the commit its work began at. The card loses its branch and keeps the two commits under
    * the writer's key, as `landed` and `baseCommit` (one already there stays), which is where the
    * writer's own tools keep them.
    */
   landed?: { commit: string; from: string }
-  /** The pull requests of the run's copies of other repositories, kept under the writer's key as `copyPrs`. */
+  /** The pull requests of the session's copies of other repositories, kept under the writer's key as `copyPrs`. */
   copyPrs?: { repo: string; number: number; url: string; branch?: string }[]
   /** The work the person discarded, by the last commit of each branch it was on, kept under the writer's key as `setAside`. */
   setAside?: string[]
@@ -113,9 +113,9 @@ export type DiaryLine =
   | { kind: 'said'; text: string }
   /** The agent's final answer for a turn. */
   | { kind: 'result'; text: string }
-  /** How the run ended, and why when it did not end well. */
+  /** How the session ended, and why when it did not end well. */
   | { kind: 'ended'; status: Exclude<CardStatus, 'running'>; detail?: string }
-  /** What a stretch of the run cost, in US dollars. */
+  /** What a stretch of the session cost, in US dollars. */
   | { kind: 'cost'; usd?: number }
 
 /** Any line of a diary: a JSON object with a `kind`, the package's or the writer's. */
@@ -128,7 +128,7 @@ function isStatus(value: unknown): value is CardStatus {
 }
 
 /**
- * Whether a string can name a run: letters, digits, `-` and `_` only. An id is a file name on
+ * Whether a string can name a session: letters, digits, `-` and `_` only. An id is a file name on
  * the branch and a path segment in every read, so this is the one thing that must hold: nothing
  * an id can climb out of a directory with.
  */
@@ -152,12 +152,12 @@ export function sessionIdOfFile(name: string): string | undefined {
   return id !== undefined && isSessionId(id) ? id : undefined
 }
 
-/** The id of a run started at `startedAt`, an ISO time: safe as a file's name, and in the order of time as text is sorted. */
+/** The id of a session started at `startedAt`, an ISO time: safe as a file's name, and in the order of time as text is sorted. */
 export function sessionIdFrom(startedAt: string): string {
   return startedAt.replace(/[:.]/g, '-')
 }
 
-/** When a run started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. NaN for an id {@link sessionIdFrom} did not make. */
+/** When a session started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. NaN for an id {@link sessionIdFrom} did not make. */
 export function startOfId(id: string): number {
   const at = /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(id)
   return at ? Date.parse(`${at[1]}:${at[2]}:${at[3]}.${at[4]}Z`) : NaN
@@ -173,11 +173,11 @@ const MAX_PERSON_DIR = 64
 export const ANONYMOUS_DIR = 'anonymous'
 
 /**
- * The directory a person's runs are filed under, from the git email their repository commits as:
+ * The directory a person's sessions are filed under, from the git email their repository commits as:
  * lowercased, with anything outside a conservative set replaced by `-`. The result starts with a
  * letter or digit, which rules out `.`, `..` and dotfile names — the value comes from repository
  * configuration and is joined onto a path. Anything that cannot be made to fit is
- * {@link ANONYMOUS_DIR} rather than a guess, so the run is still kept.
+ * {@link ANONYMOUS_DIR} rather than a guess, so the session is still kept.
  */
 export function personDir(email: string | undefined): string {
   const cleaned = (email ?? '')

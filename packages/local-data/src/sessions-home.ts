@@ -5,7 +5,7 @@ import { join, resolve, sep } from 'node:path'
 /**
  * Where the sessions with no project work: `$XDG_CONFIG_HOME/openagent-sessions` when that is set,
  * beside the personal folder, else `~/.openagent-sessions`. The shell serves it as the sessions'
- * own place, and starts a run with no project there; the modules make each session's folder in it
+ * own place, and starts a session with no project there; the modules make each session's folder in it
  * (git-branches), keep its records (sessions) and sweep it. It sits beside
  * the personal folder, not in it: a session's folder holds its work, not its record.
  */

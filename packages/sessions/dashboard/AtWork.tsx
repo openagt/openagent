@@ -22,7 +22,7 @@ import { useAtWork, type ActiveAgent } from './use-at-work.js'
 import { useSessionsDoing } from './use-doing.js'
 
 // The Overview's At work card (#1139): the sessions working right now, a row each, the whole row a
-// link straight into that session. A row names the run as the sidebar does; under it where it runs
+// link straight into that session. A row names the session as the sidebar does; under it where it runs
 // and the step it is at, as its chat's live line says it, where this computer can read it; at its
 // end how long it has worked, its start on hover. The card's name says they work, so no row says it again. Finished
 // sessions live in the sidebar's session list, so a second copy here says nothing new.
@@ -50,13 +50,13 @@ export function AtWorkPanel({
   working: ActiveAgent[]
   /** What is known of the agents: until they are read the part waits, not saying that none is at work. */
   state: ReadState
-  /** Whether runs are given a short name, which a row waits for as the sidebar's does. */
+  /** Whether sessions are given a short name, which a row waits for as the sidebar's does. */
   namesSessions: boolean
-  /** What each is doing now, by `${projectId}/${agentId}`: a run with no entry says nothing of it. */
+  /** What each is doing now, by `${projectId}/${agentId}`: a session with no entry says nothing of it. */
   doing?: Record<string, AgentDoing>
-  /** The coding agents, whose words for their calls say a run's step; none read yet, a step is said in the tool's own name. */
+  /** The coding agents, whose words for their calls say a session's step; none read yet, a step is said in the tool's own name. */
   codingAgents?: readonly AgentOffered[] | undefined
-  /** The runs may be of several projects: each row names its own. */
+  /** The sessions may be of several projects: each row names its own. */
   projectsNamed?: boolean
 }) {
   return (
@@ -83,7 +83,7 @@ export function AtWorkPanel({
   )
 }
 
-/** One run at work: its mark, its name, where it runs and the step it is at, and how long it has worked. */
+/** One session at work: its mark, its name, where it runs and the step it is at, and how long it has worked. */
 function SessionRow({ agent, naming, doing, projectNamed }: {
   agent: ActiveAgent
   /** The name is still being made: the row holds its place, as the sidebar's does. */
@@ -95,7 +95,7 @@ function SessionRow({ agent, naming, doing, projectNamed }: {
   const host = useModuleHost()
   const label = useProjectLabel()
   return (
-    // The run's mark is the hexagon, 14 in the row's 16 place (rulings-5: at least 12 of ink).
+    // The session's mark is the hexagon, 14 in the row's 16 place (rulings-5: at least 12 of ink).
     <PanelRow
       state={<SessionMark status="running" />}
       title={
@@ -128,14 +128,14 @@ function SessionRow({ agent, naming, doing, projectNamed }: {
         </span>
       }
       href={host.agentHref(agent.projectId, agent.agentId)}
-      // The session, project and run both, never just the launcher (#1189).
+      // The session, project and session both, never just the launcher (#1189).
       onClick={() => host.openAgent(agent.projectId, agent.agentId)}
     />
   )
 }
 
 /**
- * What a run is doing, in a row's words: the call it is at as its chat's live line says it ("Running
+ * What a session is doing, in a row's words: the call it is at as its chat's live line says it ("Running
  * the web tests", "Reading AGENTS.md"), else the last thing it said.
  */
 function doingWords(doing: AgentDoing | undefined, agents: readonly AgentOffered[] | undefined): string | undefined {

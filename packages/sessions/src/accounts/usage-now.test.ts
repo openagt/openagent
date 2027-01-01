@@ -16,7 +16,7 @@ import { loginWiring } from './wiring.js'
 
 const NOW = 1_800_000_000_000
 
-test("a page is answered at once: first with what each account's last run saw, then with the last reading, while a new one is taken behind it once it is old", async () => {
+test("a page is answered at once: first with what each account's last session saw, then with the last reading, while a new one is taken behind it once it is old", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'account-rotation-usage-now-'))
   try {
     const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
@@ -39,7 +39,7 @@ test("a page is answered at once: first with what each account's last run saw, t
     const dani = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[]; at?: number }[]).find(account => account.name === 'Dani')
     const key = 'test-a'
 
-    // No reading yet: what the last run saw, said with when it was, and a reading taken behind it.
+    // No reading yet: what the last session saw, said with when it was, and a reading taken behind it.
     const first = await usageNow(wiring, key)
     assert.equal(first.reading, true)
     assert.deepEqual(dani(first), { name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 10, resetsAt: NOW + 3_600_000 }], at: NOW - 60_000, unread: true })
@@ -67,7 +67,7 @@ test("a page is answered at once: first with what each account's last run saw, t
   }
 })
 
-test('an account renamed since the last reading is what its last run saw, under its new name, until the next reading', async () => {
+test('an account renamed since the last reading is what its last session saw, under its new name, until the next reading', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'account-rotation-usage-now-'))
   try {
     const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }

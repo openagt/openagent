@@ -14,7 +14,7 @@ const hasTicketsHere: HasTickets = async project =>
 
 /**
  * "Populate the tickets" (#958, #2394), a first step of this computer's: while no project the
- * tickets are on in has one, the first of them is offered "Update tickets", which starts a run on
+ * tickets are on in has one, the first of them is offered "Update tickets", which starts a session on
  * the project's `update-tickets` command. Asked about a project, nothing: the step is the computer's.
  */
 export function ticketsAttention(hasTickets: HasTickets = hasTicketsHere): (args: AttentionArgs, app: AppContext) => Promise<AttentionItem[]> {

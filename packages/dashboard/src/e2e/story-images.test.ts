@@ -8,9 +8,9 @@ import { makeWorld, waitFor } from './harness.js'
 
 // An image dropped or pasted into the box (README.md): the page sends its bytes once, sessions
 // keeps it on this computer under its hash, and
-// a Start or a message names it. The run
+// a Start or a message names it. The session
 // is handed the names, its record keeps them with the prompt they went with, and the image itself
-// stays in the image store: never in the run's checkout, never in the project's records.
+// stays in the image store: never in the session's checkout, never in the project's records.
 
 /** The smallest PNG there is: one pixel. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -20,7 +20,7 @@ const IMAGE_MAX_BYTES = 3.75 * 1024 * 1024
 
 type Kept = { ok: true; name: string } | { ok: false; error: string }
 
-test('a screenshot goes with the start and with a message to the ended run, and the chat names it with each after a reload', async () => {
+test('a screenshot goes with the start and with a message to the ended session, and the chat names it with each after a reload', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -45,22 +45,22 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     const starts = async () => (await world.log(project, agentId)).flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))
     assert.deepEqual(await starts(), [['What word is in this screenshot?', [kept.name]]], 'the record names the image with its prompt')
 
-    // Said to the ended run, the message resumes it with its own image.
+    // Said to the ended session, the message resumes it with its own image.
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'And in this one?', images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'And in this one?', images: [kept.name] })
-    // One read: the diary moves from the run's checkout to its record as the run ends.
+    // One read: the diary moves from the session's checkout to its record as the session ends.
     const resumed = await waitFor(async () => {
       const said = await starts()
       return said.length === 2 ? said : undefined
-    }, 'the resumed turn to reach the run\'s diary')
+    }, 'the resumed turn to reach the session\'s diary')
     assert.deepEqual(resumed[1], ['And in this one?', [kept.name]])
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
 
-    // An image alone, with no words, continues the run, and starts one.
+    // An image alone, with no words, continues the session, and starts one.
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: '', images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: '', images: [kept.name] })
-    assert.deepEqual((await waitFor(async () => (await starts())[2], 'the turn of the image alone to reach the run\'s diary')), ['', [kept.name]])
+    assert.deepEqual((await waitFor(async () => (await starts())[2], 'the turn of the image alone to reach the session\'s diary')), ['', [kept.name]])
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
     const wordless = await world.startAgent(project, '', { images: [kept.name] })
@@ -91,7 +91,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
   }
 })
 
-test("the images a run's agent made, read and named are kept as they were, and the chat names them, the screenshot it deleted too", async () => {
+test("the images a session's agent made, read and named are kept as they were, and the chat names them, the screenshot it deleted too", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {

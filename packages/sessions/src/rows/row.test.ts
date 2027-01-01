@@ -6,7 +6,7 @@ import { metaOf, readRow, readRows } from './row.js'
 
 const summary = (id: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
 
-test('a run as its sessions say it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command', () => {
+test('a session as the sessions package says it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command', () => {
   const session = summary('r1', {
     status: 'working',
     promptedAt: '2026-07-04T00:20:00.000Z',
@@ -62,7 +62,7 @@ test('a run as its sessions say it, in the page shape: where its work is and its
   assert.deepEqual(metaOf(summary('r2', { endedAt: '2026-07-04T01:00:00.000Z' })), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', promptedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it' })
 })
 
-test("a project's runs are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
+test("a project's sessions are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
   const summaries = [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'first' })]
   const sessions = { list: async (_project: unknown, wanted: { ids?: readonly string[] } = {}) => summaries.filter(session => !wanted.ids || wanted.ids.includes(session.id)) }
   assert.deepEqual((await readRows(sessions, undefined)).map(session => [session.id, session.intent]), [

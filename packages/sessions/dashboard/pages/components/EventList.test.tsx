@@ -32,7 +32,7 @@ const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quiet
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
-// message whose question the card asks. Its run is on a coding agent that words its calls.
+// message whose question the card asks. Its session is on a coding agent that words its calls.
 let card = questionCard()
 const render = (ui: ReactElement) => {
   const { modules } = card
@@ -77,7 +77,7 @@ describe('EventList conversation rows', () => {
     expect(screen.getByText('done')).toBeTruthy()
   })
 
-  test("the agent's session id is not a row: it is plumbing, read by the run's menu", () => {
+  test("the agent's session id is not a row: it is plumbing, read by the session's menu", () => {
     const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'hello' } },
       { kind: 'coding-agent-session', codingAgentSessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
@@ -410,11 +410,11 @@ describe('EventList tool calls', () => {
 
   test("while its turn is over and its own subagents still work it waits with no moving line; a subagent's message wakes it, and the line counts from then", () => {
     const started: SessionEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map' }, at: '2026-10-01T10:00:10.000Z' }
-    const over: SessionEvent = { kind: 'driver', event: { type: 'result', text: 'Both run.' }, at: '2026-10-01T10:00:20.000Z' }
-    const { rerender } = render(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both run.' }, at: '2026-10-01T10:00:19.000Z' }, over]} working stick={false} />)
+    const over: SessionEvent = { kind: 'driver', event: { type: 'result', text: 'Both session.' }, at: '2026-10-01T10:00:20.000Z' }
+    const { rerender } = render(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both session.' }, at: '2026-10-01T10:00:19.000Z' }, over]} working stick={false} />)
     expect(screen.queryByRole('status')).toBeNull()
     const woke: SessionEvent = { kind: 'driver', event: { type: 'thinking' }, at: new Date().toISOString() }
-    rerender(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both run.' }, at: '2026-10-01T10:00:19.000Z' }, over, woke]} working stick={false} />)
+    rerender(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both session.' }, at: '2026-10-01T10:00:19.000Z' }, over, woke]} working stick={false} />)
     expect(screen.getByRole('status')).toBeTruthy()
   })
 
@@ -462,7 +462,7 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('button', { name: 'Ran pwd' })).toBeTruthy()
   })
 
-  test('the first call of a turn is the last row alone: no run line above it yet', () => {
+  test('the first call of a turn is the last row alone: no line of a run above it yet', () => {
     render(<EventList events={[prompt, call('Bash', 'ls')]} working stick={false} />)
     expect(live()).toBe('ls')
     expect(screen.queryByRole('button', { name: 'Ran ls' })).toBeNull()
@@ -503,7 +503,7 @@ describe('EventList question and answer', () => {
     const region = screen.getByRole('region', { name: 'Which color do you prefer?' })
     expect(within(region).getByRole('button', { name: 'Red' })).toBeTruthy()
     expect(within(region).getByRole('button', { name: 'Blue' })).toBeTruthy()
-    // The card answers the run, in its project; the keys are the newest question's.
+    // The card answers the session, in its project; the keys are the newest question's.
     expect(card.given.at(-1)).toMatchObject({ projectId: 'p1', agentId: 'r1', active: true, question: { id: 'question', title: 'Which color do you prefer?' } })
   })
 
@@ -514,7 +514,7 @@ describe('EventList question and answer', () => {
     expect(within(region).queryByRole('button')).toBeNull()
   })
 
-  test('under a question the run waits on, the live line says nothing: the card is what waits', () => {
+  test('under a question the session waits on, the live line says nothing: the card is what waits', () => {
     const { rerender } = render(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('')
     rerender(<EventList events={resumed('Red')} projectId="p1" agentId="r1" stick={false} />)
@@ -634,7 +634,7 @@ describe('EventList question and answer', () => {
     expect(screen.getAllByTestId('restart-card')).toHaveLength(1)
   })
 
-  test("after a usage limit, the prompt the run went on with once there was room again is OpenAgent's note, not my message", () => {
+  test("after a usage limit, the prompt the session went on with once there was room again is OpenAgent's note, not my message", () => {
     const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'error', message: "You've hit your 5-hour limit" } },
@@ -958,7 +958,7 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('button', { name: 'Cancel and edit message' })).toBeTruthy()
   })
 
-  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
+  test("the images the session's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
     const chart = `${'c'.repeat(64)}.png`
     const logo = `${'d'.repeat(64)}.svg`
     const shot = `${'e'.repeat(64)}.png`
@@ -1068,18 +1068,18 @@ describe('EventList row colour', () => {
     expect(screen.getByText(/gh is not signed in/).className).toContain('text-danger')
   })
 
-  test('a failed run renders in red (#1199)', () => {
+  test('a failed session renders in red (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, detail: 'exited 1' }]} stick={false} />)
     expect(screen.getByText('Failed — exited 1').className).toContain('text-danger')
   })
 
-  test('a stopped run is no error: a rule says where it was stopped, when its log has no Stop of a person (#1199)', () => {
+  test('a stopped session is no error: a rule says where it was stopped, when its log has no Stop of a person (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, stopped: true }]} stick={false} />)
     expect(screen.getByText('Stopped')).toBeTruthy()
     expect(document.querySelector('.text-danger')).toBeNull()
   })
 
-  test('a run waiting on its question is not a failure, and a finished one is not either: neither has an end line (#1774, #1199)', () => {
+  test('a session waiting on its question is not a failure, and a finished one is not either: neither has an end line (#1774, #1199)', () => {
     const { unmount } = render(<EventList events={[{ kind: 'end', ok: false, waiting: true }]} stick={false} />)
     expect(screen.queryByText(/waiting for an answer|Failed/)).toBeNull()
     unmount()
@@ -1202,7 +1202,7 @@ describe('EventList choice rows', () => {
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
   })
 
-  test("a person's pick is a bubble on the right, with no time beside it; one a headless run made itself stays an outlined card on the left", () => {
+  test("a person's pick is a bubble on the right, with no time beside it; one a headless session made itself stays an outlined card on the left", () => {
     const card = () => screen.getByRole('button', { name: /Start the next backlog item\?/ }).parentElement!
     const at = '2026-11-21T19:14:00.000Z'
     const { rerender } = render(<EventList events={[{ ...gate(), at }, resolved()]} stick={false} projectId="p1" />)
@@ -1229,12 +1229,12 @@ describe('EventList choice rows', () => {
     expect(screen.getByText(/Start the next backlog item\?/)).toBeTruthy()
   })
 
-  test('a run that ended waiting on its question asks it in its card; once the agent went on with no recorded pick, the question is its text (#1774)', () => {
+  test('a session that ended waiting on its question asks it in its card; once the agent went on with no recorded pick, the question is its text (#1774)', () => {
     const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
     const { rerender } = render(<EventList events={[gate(), waiting]} stick={false} projectId="p1" agentId="r1" />)
     expect(screen.getByRole('region', { name: 'Start the next backlog item?' })).toBeTruthy()
     expect(screen.queryByText(/\? Start the next backlog item\?/)).toBeNull()
-    // The person's own message resumed the run: no pick was recorded, so the question stays as text.
+    // The person's own message resumed the session: no pick was recorded, so the question stays as text.
     const next: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'On it.' } }
     rerender(<EventList events={[gate(), waiting, next]} stick={false} projectId="p1" agentId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
@@ -1283,9 +1283,9 @@ describe('EventList row wash (#1508)', () => {
 })
 
 // A screen line (a command the agent ran showing something, e.g. its browser): the newest open one
-// is live, and its line opens the pane that shows the screen; an older one, or one after the run
+// is live, and its line opens the pane that shows the screen; an older one, or one after the session
 // ended with nothing keeping it, is a line of text; an `ended` line is hidden, and so is a line
-// that keeps a screen past its run. Every one of them is one line. No screen is in the chat.
+// that keeps a screen past its session. Every one of them is one line. No screen is in the chat.
 describe('EventList screen rows', () => {
   const at = (n: number) => `http://127.0.0.1:${n}/?t=x`
   const opens = () => screen.queryAllByRole('button', { name: /^browser/ }).map(row => row.textContent)
@@ -1318,14 +1318,14 @@ describe('EventList screen rows', () => {
     expect(screen.getByText('browser · http://localhost:3000/')).toBeTruthy()
   })
 
-  test('the run ending ends a screen, unless the browser said it stays past it', () => {
+  test('the session ending ends a screen, unless the browser said it stays past it', () => {
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
       { kind: 'end', ok: true },
     ])
     expect(opens()).toEqual([])
     cleanup()
-    // The browser outlives its run: it says until when, and that line is no row of its own.
+    // The browser outlives its session: it says until when, and that line is no row of its own.
     const until = new Date(Date.now() + 60_000).toISOString()
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
@@ -1335,7 +1335,7 @@ describe('EventList screen rows', () => {
     expect(opens()).toEqual(['browser · http://localhost:3000/'])
   })
 
-  test('a run waiting on an answer keeps its screen live', () => {
+  test('a session waiting on an answer keeps its screen live', () => {
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
       { kind: 'end', ok: true, waiting: true },
@@ -1358,8 +1358,8 @@ describe('EventList screen rows', () => {
   })
 })
 
-// A run's subagents in its chat, the ones its coding agent started: a row where each was started,
-// read off the log's `subagent` events, and the call and steps of each no row of the run's.
+// A session's subagents in its chat, the ones its coding agent started: a row where each was started,
+// read off the log's `subagent` events, and the call and steps of each no row of the session's.
 describe('EventList subagent rows', () => {
   const time = (at: string) => `2026-10-01T10:${at}.000Z`
   /** A subagent the coding agent starts at `at`: the `Agent` call and the subagent's first event. */
@@ -1451,20 +1451,20 @@ describe('EventList subagent rows', () => {
     { kind: 'driver', event: { type: 'text', text: 'It found the server.' }, at: '2026-10-01T10:00:45.000Z' },
   ]
 
-  test("a subagent of the coding agent's own is one row, and its call and what it did are no rows of the run's", () => {
+  test("a subagent of the coding agent's own is one row, and its call and what it did are no rows of the session's", () => {
     const opened: string[] = []
     const { container } = render(<EventList events={agentCall} working onOpenSubagent={key => opened.push(key)} stick={false} />)
     expect(screen.getByText('Map the pages')).toBeTruthy()
     expect(screen.getByText('claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByText('1 call').parentElement!.textContent).toBe('Read·1 call')
-    // Nothing of the subagent's in the run's own rows: not the call, not its steps, not its words.
+    // Nothing of the subagent's in the session's own rows: not the call, not its steps, not its words.
     const text = container.textContent ?? ''
     expect(text).not.toMatch(/server\.ts|Agent/)
     fireEvent.click(screen.getByRole('button', { name: 'Open the subagent: Map the pages' }))
     expect(opened).toEqual(['call:toolu_a'])
   })
 
-  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the run left working is stopped", () => {
+  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the session left working is stopped", () => {
     const { rerender } = render(<EventList events={[...agentCall, ...callEnded]} stick={false} />)
     expect(screen.getByText('It found the server.')).toBeTruthy()
     const card = screen.getByRole('button', { name: 'Open the subagent: Map the pages' })
@@ -1558,7 +1558,7 @@ describe('EventList subagent rows', () => {
   })
 })
 
-// What the run's details already count is not said again in the chat, and a turn that ended
+// What the session's details already count is not said again in the chat, and a turn that ended
 // cleanly or on a question has no end line: only a stopped or failed end is said.
 describe('EventList turn ends', () => {
   const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
@@ -1589,7 +1589,7 @@ describe('EventList turn ends', () => {
     expect(screen.queryByText(/waiting for an answer/)).toBeNull()
   })
 
-  test('a failed end is a row where it happened, also once the run went on, and a stopped one is its rule', () => {
+  test('a failed end is a row where it happened, also once the session went on, and a stopped one is its rule', () => {
     const failed = end({ ok: false, detail: 'boom' })
     const stopped = end({ ok: false, stopped: true })
     const clean = end()
@@ -1644,7 +1644,7 @@ describe('EventList hides the block a question is written in', () => {
     expect(screen.getByText(/"title"/)).toBeTruthy()
   })
 
-  test("the last message of a turn not over yet leaves its block out: the run says the question it asks a moment later", () => {
+  test("the last message of a turn not over yet leaves its block out: the session says the question it asks a moment later", () => {
     const asking = reply(`Pick one.\n\n${block}`)
     render(<EventList events={[prompt, asking]} stick={false} />)
     expect(screen.getByText('Pick one.')).toBeTruthy()
@@ -1705,7 +1705,7 @@ describe('EventList scroll anchor', () => {
     const { container, rerender } = render(<EventList events={events} stick={false} />)
     const ids = () => [...container.querySelectorAll('[data-message-id]')].map(el => el.getAttribute('data-message-id'))
     expect(ids()).toEqual(['turn:1', '1'])
-    // The run goes on: the new rows are known by their own place in the log, past the end's.
+    // The session goes on: the new rows are known by their own place in the log, past the end's.
     rerender(<EventList events={[...events, prompt('second'), reply('two')]} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', 'turn:2', '4'])
   })
@@ -1909,7 +1909,7 @@ describe('EventList finished turns', () => {
     const whole = `cd /home/openagent/projects/openagent/.branches/agent-language-app-landing && printf '%s\\n' 'The headline is now "Ten minutes a day.", on the phone page too. "A new language" moved up into the small line above it so the page still says what the app teaches.' | designs answer 2026-12-13_language-app-landing cmxl8xa3x011a | jq -c .ok && rm -rf $TMPDIR/wayword && branches status | jq -c '{clean}'`
     const detail = `${whole.slice(0, 199)}…`
     expect(detail).not.toContain('designs answer')
-    // The run's log, then what the page is sent of it.
+    // The session's log, then what the page is sent of it.
     const log: SessionEvent[] = [
       prompt(comment, 0),
       ran('one', 5),
@@ -2089,7 +2089,7 @@ describe('EventList a turn that edited files', () => {
   })
 })
 
-// A message sent after a turn ended: the run writes its prompt line seconds later, and Claude Code
+// A message sent after a turn ended: the session writes its prompt line seconds later, and Claude Code
 // on the web shows its moving line the moment the message is sent.
 describe('EventList a message just sent', () => {
   const done: SessionEvent[] = [
@@ -2104,7 +2104,7 @@ describe('EventList a message just sent', () => {
     expect(shownText(within(line).getByRole('status'))).toBe('Thinking')
   })
 
-  test('counts from the send, and goes on counting when the run writes its prompt line and its first thought', () => {
+  test('counts from the send, and goes on counting when the session writes its prompt line and its first thought', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-11-04T10:01:00.000Z'))
     const { rerender } = render(<EventList events={done} working sending="and again" stick={false} />)
@@ -2194,7 +2194,7 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(line.textContent).toContain('and 1 more')
   })
 
-  test('says nothing of it once the run is over', () => {
+  test('says nothing of it once the session is over', () => {
     render(<EventList events={waiting} stick={false} />)
     expect(screen.queryByText(/Waiting on/)).toBeNull()
   })

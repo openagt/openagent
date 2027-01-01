@@ -9,7 +9,7 @@ export function isCommandLine(value: unknown): value is string {
 }
 
 /**
- * The person's command, a shell line, run when a run needs them (`notify.ts`). Kept per computer:
+ * The person's command, a shell line, run when a session needs them (`notify.ts`). Kept per computer:
  * where to post is set per computer, and a teammate's computer should not post to your channel.
  * Empty, nothing runs.
  */

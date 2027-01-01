@@ -197,11 +197,11 @@ export function fanOutLabel(count: number): string {
   return count === 1 ? 'Start an agent working on the top entry' : `Start ${count} agents working on the top ${count} entries`
 }
 
-/** What starting one run answered: OpenAgent's `StartSessionResult`, by structure. */
+/** What starting one session answered: OpenAgent's `StartSessionResult`, by structure. */
 export type StartOutcome = { ok: true; agentId: string } | { ok: false; error: string }
 
 /**
- * Start one run per entry, in order, each pinned to its own entry: several agents told "the first
+ * Start one session per entry, in order, each pinned to its own entry: several agents told "the first
  * open entry" would all implement the same one. One after another, since each start answers an id
  * of its own; the batch ends at the first refusal, whose reason is the outcome's, and whatever
  * refused this start is not going to take the next one a moment later.

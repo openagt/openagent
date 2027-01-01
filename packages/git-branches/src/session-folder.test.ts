@@ -52,7 +52,7 @@ test("a copy starts from origin's default branch as origin has it: not from the 
   }
 })
 
-test("a copy picked to start from one of origin's branches starts there; a branch origin has not refuses the run, saying which", async () => {
+test("a copy picked to start from one of origin's branches starts there; a branch origin has not refuses the session, saying which", async () => {
   const at = await repoAhead()
   try {
     // origin has a branch dev, one commit past main.
@@ -143,7 +143,7 @@ test('a session already going is given more repos: each a copy beside the ones i
   }
 })
 
-test("the copies made while a run went on are found by the folder they name; one the agent cloned itself is not the session's", async () => {
+test("the copies made while a session went on are found by the folder they name; one the agent cloned itself is not the session's", async () => {
   const at = await repoAhead()
   try {
     const home = join(at.dir, 'home')

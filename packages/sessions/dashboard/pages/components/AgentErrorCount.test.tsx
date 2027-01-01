@@ -19,7 +19,7 @@ describe('AgentErrorCount', () => {
     expect(screen.queryByText(/gh is not signed in/)).toBeNull()
   })
 
-  test("the error a failed run's state already names is not counted again", () => {
+  test("the error a failed session's state already names is not counted again", () => {
     const usage = "You've hit your usage limit."
     const failed: SessionEvent[] = [
       { kind: 'driver', event: { type: 'error', message: usage } },
@@ -28,13 +28,13 @@ describe('AgentErrorCount', () => {
     const { container } = render(<AgentErrorCount events={failed} />)
     expect(container.textContent).toBe('')
     cleanup()
-    // An error the run went on from is another fact, and still counts beside the failure.
+    // An error the session went on from is another fact, and still counts beside the failure.
     render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not signed in' }, ...failed]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 
-  test("an error of a turn the run went on from is history: a run resumed after its limit that then ended well says none", () => {
-    // As the diary of a run stopped by the five-hour limit, resumed once it reset, reads.
+  test("an error of a turn the session went on from is history: a session resumed after its limit that then ended well says none", () => {
+    // As the diary of a session stopped by the five-hour limit, resumed once it reset, reads.
     const limit = "You've hit your 5-hour limit · resets 7am (Europe/Budapest)"
     const failedTurn: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'Fix the bugs' } },

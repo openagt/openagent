@@ -126,12 +126,12 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
 
   // Before the projects are read, a project's address reads as a page's word. A word no page this
   // browser listed may be a project's: alone its Overview waits, as a project's Overview does, and its
-  // page waits as its shape: after it `new` the launcher's, a run's id a session's. Any other page word
+  // page waits as its shape: after it `new` the launcher's, a session's id a session's. Any other page word
   // waits as its page's frame until its code is in.
   const [session, ...pastSession] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  /** The page of sessions such a word's address is, by what follows it: `new` the launcher, a run's id a session; none for another page's. */
+  /** The page of sessions such a word's address is, by what follows it: `new` the launcher, a session's id a session; none for another page's. */
   const waitingFor = !projectWord || session === undefined || pastSession.length > 0 ? null : session === NEW_SEGMENT ? ('launcher' as const) : isSessionSegment(session) ? ('session' as const) : null
 
   // The Overview dashboard (#471): no project selected.

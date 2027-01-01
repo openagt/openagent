@@ -36,7 +36,7 @@ test('tailEvents seeds with what is already logged, then follows appends', async
   }
 })
 
-test('tailEvents resets when a fresh run rewrites the log to the same length (#567)', async () => {
+test('tailEvents resets when a fresh session rewrites the log to the same length (#567)', async () => {
   const cwd = await tmpWorkspace()
   const path = join(cwd, 'events.jsonl')
   // Both lines are the same byte length, so the shrink check alone cannot see this;
@@ -119,18 +119,18 @@ test('tailEvents reports the replay boundary even when the log does not exist ye
   }
 })
 
-// The relocating tail: while a run has its checkout, its diary is a file there; when the run is
-// recorded and the checkout removed, the diary is the finished run's lines, read whole from the
-// project's runs provider. tailAgentEvents asks again when the tailed file disappears and sends
+// The relocating tail: while a session has its checkout, its diary is a file there; when the session is
+// recorded and the checkout removed, the diary is the finished session's lines, read whole from the
+// project's sessions provider. tailAgentEvents asks again when the tailed file disappears and sends
 // the finished lines past the count it already delivered — once, with no replay.
 
-/** A finished run's lines, as the runs provider answers them: the diary file's lines, in order. */
+/** A finished session's lines, as the sessions provider answers them: the diary file's lines, in order. */
 async function finished(path: string): Promise<{ finished: SessionEvent[] }> {
   const { readFile } = await import('node:fs/promises')
   return { finished: (await readFile(path, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l) as SessionEvent) }
 }
 
-test('tailAgentEvents follows the diary into the finished run: missed lines arrive exactly once', async () => {
+test('tailAgentEvents follows the diary into the finished session: missed lines arrive exactly once', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'worktree-events.jsonl')
   const archive = join(cwd, 'archived-events.jsonl')
@@ -162,7 +162,7 @@ test('tailAgentEvents follows the diary into the finished run: missed lines arri
   }
 })
 
-test('tailAgentEvents does not replay a fully-consumed diary once the run is finished', async () => {
+test('tailAgentEvents does not replay a fully-consumed diary once the session is finished', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'worktree-events.jsonl')
   const archive = join(cwd, 'archived-events.jsonl')
@@ -221,9 +221,9 @@ test('tailAgentEvents stays put while the resolver has no better answer', async 
   const { copyFile, rm: rmFile } = await import('node:fs/promises')
   let archiveVisible = false
   const stop = tailAgentEvents<SessionEvent>(
-    // The window where the live file is gone but the finished run is not readable yet: the
+    // The window where the live file is gone but the finished session is not readable yet: the
     // resolver answers undefined (a deleted session resolves like this forever), and the tail
-    // must idle rather than hop somewhere wrong — then catch up once the finished run appears.
+    // must idle rather than hop somewhere wrong — then catch up once the finished session appears.
     async () => ((await import('node:fs')).existsSync(live) ? { file: live } : archiveVisible ? finished(archive) : undefined),
     e => void (e.kind === 'log' && seen.push(e.message)),
   )
@@ -243,9 +243,9 @@ test('tailAgentEvents stays put while the resolver has no better answer', async 
   }
 })
 
-test('tailAgentEvents finds a diary it never saw in its checkout: a short run, started and recorded between two polls (#1774)', async () => {
+test('tailAgentEvents finds a diary it never saw in its checkout: a short session, started and recorded between two polls (#1774)', async () => {
   const cwd = await tmpWorkspace()
-  const checkout = join(cwd, 'checkout', 'diary.jsonl') // never exists: the run came and went
+  const checkout = join(cwd, 'checkout', 'diary.jsonl') // never exists: the session came and went
   const recorded = join(cwd, 'recorded-diary.jsonl')
   const seen: string[] = []
   let sync = 0
@@ -300,7 +300,7 @@ test('tailAgentEvents on a diary that is nowhere yet: the file once it has a hom
   }
 })
 
-test('tailAgentEvents on a run already finished: every line, then the replay marker, and nothing follows', async () => {
+test('tailAgentEvents on a session already finished: every line, then the replay marker, and nothing follows', async () => {
   const seen: string[] = []
   let sync = 0
   const stop = tailAgentEvents<SessionEvent>(
@@ -346,7 +346,7 @@ test('tailAgentEvents reads the message or the thought being written beside the 
   }
 })
 
-test('tailAgentEvents keeps asking after a run finished: a resume is followed from its first new line, and its end too', async () => {
+test('tailAgentEvents keeps asking after a session finished: a resume is followed from its first new line, and its end too', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const leg1 = [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as SessionEvent[]
@@ -376,7 +376,7 @@ test('tailAgentEvents keeps asking after a run finished: a resume is followed fr
     await rm(diary)
     await sleep(1400)
     assert.deepEqual(seen, ['one', 'two', 'three', 'four', 'five'])
-    // A finished run is asked about from cached reads only.
+    // A finished session is asked about from cached reads only.
     assert.equal(asks[1], true)
   } finally {
     stop()
@@ -384,7 +384,7 @@ test('tailAgentEvents keeps asking after a run finished: a resume is followed fr
   }
 })
 
-test('tailAgentEvents on a diary rewritten in place: a run continued in the checkout it kept sends only its new lines', async () => {
+test('tailAgentEvents on a diary rewritten in place: a session continued in the checkout it kept sends only its new lines', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   await writeFile(diary, line('one') + line('two'))
@@ -426,7 +426,7 @@ test('tailAgentEvents on a diary that is nowhere yet and turns up finished: its 
     await sleep(1400)
     assert.deepEqual(order, ['one', 'boundary'])
     await sleep(1200)
-    assert.deepEqual(order, ['one', 'boundary'], 'reported once, however often the finished run is asked about')
+    assert.deepEqual(order, ['one', 'boundary'], 'reported once, however often the finished session is asked about')
   } finally {
     stop()
   }

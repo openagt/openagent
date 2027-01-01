@@ -11,7 +11,7 @@ import { parkForRestart } from './engine/restart.js'
 import { waitingPath } from './engine/session-lock.js'
 
 // What a restart cut off (#2452): the commands the agent was running as OpenAgent paused it, read
-// off its CLI as the pause came, end its turn with it, and the line that resumes the run names them.
+// off its CLI as the pause came, end its turn with it, and the line that resumes the session names them.
 
 /** An agent CLI whose lines and exit the test says. */
 function drivenProcess() {
@@ -71,7 +71,7 @@ test("the person's Stop cuts nothing off: what runs in the background goes on", 
   assert.deepEqual(await turn, { text: 'Running the tests.', stopped: true })
 })
 
-test('the line that resumes a paused run names what the restart cut off, and reads back as OpenAgent’s', async () => {
+test('the line that resumes a paused session names what the restart cut off, and reads back as OpenAgent’s', async () => {
   const repo = await mkdtemp(join(tmpdir(), 'restart-cut-off-'))
   try {
     await parkForRestart(repo, 'session-1', [{ kind: 'message', text: 'Also update the docs.' }], ['pnpm test:changed'])

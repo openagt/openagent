@@ -9,18 +9,18 @@ import { scratchFolder, sessionFolder, worktreePath } from '@openagt/sessions/fo
 import { findSession, git, localHost, removeRepo, testRepo, writeSession } from '@openagt/sessions/testing/session'
 import { withCheckouts } from './support.js'
 
-// This computer's host deleting a run with a checkout. Against real git: "was the work actually gone, and the
+// This computer's host deleting a session with a checkout. Against real git: "was the work actually gone, and the
 // branch kept" is not a question a fake answers.
 
 const here = localHost({ plugins: withCheckouts(), host: 'this-box' })
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir })
 
-/** Record a run the way a run's process does: the two files that put its row in a list. */
+/** Record a session the way a session's process does: the two files that put its row in a list. */
 async function recordSession(repo: string, id: string): Promise<void> {
   assert.ok((await writeSession(repo, { id, startedAt: '2026-01-01T00:00:00.000Z', status: 'stopped' }, [{ kind: 'ended', status: 'stopped' }])).ok, 'the record landed')
 }
 
-test('deleting a run whose checkout holds uncommitted work drops the work with the checkout, and its scratch folder, and keeps the branch, unpushed (#1032/#1774)', async () => {
+test('deleting a session whose checkout holds uncommitted work drops the work with the checkout, and its scratch folder, and keeps the branch, unpushed (#1032/#1774)', async () => {
   const repo = await testRepo()
   const id = 'session1'
   const scratch = scratchFolder(sessionsHome(), id)

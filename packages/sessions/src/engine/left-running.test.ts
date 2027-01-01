@@ -11,7 +11,7 @@ import { liveDir } from './live-card.js'
 import { writeSession } from '../record-store.js'
 import { leftRunning, leftTrees, stopLeft, waitingIn } from './left-running.js'
 
-// What each session left running, by session: its processes outside its run's own, one row per
+// What each session left running, by session: its processes outside its session's own, one row per
 // tree, and what its agent waits on in the background while it works; and the stop of what it left.
 
 const WORKING = '2026-12-10T17-54-42-193Z'
@@ -22,7 +22,7 @@ function seen(pid: number, ppid: number, sessionId: string | undefined, more: Pa
   return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-10T18:00:00.000Z', command: `cmd ${pid}`, ...(sessionId !== undefined ? { sessionId } : {}), ports: [], ownNetwork: false, ...more }
 }
 
-/** A project folder with a run's live card, and its diary, in the run's checkout. */
+/** A project folder with a session's live card, and its diary, in the session's checkout. */
 async function projectWith(sessions: { id: string; status: string; pid?: number; title?: string; endedAt?: string; diary?: object[] }[]): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), 'left-'))
   for (const session of sessions) {
@@ -73,13 +73,13 @@ test("each session's leftovers come with its project, name and end; a working on
   ])
   try {
     const processes = [
-      // The working run: its process, its agent, the agent's background sleep.
+      // The working session: its process, its agent, the agent's background sleep.
       seen(100, 1, WORKING),
       seen(101, 100, WORKING),
       seen(102, 101, WORKING, { command: 'sleep 2400' }),
-      // The ended run's server, long after its turn.
+      // The ended session's server, long after its turn.
       seen(300, 1, ENDED, { command: 'python3 -m http.server 8765', ports: [{ address: '0.0.0.0', port: 8765 }] }),
-      // A run no place here knows: another dashboard's, perhaps at work. Never listed.
+      // A session no place here knows: another dashboard's, perhaps at work. Never listed.
       seen(400, 1, '2026-12-01T00-00-00-000Z', { command: 'node server.js' }),
     ]
     const { sessions, unread } = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
@@ -107,7 +107,7 @@ test('a session whose card or diary cannot be read right now, as its record is w
   const repo = await projectWith([{ id: WORKING, status: 'running', pid: 100, diary: [] }])
   try {
     const processes = [seen(100, 1, WORKING), seen(200, 1, WORKING), seen(300, 1, ENDED)]
-    // The working run's diary gone for a moment; the ended run's card not there to read.
+    // The working session's diary gone for a moment; the ended session's card not there to read.
     await rm(join(liveDir(worktreePath(repo, WORKING)), logDiaryFile(WORKING)))
     const read = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
     assert.deepEqual(read, { sessions: [], unread: [ENDED, WORKING].sort() })
@@ -116,7 +116,7 @@ test('a session whose card or diary cannot be read right now, as its record is w
   }
 })
 
-test("a stop reaches only what the session left: never its run's own process at work, nor a pid named with another start time, nor a run no place knows", async () => {
+test("a stop reaches only what the session left: never its session's own process at work, nor a pid named with another start time, nor a session no place knows", async () => {
   const repo = await projectWith([{ id: WORKING, status: 'running', pid: 100 }])
   try {
     const processes = [seen(100, 1, WORKING), seen(101, 100, WORKING), seen(200, 1, WORKING), seen(201, 200, WORKING, { pgid: 200 })]

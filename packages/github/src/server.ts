@@ -121,25 +121,25 @@ export const where = read(async (host: RpcHost): Promise<{ project: boolean; git
   return { project: project !== undefined, github: project === undefined || project.remote?.split('/')[0] === HOST }
 })
 
-/** One run of the project, as its host lists it; none for an id that names no run. */
+/** One session of the project, as its host lists it; none for an id that names no session. */
 async function sessionOf(host: RpcHost, agentId: string): Promise<SessionSummary | undefined> {
   return (await projectSessions(host).sessions({ ids: [agentId] }))[0]
 }
 
-/** The ended run a press acts on, as its host lists it; why the press is refused otherwise: no run by that id, or one still writing its branch. */
+/** The ended session a press acts on, as its host lists it; why the press is refused otherwise: no session by that id, or one still writing its branch. */
 async function endedSession(host: RpcHost, agentId: unknown): Promise<{ session: SessionSummary | undefined } | { refused: Pressed }> {
   if (!isSessionId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
   const session = await sessionOf(host, agentId)
   return session?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { session }
 }
 
-/** Whether the page named one of a run's requests: a number GitHub could have given one. */
+/** Whether the page named one of a session's requests: a number GitHub could have given one. */
 function isPrNumber(number: unknown): number is number {
   return typeof number === 'number' && Number.isInteger(number) && number > 0
 }
 
 /**
- * What the bar under an ended run offers for its pull request, or a copy's (`repo`, by its name in
+ * What the bar under an ended session offers for its pull request, or a copy's (`repo`, by its name in
  * the session's folder), or one of the requests of the project it opened before its last (`pr`, by
  * its number), or one of a copy's other than its branch's (`repo` and `pr`), which has a row of its own.
  */
@@ -166,7 +166,7 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
 })
 
 /**
- * What the run's open request at `url` needs fixed, as its checks were last read: its conflict and
+ * What the session's open request at `url` needs fixed, as its checks were last read: its conflict and
  * how many checks failed. None when it needs nothing, or when the agent has it already: a press
  * here asked it (the checks' hover says so, as this does).
  */
@@ -179,7 +179,7 @@ async function fixOf(host: RpcHost, agentId: string, session: SessionSummary | u
   return { failed, ...(conflictsWith !== undefined ? { conflictsWith } : {}) }
 }
 
-/** One of the run's requests other than the one its work is on now, by its number: the project's (its earlier ones), or its copy `repo`'s. */
+/** One of the session's requests other than the one its work is on now, by its number: the project's (its earlier ones), or its copy `repo`'s. */
 async function earlierPr(host: RpcHost, agentId: string, session: SessionSummary | undefined, repo: string | undefined, pr: number): Promise<EarlierPrRead | undefined> {
   if (repo === undefined) return readEarlierPr(host.root, session, pr)
   const copy = await workAt(host.root, agentId, session, repo)
@@ -193,7 +193,7 @@ interface PressedPr {
   pr?: LinkedPr | undefined
 }
 
-/** The run's request, a copy's (`repo`), or one of its earlier ones (`pr`): what a merge or a close acts on; none where the run has none of these. */
+/** The session's request, a copy's (`repo`), or one of its earlier ones (`pr`): what a merge or a close acts on; none where the session has none of these. */
 async function pressedPr(host: RpcHost, agentId: string, session: SessionSummary | undefined, repo: string | undefined, pr: unknown): Promise<PressedPr | undefined> {
   if (pr !== undefined) {
     if (!isPrNumber(pr)) return undefined
@@ -205,9 +205,9 @@ async function pressedPr(host: RpcHost, agentId: string, session: SessionSummary
 }
 
 /**
- * Open a pull request for the run's branch, or a copy's: the branch pushed as an account of
- * OpenAgent's, then the request opened, into the branch the run's options name (`github.prBase`)
- * or the repository's default. Its title and body say what its commits did. A run's request is
+ * Open a pull request for the session's branch, or a copy's: the branch pushed as an account of
+ * OpenAgent's, then the request opened, into the branch the session's options name (`github.prBase`)
+ * or the repository's default. Its title and body say what its commits did. A session's request is
  * written on its record, which every place then reads it from.
  */
 export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agentId: string; repo?: string; draft?: boolean }): Promise<Pressed & { number?: number }> => {
@@ -238,13 +238,13 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   // GitHub's list of the branch's requests may not have it for a few seconds: known here at once.
   const head = read.handoff.commits[0]?.sha
   holdRequest(cwd, branch, { number: request.number, url: request.url, state: 'OPEN', title: text.title, createdAt: new Date().toISOString(), ...(head !== undefined ? { headRefOid: head } : {}), ...(base !== undefined ? { base } : {}) })
-  // The run's request is on its record; a copy's is kept beside it, after the copy's others (#2577).
+  // The session's request is on its record; a copy's is kept beside it, after the copy's others (#2577).
   if (repo === undefined) await projectSessions(host).record(agentId, { github: { pr: { number: request.number, url: request.url } } })
   else await projectSessions(host).record(agentId, { github: { copyPrs: keptByCopy(ended.session?.copyPrs ?? [], [{ repo, number: request.number, url: request.url, branch }]) } }).catch(() => {})
   return noted(host, agentId, `${draft ? 'Draft pull request' : 'Pull request'} #${request.number} opened`, { ok: true, said: `Opened ${draft ? 'draft ' : ''}PR #${request.number}.`, number: request.number })
 })
 
-/** Push the commits the run's open request does not have yet: the branch, as an account of OpenAgent's, where Open PR pushed it. */
+/** Push the commits the session's open request does not have yet: the branch, as an account of OpenAgent's, where Open PR pushed it. */
 export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedSession(host, agentId)
   if ('refused' in ended) return ended.refused
@@ -259,7 +259,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
 })
 
 /**
- * Merge the run's open request: merged at once where its checks have passed, else armed on GitHub
+ * Merge the session's open request: merged at once where its checks have passed, else armed on GitHub
  * to merge once they do, or watched by this package where the repository allows no auto-merge; a
  * draft is marked ready on the way. "Already merged" is an answer, not an action.
  */
@@ -288,7 +288,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
 })
 
 /**
- * Close the run's open pull request without merging it, or a copy's: its branch stays, and it can
+ * Close the session's open pull request without merging it, or a copy's: its branch stays, and it can
  * be reopened on GitHub. The bar asks the person first.
  */
 export const closePr = act(async (host: RpcHost, { agentId, repo, pr: number }: { agentId: string; repo?: string; pr?: number }): Promise<Pressed> => {
@@ -328,8 +328,8 @@ export const createRepository = act(async (host: RpcHost): Promise<Pressed> => {
 })
 
 /**
- * Where a pull request of the project's next run goes, for its launcher: the main branch, and the
- * branch the run starts from (git-branches' `START_FROM` pick) where that is another branch origin
+ * Where a pull request of the project's next session goes, for its launcher: the main branch, and the
+ * branch the session starts from (git-branches' `START_FROM` pick) where that is another branch origin
  * has, which a request goes into unless the person picks the main branch. Nothing for a session
  * with no project or a project with no remote.
  */
@@ -347,7 +347,7 @@ export const prTarget = read(async (host: RpcHost): Promise<{ main?: string; sta
   return onOrigin ? { main, start: branch } : { main }
 })
 
-/** The request a working run's branch has: its open one, else the newest it opened since the run started; none where GitHub has not said. */
+/** The request a working session's branch has: its open one, else the newest it opened since the session started; none where GitHub has not said. */
 async function branchRequest(root: string, branch: string, since: string): Promise<{ number: number; url: string } | undefined> {
   const read = await cachedPrsForBranch(root, branch, undefined, { wait: true }).catch(() => undefined)
   const pr = read?.value ? pickAgentPr(read.value, since, 'latest') : undefined
@@ -355,7 +355,7 @@ async function branchRequest(root: string, branch: string, since: string): Promi
 }
 
 /**
- * The requests a working run's agent opened since it started from any branch of its copies of other
+ * The requests a working session's agent opened since it started from any branch of its copies of other
  * repositories, by its account, each with its copy's name: a copy is the session's alone, and a
  * request from a second checkout made in it (`branches create`) is the session's as much as the one
  * from the copy's own branch (vikejs/vike#3858, #2577). Its record names them once it ends.
@@ -376,7 +376,7 @@ async function openedInCopies(agentId: string, since: string, account: string | 
 }
 
 /**
- * The requests a working run's agent noted as it opened them with `github open` (`opened.ts`), from
+ * The requests a working session's agent noted as it opened them with `github open` (`opened.ts`), from
  * wherever it opened them: the project's own (`own`), and other repositories' (`elsewhere`), each by
  * its repository's name, a clone it made outside its session among them (#2664). Its record names
  * them once its turn ends.
@@ -399,7 +399,7 @@ async function statesOfRepository(url: string, cwd: string): Promise<void> {
   await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug)])
 }
 
-/** One of a run's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
+/** One of a session's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
 export interface SessionPr {
   number: number
   url: string
@@ -407,15 +407,15 @@ export interface SessionPr {
 }
 
 /**
- * The run's pull requests, oldest first: the ones it opened before, the one its record names, then
- * its copies' (`copyPrs`), each with how it stands. A working run's record names none it opened
+ * The session's pull requests, oldest first: the ones it opened before, the one its record names, then
+ * its copies' (`copyPrs`), each with how it stands. A working session's record names none it opened
  * since it started: they are read off its checkout, the one on the branch it is on now and the ones
  * on the branches it left (a session sent one task after another, each on a branch of its own, all
- * in one run), the ones its agent opened from any branch of its copies (`openedInCopies`), and the
+ * in one session), the ones its agent opened from any branch of its copies (`openedInCopies`), and the
  * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
- * kept as its own (`keepOwner`) for the lists of runs, which mark
+ * kept as its own (`keepOwner`) for the lists of sessions, which mark
  * them on its row: its page, its Changes and its row in the sidebar show a request as soon as it is opened.
- * Read every few seconds while the run's page shows (`ReadPrs`).
+ * Read every few seconds while the session's page shows (`ReadPrs`).
  */
 export const sessionPrs = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<SessionPr[]> => {
   if (!isSessionId(agentId)) return []
@@ -424,7 +424,7 @@ export const sessionPrs = read(async (host: RpcHost, { agentId }: { agentId: str
   const copies = (session.copyPrs ?? []).filter(pr => pr.url !== session.pr?.url)
   const since = session.startedAt
   const working = session.status === 'working'
-  // The project's own folder is no checkout of the run's: the branches it was on since are the person's. The run's log, and its notes, are in its own folder.
+  // The project's own folder is no checkout of the session's: the branches it was on since are the person's. The session's log, and its notes, are in its own folder.
   const inFolder = worksInFolder(session.options)
   const checkout = working && !inFolder ? session.checkout : undefined
   const notesIn = working && inFolder ? worktreePath(host.root, agentId) : checkout
@@ -471,32 +471,32 @@ export const sessionPrs = read(async (host: RpcHost, { agentId }: { agentId: str
   })
 })
 
-/** The runs asked here to fix a request's failed checks, by id, with the request's address and when, until they are seen not working again: their hover says "Fixing…" meanwhile. */
+/** The sessions asked here to fix a request's failed checks, by id, with the request's address and when, until they are seen not working again: their hover says "Fixing…" meanwhile. */
 const fixAsked = new Map<string, { url: string; at: number }>()
 
-/** How long a run just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
+/** How long a session just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
 const FIX_STARTING_MS = 30_000
 
-/** What the hover of a request's failed checks says: whether a press here asked the run to fix them, the run working on it since. */
+/** What the hover of a request's failed checks says: whether a press here asked the session to fix them, the session working on it since. */
 export interface ChecksHelp {
   asked: boolean
 }
 
-/** Whether `url` names one of the run's requests: one its record keeps (the one it is on, the ones before it, its copies'), or one GitHub lists from the branch it is on, which its record may not name yet. */
+/** Whether `url` names one of the session's requests: one its record keeps (the one it is on, the ones before it, its copies'), or one GitHub lists from the branch it is on, which its record may not name yet. */
 function isSessionsRequest(session: SessionSummary | undefined, url: string): boolean {
   if (session?.pr?.url === url || (session?.earlierPrs ?? []).some(pr => pr.url === url) || (session?.copyPrs ?? []).some(pr => pr.url === url)) return true
   const listed = requestAt(url)
   return listed !== undefined && session?.branch !== undefined && listed.branch === session.branch
 }
 
-/** What the hover of the run's request at `url` offers for its conflict and its failed checks ({@link ChecksHelp}). */
+/** What the hover of the session's request at `url` offers for its conflict and its failed checks ({@link ChecksHelp}). */
 export const checksHelp = read(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<ChecksHelp> => {
   if (!isSessionId(agentId) || typeof url !== 'string') return { asked: false }
   const session = await sessionOf(host, agentId)
   return { asked: fixAskedOf(agentId, session) === url }
 })
 
-/** The request a press here asked the run to fix, while it is taken to be on it: starting, or working since. */
+/** The request a press here asked the session to fix, while it is taken to be on it: starting, or working since. */
 function fixAskedOf(agentId: string, session: SessionSummary | undefined): string | undefined {
   const asked = fixAsked.get(agentId)
   if (asked !== undefined && session?.status !== 'working' && Date.now() - asked.at > FIX_STARTING_MS) fixAsked.delete(agentId)
@@ -504,9 +504,9 @@ function fixAskedOf(agentId: string, session: SessionSummary | undefined): strin
 }
 
 /**
- * Ask the run to fix its request: it goes on with its conflict with the branch it goes into and each
+ * Ask the session to fix its request: it goes on with its conflict with the branch it goes into and each
  * failed check, in the words an automation that hands them tells them in (`FIX_CHECK_ASK`), with each check's log.
- * Refused while the run works: it is told one thing to fix at a time, and what an automation handed it may be what it is on.
+ * Refused while the session works: it is told one thing to fix at a time, and what an automation handed it may be what it is on.
  */
 export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {
   if (!isSessionId(agentId) || typeof url !== 'string') return { ok: false, error: 'Unknown session.' }

@@ -10,7 +10,7 @@ import { readRepoOwners } from './repo-owners.js'
 
 // The GitHub repositories the picker lists: each OpenAgent account's own, as itself, the person's
 // own account's public ones, read with no login, and each owner the person named, as the account
-// runs use; read behind the answer and kept.
+// sessions use; read behind the answer and kept.
 
 const listingPeople = hostedWiring.people
 const publicListing = (login: string, names: string[]) => names.map(name => ({ address: `github.com/${login}/${name}`, url: `https://github.com/${login}/${name}`, private: false }))

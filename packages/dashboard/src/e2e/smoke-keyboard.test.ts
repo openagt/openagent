@@ -75,7 +75,7 @@ test('Add in "Add project" keeps the keyboard while it waits and takes no second
   }, { callsEach: true })
 })
 
-test('Escape in a question over a working run closes the question and stops nothing', needsChrome, async () => {
+test('Escape in a question over a working session closes the question and stops nothing', needsChrome, async () => {
   await flow('escape-question', async page => {
     // github's offer of a repository for the project, as its server part would answer it.
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/repositoryOffer`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: { repository: 'demo/shop' } } }) }))

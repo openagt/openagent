@@ -8,17 +8,17 @@ import type { AgentAccount, AgentLogins, LoginWho, UsageWindow } from '@openagt/
 
 // How full each account is, now where it can be known: the agent reads it where it can
 // (`CodingAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
-// cannot read says what its last run saw. An account a limit keeps out is read since the limit, and
+// cannot read says what its last session saw. An account a limit keeps out is read since the limit, and
 // one whose reading has room is freed on the list: its limit went early (a bigger plan). One its
 // agent refused is freed so only when the person asks to check again. One with no reading whose plan
-// ended (`planEnded`) is kept out as one its agent refused, before a run is tried on it (#3249).
+// ended (`planEnded`) is kept out as one its agent refused, before a session is tried on it (#3249).
 
-/** How full one account is, as `usage` answers: its windows shortest first. `at` when this is what its last run saw rather than a reading now. */
+/** How full one account is, as `usage` answers: its windows shortest first. `at` when this is what its last session saw rather than a reading now. */
 export interface AccountUsage {
   name: string
   windows: UsageWindow[]
   at?: number
-  /** No reading has named it yet (added or renamed since the last, or none taken since OpenAgent started): what its last run saw stands in until one does. */
+  /** No reading has named it yet (added or renamed since the last, or none taken since OpenAgent started): what its last session saw stands in until one does. */
   unread?: true
 }
 
@@ -41,7 +41,7 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
   // One its agent refused is freed by a reading only when the person asked to check again: room in its windows says nothing of its plan, but they may have just paid.
   if (live && limited && (recheck || account.refused === undefined) && readingHasRoom(live, now)) markFree(account.name, wiring.path(logins.list))
   if (live) {
-    // The order runs take the accounts in goes by what is read here, so it is the one the card's resets say.
+    // The order sessions take the accounts in goes by what is read here, so it is the one the card's resets say.
     const { plan } = await logins.whoIs(account, wiring.env).catch((): LoginWho => ({}))
     notePlace(account.name, live, plan, wiring.path(logins.list))
     return { name: account.name, windows: shown(live, now) }
@@ -54,7 +54,7 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
 /**
  * How full `account` of the coding agent `agent` is now, for what starts sessions by itself: the
  * agent's own reading, which the accounts card shows. None where the agent cannot read it now (it is
- * signed out, or its service does not answer): what the account's last run saw is not said in its
+ * signed out, or its service does not answer): what the account's last session saw is not said in its
  * place, as the account may have been used elsewhere since.
  */
 export async function readAccountUsage(plugins: PackagePlugins, agent: string, account: AgentAccount, env: NodeJS.ProcessEnv = process.env): Promise<UsageWindow[] | undefined> {
@@ -63,7 +63,7 @@ export async function readAccountUsage(plugins: PackagePlugins, agent: string, a
 }
 
 /**
- * How full each account of each list is, in the order runs try them: on a computer shared by a team,
+ * How full each account of each list is, in the order sessions try them: on a computer shared by a team,
  * the caller's and the shared ones. `recheck`: the person asked to check the limits again, so an
  * account a limit keeps out is read anew, no reading kept from before answering for it.
  */
@@ -87,7 +87,7 @@ const lastReadings = new Map<string, { at: number; usage?: Record<string, Accoun
  * How full each account is, as a page asks it (`usage`): the last reading at once, and a new one
  * taken behind the answer once it is {@link USAGE_FRESH_MS} old, which the next ask gets. A reading
  * runs each agent's CLI (Claude Code's `/usage` takes seconds), which held the page's call that
- * long. With no reading yet since OpenAgent started, the answer is what each account's last run
+ * long. With no reading yet since OpenAgent started, the answer is what each account's last session
  * saw, said with when it was. `key` is the caller's: on a computer shared by a team, each person's.
  */
 export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageAnswer> {
@@ -102,7 +102,7 @@ export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageA
 
 /**
  * The last reading for the accounts there are now: one it does not name (added, or renamed since,
- * #2529) is what its last run saw until the next reading; one no longer there is left out.
+ * #2529) is what its last session saw until the next reading; one no longer there is left out.
  */
 function sameAccounts(reading: Record<string, AccountUsage[]>, recorded: Record<string, AccountUsage[]>): Record<string, AccountUsage[]> {
   return Object.fromEntries(Object.entries(recorded).map(([list, now]) => [list, now.map(account => reading[list]?.find(read => read.name === account.name) ?? account)]))
@@ -121,7 +121,7 @@ export function takeReading(wiring: LoginWiring, key: string, recheck = false): 
   return taking
 }
 
-/** What each account's last run saw, with when it was: what is known with no reading taken, each said unread. */
+/** What each account's last session saw, with when it was: what is known with no reading taken, each said unread. */
 async function recordedUsage(wiring: LoginWiring): Promise<Record<string, AccountUsage[]>> {
   const all = await wiring.logins()
   const caller = callerFromEnv(wiring.env)

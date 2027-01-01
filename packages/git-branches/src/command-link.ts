@@ -2,17 +2,17 @@ import { lstat, readlink, stat, unlink } from 'node:fs/promises'
 import { delimiter, dirname, isAbsolute } from 'node:path'
 
 /**
- * The commands of a run's skills, on its agent's PATH: a skill's text runs its command by its name
+ * The commands of a session's skills, on its agent's PATH: a skill's text runs its command by its name
  * (`tickets list`, `branches rename <name>`), and the agent finds it in the folder of the package
  * that ships it, the very copy that made its checkout, with nothing downloaded.
  *
  * Never in the checkout's `node_modules/.bin`: the project's own package manager (pnpm, npm, yarn,
  * bun) rewrites that folder on every install, and an agent that installed the project's packages
  * lost its tools there, then asked npm for packages that are not on it. Nor anywhere else in the
- * checkout: nothing of the run's tools is in the project's files.
+ * checkout: nothing of the session's tools is in the project's files.
  */
 
-/** A package whose commands a run's agent is given: its name, its directory (the one holding its `package.json`), and its commands, each a name and its script. */
+/** A package whose commands a session's agent is given: its name, its directory (the one holding its `package.json`), and its commands, each a name and its script. */
 export interface PackageLink {
   name: string
   dir: string
@@ -26,8 +26,8 @@ export function commandDirs(packages: readonly PackageLink[]): string[] {
 
 /**
  * `path` (a PATH's value) with the folders of `packages`' commands before it: the agent's command
- * of a name is the run's, whatever else on this computer is called so. A folder already on it moves
- * to the front, so a run's PATH does not grow with each leg that sets it again.
+ * of a name is the session's, whatever else on this computer is called so. A folder already on it moves
+ * to the front, so a session's PATH does not grow with each leg that sets it again.
  */
 export function pathWithCommands(packages: readonly PackageLink[], path: string | undefined): string {
   const dirs = commandDirs(packages)

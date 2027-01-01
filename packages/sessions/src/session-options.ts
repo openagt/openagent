@@ -5,8 +5,8 @@ import type { SkillsOptions } from './skills-options.js'
 import type { TeamCaller } from '@openagt/team'
 
 /**
- * A run's options: one slice per module, each written by the module's control under the message
- * box, read by its run step, and kept on the run's record. A profile is a saved set of them. Each
+ * A session's options: one slice per module, each written by the module's control under the message
+ * box, read by its session step, and kept on the session's record. A profile is a saved set of them. Each
  * package says what its own slice is.
  */
 export interface SessionOptions {
@@ -14,11 +14,11 @@ export interface SessionOptions {
   github?: GitHostOptions
   'git-branches'?: GitBranchesOptions
   skills?: SkillsOptions
-  /** The Auto menu's pick, which git-branches and github act on: how far the run takes its work; absent, only what its prompt asks. */
+  /** The Auto menu's pick, which git-branches and github act on: how far the session takes its work; absent, only what its prompt asks. */
   publish?: Publish
   plugins?: PluginsOptions
   profiles?: ProfilesOptions
-  /** On a computer shared by a team, who the run is for: their logins, and the shared ones, are the ones it uses. Set by the app, never picked. */
+  /** On a computer shared by a team, who the session is for: their logins, and the shared ones, are the ones it uses. Set by the app, never picked. */
   caller?: TeamCaller
 }
 
@@ -38,7 +38,7 @@ export function contextPickOf(value: unknown): ContextPick | undefined {
   return typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= LEAST_CONTEXT_CAP ? tokens : undefined
 }
 
-/** The pick of no account, over one the session's profile has: its run starts on the first with room, as where none is picked. No account goes by it, as one needs a name. */
+/** The pick of no account, over one the session's profile has: its session starts on the first with room, as where none is picked. No account goes by it, as one needs a name. */
 export const AUTOMATIC_ACCOUNT = ''
 
 /** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
@@ -49,9 +49,9 @@ export interface AgentDriverOptions {
   effort?: string
   /** How much conversation the session holds before its agent compacts it: tokens, or the model's full window; sessions' own default when absent. */
   context?: ContextPick
-  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
+  /** The account of the coding agent's the session starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
   account?: string
-  /** The Claude accounts the run's turns take, as the Accounts page names them; every one of the computer's when none of them is on it. */
+  /** The Claude accounts the session's turns take, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]
@@ -63,7 +63,7 @@ export type AgentPicks = Pick<AgentDriverOptions, 'model' | 'effort' | 'account'
 /** agent-driver's slice of a profile: the coding agent a session starts on, and what each one starts on, by its id, whichever it is (#3232). */
 export type ProfileAgentOptions = Omit<AgentDriverOptions, keyof AgentPicks> & { agents?: Record<string, AgentPicks> }
 
-/** profiles' slice: the profile the run is on, whose options it gets under the ones picked for it. */
+/** profiles' slice: the profile the session is on, whose options it gets under the ones picked for it. */
 export interface ProfilesOptions {
   /** The profile, by its id; Default when absent. */
   profile?: string

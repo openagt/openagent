@@ -4,7 +4,7 @@ import { cachedRead } from './dashboard/cache.js'
 import { distributionApp } from './distribution-app.js'
 
 /**
- * What a project's page and its row in the picker say of it beside its runs (#1500): what the
+ * What a project's page and its row in the picker say of it beside its sessions (#1500): what the
  * person has to fix there, and how it stands where nothing is wrong. Read as the projects are,
  * from what knows it: the modules on in the project say what needs setting up (the `setup` items
  * of `ui.attention`: a shared project whose data does not converge with its remote is one,

@@ -5,7 +5,7 @@ import { fakeHost } from './test-host.js'
 import { POPULATE_ACTION, populateId, UPDATE_TICKETS_PROMPT } from '../src/module.js'
 
 // "Update tickets", the fix of this computer's step "Populate the tickets" (`../src/attention.ts`):
-// a run on the update prompt, in the project the step's item names.
+// a session on the update prompt, in the project the step's item names.
 const fix = tickets.hooks['ui.action']!.find((action: UiAction): action is UiActionAt<'attention.fix'> => action.place === 'attention.fix' && action.id === POPULATE_ACTION)!
 
 describe('the fix of "Populate the tickets"', () => {

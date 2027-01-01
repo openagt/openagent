@@ -10,13 +10,13 @@ import { isPublish, PUBLISH_LEVELS, type Publish } from '../on-git-host.js'
 
 /**
  * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does
- * anything (#2758: a watcher spawned runs with `--called-by` and no `--row`, which every run
- * refused at once, and nothing said so but the run's stderr). Its own command reads it here, and
+ * anything (#2758: a watcher spawned sessions with `--called-by` and no `--row`, which every session
+ * refused at once, and nothing said so but the session's stderr). Its own command reads it here, and
  * so does whoever spawns it ({@link spawnSession}): a line it would refuse is refused in the spawner,
  * before any process.
  */
 
-/** The flags of `run`: what a run is asked, how its process is started, and what a resume continues it with. */
+/** The flags of `run`: what a session is asked, how its process is started, and what a resume continues it with. */
 export const RUN_FLAGS = {
   id: { type: 'string' },
   model: { type: 'string' },
@@ -69,7 +69,7 @@ export interface RunLine {
   positionals: string[]
   values: ParsedArgs<typeof RUN_FLAGS>['values']
   publish?: Publish
-  /** A resume takes the run's level away: from there on its prompts go as written. */
+  /** A resume takes the session's level away: from there on its prompts go as written. */
   noLevel: boolean
   calledBy?: string
   context?: ContextPick
@@ -80,7 +80,7 @@ export interface RunLine {
 
 /**
  * Read `args`, the arguments of `run` (after the command's name), and refuse, as a usage error,
- * what no run takes whatever its computer: flags that do not go together, values no flag takes.
+ * what no session takes whatever its computer: flags that do not go together, values no flag takes.
  * What depends on the computer (a coding agent, an image or a file kept, a repo, the environment) is the
  * command's to check.
  */
@@ -90,36 +90,36 @@ export function readRunLine(args: string[]): RunLine {
   const noLevel = values.resume !== undefined && values.publish === NO_PUBLISH
   if (values.publish !== undefined && publish === undefined && !noLevel) throw new UsageError(`unknown publish level "${values.publish}"; the levels are ${PUBLISH_LEVELS.join(', ')}${values.resume !== undefined ? `, or ${NO_PUBLISH}` : ''}`)
   if (values.resume !== undefined) {
-    if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a run continues on the coding agent its record names')
-    if (values.id !== undefined) throw new UsageError('--resume takes no --id: a run continues under its own')
-    if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a run\'s first prompt only')
-    if (values.task !== undefined) throw new UsageError('--resume takes no --task: a run is named as it first starts')
-    if (values.item !== undefined) throw new UsageError('--resume takes no --item: a run is named as it first starts')
-    if (values.started !== undefined) throw new UsageError('--resume takes no --started: a run continues from the start its record names')
-    if (values.base !== undefined) throw new UsageError('--resume takes no --base: a run continues on its own branch')
-    if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
-    if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a run continues on its own branch')
-    if (values['in-folder']) throw new UsageError('--resume takes no --in-folder: a run continues where its record says it works')
-    if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
+    if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a session continues on the coding agent its record names')
+    if (values.id !== undefined) throw new UsageError('--resume takes no --id: a session continues under its own')
+    if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a session\'s first prompt only')
+    if (values.task !== undefined) throw new UsageError('--resume takes no --task: a session is named as it first starts')
+    if (values.item !== undefined) throw new UsageError('--resume takes no --item: a session is named as it first starts')
+    if (values.started !== undefined) throw new UsageError('--resume takes no --started: a session continues from the start its record names')
+    if (values.base !== undefined) throw new UsageError('--resume takes no --base: a session continues on its own branch')
+    if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a session continues into the branch its record names')
+    if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a session continues on its own branch')
+    if (values['in-folder']) throw new UsageError('--resume takes no --in-folder: a session continues where its record says it works')
+    if (values.for !== undefined) throw new UsageError('--resume takes no --for: a session continues for what its record names')
     if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
     if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
-    if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a run')
-    if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
+    if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a session')
+    if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the session goes on with what waits for it')
   }
-  if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
+  if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a session")
   if (values.plugin !== undefined && (values.resume === undefined || values.row === undefined || !values.plugin.trim())) throw new UsageError('--plugin names, on a resume with --row, the plugin whose skill gives the row')
   const calledBy = values['called-by']?.trim()
-  if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
-  if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')
-  if (values['by-agent'] && (calledBy === undefined || values.resume !== undefined)) throw new UsageError("--by-agent says, with --called-by, that an agent's account, no person, called for a new run")
+  if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the session')
+  if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new session: the row started it on its own')
+  if (values['by-agent'] && (calledBy === undefined || values.resume !== undefined)) throw new UsageError("--by-agent says, with --called-by, that an agent's account, no person, called for a new session")
   const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
   if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
-  if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
-  if (values['in-folder'] && (values.branch !== undefined || values.base !== undefined)) throw new UsageError("--in-folder takes no --branch or --base: the run is on the branch the project's folder has out")
+  if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the session works on a branch that exists')
+  if (values['in-folder'] && (values.branch !== undefined || values.base !== undefined)) throw new UsageError("--in-folder takes no --branch or --base: the session is on the branch the project's folder has out")
   if (values['in-folder'] && publish !== undefined && publish !== 'commit') throw new UsageError('--in-folder takes no --publish past commit: publishing takes a branch of its own')
   if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch needs a branch name')
   if (values['pr-base'] !== undefined && !values['pr-base'].trim()) throw new UsageError('--pr-base needs a branch name')
-  if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the run is for')
+  if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the session is for')
   const images = values.image ?? []
   const notAnImage = images.find(name => !isAgentImage(name))
   if (notAnImage !== undefined) throw new UsageError(`--image names a PNG, JPEG, GIF or WebP image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
@@ -131,11 +131,11 @@ export function readRunLine(args: string[]): RunLine {
   if (values.attach !== undefined && !values.attach.trim()) throw new UsageError('--attach needs a text')
   if (values.task !== undefined && !values.task.trim()) throw new UsageError('--task needs a text')
   if (values.item?.some(item => !item.trim())) throw new UsageError('--item needs a text')
-  if (values.task !== undefined && values.item !== undefined) throw new UsageError('--task takes no --item: a run is started for one task, or for the items its command works on')
+  if (values.task !== undefined && values.item !== undefined) throw new UsageError('--task takes no --item: a session is started for one task, or for the items its command works on')
   const projects = values.projects !== undefined ? projectsFlag(values.projects) : undefined
-  if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a run spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
+  if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a session spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
   if (values.resume === undefined && positionals[0] === undefined) throw new UsageError('expected 1 argument(s), got 0')
-  if (values.detach && values.id !== undefined) throw new UsageError('--detach takes no --id: the run\'s id is minted and answered')
+  if (values.detach && values.id !== undefined) throw new UsageError('--detach takes no --id: the session\'s id is minted and answered')
   return { positionals, values, ...(publish !== undefined ? { publish } : {}), noLevel, ...(calledBy !== undefined ? { calledBy } : {}), ...(context !== undefined ? { context } : {}), images, files, ...(projects !== undefined ? { projects } : {}) }
 }
 
@@ -179,13 +179,13 @@ export function parseWithTexts<O extends Options>(args: string[], options: O, mi
   return parseCommandArgs(withTextsApart(args, options), options, min, max)
 }
 
-/** The longest line handed to a run's process as its arguments, in bytes: Linux takes no argument past 128 KiB, and a log pasted into a prompt is longer. */
+/** The longest line handed to a session's process as its arguments, in bytes: Linux takes no argument past 128 KiB, and a log pasted into a prompt is longer. */
 const LINE_MOST = 100 * 1024
 
 /** In place of a line longer than that: the file it is in follows. */
 const LINE_FILE = '--line-file'
 
-/** The arguments to start a run's process with, for it to have `args`: themselves, or the file they are written to when they are too long, which it takes away as it reads it ({@link givenLine}). */
+/** The arguments to start a session's process with, for it to have `args`: themselves, or the file they are written to when they are too long, which it takes away as it reads it ({@link givenLine}). */
 export async function handedLine(args: string[], file: string): Promise<string[]> {
   if (args.reduce((bytes, arg) => bytes + Buffer.byteLength(arg), 0) <= LINE_MOST) return args
   await writeFile(file, JSON.stringify(args), { mode: 0o600 })

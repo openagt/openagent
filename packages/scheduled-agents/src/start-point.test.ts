@@ -8,7 +8,7 @@ import type { GitRunner } from '@openagt/git'
 import { atStartOf, isOnCommit, readStartPoint } from './start-point.js'
 import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './testing.js'
 
-// Where a run's checkout starts and whether a skill's file is there, read off real git: a remote's
+// Where a session's checkout starts and whether a skill's file is there, read off real git: a remote's
 // default branch, a repository with no remote, links on the way to the file, a commit that cannot be read.
 
 const WORK_QUEUE = '.claude/skills/work-queue/SKILL.md'
@@ -29,7 +29,7 @@ async function otherClone(repo: string): Promise<string> {
   return other
 }
 
-test("a skill is where a run's checkout starts once it is on origin's default branch: not when only written, not when only committed here", async () => {
+test("a skill is where a session's checkout starts once it is on origin's default branch: not when only written, not when only committed here", async () => {
   const repo = await testRepo()
   try {
     const atStart = (file: string) => atStartOf(repo, git)(file)
@@ -48,7 +48,7 @@ test("a skill is where a run's checkout starts once it is on origin's default br
   }
 })
 
-test('the start point is brought up to date like a run\'s checkout: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
+test('the start point is brought up to date like a session\'s checkout: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
   const repo = await testRepo()
   let other = ''
   try {

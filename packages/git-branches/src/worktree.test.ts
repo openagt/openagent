@@ -420,7 +420,7 @@ test('removeWorktree falls back to --force when git calls the checkout unclean (
 // #786's point — a finished agent's edit must survive teardown — now holds by keeping, not by
 // committing (#1638): the package commits nothing for an agent. A dirty checkout reads dirty and
 // is the caller's to keep; once the agent has committed, the branch outlives the checkout.
-test('a run worktree reads dirty until the agent commits; the branch then outlives it (#786/#1638)', async () => {
+test('a session worktree reads dirty until the agent commits; the branch then outlives it (#786/#1638)', async () => {
   const git = nodeGitRunner()
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'worktree-')))
   try {
@@ -444,7 +444,7 @@ test('a run worktree reads dirty until the agent commits; the branch then outliv
 
     // The branch outlived the worktree and carries the edit.
     const shown = await git(['show', `${branch}:index.html`], repo)
-    assert.match(shown, /Welcome!/, 'the edit survives on the run branch')
+    assert.match(shown, /Welcome!/, 'the edit survives on the session branch')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

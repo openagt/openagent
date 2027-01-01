@@ -8,7 +8,7 @@ import { copiedFrom } from './session-folder.js'
 
 /**
  * What a branch holds and where it stands (#1774): the caller's read of a finished agent's
- * work, for the run page's handoff and the "never pushed" queue. Git facts only, read from the
+ * work, for the session page's handoff and the "never pushed" queue. Git facts only, read from the
  * project's repository, so the answer is the same whether or not the agent's checkout still
  * exists: the commits the branch has beyond the project's default branch, the files they
  * changed, whether the remote has the tip, whether the default branch already contains it, and
@@ -77,7 +77,7 @@ const SEP = String.fromCharCode(31)
  * `from` is the commit they were made at, when the caller knows it; one this computer does not
  * have is no base, and the default branch is.
  *
- * A run's page asks its branch for two of its parts a moment apart (its handoff, its pull
+ * A session's page asks its branch for two of its parts a moment apart (its handoff, its pull
  * request), and each read starts a dozen gits, every one of which holds OpenAgent while it
  * forks. So an answer stands while the repository's refs, HEAD, index and config stay as they are
  * (`repositoryStamp`), and its checkouts with what each has out ({@link checkoutsStamp}): a commit,
@@ -330,7 +330,7 @@ export function soft(git: GitRunner, cwd: string): (args: string[]) => Promise<s
 
 /**
  * The project's default branch: origin's ({@link originDefaultBranch}), which a session's branch
- * starts from, else the first local conventional one. Read again only once the refs it is read from changed (`keptGit`): a run's page reads its
+ * starts from, else the first local conventional one. Read again only once the refs it is read from changed (`keptGit`): a session's page reads its
  * branch for two of its parts at once.
  */
 export async function detectBase(git: GitRunner, repo: string): Promise<string | undefined> {

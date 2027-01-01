@@ -5,7 +5,7 @@
 //   `$XDG_CONFIG_HOME`: the registry, with the developer's own projects, preferences and saved
 //   computers. A test that read or wrote the real one would see their projects as its own, and
 //   change them. Each test file has its own inside it (`test-file-home.mjs`): files run at once,
-//   and two runs of theirs with the same id shared a session's folder.
+//   and two sessions of theirs with the same id shared a session's folder.
 // - None of the variables an OpenAgent run hands its agent (`OPENAGENT_*`, `AGENT_ID`). An agent
 //   that ran a project's tests passed its own skills on, so a test's empty project held tickets and
 //   a queue, and seven tests failed in every agent's checkout alone. Kept: `OPENAGENT_NETWORK_TESTS`,

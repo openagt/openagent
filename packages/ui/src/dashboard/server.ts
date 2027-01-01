@@ -105,7 +105,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       if (!team) return then()
       void team
         .admits(req)
-        // What it calls, a module's function or a run it starts, knows whom it is for (team/caller.ts).
+        // What it calls, a module's function or a session it starts, knows whom it is for (team/caller.ts).
         .then(admission => (admission.admitted ? asCaller(admission.caller, then) : void res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ error: 'Sign in first.' }))))
         .catch(() => {
           if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('the team failed')

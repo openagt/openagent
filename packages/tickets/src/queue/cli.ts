@@ -24,7 +24,7 @@ ${helpRows([
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void

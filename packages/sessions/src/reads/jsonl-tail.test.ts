@@ -109,7 +109,7 @@ test('JsonlTailer reads a character whole when a read ends in the middle of it',
   }
 })
 
-test('JsonlTailer resets when the log is truncated by a fresh run', async () => {
+test('JsonlTailer resets when the log is truncated by a fresh session', async () => {
   const dir = await tmpWorkspace()
   const path = join(dir, 'log.jsonl')
   try {

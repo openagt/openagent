@@ -5,8 +5,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { acquireSessionLock, handOverSessionLock, lockHolder, releaseSessionLock, sessionLockPath } from './session-lock.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
-// The run's lock on a real repository: one holder at a time, a dead holder holds nothing, a
-// detached run's parent hands it to the run's process.
+// The session's lock on a real repository: one holder at a time, a dead holder holds nothing, a
+// detached session's parent hands it to the session's process.
 
 test('a free lock is taken; a live holder is waited for; a dead one holds nothing; its own pid is its own', async () => {
   const repo = await testRepo()
@@ -35,7 +35,7 @@ test('a free lock is taken; a live holder is waited for; a dead one holds nothin
   }
 })
 
-test("a parent hands the lock to the run's process; a hand-over from a process that does not hold it changes nothing", async () => {
+test("a parent hands the lock to the session's process; a hand-over from a process that does not hold it changes nothing", async () => {
   const repo = await testRepo()
   try {
     await acquireSessionLock(repo, 'r', { pid: 20, isAlive: () => true })
@@ -43,7 +43,7 @@ test("a parent hands the lock to the run's process; a hand-over from a process t
     assert.equal((await readFile(sessionLockPath(repo, 'r'), 'utf8')).trim(), '20')
     await handOverSessionLock(repo, 'r', 20, 21)
     assert.equal((await readFile(sessionLockPath(repo, 'r'), 'utf8')).trim(), '21')
-    // The run's process finds its own pid there and goes on at once.
+    // The session's process finds its own pid there and goes on at once.
     await acquireSessionLock(repo, 'r', { pid: 21, isAlive: () => true, pollMs: 60_000 })
   } finally {
     await removeRepo(repo)

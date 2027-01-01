@@ -13,40 +13,40 @@ import { safeRepoPath } from '@openagt/ui/checkout-file'
 import { CONTEXT_LINES } from './context-lines.js'
 import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
 
-// What a run changed, for the agent page's Changes pane, for as long as git still has it. The run's
-// checkout while it exists; once it is reclaimed, the run's branch, local or on origin; once the
-// branch is gone too, the commit its pull request merged as, or, for a run its main agent landed,
-// the last commit its record kept. A run's record says the commit its own work begins at. A run
+// What a session changed, for the agent page's Changes pane, for as long as git still has it. The session's
+// checkout while it exists; once it is reclaimed, the session's branch, local or on origin; once the
+// branch is gone too, the commit its pull request merged as, or, for a session its main agent landed,
+// the last commit its record kept. A session's record says the commit its own work begins at. A session
 // started from a branch other than the default one (a subagent starts from its main agent's) is
 // measured from it: measured from the default branch, the other branch's work would read as its
-// own. So is a run whose work the default branch already contains: measured from that branch,
+// own. So is a session whose work the default branch already contains: measured from that branch,
 // nothing would be left of it.
-// A run that ended `done`, `failed`
+// A session that ended `done`, `failed`
 // or `stopped` on this computer and left no checkout, no branch and no pull request changed nothing:
 // its branch went with its checkout because the remote already had everything on it, so the pane
-// lists nothing. Any other run is never judged so: one from another
+// lists nothing. Any other session is never judged so: one from another
 // computer may simply not have its branch here. Every source is read through git by ref in the
 // project's own repository, never copied, and never fetched: the pane polls, and a fetch on a poll
-// is a network call. A run none of them is left for is gone, and says so.
+// is a network call. A session none of them is left for is gone, and says so.
 
 /**
- * Where a run's work is read from, the commit its changes are measured from (`base`), and
+ * Where a session's work is read from, the commit its changes are measured from (`base`), and
  * whether its committed work is merged: the default branch already has it, or its pull request
  * merged it. A merge commit and a landed commit are merged by what they are.
  */
 export type AgentWorkAt =
   | { source: 'checkout'; path: string; base?: string; merged: boolean }
-  /** The run works in the project's own folder: what is uncommitted there, its edits and the person's, which nothing tells apart. */
+  /** The session works in the project's own folder: what is uncommitted there, its edits and the person's, which nothing tells apart. */
   | { source: 'folder'; path: string }
   | { source: 'branch'; branch: string; ref: string; base?: string; merged: boolean }
   | { source: 'merge'; number: number; ref: string; base?: string }
-  /** The run's work was landed and its branch went: the last commit of its work. */
+  /** The session's work was landed and its branch went: the last commit of its work. */
   | { source: 'landed'; ref: string; base?: string }
-  /** The run changed nothing. */
+  /** The session changed nothing. */
   | { source: 'unchanged' }
-  /** The run is starting here, its checkout not made yet: nothing is changed yet. */
+  /** The session is starting here, its checkout not made yet: nothing is changed yet. */
   | { source: 'starting' }
-  /** The run is recorded running elsewhere, or its pull request is still being looked up: a later read knows. */
+  /** The session is recorded running elsewhere, or its pull request is still being looked up: a later read knows. */
   | { source: 'pending' }
   | { source: 'gone' }
 
@@ -60,7 +60,7 @@ export interface FileMark {
 }
 
 /**
- * What the pane lists for a run: the paths it changed. `merged` says the run changed something and
+ * What the pane lists for a session: the paths it changed. `merged` says the session changed something and
  * all of it is merged, nothing left uncommitted: the pane still lists the changes, and says so.
  */
 export type AgentChanges =
@@ -104,12 +104,12 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 }
 
 /**
- * What the run's changes are measured from: where `tip` left the default branch, or where it left
- * `from`, the commit the run's record says its own work begins at, when it names one this computer
- * has. The default branch's answer stands while the run left it at or after that commit and its
- * work is not in it yet: what the run took in from the default branch since is then not marked
+ * What the session's changes are measured from: where `tip` left the default branch, or where it left
+ * `from`, the commit the session's record says its own work begins at, when it names one this computer
+ * has. The default branch's answer stands while the session left it at or after that commit and its
+ * work is not in it yet: what the session took in from the default branch since is then not marked
  * as its own. The record's commit answers otherwise: for work the default branch already
- * contains, where nothing would be left to mark, and for a run that left the default branch
+ * contains, where nothing would be left to mark, and for a session that left the default branch
  * before that commit, which is one started from another branch.
  */
 async function forkPoint(ask: (args: string[]) => Promise<string>, tip: string, from: string | undefined): Promise<string | undefined> {
@@ -131,7 +131,7 @@ async function inDefaultBranch(ask: (args: string[]) => Promise<string>, tip: st
 }
 
 /**
- * Where the work of the run's copy `repo` of another repository is: the copy's own folder in the
+ * Where the work of the session's copy `repo` of another repository is: the copy's own folder in the
  * session's folder, a clone on its own branch, measured as a checkout is, from where it left its
  * default branch, with the commit it was made at as the copy names it (git-branches'
  * `openagent.start`). Gone for a name that is no folder's own, and for
@@ -150,11 +150,11 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
 }
 
 /**
- * Where the run `agentId` of the project the host reads has its work: its checkout, else its
+ * Where the session `agentId` of the project the host reads has its work: its checkout, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
- * as, else the commit its record kept when it was landed, else, for a run that changed
+ * as, else the commit its record kept when it was landed, else, for a session that changed
  * nothing, the default branch, else gone. A branch the
- * default branch already contains (a true merge) shows no change when the run's record names no
+ * default branch already contains (a true merge) shows no change when the session's record names no
  * start, so there the merge commit is preferred when this computer has it.
  *
  * A checkout and a branch also say whether their committed work is merged: the default branch
@@ -166,8 +166,8 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'project' | 
   const ask = asker(git, root)
   const [session] = await projectSessions(host).sessions({ ids: [agentId] }).catch(() => [])
   const facts = session?.facts?.['git-branches']
-  // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
-  // source, and the run is not starting either: it just ended, and its record may not say so yet.
+  // A checkout listed a moment ago may have been reclaimed since, as the session ended: then it is no
+  // source, and the session is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = session?.checkout !== undefined && !existsSync(session.checkout)
   if (session?.checkout && !reclaimed) {
     // In the project's own folder the commits are the branch's, the person's: only what is not committed there is shown.
@@ -176,7 +176,7 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'project' | 
     const base = await forkPoint(inCheckout, 'HEAD', facts?.baseCommit)
     return { source: 'checkout', path: session.checkout, ...(base ? { base } : {}), merged: await inDefaultBranch(inCheckout, 'HEAD') }
   }
-  // Nothing known of the run yet: it is starting. A run writes its record, then makes its checkout
+  // Nothing known of the session yet: it is starting. A session writes its record, then makes its checkout
   // from origin's default branch, seconds after the page that started it opened.
   if (!session) return starting(ask, root, git, undefined)
   const branch = session.branch
@@ -211,7 +211,7 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'project' | 
     const base = await forkPoint(ask, landed, facts?.baseCommit)
     return { source: 'landed', ref: landed, ...(base ? { base } : {}) }
   }
-  // Its branch is gone and nothing else holds its work: the one rule for a run that changed nothing.
+  // Its branch is gone and nothing else holds its work: the one rule for a session that changed nothing.
   if (changedNothing(session, thisHost)) {
     const main = await defaultBranch(ask)
     if (main && (await commitOf(ask, main))) return { source: 'unchanged' }
@@ -224,7 +224,7 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'project' | 
 }
 
 /**
- * A run starting here: the branch its record says it was told to start from, else origin's default
+ * A session starting here: the branch its record says it was told to start from, else origin's default
  * branch, which its checkout is made from (the project's HEAD in a repository with no remote);
  * pending when there is none, or when the branch named is not here.
  */
@@ -243,7 +243,7 @@ interface Span {
 }
 
 /**
- * Where a source's committed work is read. None for a source with nothing measured: a run that
+ * Where a source's committed work is read. None for a source with nothing measured: a session that
  * changed nothing, one starting, pending or gone, and one whose start is not known.
  */
 function spanOf(root: string, at: AgentWorkAt): Span | undefined {
@@ -293,10 +293,10 @@ export async function pendingChanges(cwd: string, git: GitRunner = nodeGitRunner
 }
 
 /**
- * The pane's answer for a resolved source. A checkout marks both what the run committed since it
+ * The pane's answer for a resolved source. A checkout marks both what the session committed since it
  * forked and what is on disk uncommitted, the uncommitted mark winning a path marked both: it is
  * what the file is now. The project's own folder marks what is uncommitted in it. A branch, a merge or a landed commit marks what the commit changed, all
- * committed. A run that changed nothing, and one starting, mark nothing.
+ * committed. A session that changed nothing, and one starting, mark nothing.
  */
 export async function readAgentChanges(root: string, at: AgentWorkAt, git: GitRunner = nodeGitRunner()): Promise<AgentChanges> {
   if (at.source === 'pending' || at.source === 'gone') return at
@@ -310,7 +310,7 @@ export async function readAgentChanges(root: string, at: AgentWorkAt, git: GitRu
     return { source: 'checkout', changes, merged: at.merged && Object.keys(committed).length > 0 && Object.keys(pending).length === 0 }
   }
   const changes = await committedChanges(git, span)
-  // A run that changed nothing has nothing merged.
+  // A session that changed nothing has nothing merged.
   const merged = (at.source === 'branch' ? at.merged : true) && Object.keys(changes).length > 0
   if (at.source === 'landed') return { source: 'landed', changes, merged }
   return at.source === 'branch' ? { source: 'branch', branch: at.branch, changes, merged } : { source: 'merge', number: at.number, changes, merged }
@@ -332,7 +332,7 @@ export async function readAgentFileDiff(root: string, at: AgentWorkAt, path: str
   return span ? committedFileDiff(git, span, path, context) : null
 }
 
-/** One commit of a run's work. */
+/** One commit of a session's work. */
 export interface AgentCommit {
   sha: string
   /** Short sha, for display. */
@@ -343,14 +343,14 @@ export interface AgentCommit {
   date: string
 }
 
-/** The most commits a run's list holds: the newest ones. */
+/** The most commits a session's list holds: the newest ones. */
 const MAX_COMMITS = 200
 
 /** A tree with no file in it, as git names it: what a commit with no parent is measured from. */
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 /**
- * The commits of a run's work, newest first, from the same source its changes are read from: the
+ * The commits of a session's work, newest first, from the same source its changes are read from: the
  * ones between the commit its changes are measured from and its last commit. Uncommitted work is
  * in no commit, so a checkout's list may be shorter than what the pane lists.
  */
@@ -367,7 +367,7 @@ export async function readAgentCommits(root: string, at: AgentWorkAt, git: GitRu
 }
 
 /**
- * One commit of the run's work as a span of its own, from the commit before it; undefined for a
+ * One commit of the session's work as a span of its own, from the commit before it; undefined for a
  * commit that is not one of them: a read names a commit by the id the list gave, and no other
  * commit of the repository is shown.
  */
@@ -379,13 +379,13 @@ async function commitSpan(root: string, at: AgentWorkAt, sha: string, git: GitRu
   return { cwd: span.cwd, from: (await commitOf(ask, `${sha}^`)) ?? EMPTY_TREE, to: sha }
 }
 
-/** What one commit of the run's work changed, against the commit before it; null for a commit that is not the run's. */
+/** What one commit of the session's work changed, against the commit before it; null for a commit that is not the session's. */
 export async function readAgentCommitChanges(root: string, at: AgentWorkAt, sha: string, git: GitRunner = nodeGitRunner()): Promise<Record<string, FileMark> | null> {
   const commit = await commitSpan(root, at, sha, git)
   return commit ? committedChanges(git, commit) : null
 }
 
-/** One file's diff in one commit of the run's work; null for a commit that is not the run's, or a path it did not change. */
+/** One file's diff in one commit of the session's work; null for a commit that is not the session's, or a path it did not change. */
 export async function readAgentCommitFileDiff(root: string, at: AgentWorkAt, sha: string, path: string, context: number = CONTEXT_LINES, git: GitRunner = nodeGitRunner()): Promise<FileDiff | null> {
   if (!safeRepoPath(path)) return null
   const commit = await commitSpan(root, at, sha, git)

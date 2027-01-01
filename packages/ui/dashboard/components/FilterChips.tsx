@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils.js'
 
-// A list told apart by one of its fields (how a run ended): a word for all and one per value the
+// A list told apart by one of its fields (how a session ended): a word for all and one per value the
 // list holds, each with how many rows it shows, as one segmented control whose picked segment is a
 // card on its sunk track. Drawn only when the list holds more than one value: a single word would
 // pick nothing. The Logs page uses it.

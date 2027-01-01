@@ -71,7 +71,7 @@ const openCounting = async (count: number): Promise<void> => openMenu(await coun
 const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
 
 describe("the launcher's Skills line", () => {
-  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins and the skills in Settings", async () => {
+  test("it counts what the next session gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins and the skills in Settings", async () => {
     draw()
     await openCounting(4)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
@@ -124,12 +124,12 @@ describe("the launcher's Skills line", () => {
     expect(await says({}, 6)).toBe('+3 more')
     expect(await says({ skills: { installed: { style: true, notes: true } } }, 7)).toBe('+4 more')
     expect(await says({ skills: { project: ['plan'] } }, 5)).toBe('+2 more')
-    // A chip pressed off changes what the run gets, not what the chips do not show.
+    // A chip pressed off changes what the session gets, not what the chips do not show.
     expect(await says({ plugins: { without: ['readability'] } }, 5)).toBe('+3 more')
     expect(await says({ skills: { project: 'none', installed: { style: false } } }, 3)).toBe('More')
   })
 
-  test('a plugin unticked is one the run goes without, its skills with it; ticked again, it is back', async () => {
+  test('a plugin unticked is one the session goes without, its skills with it; ticked again, it is back', async () => {
     const { onChange } = draw()
     await openCounting(4)
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Ask' }))
@@ -286,7 +286,7 @@ describe("a session's Skills line, said and not offered", () => {
 })
 
 describe("a profile's own skills, in its editor", () => {
-  test("every plugin that gives runs something, its own picks over Default's: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
+  test("every plugin that gives sessions something, its own picks over Default's: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
     const { onChange } = draw({ in: 'profile', projectId: null, options: { plugins: { without: ['readability'] } } })
     const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
@@ -327,7 +327,7 @@ test("a profile's editor starts from Default's picks where the profile has none:
 describe('the skills installed on the computer, in the Skills line', () => {
   const INSTALLED = [{ name: 'style', on: true }, { name: 'notes', on: false }]
 
-  test("the launcher ticks each one the next run gets, by its default under a profile that names none; a tick is written whole over the profile's, and one back to what the profile gives says nothing", async () => {
+  test("the launcher ticks each one the next session gets, by its default under a profile that names none; a tick is written whole over the profile's, and one back to what the profile gives says nothing", async () => {
     choices = { always: [], plugins: PLUGINS, project: [], installed: INSTALLED }
     const { onChange } = draw()
     // Ask, Readability and style: notes is off by default.
@@ -373,7 +373,7 @@ describe('the skills installed on the computer, in the Skills line', () => {
 })
 
 describe('what the picks say', () => {
-  test("the skills a run gets of its modules': those of the modules with no switch, then those of each plugin it does not go without", () => {
+  test("the skills a session gets of its modules': those of the modules with no switch, then those of each plugin it does not go without", () => {
     expect(sessionSkills({ always: [], plugins: PLUGINS }, [])).toEqual(['ask', 'readability'])
     expect(sessionSkills({ always: [], plugins: PLUGINS }, ['readability'])).toEqual(['ask'])
     expect(sessionSkills({ always: ['github'], plugins: PLUGINS }, ['ask'])).toEqual(['github', 'readability'])
@@ -390,7 +390,7 @@ describe('what the picks say', () => {
     expect(skillPicksSaid({ without: [], project: undefined, installed: { style: false } }, { plugins: [], installed })).toBe('the skills of every enabled plugin, no installed skill, and every project skill')
   })
 
-  test("the installed skills a run gets: each its pick names on, each it does not name that is on by default", () => {
+  test("the installed skills a session gets: each its pick names on, each it does not name that is on by default", () => {
     const installed = [{ name: 'style', on: true }, { name: 'notes', on: false }, { name: 'tone', on: true }]
     expect(installedKept(installed, undefined)).toEqual(['style', 'tone'])
     expect(installedKept(installed, { notes: true, tone: false })).toEqual(['style', 'notes'])

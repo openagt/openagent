@@ -42,7 +42,7 @@ test('a person works as their accounts, then the shared ones; never another’s'
   assert.equal(mayForget(DANI, 'old-bot', path), true)
 }))
 
-test('made an owner, a teammate works as the computer’s own accounts too, their runs still on the one they added; one an owner added may be the computer’s', withPicks(path => {
+test('made an owner, a teammate works as the computer’s own accounts too, their sessions still on the one they added; one an owner added may be the computer’s', withPicks(path => {
   const made: TeamCaller = { login: 'suleimansh', owner: true, owners: ['nitedani', 'suleimansh'] }
   assert.deepEqual(loginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
   assert.equal(teamLogin(made, undefined, ['old-bot', 'dani-bot', 'suleiman-bot'], path), 'suleiman-bot')
@@ -69,7 +69,7 @@ test('each person’s sessions work as the account their Default profile names, 
   assert.throws(() => teamLogin(DANI, 'suleiman-bot', LOGINS, path), /not your GitHub account/)
 }))
 
-test('the list a person sees: theirs and the shared ones, whose, and their runs’ one', withPicks(path => {
+test('the list a person sees: theirs and the shared ones, whose, and their sessions’ one', withPicks(path => {
   const read = { accounts: LOGINS.map(login => ({ login, ok: true, forSessions: login === 'old-bot', avatar: '' })) } as unknown as GithubAccounts
   const seen = (caller?: TeamCaller) => accountsFor(read, caller, path).accounts.map(a => [a.login, a.of, a.mine, a.forSessions])
   assert.deepEqual(seen(SULEIMAN), [['suleiman-bot', "@suleimansh's", true, true]])
@@ -120,7 +120,7 @@ test('what has no person behind it works as no teammate’s own account: the own
   assert.equal(forSessions('old-bot', 'dani-bot'), 'dani-bot')
 }))
 
-test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their Default profile’s among several, else none, the project’s agent; someone on no team has none of their own', async () => {
+test('a session someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their Default profile’s among several, else none, the project’s agent; someone on no team has none of their own', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
   try {
     const root = join(dir, 'accounts')
@@ -132,14 +132,14 @@ test('a run someone called for on GitHub works as the account their call named, 
     writeFileSync(picks, JSON.stringify({ forSessions: {}, team: { owners: { 'nitedani-agent': 'nitedani', 'brillout-agent': 'brillout', 'brillout-agent-2': 'brillout', 'shared-agent': 'nitedani', 'left-agent': 'gone' }, shared: ['shared-agent'] } }))
     const team = join(dir, 'openagent-team.json')
     const where = { team, root, picks, picked: async (caller: TeamCaller) => (caller.login.toLowerCase() === 'brillout' ? 'brillout-agent-2' : undefined) }
-    // Team mode off: the run works as the account runs use.
+    // Team mode off: the session works as the account sessions use.
     assert.equal(await calledAs('brillout', where), undefined)
     assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', 'the account their call named')
     writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
     assert.equal(await calledAs('Brillout', where), 'brillout-agent-2', 'the one their Default profile names')
     assert.equal(await calledAs('nitedani', where), 'nitedani-agent')
     assert.equal(await calledAs('brillout', { ...where, named: 'brillout-agent' }), 'brillout-agent', 'the one of theirs their call named')
-    assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', "a teammate's named: theirs, in a run of the caller's")
+    assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', "a teammate's named: theirs, in a session of the caller's")
     assert.equal(await calledAs('brillout', { ...where, named: 'left-agent' }), 'brillout-agent-2', 'one of someone no longer on the team: their own')
     assert.equal(await calledAs('rom', { ...where, named: 'shared-agent' }), 'shared-agent', 'with no account of their own, a teammate’s they named')
     // Rom is on the team with no account of his: naming none, one shared with the team is not his to answer as; the project's agent is.

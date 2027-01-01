@@ -20,7 +20,7 @@ let dir: string
 let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
-/** The host for the project at `root` whose runs are known so. */
+/** The host for the project at `root` whose sessions are known so. */
 const host = (sessions: Record<string, Partial<SessionSummary>> = {}): RpcHost =>
   rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (sessions[id] ? [sessionSummary({ id, ...sessions[id] })] : [])) }) })
 /** A call of function `name`, with an input as a page may send it: anything. */
@@ -45,22 +45,22 @@ test('the project read lists the files in its folder, changed or not', async () 
   assert.deepEqual(await read('project', {}), ['a.txt', 'new.txt'])
 })
 
-test('a file without a run is the project folder’s', async () => {
+test('a file without a session is the project folder’s', async () => {
   assert.equal(((await read('content', { path: 'a.txt' })) as { text: string }).text, 'mine')
   assert.equal(((await read('content', { path: 'new.txt' })) as { text: string }).text, 'new')
   assert.equal(await read('content', { path: '../outside' }), null)
 })
 
-test('a run’s tree and files are its own checkout’s', async () => {
+test('a session’s tree and files are its own checkout’s', async () => {
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
   const sessions = { 'session-x': { checkout } }
   assert.deepEqual(await read('tree', { agentId: 'session-x' }, sessions), { source: 'checkout', files: ['a.txt', 'b.txt'] })
-  assert.equal(((await read('content', { agentId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the run’s copy, not the person’s edit in the project folder')
+  assert.equal(((await read('content', { agentId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the session’s copy, not the person’s edit in the project folder')
 })
 
-test('a tree read for a run the host does not know yet is starting, from the project HEAD; a read naming no run is gone', async () => {
+test('a tree read for a session the host does not know yet is starting, from the project HEAD; a read naming no session is gone', async () => {
   assert.deepEqual(await read('tree', { agentId: 'session-unknown' }), { source: 'starting', files: ['a.txt'] })
   assert.deepEqual(await read('tree', {}), { source: 'gone' })
 })

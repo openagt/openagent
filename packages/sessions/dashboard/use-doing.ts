@@ -6,12 +6,12 @@ import type { ActiveAgent } from './use-at-work.js'
 /** How often what runs at work are doing is read: their last step, as a chat's live line moves. */
 const DOING_EVERY_MS = 2_000
 
-/** What no run is doing: one object, so a read that finds nothing changes nothing. */
+/** What no session is doing: one object, so a read that finds nothing changes nothing. */
 const NOTHING_DOING: Record<string, AgentDoing> = {}
 
 /**
- * What each of these runs is doing now, by project and run (`${projectId}/${agentId}`): the last step
- * its diary says it took, or said. Only a run of this computer's whose diary has a step has an entry.
+ * What each of these sessions is doing now, by project and session (`${projectId}/${agentId}`): the last step
+ * its diary says it took, or said. Only a session of this computer's whose diary has a step has an entry.
  */
 export function useSessionsDoing(sessions: readonly ActiveAgent[]): Record<string, AgentDoing> {
   const byProject = new Map<string, string[]>()

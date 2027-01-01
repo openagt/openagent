@@ -20,7 +20,7 @@ export interface ActiveAgent {
   codingAccount?: string
   /** What the user asked to build (the agent's `scope` event). */
   intent?: string
-  /** The run's short name, the branch it works on and when it started: what every list names a run by (`sessionName`). */
+  /** The session's short name, the branch it works on and when it started: what every list names a session by (`sessionName`). */
   title?: string
   /** Whether that name is being asked for ({@link AgentMeta.naming}). */
   naming?: true
@@ -35,7 +35,7 @@ export interface ActiveAgent {
 
 /** Injectable readers so {@link buildAtWork} is unit-testable off disk. */
 export interface AtWorkDeps {
-  /** Every run of a project. */
+  /** Every session of a project. */
   agents: (project: ProjectRef) => Promise<AgentMeta[]>
   /** The sessions with no project, each with the projects it is listed under. */
   sessions: () => Promise<AgentMeta[]>
@@ -50,11 +50,11 @@ export interface AtWorkDeps {
  */
 export async function buildAtWork(projects: readonly ProjectRef[], { agents, sessions, host = hostname() }: AtWorkDeps): Promise<ActiveAgent[]> {
   const active: ActiveAgent[] = []
-  // One entry per run across projects: two checkouts of one repository share their records, so
-  // the same run is in both projects' lists; the first project to list it keeps it.
+  // One entry per session across projects: two checkouts of one repository share their records, so
+  // the same session is in both projects' lists; the first project to list it keeps it.
   const seen = new Set<string>()
   const add = (project: Pick<ProjectRef, 'id' | 'name'>, meta: AgentMeta): void => {
-    // At work here: another computer's run is that computer's to show.
+    // At work here: another computer's session is that computer's to show.
     if (meta.status !== 'running' || seen.has(meta.id) || (meta.host !== undefined && meta.host !== host)) return
     seen.add(meta.id)
     active.push({
@@ -74,7 +74,7 @@ export async function buildAtWork(projects: readonly ProjectRef[], { agents, ses
     })
   }
   for (const project of projects) for (const meta of await agents(project).catch((): AgentMeta[] => [])) add(project, meta)
-  // The sessions with no project are no project's runs: each is named by the projects it has a copy of, as the sidebar names it.
+  // The sessions with no project are no project's sessions: each is named by the projects it has a copy of, as the sidebar names it.
   for (const meta of await sessions().catch((): AgentMeta[] => [])) add({ id: NO_PROJECT, name: (meta.under ?? []).map(project => project.name).join(', ') }, meta)
   return active.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 }

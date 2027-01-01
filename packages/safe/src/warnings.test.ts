@@ -105,7 +105,7 @@ test('what an account reaches: every private repository, then the public ones of
     { name: 'ann-agent/notes', private: true, writes: true, own: true },
     { name: 'vikejs/vike', private: false, writes: true, own: false },
   ])
-  assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a run of it does')
+  assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a session of it does')
 })
 
 test("on a computer whose VM is on, every page says that agents run here aren't in it, with a way to the VM", () => {

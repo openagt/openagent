@@ -35,7 +35,7 @@ test('`openagent --uninstall` waits while the computer has a VM, then takes off 
   assert.equal(existsSync(safetyPath()), false)
 })
 
-test("in the VM, each run's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
+test("in the VM, each session's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
   const told = async () => {
     const ctx = fakeSession()
     await module.sessions.beforeAgent!(ctx)

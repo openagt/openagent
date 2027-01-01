@@ -8,7 +8,7 @@ import { hideLiveDir, inboxPath, liveDir } from './live-card.js'
 
 // The folder's name is a contract with the dashboard, which reads a working agent's card and
 // diary there by the same name, written in its own package: said here as the literal.
-test('a run\'s live files are kept under .openagent/ in its checkout, hidden from git there', async () => {
+test('a session\'s live files are kept under .openagent/ in its checkout, hidden from git there', async () => {
   const checkout = await mkdtemp(join(tmpdir(), 'agent-runner-live-'))
   try {
     assert.equal(liveDir(checkout), join(checkout, '.openagent'))

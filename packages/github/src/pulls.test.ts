@@ -102,7 +102,7 @@ test('the cached states: a failed listing is kept as the states last read, so th
   assert.equal(calls, before + 1, 'one ask, then the kept answer')
 })
 
-test("a request merged is merged everywhere at once: the session's own read and the rows of the runs say what the newest read of it says, whichever was read last, and a read that moved one tells whoever listens", async () => {
+test("a request merged is merged everywhere at once: the session's own read and the rows of the sessions say what the newest read of it says, whichever was read last, and a read that moved one tells whoever listens", async () => {
   const cwd = '/repo-together'
   const url = 'https://github.com/o/r/pull/77'
   const request: GitHostRequest = { ...REQUEST, number: 77, url, branch: 'agent-together', title: 'Image paste' }

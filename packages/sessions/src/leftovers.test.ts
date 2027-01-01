@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { leftOf, listeningIn, sessionOfProcess, scanProcesses, stopProcesses, type SeenProcess } from './leftovers.js'
 
 // What sessions leave running, as `/proc` shows it: a fake `/proc` of a few processes, and one real
-// `sleep` carrying a run's mark, found and stopped.
+// `sleep` carrying a session's mark, found and stopped.
 
 const SESSION = '2026-12-08T10-00-00-000Z'
 const BOOT_S = 1_765_000_000
@@ -56,7 +56,7 @@ async function fakeProc(processes: FakeProcess[]): Promise<string> {
   return root
 }
 
-test("a run's processes are found by its mark, with their command, folder, start and the ports they listen on; another's are not its", async () => {
+test("a session's processes are found by its mark, with their command, folder, start and the ports they listen on; another's are not its", async () => {
   const root = await fakeProc([
     { pid: 500, ppid: 1, startTicks: 1000, env: { AGENT_ID: SESSION, HOME: '/home/me' }, cmd: ['python3', '-m', 'http.server', '8765'], cwd: '/work/shop', sockets: ['777', '778'], tcp: tcpRow('00000000:223D', '0A', '777') + tcpRow('0100007F:1F90', '01', '778') },
     { pid: 600, ppid: 1, startTicks: 2000, env: { HOME: '/home/me' } },
@@ -104,18 +104,18 @@ function seen(pid: number, ppid: number, sessionId?: string, more: Partial<SeenP
   return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-08T10:00:00.000Z', command: `cmd ${pid}`, ...(sessionId !== undefined ? { sessionId } : {}), ports: [], ownNetwork: false, ...more }
 }
 
-test('while its run works, what runs under its own process is the run at work; what left that tree is left running', () => {
+test('while its session works, what runs under its own process is the session at work; what left that tree is left running', () => {
   const processes = [seen(100, 1, SESSION), seen(101, 100, SESSION), seen(102, 101, SESSION), seen(200, 1, SESSION), seen(201, 200, SESSION), seen(300, 1)]
   assert.deepEqual(leftOf(processes, { id: SESSION, pid: 100 }).map(one => one.pid), [200, 201])
 })
 
-test("once its run's process is gone, or its pid is another process's, everything the run marked is left running", () => {
+test("once its session's process is gone, or its pid is another process's, everything the session marked is left running", () => {
   const processes = [seen(101, 1, SESSION), seen(200, 1, SESSION)]
   assert.deepEqual(leftOf(processes, { id: SESSION, pid: 100 }).map(one => one.pid), [101, 200])
-  // The card's pid now another run's process: its children are not this run's at work.
+  // The card's pid now another session's process: its children are not this session's at work.
   const reused = [seen(100, 1, '2026-12-09T00-00-00-000Z'), seen(101, 100, SESSION)]
   assert.deepEqual(leftOf(reused, { id: SESSION, pid: 100, working: true }).map(one => one.pid), [101])
-  // An unmarked one, the card's while it works: a run started by hand, whose agent alone is marked.
+  // An unmarked one, the card's while it works: a session started by hand, whose agent alone is marked.
   const byHand = [seen(100, 1), seen(101, 100, SESSION)]
   assert.deepEqual(leftOf(byHand, { id: SESSION, pid: 100, working: true }).map(one => one.pid), [])
   assert.deepEqual(leftOf(byHand, { id: SESSION, pid: 100 }).map(one => one.pid), [101])
@@ -132,7 +132,7 @@ test('a stop tells a group whose every member is left over as one, else each pro
   assert.deepEqual(signals, [
     [-200, 'SIGTERM'],
     [201, 'SIGTERM'],
-    // Its group has a process the run did not leave: it alone is told.
+    // Its group has a process the session did not leave: it alone is told.
     [300, 'SIGTERM'],
     [300, 'SIGKILL'],
   ])
@@ -145,8 +145,8 @@ test('a stop never signals init, nor a group by a pid of 1 or below', async () =
   assert.deepEqual(signals, [])
 })
 
-test('a real process carrying a run mark is found, and a stop ends it', async () => {
-  // An id no run has: only this sleep carries it.
+test('a real process carrying a session mark is found, and a stop ends it', async () => {
+  // An id no session has: only this sleep carries it.
   const id = '2099-01-01T00-00-00-000Z'
   const sleep = spawn('sleep', ['60'], { env: { ...process.env, AGENT_ID: id }, stdio: 'ignore' })
   const ended = new Promise<void>(done => sleep.on('exit', () => done()))

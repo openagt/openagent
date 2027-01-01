@@ -19,7 +19,7 @@ import { keptRead, type Kept } from './kept-read.js'
 
 /**
  * git-branches' part of the dashboard: the agents' checkouts of a project taken back as it is removed
- * with its files (`cleanupCheckouts`); and what needs the person (`ui.attention`): a run's work left
+ * with its files (`cleanupCheckouts`); and what needs the person (`ui.attention`): a session's work left
  * uncommitted or never pushed, a project's folder behind its remote, and a branch picked to start
  * from that origin no longer has. `git`, for a test.
  */
@@ -36,11 +36,11 @@ const ORIGIN_KEPT_MS = 60_000
 const onOrigin = new Map<string, { at: number; branches: Promise<string[] | undefined> }>()
 
 /**
- * What needs the person, as this module sees it: the work its runs left on this computer,
+ * What needs the person, as this module sees it: the work its sessions left on this computer,
  * uncommitted or never pushed; a project's folder behind its remote's main branch, which a press
- * brings up (`attention.fix` `update-folder`); and, for the run the launcher
+ * brings up (`attention.fix` `update-folder`); and, for the session the launcher
  * would start, a branch picked to start from that origin no longer has, so the person is told
- * above the box rather than by a run that fails to make its checkout. Origin is asked as an
+ * above the box rather than by a session that fails to make its checkout. Origin is asked as an
  * account of OpenAgent's; where none reaches it, the clone's own copy counts, and a pick is not
  * doubted.
  */
@@ -77,18 +77,18 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
 }
 
 /**
- * How long what the runs left is taken as it stands, per project, while nothing it is read from
+ * How long what the sessions left is taken as it stands, per project, while nothing it is read from
  * changed ({@link workStamp}): what no stamp sees is read again after it, behind the answer.
  */
 const LEFT_KEPT_MS = 60_000
 const left = new Map<string, Kept<AttentionItem[]>>()
 
 /**
- * The project's finished runs whose work never left this computer (`unpublished.ts`), as items
+ * The project's finished sessions whose work never left this computer (`unpublished.ts`), as items
  * waiting on the person, read from this package's own checkouts and branches; with no project, the
  * sessions that have none, by what they left in their copies of repos. Every list of what waits
- * asks it every few seconds, and reading it is a git process or more per run: it is read again only
- * once the runs or their repositories changed, and each copy of a repo only once it changed
+ * asks it every few seconds, and reading it is a git process or more per session: it is read again only
+ * once the sessions or their repositories changed, and each copy of a repo only once it changed
  * (`keptRead`). A read that failed throws, so the project is not read whole, and is not kept.
  */
 async function workLeft(project: ProjectRef | undefined, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
@@ -103,13 +103,13 @@ async function readWorkLeft(project: ProjectRef | undefined, sessions: SessionSu
   return unpublishedItems(sessions, all)
 }
 
-/** How many files each run's checkout left uncommitted, by its folder. */
+/** How many files each session's checkout left uncommitted, by its folder. */
 const uncommittedRead = new Map<string, Kept<number>>()
 
 /**
- * How many files the checkout of one of `runs` left uncommitted, asked of git again only once its
- * run went on or the checkout's own git files changed (`keptRead`). A project keeps the checkout of
- * every run that committed nothing for a week, over a hundred of them with automations at work, and
+ * How many files the checkout of one of `sessions` left uncommitted, asked of git again only once its
+ * session went on or the checkout's own git files changed (`keptRead`). A project keeps the checkout of
+ * every session that committed nothing for a week, over a hundred of them with automations at work, and
  * a `git status` in each, at every ref written anywhere in the repository, held every page for
  * seconds: each git started holds OpenAgent while it forks.
  */
@@ -154,9 +154,9 @@ async function copyWork(root: string, sessionId: string, repo: string, git: GitR
 }
 
 /**
- * What {@link workLeft} is read from, as it stands: each run as the items say it (whether it
+ * What {@link workLeft} is read from, as it stands: each session as the items say it (whether it
  * works, its branch, its pull requests, its name), the project's repository (its refs, its
- * remotes), and the checkout of each run that is not working, the project's and each copy of a
+ * remotes), and the checkout of each session that is not working, the project's and each copy of a
  * repo a session has: its HEAD and its index.
  */
 async function workStamp(project: ProjectRef | undefined, sessions: readonly SessionSummary[]): Promise<string> {

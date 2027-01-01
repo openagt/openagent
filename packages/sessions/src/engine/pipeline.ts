@@ -1,37 +1,37 @@
 import type { SessionContext, SessionOutcome } from '../plugin.js'
 import { FOR_RESTART } from '@openagt/agent-driver'
 
-/** A step of a run: sessions' own, or a plugin's (`SessionPlugin`), with its package. */
+/** A step of a session: sessions' own, or a plugin's (`SessionPlugin`), with its package. */
 export interface Step {
-  /** What it does, in a few words, for the run's log and its errors: "make the checkout". */
+  /** What it does, in a few words, for the session's log and its errors: "make the checkout". */
   readonly name: string
   readonly plugin?: string
   run(ctx: SessionContext): void | Promise<void>
 }
 
-/** A run's steps, each in the order it runs in. */
+/** A session's steps, each in the order it runs in. */
 export interface Steps {
-  /** What prepares the run, then the agent's turns. */
+  /** What prepares the session, then the agent's turns. */
   readonly work: readonly Step[]
   /** What finishes it, whatever its end. */
   readonly finish: readonly Step[]
 }
 
-/** How a run's pipeline went: the run's outcome, and every step that threw with what it threw. */
+/** How a session's pipeline went: the session's outcome, and every step that threw with what it threw. */
 export interface PipelineResult {
   outcome: SessionOutcome
   errors: { step: Step; error: unknown }[]
 }
 
 /**
- * Run a run's steps:
+ * Run a session's steps:
  *
- * - The first one that throws of those that prepare it, or the agent's turns, fails the run, named
+ * - The first one that throws of those that prepare it, or the agent's turns, fails the session, named
  *   in its outcome, and the rest of them are skipped. A stop asked before one of them starts skips
- *   the rest too, and the run is stopped, or paused when OpenAgent stops to start again
+ *   the rest too, and the session is stopped, or paused when OpenAgent stops to start again
  *   ({@link FOR_RESTART}).
- * - The turns set the outcome; one that sets none leaves the run done.
- * - Each step that finishes the run runs, also after another threw, so a failed run still gets its
+ * - The turns set the outcome; one that sets none leaves the session done.
+ * - Each step that finishes the session runs, also after another threw, so a failed session still gets its
  *   record saved and its checkout reclaimed. What they throw is in `errors`, and does not change
  *   the outcome.
  */

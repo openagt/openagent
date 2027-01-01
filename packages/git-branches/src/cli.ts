@@ -56,7 +56,7 @@ ${helpRows([
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void
@@ -71,7 +71,7 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
 /**
  * A checkout an agent made for itself, in a session OpenAgent started (`AGENT_ID`), is that session's:
  * its branch is marked so (`session-branch.ts`), and the pull request opened from it is read back as the
- * session's, as the one from its own checkout is (#2577). The runner's own checkout is the run's
+ * session's, as the one from its own checkout is (#2577). The runner's own checkout is the session's
  * anyway, and is made with no command.
  */
 async function markedForSession<T extends { branch: string }>(repo: string, made: T, git: GitRunner): Promise<T> {

@@ -15,9 +15,9 @@ import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
 import { worksInFolder } from '@openagt/sessions/browser'
 import type { SessionOptions } from '../../../src/session-options.js'
 
-/** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
+/** Why the words a session never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
 export type NotSent = 'stopped' | 'failed'
-/** What puts the words a run never sent back in the box, with their images and files, and says why. */
+/** What puts the words a session never sent back in the box, with their images and files, and says why. */
 export type GiveBack = (text: string, attachments: string[] | undefined, why: NotSent) => void
 const NOT_SENT: Record<NotSent, string> = {
   stopped: 'Not sent: the session stopped first.',
@@ -36,7 +36,7 @@ export interface QueuedMessage {
   later: boolean
   /** The images and files it goes with, by the names the dashboard kept them under (`attachments.ts`). */
   attachments?: string[] | undefined
-  /** Sent while a Stop was on its way: the run may have ended just before it, and then goes on with it. */
+  /** Sent while a Stop was on its way: the session may have ended just before it, and then goes on with it. */
   stopping?: true
 }
 
@@ -46,10 +46,10 @@ export interface QueuedMessage {
 // or the step that waits (NextStep).
 //
 // A send is always the same call, `message`: the person's words, the next prompt of the same
-// conversation (#1774). What happens to them is OpenAgent's side of it: a run that is working
+// conversation (#1774). What happens to them is OpenAgent's side of it: a session that is working
 // reads them at its next step (Send now, Enter) or when its turn ends (Queue, ⌘Enter), as Claude
 // Code's chat does — two presses beside each other while the agent works, so queuing is found
-// without its key, and on a touch screen, which has none — and an ended run is continued with them through the project's resume hook — the same run, the
+// without its key, and on a touch screen, which has none — and an ended session is continued with them through the project's resume hook — the same session, the
 // same row, the same branch. The composer never remounts when the agent ends, so a half-typed
 // message survives it.
 //
@@ -86,16 +86,16 @@ export function AgentComposer({
   /** It ended on a question its card asks: a message is the answer, in the person's own words. */
   asked?: boolean
   files: string[]
-  /** The ended run this box was shown for was continued: it goes live again, under the same id. Never a move to it: the answer may land once another session is shown. */
+  /** The ended session this box was shown for was continued: it goes live again, under the same id. Never a move to it: the answer may land once another session is shown. */
   onContinued?: ((intent: string) => void) | undefined
-  /** A message is on its way to an ended run, with its images and files (`null`: it did not go through), so the feed shows it at once. */
+  /** A message is on its way to an ended session, with its images and files (`null`: it did not go through), so the feed shows it at once. */
   onSending?: ((text: string | null, attachments?: string[]) => void) | undefined
-  /** A message went into a working run's inbox: until the agent reads it, the feed shows it
+  /** A message went into a working session's inbox: until the agent reads it, the feed shows it
    *  waiting, or the send would look like nothing happened (#948). */
   onQueued?: ((message: QueuedMessage) => void) | undefined
   /** Set here to what puts a text and its images and files in the box to edit: Cancel and edit on a waiting message. */
   editInBox?: MutableRefObject<((text: string, attachments?: string[]) => void) | null> | undefined
-  /** Set here to what hands the box back what the run never sent, with its images and files, after any draft, and says why it was not sent. */
+  /** Set here to what hands the box back what the session never sent, with its images and files, after any draft, and says why it was not sent. */
   giveBack?: MutableRefObject<GiveBack | null> | undefined
   /** Set here to what gives the box the focus: a question answered from its card. */
   focusBox?: MutableRefObject<(() => void) | null> | undefined
@@ -103,7 +103,7 @@ export function AgentComposer({
   context?: ReactNode
   /** The page's Context (#492), as the launcher's box has it (his pick): what is picked goes with the next message, said at its end, and is cleared once it went. */
   contextSet?: ContextSet | undefined
-  /** How far the run takes its work, as its record says (`commit`, `branch`, `pr`, `merge`); absent, none. The "Auto" menu shows it and changes it from the next message on. */
+  /** How far the session takes its work, as its record says (`commit`, `branch`, `pr`, `merge`); absent, none. The "Auto" menu shows it and changes it from the next message on. */
   publish?: string | undefined
   /** A session with no project: the projects it has a copy of, by id, which the button under the box says. */
   under?: readonly string[] | undefined
@@ -111,7 +111,7 @@ export function AgentComposer({
   step?: { label: ReactNode; card: ReactNode } | undefined
   /** What stands right on the box: the messages queued for after the turn. */
   overBox?: ReactNode
-  /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
+  /** The session's options, as its record keeps them: what its box's controls say (`composer.control`). */
   options?: SessionOptions | undefined
   codingAccount?: string | undefined
   /** The messages the person sent in the session, oldest first: ↑ and ↓ bring them back into the empty box. */
@@ -154,16 +154,16 @@ export function AgentComposer({
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   const { busy, error, run } = useAction(agentId)
   // The slot's Stop (#1455), its own press so a message send's busy beat cannot read as
-  // "stopping", and the session menu's Stop the same press: one per run (`use-stop.ts`).
+  // "stopping", and the session menu's Stop the same press: one per session (`use-stop.ts`).
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, by the button or by Esc.
   const down = useContext(OpenAgentDownContext)
   const isDown = useRef(down)
   isDown.current = down
-  // The "Auto" menu, as the launcher's (his pick): how far the run takes its work. A pick goes with
-  // the next message and holds from it on. Sent to a working run, it shows until the run's record
-  // says it, which is when its turn ends and it takes the message. Sent to an ended run, the menu
-  // goes back to what the record says at once: a resume that fails before its run records the new
+  // The "Auto" menu, as the launcher's (his pick): how far the session takes its work. A pick goes with
+  // the next message and holds from it on. Sent to a working session, it shows until the session's record
+  // says it, which is when its turn ends and it takes the message. Sent to an ended session, the menu
+  // goes back to what the record says at once: a resume that fails before its session records the new
   // level keeps the old one, which must not read as changed.
   // Picked back to what the record says, there is nothing to send.
   const remote = useProjectRemote(projectId)
@@ -189,11 +189,11 @@ export function AgentComposer({
   // The session shown now: a send's answer, back after another was picked, leaves that one's box and menus alone.
   const shown = useRef(agentId)
   shown.current = agentId
-  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
+  /** Say `text` to the session with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
   const say = async (text: string, later: boolean, attachments: string[], unreached: () => void): Promise<boolean> => {
     const wasLive = live
     const wasStopping = stopping
-    // An ended run's continuation takes seconds to write its first line; the message shows now.
+    // An ended session's continuation takes seconds to write its first line; the message shows now.
     if (!wasLive) {
       if (attachments.length > 0) onSending?.(text, attachments)
       else onSending?.(text)
@@ -216,7 +216,7 @@ export function AgentComposer({
     if (went !== undefined) keepSentPick(projectId, agentId, wasLive ? id : undefined, went, options)
     setNext(null)
     if (wasLive) onQueued?.({ id, text, later, ...(wasStopping ? { stopping: true as const } : {}), ...(attachments.length > 0 ? { attachments } : {}) })
-    // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
+    // An ended session goes live again under the same id: tell the shell, which keeps its feed (#762).
     else onContinued?.(text)
     return true
   }

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { answeredQuestion, answersPrompt, continuationPrompt } from './answers.js'
 
-// The sentences an answer goes back to the agent as, read back by whoever shows the run's prompts.
+// The sentences an answer goes back to the agent as, read back by whoever shows the session's prompts.
 
 test('the continuation prompt names the question and the answer', () => {
   assert.equal(continuationPrompt('Ship it?', 'Approve'), 'You paused to ask: "Ship it?". The user chose: Approve. Continue with that decision.')

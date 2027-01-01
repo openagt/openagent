@@ -51,11 +51,11 @@ import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
- * This computer's host (#2394), which the dashboard asks for its sessions: a run started here is a process of its own, detached,
+ * This computer's host (#2394), which the dashboard asks for its sessions: a session started here is a process of its own, detached,
  * answered with its id at once (`runner.ts`); what a person says to it goes through its inbox
  * while it works, and resumes it once it has ended; a Stop is a signal to the process its card
- * names. Nothing waits in memory: a run's state is its files, the live card in its checkout and
- * its record, so a host made again finds every run where it was.
+ * names. Nothing waits in memory: a session's state is its files, the live card in its checkout and
+ * its record, so a host made again finds every session where it was.
  */
 
 /** Which session is meant: its id, and the project it is in; none for a session with no project. */
@@ -64,24 +64,24 @@ export interface SessionRef {
   project?: Pick<ProjectRef, 'id' | 'dir'>
 }
 
-/** What this computer's host works with: the distribution's plugins, and the real one of all else when absent. A demo scripts the runs' processes (`spawnSession`, `spawnResume`). */
+/** What this computer's host works with: the distribution's plugins, and the real one of all else when absent. A demo scripts the sessions' processes (`spawnSession`, `spawnResume`). */
 export interface LocalHostDeps {
-  /** The distribution's: the coding agents and the accounts at git hosts its modules give, and the settings a run's profile is read from. */
+  /** The distribution's: the coding agents and the accounts at git hosts its modules give, and the settings a session's profile is read from. */
   plugins: Plugins
   spawnSession?: typeof spawnSession
   spawnResume?: typeof spawnResume
-  /** Whether a run on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
+  /** Whether a session on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
   ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean) => Promise<DriverReadiness>
-  /** The account at the git host a run on `profile` works as when it names none: its profile's. */
+  /** The account at the git host a session on `profile` works as when it names none: its profile's. */
   loginFor?: (dir: string, profile: string | undefined) => Promise<string | undefined>
   isAlive?: (pid: number) => boolean
-  /** This computer's name, as the cards of its runs say it. */
+  /** This computer's name, as the cards of its sessions say it. */
   host?: string
-  /** How long a Stop waits for a run that is starting to name its process. */
+  /** How long a Stop waits for a session that is starting to name its process. */
   startingMs?: number
-  /** Where a run's name is asked as it starts: the naming sessions this process keeps waiting. */
+  /** Where a session's name is asked as it starts: the naming sessions this process keeps waiting. */
   naming?: Pick<ReadyNaming, 'names' | 'name' | 'prepare'>
-  /** How what a deleted run left running is found and stopped: this computer's processes. */
+  /** How what a deleted session left running is found and stopped: this computer's processes. */
   leftovers?: StopLeftDeps
   /** Whether the project's folder has an `origin` remote, the one every push goes to: its git's. */
   hasOrigin?: (dir: string) => Promise<boolean>
@@ -122,7 +122,7 @@ export function localHost(deps: LocalHostDeps) {
   const startingMs = deps.startingMs ?? STARTING_AT_MOST_MS
   // A session with no project is recorded in the projects it has copies of too: a delete or a late fact goes to each.
   const logs = { projects: projectFolders(plugins.settings) }
-  /** The naming sessions this process keeps waiting for the runs it starts, made at the first that is named. */
+  /** The naming sessions this process keeps waiting for the sessions it starts, made at the first that is named. */
   let readyNaming: ReadyNaming | undefined
   const naming = (): Pick<ReadyNaming, 'names' | 'name' | 'prepare'> => deps.naming ?? (readyNaming ??= new ReadyNaming({ setup: (repo, driver) => namingSetup(plugins, repo, driver) }))
   const hasOrigin = deps.hasOrigin ?? (async dir => (await originUrl(dir)) !== undefined)
@@ -166,18 +166,18 @@ export function localHost(deps: LocalHostDeps) {
     if (!(await hasOrigin(project.dir))) return { ...options, publish: 'commit' }
     return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && (await takesRequests(plugins, project.remote))) ? options : { ...options, publish: 'branch' }
   }
-  /** The coding agent a run that names none is on: the distribution's first. */
+  /** The coding agent a session that names none is on: the distribution's first. */
   const firstAgent = async (): Promise<string | undefined> => (await codingAgents(plugins).catch(() => []))[0]?.id
-  /** How this host's runs are read: each coding agent says how its sessions are picked back up. */
+  /** How this host's sessions are read: each coding agent says how its sessions are picked back up. */
   const reads: SessionReadsDeps = { here, isAlive, agents: () => codingAgents(plugins) }
-  /** Whether runs started here are named: the person's setting, read as each run starts; a store that cannot be read names them. */
+  /** Whether sessions started here are named: the person's setting, read as each session starts; a store that cannot be read names them. */
   const namesSessions = (): Promise<boolean> => plugins.settings.get(NAME_SESSIONS).catch(() => true)
 
   /**
-   * A run's name, asked as the run is started rather than once its process is up: of a naming
-   * session waiting for the project's runs, it is in about a second after Start. The run is handed
-   * a file to find it in, and this host lists the run with it meanwhile (`started-names.ts`). Asked only
-   * where the Start brings none of its own and the person names runs: read here, so a run a
+   * A session's name, asked as the session is started rather than once its process is up: of a naming
+   * session waiting for the project's sessions, it is in about a second after Start. The session is handed
+   * a file to find it in, and this host lists the session with it meanwhile (`started-names.ts`). Asked only
+   * where the Start brings none of its own and the person names sessions: read here, so a session a
    * schedule starts is named exactly as one a person starts is.
    */
   const nameAsStarted = async (dir: string, prompt: string, driver: string | undefined, title: StartName | undefined): Promise<{ title: StartName | undefined; started: (id: string) => void; failed: () => void }> => {
@@ -195,9 +195,9 @@ export function localHost(deps: LocalHostDeps) {
   const working = (dir: string, id: string): Promise<boolean> => workingHere(dir, id, here, isAlive)
 
   /**
-   * The run's card once it names the run's process, or says it ended. A run just started has
+   * The session's card once it names the session's process, or says it ended. A session just started has
    * neither yet, and one a message was just sent to says its last end still ({@link goesOn}): a Stop
-   * then waits for it, as long as a run may take to start, rather than being lost while the run goes on.
+   * then waits for it, as long as a session may take to start, rather than being lost while the session goes on.
    */
   const cardOnceUp = async (dir: string, id: string): Promise<SessionCard | undefined> => {
     const deadline = Date.now() + startingMs
@@ -209,21 +209,21 @@ export function localHost(deps: LocalHostDeps) {
     }
   }
 
-  /** `change`, which changes a run from here: a list asked once it is done is read after it, never answered by one being read meanwhile. */
+  /** `change`, which changes a session from here: a list asked once it is done is read after it, never answered by one being read meanwhile. */
   const thenListedAnew =
     <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
     (...args: A): Promise<R> =>
       change(...args).finally(() => sessionsChangedHere(reads))
 
-  /** A run's events from its start, then each one as it comes: see `events` below. */
+  /** A session's events from its start, then each one as it comes: see `events` below. */
   const events = (session: SessionRef, signal: AbortSignal): AsyncIterable<SessionFeedEvent> => sessionEvents(placeOf(session.project), session.id, signal)
-  /** A run's log as it stands, waited for at most `within` ms: a run just started has none for a moment. */
+  /** A session's log as it stands, waited for at most `within` ms: a session just started has none for a moment. */
   const log = (session: SessionRef, within?: number): Promise<SessionEvent[]> => eventsSoFar(signal => events(session, signal), within)
 
   return {
     /**
-     * What would stop a run started here with these options, asked before the Start: problems do, warnings do not.
-     * A Start is near then (the launcher opened, or its picks changed): the naming session that run
+     * What would stop a session started here with these options, asked before the Start: problems do, warnings do not.
+     * A Start is near then (the launcher opened, or its picks changed): the naming session that session
      * will take is started now, while the person types, unless one already waits.
      */
     async check({ project, options: given }: Pick<SessionToStart, 'project' | 'options'>): Promise<DriverReadiness> {
@@ -236,7 +236,7 @@ export function localHost(deps: LocalHostDeps) {
       return keptReady(dir, driver, !worksInFolder(given))
     },
 
-    /** Start a run, answered as soon as the run has its id: the run goes on on its own. */
+    /** Start a session, answered as soon as the session has its id: the session goes on on its own. */
     start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }: SessionToStart): Promise<{ id: string }> => {
       const given = await reachable(project, picked)
       refuse(project, given)
@@ -248,10 +248,10 @@ export function localHost(deps: LocalHostDeps) {
       const dir = placeOf(project)
       // The sessions home made ready, also when it was removed since OpenAgent started.
       if (project === undefined) await mkdir(join(dir, OPENAGENT_DIR), { recursive: true })
-      // A run whose options name no coding agent is on its profile's.
+      // A session whose options name no coding agent is on its profile's.
       const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
-      // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
+      // A session is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
       const readiness = await ready(dir, driver, login, !worksInFolder(options))
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
@@ -267,9 +267,9 @@ export function localHost(deps: LocalHostDeps) {
     }),
 
     /**
-     * Say one line to a run: a working run takes it between two of its agent's steps, or when its
+     * Say one line to a session: a working session takes it between two of its agent's steps, or when its
      * turn ends for a line sent for later; one that has ended goes on with a message or an answer.
-     * Refused to a run another computer started ({@link startedElsewhere}), and to one being deleted, once it is.
+     * Refused to a session another computer started ({@link startedElsewhere}), and to one being deleted, once it is.
      */
     steer: thenListedAnew((session: SessionRef, line: InboxLine): Promise<void> =>
       oneAtATime(keyOf(session), async () => {
@@ -278,15 +278,15 @@ export function localHost(deps: LocalHostDeps) {
         const elsewhere = startedElsewhere(processOf(await cardOf(dir, session.id)).host, here)
         if (elsewhere !== undefined) throw new Error(elsewhere)
         const said = await intoInbox(dir, session.id, [line], here, isAlive)
-        // One taken back while no process works is queued no more: its log says so, as the run's process would.
+        // One taken back while no process works is queued no more: its log says so, as the session's process would.
         if (said !== 'taken' && line.kind === 'cancel') await noteLine(dir, session.id, { kind: 'unqueued', id: line.id }, logs)
-        // No process of the run works: the line waits, and a resume sends it.
+        // No process of the session works: the line waits, and a resume sends it.
         await waitFor(dir, session.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
       }),
     ),
 
     /**
-     * Stop a working run: politely, letting the agent end its turn where it is; with `force`, at once.
+     * Stop a working session: politely, letting the agent end its turn where it is; with `force`, at once.
      * `by`, who stopped it, goes in its log (`STOPPED_ACT`).
      */
     stop: thenListedAnew(async (session: SessionRef, opts: { force?: boolean; by?: By } = {}): Promise<void> => {
@@ -297,7 +297,7 @@ export function localHost(deps: LocalHostDeps) {
       if (host !== here) throw new Error(`This session is on ${host ?? 'another computer'}.`)
       if (pid === undefined || !isAlive(pid)) throw new Error("The session's process had already ended.")
       try {
-        // The run's process asks its agent to end the turn where it is, as Esc does in Claude Code.
+        // The session's process asks its agent to end the turn where it is, as Esc does in Claude Code.
         process.kill(pid, 'SIGINT')
         // A second signal ends the agent's process tree at once (`session.ts`): of another kind, so the two are never taken for one.
         if (opts.force) process.kill(pid, 'SIGTERM')
@@ -305,18 +305,18 @@ export function localHost(deps: LocalHostDeps) {
         // Gone between the look and the signal.
         throw new Error("The session's process had already ended.")
       }
-      // The signal says nothing of who sent it: the run's log does, before the end its process writes.
+      // The signal says nothing of who sent it: the session's log does, before the end its process writes.
       await noteOn(placeOf(session.project), session.id, { act: STOPPED_ACT, ...byField(opts.by) }, logs)
     }),
 
-    /** Write in a run's log what was done to it from outside its agent, and by whom (a press on its page: a push, a merge). */
+    /** Write in a session's log what was done to it from outside its agent, and by whom (a press on its page: a push, a merge). */
     note: thenListedAnew(async (session: SessionRef, act: Act): Promise<void> => {
       if (!isSessionId(session.id)) throw new Error(`invalid session id: ${session.id}`)
       await noteOn(placeOf(session.project), session.id, act, logs)
     }),
 
     /**
-     * Delete a run that is not working: its checkout, whatever it holds, and its record, so no list
+     * Delete a session that is not working: its checkout, whatever it holds, and its record, so no list
      * has it any more. Its branch and their commits stay: they are git's. A second one, pressed
      * while the first is at work, finds what the first left.
      */
@@ -329,7 +329,7 @@ export function localHost(deps: LocalHostDeps) {
         // in its folder would also hold the folder.
         await stopLeft([{ dir, ...(session.project ? { projectId: session.project.id } : {}) }], session.id, undefined, deps.leftovers)
         await dropFolder(plugins, dir, session.id)
-        // Then the record that put the row in the list. A run with none (its checkout was all there
+        // Then the record that put the row in the list. A session with none (its checkout was all there
         // was, or a delete stopped half-way) is done once its folder is.
         if (await findSession(dir, session.id).catch(() => undefined)) {
           const removed = await deleteSession(dir, session.id, logs)
@@ -339,7 +339,7 @@ export function localHost(deps: LocalHostDeps) {
     ),
 
     /**
-     * Delete the folder of a run no process works on, whatever it holds: its checkout, as {@link delete} does, and the
+     * Delete the folder of a session no process works on, whatever it holds: its checkout, as {@link delete} does, and the
      * folder its copies of repos are in. Its record stays: it is still listed, and a message goes on with it in a
      * folder made anew, its branch checked out again where the project has it.
      */
@@ -355,15 +355,15 @@ export function localHost(deps: LocalHostDeps) {
       }),
     ),
 
-    /** Write down on a run's record what a module found out about it once its process was gone: the pull request a press opened, the work a press landed. */
+    /** Write down on a session's record what a module found out about it once its process was gone: the pull request a press opened, the work a press landed. */
     record: thenListedAnew(async (session: SessionRef, facts: SessionFacts): Promise<void> => {
       const patch = patchOf(facts)
-      if (patch === undefined) throw new Error('Nothing of this is kept on a run\'s record.')
+      if (patch === undefined) throw new Error('Nothing of this is kept on a session\'s record.')
       if (!(await patchSession(placeOf(session.project), session.id, patch, logs).catch(() => false))) throw new Error('the record was not updated')
     }),
 
     /**
-     * Name a run as a person calls it, over the name it was given, a working one too: its record keeps the
+     * Name a session as a person calls it, over the name it was given, a working one too: its record keeps the
      * name, which its process neither hears of nor takes back (`byGivenName`).
      */
     rename: thenListedAnew(async (session: SessionRef, name: string): Promise<void> => {
@@ -371,29 +371,29 @@ export function localHost(deps: LocalHostDeps) {
       if (!(await patchSession(placeOf(session.project), session.id, { name }, logs).catch(() => false))) throw new Error('Could not save the name. If the session has just started, try again in a moment.')
     }),
 
-    /** The runs in a project, or with no project, newest first: a working run as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
+    /** The sessions in a project, or with no project, newest first: a working session as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
     async list(project?: SessionRef['project'], wanted: SessionsWanted = {}): Promise<SessionSummary[]> {
       return withStartedNames(await listedSessions(placeOf(project), project?.id, wanted, reads))
     },
 
     /**
-     * A run's events from its start, the end-of-replay marker once they are in, then each one as it
-     * comes with the message the agent is writing, until `signal` aborts; nothing for a run that is
-     * not here. A run that ended is followed still: a resume brings it more.
+     * A session's events from its start, the end-of-replay marker once they are in, then each one as it
+     * comes with the message the agent is writing, until `signal` aborts; nothing for a session that is
+     * not here. A session that ended is followed still: a resume brings it more.
      */
     events,
 
-    /** A run's events as they are now, waited for at most `within` ms; none for a run that is not here. */
+    /** A session's events as they are now, waited for at most `within` ms; none for a session that is not here. */
     log,
 
-    /** The questions a run still waits on, in the order asked; none for a run that waits on none, or that is not here. */
+    /** The questions a session still waits on, in the order asked; none for a session that waits on none, or that is not here. */
     async questions(session: SessionRef): Promise<SessionQuestion[]> {
       return pendingChoices(await log(session)).map(sessionQuestion)
     },
 
     /**
-     * Where a run's live screen answers, on this computer's loopback; none for a run with none: it
-     * opened no screen, closed it, or ended. A screen lives while its run has a checkout: a run with
+     * Where a session's live screen answers, on this computer's loopback; none for a session with none: it
+     * opened no screen, closed it, or ended. A screen lives while its session has a checkout: a session with
      * none left has no log read for it.
      */
     async screen(session: SessionRef): Promise<string | undefined> {
@@ -401,13 +401,13 @@ export function localHost(deps: LocalHostDeps) {
       return found?.checkout === undefined ? undefined : liveScreen(await log(session))
     },
 
-    /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. */
+    /** The text a session's log names `name` (`GivenItem.kept`), as it was for the session; none when it is not kept here. */
     kept: (name: string): Promise<string | undefined> => readSkillFile(name),
   }
 }
 
 /**
- * Write in a run's log what was done to it from outside its agent (`note`): in the diary of
+ * Write in a session's log what was done to it from outside its agent (`note`): in the diary of
  * its checkout while it has one, which its process copies onto its record as each leg ends; and on
  * its record too, once it ended, when no process of it will. Never throws: the deed is done.
  */
@@ -423,7 +423,7 @@ async function noteLine(dir: string, id: string, said: { kind: string; [field: s
   if (live?.status !== 'running') await appendDiary(dir, id, [line], logs).catch(() => false)
 }
 
-/** Whether an ended run is about to work again, its card not saying so yet: another process than the one that ended it has it, or a line waits for one. */
+/** Whether an ended session is about to work again, its card not saying so yet: another process than the one that ended it has it, or a line waits for one. */
 async function goesOn(dir: string, id: string, card: SessionCard, isAlive: (pid: number) => boolean): Promise<boolean> {
   const holder = await lockHolder(dir, id, isAlive)
   if (holder !== undefined && holder !== processOf(card).pid) return true
@@ -438,7 +438,7 @@ async function goesOn(dir: string, id: string, card: SessionCard, isAlive: (pid:
   }
 }
 
-/** Whether the run's live card says it is working, on `here`, under a process that is alive. */
+/** Whether the session's live card says it is working, on `here`, under a process that is alive. */
 async function workingHere(dir: string, id: string, here: string, isAlive: (pid: number) => boolean): Promise<boolean> {
   const card = await liveCard(await checkoutOf(dir, id), id)
   const { pid, host } = processOf(card)
@@ -446,10 +446,10 @@ async function workingHere(dir: string, id: string, here: string, isAlive: (pid:
 }
 
 /**
- * Put `lines` in the inbox of the run `id` of `dir` while a process of it works on `here`: `taken`
+ * Put `lines` in the inbox of the session `id` of `dir` while a process of it works on `here`: `taken`
  * once they are there and the process still works; `idle` when none works, and nothing was written.
- * A run that ended while they were on their way left them in an inbox nobody reads: what is there
- * is taken back, `left`, for the caller to have wait for the run's next leg.
+ * A session that ended while they were on their way left them in an inbox nobody reads: what is there
+ * is taken back, `left`, for the caller to have wait for the session's next leg.
  */
 async function intoInbox(dir: string, id: string, lines: readonly InboxLine[], here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
   if (!(await workingHere(dir, id, here, isAlive))) return 'idle'
@@ -460,9 +460,9 @@ async function intoInbox(dir: string, id: string, lines: readonly InboxLine[], h
 }
 
 /**
- * Lines for a run no process of which works: they wait, in the order they came, and one resume sends them all, after
- * what waited before them. A process of the run that is ending its turn, or a resume already on its way, takes them
- * first, in that order. One resume each, waiting on the run's lock, went in whatever order the lock let them.
+ * Lines for a session no process of which works: they wait, in the order they came, and one resume sends them all, after
+ * what waited before them. A process of the session that is ending its turn, or a resume already on its way, takes them
+ * first, in that order. One resume each, waiting on the session's lock, went in whatever order the lock let them.
  */
 async function waitFor(dir: string, id: string, lines: readonly InboxLine[], spawn: typeof spawnResume | undefined): Promise<void> {
   const waiting = waitingPath(dir, id)
@@ -471,13 +471,13 @@ async function waitFor(dir: string, id: string, lines: readonly InboxLine[], spa
 }
 
 /**
- * Hand a message to the run `id` of `dir` while a process of it works on this computer, as a person's
+ * Hand a message to the session `id` of `dir` while a process of it works on this computer, as a person's
  * Enter does: its agent reads it at its next step, in the turn under way (one the agent cannot take
  * now waits for the turn's end, and goes as the next prompt). With `now`, a command the agent waits
  * on does not hold the message, as with a person's Send now: it goes on in the background. Whether
- * its inbox has it. When none works, nothing is said to the run: what goes on with an ended run is
- * its caller's. A run that ended as the message came never gets it; whatever came with it waits for
- * the run's next leg, as a person's does.
+ * its inbox has it. When none works, nothing is said to the session: what goes on with an ended session is
+ * its caller's. A session that ended as the message came never gets it; whatever came with it waits for
+ * the session's next leg, as a person's does.
  */
 export async function handWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, { now = false, ...deps }: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> & { now?: boolean } = {}): Promise<boolean> {
   const said = await intoInbox(dir, id, [message, ...(now ? [{ kind: 'now' as const }] : [])], deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
@@ -501,20 +501,20 @@ function keyOf(session: SessionRef): string {
   return `${placeOf(session.project)}\0${session.id}`
 }
 
-/** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
+/** Where a session of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
 function placeOf(project: Pick<ProjectRef, 'dir'> | undefined): string {
   return project?.dir ?? sessionsHome()
 }
 
-/** The own folder of a run, which holds its live record: its checkout of the project, the folder in its place of a run that works in the project's own, or a session's folder. */
+/** The own folder of a session, which holds its live record: its checkout of the project, the folder in its place of a session that works in the project's own, or a session's folder. */
 export async function checkoutOf(dir: string, id: string): Promise<string> {
   const home = await sessionsHomeOf(dir)
   return home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
 }
 
 /**
- * A deleted run's folder gone, whatever it holds: a session's folder in the sessions home, or the
- * run's checkout of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
+ * A deleted session's folder gone, whatever it holds: a session's folder in the sessions home, or the
+ * session's checkout of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
  * git-branches' Remove worktree would keep a checkout holding any). Its branch and its commits
  * stay: a branch may carry merged work or an open pull request, and that is git's. A folder that is
  * no git worktree is left alone, and the delete refused.
@@ -533,9 +533,9 @@ async function dropFolder(plugins: Plugins, dir: string, id: string): Promise<vo
 }
 
 /**
- * What a run's record keeps of the facts a module found out once the run's process was gone: its
+ * What a session's record keeps of the facts a module found out once the session's process was gone: its
  * pull request, and the work landed, the branch's last commit with the commit its work began at,
- * which the record keeps as the run's own tools do. None when the facts hold neither.
+ * which the record keeps as the session's own tools do. None when the facts hold neither.
  */
 function patchOf(facts: SessionFacts): SessionPatch | undefined {
   const pr = facts.github?.pr
@@ -547,7 +547,7 @@ function patchOf(facts: SessionFacts): SessionPatch | undefined {
   return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
 }
 
-/** A run's card as it stands: its live one while it has a checkout, its record's once it has none. */
+/** A session's card as it stands: its live one while it has a checkout, its record's once it has none. */
 export async function cardOf(dir: string, id: string): Promise<SessionCard | undefined> {
   return (await liveCard(await checkoutOf(dir, id), id)) ?? (await findSession(dir, id))
 }
@@ -559,15 +559,15 @@ export function processOf(card: SessionCard | undefined): { pid?: number; host?:
   return { ...(typeof pid === 'number' ? { pid } : {}), ...(typeof host === 'string' ? { host } : {}) }
 }
 
-/** Refuse images and files a run cannot be handed, in words for the person ({@link refusedImages}, {@link refusedFiles}): before anything is spent, or said to the run. */
+/** Refuse images and files a session cannot be handed, in words for the person ({@link refusedImages}, {@link refusedFiles}): before anything is spent, or said to the session. */
 async function refuseAttachments({ images, files }: { images?: unknown; files?: unknown }): Promise<void> {
   const refused = (await refusedImages(images)) ?? (await refusedFiles(files))
   if (refused !== undefined) throw new Error(refused)
 }
 
 /**
- * Picks that cannot make a run, refused before anything is spent: what a session with no project
- * has no git for, and names that are not names. The run's process
+ * Picks that cannot make a session, refused before anything is spent: what a session with no project
+ * has no git for, and names that are not names. The session's process
  * reads its picks off its command line and its environment: only what reads as the thing it names goes there.
  */
 function refuse(project: ProjectRef | undefined, options: SessionOptions): void {
@@ -575,14 +575,14 @@ function refuse(project: ProjectRef | undefined, options: SessionOptions): void 
   if (!project && (branches.base !== undefined || branches.branch !== undefined || options.github?.prBase !== undefined || options.skills?.project !== undefined)) {
     throw new Error('A session with no project has no git: no branch to start from or work on, and no project skills.')
   }
-  if (branches.worksIn !== undefined && branches.worksIn !== 'folder' && branches.worksIn !== 'branch') throw new Error("A run works in the project's folder or on a branch of its own.")
+  if (branches.worksIn !== undefined && branches.worksIn !== 'folder' && branches.worksIn !== 'branch') throw new Error("A session works in the project's folder or on a branch of its own.")
   if (worksInFolder(options)) {
     if (!project) throw new Error('A session with no project has no project folder to work in.')
     if (branches.branch !== undefined || branches.base !== undefined) throw new Error("A session that works in the project's folder is on the branch the folder has out: it starts from no other.")
     if (options.publish !== undefined && options.publish !== 'commit') throw new Error("A session that works in the project's folder publishes nothing: publishing takes a branch of its own.")
     if (options.skills?.project !== undefined && options.skills.project !== 'all') throw new Error("A session that works in the project's folder has all of the project's skills: leaving some out takes a branch of its own.")
   }
-  if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A run given a branch to work on starts from no other.')
+  if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A session given a branch to work on starts from no other.')
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
   const account = options['agent-driver']?.account
   if (account !== undefined && account !== AUTOMATIC_ACCOUNT && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
@@ -595,7 +595,7 @@ function refuse(project: ProjectRef | undefined, options: SessionOptions): void 
   if (options.plugins?.without?.every(name => MODULE_NAME.test(name)) === false) throw new Error('Plugins are named by their names.')
 }
 
-/** What the run's own process is asked on its command line (`runArgs`). */
+/** What the session's own process is asked on its command line (`runArgs`). */
 function asked(options: SessionOptions): Omit<SessionRequest, 'prompt'> {
   const agent = options['agent-driver'] ?? {}
   const branches = options['git-branches'] ?? {}
@@ -613,7 +613,7 @@ function asked(options: SessionOptions): Omit<SessionRequest, 'prompt'> {
   }
 }
 
-/** The picks the run's own process reads off its environment: the coding agent's account it starts on, the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
+/** The picks the session's own process reads off its environment: the coding agent's account it starts on, the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
 function picks(options: SessionOptions): Record<string, string> {
   const profile = options.profiles?.profile
   const without = options.plugins?.without
@@ -621,7 +621,7 @@ function picks(options: SessionOptions): Record<string, string> {
   const installed = options.skills?.installed
   const account = options['agent-driver']?.account
   return {
-    // On a computer shared by a team, who the run is for: the run keeps it on its record.
+    // On a computer shared by a team, who the session is for: the session keeps it on its record.
     ...callerEnv(options.caller),
     ...(account !== undefined ? { [ACCOUNT_ENV]: account } : {}),
     ...(options.github?.account !== undefined ? { [GIT_ACCOUNT_ENV]: options.github.account } : {}),
@@ -636,8 +636,8 @@ function picks(options: SessionOptions): Record<string, string> {
 
 
 /**
- * The run's options with its coding agent's part whole: what they pick over its profile's, or
- * Default's where they name no profile. The run's own process takes the rest from the profile. A
+ * The session's options with its coding agent's part whole: what they pick over its profile's, or
+ * Default's where they name no profile. The session's own process takes the rest from the profile. A
  * store that cannot be read has no profile.
  */
 async function onProfile(options: SessionOptions, settings: Settings, agents: () => Promise<readonly CodingAgent[]>): Promise<SessionOptions> {
@@ -651,7 +651,7 @@ async function onProfile(options: SessionOptions, settings: Settings, agents: ()
 }
 
 /**
- * The run's options with the model and the effort it is on where they name none (`starts-on.ts`): the
+ * The session's options with the model and the effort it is on where they name none (`starts-on.ts`): the
  * ones the launcher shows.
  */
 async function withDefaults(options: SessionOptions, dir: string, agents: () => Promise<readonly CodingAgent[]>): Promise<SessionOptions> {

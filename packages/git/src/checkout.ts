@@ -17,7 +17,7 @@ import { nodeGitRunner, type GitRunner } from './run.js'
  */
 export async function isWorktreeRoot(path: string, git: GitRunner = nodeGitRunner()): Promise<boolean> {
   try {
-    // Asked again only once its `.git` changed (`keptGit`): every list of runs asks it of every checkout.
+    // Asked again only once its `.git` changed (`keptGit`): every list of sessions asks it of every checkout.
     const top = (await keptGit(git, ['rev-parse', '--show-toplevel'], path, () => [])).trim()
     if (!top) return false
     // Both sides resolved: macOS's tmpdir sits behind the /var -> /private/var link, and git
@@ -31,8 +31,8 @@ export async function isWorktreeRoot(path: string, git: GitRunner = nodeGitRunne
 /**
  * The branch checked out at `path` when `path` is a worktree root (#1654), else `undefined` —
  * the read every consumer of a `.branches/<agent>` directory wants, so none of them can take the
- * enclosing repo's branch for the run's. Read off the checkout's own HEAD, with no git started: a
- * list of runs asks it of every checkout, a project keeps over a hundred, and two gits for each
+ * enclosing repo's branch for the session's. Read off the checkout's own HEAD, with no git started: a
+ * list of sessions asks it of every checkout, a project keeps over a hundred, and two gits for each
  * held the first list after a start for seconds. Only a repository that keeps its refs in a
  * reftable, whose HEAD file names no branch, is asked through git.
  */

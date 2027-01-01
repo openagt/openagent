@@ -35,7 +35,7 @@ describe('the Automations card of the Overview', () => {
     expect(host.openPage).toHaveBeenCalledWith('automations')
   })
 
-  test('per project: the rows that are on, each with when it starts next, and one line for the rows that are off; a row whose last look started a run opens that agent', async () => {
+  test('per project: the rows that are on, each with when it starts next, and one line for the rows that are off; a row whose last look started a session opens that agent', async () => {
     const { host } = hostAnswering(projectId => ({ ok: true, output: projectId === 'p1' ? RAN : { ok: true, on: false, keepAlive: true, running: false, model: 'opus' } }))
     show(host)
     const row = within(await screen.findByRole('listitem', { name: 'gemstack' }))
@@ -60,7 +60,7 @@ describe('the Automations card of the Overview', () => {
     expect(host.openPage).toHaveBeenCalledWith('automations')
   })
 
-  test('Run now on a row starts one run of it at once (`scheduler now`), and the row says what it started, or why nothing did', async () => {
+  test('Run now on a row starts one session of it at once (`scheduler now`), and the row says what it started, or why nothing did', async () => {
     let now: { ok: true; output: unknown } | { ok: false; error: string } = { ok: true, output: { session: '2026-10-25T10-00-00-000Z' } }
     const { host, runCommand } = hostAnswering((_projectId, args) => (args[0] === 'now' ? now : { ok: true, output: RAN }))
     show(host, [GEMSTACK])
@@ -127,7 +127,7 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('"Run now" is offered on a row only where the last look did not hold every start back; the usage limit holds back only the scheduler\'s own', async () => {
-    for (const [outcome, offered] of [['not ready: `claude` not found', false], ["not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there", false], ['usage limit: Current week is 99% used', true]] as const) {
+    for (const [outcome, offered] of [['not ready: `claude` not found', false], ["not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there", false], ['usage limit: Current week is 99% used', true]] as const) {
       const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
       show(host, [GEMSTACK])
       await screen.findByText('/post-merge-cleanup')

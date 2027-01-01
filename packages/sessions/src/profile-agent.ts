@@ -13,7 +13,7 @@ export async function profileAgent(settings: Pick<Settings, 'get'>, id?: string)
   return profileOptions(await settings.get(PROFILES).catch((): Profile[] => []), id)['agent-driver'] ?? {}
 }
 
-/** What the Default profile has a run on the coding agent `driver` start on that no launcher starts, a scheduler's: its model, its effort and its account. */
+/** What the Default profile has a session on the coding agent `driver` start on that no launcher starts, a scheduler's: its model, its effort and its account. */
 export async function defaultsFor(settings: Pick<Settings, 'get'>, driver: string): Promise<AgentPicks> {
   return (await profileAgent(settings)).agents?.[driver] ?? {}
 }

@@ -6,10 +6,10 @@ import type { WorksIn } from '../folder/branches-options.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'
 
-/** Where the run a launcher's picks start would work. */
+/** Where the session a launcher's picks start would work. */
 export interface WorkPlace {
   place: WorksIn
-  /** Why the run gets a branch of its own whatever is picked, in words for the person: the project's folder is not offered then. */
+  /** Why the session gets a branch of its own whatever is picked, in words for the person: the project's folder is not offered then. */
   why?: string
 }
 

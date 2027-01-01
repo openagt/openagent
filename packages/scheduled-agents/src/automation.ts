@@ -17,8 +17,8 @@ import { isOnCommit, startRef } from './start-point.js'
  *
  * Shared with the project, it is a file in the person's checkout, in the folder the coding agent
  * that runs automations reads. Like any skill a person writes there, it is no command to a
- * run until it is on the commit a run's checkout starts from: the person commits it and brings it
- * there. Kept on this computer alone, it is the same file in the tool's own folder, and a run is
+ * session until it is on the commit a session's checkout starts from: the person commits it and brings it
+ * there. Kept on this computer alone, it is the same file in the tool's own folder, and a session is
  * handed its text with a prompt that is the automation's name.
  *
  * Saved, it can be shown, saved again with other words under the same name, and removed: only
@@ -54,7 +54,7 @@ export function automationProblem(automation: NewAutomation): AddRefusal | undef
   return undefined
 }
 
-/** Why an automation's prompt is too long to keep on this computer, or nothing: its text travels to each run as one command-line argument, so a longer one could be saved and never listed. */
+/** Why an automation's prompt is too long to keep on this computer, or nothing: its text travels to each session as one command-line argument, so a longer one could be saved and never listed. */
 function tooLongHere(automation: NewAutomation): AddRefusal | undefined {
   const length = automation.prompt.trim().length
   return length > OWN_TEXT_MAX ? { ok: false, reason: 'long-prompt', detail: `the prompt is ${length} characters, and one kept on this computer has ${OWN_TEXT_MAX} at most` } : undefined
@@ -66,7 +66,7 @@ export interface Written {
   command: string
   /** The file written, from the repository root. */
   file: string
-  /** What a run's checkout starts from, as git names it: where a shared automation's file has to get to before its command can start. */
+  /** What a session's checkout starts from, as git names it: where a shared automation's file has to get to before its command can start. */
   startsFrom: string
   /** Whether it is kept on this computer alone: it needs no commit, and its command can start at once. */
   onThisComputer?: true
@@ -83,9 +83,9 @@ function versionOf(text: string): string {
  * Save an automation, shared with the project or kept on this computer alone.
  *
  * Shared, it is a skill file of the project, which the person commits; like any skill, its command
- * starts no run before the file is on the commit a run's checkout starts from. Kept on this
+ * starts no session before the file is on the commit a session's checkout starts from. Kept on this
  * computer, it is one file in the tool's own folder, hidden from git like the state: nobody else
- * gets it, nothing is to commit, and a run of it is handed its text.
+ * gets it, nothing is to commit, and a session of it is handed its text.
  *
  * Refused when it cannot be read back as written, and when its name is taken, whatever its
  * capitals: by a skill in any folder a coding agent reads skills from, or by an automation kept on
@@ -215,10 +215,10 @@ export interface AutomationChange {
  * Save an automation again under its name, with a new prompt or a new schedule: its file is
  * written anew, where it is, with what was given in place of what it said and the rest as it
  * was. What a check waits for goes out with the check, unless it is given too. Its name stays,
- * and a run is counted by the name, so its past runs, its switch and a person's other picks for
+ * and a session is counted by the name, so its past sessions, its switch and a person's other picks for
  * it stay its own.
  *
- * A shared one is a file of the project: the change is the person's to commit, and a run reads
+ * A shared one is a file of the project: the change is the person's to commit, and a session reads
  * the prompt from the commit its checkout starts from, so it is told the new words only once the
  * change is there, while the tick reads the new pace and the new check from the person's checkout
  * at once. One kept on this computer has only its file: the next tick reads all of it.
@@ -269,7 +269,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
        * not be asked.
        */
       git: 'committed' | 'staged' | 'nothing' | 'unknown'
-      /** What a run's checkout starts from, as git names it: until the deletion is there, everyone else who has the project keeps the command. */
+      /** What a session's checkout starts from, as git names it: until the deletion is there, everyone else who has the project keeps the command. */
       startsFrom: string
     }
 )
@@ -280,7 +280,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
  * a shared one is a change of the person's where the file is in a commit, and everyone else keeps
  * the command until the deletion reaches them. What was never committed, a shared one's file or
  * its last changes, and all of one kept on this computer, cannot be brought back. The records of
- * its past runs stay.
+ * its past sessions stay.
  *
  * Refused for a name that is no automation the tool wrote ({@link savedAutomation}).
  */
@@ -306,8 +306,8 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
 /**
  * What git holds of a shared automation's file, as `status` says it: whether git has
  * it at all (a file never added is `untracked`: removing it takes it from nobody else), and, when
- * it is not at `ref`, where a run's checkout starts as this clone last saw it, that start point
- * (`notOn`): a run of it would start nothing. Nothing is fetched; a commit that cannot be read
+ * it is not at `ref`, where a session's checkout starts as this clone last saw it, that start point
+ * (`notOn`): a session of it would start nothing. Nothing is fetched; a commit that cannot be read
  * says nothing.
  */
 export async function sharedInGit(repo: string, name: string, ref: string, git: GitRunner): Promise<{ untracked?: true; notOn?: string }> {

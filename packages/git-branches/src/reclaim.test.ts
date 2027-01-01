@@ -112,8 +112,8 @@ test('a checkout on the user\'s own unpushed branch goes, and the branch stays, 
   }
 })
 
-test('a run branch holding nothing the remote lacks goes with its checkout, unpushed (#1650)', async () => {
-  // A triage that changed nothing in its checkout, or a run stopped before its first commit: the
+test('a session branch holding nothing the remote lacks goes with its checkout, unpushed (#1650)', async () => {
+  // A triage that changed nothing in its checkout, or a session stopped before its first commit: the
   // branch tip is the commit it started from, which origin already has.
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
@@ -130,9 +130,9 @@ test('a run branch holding nothing the remote lacks goes with its checkout, unpu
   }
 })
 
-test('a run branch pushed under its own name holds its own work, so it stays (#1650)', async () => {
+test('a session branch pushed under its own name holds its own work, so it stays (#1650)', async () => {
   // `origin/<branch>` contains the branch tip by definition. Counting it would read every pushed
-  // run branch — the one with the PR — as holding nothing, and delete the local copy after each run.
+  // session branch — the one with the PR — as holding nothing, and delete the local copy after each session.
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -146,7 +146,7 @@ test('a run branch pushed under its own name holds its own work, so it stays (#1
   }
 })
 
-test('a run branch another run was started from, and pushed, still holds its own work, so it stays', async () => {
+test('a session branch another session was started from, and pushed, still holds its own work, so it stays', async () => {
   // A main agent commits, starts a subagent from its branch, and ends its turn. The subagent's
   // pushed branch contains the main agent's tip: another name on the remote, holding work that is
   // the main agent's own.
@@ -174,7 +174,7 @@ async function checkoutStartedFrom(repo: string, base: string): Promise<{ path: 
 
 const STARTED: ReclaimOptions = { birthBranch: agentBranchName('session2') }
 
-test('a run branch with no commit past the commit it started from goes with its checkout, unpushed', async () => {
+test('a session branch with no commit past the commit it started from goes with its checkout, unpushed', async () => {
   // A subagent that committed nothing: its tip is the main agent's commit, which origin has under
   // the main agent's name.
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -192,7 +192,7 @@ test('a run branch with no commit past the commit it started from goes with its 
   }
 })
 
-test('a run branch with a commit past the commit it started from stays, whatever other name holds its tip', async () => {
+test('a session branch with a commit past the commit it started from stays, whatever other name holds its tip', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -211,7 +211,7 @@ test('a run branch with a commit past the commit it started from stays, whatever
   }
 })
 
-test('a run branch at the commit it started from goes with its checkout, though no name on the remote holds that commit', async () => {
+test('a session branch at the commit it started from goes with its checkout, though no name on the remote holds that commit', async () => {
   // Started from a branch nobody published, as every subagent's is: it committed nothing, so it
   // holds nothing of its own.
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -228,7 +228,7 @@ test('a run branch at the commit it started from goes with its checkout, though 
   }
 })
 
-test('a run branch started off the default branch, its start not named, is kept even with no commit of its own', async () => {
+test('a session branch started off the default branch, its start not named, is kept even with no commit of its own', async () => {
   // Without the commit it started from the branch is measured from origin's default branch, and
   // what it started on reads as its own: the safe side.
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -260,7 +260,7 @@ test('a start commit this computer does not have proves nothing: a branch the re
   }
 })
 
-test('a run branch whose start is named goes once the remote\'s default branch has its work, and stays while it does not', async () => {
+test('a session branch whose start is named goes once the remote\'s default branch has its work, and stays while it does not', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -280,7 +280,7 @@ test('a run branch whose start is named goes once the remote\'s default branch h
   }
 })
 
-test('with no remote, a run branch with no commit past its start goes with its checkout, and one with a commit stays', async () => {
+test('with no remote, a session branch with no commit past its start goes with its checkout, and one with a commit stays', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree({ remote: false })
   const git = nodeGitRunner()
   try {
@@ -372,7 +372,7 @@ test('a birth branch that is not an agent branch is never deleted, however conta
   }
 })
 
-test('a commitless run leaves neither the branch it ended on nor its birth branch (#1650, #1657)', async () => {
+test('a commitless session leaves neither the branch it ended on nor its birth branch (#1650, #1657)', async () => {
   const { repo, path, branch: birth } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -461,8 +461,8 @@ test('a checkout git cannot remove even by force is not reported as reclaimed (#
   }
 })
 
-// #2416: a run's end and the sweep keep a checkout whose branch holds work not merged yet, so a
-// message sent to the run later goes on in it, with what it built.
+// #2416: a session's end and the sweep keep a checkout whose branch holds work not merged yet, so a
+// message sent to the session later goes on in it, with what it built.
 
 test('asked to keep work, a checkout whose branch holds a commit not merged is kept (#2416)', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -476,7 +476,7 @@ test('asked to keep work, a checkout whose branch holds a commit not merged is k
   }
 })
 
-test('asked to keep work, a checkout whose run committed nothing still goes, its branch with it (#2416); asked to keep it empty too, it stays for the run\'s next message', async () => {
+test('asked to keep work, a checkout whose session committed nothing still goes, its branch with it (#2416); asked to keep it empty too, it stays for the session\'s next message', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {

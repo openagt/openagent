@@ -31,10 +31,10 @@ const TITLES = [
   "A box open in two tabs follows the other's draft while it still shows what that one kept (#2729)",
   'A reminder wake says only that comments are still owed, no comment bubble (#2727)',
   'A session woken on a thread hears what the other agents wrote there (#2728)',
-  'A scheduler session nobody asked for keeps its clock once its run takes the record over (#2726)',
+  'A scheduler session nobody asked for keeps its clock once its session takes the record over (#2726)',
   'A session started from GitHub belongs to whoever called the agent (#2723)',
   'A summary that mentions an approval it lacked is no question (#2721)',
-  'Words a run takes that do not call it join Owed on GitHub, answered once it replies (#2719)',
+  'Words a session takes that do not call it join Owed on GitHub, answered once it replies (#2719)',
   'The usage limit is an experimental plugin, one line per computer (#2720)',
 ]
 

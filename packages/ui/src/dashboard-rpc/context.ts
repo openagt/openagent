@@ -25,7 +25,7 @@ export interface DashboardContext {
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
   openAgentUpdate: Updater | null
-  /** What a project's page and row say of it beside its runs (#1500): what needs fixing there, and why its data stays here. */
+  /** What a project's page and row say of it beside its sessions (#1500): what needs fixing there, and why its data stays here. */
   projectState: ProjectStateReader
 }
 

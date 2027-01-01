@@ -8,7 +8,7 @@ import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/sessions/parts'
 
-// Every chat here is a run's on a coding agent that words its calls.
+// Every chat here is a session's on a coding agent that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider> })
 
 afterEach(() => {
@@ -554,7 +554,7 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
     { type: 'action', label: 'Bash', detail: 'sleep 60', at: second(30) },
   ]
 
-  test('is drawn under the row, given the run and when each step of the row that gave back ran', () => {
+  test('is drawn under the row, given the session and when each step of the row that gave back ran', () => {
     render(
       <ModulesContext.Provider value={modules}>
         <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: true }}>
@@ -565,7 +565,7 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
     expect(screen.getByText('session-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
   })
 
-  test("is not drawn outside a run's chat, nor under a row no step of which gave back", () => {
+  test("is not drawn outside a session's chat, nor under a row no step of which gave back", () => {
     render(
       <ModulesContext.Provider value={modules}>
         <ToolCalls steps={steps} />
@@ -601,13 +601,13 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
     </ModulesContext.Provider>
   )
 
-  test('a message the module says is its own is drawn by it, in place of the message as sent, given the run, the text and when', () => {
+  test('a message the module says is its own is drawn by it, in place of the message as sent, given the session, the text and when', () => {
     render(message('Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder\n\nBoard: A', 'p1', '2026-12-12T10:00:00.000Z'))
     expect(screen.getByText('session-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
     expect(screen.queryByText(/as every message/)).toBeNull()
   })
 
-  test('any other message is drawn as every message is: one not the module\'s, one in a project the module is not on, one it fails on, and one outside a run', () => {
+  test('any other message is drawn as every message is: one not the module\'s, one in a project the module is not on, one it fails on, and one outside a session', () => {
     render(message('Make the cart page'))
     expect(screen.getByText('as every message: Make the cart page')).toBeTruthy()
     cleanup()
@@ -620,10 +620,10 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
     render(
       <ModulesContext.Provider value={modules}>
         <ModuleMessage text="Ana commented on the design">
-          <p>no run known</p>
+          <p>no session known</p>
         </ModuleMessage>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('no run known')).toBeTruthy()
+    expect(screen.getByText('no session known')).toBeTruthy()
   })
 })

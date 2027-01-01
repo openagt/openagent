@@ -7,11 +7,11 @@ import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
 
 /**
- * The run's pull requests, at the right of the row under its message box: one label each (his pick), oldest first, its mark in GitHub's colour for how
+ * The session's pull requests, at the right of the row under its message box: one label each (his pick), oldest first, its mark in GitHub's colour for how
  * it stands, as its row in the sidebar marks it, and its number, a link to the request; then the mark of its
  * checks (`pr.checks`), a link of its own to them. The
  * state's word is in its name, not drawn; its hover is the card the message box opens (no tooltip
- * over it, his pick 2026-12-10). A run that moved its work to a new
+ * over it, his pick 2026-12-10). A session that moved its work to a new
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.
  * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
  * on the message box shows that row, its own.

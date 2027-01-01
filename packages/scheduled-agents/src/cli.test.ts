@@ -187,7 +187,7 @@ test("a command that comes and goes with its plugin is not switched off by itsel
   }
 })
 
-test('who switched a command on is kept with its switch: the teammate it was run for, the agent whose run ran it, or on a computer of one person nobody named; switched off, it goes with the switch', async () => {
+test('who switched a command on is kept with its switch: the teammate it was run for, the agent whose session ran it, or on a computer of one person nobody named; switched off, it goes with the switch', async () => {
   const repo = await testRepo()
   const env = { caller: process.env[CALLER_ENV], agent: process.env[AGENT_ID_ENV] }
   try {
@@ -213,7 +213,7 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes whether this computer\'s runs of an automation merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
+test('publish writes whether this computer\'s sessions of an automation merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its sessions finish, is refused', async () => {
   const repo = await testRepo()
   try {
     const none = await run(repo, 'publish', 'work-queue', 'merge')
@@ -233,7 +233,7 @@ test('publish writes whether this computer\'s runs of an automation merge every 
     assert.deepEqual((await readState(repo, settings)).publishes, { 'triage quick': 'merge' })
 
     const tickets = await run(repo, 'publish', 'plan-tickets', 'merge')
-    assert.deepEqual([tickets.code, tickets.out, tickets.err], [1, { ok: false, reason: 'no-choice', command: 'plan-tickets', finishes: 'Only updates tickets. It never opens a pull request.' }, 'plan-tickets has no choice of how its runs end: Only updates tickets. It never opens a pull request.'])
+    assert.deepEqual([tickets.code, tickets.out, tickets.err], [1, { ok: false, reason: 'no-choice', command: 'plan-tickets', finishes: 'Only updates tickets. It never opens a pull request.' }, 'plan-tickets has no choice of how its sessions end: Only updates tickets. It never opens a pull request.'])
 
     const unknown = await run(repo, 'publish', 'triage-quick', 'pr')
     assert.equal(unknown.code, 1)
@@ -363,7 +363,7 @@ test("agents writes this computer's number of agents at once for an automation, 
   }
 })
 
-test("effort writes a level of the model a command's runs start on here, kept with that model and taken back when the model or the agent changes; account writes one of the agent's accounts, refused for a name the agent has none by; `skill` takes either back", async () => {
+test("effort writes a level of the model a command's sessions start on here, kept with that model and taken back when the model or the agent changes; account writes one of the agent's accounts, refused for a name the agent has none by; `skill` takes either back", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
@@ -418,7 +418,7 @@ test("effort writes a level of the model a command's runs start on here, kept wi
   }
 })
 
-test("model writes, with a command and a word, the model this computer's runs of that command start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the command's skill, and takes the command's model pick back; `skill` takes either back, for any name", async () => {
+test("model writes, with a command and a word, the model this computer's sessions of that command start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the command's skill, and takes the command's model pick back; `skill` takes either back, for any name", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
@@ -431,7 +431,7 @@ test("model writes, with a command and a word, the model this computer's runs of
     // What the skills say: the agent each is made for, its model when it names one, and who can run it.
     assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
 
-    // A command and a model: that command's, on this computer. One word alone sets no model: a run named by none is on the person's own pick.
+    // A command and a model: that command's, on this computer. One word alone sets no model: a session named by none is on the person's own pick.
     assert.equal((await run(repo, 'model', 'sonnet')).code, 2)
     const cheap = await run(repo, 'model', 'review', 'haiku')
     assert.deepEqual([cheap.code, (cheap.out as { models: unknown }).models], [0, { review: { agent: 'claude-code', model: 'haiku' } }])
@@ -636,7 +636,7 @@ test("an automation kept on this computer that is not listed is refused in its o
     await rm(join(repo, '.scheduler', 'automations', 'notes.md'))
     assert.equal((await run(repo, 'tick')).code, 0)
     assert.equal((await readState(repo, settings)).switches, undefined)
-    // A prompt too long for a run to be handed is refused in a sentence.
+    // A prompt too long for a session to be handed is refused in a sentence.
     const long = await run(repo, 'add', 'endless', `--prompt=${'x'.repeat(32_001)}`, '--every', '1d', '--private')
     assert.deepEqual([long.code, long.err], [1, 'the prompt is 32001 characters, and one kept on this computer has 32000 at most'])
   } finally {
@@ -735,7 +735,7 @@ test('a removal that finds nothing of the command in the state writes no state: 
   }
 })
 
-test("status lists the schedule as the project's files say it at that moment, with no tick and no scheduler: a command saved a moment ago, its new words once saved again, and none once removed; what cannot be listed is named with why; each command's last run is the one the last tick recorded", async () => {
+test("status lists the schedule as the project's files say it at that moment, with no tick and no scheduler: a command saved a moment ago, its new words once saved again, and none once removed; what cannot be listed is named with why; each command's last session is the one the last tick recorded", async () => {
   const repo = await testRepo()
   try {
     type Listed = { schedule: Record<string, unknown>[]; unreadable: unknown[]; lastTick?: unknown; running: boolean }
@@ -752,7 +752,7 @@ test("status lists the schedule as the project's files say it at that moment, wi
     assert.deepEqual([added.running, added.lastTick], [false, undefined])
     assert.deepEqual(added.schedule, [
       // Each with the coding agent it is made for and the ones that can run it: a shared one's skill is in Claude Code's folder alone, one kept on this computer is handed to any.
-      // A shared one is not yet where a run's checkout starts, nor in git at all: nothing is committed for the person.
+      // A shared one is not yet where a session's checkout starts, nor in git at all: nothing is committed for the person.
       { command: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code'], untracked: true, notOn: 'origin/main' },
       { command: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] },
     ])
@@ -776,7 +776,7 @@ test("status lists the schedule as the project's files say it at that moment, wi
     await rm(join(repo, '.scheduler', 'automations', 'notes.md'))
     assert.deepEqual((await status()).unreadable, [])
 
-    // The last run of each command is read off the run records, with no tick: a skill's command counts every computer's runs, an automation kept here this computer's.
+    // The last session of each command is read off the session records, with no tick: a skill's command counts every computer's sessions, an automation kept here this computer's.
     const at = '2026-10-09T10:00:00.000Z'
     await recordSession(repo, { id: 'r1', startedAt: at, status: 'failed', intent: 'tidy', caller: { runner: { host: hostname() } } }, [])
     await recordSession(repo, { id: 'r2', startedAt: at, status: 'done', intent: '/triage', caller: { runner: { host: 'another-box' } } }, [])
@@ -870,11 +870,11 @@ test('now starts nothing for a command no skill schedules, or one its coding age
     const elsewhere = await run(repo, 'now', 'for-codex')
     const outcome = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
     assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err.split('\n').at(-1)], [1, { ok: false, reason: 'not-started', command: 'for-codex', outcome }, outcome])
-    // A skill that is only in Codex's folder is Codex's to run: it gets as far as where a run's checkout starts, where nobody published it.
+    // A skill that is only in Codex's folder is Codex's to run: it gets as far as where a session's checkout starts, where nobody published it.
     await mkdir(join(repo, '.agents', 'skills', 'codex-only'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'codex-only', 'SKILL.md'), '---\nname: codex-only\nschedule:\n  every: 1d\n---\nDo the job.\n')
-    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there")
-    // Nothing was written for a run that never was.
+    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there")
+    // Nothing was written for a session that never was.
     assert.equal((await readState(repo, settings)).lastTick, undefined)
   } finally {
     await removeRepo(repo)
@@ -898,7 +898,7 @@ test('tick on a project with the scheduler off: the branch is pulled, nothing is
   }
 })
 
-test('an automation with each takes this computer\'s coding agent, model and publish level, for the runs it starts, and is set like any automation; its status says each', async () => {
+test('an automation with each takes this computer\'s coding agent, model and publish level, for the sessions it starts, and is set like any automation; its status says each', async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'reply', 'schedule:\n  each: true\n  when: npx replies\n')

@@ -56,7 +56,7 @@ describe('useLoaded', () => {
     expect(result.current).toBe('data-b')
   })
 
-  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended run waited for its log for good', async () => {
+  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended session waited for its log for good', async () => {
     const load = vi.fn().mockRejectedValueOnce(new Unreachable()).mockRejectedValueOnce(new Unreachable()).mockResolvedValue('the log')
     const { result } = renderHook(() => useLoaded(load, 'loading', []))
     await settle()
@@ -74,7 +74,7 @@ describe('useLoaded', () => {
   })
 
   test('a read OpenAgent answered with a refusal is not asked again by itself', async () => {
-    const load = vi.fn().mockRejectedValue(new Error('no such run'))
+    const load = vi.fn().mockRejectedValue(new Error('no such session'))
     renderHook(() => useLoaded(load, 'initial', []))
     await settle(60_000)
     expect(load).toHaveBeenCalledTimes(1)

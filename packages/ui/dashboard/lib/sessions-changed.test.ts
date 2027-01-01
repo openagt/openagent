@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test("a read of one project's runs is told of that project's changes, and of every project's when the stream opened again", async () => {
+test("a read of one project's sessions is told of that project's changes, and of every project's when the stream opened again", async () => {
   const { onSessionsChanged } = await import('./sessions-changed.js')
   const shop: number[] = []
   const any: number[] = []
@@ -60,7 +60,7 @@ test("a read of one project's runs is told of that project's changes, and of eve
   expect(stream.closed).toBe(true)
 })
 
-test('a pull request that moved is read again by every read that shows one together: the lists of runs, whatever their project, and the reads of a run\'s own request', async () => {
+test('a pull request that moved is read again by every read that shows one together: the lists of sessions, whatever their project, and the reads of a session\'s own request', async () => {
   const { onPrsChanged, onSessionsChanged } = await import('./sessions-changed.js')
   const shop: number[] = []
   const pr: number[] = []
@@ -107,7 +107,7 @@ test('a stream the browser gave up on, as a gateway answered while OpenAgent res
   }
 })
 
-test('a read of the runs polls slowly only while OpenAgent tells of every change', async () => {
+test('a read of the sessions polls slowly only while OpenAgent tells of every change', async () => {
   const { onSessionsChanged, useSessionsPace, TOLD_EVERY_MS } = await import('./sessions-changed.js')
   const { result } = renderHook(() => useSessionsPace(2000))
   expect(result.current).toBe(2000)

@@ -148,7 +148,7 @@ export function nodeGitRunner(env?: Record<string, string>): GitRunner {
 
 let plainGit: GitRunner | undefined
 
-/** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's; and its words in English, the ones read here (`fatal:`), whatever language the computer is in. */
+/** What a git call of OpenAgent's sessions with: no lock it can do without, so none is in the way of a git command of the agent's or the person's; and its words in English, the ones read here (`fatal:`), whatever language the computer is in. */
 const GIT_ENV = { GIT_OPTIONAL_LOCKS: '0', LANGUAGE: 'C' } as const
 
 /**

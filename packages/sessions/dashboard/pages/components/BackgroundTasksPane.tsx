@@ -6,7 +6,7 @@ import { useNow } from '@openagt/ui/module/sessions'
 
 // The side panel's Background tasks tab, as Claude Code on the web has it: what the agent leaves
 // running in the background while it waits (a test run, a server), each with how long it has gone
-// on and its ■ (StopTask), then the run's subagents (SubagentsPanel), each working one with its ■ too.
+// on and its ■ (StopTask), then the session's subagents (SubagentsPanel), each working one with its ■ too.
 
 /** How long something has gone on, as a short count: `34s`, `1m 12s`, `2h 5m`. */
 export function lasted(ms: number): string {
@@ -17,7 +17,7 @@ export function lasted(ms: number): string {
   return `${Math.floor(m / 60)}h ${m % 60}m`
 }
 
-export function BackgroundTasksPane({ projectId, agentId, background, subagents }: { projectId: string; agentId: string; background: readonly BackgroundTask[]; /** The run's subagents' pane, when it started any. */ subagents?: ReactNode }) {
+export function BackgroundTasksPane({ projectId, agentId, background, subagents }: { projectId: string; agentId: string; background: readonly BackgroundTask[]; /** The session's subagents' pane, when it started any. */ subagents?: ReactNode }) {
   const now = useNow(background.length > 0)
   return (
     <div className="flex min-h-0 flex-1 flex-col">

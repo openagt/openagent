@@ -9,7 +9,7 @@ import { linkSkill, type SkillLink } from './skill-links.js'
  * A checkout as an agent gets it (#1725): the worktree, `.branches/` hidden from git, the parent's
  * dependency trees linked in, the skill linked in where the agent's harness looks for it (#1739),
  * and the `.branches/` links brought up to date — one sequence, whichever surface asks for it (a
- * scheduler starting a run, the command line).
+ * scheduler starting a session, the command line).
  */
 
 /** Other skills to link into the checkout beside this package's own (see `SkillLink`), and what of the project's own stays out of it, asked of the checkout (`leaveOut`). */
@@ -55,7 +55,7 @@ export async function relinkCheckout(repo: string, path: string, opts: CheckoutS
  * and hidden from the project's git the moment the first one exists (#1600) — as an untracked
  * directory at the root, `.branches/` would ride any sweeping `git add -A` onto a code branch —
  * through the repository's own exclude file, so no tracked file changes; `node_modules` is
- * gitignored, so a fresh checkout has none and a link that cannot be made is a worse run, not a
+ * gitignored, so a fresh checkout has none and a link that cannot be made is a worse session, not a
  * failed one; a link under `.branches/` is a view, and the next reconcile pass makes it. The skills'
  * commands are not in the checkout: the agent has them on its PATH (`command-link.ts`).
  */

@@ -19,7 +19,7 @@ const request = (number: number, title: string, url: string, session?: string) =
 const list = (items: readonly WaitingItem[], host = fakeHost('@openagt/ui-card-waiting')) => renderWithHost(<WaitingList items={items} />, host)
 
 describe('the rows of what waits on the person', () => {
-  test('each row says what it needs, the run\'s name, then what it is about', () => {
+  test('each row says what it needs, the session\'s name, then what it is about', () => {
     list([
       asks('r1', 'Interactive question', 'What kind of work?'),
       uncommitted('r2', 'Create test.md file', 1),
@@ -77,7 +77,7 @@ describe('the rows of what waits on the person', () => {
     expect(screen.getByText('shop')).toBeTruthy()
   })
 
-  test("an item that names no mark has the waiting hexagon in the waiting colour; one about no run and with no page to open says what waits, and is no press", () => {
+  test("an item that names no mark has the waiting hexagon in the waiting colour; one about no session and with no page to open says what waits, and is no press", () => {
     list([item({ module: 'tickets', id: 't1', words: 'Needs triage', title: 'Three new tickets' })])
     const row = screen.getByRole('listitem')
     expect(row.textContent).toBe('Needs triageThree new tickets')
@@ -87,7 +87,7 @@ describe('the rows of what waits on the person', () => {
   })
 
   test('the first five show, and a line offers the rest, and then fewer again', () => {
-    const items = Array.from({ length: 8 }, (_, i) => uncommitted(`r${i}`, `run ${i}`))
+    const items = Array.from({ length: 8 }, (_, i) => uncommitted(`r${i}`, `session ${i}`))
     list(items)
     expect(holdsBack(items)).toBe(true)
     // Five rows, and the line under them offers the rest.
@@ -99,7 +99,7 @@ describe('the rows of what waits on the person', () => {
   })
 
   test('six: the sixth shows too, since a line offering one more is as tall as the row it hides', () => {
-    const items = Array.from({ length: 6 }, (_, i) => uncommitted(`r${i}`, `run ${i}`))
+    const items = Array.from({ length: 6 }, (_, i) => uncommitted(`r${i}`, `session ${i}`))
     list(items)
     expect(holdsBack(items)).toBe(false)
     expect(screen.getAllByRole('listitem')).toHaveLength(6)
@@ -115,11 +115,11 @@ describe('the rows of what waits on the person', () => {
     const host = fakeHost('@openagt/ui-card-waiting')
     list([
       asks('r1', 'Asks', 'q?'),
-      request(6, 'Opened by a run', 'https://x/pull/6', 'r6'),
+      request(6, 'Opened by a session', 'https://x/pull/6', 'r6'),
       request(8, 'Opened by hand', 'https://x/pull/8'),
     ], host)
     fireEvent.click(screen.getByText('Asks'))
-    fireEvent.click(screen.getByText('Opened by a run'))
+    fireEvent.click(screen.getByText('Opened by a session'))
     expect(host.openAgent.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r6']])
     expect(screen.getByText('Opened by hand').closest('a')?.getAttribute('href')).toBe('https://x/pull/8')
   })

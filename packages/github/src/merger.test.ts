@@ -83,7 +83,7 @@ beforeEach(async () => {
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
   cliWiring.deps = { gh, env: { XDG_CONFIG_HOME: config, HOME: root } }
-  // The reader is the account runs use.
+  // The reader is the account sessions use.
   accountsWiring.read = async () =>
     ({ accounts: [{ login: 'reader', ok: true, forSessions: true }, { login: 'writer', ok: true, forSessions: false }] }) as unknown as GithubAccounts
 })
@@ -100,7 +100,7 @@ function host() {
   return rpcHost({ root: folder, plugins: pluginsWithSessions({ list: async () => [found], record: async () => {} }) })
 }
 
-test('an account here may merge: the bar names it, and the press merges as it, not as the account runs use', async () => {
+test('an account here may merge: the bar names it, and the press merges as it, not as the account sessions use', async () => {
   writers.add('writer')
   const read = await pullRequest(host(), { agentId: SESSION })
   assert.equal(read.merge, true)

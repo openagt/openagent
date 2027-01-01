@@ -312,7 +312,7 @@ export function runCodingAgentTurn(opts: CodingAgentTurnOptions): Promise<Driver
     if (child.stdout) {
       const read = (line: string): void => {
         // The turn is over, and said so: what the CLI still prints as it is ended (a task it kills
-        // on its way out) would land after the run's end in its log.
+        // on its way out) would land after the session's end in its log.
         if (settled) return
         for (const event of parser.push(line)) {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
@@ -415,7 +415,7 @@ export function runCodingAgentTurn(opts: CodingAgentTurnOptions): Promise<Driver
  * each message handed to the agent unless it is for later. Send now can move a queued message to
  * the same delivery path. What was taken and never reached the agent is held for the next turn.
  * Each message held for later is said as it is held, and again as it stops waiting (taken back,
- * or sent now): the run's log is where its page reads what is queued, from any device.
+ * or sent now): the session's log is where its page reads what is queued, from any device.
  */
 export function readInbox(
   path: string,

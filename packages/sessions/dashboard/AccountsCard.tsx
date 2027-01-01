@@ -12,7 +12,7 @@ import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
 
-// The accounts each coding agent's runs try, in order, the one that resets first first (#3418): which ones
+// The accounts each coding agent's sessions try, in order, the one that resets first first (#3418): which ones
 // sessions are running on now, how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
@@ -108,7 +108,7 @@ interface Usage {
   name: string
   /** Shortest first. */
   windows: { window: string; percentUsed: number; resetsAt?: number }[]
-  /** When this is what its last run saw, rather than a reading now. */
+  /** When this is what its last session saw, rather than a reading now. */
   at?: number
   /** No reading has named it yet, such as an account just added: one is being taken. */
   unread?: true
@@ -214,7 +214,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * What is known of an account beside what its row says, under the row as it opens (#2529): who its
  * login is at the agent's service, where it comes from, whose it is on a team, the moment each of its
  * limits resets and how its week is going (#3356), when that was read, a limit and when it was hit,
- * and its place in the order runs try them, saying which one the next session starts on, and which one the Default profile puts first.
+ * and its place in the order sessions try them, saying which one the next session starts on, and which one the Default profile puts first.
  */
 function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
   const who = account.signedInAs
@@ -282,7 +282,7 @@ const isLimited = (account: Account, now: number): boolean => account.limitedUnt
 /** Whether no session can take it until the person does something: it is signed out, or its agent refuses it. */
 const isShut = (account: Account, now: number): boolean => isSignedOut(account) || (isLimited(account, now) && account.refused !== undefined)
 
-/** The accounts a run can take now, signed in and kept out by no limit, in the order runs try them. */
+/** The accounts a session can take now, signed in and kept out by no limit, in the order sessions try them. */
 const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isSignedOut(each) && !isLimited(each, now))
 
 /** What a code Claude did not take is told as: its page still has the right one. */
@@ -577,7 +577,7 @@ function AccountRow({
   inUse: boolean
   /** The next session starts on it, of two accounts or more. */
   next: boolean
-  /** Its place in the order runs try them, of how many. */
+  /** Its place in the order sessions try them, of how many. */
   place: { at: number; of: number }
   /** Undefined while the row is closed. */
   open: Opened | undefined
@@ -596,7 +596,7 @@ function AccountRow({
   const refused = !out && limited && account.refused !== undefined
   const shut = isShut(account, now)
   const billing = refused ? billingPage(account) : undefined
-  // A limit a run hit that no line of the row shows as used up (#2535).
+  // A limit a session hit that no line of the row shows as used up (#2535).
   const unsaidLimit = limited && !out && !refused && !windows.some(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
   const named = !shut && limitsNamed(windows)
   const shown = account.who ?? account.name
@@ -700,7 +700,7 @@ function AccountRow({
                     Check again
                   </Button>
                 )}
-                {/* On a computer shared by a team, the owner lets everyone's runs use it, or stops. */}
+                {/* On a computer shared by a team, the owner lets everyone's sessions use it, or stops. */}
                 {account.of !== undefined && account.mine && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
                     {account.shared ? 'Stop sharing' : 'Share with the team'}

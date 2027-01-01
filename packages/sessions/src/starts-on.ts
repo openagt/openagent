@@ -13,7 +13,7 @@ function listed(models: readonly DriverModel[], id: string): DriverModel | undef
 /** What `agent` runs where nothing is picked, in the project in `cwd` or in none. */
 export async function agentDefaults(agent: CodingAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
   const [models, saved] = await Promise.all([agentModels(agent).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
-  // A model its settings name that it does not list is still the one its run is given.
+  // A model its settings name that it does not list is still the one its session is given.
   const named = saved?.model !== undefined ? (listed(models, saved.model)?.id ?? saved.model) : undefined
   const model = named ?? (models.find(one => one.recommended) ?? models[0])?.id
   const efforts: Record<string, string> = {}
@@ -30,7 +30,7 @@ export async function agentDefaults(agent: CodingAgent, opts: { cwd?: string; pe
 const DEFAULTS_MS = 8_000
 
 /**
- * What a run on `agent` started in `dir` is on: `picked`, and for the part it leaves out, what the
+ * What a session on `agent` started in `dir` is on: `picked`, and for the part it leaves out, what the
  * agent runs where nothing is picked ({@link agentDefaults}). An agent that cannot say within
  * `waitMs` runs on whatever it takes by itself: `picked` as it is.
  */

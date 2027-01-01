@@ -96,7 +96,7 @@ function personKey(key: string, caller: TeamCaller | undefined): string {
 
 /**
  * `settings` as `caller` has them, whoever this process acts for: their own picks, the rest as
- * they are. What a process acting for nobody, a scheduler, reads for a run it starts for a teammate.
+ * they are. What a process acting for nobody, a scheduler, reads for a session it starts for a teammate.
  */
 export function settingsAs(settings: Settings, caller: TeamCaller): Settings {
   const as = <T>(setting: Setting<T>): Setting<T> => {

@@ -4,7 +4,7 @@ import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from '@openagt/ui/module'
 
 /**
- * The chat's own words for the rows that are neither a message, a step, nor a card: how a run
+ * The chat's own words for the rows that are neither a message, a step, nor a card: how a session
  * ended, what it reported, where its work is, where the usage limit stands.
  *
  * The terminal writes those lines for a terminal — `■ stopped`, `  branch: fix-the-thing`,
@@ -65,8 +65,8 @@ export function rowWords(e: SessionEvent): RowWords | undefined {
 
 function driverWords(event: DriverEvent): RowWords | undefined {
   switch (event.type) {
-    // OpenAgent's own prompt to a run a usage limit stopped: its note, where the person's message would be. The one
-    // to a run it paused to restart is said by the rule of that stop (`restart-stop.ts`).
+    // OpenAgent's own prompt to a session a usage limit stopped: its note, where the person's message would be. The one
+    // to a session it paused to restart is said by the rule of that stop (`restart-stop.ts`).
     case 'start': {
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined

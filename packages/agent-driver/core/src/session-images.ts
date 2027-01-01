@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url'
 import type { DriverEvent, KeptImage } from './agent.js'
 import { keepAnyImage, SESSION_IMAGE_MAX_BYTES } from './images.js'
 
-// The images of a run's, kept by its log as they were when the agent saw them, so the chat shows
+// The images of a session's, kept by its log as they were when the agent saw them, so the chat shows
 // them after their files have gone (a screenshot in a folder the agent deletes, a checkout that is
 // reclaimed): the images a call gave back to the agent (a file it read, a screenshot a tool took),
 // the image files a call made (a write, an edit, a command that wrote one), and the image files a
 // message of the agent's names (`![chart](chart.png)`, `<img src="logo.svg">`), by the path the
-// message wrote, the run's checkout's when it is relative. Each is kept in this computer's image
+// message wrote, the session's checkout's when it is relative. Each is kept in this computer's image
 // store (`images.ts`), and the diary line names it there.
 
 /** A file's name that says it is an image. */
@@ -59,7 +59,7 @@ function fileOf(address: string, cwd: string | undefined): string | undefined {
   return cwd === undefined ? undefined : resolve(cwd, path)
 }
 
-/** The run's images, as its log records its events: what to name on the line of each. */
+/** The session's images, as its log records its events: what to name on the line of each. */
 export class SessionImages {
   /** The calls whose words name an image file, by their ids: when each was seen, and its words. */
   private readonly calls = new Map<string, { words: string; at: number }>()
@@ -71,7 +71,7 @@ export class SessionImages {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** What the line of `event` names of the run's images: none for an event that has none. */
+  /** What the line of `event` names of the session's images: none for an event that has none. */
   async of(event: DriverEvent): Promise<KeptImage[]> {
     if (event.type === 'action') {
       const words = event.whole ?? event.detail

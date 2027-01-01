@@ -1,40 +1,40 @@
-// A run's process in the E2E stories and the demo (see README.md): the scripted host
+// A session's process in the E2E stories and the demo (see README.md): the scripted host
 // (`fake-sessions.ts`) spawns it detached, as sessions' host spawns `agent-runner run`, with
 //
-//   node <this file> run <id>        a fresh run: PROMPT, DRIVER, MODEL, PUBLISH in its environment, and
+//   node <this file> run <id>        a fresh session: PROMPT, DRIVER, MODEL, PUBLISH in its environment, and
 //                                    IN_FOLDER for one that works in the project's own folder
 //   node <this file> continue <id>   a resume: TEXT or ANSWER, and PUBLISH
 //
-// and it does what `agent-runner run` does, offline: it makes the run's checkout (none for a run in the project's folder), drives
+// and it does what `agent-runner run` does, offline: it makes the session's checkout (none for a session in the project's folder), drives
 // agent-driver's scripted FakeDriver with the real session log and the real inbox, records the
-// run through the `logs` skill, and reclaims the checkout by the branches
-// rule. So every file the dashboard reads is written by the same code a real run writes it with;
+// session through the `logs` skill, and reclaims the checkout by the branches
+// rule. So every file the dashboard reads is written by the same code a real session writes it with;
 // only the coding agent is scripted.
 //
 // The prompt scripts the agent, by the words in it:
-//   "hold"    the run waits for `<own folder>/.openagent/go` before its first turn, so a story
-//             can act on a run that is certainly still working;
-//   "ask"     the first turn ends on a question, so the run ends `waiting`; with "questions", on
+//   "hold"    the session waits for `<own folder>/.openagent/go` before its first turn, so a story
+//             can act on a session that is certainly still working;
+//   "ask"     the first turn ends on a question, so the session ends `waiting`; with "questions", on
 //             several asked at once;
-//   "commit"  the run commits a file, so its branch holds work to push;
-//   "edit"    the run's coding agent reads the checkout's README.md and adds a line to it, each a
+//   "commit"  the session commits a file, so its branch holds work to push;
+//   "edit"    the session's coding agent reads the checkout's README.md and adds a line to it, each a
 //             call that names the file by its whole path, as Claude Code's do;
-//   "agents"  the run's coding agent starts subagents of its own, one of which fails, and the run
+//   "agents"  the session's coding agent starts subagents of its own, one of which fails, and the session
 //             keeps working until it is stopped; "many" starts more of them;
-//   "background" the run's coding agent leaves the test run going in the background and waits on
-//             it, until `<own folder>/.openagent/go` (the run passes) or it is stopped;
-//   "leave"   the run's coding agent leaves a small web server running in the background, as a
-//             session that shows a mock does, and ends: the server lives on, marked with the run's
+//   "background" the session's coding agent leaves the test run going in the background and waits on
+//             it, until `<own folder>/.openagent/go` (the session passes) or it is stopped;
+//   "leave"   the session's coding agent leaves a small web server running in the background, as a
+//             session that shows a mock does, and ends: the server lives on, marked with the session's
 //             id, until it is stopped or the project's folder is gone (#2608);
-//   "fails"   the run fails;
-//   "images"  the run's coding agent makes two images in the checkout, logo.svg and chart.png, with
+//   "fails"   the session fails;
+//   "images"  the session's coding agent makes two images in the checkout, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
 //             `<own folder>/.openagent/go` before its reply, so its turn is certainly still going on;
-//   "scratch" the run's coding agent keeps a log and a screenshot in its session's scratch folder,
+//   "scratch" the session's coding agent keeps a log and a screenshot in its session's scratch folder,
 //             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
-//   "design"  the run's coding agent puts a design with the designs command, its design.json first,
+//   "design"  the session's coding agent puts a design with the designs command, its design.json first,
 //             then its boards one by one, as the designs skill asks; with "unfinished", it waits for
 //             `<own folder>/.openagent/go` before its last board, so it is certainly still writing it;
 //   "commented on the design"  a person asked about a design from its canvas (`@openagt/designs`'s
@@ -99,14 +99,14 @@ const questionIn = (said: string) => (text: string): Question | undefined => {
 const [mode, sessionId] = process.argv.slice(2)
 const repo = process.cwd()
 const git = nodeGitRunner()
-/** The run's own folder: its checkout, or for one that works in the project's folder, the plain folder in its place. */
+/** The session's own folder: its checkout, or for one that works in the project's folder, the plain folder in its place. */
 const OWN = worktreePath(repo, sessionId ?? '')
-/** What a run that holds waits for (the harness's `release`). */
+/** What a session that holds waits for (the harness's `release`). */
 const GO = join(OWN, OPENAGENT_DIR, 'go')
 
-/** Why a run that fails failed. */
+/** Why a session that fails failed. */
 const FAILURE = 'Chrome did not start'
-/** The subagents an `agents` run's coding agent starts inside its session: its name, whether it is still at work, ended or failed, and how many seconds it works first. */
+/** The subagents an `agents` session's coding agent starts inside its session: its name, whether it is still at work, ended or failed, and how many seconds it works first. */
 const CALL_SUBAGENTS: Array<[string, 'working' | 'ended' | 'failed', number]> = [
   ['Find colours written by hand', 'working', 0],
   ['Settings page in dark', 'ended', 14],
@@ -127,7 +127,7 @@ async function startInBackground(prompt: string, log: SessionLog, extras: Prompt
 }
 
 /**
- * The server a `leave` run's agent leaves running: a page on a port the system picks, which ends
+ * The server a `leave` session's agent leaves running: a page on a port the system picks, which ends
  * once the project's folder is gone (the demo's home removed), or after an hour.
  */
 const LEFT_SERVER = `
@@ -139,7 +139,7 @@ setInterval(() => { if (!existsSync(folder)) process.exit(0) }, 1000)
 setTimeout(() => process.exit(0), 3_600_000)
 `
 
-/** What a `leave` run's coding agent does: starts the server in the background, carrying the run's mark as agent-runner's processes do, and says so. */
+/** What a `leave` session's coding agent does: starts the server in the background, carrying the session's mark as agent-runner's processes do, and says so. */
 async function leaveServer(prompt: string, log: SessionLog, repo: string, id: string, extras: PromptExtras): Promise<string> {
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Bash', detail: 'node mock-server.js &', summary: 'Serve the mock', id: 'toolu_serve' })
@@ -150,7 +150,7 @@ async function leaveServer(prompt: string, log: SessionLog, repo: string, id: st
   return said
 }
 
-/** What an `edit` run's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
+/** What an `edit` session's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
 async function editReadme(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras): Promise<string> {
   const readme = join(checkout, 'README.md')
   const was = await readFile(readme, 'utf8')
@@ -186,7 +186,7 @@ function png(width: number, height: number, paint: (x: number, y: number) => rea
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
 }
 
-/** An `images` run's chart: five blue bars on white over a grey axis. */
+/** An `images` session's chart: five blue bars on white over a grey axis. */
 function barChart(): Buffer {
   const bars = [12, 19, 8, 24, 16]
   return png(400, 240, (x, y) => {
@@ -197,18 +197,18 @@ function barChart(): Buffer {
   })
 }
 
-/** An `images` run's screenshot: a page with a dark bar over its top and a button. */
+/** An `images` session's screenshot: a page with a dark bar over its top and a button. */
 function screenshot(): Buffer {
   return png(320, 200, (x, y) => (y < 28 ? [25, 25, 25] : x > 120 && x < 200 && y > 120 && y < 150 ? [217, 119, 87] : [245, 245, 245]))
 }
 
-/** An `images` run's logo: a red circle with a white star. */
+/** An `images` session's logo: a red circle with a white star. */
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="60" fill="#d62828"/><polygon fill="#fff" points="64,20 74.6,49.4 105.8,50.4 81.1,69.6 89.9,99.6 64,82 38.1,99.6 46.9,69.6 22.2,50.4 53.4,49.4"/></svg>\n'
 
 /**
- * What an `images` run's coding agent does: makes logo.svg and chart.png in the checkout with one
+ * What an `images` session's coding agent does: makes logo.svg and chart.png in the checkout with one
  * command, reads a screenshot it then deletes, and names the images in its reply; with
- * `unfinished`, its reply waits for `go` in the run's own folder.
+ * `unfinished`, its reply waits for `go` in the session's own folder.
  */
 async function showImages(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
   await log.record(startEvent(prompt, extras))
@@ -253,7 +253,7 @@ async function showImages(prompt: string, log: SessionLog, checkout: string, ext
   return said
 }
 
-/** What a `scratch` run's coding agent does: keeps a log and a screenshot in its scratch folder, its TMPDIR, and says where. */
+/** What a `scratch` session's coding agent does: keeps a log and a screenshot in its scratch folder, its TMPDIR, and says where. */
 async function keepScratch(prompt: string, log: SessionLog, id: string, extras: PromptExtras): Promise<string> {
   await log.record(startEvent(prompt, extras))
   const scratch = await openScratch(sessionsHome(), id)
@@ -269,7 +269,7 @@ async function keepScratch(prompt: string, log: SessionLog, id: string, extras: 
 }
 
 /**
- * What an `agents` run does before it holds: its prompt, a word on the plan, and its coding agent's
+ * What an `agents` session does before it holds: its prompt, a word on the plan, and its coding agent's
  * own subagents (each a `subagent` event and the steps it took).
  */
 async function startSubagents(prompt: string, log: SessionLog, signal: AbortSignal, extras: PromptExtras): Promise<() => Promise<void>> {
@@ -300,7 +300,7 @@ async function startSubagents(prompt: string, log: SessionLog, signal: AbortSign
   }
 }
 
-/** How far the run takes its work, on its card as agent-runner keeps it: the level it was given, none for `nothing`, else the one it had. */
+/** How far the session takes its work, on its card as agent-runner keeps it: the level it was given, none for `nothing`, else the one it had. */
 function publishOf(given: string | undefined, had: unknown): { publish?: Publish } {
   if (isPublish(given)) return { publish: given }
   return given === undefined && isPublish(had) ? { publish: had } : {}
@@ -311,8 +311,8 @@ async function exists(path: string): Promise<boolean> {
 }
 
 /**
- * The run's record, once there: the process of its first session takes the name its starter asked
- * for before it records the run, and an answer can come sooner. agent-runner's resume waits for
+ * The session's record, once there: the process of its first session takes the name its starter asked
+ * for before it records the session, and an answer can come sooner. agent-runner's resume waits for
  * that process the same way.
  */
 async function recorded(id: string): Promise<SessionCard> {
@@ -320,7 +320,7 @@ async function recorded(id: string): Promise<SessionCard> {
   for (;;) {
     const card = await findSession(repo, id)
     if (card) return card
-    if (Date.now() > until) throw new Error(`no run ${id}`)
+    if (Date.now() > until) throw new Error(`no session ${id}`)
     await new Promise(r => setTimeout(r, 100))
   }
 }
@@ -332,14 +332,14 @@ async function loadedIn(checkout: string): Promise<DriverEvent> {
   return loadedEvents({ cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) })
 }
 
-/** One session of the run in `checkout`, the project's folder for one that works there: the prompt, the log, the inbox, the record, the reclaim. */
+/** One start of the session in `checkout`, the project's folder for one that works there: the prompt, the log, the inbox, the record, the reclaim. */
 async function session(id: string, checkout: string, prompt: string, card: Omit<SessionCard, 'status'>, continued: boolean): Promise<void> {
   const dir = join(OWN, OPENAGENT_DIR)
   const inFolder = await isInFolder(repo, id)
   // Hidden from git in this checkout alone, as the runner does: a `.gitignore` of `*`, the project's own kept.
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {})
-  // The run's lock, as agent-runner's process holds it: OpenAgent finds the runs at work by it, to pause them for a restart.
+  // The session's lock, as agent-runner's process holds it: OpenAgent finds the sessions at work by it, to pause them for a restart.
   await acquireSessionLock(repo, id, { pid: process.pid, isAlive: isPidAlive })
   const stop = new AbortController()
   process.on('SIGINT', () => stop.abort())
@@ -365,8 +365,8 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   const codingAgentSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
   const log = codingAgentSession.log!
   if (!continued) {
-    // Its record while it works, as agent-runner has one: a rename is kept there. It lists the run as running, so it comes
-    // only once a Stop is handled and the live card is there, which a message to a working run needs.
+    // Its record while it works, as agent-runner has one: a rename is kept there. It lists the session as running, so it comes
+    // only once a Stop is handled and the live card is there, which a message to a working session needs.
     await log.settled()
     await writeSession(repo, { ...card, status: 'running' }, [])
   }
@@ -375,7 +375,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   const loaded = await loadedIn(checkout)
   log.record = async event => void (await Promise.all([record(event), ...(event.type === 'start' ? [record(loaded)] : [])]))
   // The name its starter asked for, taken beside the first turn as agent-runner takes it: the page
-  // shows it for a while from the starter, and for good once the run's record has it. The scripted
+  // shows it for a while from the starter, and for good once the session's record has it. The scripted
   // agent asks no name of its own when the starter got none.
   const file = continued ? undefined : process.env[NAME_FILE_ENV]
   const named = file === undefined ? Promise.resolve() : givenName(file, stop.signal).then(title => (title === undefined || title === 'ask' ? undefined : log.title(title))).catch(() => {})
@@ -392,7 +392,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       throw new Error(FAILURE)
     }
     if (prompt.includes('hold') || fansOut || waitsOnCommand) {
-      // Working, it reads its inbox as a real run's turn does: a message at once, one for later held, and said so in its log.
+      // Working, it reads its inbox as a real session's turn does: a message at once, one for later held, and said so in its log.
       const inbox = join(dir, 'inbox.jsonl')
       const reading = readInbox(
         inbox,
@@ -421,10 +421,10 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (prompt.includes('commit') && !continued) {
       await writeFile(join(checkout, 'work.txt'), `${prompt}\n`)
       await git(['add', 'work.txt'], checkout)
-      await git(['commit', '-q', '-m', 'the run\'s work'], checkout)
+      await git(['commit', '-q', '-m', 'the session\'s work'], checkout)
     }
     // Its prompt is in its log already, from before it held.
-    // The run asks as one with ask on asks: its message's block is its question.
+    // The session asks as one with ask on asks: its message's block is its question.
     // The images its start or its resume went with, as agent-runner hands them to the agent with the prompt.
     const images = process.env['IMAGES']?.split(',').filter(Boolean) ?? []
     // And the files, which it is told the paths of.
@@ -472,9 +472,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
 }
 
 /**
- * What a `design` run's coding agent does: says what it draws, puts the design's design.json with
+ * What a `design` session's coding agent does: says what it draws, puts the design's design.json with
  * the designs command, then each board, a moment apart, as a person watches them fill in; with
- * `unfinished`, its last board waits for `go` in the run's own folder. The real designs command
+ * `unfinished`, its last board waits for `go` in the session's own folder. The real designs command
  * does each put: the chat draws the design's card by what the command notes of it.
  */
 async function drawDesign(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
@@ -507,7 +507,7 @@ async function drawDesign(prompt: string, log: SessionLog, checkout: string, id:
 /** The first line of a person's ask from a design's canvas: who, the design's title, its folder. */
 const ASKED = /commented on the design "(.*)" \(([^)]+)\):/
 
-/** The designs command, as a run finds it on its PATH: its package's own. */
+/** The designs command, as a session finds it on its PATH: its package's own. */
 async function designsCommand(args: string[], cwd: string, id: string, stdin?: string): Promise<unknown> {
   const bin = join(createRequire(import.meta.url).resolve('@openagt/designs/package.json'), '..', 'bin', 'designs')
   return new Promise((resolve, reject) => {
@@ -569,7 +569,7 @@ async function main(): Promise<void> {
     const inFolder = process.env['IN_FOLDER'] !== undefined
     if (inFolder) await openInFolder(repo, sessionId, git)
     const checkout = inFolder ? { path: repo } : await createCheckout(repo, { agentId: sessionId }, git)
-    // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this computer by it.
+    // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused sessions of this computer by it.
     const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
     await session(sessionId, checkout.path, prompt, { id: sessionId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }, false)
@@ -593,7 +593,7 @@ async function main(): Promise<void> {
     await session(sessionId, checkout, prompt, { ...rest, caller: { ...caller, pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout, ...publishOf(process.env['PUBLISH'], had) } }, true)
     return
   }
-  throw new Error(`fake-run-bin: unknown mode ${mode}`)
+  throw new Error(`fake-session-bin: unknown mode ${mode}`)
 }
 
 main().catch((err: unknown) => {

@@ -10,7 +10,7 @@ import { claudeCodeAgent } from './agent.js'
 const personal = { memory: true, connectors: false, skills: false }
 const notRoot = () => false
 
-test("a run's driver bypasses Claude Code's permission prompts, in the run's environment, with this computer's setup parts and the accounts its turns take", () => {
+test("a session's driver bypasses Claude Code's permission prompts, in the session's environment, with this computer's setup parts and the accounts its turns take", () => {
   const agent = claudeCodeAgent()
   assert.deepEqual([agent.id, agent.label, agent.accounts?.list, agent.ownQuestionTool], ['claude-code', 'Claude Code', 'claude', true])
   const accounts: AccountRotation = { first: () => undefined, turn: async () => ({ text: '' }) }
@@ -21,10 +21,10 @@ test("a run's driver bypasses Claude Code's permission prompts, in the run's env
   assert.equal(opts.env?.['AGENT_ID'], 'session-1')
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
-  assert.equal(driver.namingModel, 'haiku', 'a run is named on its smallest model')
+  assert.equal(driver.namingModel, 'haiku', 'a session is named on its smallest model')
 })
 
-test('ready: only its CLI is asked; signed out stops a run, unless an account was added to its list', async () => {
+test('ready: only its CLI is asked; signed out stops a session, unless an account was added to its list', async () => {
   const probed: string[] = []
   const answers = (signedIn: boolean) => async (bin: string, args: readonly string[]) => {
     probed.push(bin)
@@ -37,7 +37,7 @@ test('ready: only its CLI is asked; signed out stops a run, unless an account wa
   assert.deepEqual(await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: true }), { problems: [], warnings: [], ownSignedOut: true })
 })
 
-test("a session is picked back up in a terminal in the folder it ran in, made again first, since a run's checkout is usually gone by then (#1195)", () => {
+test("a session is picked back up in a terminal in the folder it ran in, made again first, since a session's checkout is usually gone by then (#1195)", () => {
   const agent = claudeCodeAgent()
   // The mkdir is the load-bearing part: the CLI matches a session by the folder it ran in.
   assert.equal(agent.resumeCommand?.({ id: 'sess-1', cwd: '/repo/.branches/agent-session-1' }), "mkdir -p '/repo/.branches/agent-session-1' && cd '/repo/.branches/agent-session-1' && claude --resume sess-1")

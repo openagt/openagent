@@ -7,7 +7,7 @@ import { computerName } from '../computer-name.js'
 import { anyOwner, mayEnter, ownersOf, sameLogin, teammateOf, type Team, type TeamCaller, type TeamMember, type TeamPerson } from '@openagt/team'
 import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
 
-// Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a run's screen,
+// Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a session's screen,
 // a module's route) answers only a browser signed in as an owner or one of the people they added,
 // or a program of this computer's that shows the file's key. The page's own files are no secret
 // and are served to all: a browser not signed in gets the page, and the page asks `/_team/me` first,

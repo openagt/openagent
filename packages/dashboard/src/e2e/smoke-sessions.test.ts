@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { writeSession } from '@openagt/sessions'
 import { needsChrome, smoke } from './smoke.js'
 
-// The runs, in a real browser (smoke.ts): started from the launcher, answered, told more, stopped,
+// The sessions, in a real browser (smoke.ts): started from the launcher, answered, told more, stopped,
 // and refused.
 
 const { demo, flow, start, sessions, runIn } = smoke()
 
-test('a run started from the launcher shows its answer as it comes, and ends done', needsChrome, async () => {
+test('a session started from the launcher shows its answer as it comes, and ends done', needsChrome, async () => {
   await flow('start', async page => {
     await start(page, 'add a footer')
     await page.getByText(/done: .*add a footer/).waitFor()
@@ -40,7 +40,7 @@ test("a finished session's composer reads its coding account from the saved card
   }, { callsEach: true })
 })
 
-test("a skill of a run's \"Sent prompt\" opens to what its SKILL.md said, kept with the run (#3053)", needsChrome, async () => {
+test("a skill of a session's \"Sent prompt\" opens to what its SKILL.md said, kept with the session (#3053)", needsChrome, async () => {
   await flow('skill-file', async page => {
     await start(page, 'add a sitemap')
     await runIn('add a sitemap', ['done'])
@@ -53,7 +53,7 @@ test("a skill of a run's \"Sent prompt\" opens to what its SKILL.md said, kept w
   })
 })
 
-test("a run's question is answered on its page, and the run goes on with the answer", needsChrome, async () => {
+test("a session's question is answered on its page, and the session goes on with the answer", needsChrome, async () => {
   await flow('answer', async page => {
     await start(page, 'ask about the footer colour')
     const question = page.getByRole('region', { name: 'Which way?' })
@@ -64,7 +64,7 @@ test("a run's question is answered on its page, and the run goes on with the ans
   })
 })
 
-test('a message to a run that ended continues it', needsChrome, async () => {
+test('a message to a session that ended continues it', needsChrome, async () => {
   await flow('message', async page => {
     await start(page, 'add a header')
     await page.getByText(/done: .*add a header/).waitFor()
@@ -76,7 +76,7 @@ test('a message to a run that ended continues it', needsChrome, async () => {
   })
 })
 
-test('a message to a working run is queued for after its turn by its Queue press', needsChrome, async () => {
+test('a message to a working session is queued for after its turn by its Queue press', needsChrome, async () => {
   await flow('queue', async page => {
     await start(page, 'hold the release')
     await runIn('hold the release', ['running'])
@@ -88,11 +88,11 @@ test('a message to a working run is queued for after its turn by its Queue press
   })
 })
 
-test('a working run is stopped from its page', needsChrome, async () => {
+test('a working session is stopped from its page', needsChrome, async () => {
   await flow('stop', async page => {
     await start(page, 'hold the release')
-    // Pressed once the run is listed as working, as a person who sees it working presses it: a
-    // Stop that comes before the run's card names its process is dropped by OpenAgent.
+    // Pressed once the session is listed as working, as a person who sees it working presses it: a
+    // Stop that comes before the session's card names its process is dropped by OpenAgent.
     await runIn('hold the release', ['running'])
     const stop = page.getByRole('button', { name: 'Stop agent' })
     await stop.click()
@@ -101,7 +101,7 @@ test('a working run is stopped from its page', needsChrome, async () => {
   })
 })
 
-test('a prompt typed the moment the launcher is there after a move from another page starts its run', needsChrome, async () => {
+test('a prompt typed the moment the launcher is there after a move from another page starts its session', needsChrome, async () => {
   await flow('start-after-a-move', async page => {
     const box = (await page.getByLabel('Prompt').boundingBox())!
     // A move the page makes itself, as a link or an automation does, not a reload: the browser
@@ -123,7 +123,7 @@ test('a start the project refuses says why, and keeps the prompt for another try
     await start(page, 'refuse this one')
     await page.getByText('the project has no such command').waitFor()
     assert.equal(await page.getByLabel('Prompt').innerText(), 'refuse this one')
-    assert.equal((await sessions()).find(agent => agent.ask === 'refuse this one'), undefined, 'no run began')
+    assert.equal((await sessions()).find(agent => agent.ask === 'refuse this one'), undefined, 'no session began')
   })
 })
 
@@ -161,13 +161,13 @@ const SHIFTS_BEHIND_THE_JUMP = `(() => {
   }).observe({ type: 'layout-shift' })
 })()`
 
-test('Ctrl+K, a few letters and Enter land on a run from the launcher, and nothing behind the jump moves', needsChrome, async () => {
+test('Ctrl+K, a few letters and Enter land on a session from the launcher, and nothing behind the jump moves', needsChrome, async () => {
   await flow('jump', async page => {
     await start(page, 'ask about the jump colour')
     await page.getByRole('region', { name: 'Which way?' }).waitFor()
     // Back to the launcher as a person goes, by the sidebar: no reload redraws the lists under the jump.
     await page.getByRole('link', { name: 'New agent session' }).click()
-    // The sidebar lists the run as waiting on a read of its own, which can come after the run's page
+    // The sidebar lists the session as waiting on a read of its own, which can come after the session's page
     // has drawn the question: its row coming in moves what is under it.
     await page.getByRole('link', { name: /ask about the jump colour.*Needs answer/ }).waitFor()
     // The launcher at rest, as a person sees it before reaching for the keys: a second with nothing moving.

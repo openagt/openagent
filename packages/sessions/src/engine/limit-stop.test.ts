@@ -65,7 +65,7 @@ test('another account with room is offered at once; one at its limit, or a compu
   }
 })
 
-test("a recorded run its limit stopped is read from its record's diary; another run is not", async () => {
+test("a recorded session its limit stopped is read from its record's diary; another session is not", async () => {
   const git = nodeGitRunner()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'limit-stop-repo-')))
   const accounts = await accountsHome([{ name: 'Mine', limitedUntil: RESETS }, { name: 'Work', login: 'work' }])
@@ -85,7 +85,7 @@ test("a recorded run its limit stopped is read from its record's diary; another 
     assert.equal(await limitStopOf(plugins, root, other, deps), undefined, 'a failure of another kind')
     const done = '2026-12-03T02-41-00-000Z'
     await writeSession(root, { ...card, id: done, status: 'done' }, stopped)
-    assert.equal(await limitStopOf(plugins, root, done, deps), undefined, 'a run that went on and finished')
+    assert.equal(await limitStopOf(plugins, root, done, deps), undefined, 'a session that went on and finished')
   } finally {
     await rm(root, { recursive: true, force: true })
     await rm(accounts.dir, { recursive: true, force: true })

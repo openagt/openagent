@@ -4,9 +4,9 @@ import { SILENT_AT_MOST_MS } from '../../../src/in-dashboard/events-address.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { useLiveEvents } from './use-live-events.js'
 
-// A run's page catches up by itself after its stream went away without a word: a laptop that
+// A session's page catches up by itself after its stream went away without a word: a laptop that
 // slept, a network that changed, a tab left in the background. Such a stream never ends nor
-// fails, and the page showed "Working for 22m" over a run long done until a reload. Here the feed
+// fails, and the page showed "Working for 22m" over a session long done until a reload. Here the feed
 // and its stream are the page's own, over a `fetch` that stands in for OpenAgent.
 
 const encoder = new TextEncoder()
@@ -45,7 +45,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('a stream that went silent is taken for dropped and opened again: the replay brings what the run did meanwhile, its end too', async () => {
+test('a stream that went silent is taken for dropped and opened again: the replay brings what the session did meanwhile, its end too', async () => {
   const first = openStream([{ kind: 'log', message: 'working' }, { kind: 'stream-sync' }])
   const second = openStream([{ kind: 'log', message: 'working' }, { kind: 'log', message: 'done' }, { kind: 'end', ok: true }, { kind: 'stream-sync' }])
   const fetched = vi.fn().mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response)
@@ -54,7 +54,7 @@ test('a stream that went silent is taken for dropped and opened again: the repla
   await wait(0)
   expect(feed()).toBe('working live')
 
-  // OpenAgent's "still there" keeps it open however long the run says nothing.
+  // OpenAgent's "still there" keeps it open however long the session says nothing.
   await wait(SILENT_AT_MOST_MS - 1_000)
   first.more(': still\n\n')
   await wait(SILENT_AT_MOST_MS - 1_000)

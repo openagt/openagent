@@ -4,7 +4,7 @@ import type { ModuleCallResult, ModuleHost } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'
 import type { Design, DesignRead } from '../src/design.js'
 
-// A host whose server part answers as a project holding the designs given, and whose runs are the ones given.
+// A host whose server part answers as a project holding the designs given, and whose sessions are the ones given.
 
 const board = (file: string, title: string, x = 0) => ({ file, title, x, y: 0, w: 1280, h: 800 })
 

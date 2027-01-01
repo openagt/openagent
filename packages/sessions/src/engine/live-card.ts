@@ -8,10 +8,10 @@ import { DASHBOARD_DIR } from './names.js'
 import { runnerMark } from './records.js'
 
 /**
- * A run's live record: the card and the diary agent-driver keeps under `.openagent/` in the
- * run's checkout, in the run record's shape, while the agent works. The dashboard reads them
- * there; the run copies them into the project's data unchanged when it ends; the sweep
- * reads them to find a run whose process died, and closes them from outside.
+ * A session's live record: the card and the diary agent-driver keeps under `.openagent/` in the
+ * session's checkout, in the session record's shape, while the agent works. The dashboard reads them
+ * there; the session copies them into the project's data unchanged when it ends; the sweep
+ * reads them to find a session whose process died, and closes them from outside.
  */
 
 /** The inbox's file name under the live directory: what reaches the agent from outside. */
@@ -58,7 +58,7 @@ export async function readLiveDiary(checkout: string, id: string): Promise<AnyDi
  * Close a checkout's live record from outside its process: the `ended` line after the lines that
  * read, the card's status set. Best-effort. The diary is written whole: a computer that went down
  * hard leaves the last lines written before it as NUL bytes or a torn line, and a line appended
- * after them would never read, nor would the record copied from it say how the run ended.
+ * after them would never read, nor would the record copied from it say how the session ended.
  */
 export async function endLiveCard(checkout: string, card: SessionCard, status: Exclude<CardStatus, 'running'>, detail: string, at: string, by?: By): Promise<SessionCard> {
   const ended: SessionCard = { ...card, status, endedAt: at }

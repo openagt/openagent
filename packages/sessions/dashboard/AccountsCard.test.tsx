@@ -106,7 +106,7 @@ describe('AccountsCard', () => {
     expect(await screen.findByRole('button', { name: 'Which account a session uses' })).toBeTruthy()
     await screen.findByRole('button', { name: 'Details of Ada' })
     await waitFor(() => expect(limitsOf('Ada')).toEqual(['5 h: 98% left', 'week: 39% left, resets in 2 days']))
-    // A limit a run hit, its reading saying no reset.
+    // A limit a session hit, its reading saying no reset.
     expect(within(rowOf('Work')).getByText('Limited, resets in 3 h')).toBeTruthy()
     expect(limitsOf('Old')).toEqual(['5 h: 60% left'])
     expect(limitsOf('Ada C')).toEqual(['month: 90% left'])
@@ -123,7 +123,7 @@ describe('AccountsCard', () => {
     expect(facts('Spare')).toMatchObject({ Order: '3rd of 4' })
     expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
-    // What its last run saw, said with when.
+    // What its last session saw, said with when.
     expect(facts('Old')).toMatchObject({ 'Usage as of': expect.stringMatching(/^\d+[smhdwy] ago, from its last session$/) })
     await openRow('Work')
     expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets .*, hit 2h ago$/), Order: '1st of 4' })
@@ -164,7 +164,7 @@ describe('AccountsCard', () => {
     expect(rowOf('Dani').textContent).toContain('1st of 2 · next in line · picked in the Default agent profile')
   })
 
-  test('an account signed out is not next in line, as no run takes it (#3418)', async () => {
+  test('an account signed out is not next in line, as no session takes it (#3418)', async () => {
     renderCard(listed([{ name: 'Rom', own: false, signedOut: true }, { name: 'Dani', own: false }, { name: 'Dani_4', own: false, signedOut: true }, { name: 'Suleiman', own: false }], [{ name: 'Rom C', own: false, signedOut: true }, { name: 'Dani C', own: false, signedOut: true }]))
     await screen.findByRole('button', { name: 'Details of Rom' })
     const orderOf = async (name: string) => {
@@ -589,7 +589,7 @@ describe('AccountsCard', () => {
     expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
   })
 
-  test('a full account says when it resets as a limited one does, though no run hit its limit yet (#2535)', async () => {
+  test('a full account says when it resets as a limited one does, though no session hit its limit yet (#2535)', async () => {
     const now = Date.now()
     renderCard(listed([{ name: 'Rom', own: false, limitedUntil: now + 2 * 24 * HOUR + 60_000 }, { name: 'Dani_4', own: false }, { name: 'Dani', own: false }]), {
       claude: [

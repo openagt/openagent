@@ -31,7 +31,7 @@ function scripted(byBranch: Record<string, Request[]>): { gitHost: GitHostFor; a
   }
 }
 
-test("a run's request the listing does not have yet is read by its branch and said open; one the listing has, or an old run's, is not read", async () => {
+test("a session's request the listing does not have yet is read by its branch and said open; one the listing has, or an old session's, is not read", async () => {
   const cwd = '/w/tickets-a'
   const { gitHost, asked } = scripted({ 'agent-r1': [request(901, 'agent-r1')], 'agent-r3': [request(903, 'agent-r3')] })
   const listed = [{ number: 902, title: 'PR 902', url: 'https://github.com/acme/tickets/pull/902', isDraft: false }]
@@ -44,7 +44,7 @@ test("a run's request the listing does not have yet is read by its branch and sa
   assert.deepEqual(asked, ['agent-r1'])
 })
 
-test("a run's request read merged is not said open; one GitHub does not list yet is asked again a few seconds later, not at every read", async () => {
+test("a session's request read merged is not said open; one GitHub does not list yet is asked again a few seconds later, not at every read", async () => {
   const cwd = '/w/tickets-b'
   const byBranch: Record<string, Request[]> = { 'agent-r4': [request(904, 'agent-r4', 'merged')], 'agent-r5': [] }
   const { gitHost, asked } = scripted(byBranch)

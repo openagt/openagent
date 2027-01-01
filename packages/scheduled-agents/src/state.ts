@@ -19,7 +19,7 @@ import { readPicks, samePicks, savePicks } from './picks.js'
  * is, so no tracked file changes and nothing rides a sweeping `git add -A`.
  *
  * What is here is what would otherwise live in a process's memory: whether the scheduler is on,
- * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this computer's runs of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
+ * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this computer's sessions of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
  * decided per command. A restart loses nothing. Which commands this computer switched on, and the
  * pace a person set for one here, are OpenAgent's settings (`picks.ts`): the state as read and
  * written holds them, and the file does not.
@@ -30,7 +30,7 @@ export interface TickDecision {
   command: string
   /** One line, for a person: `started`, `not due`, `cap reached (…)`, `usage limit: …`, … */
   outcome: string
-  /** The run's id, when one was started or resumed. */
+  /** The session's id, when one was started or resumed. */
   session?: string
 }
 
@@ -47,9 +47,9 @@ export interface ListedCommand {
   checkEvery?: string
   /** What the command's skill does, in the skill's own words, when it says. */
   description?: string
-  /** Whether the automation's check prints one item per run: a run it resumes, on that run's own coding agent and model, or what a new run is for. */
+  /** Whether the automation's check prints one item per session: a session it resumes, on that session's own coding agent and model, or what a new session is for. */
   each?: true
-  /** How many runs of the command its skill lets be in flight at once, when it is more than one. */
+  /** How many sessions of the command its skill lets be in flight at once, when it is more than one. */
   agents?: number
   /** Whether the command is an automation a person keeps on this computer alone, not a skill of the project. */
   onThisComputer?: true
@@ -59,7 +59,7 @@ export interface ListedCommand {
   plugin?: string
   /** That plugin as a person reads it, for a command that comes and goes with it and has no switch of its own. */
   withPlugin?: string
-  /** How its runs end, in one line, for an automation whose runs publish nothing a person picks. */
+  /** How its sessions end, in one line, for an automation whose sessions publish nothing a person picks. */
   finishes?: string
   /** The coding agent the command is made for: the one its skill names, else Claude Code when it can run the command, else the one that can. */
   agent: AgentName
@@ -71,7 +71,7 @@ export interface ListedCommand {
   able: AgentName[]
 }
 
-/** A command as a dashboard lists it: what its skill says; not this computer's switch or picks, which the state carries, nor its runs, which the records do. */
+/** A command as a dashboard lists it: what its skill says; not this computer's switch or picks, which the state carries, nor its sessions, which the records do. */
 export function listed(command: Automation): ListedCommand {
   return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisComputer: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.withPlugin !== undefined ? { withPlugin: command.withPlugin } : {}), ...(command.finishes !== undefined ? { finishes: command.finishes } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
 }
@@ -100,15 +100,15 @@ export interface State {
   publishes?: Record<string, PublishPick>
   /** This computer's pace per command, kept in OpenAgent's settings, only where a person set one: a command without one runs at its skill's pace. */
   paces?: Record<string, PacePick>
-  /** This computer's number of runs of a command in flight at once, kept only where a person set one: a command without one has its skill's number. */
+  /** This computer's number of sessions of a command in flight at once, kept only where a person set one: a command without one has its skill's number. */
   agents?: Record<string, number>
-  /** The coding agent this computer's runs of a command are on, kept only where a person picked one: a command without one is on the agent its skill is made for. */
+  /** The coding agent this computer's sessions of a command are on, kept only where a person picked one: a command without one is on the agent its skill is made for. */
   runsOn?: Record<string, AgentName>
-  /** The model this computer's runs of a command start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the command runs on that agent. */
+  /** The model this computer's sessions of a command start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the command runs on that agent. */
   models?: Record<string, ModelPick>
-  /** How hard this computer's runs of a command think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the command runs on that model. */
+  /** How hard this computer's sessions of a command think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the command runs on that model. */
   efforts?: Record<string, EffortPick>
-  /** The account of its coding agent's this computer's runs of a command start on, kept only where a person picked one, with the agent it is an account of: a command without one starts on whichever of the agent's accounts has room. */
+  /** The account of its coding agent's this computer's sessions of a command start on, kept only where a person picked one, with the agent it is an account of: a command without one starts on whichever of the agent's accounts has room. */
   accounts?: Record<string, AccountPick>
   /** The scheduler's own process, while `start` has one running. */
   pid?: number
@@ -118,9 +118,9 @@ export interface State {
 }
 
 /**
- * A person's pick of how an automation's runs end on their computer: their pull request opened,
+ * A person's pick of how an automation's sessions end on their computer: their pull request opened,
  * or every one set to merge by itself once its checks pass, unreviewed. Opened, it merges by itself
- * only where a skill of the run allows it: what the scheduler knows nothing of.
+ * only where a skill of the session allows it: what the scheduler knows nothing of.
  */
 export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
@@ -132,26 +132,26 @@ export interface ModelPick {
   model: string
 }
 
-/** A person's pick of how hard one command's runs think: a level of one model of one coding agent. */
+/** A person's pick of how hard one command's sessions think: a level of one model of one coding agent. */
 export interface EffortPick {
   agent: AgentName
   model: string
   effort: string
 }
 
-/** A person's pick of the account one command's runs start on: an account of one coding agent's, by its name. */
+/** A person's pick of the account one command's sessions start on: an account of one coding agent's, by its name. */
 export interface AccountPick {
   agent: AgentName
   account: string
 }
 
-/** The state with what the scheduler keeps in it for itself: when a tick last started each command here, ISO, also once that run's session was deleted, which is no reason to start it again. */
+/** The state with what the scheduler keeps in it for itself: when a tick last started each command here, ISO, also once its session was deleted, which is no reason to start it again. */
 export type KeptState = State & { starts?: Record<string, string> }
 
 /** Where the state keeps what a person set for one command on this computer, and when it last started, each a map by command. */
 const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts', 'starts'] as const
 
-/** The state with when `tick` started each command it started a run of. */
+/** The state with when `tick` started each command it started a session of. */
 export function withStarts(state: KeptState, { at, decisions }: Pick<TickRecord, 'at' | 'decisions'>): KeptState {
   return decisions.reduce((kept, { command, session }) => (session === undefined ? kept : withPick(kept, 'starts', command, at)), state)
 }
@@ -184,7 +184,7 @@ async function readStateFile(repo: string): Promise<State> {
   if (raw === undefined) return { ...DEFAULT_STATE }
   try {
     const parsed = JSON.parse(raw) as Partial<State>
-    // The scheduler's own model, which its runs once started on, is gone: they start on the person's pick.
+    // The scheduler's own model, which its sessions once started on, is gone: they start on the person's pick.
     // Nor the one spend offset every account once had: where automations stop is the usage-limit plugin's.
     const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, spendOffset: _spendOffset, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown; spendOffset?: unknown }
     return { ...DEFAULT_STATE, ...kept }
@@ -307,7 +307,7 @@ export function withSwitchedOn(state: State, command: string, now: Date, by: Swi
 
 /**
  * Who switches a command on from a process with the environment `env`: the teammate it runs for on a
- * computer shared by a team (`OPENAGENT_CALLER`), and the run whose agent runs it (`AGENT_ID`). On a
+ * computer shared by a team (`OPENAGENT_CALLER`), and the session whose agent runs it (`AGENT_ID`). On a
  * computer of one person, the person's own switch names nobody: it is theirs.
  */
 export function switcherOf(env: NodeJS.ProcessEnv = process.env): SwitchedOnBy {
@@ -334,8 +334,8 @@ export function withPacePicked(state: State, command: string, pace: { work: true
 }
 
 /**
- * How far a run of an automation publishes on this computer: none for an automation whose skill says how
- * its runs finish; else what a person picked here, else a pull request. The state is a
+ * How far a session of an automation publishes on this computer: none for an automation whose skill says how
+ * its sessions finish; else what a person picked here, else a pull request. The state is a
  * file a person may edit: a word that is no pick is no pick.
  */
 export function publishInForce(state: State, command: Pick<Automation, 'name' | 'finishes'>): PublishPick | undefined {
@@ -345,8 +345,8 @@ export function publishInForce(state: State, command: Pick<Automation, 'name' | 
 }
 
 /**
- * How many runs of a command may be in flight at once, as this computer counts: the number a
- * person set here, else the skill's. The count it is held against is the command's runs. The
+ * How many sessions of a command may be in flight at once, as this computer counts: the number a
+ * person set here, else the skill's. The count it is held against is the command's sessions. The
  * state is a file a person may edit: a value that is no such number is no number set.
  */
 export function capInForce(state: State, command: { name: string; cap: number }): number {
@@ -355,7 +355,7 @@ export function capInForce(state: State, command: { name: string; cap: number })
 }
 
 /**
- * The coding agent a run of a command is on, on this computer: the one a person picked here, else
+ * The coding agent a session of a command is on, on this computer: the one a person picked here, else
  * the one the command is made for ({@link homeAgent}). The state is a file a person may edit: a
  * word that names no agent is no pick.
  */
@@ -365,9 +365,9 @@ export function agentInForce(state: State, command: Pick<Automation, 'name' | 'a
 }
 
 /**
- * The model the command names for a run of it on this computer, given the agent it is on: the one a
+ * The model the command names for a session of it on this computer, given the agent it is on: the one a
  * person picked here for that agent; else the one its skill names for that agent
- * ({@link Automation.model}). None: the run starts on the person's Default profile's for that agent,
+ * ({@link Automation.model}). None: the session starts on the person's Default profile's for that agent,
  * as their sessions do. A pick made for another agent is no pick: the agent a command runs on can
  * change without a person's doing, when its skill comes to name one or reaches another agent's folder.
  */
@@ -378,9 +378,9 @@ export function modelInForce(state: State, command: Pick<Automation, 'name' | 'a
 }
 
 /**
- * The effort a person picked here for a run of a command, given the agent it is on and the model
+ * The effort a person picked here for a session of a command, given the agent it is on and the model
  * the command names for it ({@link modelInForce}); none where they picked none for that model of
- * that agent: the run then thinks as hard as the person's Default profile says, with its own model, else
+ * that agent: the session then thinks as hard as the person's Default profile says, with its own model, else
  * as its model does by default. The state is a file a person may edit: a pick that is not one is none.
  */
 export function effortInForce(state: State, command: string, agent: AgentName, model: string | undefined): string | undefined {
@@ -390,8 +390,8 @@ export function effortInForce(state: State, command: string, agent: AgentName, m
 }
 
 /**
- * The account a person picked here for the runs of a command on `agent`; none where they picked
- * none for that agent: the run then starts on whichever of the agent's accounts has room. The
+ * The account a person picked here for the sessions of a command on `agent`; none where they picked
+ * none for that agent: the session then starts on whichever of the agent's accounts has room. The
  * state is a file a person may edit: a pick that is not one is none.
  */
 export function accountInForce(state: State, command: string, agent: AgentName): string | undefined {

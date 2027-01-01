@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 /**
  * The browser's Chrome: the computer's own Chrome, which `@openagt/util-chrome` finds, headless,
- * on a throwaway profile, with its debugging port open on loopback only. Headless so a run never
+ * on a throwaway profile, with its debugging port open on loopback only. Headless so a session never
  * puts a window on the screen of the person at the computer; the throwaway profile so the agent
  * never sees their logins.
  */

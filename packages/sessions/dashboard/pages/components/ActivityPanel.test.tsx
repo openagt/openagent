@@ -28,7 +28,7 @@ describe("a session's Activity panel", () => {
     expect(part('Environment').textContent).toBe('EnvironmentThis computersuleimansh/test-projectsuleimansh/oa-newuseragent-2026-11-24T15-37-40-716Z')
   })
 
-  test('its Background tasks say how many finished beside the ones that run, also once none runs', () => {
+  test('its Background tasks say how many finished beside the ones that session, also once none runs', () => {
     render(<ActivityPanel {...base} background={[{ id: 'b1', description: 'Start the dev server', since: new Date().toISOString() }]} finished={1} />)
     expect(within(part('Background tasks')).getByText('Start the dev server')).toBeTruthy()
     expect(within(part('Background tasks')).getByText('1 finished')).toBeTruthy()

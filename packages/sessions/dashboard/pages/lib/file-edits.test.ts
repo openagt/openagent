@@ -15,7 +15,7 @@ describe('inCheckout', () => {
 })
 
 describe('inProject', () => {
-  test('a file the agent wrote outside its checkout is no change of the run\'s; a relative path and an unknown checkout are kept', () => {
+  test('a file the agent wrote outside its checkout is no change of the session\'s; a relative path and an unknown checkout are kept', () => {
     expect(inProject(`${WS}/docs/A.md`, WS)).toBe(true)
     // A plan the agent saved beside its checkout.
     expect(inProject('/tmp/agent-2026-10-16T15-21-13-205Z-plan.md', WS)).toBe(false)

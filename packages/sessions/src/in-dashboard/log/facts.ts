@@ -3,7 +3,7 @@ import type { SessionEvent } from '../../log/session-event.js'
 // What a session's log says of it beside its rows (#431): the errors it hit, and its agent session.
 // Read off the events alone, so a session that works and one that ended say the same.
 
-/** One error of a run: one the agent reported through an `error` block (#1500), or one its tool wrote in the diary. */
+/** One error of a session: one the agent reported through an `error` block (#1500), or one its tool wrote in the diary. */
 export interface AgentError {
   /** What is wrong, in one line. */
   headline: string
@@ -12,10 +12,10 @@ export interface AgentError {
 }
 
 /**
- * Every error of the run (#1500), oldest first — the count the dashboard shows on the session, and
- * the latest headline it shows beside it. Two sources: the `error` lines the run's tool writes in
+ * Every error of the session (#1500), oldest first — the count the dashboard shows on the session, and
+ * the latest headline it shows beside it. Two sources: the `error` lines the session's tool writes in
  * the diary when the coding agent or its transport fails (the message's first line is the
- * headline, the rest the detail), and the `error` blocks of runs recorded before OpenAgent's
+ * headline, the rest the detail), and the `error` blocks of sessions recorded before OpenAgent's
  * own process stopped running agents.
  *
  * A fold over the log rather than state of its own: an error is an event that happened, so the

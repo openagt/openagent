@@ -120,7 +120,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
     expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) })
-    // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
+    // The model's own levels, each real; a level picked goes with the session's options with the model in force, which is
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     // A level's hover says what the agent says of it, and nothing for one it does not describe.
@@ -144,7 +144,7 @@ describe('the control under the message box', () => {
     expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
   })
 
-  test('a model the agent does not list is said by its id, since the run is still given it, and no segment is lit; an agent that could not list its models says why in their place (#1143)', async () => {
+  test('a model the agent does not list is said by its id, since the session is still given it, and no segment is lit; an agent that could not list its models says why in their place (#1143)', async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'fable' })} say={say} />, host)
@@ -211,7 +211,7 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } })
     expect(await screen.findByText('From your next message on')).toBeTruthy()
     cleanup()
-    // A run from before sessions were capped holds the model's full window.
+    // A session from before sessions were capped holds the model's full window.
     renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'opus' } }} />, host)
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
   })
@@ -413,7 +413,7 @@ describe('the control under the message box', () => {
     expect(callComputer).toHaveBeenCalledWith('agents', { driver: 'codex', account: 'Pro' })
   })
 
-  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and `Automatic` name the one with room the run takes (#2762)", async () => {
+  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and `Automatic` name the one with room the session takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -439,7 +439,7 @@ describe('the control under the message box', () => {
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 78% left')
   })
 
-  test("the launcher's line names the account its run takes, with how full it is, one account too (#2776)", async () => {
+  test("the launcher's line names the account its session takes, with how full it is, one account too (#2776)", async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, host)

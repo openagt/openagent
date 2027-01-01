@@ -5,12 +5,12 @@ import type { PrHandoff } from './calls.js'
 import { handoffActions, prPresses } from './handoff.js'
 import { menuActions } from './menu.js'
 
-// The pull request presses in the bar above an ended run's message box, and GitHub's entries in a
+// The pull request presses in the bar above an ended session's message box, and GitHub's entries in a
 // project's and a session's menu, as the shell asks them what they offer and presses them.
 
 const PR = { number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN', title: 'Fix' }
 
-describe('what the bar offers for the run’s request', () => {
+describe('what the bar offers for the session’s request', () => {
   test('a request to open: Open PR first, the draft under its arrow; one already on origin opens with no push', () => {
     expect(prPresses({ open: { pushed: false, branch: 'agent/fix' } })).toEqual({
       'open-pr': { title: 'Pushes the branch and opens a pull request for agent/fix', rank: 30 },
@@ -19,7 +19,7 @@ describe('what the bar offers for the run’s request', () => {
     expect(prPresses({ open: { pushed: true, branch: 'agent/fix' } })['open-pr']?.title).toBe('Opens a pull request for agent/fix')
   })
 
-  test("what a request would carry beyond the run's own work is said beside its press, the main branch by name", () => {
+  test("what a request would carry beyond the session's own work is said beside its press, the main branch by name", () => {
     const offered = prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'origin/feature', commits: 3, files: 1, insertions: 12, deletions: 4 } } })['open-pr']
     expect(offered).toMatchObject({ note: '1 file differs from feature', title: "Compared with feature, this branch has 3 commits · 1 file · +12 −4: this session's work and that of the branch it started from." })
     expect(prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'a'.repeat(40), commits: 1, files: 2, insertions: 1, deletions: 0 } } })['open-pr']?.note).toBe('2 files differ from the main branch')
@@ -82,7 +82,7 @@ describe('the presses', () => {
   const action = (id: string) => handoffActions.find(one => one.id === id)!
   afterEach(() => call.mockClear())
 
-  test('the presses asking at once share one read of the request, for the run or one of its copies; a press reads it anew', async () => {
+  test('the presses asking at once share one read of the request, for the session or one of its copies; a press reads it anew', async () => {
     read = { open: { pushed: true, branch: 'agent/fix' } }
     const on = { projectId: 'p1', agentId: 'r1' }
     const offers = await Promise.all(handoffActions.map(one => one.offer!(host, on)))
@@ -119,7 +119,7 @@ describe('the presses', () => {
     expect(await action('fix-pr').run!(host, on)).toEqual({ ok: false, error: 'This session has no pull request to fix.' })
   })
 
-  test("an open request's Close closes the run's request, or a copy's", async () => {
+  test("an open request's Close closes the session's request, or a copy's", async () => {
     expect(await action('close-pr').run!(host, { projectId: 'p1', agentId: 'r1', repo: 'docs' })).toEqual({ ok: true, said: 'Closed PR #7.' })
     expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { agentId: 'r1', repo: 'docs' })
     // Its page is a link, nothing it runs.

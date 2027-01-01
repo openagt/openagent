@@ -244,11 +244,11 @@ function AnsweredCard({ agentId, question: choice, answered }: { agentId: string
   )
 }
 
-// The question a run stopped on, in the chat under what the agent said, the way Claude Code on the
+// The question a session stopped on, in the chat under what the agent said, the way Claude Code on the
 // web asks (ask's `ui.render` of kind `question`): a card with the title on a grey band, one row
 // per option (a ring, its label, its description), an "Other" row to answer in one's own words,
 // and Submit. The number keys pick, as before, with no number drawn. Every answer goes to the
-// module's own server part, which says it to the run in the same sentence's shape, so the chat
+// module's own server part, which says it to the session in the same sentence's shape, so the chat
 // draws every answer as the question and what was said to it. The card goes the moment the answer is taken, and the chat shows it then: the agent's own line comes seconds
 // later, once it is going again. A caller whose agent is not reached that way (a cloud session)
 // gives `send`: the pick goes through it, and the card offers the options only. The chat mounts

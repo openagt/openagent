@@ -48,7 +48,7 @@ tickets close <file> [--pr <url>]
 
 ```
 tickets claim <file>         {"ok":true,"file":…,"holder":…,"earlier":[…]}: the ticket is yours;
-                                                    earlier: who claimed it before you, newest first, each a run's id or
+                                                    earlier: who claimed it before you, newest first, each a session's id or
                                                     a branch; read what they did before you start
                                                     {"ok":false,"reason":"claimed","holder":…}: someone else's: pick another,
                                                     and never remove or overwrite their claim

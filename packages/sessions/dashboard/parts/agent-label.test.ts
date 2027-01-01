@@ -13,11 +13,11 @@ describe('agentLabel', () => {
 })
 
 describe('awaitingName', () => {
-  test('a run just started with naming on waits, rather than show the prompt and swap it a second later', () => {
+  test('a session just started with naming on waits, rather than show the prompt and swap it a second later', () => {
     expect(awaitingName(session(), true, NOW)).toBe(true)
   })
 
-  test('a run whose card does not say its name is being asked waits for nothing: a slash command, or an ask that ended without a name', () => {
+  test('a session whose card does not say its name is being asked waits for nothing: a slash command, or an ask that ended without a name', () => {
     const { naming: _asked, ...unasked } = session()
     expect(awaitingName(unasked, true, NOW)).toBe(false)
   })
@@ -26,7 +26,7 @@ describe('awaitingName', () => {
     expect(awaitingName(session({ title: 'README.md condensing' }), true, NOW)).toBe(false)
   })
 
-  test('a run that ended or waits on the person waits for nothing: it goes by its prompt in every list at once', () => {
+  test('a session that ended or waits on the person waits for nothing: it goes by its prompt in every list at once', () => {
     expect(awaitingName(session({ status: 'waiting' }), true, NOW)).toBe(false)
     expect(awaitingName(session({ status: 'stopped' }), true, NOW)).toBe(false)
   })
@@ -35,7 +35,7 @@ describe('awaitingName', () => {
     expect(awaitingName(session(), false, NOW)).toBe(false)
   })
 
-  test('a run too old to still be waiting shows what it has: a run from before naming existed never waits', () => {
+  test('a session too old to still be waiting shows what it has: a session from before naming existed never waits', () => {
     const old = session({ startedAt: new Date(NOW - NAMING_WAIT_MS - 1).toISOString() })
     expect(awaitingName(old, true, NOW)).toBe(false)
     expect(awaitingName(session({ startedAt: 'not a date' }), true, NOW)).toBe(false)

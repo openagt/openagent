@@ -523,7 +523,7 @@ test('remove --discard: a dirty checkout goes whatever it holds, nothing is push
   }
 })
 
-test("a push GitHub refused for a token without the workflow scope says exactly that, with the one command that adds it, as the run's account", () => {
+test("a push GitHub refused for a token without the workflow scope says exactly that, with the one command that adds it, as the session's account", () => {
   const refused = { ok: false as const, reason: 'push-failed' as const, branch: 'agent-fix', detail: "! [remote rejected] agent-fix -> agent-fix (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)" }
   assert.equal(
     pushRefusalLine('/w', refused, '/home/a/.config/openagent-github/brillout-agent'),

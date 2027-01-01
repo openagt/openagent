@@ -1,7 +1,7 @@
 import type { SessionCard } from './record.js'
 
 /**
- * `card` by the name a person gave the run, where its record says one: the run's own process keeps a card
+ * `card` by the name a person gave the session, where its record says one: the session's own process keeps a card
  * of its own, never told of that name, and writes it over the record as each of its legs ends.
  */
 export function byGivenName(card: SessionCard, record: SessionCard | undefined): SessionCard {

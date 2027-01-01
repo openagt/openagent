@@ -122,7 +122,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       throw invalid(path, new DesignError(`design.json is no JSON: ${err instanceof Error ? err.message : String(err)}`))
     }
     const caller = callerFromEnv(ctx.env)
-    // The person's own name, not the run's: a run commits as its git account, set for its process alone.
+    // The person's own name, not the session's: a session commits as its git account, set for its process alone.
     const asked = caller?.login ?? ((await ctx.git(['config', '--global', 'user.name'], ctx.io.cwd).catch(() => '')).trim() || undefined)
     const design = await designWrite(ctx, path, async data => {
       const next = completeDesign(said, await designIn(data, named.folder).catch(() => undefined), {

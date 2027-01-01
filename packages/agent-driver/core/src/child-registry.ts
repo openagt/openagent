@@ -24,7 +24,7 @@ let exitHookInstalled = false
  *
  * A pid no child of ours can have signals nothing: `kill(-1)` reaches every
  * process the user may signal, and `kill(-0)` this process's own group. A
- * stand-in child that said `pid: 1`, in a script that ran the run engine on a
+ * stand-in child that said `pid: 1`, in a script that ran the session engine on a
  * computer people work on, ended its dashboard and every session at work there.
  */
 export function killTree(pid: number, signal: NodeJS.Signals): void {

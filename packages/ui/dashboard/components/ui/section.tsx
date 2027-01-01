@@ -28,7 +28,7 @@ export function useHeadingTag(): 'h2' | 'h3' {
  */
 export function Section({ title, count, action, className, children }: {
   title: ReactNode
-  /** Beside the heading, quieter: how many it holds ("3 runs"). */
+  /** Beside the heading, quieter: how many it holds ("3 sessions"). */
   count?: ReactNode
   /** At the heading's right: the section's own press, or a link to its page. */
   action?: ReactNode

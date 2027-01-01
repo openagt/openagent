@@ -34,7 +34,7 @@ test('the team file keeps who is an owner, and nothing but true makes one', asyn
   }
 })
 
-test('a call or a run is for an owner, the first one or another, or for a member; each knows every owner, the first one first', () => {
+test('a call or a session is for an owner, the first one or another, or for a member; each knows every owner, the first one first', () => {
   assert.deepEqual(ownersOf(TEAM).map(owner => owner.login), OWNERS)
   assert.deepEqual(teammateOf(TEAM, 'SuleimanSh'), { login: 'suleimansh', id: 2, owner: true, first: true, owners: OWNERS })
   assert.deepEqual(teammateOf(TEAM, 'brillout'), { login: 'brillout', name: 'Rom', id: 1, owner: true, owners: OWNERS })
@@ -57,7 +57,7 @@ test('a session that goes on has the role the team gives its person now, not the
   assert.equal(withRoleNow({ on: false, members: [], sessions: [] }, recorded), recorded, 'with Team mode off, as recorded')
 })
 
-test('a run recorded before there were several owners is still its person’s', () => {
+test('a session recorded before there were several owners is still its person’s', () => {
   assert.deepEqual(teamCallerOf({ login: 'brillout', owner: false, teamOwner: 'suleimansh' }), { login: 'brillout', owner: false, owners: [] })
 })
 
@@ -68,7 +68,7 @@ test('what has no owner is every owner’s, and no member’s', () => {
   assert.equal(whoseIs({ login: 'jo-dev', owner: false, owners: ['suleimansh'] }, {}), "@suleimansh's")
 })
 
-test('an owner’s runs take what they added first; only the first owner’s have the computer’s own among theirs', () => {
+test('an owner’s sessions take what they added first; only the first owner’s have the computer’s own among theirs', () => {
   const things: { name: string; owner?: string; shared?: boolean }[] = [{ name: 'computer' }, { name: 'jo', owner: 'jo-dev' }, { name: 'jo shared', owner: 'jo-dev', shared: true }, { name: 'rom', owner: 'brillout' }, { name: 'sul', owner: 'suleimansh' }]
   const names = (caller: TeamCaller | undefined) => inTurnFor(caller, things, thing => thing).map(thing => thing.name)
   assert.deepEqual(names(teammateOf(TEAM, 'suleimansh')), ['computer', 'sul', 'jo shared'])

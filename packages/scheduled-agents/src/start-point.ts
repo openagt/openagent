@@ -3,7 +3,7 @@ import { originDefaultBranch, type GitRunner } from '@openagt/git'
 import { START_POINT_FETCH_MS } from './names.js'
 
 /**
- * Where a scheduled run's checkout starts, and whether a command's skill is there. A run works in
+ * Where a scheduled session's checkout starts, and whether a command's skill is there. A session works in
  * a fresh checkout made from origin's default branch, fetched first, or from HEAD in a repository
  * with no remote: never from the files a person has in their own checkout. So a skill a person
  * wrote and has not yet committed, or, with a remote, not yet brought onto its default branch, is
@@ -11,7 +11,7 @@ import { START_POINT_FETCH_MS } from './names.js'
  * asks here once everything else says start, and starts nothing for a skill that is not there.
  */
 
-/** The commit a run's checkout starts from, as the tick reads it. */
+/** The commit a session's checkout starts from, as the tick reads it. */
 export interface StartPoint {
   /** What a checkout starts from, as git names it: `origin/main`, or `HEAD` with no remote. */
   ref: string
@@ -19,13 +19,13 @@ export interface StartPoint {
   reached: boolean
 }
 
-/** What a run's checkout starts from, as git names it, with nothing fetched: origin's default branch, or `HEAD` in a repository with no remote. */
+/** What a session's checkout starts from, as git names it, with nothing fetched: origin's default branch, or `HEAD` in a repository with no remote. */
 export async function startRef(repo: string, git: GitRunner): Promise<string> {
   return (await originDefaultBranch(repo, git).catch(() => undefined)) ?? 'HEAD'
 }
 
 /**
- * The start point, brought up to date the way a run's checkout is: origin's default branch is
+ * The start point, brought up to date the way a session's checkout is: origin's default branch is
  * fetched, waited for {@link START_POINT_FETCH_MS} at most. A fetch that fails (offline) or runs
  * longer leaves the copy this clone has, and the start point says origin was not reached.
  */
@@ -47,10 +47,10 @@ export async function readStartPoint(repo: string, git: GitRunner): Promise<Star
 }
 
 /**
- * One tick's question, "is this file where a run's checkout starts": the start point is read, and
+ * One tick's question, "is this file where a session's checkout starts": the start point is read, and
  * so fetched, the first time it is asked and once only, however many commands are about to start.
  * A commit that cannot be read says nothing: the file counts as there, the command is not held
- * back, and its run says what is wrong.
+ * back, and its session says what is wrong.
  */
 export function atStartOf(repo: string, git: GitRunner): (file: string) => Promise<StartPoint & { there: boolean }> {
   let start: Promise<StartPoint> | undefined

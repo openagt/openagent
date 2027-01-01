@@ -11,9 +11,9 @@ import { writeSession } from '../record-store.js'
 import { logCardFile } from '@openagt/agent-driver'
 import { listedSessions } from './session-reads.js'
 
-test('the run list reads the recorded coding account with the model and refreshes it from the live card', async () => {
+test('the session list reads the recorded coding account with the model and refreshes it from the live card', async () => {
   const git = nodeGitRunner()
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-account-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-session-account-')))
   const id = '2026-12-03T16-41-27-724Z'
   const card = { id, startedAt: '2026-12-03T16:41:27.724Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }
   const deps = { here: 'test', isAlive: () => true, agents: async () => [] }

@@ -90,7 +90,7 @@ describe('Agent accounts', () => {
     expect(sessionAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
   })
 
-  test('the account runs take is the first with room, a limited first one passed over as the rotation does (#2762); the first, said limited, when every one is', () => {
+  test('the account sessions take is the first with room, a limited first one passed over as the rotation does (#2762); the first, said limited, when every one is', () => {
     const listed = (limited: string[]) => accountRows(['Rom', 'Dani', 'Dani_4'].map(name => ({ name, own: false, ...(limited.includes(name) ? { limitedUntil: NOW + HOUR } : {}) })), [{ name: 'Dani_4', windows: [{ window: 'seven_day', percentUsed: 41 }] }], NOW)
     expect(firstAccount({ now: NOW, accounts: listed(['Rom', 'Dani']) })).toEqual({ name: 'Dani_4', left: '59% left', share: 41 })
     expect(firstAccount({ now: NOW, accounts: listed(['Rom', 'Dani', 'Dani_4']) })).toEqual({ name: 'Rom', left: 'limited', share: 100 })

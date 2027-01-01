@@ -725,7 +725,7 @@ export class StreamJsonParser {
     // over every call it made, which is a different number and a much bigger one.
     const context = within === undefined ? contextOf((message as Record<string, unknown>)['usage']) : undefined
     const events: DriverEvent[] = within !== undefined ? this.subagentModel(within, (message as Record<string, unknown>)['model']) : []
-    // Said as it changes, for the run's context to fill up while the turn goes on: a call's blocks each repeat its usage.
+    // Said as it changes, for the session's context to fill up while the turn goes on: a call's blocks each repeat its usage.
     if (context !== undefined && context !== this.context) events.push({ type: 'context', tokens: context })
     if (context !== undefined) this.context = context
     events.push(...this.turnTokens(message as Record<string, unknown>))
@@ -895,7 +895,7 @@ export class StreamJsonParser {
    * What the CLI asks before a tool call runs (`can_use_tool`), answered on stdin. The agent's
    * question is shown to the person, who answers it in the chat, and the turn is stopped on it
    * as Esc stops Claude Code's: a denied question is asked once more in plain words, a stopped
-   * one is not. A run in this mode has no other call to ask about; one that comes is refused,
+   * one is not. A session in this mode has no other call to ask about; one that comes is refused,
    * as `claude -p` refuses what nobody can approve.
    */
   private handleRequest(obj: Record<string, unknown>): DriverEvent[] {
@@ -1053,7 +1053,7 @@ function parseUsage(obj: Record<string, unknown>): DriverUsage | undefined {
   // Omit costUsd when there is no price, never 0: a spending limit reads 0 as "free"
   // and undefined as "unknown" (#540), and Codex reports tokens without a price.
   return {
-    // Claude Code's `total_cost_usd` is the session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
+    // Claude Code's `total_cost_usd` is its own session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
     ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost, costSoFar: true as const } : {}),
     inputTokens: num(usage['input_tokens']),
     outputTokens: num(usage['output_tokens']),

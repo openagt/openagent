@@ -5,15 +5,15 @@ import type { ChoiceRequest, SessionEvent } from './session-event.js'
 type ChoiceEvent = { kind: 'choice' } & ChoiceRequest
 
 /**
- * Every question a run still waits on, in the order asked, read off the run's events. One rule
- * for every surface that offers an answer (the run page, "Waiting on human", the write
+ * Every question a session still waits on, in the order asked, read off the session's events. One rule
+ * for every surface that offers an answer (the session page, "Waiting on human", the write
  * that delivers the answer), so none offers what another would refuse.
  *
  * A `choice` event opens a question; asked again under the same id, the later one replaces it.
  * It closes when the agent goes on (any later event of the agent's own: the answer, or the
- * person's text, began a new turn), when a `choice-resolved` names it, and when the run ends
- * for good. An end that says `waiting` closes nothing: the run ended ON the question, its
- * checkout kept, and the answer resumes it. A run that died holding a question ends otherwise,
+ * person's text, began a new turn), when a `choice-resolved` names it, and when the session ends
+ * for good. An end that says `waiting` closes nothing: the session ended ON the question, its
+ * checkout kept, and the answer resumes it. A session that died holding a question ends otherwise,
  * and its question goes with it (#1359): nobody would read the pick.
  */
 export function pendingChoices(events: readonly SessionEvent[]): ChoiceRequest[] {

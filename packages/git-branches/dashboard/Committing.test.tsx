@@ -4,7 +4,7 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { Committing } from './Committing.js'
 
-// What the project's row says while the agent commits on the Commit press's ask (while the run works).
+// What the project's row says while the agent commits on the Commit press's ask (while the session works).
 
 let asked = true
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => (name === 'committing' ? { ok: true, output: asked } : { ok: false, error: `no ${name} here` }))
@@ -16,7 +16,7 @@ afterEach(() => {
   call.mockClear()
 })
 
-test('says "Committing…" while the run works on the ask; nothing for a run working on anything else, or one that ended', async () => {
+test('says "Committing…" while the session works on the ask; nothing for a session working on anything else, or one that ended', async () => {
   const { rerender } = renderWithHost(<Committing projectId="p" agentId="session1" working />, host)
   await waitFor(() => expect(screen.getByText('Committing…')).toBeTruthy())
   rerender(<Committing projectId="p" agentId="session1" working={false} />)

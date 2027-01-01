@@ -46,12 +46,12 @@ function barPage({ id, label, icon }: ListedPage): PageEntry {
 // The dashboard shell (#405 phase 2): the sidebar | the main pane | the panes beside it. The main
 // pane is the page the address names: the Overview, a module's page, the Agents or Accounts
 // page, or the pages of sessions, a module's (`ui.sessions`): a project's "New agent session" page and one session's own. Everything over the wire is
-// `POST /_rpc/<name>`. A projection of the files each run's own tool writes: its card and its diary.
+// `POST /_rpc/<name>`. A projection of the files each session's own tool writes: its card and its diary.
 //
 // The selection IS the URL (#784): `/` the Overview, `/{project}` that project's, `/{project}/new` its
 // "New agent session" page, `/{project}/{agentId}` one session. It used to be three pieces of React state — the
 // selected agent, the just-started agent, and a "follow the live feed" flag — reconciled at render,
-// and each of #761/#766/#768/#774 was a case where they disagreed about which run was in play.
+// and each of #761/#766/#768/#774 was a case where they disagreed about which session was in play.
 // A route cannot disagree with itself, and a session becomes a link: paste it, reload it,
 // bookmark it, open two side by side. A refresh returns to the same project for free, which is
 // what the remembered-project state (#475) was for.

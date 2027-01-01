@@ -28,7 +28,7 @@ export interface CodexDriverOptions {
    */
   personal?: PersonalSetup
   /**
-   * The Codex home a run with `skills` off uses in place of the person's own: a folder that starts
+   * The Codex home a session with `skills` off uses in place of the person's own: a folder that starts
    * with only a link to their login, so their `AGENTS.md`, skills and `config.toml` stay out. Kept,
    * not temporary: Codex saves its conversations there, and a resume must find them. Default
    * {@link defaultCodexHome}.
@@ -68,12 +68,12 @@ export class CodexDriver implements Driver {
   // No `ownQuestionTool`, though the agent has request_user_input: without the `ask` skill most
   // models ask in plain words instead (6 of 20 used the tool, measured on codex-cli 0.166.0 across
   // its 8 models), and with it they use the tool (15 of 20) or the skill's block (3).
-  /** Its smallest, quickest model: a run's short name is asked of it. */
+  /** Its smallest, quickest model: a session's short name is asked of it. */
   readonly namingModel = 'gpt-5.6-luna'
   constructor(private readonly opts: CodexDriverOptions = {}) {}
 
   async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
-    // The run's own variables go over the driver's environment, for this session alone.
+    // The session's own variables go over the driver's environment, for this session alone.
     const env = opts.env !== undefined ? { ...(this.opts.env ?? process.env), ...opts.env } : (this.opts.env ?? process.env)
     const personal = this.opts.personal
     const args: string[] = []
@@ -93,7 +93,7 @@ export class CodexDriver implements Driver {
    * The models Codex's own picker offers: `codex debug models`, the catalog for the person's
    * login, cut to the entries it lists (`visibility: list`) in its own order (`priority`). Asked
    * from the person's own Codex home, where their login is; on accounts, from the home a turn on
-   * the account runs take first runs from, since Codex fetches the catalog for each login. The
+   * the account sessions take first runs from, since Codex fetches the catalog for each login. The
    * catalog is Codex's word, not a guarantee: a listed model can still be refused when a turn runs.
    */
   async listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
@@ -198,7 +198,7 @@ export function parseCodexModels(stdout: string): { models: DriverModel[] } | { 
 
 /**
  * The home a turn on an added account links to, the one its own login would run from: the
- * person's own, else, with `skills` off, the one kept here for such runs ({@link CodexDriverOptions.codexHome}).
+ * person's own, else, with `skills` off, the one kept here for such sessions ({@link CodexDriverOptions.codexHome}).
  */
 function baseHome(opts: CodexDriverOptions, env: NodeJS.ProcessEnv): string {
   return opts.personal?.skills !== false ? personalCodexHome(env) : resolve(opts.codexHome ?? defaultCodexHome(env))
@@ -302,7 +302,7 @@ export class CodexSession implements CodingAgentSession {
       // The prompt's model: a resumed conversation goes on with another as well as with its own.
       ...(opts.model ? { model: opts.model } : {}),
       ...(resumeId !== undefined ? { resumeId } : {}),
-      // For the session's log: one that keeps none (naming a run) is not asked.
+      // For the session's log: one that keeps none (naming a session) is not asked.
       ...(this.log ? { sayLoaded: loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CODEX_LATER_FILES }) } : {}),
     })
   }
@@ -416,7 +416,7 @@ const ASK_FEATURE = 'default_mode_request_user_input'
  * same — so this is as small as such a turn gets, where Claude Code's gets to a sixth.
  *
  * A name this list has and Codex no longer does is ignored by it, silently and without failing
- * (checked), so the list ageing costs the saving and never the run.
+ * (checked), so the list ageing costs the saving and never the session.
  */
 const SPARE_FEATURES = [
   'shell_tool',
@@ -466,7 +466,7 @@ const CODEX_CLI: CliSpec = {
   fixes: { install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', login: 'codex login' },
 }
 
-/** What {@link codexReady} takes: the CLI questions, and the setup parts a run turns off. */
+/** What {@link codexReady} takes: the CLI questions, and the setup parts a session turns off. */
 export interface CodexReadyOptions extends DriverReadyOptions {
   personal?: PersonalSetup
   /** The folder of skills Codex loads from the person's home whatever its own home is. Default `~/.agents/skills`. */
@@ -477,7 +477,7 @@ export interface CodexReadyOptions extends DriverReadyOptions {
  * Whether a Codex session can start here: the CLI installed and signed in. With `skills` off, a
  * `~/.agents/skills` that holds skills is a warning: Codex reads that folder from the person's
  * home whatever its own home is, and no switch keeps it out. With `skills` off, `memory` on is a
- * warning too: Codex keeps its memories in the person's own home, which the run does not use.
+ * warning too: Codex keeps its memories in the person's own home, which the session does not use.
  */
 export async function codexReady(opts: CodexReadyOptions = {}): Promise<DriverReadiness> {
   const ready = await checkCliReady(CODEX_CLI, opts)

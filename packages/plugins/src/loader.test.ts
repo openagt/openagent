@@ -125,7 +125,7 @@ test("a question of every module's rows reads each scope's settings once", async
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test('a run goes without the plugins its options name; a module with no switch named there stays on', async () => {
+test('a session goes without the plugins its options name; a module with no switch named there stays on', async () => {
   const plugins = hooksOf([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) }])
   await plugins.setEnabled('browser', true, P1)
   const names = async (project: ProjectRef, options: SessionPlugins) => (await plugins.on(project, options)).map(module => module.name)
@@ -174,9 +174,9 @@ const names = async (load: () => ReturnType<typeof loadHandedDown>) => (await lo
 test("a distribution handed down is loaded from its file, each package's ./module resolved from the file's own place, and a module it lists as it is", async () => {
   await installed(
     { '@openagt/thing': { module: { name: 'thing' } }, '@openagt/tickets': { module: { name: 'tickets', plugin: { scope: 'project' } } } },
-    "[{ package: '@openagt/thing' }, { package: '@openagt/tickets', on: true }, { module: { name: 'fake-runs' } }]",
+    "[{ package: '@openagt/thing' }, { package: '@openagt/tickets', on: true }, { module: { name: 'fake-sessions' } }]",
     async load => {
-      assert.deepEqual(await names(load), ['thing', 'tickets', 'fake-runs'])
+      assert.deepEqual(await names(load), ['thing', 'tickets', 'fake-sessions'])
       const plugins = (await load())!
       assert.equal(await plugins.enabled('tickets', P1), true)
       assert.equal(plugins.ofPackage('@openagt/tickets')?.name, 'tickets', 'a package is known by the module it is')

@@ -5,33 +5,33 @@ import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } fr
 import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
 
-// A run's name, ready the moment the run is started: what keeps a session's row from waiting
+// A session's name, ready the moment the session is started: what keeps a session's row from waiting
 // seconds for it, as Claude Code on the web has its name in about a second and a half.
 //
 // The name is a small model's answer (`title.ts`), and most of the time a fresh naming session
 // takes is the coding agent's own start-up, not the model: Claude Code reads its settings and its
 // login for about a second before it asks anything, Codex starts its server and opens a
 // conversation for two. Measured on the same prompt: two seconds fresh, one ready (Claude Code);
-// four fresh, two with the conversation open (Codex). So a long-lived process that starts runs —
+// four fresh, two with the conversation open (Codex). So a long-lived process that starts sessions —
 // the dashboard's — starts a naming session when a Start is near (the launcher opened, or its
-// agent changed: {@link ReadyNaming.prepare}), and takes it for the run the moment the run is started.
+// agent changed: {@link ReadyNaming.prepare}), and takes it for the session the moment the session is started.
 //
-// One waits per setup a run would name with: the coding agent and the person's setup parts that
-// are off on this computer. A project like most shares the one. A run started with none waiting (a
+// One waits per setup a session would name with: the coding agent and the person's setup parts that
+// are off on this computer. A project like most shares the one. A session started with none waiting (a
 // schedule's) is named the way it always was, by a session started then.
 //
 // A naming session's process is ended once it answered, and one that waited a while for a Start
 // that never came is ended too. Neither is replaced: the next is started when the next Start is
-// near. A process kept waiting for whatever run came next was a `claude -p` the dashboard always
+// near. A process kept waiting for whatever session came next was a `claude -p` the dashboard always
 // had, started anew each time the one before was ended — for a person who started nothing more.
 //
 // The launcher checks its picks again right after its own Start (it clears them), which read as
-// a Start near: a fresh session was started beside the run that had just been named, and waited
+// a Start near: a fresh session was started beside the session that had just been named, and waited
 // its five minutes for nobody. A check in the moments after a Start in the same project starts
 // none ({@link READY_NAMING_QUIET_MS}); and a Start that comes while its session is still being
 // started takes that one, rather than starting a second and leaving the first to wait.
 
-/** How long a naming session waits for its run before its process is ended: a person who opened the launcher starts within a few minutes. */
+/** How long a naming session waits for its session before its process is ended: a person who opened the launcher starts within a few minutes. */
 export const READY_NAMING_MAX_WAIT_MS = 5 * 60_000
 
 /**
@@ -50,16 +50,16 @@ const LOOK_OVER_EVERY_MS = 60_000
  */
 export const READY_NAMING_MAX_WAITING = 3
 
-/** How long a name may take before the run goes on with none from here. */
+/** How long a name may take before the session goes on with none from here. */
 const NAMING_TIMEOUT_MS = 60_000
 
-/** The driver a run started in a project would name with, and what tells its setup apart from another's. */
+/** The driver a session started in a project would name with, and what tells its setup apart from another's. */
 export interface NamingSetup {
   key: string
   driver: Driver
 }
 
-/** The setup a run on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
+/** The setup a session on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
 export async function namingSetup(plugins: PackagePlugins, repo: string, driver: string): Promise<NamingSetup> {
   const personal = await readPersonal(repo, () => {})
   return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal) }
@@ -72,7 +72,7 @@ interface Waiting {
 }
 
 export interface ReadyNamingDeps {
-  /** What a run on `driver` in `repo` names with: {@link namingSetup}. */
+  /** What a session on `driver` in `repo` names with: {@link namingSetup}. */
   setup: (repo: string, driver: string) => Promise<NamingSetup>
   now?: () => number
   maxWaitMs?: number
@@ -85,7 +85,7 @@ export class ReadyNaming {
   private readonly waiting = new Map<string, Waiting>()
   /** Sessions being started, by setup: one start per setup at a time. */
   private readonly starting = new Map<string, Promise<void>>()
-  /** When a run was last started in each project: a check soon after starts no session ({@link READY_NAMING_QUIET_MS}). */
+  /** When a session was last started in each project: a check soon after starts no session ({@link READY_NAMING_QUIET_MS}). */
   private readonly startedAt = new Map<string, number>()
   private readonly timer: ReturnType<typeof setInterval>
   private closed = false
@@ -95,12 +95,12 @@ export class ReadyNaming {
     this.timer.unref()
   }
 
-  /** Whether a run started with `prompt` is named here: not one whose prompt says nothing of the work, which is named from its report. */
+  /** Whether a session started with `prompt` is named here: not one whose prompt says nothing of the work, which is named from its report. */
   names(prompt: string): boolean {
     return !this.closed && !namesNoWork(prompt)
   }
 
-  /** Have a naming session waiting for runs of `driver` in `repo`, unless one waits already. Never throws. */
+  /** Have a naming session waiting for sessions of `driver` in `repo`, unless one waits already. Never throws. */
   async prepare(repo: string, driver: string): Promise<void> {
     const started = this.startedAt.get(repo)
     if (started !== undefined && this.now() - started < (this.deps.quietMs ?? READY_NAMING_QUIET_MS)) return
@@ -109,10 +109,10 @@ export class ReadyNaming {
   }
 
   /**
-   * The name of a run of `driver` started in `repo` with `prompt`: asked of the session waiting for
+   * The name of a session of `driver` started in `repo` with `prompt`: asked of the session waiting for
    * it, or of one started now when none waits, its process ended once it answered.
-   * `undefined` when this run is not named here (a bare command, named from its report), when its
-   * agent has no small model to name with, or when no name came: the run's words stay its name.
+   * `undefined` when this session is not named here (a bare command, named from its report), when its
+   * agent has no small model to name with, or when no name came: the session's words stay its name.
    * Never throws.
    */
   async name(repo: string, prompt: string, driver: string, signal?: AbortSignal): Promise<string | undefined> {
@@ -120,7 +120,7 @@ export class ReadyNaming {
     this.startedAt.set(repo, this.now())
     const setup = await this.setupOf(repo, driver)
     if (!setup) return undefined
-    // A session still being started for this setup is the one waiting for this run: taken once it is.
+    // A session still being started for this setup is the one waiting for this session: taken once it is.
     await this.starting.get(setup.key)?.catch(() => {})
     const taken = this.take(setup.key) ?? (await this.start(setup))
     if (!taken) return undefined

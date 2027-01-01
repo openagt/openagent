@@ -8,7 +8,7 @@ import { pickedIds } from '../../../src/browser.js'
 // visible and expandable instead of vanishing under the cursor, but takes no more of the page
 // than a row. Used by the transcript's resolved `choice` rows. A person's pick is in a bubble's
 // colour on the right, as all a person did is (the rule at the top of `EventList.tsx`); one a
-// headless run made itself (`auto`) is an outlined card on the left.
+// headless session made itself (`auto`) is an outlined card on the left.
 export function AnsweredChoice({
   choice,
   pick,

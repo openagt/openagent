@@ -13,7 +13,7 @@ import { pluginSkills } from './plugin-skills.js'
 
 const plugin = (name: string, sessionSkills: () => SessionSkill[]) => ({ module: defineModule<SkillsPlugin>({ name, skills: { sessionSkills } }) })
 
-test("the plugins' skills are read as a run's process reads them: none without a plugin, and what could not be read is said", async () => {
+test("the plugins' skills are read as a session's process reads them: none without a plugin, and what could not be read is said", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-skills-'))
   try {
     assert.deepEqual(await pluginSkills(dir, fakePlugins()), { skills: [], unreadable: [] }, 'started by hand, outside OpenAgent: no plugin')

@@ -1,12 +1,12 @@
 import type { SessionEvent } from '../../../src/log/session-event.js'
 
-// A run's subagents are the ones its coding agent started inside its session, with a tool of its
-// own, known only from the run's log, by its `subagent` events. The chat's rows and the pane read them.
+// A session's subagents are the ones its coding agent started inside its session, with a tool of its
+// own, known only from the session's log, by its `subagent` events. The chat's rows and the pane read them.
 
 /**
  * A subagent the coding agent started inside its own session, with a tool of its own, folded out
- * of the run's events: one per `subagent` event id, as the newest of them says,
- * with how many calls it made and the last of them. It works in the run's own checkout and has no
+ * of the session's events: one per `subagent` event id, as the newest of them says,
+ * with how many calls it made and the last of them. It works in the session's own checkout and has no
  * branch of its own.
  */
 export interface CallSubagent {
@@ -16,7 +16,7 @@ export interface CallSubagent {
   /** How many tokens and tool calls it went through, as far as its coding agent says. */
   tokens?: number
   toolUses?: number
-  /** `stopped`: its run's process ended while it worked, and it with it, or its ■ stopped it. */
+  /** `stopped`: its session's process ended while it worked, and it with it, or its ■ stopped it. */
   status: 'working' | 'ended' | 'failed' | 'stopped'
   /** What its ■ stops it by, once its coding agent named it; none where it cannot be stopped alone. */
   task?: string
@@ -47,9 +47,9 @@ function stepOfSubagent(e: SessionEvent): string | undefined {
 }
 
 /**
- * The run's own subagents of its coding agent, in the order they were started. One still working
- * when the run's process ends (its `end`) ended with it: its coding agent tells of its end at its
- * call's answer and nowhere else, so without that a message that continues the run would make it
+ * The session's own subagents of its coding agent, in the order they were started. One still working
+ * when the session's process ends (its `end`) ended with it: its coding agent tells of its end at its
+ * call's answer and nowhere else, so without that a message that continues the session would make it
  * read as working again. A new prompt alone ends none: a subagent in the background goes on across them.
  */
 export function callSubagents(events: readonly SessionEvent[]): CallSubagent[] {
@@ -82,7 +82,7 @@ export function callSubagents(events: readonly SessionEvent[]): CallSubagent[] {
  * The events the chat shows nothing for, because a subagent's row says them: each subagent's own
  * events, the call that started it and that call's answer (the `action` and `output` of the call
  * its event names), and what the subagent itself said and did, which is its transcript and no
- * step of the run's own.
+ * step of the session's own.
  */
 export function subagentEvents(events: readonly SessionEvent[]): Set<SessionEvent> {
   const calls = startingCalls(events)
@@ -110,14 +110,14 @@ function startingCalls(events: readonly SessionEvent[]): Set<string> {
   return new Set(events.flatMap(e => (e.kind === 'driver' && e.event.type === 'subagent' ? [e.event.call ?? e.event.id] : [])))
 }
 
-/** What one subagent of the coding agent's own said and did: its transcript, as the run's events. */
+/** What one subagent of the coding agent's own said and did: its transcript, as the session's events. */
 export function subagentTranscript(events: readonly SessionEvent[], id: string): SessionEvent[] {
   return events.filter(e => stepOfSubagent(e) === id)
 }
 
-/** A subagent as its row shows it. The status is a run's word for it, so it reads as a run's does. */
+/** A subagent as its row shows it. The status is a session's word for it, so it reads as a session's does. */
 export interface SubagentRow {
-  /** Unique among the run's subagents. */
+  /** Unique among the session's subagents. */
   key: string
   name: string
   model?: string
@@ -156,7 +156,7 @@ const partOf = (row: SubagentRow): ListPart => PART_OF[row.status] ?? 'Working'
 const PARTS: readonly ListPart[] = ['Failed', 'Working', 'Ended']
 
 /**
- * The pane's list of a run's subagents: each part that holds a row, in {@link PARTS}' order, its rows
+ * The pane's list of a session's subagents: each part that holds a row, in {@link PARTS}' order, its rows
  * in the order they started; past {@link FOLD_PAST} rows in all, the ended ones fold. A failed one
  * is never folded: its main agent goes on, but the person was not told.
  */
@@ -167,8 +167,8 @@ export function arrange(rows: readonly SubagentRow[]): Arrangement {
 }
 
 /**
- * A subagent of the coding agent's own as its row. One still working when the run is not is over
- * all the same — its process went with the run's — and reads as stopped.
+ * A subagent of the coding agent's own as its row. One still working when the session is not is over
+ * all the same — its process went with the session's — and reads as stopped.
  */
 export function callRow(call: CallSubagent, sessionWorking: boolean, fallbackAt: string): SubagentRow {
   const working = call.status === 'working' && sessionWorking
@@ -190,7 +190,7 @@ export function callRow(call: CallSubagent, sessionWorking: boolean, fallbackAt:
   }
 }
 
-/** A run's subagents as their rows, in the order they were started. `working` is whether the run's own process works. */
+/** A session's subagents as their rows, in the order they were started. `working` is whether the session's own process works. */
 export function subagentRows(events: readonly SessionEvent[], working: boolean): SubagentRow[] {
   const fallbackAt = events[0]?.at ?? new Date(0).toISOString()
   return callSubagents(events).map(call => callRow(call, working, fallbackAt))

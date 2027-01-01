@@ -44,7 +44,7 @@ vi.mock('../../../../ui/dashboard/lib/host-services.js', async importOriginal =>
 const start = vi.hoisted(() => vi.fn())
 /** An image the box holds, by the name the dashboard kept it under. */
 const SHOT = vi.hoisted(() => `${'a'.repeat(64)}.png`)
-// What the start says of itself beside its answer: why there is no run.
+// What the start says of itself beside its answer: why there is no session.
 const startReset = vi.hoisted(() => vi.fn())
 const startSays = vi.hoisted(() => ({ error: null as string | null }))
 vi.mock('../lib/use-start-agent.js', async () => ({
@@ -89,7 +89,7 @@ vi.mock('./Composer.js', async () => {
   return { Composer }
 })
 
-/** What a module's control under the box picks for the next run, as a person's pick there would. */
+/** What a module's control under the box picks for the next session, as a person's pick there would. */
 const pickOptions = (options: object) => act(() => (composerProps.current.controlBox as { onChange: (options: object) => void }).onChange(options))
 /** Codex and its model, as sessions' control picks them. */
 const ON_CODEX = { 'agent-driver': { driver: 'codex', model: 'gpt-5' } }
@@ -179,7 +179,7 @@ const render = (page: ReactElement) => renderPage(page, { wrapper: ({ children }
 const props = { projectId: 'p1', files: [], context: new Set<string>(), addContext: noop, removeContext: noop, toggleContext: noop, onPickProject: noop }
 
 describe('StartAgentForm (#1774)', () => {
-  test("Start hands what the modules' controls picked to the run, and selects the run it answers", async () => {
+  test("Start hands what the modules' controls picked to the session, and selects the session it answers", async () => {
     onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     const onAgentStarted = vi.fn()
@@ -190,7 +190,7 @@ describe('StartAgentForm (#1774)', () => {
     expect(start).toHaveBeenCalledWith('p1', 'do the thing', { options: ON_CODEX })
   })
 
-  test('the images go with the Start and to the run\'s page, and the draft lets them go with the words once the run is started', async () => {
+  test('the images go with the Start and to the session\'s page, and the draft lets them go with the words once the session is started', async () => {
     onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     keepDraftAttachments('launcher:p1', [SHOT])
@@ -258,7 +258,7 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(composerProps.current.notesUnder).toBe(false))
   })
 
-  test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the run that says it again is left out under the box; with the card hidden, it is said', async () => {
+  test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the session that says it again is left out under the box; with the card hidden, it is said', async () => {
     onRemote.mockResolvedValue({ remote: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
     const again = { module: 'github', kind: 'setup', scope: 'session', id: 'session-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
@@ -302,9 +302,9 @@ describe('StartAgentForm (#1774)', () => {
     vi.unstubAllGlobals()
   })
 
-  test('why no run started is a box above the message box: what is wrong as its title, in the page\'s own text size, then what follows smaller; nothing of the page shows through it', async () => {
+  test('why no session started is a box above the message box: what is wrong as its title, in the page\'s own text size, then what follows smaller; nothing of the page shows through it', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    startSays.error = 'The run could not start: its worktree could not be made. Git says: fatal: invalid reference: my/work.'
+    startSays.error = 'The session could not start: its worktree could not be made. Git says: fatal: invalid reference: my/work.'
     render(<StartAgentForm {...props} />)
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(startSays.error)
@@ -312,7 +312,7 @@ describe('StartAgentForm (#1774)', () => {
     expect(alert.className).toContain('var(--color-danger)_8%,var(--color-background)')
     expect(alert.className).toContain('text-foreground')
     expect(alert.querySelector('svg')!.getAttribute('class')).toContain('text-danger')
-    const title = within(alert).getByText('The run could not start: its worktree could not be made.')
+    const title = within(alert).getByText('The session could not start: its worktree could not be made.')
     expect(title.className).toContain('text-sm')
     expect(within(alert).getByText('Git says: fatal: invalid reference: my/work.').className).toContain('text-xs')
     expect(alert.parentElement!.dataset.testid).toBe('notes')
@@ -515,7 +515,7 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
   })
 
-  test('what this page says goes with the Start, for the run\'s page until its record says it: the level, the controls\' picks', async () => {
+  test('what this page says goes with the Start, for the session\'s page until its record says it: the level, the controls\' picks', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { publish: 'pr' } }
     start.mockResolvedValue({ agentId: 'r1' })
@@ -528,7 +528,7 @@ describe('StartAgentForm (#1774)', () => {
     expect(onAgentStarted.mock.lastCall![2]).toEqual({ publish: 'pr', options: ON_CODEX })
   })
 
-  test("no pick made: neither is sent, so the run's own default holds", async () => {
+  test("no pick made: neither is sent, so the session's own default holds", async () => {
     onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
@@ -545,7 +545,7 @@ describe('StartAgentForm (#1774)', () => {
     expect((screen.getByText('submit-typed') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  test("what would stop the run is said before the Start, for the controls' picks; a warning is said too, and neither turns Start off", async () => {
+  test("what would stop the session is said before the Start, for the controls' picks; a warning is said too, and neither turns Start off", async () => {
     onRemote.mockResolvedValue({ remote: true })
     startCheck.mockResolvedValue({ problems: ['`codex` is not signed in. Run `codex login`, then start again.'], warnings: ['`gh` is not signed in.'] })
     render(
@@ -568,7 +568,7 @@ describe('StartAgentForm (#1774)', () => {
     expect(problem!.parentElement!.dataset.testid).toBe('notes')
   })
 
-  test("a problem a module's item about the run says is said once, by the item with its press; with no such item, by the check's line", async () => {
+  test("a problem a module's item about the session says is said once, by the item with its press; with no such item, by the check's line", async () => {
     onRemote.mockResolvedValue({ remote: true })
     const line = '`claude` is not signed in. Run `claude auth login`, then start again.'
     startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'sign-in', command: 'claude auth login', problem: line } })

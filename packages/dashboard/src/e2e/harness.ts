@@ -1,6 +1,6 @@
 // The world behind the backend E2E story tests (see README.md): the dashboard's calls,
 // without its server (`@openagt/ui/testing`), against throwaway state, on the scripted host (`fake-sessions.ts`),
-// so a Start goes the whole production way (the RPC, the sessions, a detached run writing the files
+// so a Start goes the whole production way (the RPC, the sessions, a detached session writing the files
 // the dashboard reads) offline.
 import { mkdtempSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
@@ -41,7 +41,7 @@ export interface AgentTail {
 /**
  * Everything one story test stands up: the dashboard's calls on a temp home, and factories for
  * registered projects. `close()` is the
- * whole teardown — it stops the runs still working, then removes the state.
+ * whole teardown — it stops the sessions still working, then removes the state.
  */
 export interface StoryWorld {
   /** OpenAgent's home workspace (a plain temp dir, not a registered project). */
@@ -68,27 +68,27 @@ export interface StoryWorld {
   activity(): Promise<ActivityRead>
   /** A session as its page shows it; none for one that is not there. */
   session(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
-  /** Poll {@link run} until the agent reports one of `until`, failing after `timeoutMs`. */
+  /** Poll {@link session} until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /**
-   * Wait until the run's tool has reclaimed the run's checkout. A run's card says `done` before
-   * its tool records it and reclaims the checkout, and acting on the run in that window races
-   * the tool's own git commits. The stories that act on a finished run wait here first, which is
+   * Wait until the session's tool has reclaimed the session's checkout. A session's card says `done` before
+   * its tool records it and reclaims the checkout, and acting on the session in that window races
+   * the tool's own git commits. The stories that act on a finished session wait here first, which is
    * also the honest reading of "finished".
    */
   waitRetired(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
   /**
-   * Wait until the run's tool has recorded the run. A run's card says how it
-   * ended a moment before its record lands there, and for a run that keeps its checkout (one
+   * Wait until the session's tool has recorded the session. A session's card says how it
+   * ended a moment before its record lands there, and for a session that keeps its checkout (one
    * waiting on a question) that moment is the only window in which neither copy is readable — so
-   * a story that acts on such a run waits here rather than on the card alone.
+   * a story that acts on such a session waits here rather than on the card alone.
    */
   waitRecorded(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
   /** Follow an agent's event log live (replays what is already on disk first). */
   tailAgent(project: StoryProject, agentId: string): Promise<AgentTail>
-  /** A run's events, as its page opens on them. */
+  /** A session's events, as its page opens on them. */
   log(project: StoryProject, agentId: string): Promise<SessionEvent[]>
-  /** The folder a run's work is in while it is there, or null. */
+  /** The folder a session's work is in while it is there, or null. */
   folder(project: StoryProject, agentId: string): Promise<string | null>
   close(): Promise<void>
 }
@@ -108,7 +108,7 @@ export async function waitFor<T>(
   }
 }
 
-/** Let a run whose prompt said "hold" go on to its first turn. */
+/** Let a session whose prompt said "hold" go on to its first turn. */
 export async function release(project: StoryProject, agentId: string): Promise<void> {
   await writeFile(join(worktreePath(project.cwd, agentId), '.openagent', 'go'), '')
 }
@@ -184,7 +184,7 @@ export async function makeWorld(): Promise<StoryWorld> {
 
     async session(project, agentId) {
       const read = await world.sessions<AgentMeta | null>(project.id, 'session', { agentId })
-      if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
+      if (read && 'error' in read) throw new Error(`session ${agentId} was not read: ${read.error}`)
       return read ?? undefined
     },
 
@@ -196,17 +196,17 @@ export async function makeWorld(): Promise<StoryWorld> {
           last = await world.session(project, agentId)
           return last && wanted.includes(last.status) ? last : undefined
         },
-        `run ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
+        `session ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
         timeoutMs,
       )
     },
 
     async waitRetired(project, agentId, timeoutMs = 30_000) {
-      // Through the product's own read of the run's checkout: what a story
+      // Through the product's own read of the session's checkout: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
         async () => ((await world.folder(project, agentId)) === null ? true : undefined),
-        `run ${agentId}'s worktree to be retired`,
+        `session ${agentId}'s worktree to be retired`,
         timeoutMs,
       )
     },
@@ -214,7 +214,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     async waitRecorded(project, agentId, timeoutMs = 30_000) {
       await waitFor(
         async () => ((await findSession(project.cwd, agentId).catch(() => undefined)) ? true : undefined),
-        `run ${agentId} to be recorded`,
+        `session ${agentId} to be recorded`,
         timeoutMs,
       )
     },
@@ -222,7 +222,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     async tailAgent(project, agentId) {
       const events: SessionEvent[] = []
       // The stream a session's page follows: across the
-      // run's records and the reclaim of its checkout, so the feed keeps the final lines even when
+      // session's records and the reclaim of its checkout, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
       const stop = new AbortController()
       void (async () => {
@@ -247,7 +247,7 @@ export async function makeWorld(): Promise<StoryWorld> {
 
     async close() {
       for (const tail of tails) tail.stop()
-      // A run is its own process and outlives the story: one still working is stopped the way
+      // A session is its own process and outlives the story: one still working is stopped the way
       // the Stop button stops it, and waited out, so no git of its own runs under the `rm` below.
       for (const { project, agentId } of started) {
         const working = async () => (await world.session(project, agentId))?.status === 'running'
@@ -255,7 +255,7 @@ export async function makeWorld(): Promise<StoryWorld> {
         await world.sessions(project.id, 'stop', { agentId })
         await waitFor(
           async () => ((await working()) ? undefined : true),
-          `run ${agentId} to end`,
+          `session ${agentId} to end`,
           10_000,
         ).catch(() => {})
       }

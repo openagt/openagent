@@ -6,7 +6,7 @@ import { commandPrompt, type Automation, type Takes } from './schedule.js'
  * A command's check (#1774): the shell line its skill gives as `when`, run through the shell at
  * the repository root, told when its command last started (`$LAST_RUN`) and when it was switched
  * on here (`$SWITCHED_ON`). What it prints says whether the command is due and, for an automation with
- * `each`, which runs to continue or start. A run the check started is handed what it printed,
+ * `each`, which runs to continue or start. A session the check started is handed what it printed,
  * after its command and apart from it; a person trying a line is shown it the same way.
  */
 
@@ -23,7 +23,7 @@ export interface CheckResult {
 /**
  * Run a check at the repository root through the shell, within its budget; the check reads
  * `lastRun` as `$LAST_RUN`, and `switchedOn` as `$SWITCHED_ON` when given. `account` is the
- * environment of the account runs work as at the git host, so a check that asks `gh` asks as it.
+ * environment of the account sessions work as at the git host, so a check that asks `gh` asks as it.
  */
 export function runCheck(repo: string, shell: string, timeoutMs: number, lastRun: string, switchedOn?: string, account: Record<string, string> = {}): Promise<CheckResult> {
   return new Promise<CheckResult>(resolve => {
@@ -55,7 +55,7 @@ export function runCheck(repo: string, shell: string, timeoutMs: number, lastRun
 }
 
 /** A line that only says where more is written (npm's log file), which says nothing of why. */
-const POINTER = /complete log of this run|for the full report|^\/\S+\.log$|^npm (error|ERR!)\s*$/i
+const POINTER = /complete log of this session|for the full report|^\/\S+\.log$|^npm (error|ERR!)\s*$/i
 /** A line that says why something failed. */
 const REASON = /not found|not in this registry|no such|denied|refused|cannot|can't|could not|unable|missing|invalid|failed|error/i
 
@@ -113,7 +113,7 @@ export function isDue(stdout: string): boolean {
 }
 
 /**
- * What a run of an automation with `takes` is started for, of the JSON list of texts its check printed:
+ * What a session of an automation with `takes` is started for, of the JSON list of texts its check printed:
  * its first, or all of them, blank ones left out. None for output that is no such list. Without
  * NUL characters: each travels as a command-line argument.
  */
@@ -130,34 +130,34 @@ export function takenTasks(stdout: string, takes: Takes): string[] | undefined {
   return taken.length > 0 ? taken : undefined
 }
 
-/** An item an automation with `each` printed: a run to continue, with its words. */
+/** An item an automation with `each` printed: a session to continue, with its words. */
 export interface ResumeItem {
   session: string
   text: string
-  /** Whose words on the git host the run goes on with, by their username, when they are one person's: its log says so. */
+  /** Whose words on the git host the session goes on with, by their username, when they are one person's: its log says so. */
   by?: string
 }
 
-/** An item an automation with `each` printed: what a new run is for, its words, the branch it works on and the git host account it works as, when named. */
+/** An item an automation with `each` printed: what a new session is for, its words, the branch it works on and the git host account it works as, when named. */
 export interface StartItem {
   for: string
   text: string
   branch?: string
-  /** The account at the git host the run works as, by its login: the person's who called for it, on a computer shared by a team. */
+  /** The account at the git host the session works as, by its login: the person's who called for it, on a computer shared by a team. */
   gitAccount?: string
-  /** Whose words on the git host called for the run, by their username: the run is theirs, and its log says the scheduler started it for them. */
+  /** Whose words on the git host called for the session, by their username: the session is theirs, and its log says the scheduler started it for them. */
   by?: string
-  /** `by` is one of OpenAgent's accounts, no person: nobody asked for the run, which is `person`'s, else this computer's own person's, and its record says the account started it. */
+  /** `by` is one of OpenAgent's accounts, no person: nobody asked for the session, which is `person`'s, else this computer's own person's, and its record says the account started it. */
   agent?: true
   person?: string
-  /** `by` is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts and picks. */
+  /** `by` is none of this OpenAgent's people: the session is theirs as its guest, on this computer's accounts and picks. */
   guest?: true
 }
 
 /**
- * What an automation with `each` printed: each run it names with its words, a run named twice once with
- * its words joined, and each new run it asks for, what it is for and as which account named twice
- * once, the same way, for whoever it names first: a thread may get a run of each account called there.
+ * What an automation with `each` printed: each session it names with its words, a session named twice once with
+ * its words joined, and each new session it asks for, what it is for and as which account named twice
+ * once, the same way, for whoever it names first: a thread may get a session of each account called there.
  * Nothing for output that says no work ({@link isDue}); a reason for output that is no such list.
  */
 export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: StartItem[] } | string {
@@ -180,12 +180,12 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
     const guest = said['guest'] !== undefined
     const agent = said['agent'] !== undefined
     if (text === undefined || (session === undefined) === (what === undefined) || (named && (branch === undefined || session !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || session !== undefined)) || (said['by'] !== undefined && (by === undefined || /\s/.test(by))) || (guest && (said['guest'] !== true || by === undefined || session !== undefined)) || (agent && (said['agent'] !== true || by === undefined || session !== undefined || guest)) || (said['person'] !== undefined && (person === undefined || /\s/.test(person) || !agent)))
-      return 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
+      return 'an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
     if (session !== undefined) {
       const before = sessions.get(session)
       sessions.set(session, { texts: [...(before?.texts ?? []), text], by: [...(before?.by ?? []), by] })
     } else {
-      // What a run is for named twice, as one account: its words joined, on the first branch named.
+      // What a session is for named twice, as one account: its words joined, on the first branch named.
       const key = `${what}\n${gitAccount?.toLowerCase() ?? ''}`
       const before = starts.get(key)
       const on = before?.branch ?? branch
@@ -194,7 +194,7 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
   }
   return {
     resumes: [...sessions].map(([session, { texts, by }]) => ({ session, text: texts.join('\n\n'), ...onePerson(by) })),
-    // A new run is its first caller's, when several called for it at once.
+    // A new session is its first caller's, when several called for it at once.
     starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, callers }) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...callers.find(one => one !== undefined) })),
   }
 }
@@ -206,21 +206,21 @@ function onePerson(by: readonly (string | undefined)[]): { by?: string } {
 }
 
 /**
- * What a run is handed with its prompt when a check started it: {@link FOUND_OPENING}, then what
+ * What a session is handed with its prompt when a check started it: {@link FOUND_OPENING}, then what
  * the check printed, so an agent whose command asks for the new thing has it. The command's prompt
- * stays the command alone: it is what the run is counted under.
+ * stays the command alone: it is what the session is counted under.
  *
  * A NUL character is dropped: the text travels as a command-line argument, which can hold none.
  * Output past {@link FOUND_MAX} characters is cut at the end of the last whole line that fits,
  * mid-line when its first line alone is longer. A last line then says how much was printed and
- * the time the check was given: the next check asks from this run's start, so what was cut is
+ * the time the check was given: the next check asks from this session's start, so what was cut is
  * found again only by an agent that asks from that earlier time itself.
  */
 export function checkFound(stdout: string, lastRun: string): string {
   return `${FOUND_OPENING}\n${foundOutput(stdout, lastRun)}`
 }
 
-/** What a check printed, as a run is handed it and as a person trying the check is shown it: without NUL characters and outer blank lines, cut when it is long, the cut said in a last line. */
+/** What a check printed, as a session is handed it and as a person trying the check is shown it: without NUL characters and outer blank lines, cut when it is long, the cut said in a last line. */
 function foundOutput(stdout: string, lastRun: string): string {
   const printed = stdout.replaceAll('\0', '').trim()
   if (printed.length <= FOUND_MAX) return printed
@@ -236,23 +236,23 @@ function foundOutput(stdout: string, lastRun: string): string {
  * only a sign that there is work (one issue of five that changed): so the words say what the
  * output is, and that the command, not the output, says what the work is.
  */
-export const FOUND_OPENING = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
+export const FOUND_OPENING = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
 
 /**
- * What a run of an automation kept on this computer is handed with its prompt: the automation's
- * text, and after it, when a check started the run, the sentence that says so and what the check
+ * What a session of an automation kept on this computer is handed with its prompt: the automation's
+ * text, and after it, when a check started the session, the sentence that says so and what the check
  * printed.
  */
 export function ownAttached(text: string, found?: { stdout: string; lastRun: string }): string {
   return found ? `${text}\n\n${FOUND_OPENING_OWN}\n${foundOutput(found.stdout, found.lastRun)}` : text
 }
 
-/** What is said before a check's output to a run of an automation kept on this computer: its work is said by the text above, not by a command. */
-export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.'
+/** What is said before a check's output to a session of an automation kept on this computer: its work is said by the text above, not by a command. */
+export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this session started; what the work is, the text above says.'
 
 /**
- * What a run an automation resumes is told: the command, as a run it starts is sent, then
- * {@link RESUMED_OPENING} and the check's words for that run; for an automation kept on this
+ * What a session an automation resumes is told: the command, as a session it starts is sent, then
+ * {@link RESUMED_OPENING} and the check's words for that session; for an automation kept on this
  * computer, its name, its text, then the opening and the words. One text: a resume takes no
  * attached text.
  */
@@ -262,11 +262,11 @@ export function resumeText(command: Pick<Automation, 'name' | 'text'>, words: st
   return `${commandPrompt(command)}\n\n${said}`
 }
 
-/** What is said before the check's words to a run an automation resumes: the run has never seen the check, and the command, not the words, says what the work is. */
-export const RESUMED_OPENING = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
+/** What is said before the check's words to a session an automation resumes: the session has never seen the check, and the command, not the words, says what the work is. */
+export const RESUMED_OPENING = 'The scheduler continues this session with this command because its check said what is below for it. It says why the session continues; what the work is, the command says.'
 
-/** The same for a run an automation kept on this computer resumes: its work is said by the text above. */
-export const RESUMED_OPENING_OWN = 'The scheduler continues this run with this because its check said what is below for it. It says why the run continues; what the work is, the text above says.'
+/** The same for a session an automation kept on this computer resumes: its work is said by the text above. */
+export const RESUMED_OPENING_OWN = 'The scheduler continues this session with this because its check said what is below for it. It says why the session continues; what the work is, the text above says.'
 
 /** How much of why a tried check failed is answered, in characters. */
 const ERROR_MAX = 500
@@ -279,7 +279,7 @@ export interface Tried {
   ran: boolean
   /** Whether what it printed would start an agent. */
   due: boolean
-  /** What it printed, cut as a run is handed it, with the line that says it was cut. */
+  /** What it printed, cut as a session is handed it, with the line that says it was cut. */
   printed: string
   /** Why it did not run, when it did not: that it took too long, or {@link checkFailure}. */
   error?: string

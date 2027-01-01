@@ -27,7 +27,7 @@ export function fakeSession(given: Partial<SessionContext> = {}): SessionContext
   }
 }
 
-/** A run as a list has it, for a test: one that ended well, but for what `given` says of it. */
+/** A session as a list has it, for a test: one that ended well, but for what `given` says of it. */
 export function sessionSummary(given: Partial<SessionSummary> = {}): SessionSummary {
   return { id: 'session-1', status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }

@@ -1,8 +1,8 @@
 // skills' UI part: the package's `./dashboard` export. Settings › Skills: the skills installed on
 // the computer, which it installs, updates and removes; an entry among the person's and this
 // computer's (#2917), since what it installs is no project's. A project's own Skills tab, beside its
-// Plugins: which of them its runs get by default (#3062). The gear's Skills line under the message
-// box, after the profile's: the plugins a run goes without, the installed skills it gets and the
+// Plugins: which of them its sessions get by default (#3062). The gear's Skills line under the message
+// box, after the profile's: the plugins a session goes without, the installed skills it gets and the
 // project skills it gets. And the project's command skills, which the message box offers in its `/`
 // menu and its Commands menu.
 // What it reads is its own server part's (`../src/server.ts`).

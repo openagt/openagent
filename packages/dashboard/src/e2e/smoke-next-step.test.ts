@@ -46,7 +46,7 @@ test("a session's work with files left uncommitted: the repo's name, what its br
     await pickFinish(page, 'Commit')
     await start(page, 'commit the cart page')
     const session = await runIn('commit the cart page', ['done'])
-    // A run left more than it committed: work on its branch, and files changed after that, named by long paths.
+    // A session left more than it committed: work on its branch, and files changed after that, named by long paths.
     const checkout = worktreePath(demo().project.cwd, session.id)
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: checkout })
     const files = ['packages/github/src/module.test.ts', 'packages/github/src/module.ts', 'packages/github/dashboard/handoff.tsx']
@@ -86,7 +86,7 @@ test("a session's work with files left uncommitted: the repo's name, what its br
 const MANY = '2026-07-19T10-00-00-000Z'
 const NUMBERS = [3010, 3012, 3018, 3020, 3024, 3025, 3026, 3031, 3032]
 
-/** Record an ended run that opened nine pull requests in the demo's project. */
+/** Record an ended session that opened nine pull requests in the demo's project. */
 async function recordManyRequests(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
@@ -104,7 +104,7 @@ async function recordManyRequests(to: Demo): Promise<void> {
       caller: { earlierPrs: requests.slice(0, -1) },
     }
     const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], [{ kind: 'start', prompt: 'many requests' }, { kind: 'result', text: 'opened them' }, { kind: 'ended', status: 'done' }])
-    assert.ok(written.ok, 'the run is recorded')
+    assert.ok(written.ok, 'the session is recorded')
   } finally {
     if (home === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = home

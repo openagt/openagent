@@ -5,7 +5,7 @@ import type { AgentMeta } from './row.js'
 // What a row is marked with beside what the session says of itself: what its git host's module read of its pull
 // requests, and whether it is another computer's.
 
-/** How a request stands, as its git host's module last read it, and the ones that module found to be a run's. */
+/** How a request stands, as its git host's module last read it, and the ones that module found to be a session's. */
 type PrStates = {
   get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: NonNullable<AgentMeta['prChecks']>; conflictsWith?: string } | undefined
   ofSession?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
@@ -18,9 +18,9 @@ export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
 }
 
 /**
- * What a run's row marks beside its name, for both lists of runs, a project's and all projects'
- * together: each run that has a pull request, marked with how the request stands, so its row can
- * show it, and with its title, so the jump finds the run by it, as `known` has the
+ * What a session's row marks beside its name, for both lists of sessions, a project's and all projects'
+ * together: each session that has a pull request, marked with how the request stands, so its row can
+ * show it, and with its title, so the jump finds the session by it, as `known` has the
  * requests. The work it left on this computer is a waiting item of the module
  * that says it (`ui.attention`), which the row shows from there.
  */
@@ -42,8 +42,8 @@ export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] 
 }
 
 /**
- * A run with the requests its git host's module found to be its own that its record does not
- * name yet: a working run's, whose record names them once it ends. The project's: the one on the
+ * A session with the requests its git host's module found to be its own that its record does not
+ * name yet: a working session's, whose record names them once it ends. The project's: the one on the
  * branch it is on is its request, the others the ones it opened before, on the branches it left. A
  * copy's (`repo`) goes after that copy's others (#2577).
  */
@@ -63,14 +63,14 @@ function withSessionsRequests(agent: AgentMeta, read: readonly { number: number;
   }
 }
 
-/** A run's copies' requests, each copy's together, oldest first, the copies in the order they first appear. */
+/** A session's copies' requests, each copy's together, oldest first, the copies in the order they first appear. */
 function byCopy<T extends { repo: string; number: number }>(prs: readonly T[]): T[] {
   return [...new Set(prs.map(pr => pr.repo))].flatMap(repo => prs.filter(pr => pr.repo === repo).sort((a, b) => a.number - b.number))
 }
 
 /**
- * A run another computer's OpenAgent started is marked as from another computer (#1648): a row that looked exactly like
- * one of this OpenAgent's own sent the user reading the archive by hand to learn whose it was. A run
+ * A session another computer's OpenAgent started is marked as from another computer (#1648): a row that looked exactly like
+ * one of this OpenAgent's own sent the user reading the archive by hand to learn whose it was. A session
  * with no recorded host predates the field and passes through untouched.
  */
 export function markOtherHost(agent: AgentMeta, thisHost: string = hostname()): AgentMeta {

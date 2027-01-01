@@ -1,12 +1,12 @@
-// The names this computer's host asked for as it started runs (`ReadyNaming`), kept by run id for
-// the few seconds before the run's own record has its name.
+// The names this computer's host asked for as it started sessions (`ReadyNaming`), kept by session id for
+// the few seconds before the session's own record has its name.
 //
-// A name is ready about a second after Start, and the run's row is in the list only once its agent
-// has started, a second or two later; its record has the name later still, once the run took it
-// from the file it was handed. So this computer's host lists the run with the name asked here until
+// A name is ready about a second after Start, and the session's row is in the list only once its agent
+// has started, a second or two later; its record has the name later still, once the session took it
+// from the file it was handed. So this computer's host lists the session with the name asked here until
 // the record has its own, and as being named while the ask goes on (`withStartedNames`).
 
-/** How long a name is kept: past the start of any run, and past any wait for one. */
+/** How long a name is kept: past the start of any session, and past any wait for one. */
 const KEPT_MS = 2 * 60_000
 
 interface Started {
@@ -19,7 +19,7 @@ interface Started {
 
 const started = new Map<string, Started>()
 
-/** Keep the name being asked for the run `id`. */
+/** Keep the name being asked for the session `id`. */
 export function nameStarted(id: string, name: Promise<string | undefined>, now = Date.now()): void {
   for (const [kept, one] of started) if (one.until < now) started.delete(kept)
   const one: Started = { name, until: now + KEPT_MS }

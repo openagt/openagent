@@ -3,8 +3,8 @@ import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/u
 import type { Handoff } from '../src/handoff.js'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type WorkOn } from './calls.js'
 
-// The next steps of an ended run's work, in the bar above its message box (`chat.handoff`): for
-// the run's own checkout, and for each of its copies of repos (`repo`). Each action says, through
+// The next steps of an ended session's work, in the bar above its message box (`chat.handoff`): for
+// the session's own checkout, and for each of its copies of repos (`repo`). Each action says, through
 // its offer, whether it is offered now and how, from what the branch holds (`../src/handoff.ts`).
 //
 // Uncommitted work comes before every other step: a push would be refused while the checkout is
@@ -13,7 +13,7 @@ import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type 
 // its behalf. A branch with no remote reaches the project's own folder by a merge on this computer,
 // and a copy of a repo with no remote goes back to the folder it was copied from. A branch with a
 // remote is published, by a push: what goes further, a pull request, is the git host's module's,
-// whose press comes first where it has one, this one then under its arrow. A run that changed
+// whose press comes first where it has one, this one then under its arrow. A session that changed
 // nothing offers nothing: silence says it. A reason is said only where something was left behind
 // the person may act on.
 //
@@ -48,7 +48,7 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
       },
     }
   }
-  // A branch the run's own tool deleted because it held nothing is no loss, so it too is silent.
+  // A branch the session's own tool deleted because it held nothing is no loss, so it too is silent.
   if (!handoff.exists) return handoff.unchanged ? {} : { push: { noteOnly: true, note: 'The branch no longer exists: nothing to publish.' } }
   // Commits that undo each other: there is work, and none of it is left to take. Said, so the missing press does not read as a fault.
   if (handoff.empty) return handoff.commits.length > 0 ? { push: { noteOnly: true, note: `Nothing to ${handoff.hasRemote ? 'publish' : 'merge'}: the commits cancel out.` } } : {}
@@ -93,7 +93,7 @@ function pressed(on: WorkOn, answer: Pressed): UiActionResult {
   return answer
 }
 
-/** One step's action: offered as {@link nextSteps} says, for the run's branch as it is read now. */
+/** One step's action: offered as {@link nextSteps} says, for the session's branch as it is read now. */
 function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id' | 'offer'>): UiActionAt<'chat.handoff'> {
   return {
     place: 'chat.handoff',

@@ -1,6 +1,6 @@
 // A fixture project as the E2E stories and the demo stand it up (see README.md): a real git repo
 // with an `origin`, with the tickets plugin (and more for the demo) switched on once it
-// is added (`FIXTURE_PLUGINS`). Its runs are the scripted host's (`fake-sessions.ts`), so a Start goes
+// is added (`FIXTURE_PLUGINS`). Its sessions are the scripted host's (`fake-sessions.ts`), so a Start goes
 // the whole production way offline.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
@@ -74,7 +74,7 @@ export async function makeFixtureRepo(cwd: string, files: Record<string, string>
   await git(cwd, 'add', '-A')
   await git(cwd, 'commit', '-q', '-m', 'seed')
   // A bare repo standing in for `origin`, because a real project has one: an agent's branch
-  // starts from its default branch, and whether a run's work reached it is what a story reads.
+  // starts from its default branch, and whether a session's work reached it is what a story reads.
   const origin = options.origin ?? join(cwd, 'origin.git')
   await mkdir(dirname(origin), { recursive: true })
   await git(cwd, 'init', '-q', '--bare', origin)
@@ -82,5 +82,5 @@ export async function makeFixtureRepo(cwd: string, files: Record<string, string>
   for (const [file, text] of inData) await writeFileWhole(join(await dataDir(await dataScopeAt(cwd), options.folders ? { folders: options.folders } : {}), file), text)
 }
 
-/** A run's process as the scripted host spawns it (`fake-sessions.ts`): a stand-in for agent-runner's, with a scripted agent. */
+/** A session's process as the scripted host spawns it (`fake-sessions.ts`): a stand-in for agent-runner's, with a scripted agent. */
 export const FAKE_SESSION = fileURLToPath(new URL('./fake-session-bin.js', import.meta.url))

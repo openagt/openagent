@@ -20,7 +20,7 @@ import { PrLabels } from './PrLabels.js'
 // open the first row with a step waiting. "N more" says the other rows waiting that no label leads
 // to, and opens the Activity panel. Nothing to show, no card: the labels are then what they are
 // alone, links to their requests. A press that leaves nothing to press next (a merge, a pull request
-// set to merge once its checks pass) leaves its words on the card, until the next step or the run's
+// set to merge once its checks pass) leaves its words on the card, until the next step or the session's
 // request moving on. Work the person discarded (its row's `setAside`) waits on nobody: the step's
 // words and "N more" leave it out, its label still opens it, and its steps stay in the Activity panel. Why a press was refused
 // is not the card's to hide: it is said whole, above the box, until it is dismissed.
@@ -90,7 +90,7 @@ export function useNextStep(session: UiChatPartProps): {
     observer.observe(rows, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step', 'data-set-aside', 'data-pr-url'] })
     return () => observer.disconnect()
   }, [read, rows])
-  // What the last press said, while no step waits: once the run's request moves on it is old news.
+  // What the last press said, while no step waits: once the session's request moves on it is old news.
   const { said, forget } = usePressSaid(session.projectId, session.agentId)
   const prState = session.pr?.state
   const prSeen = useRef(prState)

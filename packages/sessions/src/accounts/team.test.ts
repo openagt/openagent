@@ -56,7 +56,7 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
       ['Suleiman', undefined, undefined],
     ])
     shareAccount('This computer', true, DANI, path)
-    // In the order their runs try them: their own, then the shared ones.
+    // In the order their sessions try them: their own, then the shared ones.
     assert.deepEqual(names(SULEIMAN), [
       ['Suleiman', "@suleimansh's", true],
       ['This computer', "@nitedani's", false],
@@ -66,7 +66,7 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
     assert.deepEqual(accountsFor(readAccounts(path), SULEIMAN).map(a => a.name), ['Suleiman'])
   }))
 
-test("made an owner, a teammate has the computer's own accounts too: they change them, and their runs take them after the ones they added", () =>
+test("made an owner, a teammate has the computer's own accounts too: they change them, and their sessions take them after the ones they added", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -78,7 +78,7 @@ test("made an owner, a teammate has the computer's own accounts too: they change
     assert.throws(() => shareAccount('Dani 2', true, made, path), /no account of yours named Dani 2/)
   }))
 
-test('a run takes only its person’s accounts and the shared ones', () =>
+test('a session takes only its person’s accounts and the shared ones', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -163,7 +163,7 @@ test("only an account's owner renames it, to a name no other account has", () =>
     assert.match((await run(DANI, 'rename', 'claude', 'Nobody', 'X')).err.join('\n'), /no claude account named Nobody/)
   }))
 
-test('a run keeps whom it was started for on its record, and hands it to every step', () => {
+test('a session keeps whom it was started for on its record, and hands it to every step', () => {
   const mark = lasting({ startedFor: SULEIMAN, profile: 'default' })
   assert.deepEqual(mark.startedFor, SULEIMAN)
   assert.deepEqual(markOptions(mark).caller, SULEIMAN)
@@ -172,13 +172,13 @@ test('a run keeps whom it was started for on its record, and hands it to every s
   assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
 })
 
-test('a run started for a call on the git host tells the github step which thread called it, beside the account the call named: that account is the call\'s, not a pick', () => {
+test('a session started for a call on the git host tells the github step which thread called it, beside the account the call named: that account is the call\'s, not a pick', () => {
   const url = 'https://github.com/o/r/issues/2671'
   assert.deepEqual(markOptions(lasting({ startedFor: SULEIMAN, for: url, gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent', calledOn: url })
   assert.deepEqual(markOptions(lasting({ gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent' })
 })
 
-test('a run started for a teammate takes their accounts, then the shared ones; another teammate\'s own is not among them', () =>
+test('a session started for a teammate takes their accounts, then the shared ones; another teammate\'s own is not among them', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -190,7 +190,7 @@ test('a run started for a teammate takes their accounts, then the shared ones; a
     assert.deepEqual(names(DANI), ['This computer', 'Dani 2', 'Dani 3'], 'the owner\'s own login and theirs, Suleiman\'s unshared one left out')
   }))
 
-test("a teammate's run takes a shared account only once each of its person's own is at its limit, whatever the list's order", () =>
+test("a teammate's session takes a shared account only once each of its person's own is at its limit, whatever the list's order", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -207,7 +207,7 @@ test("a teammate's run takes a shared account only once each of its person's own
     // One of a teammate's that resets first is still a teammate's.
     notePlace('Dani 2', [{ window: 'seven_day', percentUsed: 1, resetsAt: NOW + HOUR }], 'ultra', path)
     assert.deepEqual(accountsFor(readAccounts(path), SULEIMAN, NOW).map(a => a.name), ['Suleiman', 'Suleiman 2', 'Dani 2', 'This computer'])
-    // The owner's run is the same: their own first, then what Suleiman shares.
+    // The owner's session is the same: their own first, then what Suleiman shares.
     shareAccount('Suleiman', true, SULEIMAN, path)
     assert.deepEqual(accountsFor(readAccounts(path), DANI, NOW).map(a => a.name), ['Dani 2', 'This computer', 'Suleiman'])
   }))

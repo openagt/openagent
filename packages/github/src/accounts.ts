@@ -8,14 +8,14 @@ import type { GhRunner } from './gh.js'
 import { jobFiles, jobState, lastLines, startJob, stopJob, type JobFiles } from './job.js'
 
 /**
- * The GitHub accounts OpenAgent has, and the one its runs use. They are OpenAgent's own, never the
+ * The GitHub accounts OpenAgent has, and the one its sessions use. They are OpenAgent's own, never the
  * person's: each account is a folder of its own, the folder `gh` keeps that account's login in
  * (`GH_CONFIG_DIR`), so nothing OpenAgent does reads or changes the person's own `gh`, git or
  * keychain, but for one thing outside Team mode: which login their own `gh` is signed in as,
  * whose public repositories the project picker lists (github's). An account is added by logging
  * it in here, in the browser.
  *
- * The runs' pick is kept in a file of its own, logins only.
+ * The sessions' pick is kept in a file of its own, logins only.
  */
 
 /** The host this package answers for. */
@@ -79,7 +79,7 @@ export function accountDir(root: string, login: string): string {
 /** Where a browser login waits until GitHub said yes; then it becomes the account's folder. */
 const ADDING = '.adding'
 
-/** Whether `dir` is one of OpenAgent's account folders: a run is given one, and works as it. */
+/** Whether `dir` is one of OpenAgent's account folders: a session is given one, and works as it. */
 export function isAccountDir(root: string, dir: string): boolean {
   const rel = relative(root, dir)
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) && isGithubLogin(rel)
@@ -152,14 +152,14 @@ export async function settleAdded(root: string, gh: GhRunner, cwd: string, files
   return facts.login
 }
 
-/** Where the runs' pick is kept: beside OpenAgent's other files in the person's config folder. */
+/** Where the sessions' pick is kept: beside OpenAgent's other files in the person's config folder. */
 export function picksPath(env: NodeJS.ProcessEnv = process.env): string {
   if (env['XDG_CONFIG_HOME']) return join(env['XDG_CONFIG_HOME'], 'openagent-github.json')
   return join(env['HOME'] ?? homedir(), '.openagent-github.json')
 }
 
 interface PicksFile {
-  /** The account runs use, by host. */
+  /** The account sessions use, by host. */
   forSessions: Record<string, string>
   /** On a computer shared by a team: whose each account is, and which are shared. */
   team?: TeamPicks
@@ -317,7 +317,7 @@ export function ownAlone(login: string, path: string = picksPath()): void {
 }
 
 /**
- * The account runs use where no profile names one, and work with no session behind it: the first
+ * The account sessions use where no profile names one, and work with no session behind it: the first
  * that is no teammate's own (team.ts), kept as such while OpenAgent has it.
  */
 export function sessionsAccount(accounts: readonly GhAccount[], path: string = picksPath()): string | undefined {
@@ -330,7 +330,7 @@ export function sessionsAccount(accounts: readonly GhAccount[], path: string = p
 }
 
 /**
- * The account runs use and its folder, read off the files alone, asking GitHub nothing: for
+ * The account sessions use and its folder, read off the files alone, asking GitHub nothing: for
  * OpenAgent's own copy of its login to a server. None when OpenAgent has no account.
  */
 export function sessionsAccountDir(env: NodeJS.ProcessEnv = process.env): { login: string; dir: string } | undefined {
@@ -395,7 +395,7 @@ export async function startLogin(root: string, files = jobFiles('login'), waitMs
   }
 }
 
-/** OpenAgent forgets an account: its folder goes, and a runs' pick that named it. The token is not ended. */
+/** OpenAgent forgets an account: its folder goes, and a sessions' pick that named it. The token is not ended. */
 export function forgetAccount(root: string, login: string, path: string = picksPath()): void {
   rmSync(accountDir(root, login), { recursive: true, force: true })
   const picks = readPicks(path)
@@ -440,7 +440,7 @@ export function gitConfig(dir: string): [string, string][] {
  * settings changes. The settings already in the environment are kept.
  *
  * Its name goes on the commits made in `commitsIn` alone, git directories as git's `gitdir:`
- * matches them (the run's project, or its session's folder): a file of the account's folder that
+ * matches them (the session's project, or its session's folder): a file of the account's folder that
  * git includes there. Not git's own variables for a commit's author, which every repository a
  * command makes would take over its own: a project's tests that commit as their own user would
  * commit as the account. None given, or no facts kept: git signs as it would.

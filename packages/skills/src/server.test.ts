@@ -67,7 +67,7 @@ test('the reads only read; installing, updating, removing and switching act', ()
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
-test("a session picks from the plugins on that give its runs a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
+test("a session picks from the plugins on that give its sessions a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
   const { root, done } = await repository()
   try {
     await skill(root, 'plan', true)

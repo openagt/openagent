@@ -45,7 +45,7 @@ export function TicketEditor({
   initial: TicketFields
   /** The issue the ticket follows: its title and text are rewritten from it when it changes. */
   issueLabel?: string | undefined
-  /** The run at work on the ticket, by its name: it started from the ticket as it was. */
+  /** The session at work on the ticket, by its name: it started from the ticket as it was. */
   workedBy?: string | undefined
   /** What is typed, as it changes: a new ticket keeps it. */
   onChange?: ((fields: TicketFields) => void) | undefined

@@ -12,7 +12,7 @@ import { SCHEDULER_BIN, schedulerStatus, type Status } from './scheduler.js'
 /**
  * The project's scheduler, as `status` says it: the state with this computer's switches and paces,
  * read from OpenAgent's settings, whether its process is alive, and the schedule as the project's
- * files say it now, each command with its last run.
+ * files say it now, each command with its last session.
  */
 export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, host, nodeGitRunner()))
 
@@ -28,18 +28,18 @@ export const show = read(async (host, input: { name: string }): Promise<ShownAut
   return shown
 })
 
-/** The account at the git host the runs a scheduler starts work as, as `opensAs` says it: its login, why none can be, or none, the project being on no host a module answers for. */
+/** The account at the git host the sessions a scheduler starts work as, as `opensAs` says it: its login, why none can be, or none, the project being on no host a module answers for. */
 export type OpensAs = { login: string } | { error: string } | { none: true }
 
 /**
- * The account at the git host a run the scheduler starts works as, so pushes its branches and opens
- * its pull requests as: the one the Default profile names, which such a run is on, else the account
- * runs use, as the run's own step picks it. A run an automation's check names an account for works as that one.
+ * The account at the git host a session the scheduler starts works as, so pushes its branches and opens
+ * its pull requests as: the one the Default profile names, which such a session is on, else the account
+ * sessions use, as the session's own step picks it. A session an automation's check names an account for works as that one.
  */
 export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
   const named = profileOf(await host.settings.get(PROFILES).catch(() => []), undefined).options.github?.account
   let said = await gitAccountsOf(host.plugins).runAs(host.root, named)
-  // One this computer no longer has gives way to the account runs use, as in the run.
+  // One this computer no longer has gives way to the account sessions use, as in the session.
   if (said !== undefined && !said.ok && named !== undefined) said = await gitAccountsOf(host.plugins).runAs(host.root)
   if (said === undefined) return { none: true }
   if (!said.ok) return { error: said.error }

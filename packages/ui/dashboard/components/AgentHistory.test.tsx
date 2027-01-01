@@ -106,10 +106,10 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   })
 
   test('what waits on the person is no part of the sidebar: the Overview row carries its count', () => {
-    const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'session', session: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' })
+    const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'session', session: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Session ${n}`, mark: 'question' })
     renderRail(<AgentHistory projectId={null} selectedAgentId={null} waiting={[1, 2, 3].map(asks)} />)
     expect(screen.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview3')
-    expect([screen.queryByText('Waiting on human'), screen.queryByText('Run 1')]).toEqual([null, null])
+    expect([screen.queryByText('Waiting on human'), screen.queryByText('Session 1')]).toEqual([null, null])
   })
 
   test("everything under the column's head is one scroll: the pages and the list", () => {

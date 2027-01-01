@@ -66,7 +66,7 @@ test('an old answer still answers at once, and the agent is asked again behind i
   assert.equal(claude.asks, 3)
 })
 
-test('an agent is asked again once its runs take another account first: each account lists what it may use', async () => {
+test('an agent is asked again once its sessions take another account first: each account lists what it may use', async () => {
   const claude = asking([{ id: 'opus', name: 'Opus' }], [{ id: 'opus', name: 'Opus 5.5' }])
   let first = 'This computer'
   const models = keptModels(claude.ask, () => first)

@@ -371,7 +371,7 @@ describe('the chat follows what the agent writes until the person scrolls away',
     return { view, box, grow, scrolled, gap: () => box.height - box.top - box.client }
   }
 
-  test("growth never stops it, nor the page's state of the run going quiet mid-answer; a wheel that leaves the end does, and coming back to the end follows again", () => {
+  test("growth never stops it, nor the page's state of the session going quiet mid-answer; a wheel that leaves the end does, and coming back to the end follows again", () => {
     const { rerender } = render(<EventList events={working} projectId="p1" working stick />)
     const { view, grow, scrolled, gap } = laidOut()
     grow(24)
@@ -380,7 +380,7 @@ describe('the chat follows what the agent writes until the person scrolls away',
     scrolled(1024 - 500 - 32)
     grow(32)
     expect(gap()).toBe(0)
-    // The page's state of the run says it is not going, for a moment, mid-answer.
+    // The page's state of the session says it is not going, for a moment, mid-answer.
     rerender(<EventList events={working} projectId="p1" working={false} stick={false} />)
     for (let piece = 0; piece < 20; piece++) grow(30)
     expect(gap()).toBe(0)

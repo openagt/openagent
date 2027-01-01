@@ -107,7 +107,7 @@ test('a copy the agent adds while it works (`add`) gets its row without waiting 
   }
 })
 
-test("a copy's row has the pull request the run's record keeps for that copy", async () => {
+test("a copy's row has the pull request the session's record keeps for that copy", async () => {
   held = { 'oa-newuser': worked, site: worked }
   renderWithHost(<CopyRows projectId="p1" agentId="session-1" working={false} ended saving={false} copyPrs={[{ repo: 'oa-newuser', number: 9, url: 'https://github.com/me/oa-newuser/pull/9', state: 'open' }]} />, host, modules)
   const row = await screen.findByRole('group', { name: 'oa-newuser #9: its work' })
@@ -140,7 +140,7 @@ test("a copy whose branch holds no work still has a row for each of its requests
   expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(1)
 })
 
-test("a request of the run's in a repo the session has no copy of (cloned outside it, #2664) has its own row: its repo, its number and its state, with no count and no step", async () => {
+test("a request of the session's in a repo the session has no copy of (cloned outside it, #2664) has its own row: its repo, its number and its state, with no count and no step", async () => {
   held = { 'release-me': worked }
   const copyPrs = [
     { repo: 'release-me', number: 55, url: 'https://github.com/me/release-me/pull/55', state: 'open' as const },

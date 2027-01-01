@@ -35,7 +35,7 @@ export interface OpenOptions {
   draft?: boolean
   /** Arm the merge: the request lands on its own once its checks pass. */
   merge?: boolean
-  /** A person asks, outside any agent's run: the merge is armed whoever opened the issues the request closes. */
+  /** A person asks, outside any agent's session: the merge is armed whoever opened the issues the request closes. */
   byPerson?: boolean
   git?: GitRunner
   gh?: GhRunner

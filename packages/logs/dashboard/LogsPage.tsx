@@ -9,7 +9,7 @@ import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessi
 /** How many sessions the page draws at first; as many again as it has each time its end is reached, so a long list, or a rare state's, is there in a few reads. */
 const PAGE = 50
 
-/** The states a chip picks, in this order: what waits on the person, what is going, then how runs ended. */
+/** The states a chip picks, in this order: what waits on the person, what is going, then how sessions ended. */
 const STATES = ['waiting', 'running', 'background', 'paused', 'done', 'stopped', 'failed']
 
 /** The chip a row is under: work to commit, push or merge waits on the person as a question does, and done is done, merged or not. */
@@ -21,10 +21,10 @@ function chipWord(state: string): string {
   return word[0]!.toUpperCase() + word.slice(1)
 }
 
-/** How a row stands: by the rule of every list of runs ({@link sessionState}), given what waits on the person for its run. */
+/** How a row stands: by the rule of every list of sessions ({@link sessionState}), given what waits on the person for its session. */
 type Standing = ReturnType<typeof sessionState>
 
-/** The runs in order, cut into the days of their last prompts, each day with what its runs cost together. */
+/** The sessions in order, cut into the days of their last prompts, each day with what its sessions cost together. */
 export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
   const days: { day: string; rows: R[]; cost: number }[] = []
   for (const row of rows) {
@@ -37,26 +37,26 @@ export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: 
   return days
 }
 
-/** The statuses of a run that is over: a waiting run's end is only its last turn's. */
+/** The statuses of a session that is over: a waiting session's end is only its last turn's. */
 const ENDED = ['done', 'stopped', 'failed']
 
-/** How long a run took, from its start to its end; nothing for one not over, nor for one that waits on the person. */
+/** How long a session took, from its start to its end; nothing for one not over, nor for one that waits on the person. */
 function took(agent: SessionRow, standing: Standing): string | undefined {
   return agent.endedAt && ENDED.includes(chipOf(standing)) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
 }
 
-/** The time of day a run was last prompted, its day being the heading's. */
+/** The time of day a session was last prompted, its day being the heading's. */
 function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
 
-/** Whether the run's question waits on the person. */
+/** Whether the session's question waits on the person. */
 const asks = (agent: SessionRow): boolean => agent.status === 'waiting'
 
-/** A run's press: Answer where its question waits, else Review. */
+/** A session's press: Answer where its question waits, else Review. */
 const pressOf = (agent: SessionRow): string => (asks(agent) ? 'Answer' : 'Review')
 
-/** How a run stands, as its row's line opens: its state's word, with how long it took once it is over ("Done in 11m"). */
+/** How a session stands, as its row's line opens: its state's word, with how long it took once it is over ("Done in 11m"). */
 function standingSaid(agent: SessionRow, standing: Standing): string {
   const said = standing.word[0]!.toUpperCase() + standing.word.slice(1)
   const length = took(agent, standing)
@@ -74,12 +74,12 @@ function agentSaid(agent: SessionRow, agents: CodingAgent[]): ReactNode {
 /** The query's name for the status the list shows. */
 const STATUS_PARAM = 'status'
 
-/** What cost a sum of runs: "$1.23", nothing for none. */
+/** What cost a sum of sessions: "$1.23", nothing for none. */
 function dollars(cost: number): string {
   return `$${cost.toFixed(2)}`
 }
 
-/** A run as a row states it: with how it stands, and what waits on the person for it. */
+/** A session as a row states it: with how it stands, and what waits on the person for it. */
 type Row = ListedSession & { standing: Standing; need: ReturnType<ReturnType<typeof useNeeds>['get']> }
 
 /**
@@ -87,7 +87,7 @@ type Row = ListedSession & { standing: Standing; need: ReturnType<ReturnType<typ
  * said of each: the last prompted first, in days, each day with what it cost, the ones the person pinned in
  * their place among them. It reads them itself (`useSessionList`), and older ones as it is scrolled
  * to its end. A chip shows one state, kept in the query
- * (`/logs?status=waiting`). A row opens the run's own page in the dashboard.
+ * (`/logs?status=waiting`). A row opens the session's own page in the dashboard.
  */
 export function LogsPage() {
   const host = useModuleHost()
@@ -105,8 +105,8 @@ export function LogsPage() {
   const pins = usePinnedSessions()
 
   // Which status the list shows: every one, until a chip picks one, kept in the query (`?status=waiting`) as a list's view
-  // is, not in the path, which names a page below this one: a reload or Back from a run shows the list the person left.
-  // One no run has any more goes back to all, once every run is read.
+  // is, not in the path, which names a page below this one: a reload or Back from a session shows the list the person left.
+  // One no session has any more goes back to all, once every session is read.
   const [picked, setPicked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(STATUS_PARAM)))
   const pick = (value: string | null) => {
     setPicked(value)
@@ -127,7 +127,7 @@ export function LogsPage() {
   const days = byDay(matching.slice(0, shown))
 
   const many = scope === null
-  // Over every run, not the ones the chip shows, so picking a status moves no column.
+  // Over every session, not the ones the chip shows, so picking a status moves no column.
   const columns = {
     who: new Set(rows.map(row => (row.agent.scheduled !== undefined ? 'the scheduler' : row.agent.person)).filter(Boolean)).size > 1,
     agent: rows.some(row => row.agent.driver !== undefined || row.agent.model !== undefined),
@@ -142,7 +142,7 @@ export function LogsPage() {
       title="Logs"
       // While older ones are left to read, what the chips count is said to be of those alone.
       description={whole || state === 'unknown' ? `All sessions ${many ? 'on this computer' : 'of this project'}, most recently prompted first.` : `The ${rows.length} most recently prompted sessions ${many ? 'on this computer' : 'of this project'}. Scroll for older ones.`}
-      // While the runs are read, the chips' track holds its place, and the list waits as a day of runs.
+      // While the sessions are read, the chips' track holds its place, and the list waits as a day of sessions.
       bar={state === 'unknown' ? <Skeleton className="h-8 w-72 rounded-lg max-md:h-11" /> : <FilterChips chips={counts} total={rows.length} picked={status} onPick={pick} />}
     >
       <Slot
@@ -157,9 +157,9 @@ export function LogsPage() {
         {days => (
           <>
             {rows.length === 0 && state === 'fresh' && <Empty title="No sessions yet." />}
-            {/* A day is a panel of its runs. A row: its mark, its name over how it stands, then on the name's line at
+            {/* A day is a panel of its sessions. A row: its mark, its name over how it stands, then on the name's line at
                 its right whose it is, the agent that ran it and its pull request, each in a column that stands in one
-                place down the page (a column no run has a value for is not drawn), and when it was last prompted. A narrow screen
+                place down the page (a column no session has a value for is not drawn), and when it was last prompted. A narrow screen
                 leaves the agent out, a phone all but the time. */}
             {days.length > 0 && (
               <PanelGroups className="gap-y-8">
@@ -175,7 +175,7 @@ export function LogsPage() {
                         <PanelRow
                           key={sessionKey(projectId, agent.id)}
                           state={<SessionMark status={standing.state} />}
-                          // As every list names a run; a run with none of its names goes by its id. What it was asked under the pointer.
+                          // As every list names a session; a session with none of its names goes by its id. What it was asked under the pointer.
                           title={name}
                           titleHint={agent.intent?.trim() || undefined}
                           href={page.href}
@@ -196,7 +196,7 @@ export function LogsPage() {
                             // A session with no project names the ones it has copies of.
                             projectId === NO_PROJECT ? ['No project', projects.join(', ')].filter(Boolean).join(' · ') : many && projects[0],
                             agent.cost !== undefined && dollars(agent.cost),
-                            // Last, as the part that gives way, and cut in its middle: runs started the same minute differ only at
+                            // Last, as the part that gives way, and cut in its middle: sessions started the same minute differ only at
                             // their branch's end. A phone, where it has no room, leaves it with its dot to a screen reader.
                             agent.branch && {
                               fact: (
@@ -229,8 +229,8 @@ export function LogsPage() {
                               </span>
                             )
                           }
-                          // The run's press, after its time: Answer where its question waits, else Review.
-                          // It opens the run, as the row does, so a phone, where the row is the press, has none: its time is in its line.
+                          // The session's press, after its time: Answer where its question waits, else Review.
+                          // It opens the session, as the row does, so a phone, where the row is the press, has none: its time is in its line.
                           {...(phone
                             ? {}
                             : {
@@ -255,7 +255,7 @@ export function LogsPage() {
   )
 }
 
-/** Whose run it is, with a small clock where an agent's account started it; the scheduler's clock for one it started on its own. A very old run names nobody: no mark, and the columns after it stay in line with the others. */
+/** Whose session it is, with a small clock where an agent's account started it; the scheduler's clock for one it started on its own. A very old session names nobody: no mark, and the columns after it stay in line with the others. */
 function SessionWho({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
   if (agent.scheduled !== undefined)
     return (

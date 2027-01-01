@@ -117,7 +117,7 @@ let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
  */
 function SessionPages(props: UiSessionPagesProps) {
   const { projectId, agentId, projectName, started, onShown, onNew, onBack } = props
-  const { value: session, state } = usePolled<AgentMeta | null>(agentId !== null ? () => onSession(projectId, agentId) : null, null, 2000, [projectId, agentId], { remember: `run:${projectId}:${agentId}` })
+  const { value: session, state } = usePolled<AgentMeta | null>(agentId !== null ? () => onSession(projectId, agentId) : null, null, 2000, [projectId, agentId], { remember: `session:${projectId}:${agentId}` })
   const label = session ? nameOf(session) : undefined
   const gone = agentId !== null && session === null && state === 'fresh' && (agentId !== started.id || started.listed === true)
   useLayoutEffect(() => {
@@ -210,7 +210,7 @@ function SessionList() {
 /** Its module, on in both projects of these tests and in the sessions with none. */
 const SESSION_LIST = { package: '@acme/sessions', url: moduleModule('__sessionList', { place: 'app.sidebar', id: 'sessions', View: SessionList }), projects: ['app-abc', 'site-def'], sessions: true }
 
-/** The runs there are, by project, as the page's one read of a session and the list's own read answer them. */
+/** The sessions there are, by project, as the page's one read of a session and the list's own read answer them. */
 function haveSessions(...sessions: { [projectId: string]: unknown[] }[]): void {
   const all = () => sessions.flatMap(of => Object.entries(of).flatMap(([projectId, agents]) => (agents as Listed['agent'][]).map(agent => ({ projectId, agent }))))
   answers.set('onSession', (projectId, id) => all().find(session => session.projectId === projectId && session.agent.id === id)?.agent ?? null)
@@ -237,7 +237,7 @@ afterEach(() => {
 })
 
 describe('the queue of what needs you', () => {
-  test('a change of the runs reads it again at once, as it does the sidebar', async () => {
+  test('a change of the sessions reads it again at once, as it does the sidebar', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
       'EventSource',
@@ -274,7 +274,7 @@ describe('a session deleted from its page', () => {
     answerShell([])
     answers.set('onAgentChanges', () => [])
     haveSessions({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }] })
-    // As git-branches says it for a few seconds after the run is gone: what it left, still waiting.
+    // As git-branches says it for a few seconds after the session is gone: what it left, still waiting.
     answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'session', session: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
     sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => onDeleted(projectId, agentId!)}>delete it</button>
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
@@ -311,7 +311,7 @@ describe('a pinned session deleted from its page', () => {
 })
 
 describe('a session a message or an answer goes on with, sent from its page', () => {
-  test('what waited on it leaves the sidebar at once, though a read of what waits says it until the run has gone on; a run that waits again is listed again', async () => {
+  test('what waited on it leaves the sidebar at once, though a read of what waits says it until the session has gone on; a session that waits again is listed again', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
       'EventSource',
@@ -347,7 +347,7 @@ describe('a session a message or an answer goes on with, sent from its page', ()
         await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 1000 })
         await act(async () => {})
       }
-      // The run takes seconds to go on: until it has, its question is still open to a read.
+      // The session takes seconds to go on: until it has, its question is still open to a read.
       await readAgain()
       expect(row()).toBeNull()
       // It went on, and nothing waits on it.
@@ -483,7 +483,7 @@ describe('module pages in the shell (#1774)', () => {
 
   test('a module\'s page gets a sidebar row and its own URL, where no project is selected', async () => {
     function LogsPage({ projects }: UiPageProps) {
-      return createElement('p', null, `runs of ${projects.map(p => p.name).join(', ')}`)
+      return createElement('p', null, `sessions of ${projects.map(p => p.name).join(', ')}`)
     }
     answerShell([{ package: '@acme/logs', url: moduleModule('__logsModule', { place: 'app.page', id: 'logs', label: 'Logs', View: LogsPage }), projects: [PROJECT.id] }])
     // A page no module claims: its main pane reads nothing, so the stub needs no answers for it.
@@ -493,7 +493,7 @@ describe('module pages in the shell (#1774)', () => {
     const row = await screen.findByRole('link', { name: 'Logs' })
     fireEvent.click(row)
     expect(window.location.pathname).toBe('/logs')
-    expect(await screen.findByText('runs of app')).toBeTruthy()
+    expect(await screen.findByText('sessions of app')).toBeTruthy()
     expect(row.getAttribute('aria-current')).toBe('page')
     // The page's segment names no project: nothing reads a project called "logs".
     expect(calls.filter(call => call.args[0] === 'logs' || call.args[0] === 'elsewhere').map(call => call.name)).toEqual([])
@@ -756,9 +756,9 @@ describe('a first visit, the projects not read yet', () => {
       expect(within(main).getByRole('heading', { name: 'Logs' })).toBeTruthy()
       expect(await within(main).findByRole('status', {}, { timeout: 2000 })).toBeTruthy()
       answer()
-      const Sessions = () => createElement('p', null, 'the runs')
+      const Sessions = () => createElement('p', null, 'the sessions')
       await act(async () => answerModules([{ package: '@acme/logs', url: moduleModule('__listedLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: Sessions }), projects: [PROJECT.id] }]))
-      expect(await screen.findByText('the runs')).toBeTruthy()
+      expect(await screen.findByText('the sessions')).toBeTruthy()
       expect(within(screen.getByRole('main')).queryByRole('status')).toBeNull()
     } finally {
       localStorage.removeItem('openagent:listed-pages')
@@ -782,7 +782,7 @@ describe('module cards on the Overview (#1818)', () => {
   /** The Overview's own reads, answered empty: the shell's stub answers null otherwise, and a null list is not an empty one. */
   function answerOverview(modules: unknown[]): void {
     answerShell(modules)
-    // Landing on a started run renders its page, whose changes card reads a list.
+    // Landing on a started session renders its page, whose changes card reads a list.
     answers.set('onAgentChanges', () => [])
   }
 
@@ -977,7 +977,7 @@ describe('module cards on the Overview (#1818)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Boom card failed: kaboom')
   })
 
-  test('a card may start a run without landing on it; by default the dashboard lands on the run', async () => {
+  test('a card may start a session without landing on it; by default the dashboard lands on the session', async () => {
     const { useModuleHost } = await import('./module/index.js')
     function Starter({ projects }: UiCardProps) {
       const host = useModuleHost()
@@ -1002,7 +1002,7 @@ describe('module cards on the Overview (#1818)', () => {
     expect(calls.filter(call => call.name === 'start')[1]?.args).toEqual([PROJECT.id, { prompt: 'work the queue' }])
   })
 
-  test('a run just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {
+  test('a session just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {
     const { useModuleHost } = await import('./module/index.js')
     function Starter({ projects }: UiCardProps) {
       const host = useModuleHost()
@@ -1034,7 +1034,7 @@ describe('the project select (#1513)', () => {
 
   function answerTwo(): void {
     function LogsPage({ projects }: UiPageProps) {
-      return createElement('p', null, `runs of ${projects.map(p => p.name).join(', ')}`)
+      return createElement('p', null, `sessions of ${projects.map(p => p.name).join(', ')}`)
     }
     function QueueCard({ projects }: UiCardProps) {
       return createElement('p', null, `card for ${projects.map(p => p.name).join(', ')}`)
@@ -1159,7 +1159,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     expect(url()).toBe('/site/logs')
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
     expect(document.title).toBe('(1) Logs · site — OpenAgent')
     // The sidebar marks the page that is open, also with Settings open over it.
     const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }) : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
@@ -1173,7 +1173,7 @@ describe('the project select (#1513)', () => {
     expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
     // Settings is the page: its list in the column, the rail's Settings press lit. Its address names
     // neither the page it was opened from nor the project picked there, which a project's entry opens on.
-    expect(screen.queryByText('runs of site')).toBeNull()
+    expect(screen.queryByText('sessions of site')).toBeNull()
     expect(screen.getByText('the settings list')).toBeTruthy()
     expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
     expect(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
@@ -1187,7 +1187,7 @@ describe('the project select (#1513)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(url()).toBe('/site/logs'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
     expect(marked()).toEqual(['Logs'])
     fireEvent.click(await screen.findByText('site ran'))
     expect(url()).toBe('/site/3-s')
@@ -1227,7 +1227,7 @@ describe('the project select (#1513)', () => {
 
   test("an entry of Settings picked in the jump opens as Settings' own rows open one: over the page, on its project, another in its place, and closed the page is back (#2845)", async () => {
     answerTwo()
-    // The jump reads every run as it opens.
+    // The jump reads every session as it opens.
     window.history.replaceState(null, '', '/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
@@ -1581,7 +1581,7 @@ describe('the project select (#1513)', () => {
     window.history.replaceState(null, '', `/${OTHER.id}/logs`)
     render(<App />)
     await waitFor(() => expect(url()).toBe('/site/logs'))
-    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(await screen.findByText('sessions of site')).toBeTruthy()
   })
 
   test("a page's word is the page's: a project with that name is addressed by its id, and a name nobody has says so", async () => {
@@ -1590,7 +1590,7 @@ describe('the project select (#1513)', () => {
     answers.set('onProjects', () => [PROJECT, OTHER, LOGS])
     window.history.replaceState(null, '', '/logs')
     render(<App />)
-    expect(await screen.findByText('runs of app, site')).toBeTruthy()
+    expect(await screen.findByText('sessions of app, site')).toBeTruthy()
     cleanup()
     window.history.replaceState(null, '', '/logs-9zz')
     render(<App />)

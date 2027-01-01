@@ -3,7 +3,7 @@ import { pinSession } from '@openagt/ui/module/sessions'
 
 const NONE: readonly string[] = []
 
-/** The sessions the person pinned, by their runs' ids, in the order they pinned them. */
+/** The sessions the person pinned, by their sessions' ids, in the order they pinned them. */
 export function usePinnedSessions(): readonly string[] {
   return usePreferences().pinnedSessions ?? NONE
 }

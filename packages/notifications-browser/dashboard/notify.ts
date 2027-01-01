@@ -4,7 +4,7 @@ import { waitingKey, type ProjectionRead, type WaitingItem } from '@openagt/ui/m
 import { SeenTracker } from './seen.js'
 
 // Browser notifications for the two feeds (#627): what waits on the person, which the shell reads
-// for every part that shows it, and the runs that start or end. One engine: what differs per feed
+// for every part that shows it, and the sessions that start or end. One engine: what differs per feed
 // is wording and where a click goes, which is what a spec is.
 //
 // Two guards keep it quiet: it never fires unless its kind is on AND the browser allows it, and a
@@ -21,7 +21,7 @@ export interface NotificationSpec<T> {
   title: (first: T, count: number) => string
   /** How one item reads in the notification body. */
   label: (item: T) => string
-  /** Where a click goes: an external URL, opened in a new tab, else the run it is about, opened in this one; `undefined` only brings this tab forward. */
+  /** Where a click goes: an external URL, opened in a new tab, else the session it is about, opened in this one; `undefined` only brings this tab forward. */
   opens: (first: T) => { url: string } | { projectId: string; agentId: string } | undefined
   /** An item gone from the feed is over: its notification, if it is still there, closes. A feed of what happened, which only drops its oldest, has none. */
   closes?: true
@@ -29,7 +29,7 @@ export interface NotificationSpec<T> {
   ends?: (item: T) => string
 }
 
-/** Open a run of this dashboard in this tab. */
+/** Open a session of this dashboard in this tab. */
 type OpenAgent = (projectId: string, agentId: string) => void
 
 /**
@@ -69,7 +69,7 @@ function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): N
  * notifications are unsupported.
  */
 export function useNewItemNotifications<T extends { projectId: string }>(read: ProjectionRead<T>, enabled: boolean, spec: NotificationSpec<T>, openAgent: OpenAgent): void {
-  // A click comes long after the render that fired: it opens the run as the page navigates by then.
+  // A click comes long after the render that fired: it opens the session as the page navigates by then.
   const open = useRef(openAgent)
   open.current = openAgent
   const tracker = useRef<SeenTracker<T> | undefined>(undefined)
@@ -110,25 +110,25 @@ export const WAITING: NotificationSpec<WaitingItem> = {
   keyOf: waitingKey,
   closes: true,
   title: (first, count) => (count === 1 ? `Waiting on human · ${first.projectName}` : `${count} items waiting on human`),
-  // Each by what it is about, as the list's rows: the run's name, what it needs, and what that adds (the question, the request's number, the work left).
+  // Each by what it is about, as the list's rows: the session's name, what it needs, and what that adds (the question, the request's number, the work left).
   label: item => `${item.title ?? item.projectName} — ${item.detail !== undefined ? `${item.words}: ${item.detail}` : item.words}`,
-  // An item about a run opens the run here; one about no run, the page that fixes it (a request OpenAgent's account opened with no session, on the git host).
+  // An item about a session opens the session here; one about no session, the page that fixes it (a request OpenAgent's account opened with no session, on the git host).
   opens: first => (first.session !== undefined ? { projectId: first.projectId, agentId: first.session } : first.fix !== undefined && 'href' in first.fix ? { url: first.fix.href } : undefined),
 }
 
 /**
- * The stable identity of an activity item: its kind, project and run. The kind is part of the key
- * so a run's `started` and `finished` are two announcements, each made once until the other comes.
+ * The stable identity of an activity item: its kind, project and session. The kind is part of the key
+ * so a session's `started` and `finished` are two announcements, each made once until the other comes.
  */
 export function activityKey(item: Pick<ActivityItem, 'kind' | 'projectId' | 'agentId'>): string {
   return `${item.kind}:${item.projectId}:${item.agentId}`
 }
 
-/** How a run ended, in a word: one that failed, was stopped or waits is not said to have finished. */
+/** How a session ended, in a word: one that failed, was stopped or waits is not said to have finished. */
 const ENDED: Partial<Record<NonNullable<ActivityItem['status']>, string>> = { failed: 'Failed', stopped: 'Stopped', waiting: 'Waiting' }
 const activityWord = ({ kind, status }: ActivityItem): string => (kind === 'started' ? 'Started' : ((status && ENDED[status]) ?? 'Finished'))
 
-/** A run that started or ended. */
+/** A session that started or ended. */
 export const ACTIVITY: NotificationSpec<ActivityItem> = {
   keyOf: activityKey,
   ends: item => activityKey({ ...item, kind: item.kind === 'started' ? 'finished' : 'started' }),

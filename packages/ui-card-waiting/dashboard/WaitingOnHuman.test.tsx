@@ -13,7 +13,7 @@ vi.mock('@openagt/ui/module', async original => ({
 const { WaitingOnHuman } = await import('./WaitingOnHuman.js')
 
 const project = (id: string) => ({ id, name: id, remote: 'github.com/me/project' })
-const question = (projectId: string, session: string, words = 'Which way?'): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Run ${session}`, detail: words, mark: 'question', projectId, projectName: projectId })
+const question = (projectId: string, session: string, words = 'Which way?'): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Session ${session}`, detail: words, mark: 'question', projectId, projectName: projectId })
 const request = (projectId: string, number: number): WaitingItem => ({
   kind: 'waiting',
   module: 'github',
@@ -40,8 +40,8 @@ describe('Waiting on human', () => {
     shell.items = [question('shop', 'r1'), request('blog', 7), { ...question('session', 'r9', 'Tea or coffee?'), projectName: '' }]
     const host = fakeHost('@openagt/ui-card-waiting')
     renderWithHost(<WaitingOnHuman projects={[project('shop'), project('blog')]} />, host)
-    expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Needs answerRun r1Which way?shop', 'Needs mergeOpened by hand#7blog', 'Needs answerRun r9Tea or coffee?'])
-    // A row about a run opens it here; a request no run opened, on its git host.
+    expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Needs answerSession r1Which way?shop', 'Needs mergeOpened by hand#7blog', 'Needs answerSession r9Tea or coffee?'])
+    // A row about a session opens it here; a request no session opened, on its git host.
     const [asked, opened] = screen.getAllByRole('link') as HTMLAnchorElement[]
     expect(asked!.getAttribute('href')).toBe('/shop/r1')
     act(() => asked!.click())

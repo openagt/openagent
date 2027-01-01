@@ -4,11 +4,11 @@ import { GitHubMark } from '@openagt/ui/module'
 import type { UiPromptCard } from '@openagt/sessions/parts'
 import { replyCards } from './prompt-cards.js'
 
-// The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
+// The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard takes off
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
 const PR = 'https://github.com/openagt/openagent/pull/2589'
-const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
-const RESUMED = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
+const RESUMED = 'The scheduler continues this session with this command because its check said what is below for it. It says why the session continues; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
@@ -113,7 +113,7 @@ test('a reminder after news in one message: the news alone, the owed words no ca
   expect(replyCards({ automation: 'reply', text })).toEqual({ cards: [by('rom', 'commented', 'issue #7', `${url}#issuecomment-1`, 'And this?')] })
 })
 
-test("a new issue, as the reply check starts a run for it: who opened it, its number and its title, the issue's address the link", () => {
+test("a new issue, as the reply check starts a session for it: who opened it, its number and its title, the issue's address the link", () => {
   expect(cards('A new issue: #2610, "Automations: the two "/triage" rows" (https://github.com/o/r/issues/2610), opened by @suleimansh, who can write to the project.')).toEqual([
     by('suleimansh', 'opened', 'issue #2610', 'https://github.com/o/r/issues/2610', 'Automations: the two "/triage" rows'),
   ])

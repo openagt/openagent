@@ -82,7 +82,7 @@ test('an account that may write to the project pushes there; where the fork cann
   }
 })
 
-test("a person's Publish branch asks the module: a repository on GitHub is pushed as the account runs use, where it pushes; one elsewhere is none of its; with no account, refused", async () => {
+test("a person's Publish branch asks the module: a repository on GitHub is pushed as the account sessions use, where it pushes; one elsewhere is none of its; with no account, refused", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'publish-')))
   try {
     const { hub, folder, heads } = await world(root)

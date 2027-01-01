@@ -1,4 +1,4 @@
-// An agent's "Open session" link — offered only when it actually opens the agent. A headless run
+// An agent's "Open session" link — offered only when it actually opens the agent. A headless session
 // of a coding agent may have no per-session URL, only its product's generic entry, which opens the
 // product page, not the session, so it isn't worth an action (the session id is still visible in
 // the event log). A link is returned only when the URL genuinely encodes the id —

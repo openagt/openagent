@@ -4,7 +4,7 @@ import { fakeHost } from '@openagt/ui/module/testing'
 import type { Handoff } from '../src/handoff.js'
 import { handoffActions, nextSteps } from './handoff.js'
 
-// The next steps of an ended run's work (`chat.handoff`): what each is offered as, for what the
+// The next steps of an ended session's work (`chat.handoff`): what each is offered as, for what the
 // branch holds, and what a press asks of the module's server part.
 
 /** A branch that holds one commit, on a repo with a remote, not pushed yet. */
@@ -63,7 +63,7 @@ describe('nextSteps', () => {
     expect(nextSteps({ ...worked, pendingFiles: ['a.ts'] }).discard?.confirm?.description).toBe('a.ts is reset to the last commit, and new files are deleted. This cannot be undone.')
   })
 
-  test('what is left to say with nothing to press: landed, merged, a branch gone, commits that cancel out; a run that changed nothing says nothing', () => {
+  test('what is left to say with nothing to press: landed, merged, a branch gone, commits that cancel out; a session that changed nothing says nothing', () => {
     expect(nextSteps({ ...worked, landed: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into the main branch.' } })
     expect(nextSteps({ ...worked, merged: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into main.' } })
     expect(nextSteps({ ...worked, merged: true, base: 'b'.repeat(40) }).merge?.note).toBe('Merged into the main branch.')
@@ -99,7 +99,7 @@ describe('the presses', () => {
     return { host: fakeHost('@openagt/git-branches', { call }), asked }
   }
 
-  test('each press asks the server part its step, of the run or of the copy it is on', async () => {
+  test('each press asks the server part its step, of the session or of the copy it is on', async () => {
     const { host, asked } = pressing()
     const session = { projectId: 'p1', agentId: 'r1' }
     const copy = { ...session, repo: 'app' }

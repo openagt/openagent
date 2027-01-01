@@ -3,17 +3,17 @@ import { sessionsHomeOf } from '@openagt/local-data'
 import type { PackagePlugins } from '@openagt/plugins'
 
 /**
- * The account a run works as at the project's git host, asked before the run starts: of the modules
+ * The account a session works as at the project's git host, asked before the session starts: of the modules
  * of `plugins`, the one that answers for the project's repository says (`AccountAccess.runAs`).
- * Nothing here names a git host or a module. Inside the run, that module's own step sets the account
- * in the run's environment.
+ * Nothing here names a git host or a module. Inside the session, that module's own step sets the account
+ * in the session's environment.
  */
 
 /**
- * The environment a run gets to work as an account at the git host, and that account's login: the
- * one the computer's runs use, or `user`, the session's own. Nothing when no module answers for the
+ * The environment a session gets to work as an account at the git host, and that account's login: the
+ * one the computer's sessions use, or `user`, the session's own. Nothing when no module answers for the
  * project's repository. One the module cannot give is a refusal, OpenAgent having no account there
- * among them: a run never goes on as someone else, the person's own login included.
+ * among them: a session never goes on as someone else, the person's own login included.
  *
  * A session with no project, whose folder is on no host, may reach any of them (a clone, a new
  * repository, the person's pull requests): the first module that gives the account. With no
@@ -25,7 +25,7 @@ export async function gitHostEnv(plugins: PackagePlugins, repo: string, user?: s
   const said = await gitAccountsOf(plugins).runAs(session ? undefined : repo, user)
   if (said?.ok) return { ok: true, env: said.env, ...(said.login ? { login: said.login } : {}) }
   if (user === undefined && (said === undefined || session)) return { ok: true, env: {} }
-  return { ok: false, error: said?.error ?? `${session ? 'OpenAgent has no git host here' : 'this project has no git host'}, so no run can work as ${user}` }
+  return { ok: false, error: said?.error ?? `${session ? 'OpenAgent has no git host here' : 'this project has no git host'}, so no session can work as ${user}` }
 }
 
 /**
@@ -41,7 +41,7 @@ export async function takesRequests(plugins: PackagePlugins, remote: string): Pr
 
 /**
  * Whether pull request `number` of `branch` was merged at the project's git host with `tip` as the
- * branch's last commit: what tells a finished run's work merged where git cannot, a request
+ * branch's last commit: what tells a finished session's work merged where git cannot, a request
  * squashed there. Not merged while the host is still being asked, where it does not say which
  * commit it merged, and where no module answers for the project's repository.
  */

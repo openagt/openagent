@@ -22,7 +22,7 @@ import { runCheck } from './check.js'
 import { Signals } from './signals.js'
 
 /**
- * `git`, its fetches going as the account runs use at the git host (`gitHostEnv`), never the
+ * `git`, its fetches going as the account sessions use at the git host (`gitHostEnv`), never the
  * person's own login: with no account to go as, a fetch is refused, and the start point is this
  * clone's own copy, as offline. A remote that is a folder on this disk is fetched as it is.
  */
@@ -41,7 +41,7 @@ export function fetchingAsSessionsAccount(repo: string, plugins: PackagePlugins,
 
 /**
  * The tool's process side (#1774): a tick wired to the real project, and the scheduler's own small
- * process that ticks every minute between `start` and `stop`. A due command is a run of
+ * process that ticks every minute between `start` and `stop`. A due command is a session of
  * `agent-runner`, spawned in its own process. State in files throughout; the process holds nothing
  * a restart would lose.
  */
@@ -57,7 +57,7 @@ interface Wiring extends Handed {
 }
 
 /**
- * The PATH a check runs with: the folders of the commands the plugins' skills name first, as on their runs' agents', so a
+ * The PATH a check runs with: the folders of the commands the plugins' skills name first, as on their sessions' agents', so a
  * check runs `github-auto-reply` or `tickets` by name, never through `npx`, which looks on npm, where it is not.
  */
 export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string | undefined): string {
@@ -66,7 +66,7 @@ export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string 
 }
 
 /**
- * A check run as a tick runs it, the same for a person trying a line: as the account runs work as
+ * A check run as a tick runs it, the same for a person trying a line: as the account sessions work as
  * at the git host, never the person's own `gh`, with the plugins' commands on its PATH. With no
  * account to go as, nothing is asked.
  */
@@ -84,7 +84,7 @@ async function checkEnv(repo: string, plugins: PackagePlugins, schedule: Pick<Sc
 }
 
 /**
- * Where a run an automation's check names goes on: the project, for one of its own; for a run of elsewhere
+ * Where a session an automation's check names goes on: the project, for one of its own; for a session of elsewhere
  * that worked on a copy of it, whose pull request the check found (`github-auto-reply`), where it
  * was started: its own project (#2770), or the sessions home for a session with no project.
  */
@@ -94,23 +94,23 @@ export async function sessionHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its runs try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones. */
+/** A coding agent's accounts on this computer, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
 export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
   return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
 }
 
-/** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where there are no settings. */
+/** What the Default profile of the person whose OpenAgent started this scheduler gives a session on `agent`, or the teammate's a session is for: nothing outside OpenAgent, where there are no settings. */
 async function defaultsOf(settings: Settings | undefined, agent: AgentName, caller?: TeamCaller): Promise<{ model?: string; effort?: string; account?: string }> {
   return settings ? defaultsFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
 }
 
-/** What a run on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
+/** What a session on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
 async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
   const on = (await codingAgents(plugins)).find(one => one.id === agent)
   return on ? startsOn(on, named, repo) : named
 }
 
-/** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
+/** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a session of `agent-runner` per start. */
 function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const { plugins, settings } = wiring
   const git = wiring.git ?? nodeGitRunner()
@@ -131,10 +131,10 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     findSession: async id => findSession(await sessionHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await sessionHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(plugins, repo, agent),
-    // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
+    // All of the person's accounts on the agent; a teammate's and the shared ones for a session that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),
-    // Where the plugins that limit unattended work let a run go, the usage limit's among them.
+    // Where the plugins that limit unattended work let a session go, the usage limit's among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
     mint: () => sessionIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
@@ -146,7 +146,7 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
       return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? ownersOf(team).map(owner => owner.login) : []) : undefined)
     },
     roleNow: async caller => withRoleNow(await readTeam(teamPath(process.env)), caller),
-    // A teammate's run is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
+    // A teammate's session is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
     spawn: ({ caller, ...session }) => spawnSession(repo, { ...session, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
     resume: async session => spawnResume(await sessionHome(repo, session.id), session),
     ...(wiring.stopped ? { stopped: wiring.stopped } : {}),
@@ -155,8 +155,8 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
 }
 
 /**
- * Start one run of an automation now, for a person who asked ({@link startNow}). It needs no
- * scheduler running: the run is started from here. Its check has less time than a tick gives one:
+ * Start one session of an automation now, for a person who asked ({@link startNow}). It needs no
+ * scheduler running: the session is started from here. Its check has less time than a tick gives one:
  * whoever asked waits for the answer.
  */
 export async function runNow(repo: string, command: Automation, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
@@ -339,24 +339,24 @@ export async function stopScheduler(repo: string, settings: Settings | undefined
   return { ...stopped, kept: false }
 }
 
-/** A command as `status` lists it: what its file says, its last run when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
+/** A command as `status` lists it: what its file says, its last session when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
 export type StatusCommand = ListedCommand & { lastSession?: LastSession; untracked?: true; notOn?: string }
 
-/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's runs can be picked to start on. */
+/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's sessions can be picked to start on. */
 export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
 
 /**
  * `status`: the state, whether its process is alive, and the schedule read now, each command with
- * its last run off the run records. Read from the files and the records, not off the last tick,
+ * its last session off the session records. Read from the files and the records, not off the last tick,
  * so a command saved, changed, removed or started a moment ago is listed as it stands, also where
- * no scheduler is running. Records that cannot be read list no last run and stop nothing. Each
+ * no scheduler is running. Records that cannot be read list no last session and stop nothing. Each
  * coding agent's accounts are read off their files: no account is asked anything.
  */
 export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
   const last = await lastSessions(repo, schedule, hostname()).catch((): Record<string, LastSession> => ({}))
   const shared = (command: Automation): boolean => command.editable === true && command.text === undefined
-  // Where a run's checkout starts is asked once, and only where a shared automation is listed.
+  // Where a session's checkout starts is asked once, and only where a shared automation is listed.
   const ref = schedule.commands.some(shared) ? await startRef(repo, git) : undefined
   const commands = await Promise.all(
     schedule.commands.map(async (command): Promise<StatusCommand> => ({

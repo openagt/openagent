@@ -6,7 +6,7 @@ import { fakeApp } from '@openagt/ui/testing'
 import { fakeSession, pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
-// The module: its skill, for an agent with no question tool of its own; its step, which has a run
+// The module: its skill, for an agent with no question tool of its own; its step, which has a session
 // ask; and what it says waits on the person.
 
 const QUESTION: SessionQuestion = { id: '2026-11-19T10:00:00.000Z', title: 'Which database?', options: [{ id: 'opt:0', label: 'SQLite' }, { id: 'opt:1', label: 'Postgres' }] }
@@ -20,7 +20,7 @@ test('a plugin kept per project; its skill goes to an agent that has no question
   assert.deepEqual(await skills({ agent: { id: 'claude-code', ownQuestionTool: true } }), [])
 })
 
-test("its step, before the agent's turns, has the run ask: a message ending on the block is a question", async () => {
+test("its step, before the agent's turns, has the session ask: a message ending on the block is a question", async () => {
   const ctx = fakeSession()
   await ask.sessions.beforeAgent!(ctx)
   assert.equal(ctx.asking?.questionIn('Done.'), undefined)
@@ -37,7 +37,7 @@ test("its step tells the agent a person answers it: its own program's \"non-inte
   assert.match(PERSON_ANSWERS, /When you need them to do something \(sign in, approve, enter a code\), ask it as a question, never only in a message/)
 })
 
-test('a run waiting on a question needs an answer: one item per run, by the question it asks now, the newest first; those read only where what waits is asked for', async () => {
+test('a session waiting on a question needs an answer: one item per session, by the question it asks now, the newest first; those read only where what waits is asked for', async () => {
   const attention = ask.ui.attention!
   const read: string[] = []
   const questions: Record<string, SessionQuestion[]> = { 'session-1': [{ ...QUESTION, id: 'early', title: 'Earlier?' }, QUESTION], 'session-2': [QUESTION], 'session-3': [] }
@@ -57,13 +57,13 @@ test('a run waiting on a question needs an answer: one item per run, by the ques
     { kind: 'waiting', scope: 'session', session: 'session-2', id: `session-2:${QUESTION.id}`, words: NEEDS_ANSWER, title: 'session-2', detail: 'Which database?', mark: 'question', since: '2026-11-19T09:40:00.000Z' },
     { kind: 'waiting', scope: 'session', session: 'session-1', id: `session-1:${QUESTION.id}`, words: NEEDS_ANSWER, title: 'Pick a database', detail: 'Which database?', mark: 'question', since: '2026-11-19T10:00:01.000Z' },
   ])
-  assert.equal(read.includes('works'), false, "only the waiting runs' questions are read")
+  assert.equal(read.includes('works'), false, "only the waiting sessions' questions are read")
   read.length = 0
   assert.deepEqual(await attention({}, app), [])
   assert.deepEqual(read, [])
 })
 
-test('runs that cannot be read are no runs that wait: it fails', async () => {
+test('sessions that cannot be read are no sessions that wait: it fails', async () => {
   const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => Promise.reject(new Error('disk gone')) }) })
   await assert.rejects(async () => ask.ui.attention!({ waiting: true }, app), /disk gone/)
 })

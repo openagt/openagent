@@ -62,7 +62,7 @@ afterEach(() => {
   agentView.standIn = null
 })
 
-test('a run just started holds its name’s place in the header, and shows the name once a read has it, which the shell is told', async () => {
+test('a session just started holds its name’s place in the header, and shows the name once a read has it, which the shell is told', async () => {
   let session: unknown = null
   answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: session }))
   const props = given({ agentId: 'r2', started: started('r2') })
@@ -91,7 +91,7 @@ test('a session no read has is gone, with the way back to its project; one just 
   expect(props.onNew).toHaveBeenCalledWith('app')
 })
 
-test('a file picked while an ended run’s continuation went keeps its Context once it lands', async () => {
+test('a file picked while an ended session’s continuation went keeps its Context once it lands', async () => {
   answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: SESSION }))
   agentView.standIn = ({ contextSet, onContinued }: { contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) => (
     <div>

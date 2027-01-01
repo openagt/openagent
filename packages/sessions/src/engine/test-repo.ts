@@ -67,7 +67,7 @@ export async function removeRepo(repo: string): Promise<void> {
   await rm(dirname(repo), RETRIED_RM)
 }
 
-/** A run's diary with each line's time checked and taken off: what is left is what happened. */
+/** A session's diary with each line's time checked and taken off: what is left is what happened. */
 export async function readUntimedDiary(repo: string, id: string): Promise<AnyDiaryLine[]> {
   const lines = (await readDiary(repo, id)) ?? assert.fail(`no diary for ${id}`)
   return lines.map(({ at, ...line }) => {

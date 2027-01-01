@@ -1,6 +1,6 @@
 // What the browser smoke stories share (smoke-*.test.ts, see README.md): the demo's real dashboard
 // in a real browser, for the flows a person goes through most. The page as it is laid out and run,
-// its calls to OpenAgent over HTTP, the sessions, a run's own files: what the jsdom tests (no
+// its calls to OpenAgent over HTTP, the sessions, a session's own files: what the jsdom tests (no
 // layout, the calls stubbed) and the backend stories (the calls made directly) each stop short of.
 // A flow that fails leaves a screenshot in test-results/. Skipped on a computer with no Chrome; the
 // demo needs `pnpm build`.
@@ -56,13 +56,13 @@ export interface Smoke {
    * stands in for one read by its address.
    */
   flow(name: string, steps: (page: Page) => Promise<void>, options?: { callsEach?: true }): Promise<void>
-  /** Start a run from the launcher, as a person does. */
+  /** Start a session from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
-  /** The project's runs, as OpenAgent lists them. */
+  /** The project's sessions, as OpenAgent lists them. */
   sessions(): Promise<ModuleAgent[]>
   /**
-   * Wait until the run whose prompt this was is listed in one of `states`. The page shows a run's
-   * first lines from its diary a moment before the list has the run.
+   * Wait until the session whose prompt this was is listed in one of `states`. The page shows a session's
+   * first lines from its diary a moment before the list has the session.
    */
   runIn(prompt: string, states: ModuleAgent['status'][]): Promise<ModuleAgent>
 }
@@ -125,7 +125,7 @@ export function smoke(): Smoke {
       for (;;) {
         last = (await sessions()).find(agent => agent.ask === prompt)
         if (last && states.includes(last.status)) return last
-        if (Date.now() > deadline) throw new Error(`the run "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
+        if (Date.now() > deadline) throw new Error(`the session "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
         await new Promise(r => setTimeout(r, 200))
       }
     },

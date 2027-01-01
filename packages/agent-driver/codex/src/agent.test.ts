@@ -13,7 +13,7 @@ import { codexAgent } from './agent.js'
 const personal = { memory: true, connectors: true, skills: true }
 const notRoot = () => false
 
-test("a run's driver has Codex's full access, in the run's environment, with this computer's setup parts and the accounts its turns take", () => {
+test("a session's driver has Codex's full access, in the session's environment, with this computer's setup parts and the accounts its turns take", () => {
   const agent = codexAgent()
   assert.deepEqual([agent.id, agent.label, agent.accounts?.list, agent.ownQuestionTool], ['codex', 'Codex', 'codex', undefined])
   const accounts: AccountRotation = { first: () => undefined, turn: async () => ({ text: '' }) }
@@ -24,10 +24,10 @@ test("a run's driver has Codex's full access, in the run's environment, with thi
   assert.equal(opts.env?.['AGENT_ID'], 'session-1')
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
-  assert.equal(driver.namingModel, 'gpt-5.6-luna', 'a run is named on its smallest model')
+  assert.equal(driver.namingModel, 'gpt-5.6-luna', 'a session is named on its smallest model')
 })
 
-test('ready: signed out stops a run, unless an account was added to its list', async () => {
+test('ready: signed out stops a session, unless an account was added to its list', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-agent-'))
   try {
     const probe = async (_bin: string, args: readonly string[]) => ({ ok: args[0] === '--version', output: args[0] === '--version' ? '1.0.0' : 'Not logged in' })
@@ -39,7 +39,7 @@ test('ready: signed out stops a run, unless an account was added to its list', a
   }
 })
 
-test("ready: skills in ~/.agents/skills are no warning while runs load the person's skills, and a warning once this computer turns them off", async () => {
+test("ready: skills in ~/.agents/skills are no warning while sessions load the person's skills, and a warning once this computer turns them off", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-agent-'))
   try {
     const agentsSkills = join(dir, 'agents-skills')

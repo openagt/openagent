@@ -7,7 +7,7 @@ import { join, relative } from 'node:path'
  *
  * Three ways to fix that: copy the tree (correct, but gigabytes per agent), install
  * into each worktree (correct, but real latency on every start), or link the
- * parent checkout's trees in (instant, no extra disk, one store shared by N runs).
+ * parent checkout's trees in (instant, no extra disk, one store shared by N sessions).
  * We link — but each *entry* of a dependency directory, into a real directory of
  * the worktree's own, never the directory itself (#1262). A directory link made the
  * parent's tree the worktree's modules directory in the package manager's eyes:
@@ -99,7 +99,7 @@ export async function findDependencyDirs(repo: string, fs: LinkFs = nodeLinkFs()
  * Mirror `repo`'s dependency trees into `worktree` at the same relative paths: a real
  * directory per tree, holding a link per entry (the package manager's private state
  * left out, see above). Returns the trees mirrored. Best-effort throughout: a worktree
- * with no deps is a worse run, not a failed one, so a link that cannot be made is
+ * with no deps is a worse session, not a failed one, so a link that cannot be made is
  * skipped rather than thrown. A tree already present is left alone (the agent may
  * have installed already).
  */

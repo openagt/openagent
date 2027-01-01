@@ -9,7 +9,7 @@ import { inForce } from './in-force.js'
 import { agentDefaults, startsOn } from './starts-on.js'
 import { testAgent } from './engine/session-test-support.js'
 
-// What a run is on where nothing is picked, and what a pick leaves to it.
+// What a session is on where nothing is picked, and what a pick leaves to it.
 
 const PERSONAL = { memory: true, connectors: true, skills: true }
 const LEVELS = [{ id: 'low' }, { id: 'medium' }, { id: 'high' }]

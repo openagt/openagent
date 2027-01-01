@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// The main agent's run is on a coding agent that words its calls.
+// The main agent's session is on a coding agent that words its calls.
 const panel = (props: { events?: SessionEvent[]; live?: boolean; agentId?: string }) => (
   <SessionCalls.Provider value={SAMPLE_CALLS}>
     <SubagentsPanel projectId="p1" agentId={props.agentId ?? 'main'} events={props.events ?? []} live={props.live ?? true} />
@@ -60,7 +60,7 @@ function pointAway(element: Element): void {
 const rowButtons = () => screen.queryAllByRole('listitem').map(item => within(item).getAllByRole('button')[0]!)
 const rowNames = () => screen.queryAllByRole('listitem').map(item => within(item).getAllByRole('button')[0]!.getAttribute('aria-label'))
 
-describe('the list of a run\'s subagents', () => {
+describe('the list of a session\'s subagents', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-01T10:30:00.000Z'))
@@ -82,7 +82,7 @@ describe('the list of a run\'s subagents', () => {
     expect(screen.queryByRole('button', { name: /^Stop/ })).toBeNull()
   })
 
-  test("one still working when the run's process is not is over, stopped", () => {
+  test("one still working when the session's process is not is over, stopped", () => {
     render(panel({ events: call('toolu_a', 'Find colours written by hand', 28), live: false }))
     expect(rowNames()).toEqual(['Find colours written by hand · stopped'])
   })
@@ -331,7 +331,7 @@ describe('the subagent a row opened', () => {
     inner.mockRestore()
   })
 
-  test('an ask for a subagent that is not one of this run’s opens none of them', () => {
+  test('an ask for a subagent that is not one of this session’s opens none of them', () => {
     render(panel({ events: call('toolu_a', 'Write the docs', 1, 'ended', 1) }))
     act(() => revealSubagent('p1/main', 'call:gone'))
     expect(screen.queryByRole('button', { name: /^Close / })).toBeNull()

@@ -38,7 +38,7 @@ export interface Cached<T> {
   pending: boolean
   /**
    * When this value was read, for a caller that knows of something that happened since and cannot
-   * be in it — a pull request the run opened as it ended, say. Absent while nothing is known yet.
+   * be in it — a pull request the session opened as it ended, say. Absent while nothing is known yet.
    */
   at?: number
 }

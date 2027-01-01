@@ -7,17 +7,17 @@ import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'
 
-// The sidebar's Log in a real browser (smoke.ts): it shows its last 25 runs, and the next ones as it
-// is scrolled to its end, and the Logs page lists the same runs. Laid out and scrolled, which jsdom does not do.
+// The sidebar's Log in a real browser (smoke.ts): it shows its last 25 sessions, and the next ones as it
+// is scrolled to its end, and the Logs page lists the same sessions. Laid out and scrolled, which jsdom does not do.
 
 const { demo, flow, start, runIn } = smoke()
 
 const SESSIONS = 90
 
-/** The run prompted again after every other one had started. */
+/** The session prompted again after every other one had started. */
 const AGAIN = 60
 
-/** Record that many ended runs in the demo's project, a minute apart: `Run 0` the newest, and one of the older ones ({@link AGAIN}) prompted last. */
+/** Record that many ended sessions in the demo's project, a minute apart: `Session 0` the newest, and one of the older ones ({@link AGAIN}) prompted last. */
 async function recordSessions(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
@@ -25,7 +25,7 @@ async function recordSessions(to: Demo): Promise<void> {
   try {
     for (let at = 0; at < SESSIONS; at++) {
       const startedAt = new Date(Date.UTC(2026, 6, 19, 10) - at * 60_000).toISOString()
-      const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, promptedAt: at === AGAIN ? '2026-07-19T11:00:00.000Z' : startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Run ${at}` }
+      const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, promptedAt: at === AGAIN ? '2026-07-19T11:00:00.000Z' : startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Session ${at}` }
       const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], [{ kind: 'ended', status: 'done' }])
       assert.ok(written.ok, `run ${at} is recorded`)
     }
@@ -37,7 +37,7 @@ async function recordSessions(to: Demo): Promise<void> {
 
 const rows = (page: Page) => page.locator('[data-rail-part="log"] ul a')
 
-/** Wait until the Log shows `count` runs, then make sure it stops there. */
+/** Wait until the Log shows `count` sessions, then make sure it stops there. */
 async function shows(page: Page, count: number): Promise<void> {
   await page.waitForFunction(`document.querySelectorAll('[data-rail-part="log"] ul a').length === ${count}`)
   await page.waitForTimeout(300)
@@ -50,7 +50,7 @@ async function scrollToEnd(page: Page): Promise<void> {
   await page.mouse.wheel(0, 100_000)
 }
 
-test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scrolled to its end: one project's, and every project's", needsChrome, async () => {
+test("the sidebar's Log shows its last 25 sessions, and 25 more each time it is scrolled to its end: one project's, and every project's", needsChrome, async () => {
   await flow('log-by-pages', async page => {
     await recordSessions(demo())
     await page.reload()
@@ -73,7 +73,7 @@ test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scro
   })
 })
 
-/** The addresses of the runs a list links to, once it is scrolled until it has `count` of them; no more come after. */
+/** The addresses of the sessions a list links to, once it is scrolled until it has `count` of them; no more come after. */
 async function linked(page: Page, list: string, count: number): Promise<string[]> {
   const sessions = () => page.evaluate<string[]>(`[...new Set([...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('href')).filter(href => /T\\d\\d-\\d\\d-\\d\\d-\\d{3}Z(\\?all)?$/.test(href)))].sort()`)
   for (let tries = 0; tries < 300 && (await sessions()).length < count; tries++) {
@@ -84,7 +84,7 @@ async function linked(page: Page, list: string, count: number): Promise<string[]
   return sessions()
 }
 
-test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and every project\'s; one that asks a question stays in its place in both, marked, and the Overview lists it', needsChrome, async () => {
+test('the Logs page lists the sessions of the sidebar\'s Log, one project\'s and every project\'s; one that asks a question stays in its place in both, marked, and the Overview lists it', needsChrome, async () => {
   await flow('one-list', async page => {
     const prompt = 'ask which colour the login page should be'
     await start(page, prompt)
@@ -92,12 +92,12 @@ test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and eve
     for (const [address, all] of [[`${demo().url}/${demo().project.id}/logs`, false], [`${demo().url}/logs`, true]] as const) {
       await page.goto(address)
       const inLog = await linked(page, '[data-rail-part="log"]', SESSIONS + 1)
-      assert.equal(inLog.length, SESSIONS + 1, 'the Log has every run')
+      assert.equal(inLog.length, SESSIONS + 1, 'the Log has every session')
       assert.deepEqual(await linked(page, 'main', SESSIONS + 1), inLog, all ? "every project's" : "the project's")
-      // The run just started, then the old one prompted again, then the newest of the others.
+      // The session just started, then the old one prompted again, then the newest of the others.
       for (const list of ['[data-rail-part="log"]', 'main']) {
         const names = await page.evaluate<string[]>(`[...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('aria-label') ?? link.textContent)`)
-        assert.deepEqual(names.flatMap(name => /^(ask which|Run \d+)/.exec(name)?.[0] ?? []).slice(0, 3), ['ask which', `Run ${AGAIN}`, 'Run 0'], list)
+        assert.deepEqual(names.flatMap(name => /^(ask which|Run \d+)/.exec(name)?.[0] ?? []).slice(0, 3), ['ask which', `Session ${AGAIN}`, 'Session 0'], list)
       }
       assert.equal(await page.locator('[data-slot="sidebar"]').getByText('Waiting on human').count(), 0)
       for (const list of ['[data-rail-part="log"]', 'main']) assert.equal(await page.locator(`${list} [aria-label="Needs answer"], ${list} :text-is("Needs answer")`).count() > 0, true, `${list} marks what waits`)

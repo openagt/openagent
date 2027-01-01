@@ -42,16 +42,16 @@ import { server, type StartPlaces } from './calls.js'
 import { counted, reposIn, withRepos } from './ReposControl.js'
 import { folderName } from '../src/repo-names.js'
 
-// The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
+// The branch a session starts from, a row of the box's menu (`composer.control` at `context`), after
 // the session's repos. With repos copied into the session's folder it is
 // "Branches", as Claude Code on the web's with more than one repo: a row per repo, the project's
 // first, each with the branch it starts from and a menu of origin's others; a copy's pick goes with
-// the Start in its run options. With none, In the launcher, a menu to pick it: the project's main branch (origin's
+// the Start in its session options. With none, In the launcher, a menu to pick it: the project's main branch (origin's
 // default branch, fetched fresh) first, then "My local branch", the branch the project's folder is
 // on, as committed on this computer, then what origin has now, read each time the menu opens, with a
 // search for a repository that has hundreds. The button reads the pick itself, so where a Start
-// begins is on screen with the menu shut. The pick holds for every next run of the project on this
-// computer (`START_FROM`), and the run's checkout step reads it. Drawn only where it is obeyed: a
+// begins is on screen with the menu shut. The pick holds for every next session of the project on this
+// computer (`START_FROM`), and the session's checkout step reads it. Drawn only where it is obeyed: a
 // project with a remote whose folder is on a branch. A session's menu says the branch it started
 // from, as its record vouches for it, and the one it works on in the hover; a profile's editor,
 // for any project, draws nothing.
@@ -65,7 +65,7 @@ export function StartControl(props: UiComposerControlProps) {
   return <LauncherStart {...props} />
 }
 
-/** The launcher's: "Branches" with repos copied into the session's folder, else the branch the project's runs start from; in the project's own folder a session is on the branch the folder has out, and starts from none. */
+/** The launcher's: "Branches" with repos copied into the session's folder, else the branch the project's sessions start from; in the project's own folder a session is on the branch the folder has out, and starts from none. */
 function LauncherStart(props: UiComposerControlProps) {
   const own = useProjects().find(project => project.id === props.projectId)
   const repos = reposIn(props, own?.path)
@@ -92,7 +92,7 @@ function pickValue(pick: StartFrom | undefined): string {
 
 /**
  * "Branches": where each repo of the session starts from, as Claude Code on the web's with more
- * than one repo. The project's row picks as its own menu does, for every next run; a copy's goes
+ * than one repo. The project's row picks as its own menu does, for every next session; a copy's goes
  * with this Start (`options['git-branches'].repos[].base`). Origin's branches are read as the menu opens.
  */
 function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { projectId?: string | undefined; inFolder: boolean; /** The project the box is in. */ own: ProjectSummary | undefined; repos: readonly SessionRepo[]; onRepos: (repos: SessionRepo[]) => void; busy: boolean }) {
@@ -195,7 +195,7 @@ function CopyBranches({ projectId, repo, open, onPick }: { projectId: string; re
 /** A session's start, said and not offered: a session keeps where it started. A start that cannot be said is left out. */
 function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: string | undefined }) {
   const host = useModuleHost()
-  // Read once: where a run started never changes; the branch it works on is the hover's.
+  // Read once: where a session started never changes; the branch it works on is the hover's.
   const read = useLoaded<{ from?: string; on?: string } | null>(agentId !== undefined ? () => server(host).startedFrom(projectId, { agentId }).catch(unlessUnreached({})) : null, null, [projectId, agentId], {
     remember: `git-branches:started-from:${projectId}:${agentId ?? ''}`,
   })

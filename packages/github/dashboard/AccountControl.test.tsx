@@ -8,7 +8,7 @@ import type { SessionOptions } from '@openagt/sessions'
 import type { AccountsRead } from './calls.js'
 import { AccountControl } from './AccountControl.js'
 
-// The GitHub account a run works as, a line of the gear's menu under the message box
+// The GitHub account a session works as, a line of the gear's menu under the message box
 // (`composer.control` at `setup`), its module's calls as a test answers them: in the launcher the
 // account this session works as, in a session the one its record keeps, in a profile's editor the
 // profile's.

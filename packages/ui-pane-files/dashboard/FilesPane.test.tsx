@@ -72,7 +72,7 @@ describe('the Files pane’s reads (#815)', () => {
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
-  test('opened again for the same run, the tree is there at once, with no "Looking…" line, while it is read again', async () => {
+  test('opened again for the same session, the tree is there at once, with no "Looking…" line, while it is read again', async () => {
     readTree.mockResolvedValue({ source: 'checkout', files: ['notes.md'] })
     const first = render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('notes.md')).toBeTruthy())
@@ -90,13 +90,13 @@ describe('the Files pane’s reads (#815)', () => {
     await waitFor(() => expect(readTree).toHaveBeenCalledWith(expect.anything(), 'p1', 'session-2'))
   })
 
-  test('no file is marked changed, and a run’s tree says where it was read from', async () => {
+  test('no file is marked changed, and a session’s tree says where it was read from', async () => {
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('From the session’s folder')).toBeTruthy())
     expect(fileRow('README.md').textContent).toBe('README.md')
   })
 
-  test('a finished run with no checkout is read from its branch, then its merge, and says which', async () => {
+  test('a finished session with no checkout is read from its branch, then its merge, and says which', async () => {
     readTree.mockResolvedValue({ source: 'branch', branch: 'agent-fix', files })
     const { rerender } = render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('From branch agent-fix')).toBeTruthy())
@@ -105,7 +105,7 @@ describe('the Files pane’s reads (#815)', () => {
     await waitFor(() => expect(screen.getByText('From the merge of #42')).toBeTruthy())
   })
 
-  test('a run that changed nothing shows the project’s files, and says so in the caption', async () => {
+  test('a session that changed nothing shows the project’s files, and says so in the caption', async () => {
     readTree.mockResolvedValue({ source: 'unchanged', files })
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('This session changed no files')).toBeTruthy())
@@ -113,16 +113,16 @@ describe('the Files pane’s reads (#815)', () => {
     expect(screen.queryByText(/gone from this computer/)).toBeNull()
   })
 
-  test('a run that is starting says so, and is read again within seconds until its checkout is there', async () => {
+  test('a session that is starting says so, and is read again within seconds until its checkout is there', async () => {
     readTree.mockResolvedValue({ source: 'pending' })
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     expect(await screen.findByText('Loading…')).toBeTruthy()
     readTree.mockResolvedValue({ source: 'checkout', files: ['made-by-run.ts'] })
-    // Well before the 8s poll: the starting run's own, sooner read.
+    // Well before the 8s poll: the starting session's own, sooner read.
     await waitFor(() => expect(screen.getByText('made-by-run.ts')).toBeTruthy(), { timeout: 3_000 })
   })
 
-  test('a run starting here shows the project’s files, captioned so, until its checkout is there', async () => {
+  test('a session starting here shows the project’s files, captioned so, until its checkout is there', async () => {
     readTree.mockResolvedValue({ source: 'starting', files })
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('The project’s files, while the session starts')).toBeTruthy())
@@ -139,7 +139,7 @@ describe('the Files pane’s reads (#815)', () => {
     await waitFor(() => expect(screen.getByText('hello.txt')).toBeTruthy(), { timeout: 1_500 })
   })
 
-  test('a run whose files are moving (pending after a tree) keeps showing the tree it had, never a blank', async () => {
+  test('a session whose files are moving (pending after a tree) keeps showing the tree it had, never a blank', async () => {
     readTree.mockResolvedValue({ source: 'checkout', files: [...files, 'hello.txt'] })
     const { rerender } = render(<FilesPane projectId="p1" agentId="session-1" activity={1} context={context()} />)
     await waitFor(() => expect(screen.getByText('hello.txt')).toBeTruthy())
@@ -151,7 +151,7 @@ describe('the Files pane’s reads (#815)', () => {
     expect(document.querySelector('[aria-busy]')).toBeNull()
   })
 
-  test('a run whose files are gone says so, instead of showing the project’s own', async () => {
+  test('a session whose files are gone says so, instead of showing the project’s own', async () => {
     readTree.mockResolvedValue({ source: 'gone' })
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     await waitFor(() => expect(screen.getByText(/Could not find this session’s files/)).toBeTruthy())
@@ -412,7 +412,7 @@ describe('opening files, as Claude Code on the web does', () => {
     await waitFor(() => expect(tabs()).toEqual([['README.md', 'true', 'kept']]))
   })
 
-  test('on a run’s page the run’s copy is read, and the file shows with its lines numbered', async () => {
+  test('on a session’s page the session’s copy is read, and the file shows with its lines numbered', async () => {
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)
     fireEvent.click(await screen.findByTitle('README.md'))
     await waitFor(() => expect(readContent).toHaveBeenCalledWith(expect.anything(), 'p1', 'README.md', 'session-1'))
@@ -522,7 +522,7 @@ describe('opening files, as Claude Code on the web does', () => {
   })
 })
 
-describe("a run's copies of other repositories", () => {
+describe("a session's copies of other repositories", () => {
   test('one tree, a folder per repo, the project\'s named as its folder is; a copy\'s file is read in the copy', async () => {
     readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
     readCopies.mockResolvedValue({ project: 'shop', copies: [{ name: 'site', files: ['index.html'] }] })
@@ -551,7 +551,7 @@ describe("a run's copies of other repositories", () => {
   })
 })
 
-describe("a run's scratch folder", () => {
+describe("a session's scratch folder", () => {
   test('Scratch is a folder of its own under the repos’, with the disk it takes; its file is read in it', async () => {
     readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
     readCopies.mockResolvedValue({ project: 'shop', copies: [{ name: 'site', files: ['index.html'] }], scratch: { files: ['shots/home.png', 'notes.txt'], bytes: 3 * 1024 * 1024 } })
@@ -564,7 +564,7 @@ describe("a run's scratch folder", () => {
     await waitFor(() => expect(readContent).toHaveBeenCalledWith(expect.anything(), 'p1', 'notes.txt', 'session-1', 'tmp'))
   })
 
-  test('a run with no copy has its own files in its project’s folder, then Scratch; one with neither is a plain tree', async () => {
+  test('a session with no copy has its own files in its project’s folder, then Scratch; one with neither is a plain tree', async () => {
     readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
     readCopies.mockResolvedValue({ project: 'shop', copies: [], scratch: { files: ['a.log'] } })
     render(<FilesPane projectId="p1" agentId="session-1" context={context()} />)

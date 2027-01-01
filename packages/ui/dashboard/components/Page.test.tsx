@@ -81,7 +81,7 @@ test("a page's line stands where its description does from a tablet up, and on a
 
 test('on a phone, a page with no count and no buttons draws no empty row under the bar', () => {
   render(
-    <Page title="Logs" description="Every run">
+    <Page title="Logs" description="Every session">
       <p>the list</p>
     </Page>,
   )

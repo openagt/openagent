@@ -19,12 +19,12 @@ import { branchesOnOrigin } from './origin-branches.js'
 import { gitAccountsOf } from '@openagt/git/plugin'
 
 // git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
-// The project's row above a run's message box reads where the run works (`worktree`) while it
-// works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the run, which commits its own work), Publish branch,
+// The project's row above a session's message box reads where the session works (`worktree`) while it
+// works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the session, which commits its own work), Publish branch,
 // Merge on this computer, a copy's work brought back to its folder, uncommitted work discarded, and
 // work the person does not want set aside, so it waits on them no more.
-// The session's menu offers Remove worktree for a checkout the run kept. The row above the box
-// says, and in the launcher picks, the branch a run starts from; and a project's folder behind its
+// The session's menu offers Remove worktree for a checkout the session kept. The row above the box
+// says, and in the launcher picks, the branch a session starts from; and a project's folder behind its
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
 // (`gitAccountsOf`), never the person's own login.
 
@@ -38,19 +38,19 @@ async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: str
   return pressed
 }
 
-/** One run of the project, as its host lists it; none for an id that names no run. */
+/** One session of the project, as its host lists it; none for an id that names no session. */
 async function sessionOf(host: RpcHost, agentId: string): Promise<SessionSummary | undefined> {
   return (await projectSessions(host).sessions({ ids: [agentId] }))[0]
 }
 
-/** The ended run a press acts on, as its host lists it; why the press is refused otherwise: no run by that id, or one still writing its branch. */
+/** The ended session a press acts on, as its host lists it; why the press is refused otherwise: no session by that id, or one still writing its branch. */
 async function endedSession(host: RpcHost, agentId: unknown): Promise<{ session: SessionSummary | undefined } | { refused: Pressed }> {
   if (!isSessionId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
   const session = await sessionOf(host, agentId)
   return session?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { session }
 }
 
-/** What the bar says of a run's work, and of a copy's (`repo`, by its name in the session's folder): what its branch holds. */
+/** What the bar says of a session's work, and of a copy's (`repo`, by its name in the session's folder): what its branch holds. */
 export const handoff = read(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Handoff | null> => {
   if (!isSessionId(agentId)) return null
   const session = await sessionOf(host, agentId)
@@ -59,36 +59,36 @@ export const handoff = read(async (host: RpcHost, { agentId, repo }: { agentId: 
   return (at && (await readHandoff(at).catch(() => undefined))) ?? null
 })
 
-/** Where a run works, for its project's row: its checkout while it has one, and the branch its work is on. */
+/** Where a session works, for its project's row: its checkout while it has one, and the branch its work is on. */
 export interface Worktree {
-  /** The folder the run works in while it exists, its own checkout or the project's folder: where it is, and whether it holds uncommitted changes. */
+  /** The folder the session works in while it exists, its own checkout or the project's folder: where it is, and whether it holds uncommitted changes. */
   checkout?: { path: string; dirty: boolean }
-  /** The branch the run's work is on: its checkout's while it has one, else the one its record names. */
+  /** The branch the session's work is on: its checkout's while it has one, else the one its record names. */
   branch?: string
 }
 
 /**
  * Where a session is working (#798): the checkout it has, its branch, and whether it is holding
- * uncommitted changes. A run with a checkout of its own has no tree left to be clean or dirty once
+ * uncommitted changes. A session with a checkout of its own has no tree left to be clean or dirty once
  * that is gone: the answer is then only the branch its record names, never the project's own folder
- * (the person's branch, their "clean") as the run's. A run that works in the project's folder is
- * answered with that folder. Nothing for a run its host does not know.
+ * (the person's branch, their "clean") as the session's. A session that works in the project's folder is
+ * answered with that folder. Nothing for a session its host does not know.
  */
 export const worktree = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Worktree | null> => {
   if (!isSessionId(agentId)) return null
   const session = await sessionOf(host, agentId)
   const path = session?.checkout
   // Read only while the checkout's own `.git` is there: without it git reads the project's
-  // checkout the run's folder sits in, and answered with the person's branch as the run's.
+  // checkout the session's folder sits in, and answered with the person's branch as the session's.
   const linked = path !== undefined && (await stat(join(path, '.git')).then(() => true, () => false))
   const status = linked ? await readGitStatus(path).catch(() => undefined) : undefined
   if (path === undefined || !status) {
     // With no checkout the record is the only witness. So it is for a checkout git cannot read: the
-    // run's clean-up is removing it, and an answer without its branch put the row away until the next read.
+    // session's clean-up is removing it, and an answer without its branch put the row away until the next read.
     if (!session) return null
     return session.branch !== undefined ? { branch: session.branch } : {}
   }
-  // In the project's own folder, what is uncommitted is the person's too: dirty is what the run changed there.
+  // In the project's own folder, what is uncommitted is the person's too: dirty is what the session changed there.
   const dirty = worksInFolder(session?.options) ? (await changedInFolder(host.root, agentId).catch(() => [])).length > 0 : status.dirty
   return { checkout: { path, dirty }, branch: status.branch }
 })
@@ -99,26 +99,26 @@ export const copies = read(async (_host: RpcHost, { agentId }: { agentId: string
 /** The session's copies of repos with the address each is a copy of: the Activity panel's Environment lists them. */
 export const repos = read(async (_host: RpcHost, { agentId }: { agentId: string }): Promise<CopyRepo[]> => (isSessionId(agentId) ? reposOfCopies(agentId) : []))
 
-/** What the Commit press says to the run: it commits its own work, in its own words. */
+/** What the Commit press says to the session: it commits its own work, in its own words. */
 export const COMMIT_ASK = 'Commit your work.'
 
-/** The same to a run that works in the project's folder, where the person's own changes are too. */
+/** The same to a session that works in the project's folder, where the person's own changes are too. */
 export const COMMIT_IN_FOLDER_ASK = 'Commit your work, on the branch the folder is on: the changes you made, and none of mine.'
 
-/** The runs asked to commit, by id, with when, until they are seen not working again: what the bar says while the agent does it. */
+/** The sessions asked to commit, by id, with when, until they are seen not working again: what the bar says while the agent does it. */
 const commitAsked = new Map<string, number>()
 
-/** How long a run just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
+/** How long a session just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
 const COMMIT_STARTING_MS = 30_000
 
-/** Whether the run was asked to commit and has not begun on it: a second press, here or in another tab, asks nothing more. */
+/** Whether the session was asked to commit and has not begun on it: a second press, here or in another tab, asks nothing more. */
 function commitWaits(agentId: string, session: SessionSummary | undefined): boolean {
   const asked = commitAsked.get(agentId)
   return asked !== undefined && Date.now() - asked < COMMIT_STARTING_MS && Date.parse(session?.promptedAt ?? '') < asked
 }
 
 /**
- * Ask the run to commit what it left uncommitted: the agent commits, not the dashboard. It knows
+ * Ask the session to commit what it left uncommitted: the agent commits, not the dashboard. It knows
  * what it changed and writes the message, and nothing is committed on its behalf.
  */
 export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
@@ -136,8 +136,8 @@ export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }
 })
 
 /**
- * Whether the run is doing what a Commit press asked: asked from this dashboard, and working since.
- * The ask is forgotten once the run is seen not working: what its branch holds then says the rest.
+ * Whether the session is doing what a Commit press asked: asked from this dashboard, and working since.
+ * The ask is forgotten once the session is seen not working: what its branch holds then says the rest.
  */
 export const committing = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<boolean> => {
   if (!isSessionId(agentId) || !commitAsked.has(agentId)) return false
@@ -148,7 +148,7 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
 })
 
 /**
- * Publish the run's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
+ * Publish the session's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
  * what is committed), as an account of OpenAgent's. A branch only origin has is already there. The
  * module answering for origin's git host pushes it where its account pushes (`AccountAccess.push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
@@ -167,9 +167,9 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
 })
 
 /**
- * Merge the run's branch into the project's default branch, on this computer: how the work reaches
+ * Merge the session's branch into the project's default branch, on this computer: how the work reaches
  * the project's own folder where there is no remote to push to. The branch goes once its work is
- * in, and the run's record keeps its last commit and the commit its work began at, so what it
+ * in, and the session's record keeps its last commit and the commit its work began at, so what it
  * changed is still read.
  */
 export const merge = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
@@ -181,7 +181,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
   await projectSessions(host).note(agentId, `Merged into ${merged.into}`)
-  // The run's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
+  // The session's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
   if (!merged.deleted && isAgentBranch(branch)) {
     const git = nodeGitRunner()
     const reclaimed = await reclaimAgent(host.root, agentId, git, ended.session?.facts?.['git-branches']?.baseCommit).catch(() => undefined)
@@ -213,7 +213,7 @@ export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge 
 })
 
 /**
- * Discard what the run's checkout, or a copy, left uncommitted: its changed files put back as the
+ * Discard what the session's checkout, or a copy, left uncommitted: its changed files put back as the
  * branch has them, the new ones deleted. The branch and its commits stay. A person's call, asked
  * first: nothing of it can be brought back. Never in the project's folder, where a session's changes
  * are among the person's own.
@@ -237,9 +237,9 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
 })
 
 /**
- * Discard the work the run's branch holds, or a copy's, as far as waiting goes: the person does not
+ * Discard the work the session's branch holds, or a copy's, as far as waiting goes: the person does not
  * want it, and it waits on them no more ("Needs push" in every list of what waits). Nothing of it
- * goes: the run's record keeps the branch's last commit as set aside (`GitBranchesFacts.setAside`),
+ * goes: the session's record keeps the branch's last commit as set aside (`GitBranchesFacts.setAside`),
  * and the branch, its commits and the session stay, its steps still there to take. A commit made on
  * the branch since is new work, and waits again.
  */
@@ -258,7 +258,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   }
 })
 
-/** The checkout a finished run kept, for Remove worktree: whether there is one, and its size on disk. A working run's is in use, and offers none. */
+/** The checkout a finished session kept, for Remove worktree: whether there is one, and its size on disk. A working session's is in use, and offers none. */
 export const checkout = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<{ kept: boolean; sizeBytes?: number }> => {
   const ended = await endedSession(host, agentId)
   if ('refused' in ended) return { kept: false }
@@ -269,9 +269,9 @@ export const checkout = read(async (host: RpcHost, { agentId }: { agentId: strin
 })
 
 /**
- * Remove the checkout a finished run kept (#752): only what is committed may go, by the rule the
- * run's own clean-up goes by; its branch stays on this computer, nothing pushed, and goes with it
- * only when it holds nothing of its own. Refused while the run works: Stop ends a run.
+ * Remove the checkout a finished session kept (#752): only what is committed may go, by the rule the
+ * session's own clean-up goes by; its branch stays on this computer, nothing pushed, and goes with it
+ * only when it holds nothing of its own. Refused while the session works: Stop ends a session.
  */
 export const removeCheckout = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
   const ended = await endedSession(host, agentId)
@@ -281,18 +281,18 @@ export const removeCheckout = act(async (host: RpcHost, { agentId }: { agentId: 
   return { ok: false, error: `Could not remove the worktree: ${'detail' in removed ? removed.detail : reclaimRefusalLine(agentId, removed)}` }
 })
 
-/** Where the project's runs can start from: its main branch, the branch its folder is on, and the pick every next run starts from. */
+/** Where the project's sessions can start from: its main branch, the branch its folder is on, and the pick every next session starts from. */
 export interface StartPlaces {
   /** Origin's default branch, by its short name. */
   main: string
   /** The branch the project's folder is on. */
   local: string
-  /** The pick every next run starts from; none for the main branch. */
+  /** The pick every next session starts from; none for the main branch. */
   pick?: StartFrom
 }
 
 /**
- * Where the project's runs can start from, read locally, never fetched; `null` where there is no
+ * Where the project's sessions can start from, read locally, never fetched; `null` where there is no
  * pick to make: a project with no remote, or a folder on no branch, starts where it is.
  */
 export const startPlaces = read(async (host: RpcHost, _input: object): Promise<StartPlaces | null> => {
@@ -305,7 +305,7 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
 })
 
 /**
- * The branches a run can start from besides the main branch and the folder's, read live from
+ * The branches a session can start from besides the main branch and the folder's, read live from
  * origin each time the menu opens: all of origin's but its main branch, which the menu lists
  * first. `branches` is absent where origin could not be read.
  */
@@ -348,7 +348,7 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
   return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== main) } : {}) }
 })
 
-/** Pick where every next run of the project started on this computer starts from; none: the main branch. */
+/** Pick where every next session of the project started on this computer starts from; none: the main branch. */
 export const pickStart = act(async (host: RpcHost, { pick }: { pick?: StartFrom }): Promise<Pressed> => {
   const project = await host.project()
   if (!project) return { ok: false, error: 'A session with no project starts from no branch.' }
@@ -360,9 +360,9 @@ export const pickStart = act(async (host: RpcHost, { pick }: { pick?: StartFrom 
 
 /**
  * Where a session started and works, as its record can vouch for it: `from`, the branch it was
- * told, by name, or origin's default branch, by the name it has in the project's clone, for a run
- * that made its own branch and was told none; nothing for a run given a branch that exists, which
- * began on another run's work, or one from before these were written down. `on`, the branch it
+ * told, by name, or origin's default branch, by the name it has in the project's clone, for a session
+ * that made its own branch and was told none; nothing for a session given a branch that exists, which
+ * began on another session's work, or one from before these were written down. `on`, the branch it
  * works on now, which its agent renames.
  */
 export const startedFrom = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<{ from?: string; on?: string }> => {

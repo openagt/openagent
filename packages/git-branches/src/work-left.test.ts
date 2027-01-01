@@ -12,7 +12,7 @@ import { fakeApp } from '@openagt/ui/testing'
 import { createCheckout } from './checkout.js'
 import { inDashboard } from './in-dashboard.js'
 
-// What the runs left on this computer (`ui.attention`), read again only once the runs or their
+// What the sessions left on this computer (`ui.attention`), read again only once the sessions or their
 // repositories changed: every list of what waits asks it every few seconds.
 
 const git = nodeGitRunner()
@@ -40,7 +40,7 @@ async function projectWithOrigin(): Promise<{ project: ProjectRef; origin: strin
   return { project: { id: 'p', name: 'p', dir }, origin }
 }
 
-test("what the runs left is read once while neither the runs nor the repository changed, and again once a branch was pushed or a run changed", async () => {
+test("what the sessions left is read once while neither the sessions nor the repository changed, and again once a branch was pushed or a session changed", async () => {
   const { project, origin } = await projectWithOrigin()
   try {
     let reads = 0
@@ -63,7 +63,7 @@ test("what the runs left is read once while neither the runs nor the repository 
     assert.deepEqual(await waiting(), [])
     assert.equal(reads, 2)
 
-    // A run listed anew is read again.
+    // A session listed anew is read again.
     sessions = [{ ...done, id: 'session2', branch: 'agent-session1' }]
     await waiting()
     assert.equal(reads, 3)
@@ -75,7 +75,7 @@ test("what the runs left is read once while neither the runs nor the repository 
   }
 })
 
-test("once a minute old with nothing changed, what the runs left is answered as it was, and read again behind the answer", async () => {
+test("once a minute old with nothing changed, what the sessions left is answered as it was, and read again behind the answer", async () => {
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-04T00:00:00Z') })
   try {
@@ -111,7 +111,7 @@ test("once a minute old with nothing changed, what the runs left is answered as 
   }
 })
 
-test("what a finished run's checkout left uncommitted is asked of git once while other branches move, and again once its run went on or its index changed; five minutes old, the checkouts are read again behind the answer, one after the other", async () => {
+test("what a finished session's checkout left uncommitted is asked of git once while other branches move, and again once its session went on or its index changed; five minutes old, the checkouts are read again behind the answer, one after the other", async () => {
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T00:00:00Z') })
   try {
@@ -136,12 +136,12 @@ test("what a finished run's checkout left uncommitted is asked of git once while
     assert.deepEqual(await uncommitted(), [])
     assert.equal(askedSince(), 2)
 
-    // Another branch is written: the runs' work is read again, neither checkout is.
+    // Another branch is written: the sessions' work is read again, neither checkout is.
     await git(['branch', 'elsewhere'], project.dir)
     await uncommitted()
     assert.equal(askedSince(), 0)
 
-    // The run went on, and left a file its index does not know.
+    // The session went on, and left a file its index does not know.
     await writeFile(join(path, 'draft.txt'), 'draft\n')
     sessions = [{ ...session2, endedAt: '2026-07-16T02:00:00Z' }, sessions[1]!]
     assert.deepEqual(await uncommitted(), ['uncommitted:session2'])

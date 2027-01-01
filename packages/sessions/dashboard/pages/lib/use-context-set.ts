@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-// The Context set (#492/#504): the file/repo paths the user picked to focus a run on,
+// The Context set (#492/#504): the file/repo paths the user picked to focus a session on,
 // with immutable add/toggle so React sees a fresh Set on each change. Owned by the page
 // (`use-context-files.ts`) so the Start form's `#`/whole-repo picker and the right-rail file tree
 // share one source of truth, and a session's box sends it with the next message too; `reset()`
@@ -35,7 +35,7 @@ export function useContextSet(): ContextSet {
 }
 
 /**
- * The prompt a run starts with, the Context said at its end as one `Context: <paths>` line (#439):
+ * The prompt a session starts with, the Context said at its end as one `Context: <paths>` line (#439):
  * repo paths absolute, file paths relative to the project. At the end, not the head, because a
  * command's prompt must begin with `/<command>`. No Context, the prompt unchanged.
  */

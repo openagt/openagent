@@ -20,7 +20,7 @@ import { profileStart, projectRemote, startCheck, startPlace, startSession, type
 /** Starts kept as they were asked, each answered an id of its own. */
 function starts(): { sessions: { start(request: SessionToStart): Promise<{ id: string }> }; asked: SessionToStart[] } {
   const asked: SessionToStart[] = []
-  return { asked, sessions: { start: async request => ({ id: `run-${asked.push(request)}` }) } }
+  return { asked, sessions: { start: async request => ({ id: `session-${asked.push(request)}` }) } }
 }
 
 const NO_PROJECT: Partial<RpcHost> = { project: async () => undefined }
@@ -50,10 +50,10 @@ test('an image or a file alone is enough to start with (#3224); nothing at all i
   }
   assert.equal(await refused({ prompt: '   ' }), 'a prompt, an image or a file is required')
   assert.equal(await refused({}), 'a prompt, an image or a file is required')
-  assert.equal(await refused({ prompt: 'x', options: ['vike'] }), 'The run options are one object per module.')
-  assert.equal(await refused({ prompt: 'x', options: { publish: 2 } }), 'The run options are one object per module.')
-  assert.equal(await refused({ prompt: 'x', title: '  ' }), 'A run is named in words.')
-  assert.equal(await refused({ prompt: 'x', title: 7 }), 'A run is named in words.')
+  assert.equal(await refused({ prompt: 'x', options: ['vike'] }), 'The session options are one object per module.')
+  assert.equal(await refused({ prompt: 'x', options: { publish: 2 } }), 'The session options are one object per module.')
+  assert.equal(await refused({ prompt: 'x', title: '  ' }), 'A session is named in words.')
+  assert.equal(await refused({ prompt: 'x', title: 7 }), 'A session is named in words.')
   assert.equal(asked.length, 1)
 })
 

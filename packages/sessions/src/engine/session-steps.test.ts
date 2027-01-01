@@ -11,18 +11,18 @@ import { removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeAccounts, testSession } from './session-test-support.js'
 
 
-// A run is one list of steps (`steps.ts`): what prepares it, the agent's turns, and what finishes it
+// A session is one list of steps (`steps.ts`): what prepares it, the agent's turns, and what finishes it
 // whatever its end.
 
-/** An agent that must never start: the run ends before its turns. */
+/** An agent that must never start: the session ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a run's steps, in their order: its checkout, the agent's turns, then the record and the reclaim; a plugin's functions run where their names say", () => {
+test("a session's steps, in their order: its checkout, the agent's turns, then the record and the reclaim; a plugin's functions run where their names say", () => {
   const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, afterAgent() {}, beforeAgent() {}, beforeFolder() {}, afterFolder() {}, start() {} } } as const
   const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }])
   assert.deepEqual(work.map(step => step.name), [
     "run A plugin's part as the session starts",
-    "work in the run's environment",
+    "work in the session's environment",
     "run A plugin's part before its folder is made",
     'make the checkout',
     "run A plugin's part once its folder is made",
@@ -33,7 +33,7 @@ test("a run's steps, in their order: its checkout, the agent's turns, then the r
   assert.equal(finish.at(-1)?.plugin, '@me/a-plugin', "what it tells the agent is said to be its plugin's")
 })
 
-test("a run works as its account from its first step: its agent is handed the account's environment, this process works in it until the leg ends, and the record names the account", async () => {
+test("a session works as its account from its first step: its agent is handed the account's environment, this process works in it until the leg ends, and the record names the account", async () => {
   const repo = await testRepo()
   const before = process.env['GH_TOKEN']
   process.env['GH_TOKEN'] = 'the-person-s-own'
@@ -51,7 +51,7 @@ test("a run works as its account from its first step: its agent is handed the ac
     assert.equal(picked.status, 'done')
     assert.equal((await findSession(repo, picked.id))?.caller?.['gitAccount'], 'octo-two')
     const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testSession({ accounts }) })
-    assert.equal((await findSession(repo, unpicked.id))?.caller?.['gitAccount'], 'octo-one', 'none picked: the account runs use, by its login')
+    assert.equal((await findSession(repo, unpicked.id))?.caller?.['gitAccount'], 'octo-one', 'none picked: the account sessions use, by its login')
     assert.deepEqual(seen, [{ handed: 'tok-two', here: 'tok-two' }, { handed: 'tok-one', here: 'tok-one' }])
     assert.deepEqual(accounts.workedAs, ['octo-two', 'octo-one'])
     assert.equal(process.env['GH_TOKEN'], 'the-person-s-own', "the leg over, this process's environment is what it was")
@@ -62,7 +62,7 @@ test("a run works as its account from its first step: its agent is handed the ac
   }
 })
 
-test("a run's agent is told, in its framing, to give every wait it leaves in the background a time limit: one with none kept its session running after its turn", async () => {
+test("a session's agent is told, in its framing, to give every wait it leaves in the background a time limit: one with none kept its session running after its turn", async () => {
   const repo = await testRepo()
   try {
     const framed: (string | undefined)[] = []
@@ -76,7 +76,7 @@ test("a run's agent is told, in its framing, to give every wait it leaves in the
   }
 })
 
-test('a run whose account cannot be worked as is recorded failed at its first step, saying which account, and nothing of it is made', async () => {
+test('a session whose account cannot be worked as is recorded failed at its first step, saying which account, and nothing of it is made', async () => {
   const repo = await testRepo()
   try {
     const started = { yes: false }

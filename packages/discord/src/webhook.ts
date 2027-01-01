@@ -74,7 +74,7 @@ export function clampContent(text: string): string {
 export type PostOutcome = { ok: true } | { ok: false; detail: string }
 
 /**
- * One message posted to the webhook. Mentions are not pinged: a message carrying a run's
+ * One message posted to the webhook. Mentions are not pinged: a message carrying a session's
  * question or a pull request's title would otherwise ping `@everyone` when the text says so.
  */
 export async function postMessage(webhook: string, message: string, fetchImpl: typeof fetch = fetch): Promise<PostOutcome> {

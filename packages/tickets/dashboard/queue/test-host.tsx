@@ -9,7 +9,7 @@ export { NO_MODULES, renderWithHost, type FakeHost } from '@openagt/ui/module/te
 
 // The dashboard as the queue's card and page see it, faked: the module's server part answered by
 // each project's entries, its command's changes by a table of the command's outputs, and every
-// run started given an id of its own.
+// session started given an id of its own.
 
 /** Entries given by their lines alone: each in no priority section. */
 export const placed = (...lines: string[]): PlacedEntry[] => lines.map(entry => ({ entry }))
@@ -30,5 +30,5 @@ export function fakeHost(queues: Record<string, PlacedEntry[]> = {}, taker?: Tak
     if (name !== 'queueTaker' || taker === undefined) return { ok: false, error: `no answer for ${projectId}: ${name}` }
     return taker === 'pending' ? new Promise(() => {}) : { ok: true, output: taker }
   }
-  return hostFor('@openagt/tickets', { act: answer, call, startSession: async () => ({ ok: true as const, agentId: `run-${++sessions}` }) })
+  return hostFor('@openagt/tickets', { act: answer, call, startSession: async () => ({ ok: true as const, agentId: `session-${++sessions}` }) })
 }

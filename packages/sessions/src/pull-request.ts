@@ -1,4 +1,4 @@
-/** A pull request, as a run's facts name it. */
+/** A pull request, as a session's facts name it. */
 export interface PullRequest {
   number: number
   url: string
@@ -30,11 +30,11 @@ export interface PullRequestCheck {
   url?: string
 }
 
-/** What a module read of a pull request at its git host: the lists mark a run's request by it. */
+/** What a module read of a pull request at its git host: the lists mark a session's request by it. */
 export interface PullRequestRead {
   url: string
   state: PullRequestState
-  /** Its title, which the jump finds the run by. */
+  /** Its title, which the jump finds the session by. */
   title?: string
   /** The branch it is from: a branch with an open request is published, and waits on no push. */
   branch?: string
@@ -43,7 +43,7 @@ export interface PullRequestRead {
   /** The lines it adds and takes out, as its git host counts its diff. */
   additions?: number
   deletions?: number
-  /** The checks of its last commit, as its git host last listed them: none listed, none run. Read for open requests only. */
+  /** The checks of its last commit, as its git host last listed them: none listed, none session. Read for open requests only. */
   checks?: PullRequestCheck[]
   /** The branch it goes into, when it conflicts with it: GitHub cannot merge it. Said with its checks, in the same read; unsaid with them, it does not conflict. */
   conflictsWith?: string
@@ -69,7 +69,7 @@ export interface SessionWithRequests {
   copyPrs?: CopyPullRequest[]
 }
 
-/** A pull request of one of a run's copies of other repositories, by the copy's name in the session's folder, and the copy's branch it is from where that was read. */
+/** A pull request of one of a session's copies of other repositories, by the copy's name in the session's folder, and the copy's branch it is from where that was read. */
 export interface CopyPullRequest extends PullRequest {
   repo: string
   branch?: string

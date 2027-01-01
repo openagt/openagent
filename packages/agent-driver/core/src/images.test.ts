@@ -63,7 +63,7 @@ test('only a name the store gives names an image: no path, no other kind; a mess
   assert.throws(() => imageFile('../../etc/passwd'), /not an image's name/)
 })
 
-test("a run's image is kept by what its bytes are, SVG too, whatever its file was called; what is no image, or is past the bound, is not", async () => {
+test("a session's image is kept by what its bytes are, SVG too, whatever its file was called; what is no image, or is past the bound, is not", async () => {
   const { env, dir } = await home()
   try {
     const png = await keepAnyImage(PNG, env)

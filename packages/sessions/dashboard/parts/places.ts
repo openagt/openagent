@@ -9,7 +9,7 @@ import type { ModuleHost, UiActionResult, UiIcon, UiProject } from '@openagt/ui/
 
 declare module '@openagt/ui/module' {
   interface ViewPlaces {
-    /** A pane beside the chat, on every project's page and every run's page: a tab of the side panel, which the panel's "+" and its list open. */
+    /** A pane beside the chat, on every project's page and every session's page: a tab of the side panel, which the panel's "+" and its list open. */
     'chat.pane': {
       entry: {
         /** Which pane this is among the module's own, for its key and for remembering that it is open. */
@@ -17,24 +17,24 @@ declare module '@openagt/ui/module' {
         /** Its name: on its tab, and in the panel's "+" and list. */
         label: string
         icon: UiIcon
-        /** It lists what a run changed: the count of changes in a session's Activity panel opens it, and an edit's "Open diff" in the chat, handing it the file as `reveal`. */
+        /** It lists what a session changed: the count of changes in a session's Activity panel opens it, and an edit's "Open diff" in the chat, handing it the file as `reveal`. */
         changes?: true
-        /** It shows a run's files: a file named in the chat opens it, handing it the file as `show`. */
+        /** It shows a session's files: a file named in the chat opens it, handing it the file as `show`. */
         files?: true
-        /** It shows a run's live screen: the chat's row of a live screen opens it. */
+        /** It shows a session's live screen: the chat's row of a live screen opens it. */
         screen?: true
       }
       props: UiPaneProps
     }
     /**
-     * A card in a run's chat, under a row of the agent's steps: what the steps made, as the module's
+     * A card in a session's chat, under a row of the agent's steps: what the steps made, as the module's
      * own server part knows it (designs': a card of each design the agent put while they ran). A
      * command's text says too little for it: a long one comes cut. Drawn under every row with a
      * step that gave back; a module with nothing to show there draws nothing.
      */
     'chat.call': { entry: { id: string }; props: UiCallProps }
     /**
-     * A person's message in a run's chat, drawn the module's way in place of the message as sent:
+     * A person's message in a session's chat, drawn the module's way in place of the message as sent:
      * one the module itself sent for them, which says more than they wrote (designs': a comment on a
      * design, as one short row that opens to the person's words and the agent's answer). Drawn only
      * for a message `sent` says is the module's; any other is drawn as every message is.
@@ -55,7 +55,7 @@ declare module '@openagt/ui/module' {
       }
       props: UiMessageProps
     }
-    /** A part of a run's page, where `at` says, among the module parts there by `order`. */
+    /** A part of a session's page, where `at` says, among the module parts there by `order`. */
     'chat.part': { entry: { id: string; at: UiChatPartAt; order?: number }; props: UiChatPartProps }
     /**
      * The mark of a pull request's checks, right after its number, in the session's Changes rows (`WorkRow`) and the labels under its message box: github's, a ring that fills as they end,
@@ -63,12 +63,12 @@ declare module '@openagt/ui/module' {
      */
     'pr.checks': { entry: { id: string }; props: UiPrChecksProps }
     /**
-     * A control of the message box, writing its module's run options, in the one menu the button
+     * A control of the message box, writing its module's session options, in the one menu the button
      * under the box opens: its left column (`project`: where the session works, the launcher's
      * only), or a part of its right column: its head, a band over the parts (`head`: the agent
      * profile, which every pick under it starts from), "Agent" (`agent`: the coding agent, its model
      * and effort), then "This session", the session's setup (`setup`) and, after the shell's own
-     * lines there, what the run works with and starts from (`context`: its repos, its branch). Drawn
+     * lines there, what the session works with and starts from (`context`: its repos, its branch). Drawn
      * in the launcher, in a session's box, and in a profile's editor (all but `project` and `head`),
      * each as a row of a form (`SetupRows`).
      */
@@ -78,20 +78,20 @@ declare module '@openagt/ui/module' {
     /** The menu of a session, under its name. */
     'chat.menu': { projectId: string; agentId: string }
     /**
-     * The bar above an ended run's message box: its work's next step (Commit, Open PR, Merge…),
-     * for the run's own checkout, or for one of its copies of repos (`repo`, by its name).
+     * The bar above an ended session's message box: its work's next step (Commit, Open PR, Merge…),
+     * for the session's own checkout, or for one of its copies of repos (`repo`, by its name).
      */
     'chat.handoff': {
       projectId: string
       agentId: string
       repo?: string
-      /** One of the run's earlier pull requests of the project, by its number: the steps of that request alone (its merge), never the branch's. */
+      /** One of the session's earlier pull requests of the project, by its number: the steps of that request alone (its merge), never the branch's. */
       pr?: number
     }
   }
   interface OptionPlaces {
     /**
-     * The Auto menu's levels: how far a run takes its work (the sentence each adds to the prompt is
+     * The Auto menu's levels: how far a session takes its work (the sentence each adds to the prompt is
      * sessions', `PUBLISH_LINES`). The option's id is the level it picks (`SessionOptions.publish`); a project is offered
      * it where `offered` says so (a pull request where the project is on the module's git host), and a session with no project
      * (`project` none) where its copies of repos may be.
@@ -136,7 +136,7 @@ declare module '@openagt/ui/module' {
   }
 }
 
-/** The Context as a pane sees it: the files the next run is pointed at. */
+/** The Context as a pane sees it: the files the next session is pointed at. */
 export interface UiContext {
   /** The Context's files, as repo-relative paths. */
   files: ReadonlySet<string>
@@ -144,34 +144,34 @@ export interface UiContext {
   toggle(path: string): void
 }
 
-/** What a pane beside the chat is given: the project on screen, the run selected in it, the Context. */
+/** What a pane beside the chat is given: the project on screen, the session selected in it, the Context. */
 export interface UiPaneProps {
   projectId: string
-  /** The run whose page this is; absent on the project's own page. */
+  /** The session whose page this is; absent on the project's own page. */
   agentId?: string
-  /** How many events the run's feed has shown: it grows each time the agent does something. Absent on the project's own page. */
+  /** How many events the session's feed has shown: it grows each time the agent does something. Absent on the project's own page. */
   activity?: number
-  /** On a pane that lists what a run changed (`changes`): the changed file a click in the chat asked to see, by its path in the checkout or whole. `at` tells one ask from the next. */
+  /** On a pane that lists what a session changed (`changes`): the changed file a click in the chat asked to see, by its path in the checkout or whole. `at` tells one ask from the next. */
   reveal?: { path: string; at: number }
-  /** On a pane that shows a run's files (`files`): the file a click in the chat asked to see, by its path as the agent named it. `at` tells one ask from the next. */
+  /** On a pane that shows a session's files (`files`): the file a click in the chat asked to see, by its path as the agent named it. `at` tells one ask from the next. */
   show?: { path: string; at: number }
-  /** The run's copied repo the pane is opened on, in a tab of its own: its name in the session's folder. Absent: the project. */
+  /** The session's copied repo the pane is opened on, in a tab of its own: its name in the session's folder. Absent: the project. */
   repo?: string
   /** The session has no project: only its copies of repositories have files and changes. */
   copiesOnly?: true
   context: UiContext
 }
 
-/** What a part of a run's page is given: the run, and whether its agent is working. */
+/** What a part of a session's page is given: the session, and whether its agent is working. */
 export interface UiSessionProps {
   projectId: string
   agentId: string
-  /** The run's agent is still working: a run that ended, or stopped on a question, is not. */
+  /** The session's agent is still working: a session that ended, or stopped on a question, is not. */
   working: boolean
 }
 
 /**
- * What a card under a row of a run's steps is given (`chat.call`): the run, when each step of the
+ * What a card under a row of a session's steps is given (`chat.call`): the session, when each step of the
  * row ran, and whether the row is of the turn going on. A finished turn folded behind its line has
  * its card under its answer, given all its steps.
  */
@@ -184,7 +184,7 @@ export interface UiCallProps extends UiSessionProps {
   answer?: true
 }
 
-/** What a module's own drawing of a message of a run's chat is given (`chat.message`): the run, the message as it was sent, and when. */
+/** What a module's own drawing of a message of a session's chat is given (`chat.message`): the session, the message as it was sent, and when. */
 export interface UiMessageProps extends UiSessionProps {
   /** The message's text, as the agent read it. */
   text: string
@@ -192,7 +192,7 @@ export interface UiMessageProps extends UiSessionProps {
   at?: string
 }
 
-/** Which part of a run's page a module draws. */
+/** Which part of a session's page a module draws. */
 export type UiChatPartAt =
   /**
    * The rows of the panel of a session's work above its message box: one per pull
@@ -205,8 +205,8 @@ export type UiChatPartAt =
    */
   | 'work'
   /**
-   * A few words in the project's row of that panel, while the run works and until what its work
-   * holds is read (ui-pane-changes': what the run has changed so far). The module that draws the
+   * A few words in the project's row of that panel, while the session works and until what its work
+   * holds is read (ui-pane-changes': what the session has changed so far). The module that draws the
    * project's row draws them in it.
    */
   | 'summary'
@@ -224,25 +224,25 @@ export type UiChatPartAt =
   | 'environment'
   /**
    * Parts of a session's Activity panel, after its background tasks and before its changes:
-   * github-auto-reply's comments the run owes on GitHub. Each draws its own name over its rows,
+   * github-auto-reply's comments the session owes on GitHub. Each draws its own name over its rows,
    * with `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
    */
   | 'activity'
 
-/** What a module's part of a run's page is given, wherever on the page it is: the run, where it stands as its page knows it, and what the shell knows of it. */
+/** What a module's part of a session's page is given, wherever on the page it is: the session, where it stands as its page knows it, and what the shell knows of it. */
 export interface UiChatPartProps extends UiSessionProps {
   /**
-   * The run works, or is about to (a message was just sent to it): what its work holds is still
+   * The session works, or is about to (a message was just sent to it): what its work holds is still
    * being written. Neither this nor {@link ended}: not known yet.
    */
   working: boolean
-  /** The run has ended: what its work holds is read, and its next steps are offered (`chat.handoff`). */
+  /** The session has ended: what its work holds is read, and its next steps are offered (`chat.handoff`). */
   ended: boolean
   /** It ended, and its clean-up is still going: its record being saved, its checkout cleaned up. */
   saving: boolean
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
-  /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
+  /** The pull request the session's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
   pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string }
   /**
    * The pull requests of the project it opened before that one, the oldest first, each as its git
@@ -256,7 +256,7 @@ export interface UiChatPartProps extends UiSessionProps {
 
 /**
  * What the mark of a pull request's checks is given, beside the request's number (`pr.checks`): the
- * run whose request it is, whether its agent works, and the request, with its checks as its git host
+ * session whose request it is, whether its agent works, and the request, with its checks as its git host
  * module last read them.
  */
 export interface UiPrChecksProps extends UiSessionProps {
@@ -334,7 +334,7 @@ export interface UiMenuEntry {
   /** What it does, in a sentence: said in its hover. */
   description?: string
   /**
-   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
+   * The branch it has yet to reach, by name, when a session started now would not have it: the `/`
    * menu leaves it out, and the Commands menu says it waits.
    */
   waiting?: string
@@ -352,11 +352,11 @@ export interface UiPromptSaveProps {
 
 /** Which box a control under the message box is drawn in. */
 export type UiComposerIn =
-  /** The launcher's: the picks of the next run, which go with its Start. */
+  /** The launcher's: the picks of the next session, which go with its Start. */
   | 'launcher'
   /** A session's: the picks it started with, as its record keeps them; said, and not offered, unless the control can change them for its next message. */
   | 'session'
-  /** A profile's editor: the profile's options, which a run on it gets where it picks none. */
+  /** A profile's editor: the profile's options, which a session on it gets where it picks none. */
   | 'profile'
 
 /**
@@ -364,7 +364,7 @@ export type UiComposerIn =
  * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
  * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
  * render: a module's own icon, or a logo's text. With a `share`, a ring stands in the icon's place,
- * filled as far as what is left: of the account a run takes (#2674).
+ * filled as far as what is left: of the account a session takes (#2674).
  */
 export interface UiSaidEntry {
   words: string
@@ -374,7 +374,7 @@ export interface UiSaidEntry {
   share?: number
 }
 
-/** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
+/** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a session needs a press of it first. */
 export interface UiControlSaid {
   /** A few words: "3 skills", "@octocat". */
   words: string
@@ -384,11 +384,11 @@ export interface UiControlSaid {
    * after a person's.
    */
   short?: readonly UiSaidEntry[]
-  /** It needs a press before a run can do its work (no account to push as): the menu button's gear is in the warning's colour. */
+  /** It needs a press before a session can do its work (no account to push as): the menu button's gear is in the warning's colour. */
   warn?: boolean
 }
 
-/** What a control under the message box is given: the box it is in, the run options picked there, and how it changes them. */
+/** What a control under the message box is given: the box it is in, the session options picked there, and how it changes them. */
 export interface UiComposerControlProps {
   in: UiComposerIn
   /** The project the box is in; none for a session with no project, and in a profile's editor, which is for any project. */
@@ -398,7 +398,7 @@ export interface UiComposerControlProps {
   /** The coding account recorded for that session. */
   codingAccount?: string
   /**
-   * The options picked: the next run's in the launcher, for that run alone, the session's as its
+   * The options picked: the next session's in the launcher, for that session alone, the session's as its
    * next message goes with them, the profile's in its editor.
    */
   options: SessionOptions
@@ -410,9 +410,9 @@ export interface UiComposerControlProps {
   defaults?: SessionOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
   recorded?: SessionOptions
-  /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project). */
+  /** In the launcher: where the session these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project). */
   worksIn?: WorksIn
-  /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
+  /** Change the options picked, whole: the next session's, the next message's in a session's box, the profile's in its editor. */
   onChange(options: SessionOptions): void
   /** A start or a send is under way: the control takes no pick. */
   busy: boolean

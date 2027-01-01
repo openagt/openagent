@@ -13,7 +13,7 @@ import { pluginSkills } from './plugin-skills.js'
  * The schedule (#2022): the automations of a project, each brought by the skill it runs.
  * The tool knows no command by name; a skill says it can be scheduled with a `schedule` in the
  * front matter of its `SKILL.md`: a skill of the project's, or one a plugin on in it gives its
- * runs (#2394). A skill neither has gives no command here.
+ * sessions (#2394). A skill neither has gives no command here.
  *
  *     ---
  *     name: update-tickets
@@ -38,49 +38,49 @@ import { pluginSkills } from './plugin-skills.js'
  *
  * A command is named as a person types it, without the slash: the skill's folder name, then the
  * automation's word when it has one. The whole name is the command's identity (its prompt, its switch,
- * its interval, its cap, its run records).
+ * its interval, its cap, its session records).
  *
  * `when` is a shell command, run at the repository root. The command is due while the check
  * exits 0 and prints something other than an empty JSON value. The check may read `$LAST_RUN`,
  * the time its command last started, or was switched on when that is
- * later: a check that asks what is new since then goes quiet once a run was started for it.
+ * later: a check that asks what is new since then goes quiet once a session was started for it.
  * Inside a single-quoted `jq` program the shell does not fill it in: `env.LAST_RUN` reads it there. `every` is how often at most: the
  * command is due only once that long has passed since its last recorded start. An automation carries one
  * or both; with both, the command starts only when both hold. `waits-for` is one plain line
  * saying what the check waits for, for a person: a check is a shell line nothing can turn into a
- * sentence. `agents` is how many runs of the command may be in flight at once, across every
+ * sentence. `agents` is how many sessions of the command may be in flight at once, across every
  * computer that shares the repository, from 1 to 99, or `by-computer`, as many as the size of the computer it is read on allows
  * ({@link agentsByComputer}). `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for an automation whose answer is waited for:
  * its check must be cheap to run so often. `signal: <shell line>`, beside it, is a command the scheduler keeps
  * running while the automation is switched on: each time it prints, the check runs at once. It must end when its standard
- * input does, and the check may count on no signal: it runs every `check-every` all the same. `finishes` says, in one line, how its runs end, for a
- * automation whose runs publish nothing a person could pick (`Only updates tickets. It never opens a pull
- * request.`): its runs are told no publish level, and the automation offers no choice. Every other automation's
- * runs open a pull request, unless the person picks that they merge every PR once its checks pass.
+ * input does, and the check may count on no signal: it runs every `check-every` all the same. `finishes` says, in one line, how its sessions end, for a
+ * automation whose sessions publish nothing a person could pick (`Only updates tickets. It never opens a pull
+ * request.`): its sessions are told no publish level, and the automation offers no choice. Every other automation's
+ * sessions open a pull request, unless the person picks that they merge every PR once its checks pass.
  *
- * An automation with `each: true` has its check print a list, one item per run, each with its words. An
- * item that names a run, `{ "run": "<id>", "text": "…" }`, continues that ended run with the
+ * An automation with `each: true` has its check print a list, one item per session, each with its words. An
+ * item that names a session, `{ "session": "<id>", "text": "…" }`, continues that ended session with the
  * command and its words, on the coding agent, model and publish level its own record names; only
- * a run this computer started, as only this computer holds its conversation. An item that names what
- * a new run is for, `{ "for": "<what>", "text": "…" }`, starts one, on the automation's agent and model as
- * any automation's run, its record naming what it is for: one run for it, so the
- * check names it next time by its run. `"branch": "<name>"` beside it has the run work on that
+ * a session this computer started, as only this computer holds its conversation. An item that names what
+ * a new session is for, `{ "for": "<what>", "text": "…" }`, starts one, on the automation's agent and model as
+ * any automation's session, its record naming what it is for: one session for it, so the
+ * check names it next time by its session. `"branch": "<name>"` beside it has the session work on that
  * branch, one that exists, instead of a fresh one. Such a check is told `$SWITCHED_ON` too, when
  * the command was switched on on this computer: what came before, it leaves. What the words and
- * what a run is for are about is the check's and the skill's: the scheduler knows nothing of it.
+ * what a session is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *
- * An automation with `takes: first` has its check print a JSON list of tasks, each a text, of which a run
- * works the first: the run is named after it as it starts. One with `takes: all` has it print a
- * JSON list of what its run works on, all of it (the tickets `/plan-tickets` queues a plan for):
- * the run is named after its command and those as it starts. A run of any other automation with no `each`
+ * An automation with `takes: first` has its check print a JSON list of tasks, each a text, of which a session
+ * works the first: the session is named after it as it starts. One with `takes: all` has it print a
+ * JSON list of what its session works on, all of it (the tickets `/plan-tickets` queues a plan for):
+ * the session is named after its command and those as it starts. A session of any other automation with no `each`
  * is named from its report, once it ends.
  *
  * A plugin's automation with `with-plugin: true` has no switch of its own: it is on wherever the plugin is
  * (`plugin-rows.ts`), as `reply`, without which GitHub replies would answer nothing.
  *
  * Whether a command runs is not the skill's to say: each person switches it on on their own
- * computer, and whether its runs merge by themselves is theirs too. The pace and the number of
+ * computer, and whether its sessions merge by themselves is theirs too. The pace and the number of
  * agents are where the skill starts: each person may set their own there, in the tool's state.
  *
  * A `schedule` the reader cannot read is skipped and named, so a typo stands down one skill's
@@ -89,10 +89,10 @@ import { pluginSkills } from './plugin-skills.js'
  * The schedule is read from every folder a coding agent reads skills from, so a project's skills
  * are all listed; a command whose skill is not in the folder of the agent that runs scheduled
  * commands is listed and never started, and the tick says so. A plugin's skill is linked into each
- * run's checkout, so any coding agent can run its commands.
+ * session's checkout, so any coding agent can run its commands.
  */
 
-/** What a run takes of the list its check prints (`takes`): the first, or all of it. */
+/** What a session takes of the list its check prints (`takes`): the first, or all of it. */
 export type Takes = 'first' | 'all'
 
 /** One command as its skill schedules it. */
@@ -111,30 +111,30 @@ export interface Automation {
   signal?: string
   /** Runs in flight at once, where no person set another number. */
   cap: number
-  /** How its runs end, in one line, for an automation whose runs publish nothing a person picks: they are told no publish level. */
+  /** How its sessions end, in one line, for an automation whose sessions publish nothing a person picks: they are told no publish level. */
   finishes?: string
-  /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a run on Claude Code finds it linked in. */
+  /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a session on Claude Code finds it linked in. */
   dir: string
   /** Every skills folder that holds the skill: a coding agent can run the command only when its own folder is among them. */
   dirs: string[]
-  /** The coding agent the skill is made for, when it names one: a run is on it where no person picked another. */
+  /** The coding agent the skill is made for, when it names one: a session is on it where no person picked another. */
   agent?: AgentName
-  /** The model the skill is made for, when it names one: a model of the agent the skill names, of Claude Code when it names none. A run on that agent starts on it where no person picked another; a run on another agent does not. */
+  /** The model the skill is made for, when it names one: a model of the agent the skill names, of Claude Code when it names none. A session on that agent starts on it where no person picked another; a session on another agent does not. */
   model?: string
   /** What the command does, in the skill's own words: its automation's `description`, else the `description` of the skill's front matter, when either says one. */
   description?: string
-  /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each run's checkout, and no checkout needs to hold them. */
+  /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each session's checkout, and no checkout needs to hold them. */
   plugin?: string
-  /** Whether the automation's check prints one item per run: a run it continues, on that run's own coding agent, model and publish level, or what a new run is for. */
+  /** Whether the automation's check prints one item per session: a session it continues, on that session's own coding agent, model and publish level, or what a new session is for. */
   each?: true
-  /** What a run takes of the JSON list of texts the automation's check prints: the first, a task it works, or all, what its command works on. The run is named after it as it starts. */
+  /** What a session takes of the JSON list of texts the automation's check prints: the first, a task it works, or all, what its command works on. The session is named after it as it starts. */
   takes?: Takes
   /** It comes and goes with its plugin, and has no switch of its own: that plugin, as a person reads it (`GitHub replies`). */
   withPlugin?: string
   /**
    * The text of a command that is no skill: an automation a person keeps on this computer alone.
-   * Its text is in no checkout, so a run of it is handed the text with its prompt, which is the
-   * automation's name. A skill's command has none: its run is sent the command
+   * Its text is in no checkout, so a session of it is handed the text with its prompt, which is the
+   * automation's name. A skill's command has none: its session is sent the command
    * (`/update-tickets`), and the coding agent reads the skill's text from the checkout.
    */
   text?: string
@@ -167,10 +167,10 @@ export interface Schedule {
   /** The names a skill of the project and an automation kept on this computer both have: neither is listed, and this computer's picks under such a name are taken back. */
   clashes?: string[]
   /**
-   * The folders of the commands every plugin on in the project gives its runs' agents, each once:
-   * a check runs them by name, as a run's agent does. Every skill's, not only those with an automation: a
+   * The folders of the commands every plugin on in the project gives its sessions' agents, each once:
+   * a check runs them by name, as a session's agent does. Every skill's, not only those with an automation: a
    * command's check runs another skill's command (`update-tickets` runs `tickets`, a skill with no
-   * row), as its run's agent has every skill's.
+   * row), as its session's agent has every skill's.
    */
   commandDirs?: string[]
 }
@@ -222,7 +222,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so an automation without `when` has none. An automation with `each`
- * needs `when`, which names the runs, and so does one with `takes`, whose `when` lists the tasks; an automation has one of the two at most.
+ * needs `when`, which names the sessions, and so does one with `takes`, whose `when` lists the tasks; an automation has one of the two at most.
  * Answers the command, or why the automation cannot be read.
  */
 function parseAutomation(skill: string, row: unknown, dir: string): Automation | string {
@@ -251,7 +251,7 @@ function parseAutomation(skill: string, row: unknown, dir: string): Automation |
   if (each !== undefined && each !== true) return 'each is true, or left out'
   if (finishes !== undefined && !(typeof finishes === 'string' && finishes.trim() && !finishes.trim().includes('\n'))) return 'finishes is one line of text'
   if (withPlugin !== undefined && withPlugin !== true) return 'with-plugin is true, or left out'
-  if (each === true && when === undefined) return 'an automation with each needs when, the check that names the runs'
+  if (each === true && when === undefined) return 'an automation with each needs when, the check that names the sessions'
   if (takes !== undefined && takes !== 'first' && takes !== 'all') return 'takes is first or all, or left out'
   if (takes !== undefined && when === undefined) return 'an automation with takes needs when, the check that lists the tasks'
   if (takes !== undefined && each === true) return 'an automation has each or takes, not both'
@@ -285,13 +285,13 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * a person keeps on this computer alone, in name order. Skills are read from each folder a coding
  * agent reads skills from, the folder of the agent that runs automations first; a skill in
  * two folders is read once, from the first folder that holds its `SKILL.md`. Then the skills the
- * plugins on in the project give its runs (`plugins`): one named as a skill of the project's own
+ * plugins on in the project give its sessions (`plugins`): one named as a skill of the project's own
  * is the project's. A project with no skill and no automation of the person's schedules nothing.
  *
  * An automation kept on this computer is one file, written like a skill's: its front matter holds
- * one automation of the schedule, and its text is what a run is handed. One that cannot be listed is named
+ * one automation of the schedule, and its text is what a session is handed. One that cannot be listed is named
  * with why. One whose name a skill of the project has too is not listed, and neither are that
- * skill's commands: a run is counted by its command's name and this computer's picks are kept
+ * skill's commands: a session is counted by its command's name and this computer's picks are kept
  * under it, so the two cannot be told apart.
  */
 export async function readSchedule(repo: string, plugins: PackagePlugins, readSkills: typeof pluginSkills = pluginSkills): Promise<Schedule> {
@@ -340,7 +340,7 @@ export async function readSchedule(repo: string, plugins: PackagePlugins, readSk
       continue
     }
     if (files.has(name)) {
-      // One name, two things: a run is counted by its command's name, and this computer's picks are
+      // One name, two things: a session is counted by its command's name, and this computer's picks are
       // kept under it. Neither is listed, and the picks are taken back, so that the skill's command
       // does not start on the switch the automation was given, now or once the file is gone.
       const before = schedule.commands.length
@@ -387,7 +387,7 @@ export function skillFile(command: Pick<Automation, 'name' | 'dir'>, dir: string
 
 /**
  * The coding agents that can run a command: those whose own skills folder holds its skill. An
- * automation kept on this computer is no skill: a run is handed its text, so any agent can.
+ * automation kept on this computer is no skill: a session is handed its text, so any agent can.
  */
 export function ableAgents(command: Pick<Automation, 'dirs' | 'text'>): AgentName[] {
   return AGENTS.filter(agent => command.text !== undefined || command.dirs.includes(AGENT_SKILLS_DIR[agent]))
@@ -395,7 +395,7 @@ export function ableAgents(command: Pick<Automation, 'dirs' | 'text'>): AgentNam
 
 /**
  * The coding agent a command is made for: the one its skill names, else Claude Code when it can
- * run the command, else the one that can. Where a run is on when no person picked another, and
+ * run the command, else the one that can. Where a session is on when no person picked another, and
  * the agent the skill's own model goes with.
  */
 export function homeAgent(command: Pick<Automation, 'agent' | 'dirs' | 'text'>): AgentName {
@@ -406,9 +406,9 @@ export function homeAgent(command: Pick<Automation, 'agent' | 'dirs' | 'text'>):
 
 /**
  * The prompt a command runs with: its slash command, which the agent's harness expands, the word
- * after it handed to the skill. An automation kept on this computer is no command in a run's
+ * after it handed to the skill. An automation kept on this computer is no command in a session's
  * checkout: its prompt is its name alone, with no slash, and its text is handed over with it
- * (`ownAttached`, in `check.ts`). Either way the prompt names the command, which is what its runs are
+ * (`ownAttached`, in `check.ts`). Either way the prompt names the command, which is what its sessions are
  * counted by, whatever its text says and however the text changes.
  */
 export function commandPrompt(command: Pick<Automation, 'name' | 'text'>): string {
@@ -416,15 +416,15 @@ export function commandPrompt(command: Pick<Automation, 'name' | 'text'>): strin
 }
 
 /**
- * The command a run's prompt is counted under, so a run a person started counts against that
+ * The command a session's prompt is counted under, so a session a person started counts against that
  * command's cap and interval like a scheduled one; nothing for a prompt that names none.
  *
  * A prompt that opens with a slash names a skill's command: the automation whose name it
  * is (`/triage quick` → `triage quick`), else the one its first word is (`/work-queue now` →
- * `work-queue`). A prompt with no slash names no skill's command: it is a run of an automation
+ * `work-queue`). A prompt with no slash names no skill's command: it is a session of an automation
  * kept on this computer when it is that automation's name and nothing else (`answer-comments`).
- * The two never cross: a skill's command typed by hand is no run of an automation of that name,
- * and an automation's run is none of a skill's.
+ * The two never cross: a skill's command typed by hand is no session of an automation of that name,
+ * and an automation's session is none of a skill's.
  */
 export function promptCommand(prompt: string, schedule: Schedule): string | undefined {
   const typed = prompt.trim()

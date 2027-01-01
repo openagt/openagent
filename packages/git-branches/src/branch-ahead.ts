@@ -5,12 +5,12 @@ import { checkoutsByBranch, repoHasRemote } from './worktree.js'
 
 /**
  * How far each branch is past the base, and whether origin has it: the quick read beside
- * {@link readBranchStates}, for a caller that asks about every run's branch on a poll. It counts
+ * {@link readBranchStates}, for a caller that asks about every session's branch on a poll. It counts
  * commits and lists no file: a branch made before the repository's history was rewritten is
  * thousands of commits and files past the base, and listing its files is what made a read of
  * every branch take seconds. Every branch is answered by one `git for-each-ref`, however many are
  * asked, and the checkouts by one `git worktree list`: only a branch whose checkout is still there
- * costs a `git status` of its own, and a run's checkout stays only while it holds something.
+ * costs a `git status` of its own, and a session's checkout stays only while it holds something.
  */
 export interface BranchAhead {
   branch: string

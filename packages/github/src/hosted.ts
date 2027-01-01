@@ -14,7 +14,7 @@ import { isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammat
 // accounts lists its own, as itself, private ones too; the person's own (human) GitHub account
 // lists its public ones, read with no login (#2500: OpenAgent's access is the agent's access, and it
 // has no token of the person's); and each user or organization the person named (Settings ›
-// GitHub) is listed as the account runs use (`github repos`). The lists are read in the background
+// GitHub) is listed as the account sessions use (`github repos`). The lists are read in the background
 // and kept, so the picker never waits on GitHub but the first time.
 
 /** A repository on GitHub, not looked for on this computer. */

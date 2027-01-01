@@ -1,22 +1,22 @@
 import { readCard, readSessionDiary, sessionIdsOf, startOfId, type RecordsReader } from '@openagt/sessions'
 
-// Which skills a project's agents used, as their runs' records tell it: a skill an agent loaded
-// (its coding agent's Skill step, kept in the run's diary), and a skill a run was started with (its
-// ask is the skill's command, `/work-queue`). Only the runs of the days asked for are read: an id
-// says when its run started, so the rest are passed over unread.
+// Which skills a project's agents used, as their sessions' records tell it: a skill an agent loaded
+// (its coding agent's Skill step, kept in the session's diary), and a skill a session was started with (its
+// ask is the skill's command, `/work-queue`). Only the sessions of the days asked for are read: an id
+// says when its session started, so the rest are passed over unread.
 
 /** One skill's use, as `logs skills` says it. */
 export interface SkillUse {
   skill: string
-  /** How many times agents loaded it, or a run was started with it. */
+  /** How many times agents loaded it, or a session was started with it. */
   uses: number
-  /** In how many runs. */
+  /** In how many sessions. */
   sessions: number
   /** When it was last used, ISO. */
   lastAt: string
 }
 
-/** The skill a run was started with: its ask's command, `/work-queue …` is work-queue. */
+/** The skill a session was started with: its ask's command, `/work-queue …` is work-queue. */
 const COMMAND = /^\/([a-z0-9][a-z0-9-]*)(?:\s|$)/
 
 /** Each skill used under `dir` since `since`, the most used first. */

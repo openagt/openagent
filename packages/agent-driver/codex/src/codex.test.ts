@@ -144,9 +144,9 @@ async function spawnedWith(opts: ConstructorParameters<typeof CodexDriver>[0], s
   return seen!
 }
 
-test("a session's agent gets the run's own variables on top of the driver's environment", async () => {
-  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' } }, { env: { GH_TOKEN: 'the-run' } })
-  assert.equal(seen.env['GH_TOKEN'], 'the-run')
+test("a session's agent gets the session's own variables on top of the driver's environment", async () => {
+  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' } }, { env: { GH_TOKEN: 'the-session' } })
+  assert.equal(seen.env['GH_TOKEN'], 'the-session')
   assert.equal(seen.env['KEEP'], 'yes')
 })
 
@@ -323,7 +323,7 @@ test('a session with nothing to do in its folder is started without what it woul
   const off = [...bare.args].filter(arg => arg.startsWith('features.')).map(arg => arg.replace(/^features\.|=false$/g, ''))
   // Codex has no one switch for it: its shell, its exec and the rest ride on feature flags, which
   // go off one by one. A name Codex no longer knows is ignored by it rather than refused, so the
-  // list ageing costs the saving and never the run.
+  // list ageing costs the saving and never the session.
   assert.ok(off.includes('shell_tool') && off.includes('unified_exec'), 'the tools it would run things with')
   assert.ok(off.includes('apps') && off.includes('plugins') && off.includes('browser_use'), 'and what it would reach out with')
   assert.equal(off.length, 13)

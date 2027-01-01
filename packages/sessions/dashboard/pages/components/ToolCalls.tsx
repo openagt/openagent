@@ -11,31 +11,31 @@ import { LinesPill } from './LinesPill.js'
 import { images as keptImages } from '../../images.js'
 
 /**
- * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
+ * What a file named in a step does on a click: opens the pane that shows the session's files, on it.
  * Given by the agent's page when a module of its project has such a pane; without it the name is text.
  */
 export const OpenFile = createContext<((path: string) => void) | undefined>(undefined)
 
 /**
- * Where the run's checkout is on disk, given by the page of its run: a step says a file in it by its
+ * Where the session's checkout is on disk, given by the page of its session: a step says a file in it by its
  * path inside it (`src/app.ts`), as the project names it, and any other file by its whole path.
  */
 export const Checkout = createContext<string | undefined>(undefined)
 
 /**
- * What an opened edit's "Open diff" does: opens the pane that lists the run's changes, on that file.
+ * What an opened edit's "Open diff" does: opens the pane that lists the session's changes, on that file.
  * Given by the agent's page when a module of its project has such a pane; without it there is no press.
  */
 export const OpenChange = createContext<((path: string) => void) | undefined>(undefined)
 
 /**
- * The run whose chat the steps are in, given by the page of its run: what a module's card under a
+ * The session whose chat the steps are in, given by the page of its session: what a module's card under a
  * row of steps is about (`chat.call`). Without it, no card is drawn.
  */
 export const CallSession = createContext<UiSessionProps | undefined>(undefined)
 
 /**
- * How the run's coding agent says its calls (`CodingAgent.calls`), given by the page of its run: what
+ * How the session's coding agent says its calls (`CodingAgent.calls`), given by the page of its session: what
  * the chat words every call with. Without it, a call is said by its label.
  */
 export const SessionCalls = createContext<AgentCalls | undefined>(undefined)
@@ -151,7 +151,7 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
 /**
  * A call's words on its line, once it is done: what the agent wrote about it, else the verb and
  * what it was done to: a change says its file ("Updated notes.txt"), a click on the name opens it.
- * A read says its file by its path in the run's `checkout`, else whole, its folders cut before its
+ * A read says its file by its path in the session's `checkout`, else whole, its folders cut before its
  * name. `opens` when there is more to see on a click.
  */
 function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
@@ -314,7 +314,7 @@ function ReadDetail({ path, read }: { path: string; read: FileLines }) {
 }
 
 /**
- * A file's path on a line of its own, in the detail's code font: inside the run's checkout, the path
+ * A file's path on a line of its own, in the detail's code font: inside the session's checkout, the path
  * there (`src/app.ts`); else the whole path. Too long for its line, its folders are cut first, then
  * the middle of its name, so the name's ending stays. A click opens the file beside the chat.
  */
@@ -644,7 +644,7 @@ export function CallCards({ calls, live = false, answer = false }: { calls: read
 /**
  * A person's message, as the module that sent it for them draws it (`chat.message`): a comment on
  * a design, say, as one short row in place of everything the agent was sent. Any other message,
- * and every one where no run is known, is drawn as every message is (`children`).
+ * and every one where no session is known, is drawn as every message is (`children`).
  */
 export function ModuleMessage({ text, at, children }: { text: string; at?: string | undefined; children: ReactNode }) {
   const session = useContext(CallSession)
@@ -682,7 +682,7 @@ function claims(sent: (text: string) => boolean, text: string): boolean {
 
 /**
  * An image a call read or made, as the chat shows it: where the page loads it, its file's name,
- * and what opens its file beside the chat, for a file of the run's checkout where a pane shows those.
+ * and what opens its file beside the chat, for a file of the session's checkout where a pane shows those.
  */
 interface StepImage {
   name: string

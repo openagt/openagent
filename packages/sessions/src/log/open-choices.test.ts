@@ -9,7 +9,7 @@ import type { SessionEvent } from './session-event.js'
 const ASK: SessionEvent = { kind: 'choice', id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }
 const SAID: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'going on' } }
 
-test('a question stays open through the end of a run that ended waiting on it, whole', () => {
+test('a question stays open through the end of a session that ended waiting on it, whole', () => {
   const open = pendingChoices([SAID, ASK, { kind: 'usage', costUsd: 0.1 }, { kind: 'end', ok: false, waiting: true }])
   assert.deepEqual(open, [{ id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }])
 })
@@ -27,12 +27,12 @@ test('a message queued behind the question, taken back, leaves the question open
   assert.equal(pendingChoices([ASK, { kind: 'end', ok: false, waiting: true }, { kind: 'driver', event: { type: 'unqueued', id: 'q1' } }]).length, 1)
 })
 
-test('a run that ends for good takes its question with it: nobody would read the pick (#1359)', () => {
+test('a session that ends for good takes its question with it: nobody would read the pick (#1359)', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: false, stopped: true }]), [])
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: true }]), [])
 })
 
-test('a recorded resolution closes the question it names, in a run from before the inbox', () => {
+test('a recorded resolution closes the question it names, in a session from before the inbox', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'choice-resolved', id: 'question', picked: 'a', by: 'user' }]), [])
   assert.equal(pendingChoices([ASK, { kind: 'choice-resolved', id: 'another', picked: 'a', by: 'user' }]).length, 1)
 })

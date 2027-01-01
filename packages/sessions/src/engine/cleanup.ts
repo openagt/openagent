@@ -10,13 +10,13 @@ import { sessionsAlive } from './session-lock.js'
  * asks for the tool's files to go too (`ui.lifecycle`'s `projectRemoved`, `module.ts`). The tool
  * removes its own and nothing else: `projects` holds no list of this tool's files.
  *
- * What goes is the runs' locks and stderr files, one by one, and then the directories they left
+ * What goes is the sessions' locks and stderr files, one by one, and then the directories they left
  * empty. The settings file is the person's own writing and stays, and so does anything else
  * found there, each named with the reason. A file git tracks is never removed. The rule that
  * hides the directory from git goes only when this pass removed the directory and no other
  * checkout of the repository holds one: every checkout reads the same exclude file. While a
- * run's process is alive nothing is removed at all: its lock is what keeps a second process off
- * the run.
+ * session's process is alive nothing is removed at all: its lock is what keeps a second process off
+ * the session.
  */
 
 /** One thing left where it was, by its path from the project's root, and why. */
@@ -27,7 +27,7 @@ export interface Kept {
 
 export type CleanupOutcome =
   | { ok: true; removed: string[]; kept: Kept[] }
-  /** Runs whose process is alive on this computer: stop them first. */
+  /** Sessions whose process is alive on this computer: stop them first. */
   | { ok: false; reason: 'running'; sessions: string[] }
 
 export interface CleanupDeps {

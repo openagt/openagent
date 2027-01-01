@@ -29,7 +29,7 @@ import { useStop } from './use-stop.js'
 export interface SessionMenuOf {
   projectId: string
   agentId: string
-  /** The run works: its menu offers Stop, and no delete. */
+  /** The session works: its menu offers Stop, and no delete. */
   live: boolean
   /** The session's name, as its rename starts from it and the question before a delete says it. */
   name: string
@@ -37,7 +37,7 @@ export interface SessionMenuOf {
   session: SessionInfo | null
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
-  /** An ended run that kept a checkout of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
+  /** An ended session that kept a checkout of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
   ownFolder: boolean | undefined
   /** It works in the project's own folder: it has no branch of its own, and what it changed there stays the person's. */
   inFolder?: boolean | undefined
@@ -62,7 +62,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   const codingAgentSessionLink = describeCodingAgentSessionLink(session)
 
   // Whether this session still has a checkout of its own. A live agent is working in one; a finished
-  // run only keeps one while its work has not reached the remote (#737/E5), since that is what
+  // session only keeps one while its work has not reached the remote (#737/E5), since that is what
   // teardown waits for before reclaiming it. Without this the folder item promised the session's
   // folder and silently opened the project root instead, because the server part's `open` falls back
   // there once the worktree is gone.

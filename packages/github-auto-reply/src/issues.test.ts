@@ -10,7 +10,7 @@ import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listSessionsOnIssues, 
 import { readOwed } from './owed.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
-// run, an agent or a maintainer has already taken.
+// session, an agent or a maintainer has already taken.
 
 const SINCE = '2026-12-08T16:00:00Z'
 const LATER = '2026-12-08T16:05:00Z'
@@ -22,7 +22,7 @@ const comment = (login: string, body: string, authorAssociation = 'NONE') => ({ 
 const forIssue = (number: number): SessionCard => ({ id: `r${number}`, startedAt: LATER, status: 'running', caller: { for: `https://github.com/o/r/issues/${number}` } })
 const numbers = (found: { for: string }[]): number[] => found.map(item => Number(item.for.split('/').at(-1)))
 
-test("a new issue is told as what its run is for, with who opened it; only someone who can write to the project starts a run: an outsider's issue starts nothing", () => {
+test("a new issue is told as what its session is for, with who opened it; only someone who can write to the project starts a session: an outsider's issue starts nothing", () => {
   assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null }), issue(12, { author: { login: 'eve' }, authorAssociation: 'NONE' }), issue(13, { authorAssociation: 'CONTRIBUTOR' })]), [], SINCE), [
     { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', comments: [] },
     { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom', comments: [] },
@@ -30,7 +30,7 @@ test("a new issue is told as what its run is for, with who opened it; only someo
   ])
 })
 
-test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered, and so is one an agent's account opened (#3093)", () => {
+test("left out: opened before the row was switched on, one a session is for, one that calls the agent, one an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered, and so is one an agent's account opened (#3093)", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
@@ -38,7 +38,7 @@ test("left out: opened before the row was switched on, one a run is for, one tha
     issue(4, { body: '/agent fix it' }),
     issue(5, { authorAssociation: 'MEMBER', body: 'Fix it, @octo-agent' }),
     // A person's issue is theirs, whatever its body holds: 🤖, or an agent's words pasted with their mark.
-    issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
+    issue(6, { body: 'Found by a session.\n\n<!-- openagent -->' }),
     issue(14, { body: 'The 🤖 header overlaps the title.' }),
     issue(7, { author: { login: 'octo-agent' } }),
     // An agent's account that cannot write to the project opens an outsider's issue.
@@ -92,7 +92,7 @@ test("a report posted from the dashboard as an agent's account for a person is t
     reported(2, "_Reported by @eve, from OpenAgent's dashboard._", { authorAssociation: 'NONE' }),
     reported(3, "_Reported by Suleiman, from OpenAgent's dashboard._"),
     reported(4, "_Reported by @octo-agent, from OpenAgent's dashboard._"),
-    reported(5, 'Found by a run.'),
+    reported(5, 'Found by a session.'),
     reported(6, by, { comments: { nodes: [comment('suleimansh', 'It is on the Safe page.', 'OWNER')] }, reactions: { nodes: [{ user: { login: 'suleimansh' } }] } }),
     reported(7, by, { comments: { nodes: [comment('rom', 'Known, see #3.', 'MEMBER')] } }),
   ]
@@ -112,7 +112,7 @@ test("a report posted from the dashboard as an agent's account for a person is t
   assert.deepEqual(newIssues(answer([issue(8, { body: by })]), [], SINCE, ['suleimansh-agent']).map(one => one.by), ['dani'])
 })
 
-test("a report posted for a person starts a run, theirs, only when GitHub says they can write to the project; asked once a look for each (#2973)", async () => {
+test("a report posted for a person starts a session, theirs, only when GitHub says they can write to the project; asked once a look for each (#2973)", async () => {
   const report = (number: number, login: string) => issue(number, { author: { login: 'suleimansh-agent' }, body: `_Reported by @${login}, from OpenAgent's dashboard._\n\nIt breaks.` })
   const asked: string[][] = []
   const found = await listNewIssues('/repo', memorySettings(), {
@@ -136,12 +136,12 @@ test("a report posted for a person starts a run, theirs, only when GitHub says t
   assert.deepEqual(writesArgs('suleimansh'), ['api', 'repos/{owner}/{repo}/collaborators/suleimansh/permission', '--jq', '.user.permissions.push'])
 })
 
-test('new issues that wait for a run are told oldest first, though GitHub lists the newest first: the next free run takes the one that waited longest (#3090)', () => {
+test('new issues that wait for a session are told oldest first, though GitHub lists the newest first: the next free session takes the one that waited longest (#3090)', () => {
   const listed = [issue(3, { createdAt: '2026-12-08T16:20:00Z' }), issue(2, { createdAt: '2026-12-08T16:10:00Z' }), issue(1)]
   assert.deepEqual(numbers(newIssues(answer(listed), [forIssue(1)], SINCE)), [2, 3])
 })
 
-test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
+test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the sessions of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
   const found = await listNewIssues('/repo', memorySettings(), {
     since: SINCE,
@@ -172,7 +172,7 @@ test('when no issue changed since a read that found no new issue, a look reads n
     let now = 1_000_000
     const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, sessions: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
-    // Its run not started yet (the row's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
+    // Its session not started yet (the row's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
     changed = false
     now += 30_000
     assert.deepEqual(numbers(await look()), [1])
@@ -198,7 +198,7 @@ test('when no issue changed since a read that found no new issue, a look reads n
   }
 })
 
-test("a new issue gets 👀 as it is first told, as its run's account, and is told again with no second 👀 until a run takes it: the check's own 👀 is no other agent's (#2829)", async () => {
+test("a new issue gets 👀 as it is first told, as its session's account, and is told again with no second 👀 until a session takes it: the check's own 👀 is no other agent's (#2829)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'issues-seen-'))
   try {
     const eyes = (login: string) => ({ reactions: { nodes: [{ user: { login } }] } })
@@ -216,8 +216,8 @@ test("a new issue gets 👀 as it is first told, as its run's account, and is to
     const look = () =>
       listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [2, 1])
-    assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'runs repos/o/r/issues/1/reactions -f content=eyes'])
-    // Both wait for a run (the row's cap is held), the check's 👀 on them, whatever account runs use by then; a third, with an
+    assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'sessions repos/o/r/issues/1/reactions -f content=eyes'])
+    // Both wait for a session (the row's cap is held), the check's 👀 on them, whatever account sessions use by then; a third, with an
     // agent elsewhere's 👀, is that agent's.
     put.length = 0
     runsAs = 'other-agent'
@@ -225,12 +225,12 @@ test("a new issue gets 👀 as it is first told, as its run's account, and is to
     assert.deepEqual(numbers(await look()), [2, 1])
     assert.deepEqual(numbers(await look()), [2, 1])
     assert.deepEqual(put, [], 'no second 👀')
-    // One got its run; GitHub saying no to a 👀 still tells the issue.
+    // One got its session; GitHub saying no to a 👀 still tells the issue.
     cards = [forIssue(2)]
     open = [issue(4), ...open]
     refused = true
     assert.deepEqual(numbers(await look()), [4, 1])
-    assert.deepEqual(put, ['runs repos/o/r/issues/4/reactions -f content=eyes'])
+    assert.deepEqual(put, ['sessions repos/o/r/issues/4/reactions -f content=eyes'])
     // An agent elsewhere took one while it waited here: its 👀 is not the check's.
     open = [issue(4), issue(1, eyes('suleimansh-agent'))]
     assert.deepEqual(numbers(await look()), [4])
@@ -239,8 +239,8 @@ test("a new issue gets 👀 as it is first told, as its run's account, and is to
   }
 })
 
-test("whoever opened an issue adding to it in comments gets 👀 on each, with the issue's or at the first look after, once: the run reads them with it (#2886)", async () => {
-  // #2886: the check put 👀 on Rom's issue at 15:17:08; his two comments came at 15:17:15 and 15:17:46, and its run started
+test("whoever opened an issue adding to it in comments gets 👀 on each, with the issue's or at the first look after, once: the session reads them with it (#2886)", async () => {
+  // #2886: the check put 👀 on Rom's issue at 15:17:08; his two comments came at 15:17:15 and 15:17:46, and its session started
   // at 15:22, reading them with the issue: they got neither 👀 nor 🚀.
   const dir = await mkdtemp(join(tmpdir(), 'issues-heard-'))
   try {
@@ -254,7 +254,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
       listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/1/reactions -f content=eyes'])
-    // Its run waits for a free one; meanwhile he adds two comments, and an outsider one.
+    // Its session waits for a free one; meanwhile he adds two comments, and an outsider one.
     put.length = 0
     open = [rom(said('c1'), said('c2'), said('c3', 'eve', 'NONE'))]
     const told = await look()
@@ -272,7 +272,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
   }
 })
 
-test("a new issue's run owes it, as a call, and the comments its opener wrote in it, each as it gets its 👀, but one written to a person: its agent puts its 🚀 on each and clears it (#3024)", async () => {
+test("a new issue's session owes it, as a call, and the comments its opener wrote in it, each as it gets its 👀, but one written to a person: its agent puts its 🚀 on each and clears it (#3024)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'issues-owed-'))
   try {
     const url = 'https://github.com/o/r/issues/1'
@@ -282,13 +282,13 @@ test("a new issue's run owes it, as a call, and the comments its opener wrote in
     const owedFor = (thread: string, account?: string) => join(dir, `${thread.split('/').at(-1)}-${account ?? 'sessions'}.json`)
     const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs: async () => async () => '{}', sessions: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
     const owed = async () => (await readOwed(owedFor(url, 'brillout-agent'))).map(({ url, said, id }) => ({ url, said, id }))
-    // Its run is told each it owes by its address, as a call's is: #3080's, told the issue alone, put no 🚀 on its two comments (#3084).
+    // Its session is told each it owes by its address, as a call's is: #3080's, told the issue alone, put no 🚀 on its two comments (#3084).
     const head = `A new issue: #1, "Dark mode" (${url}), opened by @brillout, who can write to the project.`
     assert.equal((await look())[0]!.text, `${head}\n- @brillout commented (${url}#c1):\nIt is\non Linux.`)
     assert.deepEqual(await owed(), [
       { url, said: '@brillout opened #1: Dark mode', id: 'I_1' },
       { url: `${url}#c1`, said: '@brillout on #1: It is on Linux.', id: 'c1' },
-    ], "where the run started for it as the opener's account takes it as it starts")
+    ], "where the session started for it as the opener's account takes it as it starts")
     // Once each: a comment written since is owed at the first look after it; one written to a person is not.
     open = [{ ...open[0]!, comments: { nodes: [said('c1'), said('c2'), said('c3', '@suleimansh What do you think?')] } }]
     await look()
@@ -313,7 +313,7 @@ test("where the check could not tell its own 👀 at the next look, with nowhere
   }
 })
 
-test("whoever opened an issue is its run's caller, and the run theirs: a teammate with an agent account here gets their own agent, anyone else the project's; someone who is none of this OpenAgent's people, as its guest", async () => {
+test("whoever opened an issue is its session's caller, and the session theirs: a teammate with an agent account here gets their own agent, anyone else the project's; someone who is none of this OpenAgent's people, as its guest", async () => {
   const asked: string[] = []
   // As on a computer shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
   const calledAs = async (opener: string): Promise<string | undefined> => {
@@ -336,11 +336,11 @@ test("whoever opened an issue is its run's caller, and the run theirs: a teammat
   )
   // Asked once per opener, whoever opened none is not asked.
   assert.deepEqual(asked, ['brillout', 'dani', 'eve'])
-  // Off a team, every issue is the project's own agent's; whoever opened it is the run's guest unless they are this computer's person.
+  // Off a team, every issue is the project's own agent's; whoever opened it is the session's guest unless they are this computer's person.
   assert.deepEqual((await look(async () => undefined, ['brillout'])).map(item => [item.by, item.guest]), [['brillout', undefined], ['dani', true], ['eve', true], ['brillout', undefined], [undefined, undefined]])
 })
 
-test('a run started for an issue is assigned to it while it works, a new issue it answers before any ticket names it (#2610): none for a run that ended, nor one started for a pull request, a discussion or nothing', async () => {
+test('a session started for an issue is assigned to it while it works, a new issue it answers before any ticket names it (#2610): none for a session that ended, nor one started for a pull request, a discussion or nothing', async () => {
   const cards: SessionCard[] = [
     forIssue(9),
     { ...forIssue(9), id: 'r9b', status: 'waiting' },
@@ -357,10 +357,10 @@ test('a run started for an issue is assigned to it while it works, a new issue i
     { issue: 'https://github.com/o/r/issues/13', agents: ['r13'] },
   ]
   assert.deepEqual(sessionsOnIssues(cards), assigned)
-  assert.deepEqual(await listSessionsOnIssues('/p', async () => cards), assigned, 'the runs of the project, as read')
+  assert.deepEqual(await listSessionsOnIssues('/p', async () => cards), assigned, 'the sessions of the project, as read')
 })
 
-test("an issue an agent's account opened starts a run as that account, whoever's added it (#3093, #3199); nobody's when nobody is known; one of an account among the people is that person's", async () => {
+test("an issue an agent's account opened starts a session as that account, whoever's added it (#3093, #3199); nobody's when nobody is known; one of an account among the people is that person's", async () => {
   const look = async (adder: { person?: string } | undefined, people = ['brillout']) => {
     const found = await listNewIssues('/repo', memorySettings(), {
       since: SINCE,

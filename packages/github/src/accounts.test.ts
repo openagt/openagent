@@ -14,8 +14,8 @@ import { sessionFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
 import { runCli, type CliDeps } from './cli.js'
 
-// OpenAgent's own GitHub accounts, one gh folder each, and the one runs use: the person's own gh,
-// git and keychain are never read or changed. A run gets its account's folder, token and name.
+// OpenAgent's own GitHub accounts, one gh folder each, and the one sessions use: the person's own gh,
+// git and keychain are never read or changed. A session gets its account's folder, token and name.
 
 /**
  * gh as scripted: it works as the account whose folder it is given (GH_CONFIG_DIR), or as the
@@ -195,9 +195,9 @@ test('sessionEnv: the account\u2019s folder for gh; git asks the token of the he
 })
 
 test(
-  'sessionEnv: the account\u2019s name is on the commits of the run\u2019s project and its worktrees, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
+  'sessionEnv: the account\u2019s name is on the commits of the session\u2019s project and its worktrees, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
   withDir(async dir => {
-    // The environment as a run's agent has it, less any author or git settings a run this test runs in was given.
+    // The environment as a session's agent has it, less any author or git settings a session this test runs in was given.
     const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_(AUTHOR|COMMITTER|CONFIG)_/.test(name) && name !== 'GIT_CONFIG_COUNT'))
     let working: Record<string, string> = {}
     const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...gitEnv, ...working } }).trim()
@@ -226,7 +226,7 @@ test(
     working = sessionEnv('tok', account, { login: 'octo', id: 42 }, gitEnv, session)
     execFileSync('git', ['clone', '-q', project, join(folder, 'shop')], { env: gitEnv })
     assert.deepEqual([author(join(folder, 'shop')), author(tests)], ['octo <42+octo@users.noreply.github.com>', 'Tester <tester@example.com>'], 'no name: the login')
-    // A run in a project with copies of repos: its commits there are the account's too.
+    // A session in a project with copies of repos: its commits there are the account's too.
     working = sessionEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: '2026-11-21T19-02-26-646Z' }))
     assert.deepEqual([author(join(folder, 'shop')), author(project), author(tests)], [octo, octo, 'Tester <tester@example.com>'])
     rmSync(folder, { recursive: true, force: true })
@@ -266,7 +266,7 @@ test(
 )
 
 test(
-  'accounts: the card\u2019s facts, the runs\u2019 account marked; another host refused; no gh is not installed with the command that installs it',
+  'accounts: the card\u2019s facts, the sessions\u2019 account marked; another host refused; no gh is not installed with the command that installs it',
   withDir(async dir => {
     const env = { XDG_CONFIG_HOME: dir }
     account(join(dir, 'openagent-github'), 'octo')
@@ -298,7 +298,7 @@ test(
 )
 
 test(
-  'use, then env: a run gets the picked account\u2019s folder and token; --user names another; no account, or one OpenAgent does not have, is refused, never the person\u2019s gh',
+  'use, then env: a session gets the picked account\u2019s folder and token; --user names another; no account, or one OpenAgent does not have, is refused, never the person\u2019s gh',
   withDir(async dir => {
     const env = { XDG_CONFIG_HOME: dir }
     const root = join(dir, 'openagent-github')
@@ -319,7 +319,7 @@ test(
     const stranger = await run(['env', '--user', 'stranger'], { gh, env })
     assert.equal(stranger.code, 1)
     assert.equal(stranger.out['reason'], 'no-account')
-    // A login kept under one name that GitHub says is another account's: never handed to a run. (A
+    // A login kept under one name that GitHub says is another account's: never handed to a session. (A
     // token GitHub said was octo-agent's is that account's for good: this is one it was not asked about.)
     rmSync(join(root, 'octo-agent', 'verified.json'), { force: true })
     const mixed = await run(['env', '--user', 'octo-agent'], { gh: ghWith([], { whose: { 'octo-agent': 'octo' } }), env })
@@ -381,13 +381,13 @@ test(
     })
     assert.equal(asked.find(a => a.args[0] === 'repo')?.env?.['GH_CONFIG_DIR'], join(root, 'octo-agent'), 'as that account, never the person\u2019s gh')
     const org = await run(['repos', '--owner', 'vikejs'], { gh, env })
-    assert.deepEqual([org.out['login'], org.out['owner']], ['octo', 'vikejs'], 'an organization, as the account runs use')
+    assert.deepEqual([org.out['login'], org.out['owner']], ['octo', 'vikejs'], 'an organization, as the account sessions use')
     assert.equal((await run(['repos', '--owner', '../x'], { gh, env })).out['reason'], 'no-owner')
   }),
 )
 
 test(
-  'a command that talks to GitHub works as OpenAgent\u2019s account: a run\u2019s own; else the runs\u2019 one, its token for git too; with none it is refused before gh is asked',
+  'a command that talks to GitHub works as OpenAgent\u2019s account: a session\u2019s own; else the sessions\u2019 one, its token for git too; with none it is refused before gh is asked',
   withDir(async dir => {
     const root = join(dir, 'openagent-github')
     const asked: { args: string[]; env?: Record<string, string> }[] = []
@@ -402,7 +402,7 @@ test(
     await run(people, { gh, env: { XDG_CONFIG_HOME: dir } })
     const api = commits()!
     assert.deepEqual([api.env?.['GH_CONFIG_DIR'], api.env?.['GH_TOKEN'], api.env?.['GIT_CONFIG_COUNT']], [join(root, 'octo'), 'tok-octo', '4'])
-    // Inside a run: the account it was given, as it is. A gh folder of the person's own is not one.
+    // Inside a session: the account it was given, as it is. A gh folder of the person's own is not one.
     account(root, 'octo-agent', { id: 42 })
     asked.length = 0
     await run(people, { gh, env: { XDG_CONFIG_HOME: dir, GH_CONFIG_DIR: join(root, 'octo-agent') } })
@@ -414,7 +414,7 @@ test(
 )
 
 test(
-  'forget: forgetting an account takes only OpenAgent\u2019s copy, and the runs\u2019 pick that named it',
+  'forget: forgetting an account takes only OpenAgent\u2019s copy, and the sessions\u2019 pick that named it',
   withDir(async dir => {
     const env = { XDG_CONFIG_HOME: dir }
     const root = join(dir, 'openagent-github')

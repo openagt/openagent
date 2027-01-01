@@ -16,7 +16,7 @@ import { constants as zlib, createGzip } from 'node:zlib'
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
  * header to every cross-site request, so we reject any POST whose Origin is not this
  * same server — otherwise a page on `evil.com` could `fetch()` the localhost dashboard and start or
- * steer a run, and so could a page another program serves on this computer: an app an agent made,
+ * steer a session, and so could a page another program serves on this computer: an app an agent made,
  * on another port of `localhost` or another address of this computer's. An
  * absent Origin means a non-browser caller (curl, the test suite) with no ambient session to abuse,
  * so it passes. Lives here beside the mount, its only caller.
@@ -232,7 +232,7 @@ async function serveBatch(ctx: DashboardContext, req: IncomingMessage, res: Serv
  * Mount the dashboard's RPC surface (#405) on OpenAgent's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/ui/rpc`), sent
  * `[projectId, input]`, `GET /_rpc/changes` for when to
- * read the runs again. It runs in OpenAgent's process, and acts through
+ * read the sessions again. It runs in OpenAgent's process, and acts through
  * `context`.
  *
  * Cross-origin POSTs are rejected (CSRF: a page on evil.com must not steer or start a session), as

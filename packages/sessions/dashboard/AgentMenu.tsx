@@ -40,10 +40,10 @@ import type { AgentOffered } from '../src/in-dashboard/server.js'
 // picked where what runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
 //
 // Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
-// the level the next run is on are lit, as its start reads them (sessions' `starts-on.ts`).
+// the level the next session is on are lit, as its start reads them (sessions' `starts-on.ts`).
 //
 // In the launcher a pick is that session's alone, over its profile's (#3072). In a session it says
-// what the run's record keeps, and offers its model and effort among its coding agent's own (#3004),
+// what the session's record keeps, and offers its model and effort among its coding agent's own (#3004),
 // its Context too: a pick goes with the next message. In a profile's editor, over Default's: the
 // coding agent a session starts on, then what each agent starts on, whichever that is (#3232), with
 // the accounts of it that its sessions may take.
@@ -70,10 +70,10 @@ const changed = <T,>(change: Change<T>): T => Object.fromEntries(Object.entries(
 /** The account pressed in the Account row, as options keep it over `under`, the pick beneath them: `Automatic` is no pick, but where it undoes that one. */
 const accountPicked = (pressed: string, under: string | undefined): string | undefined => (pressed === AUTOMATIC_ACCOUNT && !under ? undefined : pressed)
 
-/** Whether none of the accounts a run can take is the one picked, so a session starts on the one that resets first. */
+/** Whether none of the accounts a session can take is the one picked, so a session starts on the one that resets first. */
 const isAutomatic = (view: AccountsView, picked: string | undefined): boolean => !sessionAccounts(view).some(account => account.id === picked)
 
-/** The options with agent-driver's slice changed, a run's or a profile's, an empty one left out. */
+/** The options with agent-driver's slice changed, a session's or a profile's, an empty one left out. */
 function withSlice(options: SessionOptions, slice: Change<AgentDriverOptions & ProfileAgentOptions>): SessionOptions {
   const { 'agent-driver': _was, ...rest } = options
   const kept = changed<AgentDriverOptions>(slice)
@@ -97,7 +97,7 @@ export function ModelWords({ logo, name, effort }: { logo?: string | undefined; 
 
 /**
  * The label for the current model: its name in the agent's own list, the id itself for a model the
- * list does not hold (the run is still given it, so it is said), or `undefined` when none is
+ * list does not hold (the session is still given it, so it is said), or `undefined` when none is
  * known. Never the first model (#1143): it would name a model the agent does not pass.
  */
 function modelLabel(agent: AgentOption | undefined, model: string | undefined): string | undefined {
@@ -164,7 +164,7 @@ export function AgentControl(props: UiComposerControlProps) {
 
 /**
  * The model and its level in the fewest words, as the box's menu button says them ("Opus 5.5 Low"),
- * after its coding agent's mark, and the account the run takes after a ring of how much of it is left, or
+ * after its coding agent's mark, and the account the session takes after a ring of how much of it is left, or
  * a person's icon before that is read: one icon an entry (#2501, #2674).
  */
 function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined, share: number | undefined): UiSaidEntry[] {
@@ -186,7 +186,7 @@ const FROM_NEXT = 'From your next message on'
  * In a session, say the agent and coding account from its record, and offer its model and effort
  * (#3004) and its Context (#2598): a pick goes with the next message, and the session goes on with
  * it from that message on, in the same conversation. The models are its coding agent's own: the
- * other agent could not open its conversation. A record with no Context is of a run from before
+ * other agent could not open its conversation. A record with no Context is of a session from before
  * sessions were capped, which holds the full window.
  */
 function SessionAgent({ projectId, codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
@@ -295,7 +295,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
  * How much conversation a session holds (Dani's ask, 2026-12-03; #2598): its cap, a press whose menu
  * holds the caps under the model's window, at which its agent compacts the conversation (less usage,
  * better answers, faster); or the model's full window. What is lit is what the session gets: a cap
- * at or above the window is its full window, the pick kept. A cap the menu does not list (a run's
+ * at or above the window is its full window, the pick kept. A cap the menu does not list (a session's
  * `--context`, a profile's) is read on the press, lit, and ticked in none. A model under the
  * smallest cap has none to offer: the press is greyed out, its hover saying why.
  */
@@ -485,7 +485,7 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
   const waitedLong = useLater(ACCOUNTS_WAIT_MS, !accountsKnown)
   const said = ready && (accountsKnown || waitedLong) ? saidOf(current, on.model, levels, level, slice.model === undefined) : undefined
   const name = modelLabel(current, on.model)
-  // The account the run takes, on the launcher's line, one too: its ring says how full it is, which matters most where no other takes over at its limit (#2776).
+  // The account the session takes, on the launcher's line, one too: its ring says how full it is, which matters most where no other takes over at its limit (#2776).
   const account = firstAccount(view)
   const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.left)}` : said
   const logo = current?.logo

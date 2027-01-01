@@ -47,7 +47,7 @@ export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullReques
  * Close the tickets of the project at `cwd` that `pr` closes, now that it merged: each with its
  * plan and its claim, as `tickets close --pr` does, naming `pr` where it named none. One held by a
  * person, or by a session still at work that did not open `pr`, stays open, and closes once
- * released ({@link noteMerged}). `openedBy` says whether a run opened `pr`, where its card does not
+ * released ({@link noteMerged}). `openedBy` says whether a session opened `pr`, where its card does not
  * say it yet. Answers the files closed. Throws where the project's data cannot be written.
  */
 export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner, openedBy: (session: string) => Promise<boolean> = async () => false): Promise<string[]> {

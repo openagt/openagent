@@ -29,14 +29,14 @@ describe('AgentDetails', () => {
     expect(screen.queryByText(/No spend reported yet/)).toBeNull()
   })
 
-  test('the agent and model come off the run\'s card, each by the name a person knows it by', async () => {
+  test('the agent and model come off the session\'s card, each by the name a person knows it by', async () => {
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', model: 'opus' }} />)
     await waitFor(() => expect(shown('Coding agent')).toBe('Claude Code'))
     await waitFor(() => expect(shown('Model')).toBe('Opus 5.5'))
     // The agent's mark before its name; an agent without one (Codex here) is its name alone.
     expect(screen.getByText('Coding agent').nextElementSibling?.querySelector('[aria-hidden]')).not.toBeNull()
     cleanup()
-    // What a run's card holds once Claude Code named the model it ran.
+    // What a session's card holds once Claude Code named the model it ran.
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', model: 'claude-opus-5-5' }} />)
     await waitFor(() => expect(shown('Model')).toBe('Opus 5.5'))
     cleanup()
@@ -46,7 +46,7 @@ describe('AgentDetails', () => {
     expect(screen.queryByText('Model')).toBeNull()
   })
 
-  test('how long ago the run started, off its card, the moment itself under the pointer', () => {
+  test('how long ago the session started, off its card, the moment itself under the pointer', () => {
     const at = new Date(Date.now() - 3.5 * 60 * 60_000)
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', startedAt: at.toISOString() }} />)
     expect(shown('Started')).toBe('3h ago')

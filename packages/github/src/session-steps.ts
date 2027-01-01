@@ -21,22 +21,22 @@ import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
-// GitHub's part of a run (`in-session.ts` has it done at its moments): the account the run works as, first of all; where its
+// GitHub's part of a session (`in-session.ts` has it done at its moments): the account the session works as, first of all; where its
 // branch goes, for an account that cannot write to the project; and the pull request its branch has,
-// read back once the branch is. Each is given what it needs to know of the run, and answers what it
-// found out: that goes in the run's facts (`SessionFacts.github`), which the run's record
+// read back once the branch is. Each is given what it needs to know of the session, and answers what it
+// found out: that goes in the session's facts (`SessionFacts.github`), which the session's record
 // keeps. What its agent is told is `co-authors.ts`'s and `session-link.ts`'s.
 
-/** One of OpenAgent's GitHub accounts, as a run works as it: its login, and what the run's environment gets for it. */
+/** One of OpenAgent's GitHub accounts, as a session works as it: its login, and what the session's environment gets for it. */
 export interface WorkingAs {
   login: string
   env: Record<string, string>
 }
 
-/** Where a run's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
+/** Where a session's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
 export type CommitsIn = { project?: string; session: string }
 
-/** What GitHub's part of a run works with; the real one when absent. */
+/** What GitHub's part of a session works with; the real one when absent. */
 export interface GithubSessionDeps {
   /** The newest pull request whose head is `branch` in the project at `dir`, open or closed, with its head commit; none when there is none, or GitHub cannot say. */
   requestOfBranch?: (dir: string, branch: string) => Promise<(PullRequest & { head?: string }) | undefined>
@@ -44,11 +44,11 @@ export interface GithubSessionDeps {
   requestNumbered?: (dir: string, number: number) => Promise<(PullRequest & { head?: string }) | undefined>
   /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first, each with its branch; none where GitHub cannot say. */
   requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<(PullRequest & { branch?: string })[]>
-  /** The branches the run `sessionId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
+  /** The branches the session `sessionId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
   branchesWorked?: (dir: string, since: string, sessionId: string) => Promise<string[]>
   /** Whether the repository at `dir` is on GitHub. */
   onGithub?: (dir: string) => Promise<boolean>
-  /** OpenAgent's account `user`, else the one runs use, as a run in the repository at `dir` works as it, its commits made in `commitsIn`; throws when OpenAgent has no such account. */
+  /** OpenAgent's account `user`, else the one sessions use, as a session in the repository at `dir` works as it, its commits made in `commitsIn`; throws when OpenAgent has no such account. */
   workAs?: (dir: string, user: string | undefined, commitsIn: CommitsIn) => Promise<WorkingAs>
   /** Where the checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`). */
   pushTarget?: (cwd: string, env: Record<string, string>) => Promise<PushTarget>
@@ -60,7 +60,7 @@ export const isOnGithub = async (dir: string): Promise<boolean> => (await homeUr
 /** Where the checkout at `cwd` pushes as the account in `env`. The account's fork is kept in its folder from one session to the next (`KeptForks`): the person's own login has none. */
 export const pushTargetAs = (cwd: string, env: Record<string, string>): Promise<PushTarget> => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true, ...(env['GH_CONFIG_DIR'] ? { kept: keptForksIn(env['GH_CONFIG_DIR']) } : {}) })
 
-/** OpenAgent's account `user`, else the one runs use, with the token GitHub said is its own, and its name on the commits made in `commitsIn`. */
+/** OpenAgent's account `user`, else the one sessions use, with the token GitHub said is its own, and its name on the commits made in `commitsIn`. */
 async function openagentAccount(dir: string, user: string | undefined, commitsIn: CommitsIn): Promise<WorkingAs> {
   const gh = nodeGhRunner()
   const { login, dir: home } = await accountNamed(user, dir, gh, process.env)
@@ -69,7 +69,7 @@ async function openagentAccount(dir: string, user: string | undefined, commitsIn
 
 /**
  * The git directories of `commitsIn`, as git's `gitdir:` matches them, by their real path: a
- * project's own (its common directory, its main checkout's) and its worktrees' (in it), the run's
+ * project's own (its common directory, its main checkout's) and its worktrees' (in it), the session's
  * among them; and every repository in the session's folder, where its copies of repos are. A repository elsewhere, such as one a
  * test makes in the temporary folder, is not among them, and commits as its own config says.
  */
@@ -90,7 +90,7 @@ function realPath(path: string): string {
   }
 }
 
-/** The run {@link pushToFork} makes ready to push. */
+/** The session {@link pushToFork} makes ready to push. */
 export interface PushesFrom {
   /** How far it takes its work. */
   publish?: Publish | undefined
@@ -105,10 +105,10 @@ export interface PushesFrom {
 }
 
 /**
- * A run told to publish (its Auto level is a branch, a pull request or a merge) whose account cannot write to the project
+ * A session told to publish (its Auto level is a branch, a pull request or a merge) whose account cannot write to the project
  * pushes to the account's fork, made ready now: the session of vikejs/vike as brillout-agent pushed to the project, was
  * refused, and ended with no pull request. Its checkout pushes there from here on, and its pull request goes from there.
- * Where that could not be settled (GitHub not reached, a fork that cannot be made ready), the run is told what failed; its
+ * Where that could not be settled (GitHub not reached, a fork that cannot be made ready), the session is told what failed; its
  * push then says why. So do its copies of repos on GitHub, the ones made as it starts, and the ones its agent brings in
  * later (`branches add`, made ready with `github fork` as they are copied in): a session started with "Any projects" that
  * copied vike in pushed to vikejs/vike, and was refused.
@@ -143,7 +143,7 @@ function whereTo(target: PushTarget, ghConfigDir: string | undefined, copy?: str
 /** This package's command, beside `dist/`: what a copy brought in later is made ready with. */
 const GITHUB_BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
 
-/** The run {@link workAsAccount} finds the account of. */
+/** The session {@link workAsAccount} finds the account of. */
 export interface WorksAs {
   id: string
   /** The project it is in; none for a session with no project. */
@@ -153,23 +153,23 @@ export interface WorksAs {
   caller?: TeamCaller | undefined
   /** It works in the project's own folder. */
   inFolder?: boolean
-  /** The account the Default profile names, for a run none was picked for. It may be one this computer no longer has. */
+  /** The account the Default profile names, for a session none was picked for. It may be one this computer no longer has. */
   defaultLogin?: string | undefined
 }
 
 /**
- * The run works as one of OpenAgent's GitHub accounts, never the person's own login: the one
+ * The session works as one of OpenAgent's GitHub accounts, never the person's own login: the one
  * picked for it (`options.github.account`, that of a profile picked for it among them), else the
- * one the Default profile names, else the account runs use. What its
- * environment gets for it is the run's from then on, its agent's and its own git's, and its login
- * goes on its record; nothing is answered for a run that works as none. The repository that decides is the project's: a project on no GitHub
+ * one the Default profile names, else the account sessions use. What its
+ * environment gets for it is the session's from then on, its agent's and its own git's, and its login
+ * goes on its record; nothing is answered for a session that works as none. The repository that decides is the project's: a project on no GitHub
  * repository works as no account of this module's, and one picked an account there is refused. A
  * session with no project works as its account whatever its repos, and with none: its folder is on
  * no host, and it may reach GitHub all the same (a clone, a new repository, the person's pull
  * requests). With no account picked and none OpenAgent has, such a session goes on as no account:
- * it may need none. An account picked for the run that cannot be worked as is refused, rather than
+ * it may need none. An account picked for the session that cannot be worked as is refused, rather than
  * run as someone else; the Default profile's that this computer no longer has gives way to the
- * account runs use.
+ * account sessions use.
  */
 export async function workAsAccount({ id, project, options, caller, inFolder = false, defaultLogin }: WorksAs, { onGithub = isOnGithub, workAs = openagentAccount }: GithubSessionDeps = {}): Promise<WorkingAs | undefined> {
   const picked = options?.account
@@ -181,8 +181,8 @@ export async function workAsAccount({ id, project, options, caller, inFolder = f
   const dir = project?.dir ?? homedir()
   const commitsIn: CommitsIn = { ...(project ? { project: project.dir } : {}), session: id }
   const kept = picked === undefined ? defaultLogin : undefined
-  // On a computer shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
-  // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's run goes on as
+  // On a computer shared by a team, the session works as an account of its person's, or a shared one (team.ts): never someone else's,
+  // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's session goes on as
   // the computer's own does.
   if (caller && !caller.guest) {
     const all = accountLogins(accountsRoot(process.env))
@@ -226,7 +226,7 @@ async function requestsOpenedOn(dir: string, { branches, since, author }: { bran
     .map(pr => ({ number: pr.number, url: pr.url, branch: pr.branch }))
 }
 
-/** The run {@link readRequest} reads the pull requests of. */
+/** The session {@link readRequest} reads the pull requests of. */
 export interface RequestsOf {
   id: string
   /** The project it is in; none for a session with no project. */
@@ -244,29 +244,29 @@ export interface RequestsOf {
 }
 
 /**
- * The pull request the agent opened, if any, read back off the branch the run's work is on; a
- * run with no branch has none. The run's request and the ones it opened before: a request other
- * than the run's puts that one among the earlier ones, each once, and never the run's own, so work
+ * The pull request the agent opened, if any, read back off the branch the session's work is on; a
+ * session with no branch has none. The session's request and the ones it opened before: a request other
+ * than the session's puts that one among the earlier ones, each once, and never the session's own, so work
  * moved back to a branch takes its request back. The requests it opened on branches it left on the
  * way (`leftOn`: a session sent one task after another, each on a branch of its own, all in one
- * run) are earlier ones too, oldest first. The earlier ones are said whenever the run has had any,
+ * session) are earlier ones too, oldest first. The earlier ones are said whenever the session has had any,
  * so a list emptied by the work moving back is said too. Then the ones it opened from anywhere
  * else, which it noted as it opened them ({@link readNotedRequests}). `since` is when the agent
  * started in this process, none when it never did: the requests it opened are the ones opened since.
- * What is known of the run, with what was read; `known` as it is when nothing was.
+ * What is known of the session, with what was read; `known` as it is when nothing was.
  */
 export async function readRequest(session: RequestsOf, since: string | undefined, deps: GithubSessionDeps = {}): Promise<GitHostFacts | undefined> {
   const { requestOfBranch = branchRequest, requestNumbered = numberedRequest, requestsOpened = requestsOpenedOn, branchesWorked: leftOf = branchesWorked } = deps
   const author = session.known?.account
   const opened = (dir: string, branches: readonly string[]): Promise<CopyRequest[]> =>
     since === undefined || branches.length === 0 ? Promise.resolve([]) : requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])
-  /** The requests the run's agent opened on the other branches it worked on since it started: a session sent one task after another opens one on each. */
+  /** The requests the session's agent opened on the other branches it worked on since it started: a session sent one task after another opens one on each. */
   const leftOn = async (dir: string, branch: string): Promise<PullRequest[]> => {
     if (since === undefined || session.workspace === undefined) return []
     const branches = await leftOf(session.workspace, since, session.id).catch(() => [])
     return (await opened(dir, branches.filter(name => name !== branch))).map(({ number, url }) => ({ number, url }))
   }
-  /** The requests the run's agent opened since it started from any branch of its copy at `dir`: a copy is the session's alone, and a second branch made in it (`branches create`) is the agent's (#2577). */
+  /** The requests the session's agent opened since it started from any branch of its copy at `dir`: a copy is the session's alone, and a second branch made in it (`branches create`) is the agent's (#2577). */
   const openedInCopy = async (dir: string): Promise<CopyRequest[]> => (since === undefined ? [] : opened(dir, await localBranches(dir)))
   let known = await readCopyRequests(session, requestOfBranch, openedInCopy)
   known = await readProjectRequest({ ...session, known }, requestOfBranch, requestNumbered, leftOn)
@@ -274,8 +274,8 @@ export async function readRequest(session: RequestsOf, since: string | undefined
 }
 
 /**
- * The project's request of the run's branch, and the ones it opened before: see {@link readRequest}. A branch with no
- * request of its own name, on a run whose record names none yet, has the request the run was called on when its work is
+ * The project's request of the session's branch, and the ones it opened before: see {@link readRequest}. A branch with no
+ * request of its own name, on a session whose record names none yet, has the request the session was called on when its work is
  * on it ({@link requestCalledOn}).
  */
 async function readProjectRequest(session: RequestsOf, requestOfBranch: NonNullable<GithubSessionDeps['requestOfBranch']>, requestNumbered: NonNullable<GithubSessionDeps['requestNumbered']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<GitHostFacts | undefined> {
@@ -300,12 +300,12 @@ async function readProjectRequest(session: RequestsOf, requestOfBranch: NonNulla
 }
 
 /**
- * The pull request the run was called on, when the run's work is on it: a contributor's, from a fork that lets the
- * project's maintainers push to it, which the run pushed to by its address (`editableForkLine` in github-auto-reply).
+ * The pull request the session was called on, when the session's work is on it: a contributor's, from a fork that lets the
+ * project's maintainers push to it, which the session pushed to by its address (`editableForkLine` in github-auto-reply).
  * Its branch has no request of its own name, and git keeps no ref of a push to an address, so its commits read as never
- * pushed, a week after the request merged (#2982). The request is the run's when its head holds the branch's last
- * commit, and that commit is not in the one the branch was made at: commits the run made on top and could not push still
- * wait on the person, and a branch with no commit past where it was made holds none of the run's work, though the request
+ * pushed, a week after the request merged (#2982). The request is the session's when its head holds the branch's last
+ * commit, and that commit is not in the one the branch was made at: commits the session made on top and could not push still
+ * wait on the person, and a branch with no commit past where it was made holds none of the session's work, though the request
  * may hold that commit.
  */
 async function requestCalledOn({ calledOn: called, work }: RequestsOf, dir: string, branch: string, requestNumbered: NonNullable<GithubSessionDeps['requestNumbered']>, git: GitRunner = nodeGitRunner()): Promise<PullRequest | undefined> {
@@ -327,15 +327,15 @@ async function numberedRequest(dir: string, number: number): Promise<(PullReques
 }
 
 /**
- * The requests the run's agent opened with `github open` that no folder of the run's has, noted
+ * The requests the session's agent opened with `github open` that no folder of the session's has, noted
  * beside its log (`opened.ts`): from a clone it made outside its session (`/tmp/vike-react`), gone
  * by now as often as not (#2664). One of another repository's is kept with the copies' (`copyPrs`),
  * by its repository's name; one of the project's own, opened from a clone of it, with the ones the
- * run opened before (`earlierPrs`). One the run's record names already stays where it is.
+ * session opened before (`earlierPrs`). One the session's record names already stays where it is.
  */
 async function readNotedRequests({ id, project, workspace, inFolder = false, known }: RequestsOf): Promise<GitHostFacts | undefined> {
   if (workspace === undefined) return known
-  // Beside its log, which a run that works in the project's folder keeps in its own.
+  // Beside its log, which a session that works in the project's folder keeps in its own.
   const noted = await readOpened(openedNoteIn(project && inFolder ? worktreePath(project.dir, id) : workspace, id))
   if (noted.length === 0) return known
   const before = known ?? {}
@@ -352,12 +352,12 @@ async function readNotedRequests({ id, project, workspace, inFolder = false, kno
   }
 }
 
-/** A request of one of the run's copies, as it is read back: the branch it is from where that is known. */
+/** A request of one of the session's copies, as it is read back: the branch it is from where that is known. */
 type CopyRequest = PullRequest & { branch?: string }
 
 /**
- * The pull requests of the run's copies of other repositories, read back off each copy, whoever
- * opened them (the agent with `gh`, or a press), and kept on the run's record beside the project's,
+ * The pull requests of the session's copies of other repositories, read back off each copy, whoever
+ * opened them (the agent with `gh`, or a press), and kept on the session's record beside the project's,
  * so its row counts them: the one of the branch each copy is on now, and every one its agent opened
  * since it started from any other branch of the copy (`openedInCopy`): a session that made a second
  * checkout in its copy (`branches create`) and opened a request from it, or switched the copy to a
@@ -365,7 +365,7 @@ type CopyRequest = PullRequest & { branch?: string }
  * address: a request whose branch is gone is still the session's. Each copy's are together, oldest
  * first (`keptByCopy`). The copies are the ones its session's
  * folder holds: the ones made as it started, and the ones the agent brought in while it went on
- * (`add`, Auto), which the run's facts never name. A branch with no request of its own name may
+ * (`add`, Auto), which the session's facts never name. A branch with no request of its own name may
  * carry one under another (`requestCarried`): a contributor's, checked out with `gh pr checkout`
  * and renamed, that the session's commits were made for, though it could not push them (#2807).
  */

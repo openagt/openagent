@@ -26,7 +26,7 @@ async function project(): Promise<ProjectRef> {
   return { id: 'p', name: 'p', dir }
 }
 
-test("a finished run's work left on this computer is what waits on the person: its commits never pushed, as its project's runs say it", async () => {
+test("a finished session's work left on this computer is what waits on the person: its commits never pushed, as its project's sessions say it", async () => {
   const p = await project()
   const origin = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-origin-')))
   try {
@@ -53,7 +53,7 @@ test("a finished run's work left on this computer is what waits on the person: i
   }
 })
 
-test("a session with no project whose copy of a project holds a commit never pushed waits on the person, as a project's run does", async () => {
+test("a session with no project whose copy of a project holds a commit never pushed waits on the person, as a project's session does", async () => {
   const p = await project()
   const origin = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-origin-')))
   const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-sessions-')))

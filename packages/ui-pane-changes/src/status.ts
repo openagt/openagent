@@ -4,7 +4,7 @@ import { nodeGitRunner, type GitRunner } from '@openagt/git'
 // path -> state. Forgiving: a non-repo / failed git yields `{}`.
 
 /**
- * One changed file's git state. `added` is a new file git knows of: one a commit created (a run's
+ * One changed file's git state. `added` is a new file git knows of: one a commit created (a session's
  * committed change, `session.ts`), or one staged and not yet committed (`A` in the index column); a new
  * file git does not know of is `untracked`.
  */
@@ -13,7 +13,7 @@ export type FileGitStatus = 'untracked' | 'added' | 'modified' | 'deleted'
 /**
  * Read each changed file's status from `git status --porcelain`, keyed by repo-relative path.
  * `??` is untracked, a `D` in either column is deleted, a new file staged (`A` first) is added,
- * anything else reads as modified. A rename is a file gone and one new, as in what a run committed (`session.ts`).
+ * anything else reads as modified. A rename is a file gone and one new, as in what a session committed (`session.ts`).
  * A repository of its own in the checkout is one path. Returns `{}` when the path is not a git repo.
  */
 export async function readFileStatuses(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Record<string, FileGitStatus>> {

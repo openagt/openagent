@@ -170,7 +170,7 @@ test("a new account signs in with Claude Code's own `claude auth login`, in a fo
     assert.equal(logins.addedLoginThere?.({ name: 'Old', login: 'sk-ant-oat01-old' }, env), false)
   }))
 
-test("the person's own account whose login has ended can be added: no run can use that login, and no list shows it (#3445)", () =>
+test("the person's own account whose login has ended can be added: no session can use that login, and no list shows it (#3445)", () =>
   inDir(async env => {
     await signedInAs(env, { accountUuid: 'own-uuid', emailAddress: 'ada@example.com' })
     const own = join(env['HOME']!, '.claude')

@@ -9,7 +9,7 @@ import { createCheckout } from './checkout.js'
 import { readBranchStates } from './branch-state.js'
 import { repoHasRemote } from './worktree.js'
 
-// How many gits a run's page starts for its branch: its handoff and its pull request ask the same
+// How many gits a session's page starts for its branch: its handoff and its pull request ask the same
 // branch a moment apart, and every git started holds OpenAgent while it forks.
 
 const git = nodeGitRunner()

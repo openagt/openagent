@@ -28,7 +28,7 @@ const host = defineModule<GitPlugin>({
   },
 })
 
-test('the profile a run is on is read off the environment by its id; Default is none; a word that is no id is refused', () => {
+test('the profile a session is on is read off the environment by its id; Default is none; a word that is no id is refused', () => {
   assert.equal(profileNamed({}), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: '' }), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: 'default' }), undefined)
@@ -67,7 +67,7 @@ test('the profile named is read through the store; one this computer does not ha
   assert.deepEqual(await sessionProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
   assert.deepEqual(said, [])
   assert.deepEqual(await sessionProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
-  assert.match(said[0]!, /no agent profile gone on this computer: the run is on Default/)
+  assert.match(said[0]!, /no agent profile gone on this computer: the session is on Default/)
   const unreadable = { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }
   assert.deepEqual(await sessionProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
 })
@@ -92,7 +92,7 @@ test('a profile\'s Claude and Codex accounts apply where this computer has them:
   }
 })
 
-test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the run goes as no account", async () => {
+test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the session goes as no account", async () => {
   const repo = await testRepo()
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
   const plugins = createPlugins([{ module: host }])

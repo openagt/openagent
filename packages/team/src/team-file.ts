@@ -128,7 +128,7 @@ export function mayEnter(team: Team, login: string): boolean {
 }
 
 /**
- * The teammate `login` is, as a call or a run is for them: an owner or a member, on a computer whose
+ * The teammate `login` is, as a call or a session is for them: an owner or a member, on a computer whose
  * Team mode is on; none for anyone else, and for every login while Team mode is off.
  */
 export function teammateOf(team: Team, login: string): TeamCaller | undefined {

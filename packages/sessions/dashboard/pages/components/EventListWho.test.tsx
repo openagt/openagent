@@ -122,7 +122,7 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
 
 test("the scheduler's message: each comment, red check or conflict in one bubble, a line of who and where over its words; the text the agent was sent behind its command", () => {
   const PR = 'https://github.com/openagt/openagent/pull/2618'
-  const found = `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\nYou are called on pull request #2618 (${PR}), "Context":\n- @suleimansh commented (${PR}#issuecomment-1):\nCan it change mid-session?\n- @suleimansh on src/a.ts line 12 (${PR}#discussion_r2):\nA typo here.`
+  const found = `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\nYou are called on pull request #2618 (${PR}), "Context":\n- @suleimansh commented (${PR}#issuecomment-1):\nCan it change mid-session?\n- @suleimansh on src/a.ts line 12 (${PR}#discussion_r2):\nA typo here.`
   const { container } = render(
     <EventList
       events={[
@@ -178,7 +178,7 @@ test("under each of the scheduler's messages its automation's command, a working
 
 test("a session the scheduler started for a new issue: the issue in its bubble, who opened it, its number and title, not the command", () => {
   const url = 'https://github.com/openagt/openagent/issues/2628'
-  const found = `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\nA new issue: #2628, "Using Ctrl-K to select projects" (${url}), opened by @brillout, who can write to the project.`
+  const found = `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\nA new issue: #2628, "Using Ctrl-K to select projects" (${url}), opened by @brillout, who can write to the project.`
   const by = { openagent: 'scheduler' as const, row: 'reply' }
   render(<EventList events={[driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by })]} person="suleimansh" stick={false} />)
   expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@brillout openedissue #2628Using Ctrl-K to select projects')
@@ -187,7 +187,7 @@ test("a session the scheduler started for a new issue: the issue in its bubble, 
 })
 
 test("a ticket sync: a changed issue and a merged pull request, each with its title, in today's style; what the page cannot read, as the check printed it", () => {
-  const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
+  const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
   const by = { openagent: 'scheduler' as const, row: 'update-tickets' }
   const found = `${FOUND}\nAn issue changed: #2637, "Frontend deploy sync" (https://github.com/o/r/issues/2637).\nA pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.\n- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).`
   render(
@@ -196,7 +196,7 @@ test("a ticket sync: a changed issue and a merged pull request, each with its ti
         driver({ type: 'start', prompt: '/update-tickets', found, by }),
         driver({ type: 'text', text: 'Updated.' }),
         { kind: 'end', ok: true },
-        driver({ type: 'start', prompt: '/update-tickets\n\nThe scheduler continues this run with this command because its check said what is below for it.\nNothing was imported yet: this is the first import.', by }),
+        driver({ type: 'start', prompt: '/update-tickets\n\nThe scheduler continues this session with this command because its check said what is below for it.\nNothing was imported yet: this is the first import.', by }),
       ]}
       person="suleimansh"
       stick={false}
@@ -214,7 +214,7 @@ test("a wake for words still owed is no bubble, its line says so and still opens
   const comment = 'https://github.com/openagt/openagent/issues/2725#issuecomment-7609659755'
   const reminder = `On GitHub, you were handed these and have not cleared them:\n- @suleimansh on #2725: @suleimansh-agent please ask @brillout-agent, in your own comment, what 4 + 4 is. (${comment})`
   const by = { openagent: 'scheduler' as const, row: 'reply' }
-  const resumed = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
+  const resumed = 'The scheduler continues this session with this command because its check said what is below for it. It says why the session continues; what the work is, the command says.'
   const { container } = render(<EventList events={[driver({ type: 'start', prompt: `/reply\n\n${resumed}\n${reminder}`, by })]} person="suleimansh" stick={false} />)
   expect(screen.queryByRole('group', { name: 'Message from the scheduler' })).toBeNull()
   expect(container.textContent).not.toContain('4 + 4')
@@ -259,7 +259,7 @@ test("a Stop's bubble has the time it was pressed under it; a stop that is nobod
 
 test("a session the scheduler started for the queue: its entry by its ticket's title, linked to the ticket, and how many more wait; an entry of words alone is those words", async () => {
   const by = { openagent: 'scheduler' as const, row: 'work-queue' }
-  const started = (entries: string[]) => [driver({ type: 'start', prompt: '/work-queue', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
+  const started = (entries: string[]) => [driver({ type: 'start', prompt: '/work-queue', found: `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/a.plan.md': { title: 'Plan: Login page', href: 'tickets/a.md' }, 'tickets/b.md': { title: 'Renamed since' } })
   const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.promptCards': READERS } })
   const openPage = vi.fn()
@@ -290,7 +290,7 @@ test("a session the scheduler started for the queue: its entry by its ticket's t
 test("a session the scheduler started with /plan-tickets: a line saying what the list is, then each ticket by its title, linked to it", async () => {
   const by = { openagent: 'scheduler' as const, row: 'plan-tickets' }
   const entries = ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/gone.md']
-  const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
+  const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/2026-12-20_safe-repo-list-emojis.md': { title: 'Safe repo list emojis' } })
   const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.promptCards': READERS } })
   render(

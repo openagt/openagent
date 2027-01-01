@@ -25,7 +25,7 @@ const MODELS_MS = 15 * 60_000
 /**
  * The coding agents with the models each offers, by their names; `undefined` until answered. Each
  * account offers its own (#2523): the ones of the agent `on` names are asked on the account it
- * starts on, where one is picked, the others' on the account their runs take first. Kept for the
+ * starts on, where one is picked, the others' on the account their sessions take first. Kept for the
  * page's life, so a menu opened later names the models from its first frame; another account
  * picked, the ones known stand until its own are read. `loading`: none are known yet, and no read of them failed.
  */

@@ -7,11 +7,11 @@ import { byGivenName } from './given-name.js'
 import { COPIES_DIR, SESSIONS_DIR, formatDiary, formatSessionCard, parseDiary, parseSessionCard, personDir, sessionCardFile, sessionDiaryFile, isSessionId, type ListedSession, type AnyDiaryLine, type SessionCard, type SessionPatch } from './record.js'
 import { findEntry, readCard, readCards, type RecordsReader } from './records.js'
 
-// Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
+// Where the sessions live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
 // in the personal folder. This module reads that directory, walking it as `records.ts` does, and
 // writes through the caller's funnel. The `logs` command reads with `records.ts` alone.
 //
-// A run is recorded in its project's data, a session with no project in the sessions home; and
+// A session is recorded in its project's data, a session with no project in the sessions home; and
 // again in the data of each project it has a copy of (`COPIES_DIR`), so that project's reply check
 // hears what is said on the pull requests it opened there, and its logs list a session with no
 // project: every write, patch and delete of its record goes to each of them after its own.
@@ -27,7 +27,7 @@ export interface RecordDeps extends Partial<RecordFiles> {
   funnel?: RecordFunnel
   git?: GitRunner
   /**
-   * The folders of the projects on this computer's list: a run is recorded in the data of each of
+   * The folders of the projects on this computer's list: a session is recorded in the data of each of
    * them it has a copy of, too. Without it, where it is alone.
    */
   projects?: () => Promise<readonly string[]>
@@ -50,12 +50,12 @@ export function resolveRecordDeps(deps: RecordDeps): RecordFiles & { funnel: Rec
   }
 }
 
-/** The runs directory inside the project's data. */
+/** The sessions directory inside the project's data. */
 function sessionsDir(data: string): string {
   return join(data, SESSIONS_DIR)
 }
 
-/** The project's runs directory, from anywhere in the project's clone. */
+/** The project's sessions directory, from anywhere in the project's clone. */
 export async function sessionsPath(root: string, git: GitRunner = nodeGitRunner()): Promise<string> {
   return sessionsDir(await dataDir(await dataScopeAt(root, git)))
 }
@@ -65,7 +65,7 @@ function asRecords(r: RecordFiles): RecordsReader {
   return { list: dir => r.list(dir), read: path => r.read(path).catch(() => undefined) }
 }
 
-/** The card and diary paths of one run inside the project's data, searched across every person's directory; `undefined` when it is nowhere. */
+/** The card and diary paths of one session inside the project's data, searched across every person's directory; `undefined` when it is nowhere. */
 async function locate(data: string, id: string, r: RecordFiles): Promise<{ card: string; diary: string } | undefined> {
   if (!isSessionId(id)) return undefined
   const dir = sessionsDir(data)
@@ -74,9 +74,9 @@ async function locate(data: string, id: string, r: RecordFiles): Promise<{ card:
 }
 
 /**
- * Every run of the project, newest first, each with the person it is
+ * Every session of the project, newest first, each with the person it is
  * kept under: each person's directory is read, a card that does not parse is skipped. `since`
- * (epoch ms) keeps only the runs started at or after it. Never throws: a missing directory is no runs.
+ * (epoch ms) keeps only the sessions started at or after it. Never throws: a missing directory is no sessions.
  */
 export async function listSessions(root: string, opts: { since?: number } = {}, deps: RecordDeps = {}): Promise<ListedSession[]> {
   const r = resolveRecordDeps(deps)
@@ -86,7 +86,7 @@ export async function listSessions(root: string, opts: { since?: number } = {}, 
 }
 
 /**
- * The runs of elsewhere that had a copy of the project (`COPIES_DIR`), as their records were copied
+ * The sessions of elsewhere that had a copy of the project (`COPIES_DIR`), as their records were copied
  * into its data, each with the person it is kept under: what works on the project from a session
  * with no project or from another project, its pull requests among it. Never throws: none is none.
  */
@@ -95,7 +95,7 @@ export async function listCopiedSessions(root: string, deps: RecordDeps = {}): P
   return readCards(asRecords(r), join(await dataDir(await dataScopeAt(root, r.git)), COPIES_DIR))
 }
 
-/** One run of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */
+/** One session of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */
 export async function findCopiedSession(root: string, id: string, deps: RecordDeps = {}): Promise<SessionCard | undefined> {
   if (!isSessionId(id)) return undefined
   const r = resolveRecordDeps(deps)
@@ -104,31 +104,31 @@ export async function findCopiedSession(root: string, id: string, deps: RecordDe
   return session && readCard(asRecords(r), dir, session)
 }
 
-/** Where a copied run's own record is, and where it goes on: its project's folder, or the sessions home for a session with no project. */
+/** Where a copied session's own record is, and where it goes on: its project's folder, or the sessions home for a session with no project. */
 export function copyHome(card: SessionCard): string {
   return card.projectDir ?? sessionsHome()
 }
 
-/** Where one run's two files sit, or `undefined` when the run is not there. */
+/** Where one session's two files sit, or `undefined` when the session is not there. */
 export async function sessionFiles(root: string, id: string, deps: RecordDeps = {}): Promise<{ card: string; diary: string } | undefined> {
   const r = resolveRecordDeps(deps)
   return locate(await dataDir(await dataScopeAt(root, r.git)), id, r)
 }
 
-/** One run's card, or `undefined` when there is no such run or its card does not parse. */
+/** One session's card, or `undefined` when there is no such session or its card does not parse. */
 export async function findSession(root: string, id: string, deps: RecordDeps = {}): Promise<SessionCard | undefined> {
   const r = resolveRecordDeps(deps)
   const files = await sessionFiles(root, id, deps)
   return files ? parseSessionCard(await r.read(files.card).catch(() => '')) : undefined
 }
 
-/** The runs `ids` of the project alone, each with the person it is kept under, as {@link listSessions} has them: no other run's card is read. */
+/** The sessions `ids` of the project alone, each with the person it is kept under, as {@link listSessions} has them: no other session's card is read. */
 export async function findSessions(root: string, ids: readonly string[], deps: RecordDeps = {}): Promise<ListedSession[]> {
   const r = resolveRecordDeps(deps)
   return readCards(asRecords(r), await sessionsPath(root, r.git), new Set(ids))
 }
 
-/** One run's diary, every line: `[]` for a run with no diary file, `undefined` for no such run. */
+/** One session's diary, every line: `[]` for a session with no diary file, `undefined` for no such session. */
 export async function readDiary(root: string, id: string, deps: RecordDeps = {}): Promise<AnyDiaryLine[] | undefined> {
   const r = resolveRecordDeps(deps)
   const files = await sessionFiles(root, id, deps)
@@ -138,31 +138,31 @@ export async function readDiary(root: string, id: string, deps: RecordDeps = {})
 
 /**
  * git's `user.email` in `root` by the person's own settings alone, without the ones the process's
- * environment adds (`GIT_CONFIG_*`). A run that works as an account of OpenAgent's has that
+ * environment adds (`GIT_CONFIG_*`). A session that works as an account of OpenAgent's has that
  * account's name put on the commits made in its project through them: whom the commits are by,
- * not who started the run. Empty where the person's own settings name nobody, or git cannot say.
+ * not who started the session. Empty where the person's own settings name nobody, or git cannot say.
  */
 function ownEmail(root: string): Promise<string> {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_CONFIG_(COUNT$|KEY_|VALUE_)/.test(key)))
   return new Promise(resolve => execFile('git', ['config', 'user.email'], { cwd: root, env, timeout: 10_000 }, (err, stdout) => resolve(err ? '' : String(stdout).trim())))
 }
 
-/** Whom a run was started for on a computer shared by a team, as its runner's mark keeps it. */
+/** Whom a session was started for on a computer shared by a team, as its runner's mark keeps it. */
 function startedForOf(card: SessionCard): TeamCaller | undefined {
   const mark = card.caller?.['runner']
   return mark && typeof mark === 'object' ? teamCallerOf((mark as Record<string, unknown>)['startedFor']) : undefined
 }
 
 /**
- * Record a run: its card and its diary, under the directory of the person who
- * started it, the one the repository commits as by the person's own settings (an account the run
- * works as is not that person; where those settings name nobody, whoever git commits as there) — or where the run already sits, when it does, so a run recorded again
+ * Record a session: its card and its diary, under the directory of the person who
+ * started it, the one the repository commits as by the person's own settings (an account the session
+ * works as is not that person; where those settings name nobody, whoever git commits as there) — or where the session already sits, when it does, so a session recorded again
  * (its ending, written by a later process) stays in one place, and under the name a person gave it. Never throws.
  */
 export async function writeSession(root: string, card: SessionCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
   const r = resolveRecordDeps(deps)
-  if (!isSessionId(card.id)) return { ok: false, error: `not a run id: ${card.id}` }
-  // On a computer shared by a team, the run is its person's, under their address at GitHub: not the computer's git user's.
+  if (!isSessionId(card.id)) return { ok: false, error: `not a session id: ${card.id}` }
+  // On a computer shared by a team, the session is its person's, under their address at GitHub: not the computer's git user's.
   const startedFor = startedForOf(card)
   const person = personDir(startedFor ? noreplyEmail(startedFor) : (await ownEmail(root)) || (await r.git(['config', 'user.email'], root).catch(() => '')))
   kept.delete(root)
@@ -186,7 +186,7 @@ export async function writeSession(root: string, card: SessionCard, diary: reado
 /** Two folders the same once each is made absolute and loses a trailing separator. */
 const sameFolder = (a: string, b: string): boolean => resolve(a) === resolve(b)
 
-/** The repositories a run's copies opened pull requests on, by their addresses (`github.com/me/shop`), as its writer's key keeps them (`copyPrs`). */
+/** The repositories a session's copies opened pull requests on, by their addresses (`github.com/me/shop`), as its writer's key keeps them (`copyPrs`). */
 function copyPrRepositories(card: SessionCard): string[] {
   const prs = card.caller?.['copyPrs']
   if (!Array.isArray(prs)) return []
@@ -197,7 +197,7 @@ function copyPrRepositories(card: SessionCard): string[] {
 }
 
 /**
- * The projects a run is recorded in beside its own record: each on this computer's list it has a
+ * The projects a session is recorded in beside its own record: each on this computer's list it has a
  * copy of, by the folder a copy was made from (a repo ticked in Context, `branches add`), or by the
  * repository a copy of its opened a pull request on: a clone its agent made itself has no folder it
  * came from (#2770). Never its own project, nor any without the list.
@@ -222,7 +222,7 @@ async function copiedInto(root: string, card: SessionCard, r: { projects?: () =>
 }
 
 /**
- * Write the run's record into each project it is recorded in beside its own ({@link copiedInto}):
+ * Write the session's record into each project it is recorded in beside its own ({@link copiedInto}):
  * its card, naming the project it is in when it is one's, and its whole diary, read only when
  * there is somewhere to write it. Kept under the person its copy there is kept under, else `person`.
  */
@@ -246,9 +246,9 @@ async function copyEntry(data: string, id: string, r: RecordFiles): Promise<stri
 }
 
 /**
- * Patch onto a run's card what its own process does not write: a late fact, such as the branch its work
- * landed on or the pull request, or the name a person gave the run.
- * True when the card now carries it; false when there is no such run.
+ * Patch onto a session's card what its own process does not write: a late fact, such as the branch its work
+ * landed on or the pull request, or the name a person gave the session.
+ * True when the card now carries it; false when there is no such session.
  */
 export async function patchSession(root: string, id: string, patch: SessionPatch, deps: RecordDeps = {}): Promise<boolean> {
   const r = resolveRecordDeps(deps)
@@ -270,15 +270,15 @@ export async function patchSession(root: string, id: string, patch: SessionPatch
   kept.delete(root)
   const done: { card: SessionCard; diary: string; person: string } | undefined = patched
   if (done === undefined) return false
-  // A late fact may make the run another project's too: a pull request its copy opened there.
+  // A late fact may make the session another project's too: a pull request its copy opened there.
   await copyOut(root, done.card, async () => parseDiary(await r.read(done.diary).catch(() => '')), done.person, r)
   return result.ok
 }
 
 /**
- * Add lines at the end of a run's diary, as kept in the project's data: what was done to a run that
+ * Add lines at the end of a session's diary, as kept in the project's data: what was done to a session that
  * has ended, from outside it. True when its diary has them now; false when there
- * is no such run.
+ * is no such session.
  */
 export async function appendDiary(root: string, id: string, lines: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<boolean> {
   const r = resolveRecordDeps(deps)
@@ -300,7 +300,7 @@ export async function appendDiary(root: string, id: string, lines: readonly AnyD
 }
 
 /**
- * Delete a run: its card, its diary, and any other file named after its id that another package
+ * Delete a session: its card, its diary, and any other file named after its id that another package
  * keeps beside them (`<id>.<anything>`). Answers whether it was there.
  */
 export async function deleteSession(root: string, id: string, deps: RecordDeps = {}): Promise<{ ok: true; found: boolean } | { ok: false; error: string }> {
@@ -327,7 +327,7 @@ export async function deleteSession(root: string, id: string, deps: RecordDeps =
   return { ok: true, found }
 }
 
-/** Every file in `dir` named after the run `id`: its card, its diary, and any other `<id>.<anything>`. */
+/** Every file in `dir` named after the session `id`: its card, its diary, and any other `<id>.<anything>`. */
 async function removeNamed(dir: string, id: string, r: RecordFiles): Promise<void> {
   for (const name of await r.list(dir)) if (name.startsWith(`${id}.`)) await r.remove(join(dir, name))
 }
@@ -335,12 +335,12 @@ async function removeNamed(dir: string, id: string, r: RecordFiles): Promise<voi
 /** How long a project's records, once read, answer the lists of them: a dashboard asks many lists at each poll. */
 const RECORDS_KEPT_MS = 2_000
 
-/** The records each project's last kept list read, and the runs that had a folder then. */
+/** The records each project's last kept list read, and the sessions that had a folder then. */
 const kept = new Map<string, { at: number; records: Promise<ListedSession[]>; working: Set<string> }>()
 
 /**
- * A project's runs as {@link listSessions} reads them, from the last read while it is fresh: for a reader
- * that lists them again and again. `working` are the runs with a folder now: one whose folder went
+ * A project's sessions as {@link listSessions} reads them, from the last read while it is fresh: for a reader
+ * that lists them again and again. `working` are the sessions with a folder now: one whose folder went
  * since that read was recorded a moment before it went, so the records are read again then, or its
  * row would blink out until the next read. A write through this module reads them again too.
  */

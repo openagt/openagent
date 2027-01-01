@@ -36,10 +36,10 @@ export function AgentActionBar({
   activity,
 }: {
   projectId: string
-  /** Which run Stop addresses (#749). */
+  /** Which session Stop addresses (#749). */
   agentId: string
   events: SessionEvent[]
-  /** The run works, as its page knows it: its menu offers Stop. */
+  /** The session works, as its page knows it: its menu offers Stop. */
   live?: boolean
   /** The session's name: it leads the bar, and is the button of the session's menu. */
   label?: string | undefined
@@ -54,19 +54,19 @@ export function AgentActionBar({
   /** It works in the project's own folder: see `SessionMenuOf.inFolder`. */
   inFolder?: boolean
   /** Told after this session is deleted, so the caller can leave it (#1032). Given only for a
-   * finished run: absent, no delete is offered. */
+   * finished session: absent, no delete is offered. */
   onDeleted?: (() => void) | undefined
   /** Whether the details strip the caller renders under this bar is shown. */
   expanded?: boolean
   /** Given, the session's menu shows and hides that strip. */
   onToggle?: (() => void) | undefined
   /**
-   * Whether this run's own reads have answered. Until they have, the bar names the run and shows
+   * Whether this session's own reads have answered. Until they have, the bar names the session and shows
    * none of its facts: shown one by one as each read landed, the bar filled in over several steps,
-   * and a fact still on screen from the run before read as this one's.
+   * and a fact still on screen from the session before read as this one's.
    */
   ready?: boolean
-  /** How the run stands, as every list says it (`sessionState`), once it is known. */
+  /** How the session stands, as every list says it (`sessionState`), once it is known. */
   stands?: { state: string; word: string } | undefined
   /** In the background, since when its agent's turn ended on the commands it waits on there: the pill counts it, "In background · 19m". */
   since?: string | undefined
@@ -100,7 +100,7 @@ export function AgentActionBar({
           {...(onToggle ? { details: { open: expanded, onToggle } } : {})}
           resumeCommand={resumeCommand}
         />
-        {/* The run's state after its name on a desktop; a phone's bar keeps its width for the name, and
+        {/* The session's state after its name on a desktop; a phone's bar keeps its width for the name, and
             the first screenful shows the state (the failed end, the commits and their press, the question): a screen reader still hears it here,
             and is told as it changes, so a person who waits on the agent hears it end or ask. */}
         {stands !== undefined && (

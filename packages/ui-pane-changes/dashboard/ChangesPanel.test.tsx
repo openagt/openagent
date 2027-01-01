@@ -46,7 +46,7 @@ const NOT_MERGED = 'main → agent-x'
 const diffLines = (root: HTMLElement = document.body) => [...root.querySelectorAll('.font-mono > div > div')].map(line => line.textContent)
 
 describe('ChangesPanel', () => {
-  test('a run’s page lists only the files the run changed, grouped by folder, and under its header it says between which branches and that they are not merged yet', async () => {
+  test('a session’s page lists only the files the session changed, grouped by folder, and under its header it says between which branches and that they are not merged yet', async () => {
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByTitle(NOT_MERGED)).toBeTruthy())
     expect(screen.getByText('· not merged yet')).toBeTruthy()
@@ -61,7 +61,7 @@ describe('ChangesPanel', () => {
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
-  test('a run in the project’s folder lists what is not committed there, says the person’s own changes are among it, and names no branches', async () => {
+  test('a session in the project’s folder lists what is not committed there, says the person’s own changes are among it, and names no branches', async () => {
     readSession.mockResolvedValue({ source: 'folder', changes: { 'src/new.ts': changes['src/new.ts'] } })
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     expect(await screen.findByText('Uncommitted changes in the project’s folder, yours included')).toBeTruthy()
@@ -99,7 +99,7 @@ describe('ChangesPanel', () => {
     expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true')
   })
 
-  test('a click counts for the run it was made on: another run with the same file starts at its own first file', async () => {
+  test('a click counts for the session it was made on: another session with the same file starts at its own first file', async () => {
     const { rerender } = render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     fireEvent.click(await findRow(/new\.ts/))
     rerender(<ChangesPanel projectId="p1" agentId="session-2" context={context} />)
@@ -108,14 +108,14 @@ describe('ChangesPanel', () => {
     expect(row(/new\.ts/).getAttribute('aria-pressed')).toBe('false')
   })
 
-  test('a merged run keeps its list, and says it is merged', async () => {
+  test('a merged session keeps its list, and says it is merged', async () => {
     readSession.mockResolvedValue({ source: 'landed', changes: { 'src/app.ts': { status: 'modified', committed: true } }, merged: true, from: 'main', to: 'agent-x' })
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByText('· merged')).toBeTruthy())
     expect(row(/app\.ts/)).toBeTruthy()
   })
 
-  test('a run that changed nothing, a run whose changes are gone, and a run still being read each say so in one line, and one with nothing draws no search or list press', async () => {
+  test('a session that changed nothing, a session whose changes are gone, and a session still being read each say so in one line, and one with nothing draws no search or list press', async () => {
     readSession.mockResolvedValue({ source: 'unchanged', changes: {} })
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByText('This session changed no files.')).toBeTruthy())
@@ -159,7 +159,7 @@ describe('ChangesPanel\'s diffs', () => {
 })
 
 describe('ChangesPanel remembered', () => {
-  test('opened again for the same run, the pane shows what was read last at once, with no "Looking…" line, and reads again', async () => {
+  test('opened again for the same session, the pane shows what was read last at once, with no "Looking…" line, and reads again', async () => {
     const first = render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByTitle(NOT_MERGED)).toBeTruthy())
     first.unmount()
@@ -172,7 +172,7 @@ describe('ChangesPanel remembered', () => {
     expect(readSession).toHaveBeenCalledTimes(2)
   })
 
-  test('a run never seen shows the "Looking…" line until its own read answers: never another run’s list', async () => {
+  test('a session never seen shows the "Looking…" line until its own read answers: never another session’s list', async () => {
     const first = render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByTitle(NOT_MERGED)).toBeTruthy())
     first.unmount()
@@ -196,7 +196,7 @@ describe('ChangesPanel commits', () => {
     readCommit.mockResolvedValue({ 'src/app.ts': { status: 'modified', committed: true } })
   })
 
-  test('the run’s commits are under the file list, newest first, with "All changes" above them and picked', async () => {
+  test('the session’s commits are under the file list, newest first, with "All changes" above them and picked', async () => {
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)
     await waitFor(() => expect(commitRows()).toHaveLength(3))
     expect(readCommits).toHaveBeenCalledWith(expect.anything(), 'p1', 'session-1')
@@ -232,7 +232,7 @@ describe('ChangesPanel commits', () => {
     await waitFor(() => expect(screen.getAllByRole('region').filter(r => r.closest('[aria-label=Diffs]')).map(r => r.getAttribute('aria-label'))).toEqual(['src/app.ts', 'src/new.ts', 'old.txt']))
   })
 
-  test('a picked commit that is no longer one of the run’s gives way to "All changes"', async () => {
+  test('a picked commit that is no longer one of the session’s gives way to "All changes"', async () => {
     const { rerender } = render(<ChangesPanel projectId="p1" agentId="session-1" context={context} activity={1} />)
     await waitFor(() => expect(commitRows()).toHaveLength(3))
     fireEvent.click(commitRows()[2]!)
@@ -252,7 +252,7 @@ describe('ChangesPanel commits', () => {
     expect(screen.queryByText('This session changed no files.')).toBeNull()
   })
 
-  test('while the run’s files move as it ends, the commits last read stay, and so does the picked commit', async () => {
+  test('while the session’s files move as it ends, the commits last read stay, and so does the picked commit', async () => {
     const { rerender } = render(<ChangesPanel projectId="p1" agentId="session-1" context={context} activity={1} />)
     await waitFor(() => expect(commitRows()).toHaveLength(3))
     fireEvent.click(commitRows()[1]!)
@@ -577,7 +577,7 @@ describe('ChangesPanel, diffs kept up to date', () => {
   })
 })
 
-describe("a run's copies of other repositories", () => {
+describe("a session's copies of other repositories", () => {
   test('with copies the pane\'s name is a menu of the repos, the project first; a copy picked is read in its own folder', async () => {
     readRepos.mockResolvedValue(['oa-newuser', 'recipe-box'])
     render(<ChangesPanel projectId="p1" agentId="session-1" context={context} />)

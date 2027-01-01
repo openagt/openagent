@@ -7,7 +7,7 @@ import { readLine, saveLine } from './line.js'
 
 // Settings › Usage limit (#3356): where automations stop on every account of this computer, as days
 // behind or ahead of an even pace, and under it where each account stands with the line there. One
-// line for the computer, whoever's account it is and whoever the run is for.
+// line for the computer, whoever's account it is and whoever the session is for.
 
 /** How long the line rests before it is saved: a drag is many changes. */
 const SAVE_DELAY_MS = 500

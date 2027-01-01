@@ -53,7 +53,7 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 
 // ---------------------------------------------------------------- the jump
 
-/** The jump as ⌘K opens it, over this card's page: its read of every run has no OpenAgent here, so it lists what waits, the projects and the pages. */
+/** The jump as ⌘K opens it, over this card's page: its read of every session has no OpenAgent here, so it lists what waits, the projects and the pages. */
 function Jump() {
   useEffect(openJump, [])
   return (
@@ -148,7 +148,7 @@ const TYPE = [
   ['text-base', 'Prose', '16 / 24, 400: the chat, a ticket, a document'],
   ['text-sm font-medium', 'Body, a label', '14 / 20, 500: a control’s label'],
   ['text-sm', 'Body', '14 / 20, 400: a row’s title, what is read'],
-  ['text-xs text-muted-foreground', 'Meta 12:04 · 3 runs', '12 / 16, tabular figures'],
+  ['text-xs text-muted-foreground', 'Meta 12:04 · 3 sessions', '12 / 16, tabular figures'],
   ['text-2xl font-semibold', 'Website', '24 / 32 and 30 / 36'],
 ] as const
 
@@ -242,7 +242,7 @@ function Buttons() {
       </Labelled>
       <p className="text-xs text-muted-foreground">
         There is no destructive variant, so every irreversible action in the app (remove worktree,
-        delete profile, stop a run) is styled ad hoc at the call site.
+        delete profile, stop a session) is styled ad hoc at the call site.
       </p>
     </div>
   )
@@ -454,7 +454,7 @@ const SESSIONS = ['Add a login page', 'Fix the flaky upload test']
 
 function Slots() {
   const sessions = (names: string[]) => (
-    <Panel aria-label="Runs">
+    <Panel aria-label="Sessions">
       {names.map(name => (
         <PanelRow key={name} title={name} fact="4h ago" />
       ))}
@@ -555,7 +555,7 @@ function Panels() {
   return (
     <div className="space-y-8">
       <PanelGroup title="Urgent" badge={<PriorityBadge priority={8} />} count="3" action={<Button variant="link" size="sm">Queue</Button>}>
-        <PanelRow state={<StateCell state="working" />} title="Login page" meta={[<span className="font-medium text-info">Claude is on it · 4m</span>, 'from a ticket']} fact="Open run" />
+        <PanelRow state={<StateCell state="working" />} title="Login page" meta={[<span className="font-medium text-info">Claude is on it · 4m</span>, 'from a ticket']} fact="Open session" />
         <PanelRow state={<StateCell state="queued" />} title="A press: the whole row opens it, its presses after its fact" meta={['Next up', 'typed here']} fact="2nd" actions={start} onClick={() => {}} />
         <PanelRow state={<StateCell state="queued" />} title={LONG_TITLE} meta={['from a ticket', LONG_TITLE]} fact="3rd" actions={start} href="#long" onClick={() => {}} />
         <PanelRow
@@ -615,8 +615,8 @@ function Filters() {
 function Empties() {
   return (
     <div className="max-w-xl space-y-8">
-      <Empty title="No runs yet." action={<Button variant="secondary">New agent session</Button>}>
-        A run shows here from the moment an agent starts.
+      <Empty title="No sessions yet." action={<Button variant="secondary">New agent session</Button>}>
+        A session shows here from the moment an agent starts.
       </Empty>
       <Empty title="Nothing queued." />
     </div>
@@ -631,9 +631,9 @@ function Sections() {
   return (
     <div className="space-y-8">
       <Section title="Nothing in it" count="0">
-        <p className="text-sm text-muted-foreground">No run yet. Start one from the message box.</p>
+        <p className="text-sm text-muted-foreground">No session yet. Start one from the message box.</p>
       </Section>
-      <Section title={LONG_TITLE} count="40" action={<Button variant="link" size="sm">All runs</Button>}>
+      <Section title={LONG_TITLE} count="40" action={<Button variant="link" size="sm">All sessions</Button>}>
         <p className="text-sm text-muted-foreground">A long heading is cut; its count and its press stay.</p>
       </Section>
     </div>

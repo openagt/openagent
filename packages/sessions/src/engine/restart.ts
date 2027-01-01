@@ -8,35 +8,35 @@ import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
 /**
- * The runs of this computer across a stop of OpenAgent's service (#2452), which comes too as the
- * computer goes down. An update pauses none: its runs go on, and the new OpenAgent finds them by
- * their files (#3244, `across-updates.test.ts`). As the app stops, each working run is told to pause (a signal of its own to the
- * run's process): its agent's turn is interrupted where it is, as a Stop does, and its process ends
- * with the agent's, also when the agent only waits on work in the background; the run is recorded
+ * The sessions of this computer across a stop of OpenAgent's service (#2452), which comes too as the
+ * computer goes down. An update pauses none: its sessions go on, and the new OpenAgent finds them by
+ * their files (#3244, `across-updates.test.ts`). As the app stops, each working session is told to pause (a signal of its own to the
+ * session's process): its agent's turn is interrupted where it is, as a Stop does, and its process ends
+ * with the agent's, also when the agent only waits on work in the background; the session is recorded
  * `paused`, and keeps its checkout. What was said to it that the agent had not read waits for it,
- * after one line telling the agent OpenAgent restarted. Once the app is back, each paused run is
- * resumed with what waits for it, as a message to an ended run is: the line first.
+ * after one line telling the agent OpenAgent restarted. Once the app is back, each paused session is
+ * resumed with what waits for it, as a message to an ended session is: the line first.
  *
  * What cannot go on: the processes the agent ran in the background (a dev server, a long test run)
  * end with its process, and a turn's work under way (a tool call) is cut where it is. The agent is
  * told, and starts again what it needs.
  *
- * A computer that goes down with no stop pauses nothing: its runs' processes die with it. Once it
- * is up, the sweep finds each such run, its leg begun before the boot, and pauses and resumes it
+ * A computer that goes down with no stop pauses nothing: its sessions' processes die with it. Once it
+ * is up, the sweep finds each such session, its leg begun before the boot, and pauses and resumes it
  * the same way (`sweep.ts`).
  */
 
-/** The signal that pauses a run's process for a restart: of its own, so it is never taken for a Stop (SIGINT) or a kill (SIGTERM). */
+/** The signal that pauses a session's process for a restart: of its own, so it is never taken for a Stop (SIGINT) or a kill (SIGTERM). */
 export const PAUSE_SIGNAL = 'SIGUSR2'
 
-/** How long the app waits for its runs to pause before it goes on stopping: within a service's stop timeout (90 s by default). */
+/** How long the app waits for its sessions to pause before it goes on stopping: within a service's stop timeout (90 s by default). */
 export const PAUSE_WAIT_MS = 60_000
 
 let pauseAsked = false
 const legs = new Set<AbortController>()
 
 /**
- * A run's process listens for {@link PAUSE_SIGNAL} from its start: one that comes before its leg
+ * A session's process listens for {@link PAUSE_SIGNAL} from its start: one that comes before its leg
  * began pauses the leg as it begins. Without a listener, Node would end the process on it.
  */
 export function listenForPause(): void {
@@ -57,24 +57,24 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * A paused run's waiting file: the line that OpenAgent restarted first, naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
- * then `lines`, the messages and answers that reached the run and its agent never read, then
- * whatever waited already. `untaken`: the run's own prompt, when its agent never took it. It waits
+ * A paused session's waiting file: the line that OpenAgent restarted first, naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
+ * then `lines`, the messages and answers that reached the session and its agent never read, then
+ * whatever waited already. `untaken`: the session's own prompt, when its agent never took it. It waits
  * first, from whoever gave it, in place of the restart's line: no turn of the agent's was cut
- * short, so there is nothing to go on from, and the run starts as it would have.
+ * short, so there is nothing to go on from, and the session starts as it would have.
  */
 export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = [], untaken?: PromptLine): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  // OpenAgent's own line: the run's log says it goes on by OpenAgent.
+  // OpenAgent's own line: the session's log says it goes on by OpenAgent.
   const first: PromptLine = untaken ?? { kind: 'message', text: restartedPrompt(cutOff), by: { openagent: 'restart' } }
   for (const line of [first, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 
 /**
- * What a run's diary says its agent was still running, as its turn's `cutOff` would have named
+ * What a session's diary says its agent was still running, as its turn's `cutOff` would have named
  * it: its commands with no output yet, and the work it last said goes on in the background. For a
- * run whose process went down with the computer, which named nothing as it went.
+ * session whose process went down with the computer, which named nothing as it went.
  */
 export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
   const commands = new Map<unknown, string>()
@@ -87,7 +87,7 @@ export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
   return [...commands.values(), ...background]
 }
 
-/** The messages a run's diary says wait for its turn's end, never sent since, as they were queued: for a run whose process went down with the computer, and what it held with it. */
+/** The messages a session's diary says wait for its turn's end, never sent since, as they were queued: for a session whose process went down with the computer, and what it held with it. */
 export function queuedIn(diary: readonly AnyDiaryLine[]): InboxLine[] {
   const waits = new Map<unknown, Extract<InboxLine, { kind: 'message' }>>()
   for (const line of diary) {
@@ -110,7 +110,7 @@ export interface PauseDeps {
 }
 
 /**
- * Pause every run at work in `dirs` (the projects' folders and the sessions home) and wait, up to
+ * Pause every session at work in `dirs` (the projects' folders and the sessions home) and wait, up to
  * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid, by a signal. One still at work past the wait is left as it is.
  */
 export async function pauseSessions(dirs: readonly string[], deps: PauseDeps = {}): Promise<number[]> {
@@ -135,8 +135,8 @@ export async function pauseSessions(dirs: readonly string[], deps: PauseDeps = {
 }
 
 /**
- * Resume every run of this computer in `dirs` recorded `paused`, each with what waits for it, the
- * line that it restarted first: in a process of its own, as a message to an ended run is. A run
+ * Resume every session of this computer in `dirs` recorded `paused`, each with what waits for it, the
+ * line that it restarted first: in a process of its own, as a message to an ended session is. A session
  * someone resumed first has taken what waited, and its resume does nothing.
  */
 export async function resumePaused(dirs: readonly string[], deps: { resume?: typeof detachResume; host?: string; log?: (line: string) => void } = {}): Promise<string[]> {
@@ -150,7 +150,7 @@ export async function resumePaused(dirs: readonly string[], deps: { resume?: typ
         await resume(dir, { id: session.id, inbox: true })
         resumed.push(session.id)
       } catch (err) {
-        deps.log?.(`[openagent] the paused run ${session.id} could not go on: ${err instanceof Error ? err.message : String(err)}`)
+        deps.log?.(`[openagent] the paused session ${session.id} could not go on: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
   }

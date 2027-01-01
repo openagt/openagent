@@ -143,7 +143,7 @@ test('a process acting for nobody, a scheduler, reads a pick kept per person as 
   assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
 })
 
-test("a guest, a collaborator on no team whose words started a run, goes on this computer's things: every account is for them, and they survive the run's environment", () => {
+test("a guest, a collaborator on no team whose words started a session, goes on this computer's things: every account is for them, and they survive the session's environment", () => {
   const guest = guestOf('someone', ['suleimansh'])
   assert.deepEqual(guest, { login: 'someone', owner: false, owners: ['suleimansh'], guest: true })
   assert.equal(ownedFor(guest, { owner: 'brillout' }), true)

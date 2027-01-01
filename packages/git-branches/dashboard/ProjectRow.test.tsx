@@ -36,16 +36,16 @@ const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallR
 const host = fakeHost('@openagt/git-branches', { call: call as never })
 const reads = (name: string) => call.mock.calls.filter(([, called]) => called === name)
 
-/** A module's next step for the run's work (`chat.handoff`), offered whenever it is asked. */
+/** A module's next step for the session's work (`chat.handoff`), offered whenever it is asked. */
 const step: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'step', label: 'Next step', run: async () => ({ ok: true }), package: '@me/steps', module: 'steps', projects: ['p1'] }
-/** Another module's words in the row while the run works (`chat.part` at `summary`). */
+/** Another module's words in the row while the session works (`chat.part` at `summary`). */
 const Summary = ({ agentId, working }: UiSessionProps) => <span>summary {agentId} {String(working)}</span>
 const summary = (projects: string[]): MountedView<'chat.part'> => ({ place: 'chat.part', at: 'summary', id: 'changes', View: Summary, package: '@me/changes', projects })
 const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.part': [summary(['p1'])] } })
 
 const ENDED = { working: false, ended: true, saving: false }
 const WORKING = { working: true, ended: false, saving: false }
-// Each test's own run: what was read of one run's branch answers every place that asks within a second.
+// Each test's own session: what was read of one session's branch answers every place that asks within a second.
 let sessions = 0
 let id = ''
 const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
@@ -54,7 +54,7 @@ const row = () => screen.queryByRole('group', { name: /: its work$/ })
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
 
 beforeEach(() => {
-  id = `run-${++sessions}`
+  id = `session-${++sessions}`
   worktree = { branch: 'agent-x' }
   handoff = null
 })
@@ -119,7 +119,7 @@ describe('while the agent works', () => {
     await waitFor(() => expect(reads('worktree')).toHaveLength(2))
   })
 
-  test("a run with a pull request has its row, the request in it; the modules' words are said in it, and not the branch's", async () => {
+  test("a session with a pull request has its row, the request in it; the modules' words are said in it, and not the branch's", async () => {
     draw({ ...WORKING, pr: { number: 4, url: 'https://x/pull/4', state: 'open', title: 'T' } })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).getByRole('link', { name: 'This project #4' }).getAttribute('href')).toBe('https://x/pull/4')
@@ -135,7 +135,7 @@ describe('while the agent works', () => {
 })
 
 describe('once the agent has ended', () => {
-  test('a run that changed nothing has no row; one with a pull request has it', async () => {
+  test('a session that changed nothing has no row; one with a pull request has it', async () => {
     handoff = { ...PUSHED, ...NOTHING }
     const first = draw()
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
@@ -198,10 +198,10 @@ describe('once the agent has ended', () => {
     expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
   })
 
-  test('a run whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
+  test('a session whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
     for (const state of ['merged', 'closed'] as const) {
       handoff = { ...PUSHED, merged: state === 'merged' }
-      id = `run-${++sessions}`
+      id = `session-${++sessions}`
       draw({ pr: { number: 3, url: 'https://x/pull/3', state } })
       await waitFor(() => expect(row()).toBeTruthy())
       cleanup()
@@ -210,7 +210,7 @@ describe('once the agent has ended', () => {
     }
   })
 
-  test('while what an ended run changed is still read, the panel is told so, and no longer once it is', async () => {
+  test('while what an ended session changed is still read, the panel is told so, and no longer once it is', async () => {
     let answer = (_: Handoff | null) => {}
     handoff = new Promise(resolve => (answer = resolve))
     draw()
@@ -235,9 +235,9 @@ describe('once the agent has ended', () => {
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
   })
 
-  test("a branch read taken before the run's own last commit never takes the row away again, and the next read comes within seconds", async () => {
-    // The blink: a clean run commits what it was holding as it cleans up, after its turn has
-    // ended, so the read taken the moment the run ends answers for a branch with nothing on it.
+  test("a branch read taken before the session's own last commit never takes the row away again, and the next read comes within seconds", async () => {
+    // The blink: a clean session commits what it was holding as it cleans up, after its turn has
+    // ended, so the read taken the moment the session ends answers for a branch with nothing on it.
     worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: true } }
     handoff = { ...PUSHED, ...NOTHING }
     const { rerender } = draw(WORKING)
@@ -276,7 +276,7 @@ describe('once the agent has ended', () => {
   test('work landed with no pull request, or a branch merged with none, has no row: there is no step left and no request to name', async () => {
     for (const handoffNow of [{ ...PUSHED, hasRemote: false, pushed: false, landed: true }, { ...PUSHED, merged: true }]) {
       handoff = handoffNow
-      id = `run-${++sessions}`
+      id = `session-${++sessions}`
       draw()
       await waitFor(() => expect(reads('handoff')).toHaveLength(1))
       await settle()

@@ -23,7 +23,7 @@ test("a session on a ticket goes by the ticket's title, cut after its first clau
   assert.ok(cut.length <= SESSION_NAME_MAX)
 })
 
-test('planAgentFor picks the newest run whose ask names the plan; holderAgent the run the lock names', () => {
+test('planAgentFor picks the newest session whose ask names the plan; holderAgent the session the lock names', () => {
   const agents = [
     { id: 'a1', ask: 'Create tickets/2026-08-30_login-page.plan.md', status: 'done', startedAt: '2026-09-01T00:00:00Z' },
     { id: 'a2', ask: 'Plan it: Create tickets/2026-08-30_login-page.plan.md please', status: 'running', startedAt: '2026-09-02T00:00:00Z' },
@@ -96,11 +96,11 @@ test('hotLane: a claimed ticket is in the claimed lane whatever its priority, an
   assert.equal(isHighPriority(undefined), false)
 })
 
-test('claimState: a claim is worked while its run runs or waits on an answer, and held for nobody otherwise', () => {
+test('claimState: a claim is worked while its session runs or waits on an answer, and held for nobody otherwise', () => {
   assert.equal(claimState('running'), 'working')
   assert.equal(claimState('waiting'), 'working')
   for (const ended of ['done', 'stopped', 'failed']) assert.equal(claimState(ended), 'stale', ended)
-  assert.equal(claimState(undefined), 'stale', 'no run of the project holds it')
+  assert.equal(claimState(undefined), 'stale', 'no session of the project holds it')
 })
 
 test('a path under tickets/ is called what its ticket is called: a ticket by its title, a plan as the plan of its ticket, which it opens', () => {
@@ -123,7 +123,7 @@ test('a plan its ticket already has is done, unless it is outdated: the ask to w
   assert.deepEqual(namesOf([plan], [{ file: FILE, title: 'Login page', planned: true, outdated: true }]), { [plan]: { title: 'Plan: Login page', href: `tickets/${FILE}` } })
 })
 
-test('the work on a ticket is the newest run asked about its file, never one asked for its plan', () => {
+test('the work on a ticket is the newest session asked about its file, never one asked for its plan', () => {
   const sessions = [
     { id: 'plan', ask: planTicketPrompt(FILE), startedAt: '2026-08-31T00:00:00.000Z', status: 'done' },
     { id: 'old', ask: workOnTicketPrompt(FILE), startedAt: '2026-09-01T00:00:00.000Z', status: 'done' },
@@ -133,7 +133,7 @@ test('the work on a ticket is the newest run asked about its file, never one ask
   ]
   assert.equal(workAgentFor(sessions, FILE)?.id, 'queued')
   assert.equal(workAgentFor(sessions.slice(0, 2), FILE)?.id, 'old', 'the start column\'s ask ends its sentence right after the file')
-  assert.equal(workAgentFor(sessions.slice(0, 1), FILE), undefined, 'the plan\'s run did no work')
+  assert.equal(workAgentFor(sessions.slice(0, 1), FILE), undefined, 'the plan\'s session did no work')
 })
 
 test('a plan shows under its page\'s heading without its preamble and its title', () => {

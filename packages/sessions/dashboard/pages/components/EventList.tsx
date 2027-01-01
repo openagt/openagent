@@ -60,7 +60,7 @@ import {
   MessageScrollerViewport,
 } from './ui/message-scroller.js'
 
-// Presentational event log, shared by the live stream and past-run replay. Most events render as
+// Presentational event log, shared by the live stream and past-session replay. Most events render as
 // their human-readable line (the same formatter the terminal uses, so a `driver` turn reads
 // "· Read  src/app.ts" rather than raw JSON). Some things get special rows:
 //   - The message text: the user's prompt (`driver` `start`) and the agent's reply (`driver` `text`)
@@ -74,7 +74,7 @@ import {
 //   - Choice gates, when the log knows its project: an open gate is the question's card, answered
 //     in place (AskedQuestion: the module that asks draws it), when the log knows its agent too; a
 //     resolved one collapses to the AnsweredChoice ✓ card and hides its "✓ chose" line.
-//   - Screens: the newest open `screen` line at an address, before the run's end, is live: its
+//   - Screens: the newest open `screen` line at an address, before the session's end, is live: its
 //     line opens the pane that shows the screen. An earlier one stays its one
 //     line of text, and an `ended` one is hidden.
 //   - A turn's end and the spend so far are not rows, and neither is a clean end or an end waiting
@@ -111,7 +111,7 @@ function rowBox(e: SessionEvent): string {
 
 /** What the body of each row of a chat is told of the chat. */
 interface ChatOfRows {
-  /** The chat's own run, whose open question a row answers in place; none, and an open question is its log text. */
+  /** The chat's own session, whose open question a row answers in place; none, and an open question is its log text. */
   asks?: { projectId: string; agentId: string }
   /** The log's own project: whose queue and tickets its messages name. */
   projectId: string | undefined
@@ -259,7 +259,7 @@ export function EventList({
   /** What the agent is thinking, as far as it has got: the live row says it, as it says a whole
    *  thought that is the newest step. Never an event: the whole thought replaces it. */
   thinking?: string
-  /** A message just sent: its turn's prompt row, the first in a run with no prompt yet, until the
+  /** A message just sent: its turn's prompt row, the first in a session with no prompt yet, until the
    *  prompt's own line arrives and takes the same row. Being a prompt, the scroller brings it into view. */
   sending?: string | undefined
   /** The images and files that message goes with, by the names the dashboard kept them under (`attachments.ts`). */
@@ -306,7 +306,7 @@ export function EventList({
   setup?: SessionSetup | undefined
   /** Open a subagent beside the chat, by its row's key: what a subagent's row does on a click. */
   onOpenSubagent?: ((key: string) => void) | undefined
-  /** Show the run's live screen: what the row of a live screen does on a click. Without it, the
+  /** Show the session's live screen: what the row of a live screen does on a click. Without it, the
    *  row is a line of text. */
   onOpenScreen?: (() => void) | undefined
 }) {
@@ -323,7 +323,7 @@ export function EventList({
   // A message or a Stop by someone else than the session's person says who; theirs, nothing, and
   // none says who while the person is not known yet.
   const byOther = (by: By | undefined): By | undefined => (by !== undefined && person !== null && !isPerson(by, person) ? by : undefined)
-  // The lines start after the log's first: they open no run, and their first turn may have begun before them.
+  // The lines start after the log's first: they open no session, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
   // Of the turn they start in: its prompt.
@@ -353,9 +353,9 @@ export function EventList({
   // It is no message at the end, which came and then went back up.
   const sentAnswer = sending !== undefined ? answeredQuestion(sending) : undefined
   const answeredInPlace = sentAnswer && choiceRows ? [...choiceRows.rows].find(([, row]) => row.pick === undefined && row.choice.title === sentAnswer.question)?.[0] : undefined
-  // The message just sent, as the prompt line its run is about to write: dated when it was sent, so
+  // The message just sent, as the prompt line its session is about to write: dated when it was sent, so
   // the line under it comes and counts from then, the moment a message is sent, not seconds later
-  // when the run writes its first line.
+  // when the session writes its first line.
   const sentAt = useMemo(() => (sending !== undefined ? (sendingAt ?? new Date().toISOString()) : undefined), [sending, sendingAt])
   // Its row holds no time, as one being sent shows none.
   const sendingRow: SessionEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...splitAttachments(sendingAttachments ?? []) } } : undefined
@@ -393,14 +393,14 @@ export function EventList({
   // (`subagentWait`), with the same blank line; its turn never ended, and its line goes on counting.
   const waitsOnItsOwn = woken.idle || subagentWait(events)
   // A turn the person began by sending a message counts from the send, not from its prompt line,
-  // which its run writes seconds later: the count would go back to nothing when that line came.
+  // which its session writes seconds later: the count would go back to nothing when that line came.
   const lastSent = useRef<string | undefined>(undefined)
   if (sentAt !== undefined) lastSent.current = sentAt
   const newestPrompt = [...unfoldedRows].reverse().find(isPrompt)
   const sentTurn = lastSent.current !== undefined && newestPrompt !== undefined && newestPrompt !== sendingRow && withSending.find(e => isPrompt(e) && e !== sendingRow && e.at !== undefined && e.at > lastSent.current!) === newestPrompt
   const turnStart = woken.wokeAt ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
-  // stops being shown (an end the run went on after) then changes no other row's identity, and
+  // stops being shown (an end the session went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
   const idOf = (e: SessionEvent): string => rowIds.get(e) ?? `turn:${turns + 1}`
   const subagentList = subagentRows(events, working)
@@ -636,8 +636,8 @@ export function EventList({
                 const message = steered ?? textOf(e)
                 const choiceRow = choiceRows?.rows.get(e)
                 const prev = i > 0 ? rows[i - 1] : undefined
-                // The first of a run of same-kind rows carries the run's time. A subagent's row above
-                // this one breaks the run.
+                // The first of a run of same-kind rows carries the session's time. A subagent's row above
+                // this one breaks the session.
                 const chunkHead = !prev || subagentsAt.has(i) || rowGroup(prev) !== rowGroup(e)
                 const at = e.at
                 // The user's own message: a prompt, or one the agent read as it worked.

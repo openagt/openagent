@@ -23,7 +23,7 @@ import type { UiSaidEntry } from './places.js'
 import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
 
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
-// says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
+// says what the next session uses, one icon before each entry so the line reads at a glance (#2501):
 // the project with its mark, then the model and its effort after the coding agent's mark, the
 // account after a person's, then a gear for the rest (what the agent does when it finishes is a
 // set-once pick, said in the menu and on the button's hover, not on its face: #2675), and one press opens one menu with everything a session starts with. On a

@@ -5,7 +5,7 @@ import type { Kept } from './images.js'
 
 /**
  * Where the files a message goes with are kept: this computer's store, which a
- * run here is told their paths from. The message box sends each, its bytes as they are, to the
+ * session here is told their paths from. The message box sends each, its bytes as they are, to the
  * package's route as it comes in, and a chip in the chat downloads a kept one from there.
  */
 export const files = {

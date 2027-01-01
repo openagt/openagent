@@ -176,7 +176,7 @@ describe('the Activity panel', () => {
   })
 })
 
-test("a module's pane opened beside a run's chat (`ui.sessions`): its tab, shown, on that run's page alone", async () => {
+test("a module's pane opened beside a session's chat (`ui.sessions`): its tab, shown, on that session's page alone", async () => {
   const { default: definition } = await import('../../index.js')
   const { result } = renderHook(() => ({ open: useOpenPanes('p1/r1'), active: useActivePane('p1/r1'), shown: usePanelShown('p1/r1'), other: useOpenPanes('p1/r2') }))
   act(() => definition.hooks['ui.sessions']!.openPane('p1', 'r1', '@openagt/designs/designs'))

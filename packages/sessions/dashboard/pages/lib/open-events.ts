@@ -55,7 +55,7 @@ export async function openEvents(projectId: string, agentId: string, from?: numb
 
   let onEvent: ((event: PageFeedEvent) => void) | undefined
   // What comes before anyone listens: the stream is read from the moment it opens, and a server
-  // that has the run's first lines already sends them at once. Dropped, the prompt went missing.
+  // that has the session's first lines already sends them at once. Dropped, the prompt went missing.
   const held: PageFeedEvent[] = []
   let onClosed: ((err?: Error) => void) | undefined
   let closed = false

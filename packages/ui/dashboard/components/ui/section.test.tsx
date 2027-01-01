@@ -7,12 +7,12 @@ afterEach(cleanup)
 describe('Section', () => {
   test('is named by its heading, not the count beside it', () => {
     render(
-      <Section title="Runs" count="4 runs">
+      <Section title="Sessions" count="4 sessions">
         <p>rows</p>
       </Section>,
     )
-    expect(screen.getByRole('region', { name: 'Runs' }).textContent).toContain('rows')
-    expect(screen.getByRole('heading', { name: 'Runs 4 runs' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Sessions' }).textContent).toContain('rows')
+    expect(screen.getByRole('heading', { name: 'Sessions 4 sessions' })).toBeTruthy()
   })
 
   test('inside another section, its heading is one level down', () => {

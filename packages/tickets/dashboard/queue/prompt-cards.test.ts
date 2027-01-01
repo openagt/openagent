@@ -4,9 +4,9 @@ import { ListTodo } from 'lucide-react'
 import { queueCards } from './prompt-cards.js'
 import type { UiPrompt, UiPromptCard } from '@openagt/sessions/parts'
 
-// The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
+// The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard takes off
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
-const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m

@@ -65,7 +65,7 @@ export interface CliArgs {
  * Four options and nothing else: `--port` because it is the one thing a browser cannot be asked
  * and a dashboard cannot serve about itself; `--help` and `--version` because a command with
  * options owes the user both; `--update` because an update of a checkout is typed on a computer
- * whose dashboard may not run. The command runs no agent (#1774): a run is started
+ * whose dashboard may not run. The command runs no agent (#1774): a session is started
  * from the dashboard.
  */
 export function parseArgs(argv: string[]): CliArgs {

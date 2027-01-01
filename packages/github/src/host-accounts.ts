@@ -5,7 +5,7 @@ import { HOST } from './accounts.js'
 import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.js'
 import { accountsFor } from './team.js'
 
-// OpenAgent's GitHub accounts as the dashboard and the other modules ask for them outside a run:
+// OpenAgent's GitHub accounts as the dashboard and the other modules ask for them outside a session:
 // the Accounts page's list, and the accounts a listing of repositories is asked as. gh asks
 // GitHub who each account is (most of a second), so a read is answered at once with the last answer
 // while the accounts are read again behind it; a press that changes them throws the last answer away.
@@ -90,7 +90,7 @@ export function accountsChanged(): void {
 
 /** OpenAgent's GitHub accounts that GitHub still takes. */
 export async function hostAccounts(): Promise<HostAccounts[]> {
-  // On a computer shared by a team, the person's accounts and the shared ones, their runs' one first among them (team.ts).
+  // On a computer shared by a team, the person's accounts and the shared ones, their sessions' one first among them (team.ts).
   const read = accountsFor(await githubAccounts(), callerNow())
   return [{ host: HOST, logins: read.accounts.filter(account => account.ok).map(account => account.login) }]
 }

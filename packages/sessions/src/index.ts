@@ -8,7 +8,7 @@ export { listenForPause, parkForRestart, pausable } from './engine/restart.js'
 export { readyToRun, spawnSession, spawnResume, startSession, startResume, runArgs, resumeArgs, driverFor, type SpawnedSession, type SpawnedResume } from './engine/runner.js'
 export { readRunLine } from './engine/run-line.js'
 export { acquireSessionLock, lockHolder, releaseSessionLock, sessionsAlive, waitingPath } from './engine/session-lock.js'
-/** The run that started a process of this computer. */
+/** The session that started a process of this computer. */
 export { sessionOfProcess } from './leftovers.js'
 export { gitHostEnv } from './engine/git-host.js'
 export { INBOX_FILE } from './engine/live-card.js'

@@ -72,7 +72,7 @@ test("an automation may name the coding agent and the model its skill is made fo
   const inCodex = { dirs: [AGENTS] }
   const inBoth = { dirs: [CLAUDE, AGENTS] }
   assert.deepEqual([ableAgents(inClaude), ableAgents(inCodex), ableAgents(inBoth)], [['claude-code'], ['codex'], ['claude-code', 'codex']])
-  // An automation kept on this computer is no skill: a run is handed its text, so every agent can run it.
+  // An automation kept on this computer is no skill: a session is handed its text, so every agent can run it.
   assert.deepEqual(ableAgents({ dirs: ['.scheduler/automations'], text: 'Tidy up.' }), ['claude-code', 'codex'])
   assert.deepEqual([homeAgent(inClaude), homeAgent(inCodex), homeAgent(inBoth), homeAgent({ dirs: ['.scheduler/automations'], text: 'Tidy up.' })], ['claude-code', 'codex', 'claude-code', 'claude-code'])
   // The agent its skill names, also where that agent's folder does not hold it: the tick then says so.
@@ -199,7 +199,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
   }
 })
 
-test("the skills the plugins on in the project give its runs schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
+test("the skills the plugins on in the project give its sessions schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-plugins-'))
   const packages = await mkdtemp(join(tmpdir(), 'scheduler-plugin-packages-'))
   const write = async (root: string, name: string, frontMatter: string): Promise<string> => {
@@ -230,7 +230,7 @@ test("the skills the plugins on in the project give its runs schedule commands t
       commandDirs: ['/pkgs/queue/bin', '/pkgs/tickets/bin'],
     })
     const queue = (await readSchedule(repo, fakePlugins(), readSkills)).commands.find(c => c.name === 'work-queue')!
-    assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a run on either agent')
+    assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a session on either agent')
     // An automation kept on this computer named like a plugin's skill: neither is listed, and the line says whose the name is.
     await mkdir(join(repo, OWN_AUTOMATIONS_DIR), { recursive: true })
     await writeFile(join(repo, OWN_AUTOMATIONS_DIR, 'work-queue.md'), skill('work-queue', 'schedule:\n  every: 1d\n'))
@@ -250,17 +250,17 @@ test("a command's prompt is its slash command; an automation kept on this comput
   assert.equal(commandPrompt(own), 'answer-comments')
   assert.equal(ownAttached(text), text, 'started by its pace alone: its text, and nothing after it')
   assert.equal(ownAttached(text, { stdout: '\n[{"url":"u"}]\n', lastRun: '2026-10-09T10:00:00Z' }), `${text}\n\n${FOUND_OPENING_OWN}\n[{"url":"u"}]`)
-  assert.equal(FOUND_OPENING_OWN, 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.')
-  // A run is counted by its prompt, which is the name and nothing else: whatever the text says, and however it changes.
+  assert.equal(FOUND_OPENING_OWN, 'The scheduler starts this because its check printed what is below. It says why this session started; what the work is, the text above says.')
+  // A session is counted by its prompt, which is the name and nothing else: whatever the text says, and however it changes.
   const schedule = { commands: [{ name: 'work-queue', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, own], unreadable: [] }
   assert.equal(promptCommand('answer-comments', schedule), 'answer-comments')
   assert.equal(promptCommand(' answer-comments\n', schedule), 'answer-comments')
   assert.equal(promptCommand('/work-queue', schedule), 'work-queue')
-  // The text itself, a prompt that only starts with the name, and the name typed as a command are no runs of the automation.
+  // The text itself, a prompt that only starts with the name, and the name typed as a command are no sessions of the automation.
   assert.equal(promptCommand(text, schedule), undefined)
   assert.equal(promptCommand('answer-comments is broken, fix it', schedule), undefined)
   assert.equal(promptCommand('/answer-comments', schedule), undefined)
-  // And a skill's command typed with no slash is no run of the skill's.
+  // And a skill's command typed with no slash is no session of the skill's.
   assert.equal(promptCommand('work-queue', schedule), undefined)
 })
 
@@ -273,7 +273,7 @@ test('the text of a skill file is what follows its front matter, wherever the re
   assert.equal(skillText('---\nname: x\n---'), '')
 })
 
-test("the automations a person keeps on this computer are read after the skills, in name order, each one file whose text is what a run is handed; one that cannot be listed is named with why, and one named like a skill of the project takes that skill's commands off the list too", async () => {
+test("the automations a person keeps on this computer are read after the skills, in name order, each one file whose text is what a session is handed; one that cannot be listed is named with why, and one named like a skill of the project takes that skill's commands off the list too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-own-'))
   try {
     const own = join(repo, '.scheduler', 'automations')
@@ -334,12 +334,12 @@ test("the automations a person keeps on this computer are read after the skills,
   }
 })
 
-test('an automation may have its check print one item per run: it needs the check, and names a coding agent and a model as any automation, for the runs it starts', () => {
+test('an automation may have its check print one item per session: it needs the check, and names a coding agent and a model as any automation, for the sessions it starts', () => {
   assert.deepEqual(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  agents: 3\n  agent: codex\n')), { commands: [{ name: 'reply', when: 'npx replies', cap: 3, dir: CLAUDE, dirs: [CLAUDE], agent: 'codex', each: true }], unreadable: [] })
   // A pace beside the check holds as on any automation, counted from the automation's last start or resume.
   assert.equal(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  every: 10m\n')).commands[0]!.every?.text, '10m')
   const refused = (frontMatter: string): string | undefined => read('reply', skill('reply', frontMatter)).unreadable[0]?.reason
-  assert.equal(refused('schedule:\n  each: true\n  every: 1h\n'), 'an automation with each needs when, the check that names the runs')
+  assert.equal(refused('schedule:\n  each: true\n  every: 1h\n'), 'an automation with each needs when, the check that names the sessions')
   assert.equal(refused('schedule:\n  each: yes please\n  when: npx replies\n'), 'each is true, or left out')
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
@@ -350,7 +350,7 @@ test('an automation of a plugin may come and go with it (with-plugin)', () => {
   assert.equal(read('work', skill('work', 'schedule:\n  with-plugin: false\n  every: 1h\n')).unreadable[0]?.reason, 'with-plugin is true, or left out')
 })
 
-test('an automation may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
+test('an automation may say a session takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
   assert.deepEqual(read('work', skill('work', 'schedule:\n  takes: first\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takes: 'first' }], unreadable: [] })
   assert.deepEqual(read('plan', skill('plan', 'schedule:\n  takes: all\n  when: npx tickets\n')).commands[0]?.takes, 'all')
   const refused = (frontMatter: string): string | undefined => read('work', skill('work', frontMatter)).unreadable[0]?.reason
@@ -359,7 +359,7 @@ test('an automation may say a run takes the first of what its check lists, or al
   assert.equal(refused('schedule:\n  takes: all\n  each: true\n  when: npx queue\n'), 'an automation has each or takes, not both')
 })
 
-test('an automation may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of an automation', () => {
+test('an automation may say in one line how its sessions finish, for sessions that publish nothing a person picks; publish is no key of an automation', () => {
   assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'an automation that says nothing opens a pull request, or merges as its person picks')
   for (const line of ['""', '"two\\nlines"', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  finishes: ${line}\n`)).unreadable[0]?.reason, 'finishes is one line of text', line)

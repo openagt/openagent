@@ -9,15 +9,15 @@ export type SchedulePace = { work: true } | { every: string; at?: string; since:
 
 /**
  * Who switched an automation on: a person (on a computer shared by a team, a teammate, by
- * their GitHub username; on a computer of one person, none named: that person), an agent's run, or
+ * their GitHub username; on a computer of one person, none named: that person), an agent's session, or
  * a plugin whose switch brought its automations on with it.
  */
 export interface SwitchedOnBy {
-  /** The teammate, by their GitHub username; with `agent`, whose run it was. */
+  /** The teammate, by their GitHub username; with `agent`, whose session it was. */
   login?: string
   /** Their name, as GitHub has it. */
   name?: string
-  /** The run whose agent switched it on, by its id. */
+  /** The session whose agent switched it on, by its id. */
   agent?: string
   /** The plugin switched on with it, by its module's name. */
   plugin?: string

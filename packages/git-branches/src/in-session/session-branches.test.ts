@@ -8,15 +8,15 @@ import { FakeDriver, type Driver } from '@openagt/agent-driver'
 import { findSession, patchSession, readDiary, resumeSession, runCommand, addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, recordSession, runnerMark, git, removeRepo, testRepo, NOW, wrap, QUESTION, ticking } from '@openagt/sessions/testing/session'
 import { worktreePath } from '@openagt/sessions/folder'
 
-/** A run started an hour after a test's others: an id of its own. */
+/** A session started an hour after a test's others: an id of its own. */
 const LATER = new Date(NOW.getTime() + 3_600_000)
 
 
-// Where a run's work starts and goes, on a real repository with the agent faked: a branch given to
+// Where a session's work starts and goes, on a real repository with the agent faked: a branch given to
 // it, the start it writes down, the base it starts from and the pull request's branch, the sentence
-// after its prompts, a run continued after its branch went, landed, or pushed by another run.
+// after its prompts, a session continued after its branch went, landed, or pushed by another session.
 
-test('a run given a branch that exists works on it, and writes down no start of its own: the work on that branch began elsewhere', async () => {
+test('a session given a branch that exists works on it, and writes down no start of its own: the work on that branch began elsewhere', async () => {
   const repo = await testRepo()
   try {
     await git(['switch', '-q', '-c', 'dark-mode'], repo)
@@ -38,7 +38,7 @@ test('a run given a branch that exists works on it, and writes down no start of 
   }
 })
 
-test('a run given its start keeps it as its record\'s start, whatever its own clock says: a scheduler asks, then marks and spawns, and the record names the moment it asked', async () => {
+test('a session given its start keeps it as its record\'s start, whatever its own clock says: a scheduler asks, then marks and spawns, and the record names the moment it asked', async () => {
   const repo = await testRepo()
   try {
     const asked = '2026-09-16T14:00:40.000Z'
@@ -52,7 +52,7 @@ test('a run given its start keeps it as its record\'s start, whatever its own cl
   }
 })
 
-test('the sentence a run adds after its prompts: none with no publish level, that of its level with one', () => {
+test('the sentence a session adds after its prompts: none with no publish level, that of its level with one', () => {
   assert.equal(addedLine(undefined), undefined, 'no level: the prompt as written')
   assert.equal(addedLine('commit'), 'When you finish, if you changed any file, commit your work.')
   assert.equal(addedLine('branch'), 'When you finish, if you changed any file, commit your work, push your branch and open no pull request.')
@@ -60,7 +60,7 @@ test('the sentence a run adds after its prompts: none with no publish level, tha
   assert.equal(addedLine('merge'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request with `github open --merge`, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
 })
 
-test('a run with a pull request branch: the levels that open a request name it, the others say what they always say', () => {
+test('a session with a pull request branch: the levels that open a request name it, the others say what they always say', () => {
   assert.equal(addedLine('pr', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch with `branches push --base login-page` and open its pull request into the branch login-page with `github open --base login-page`. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
   assert.equal(addedLine('merge', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch with `branches push --base login-page` and open its pull request into the branch login-page with `github open --base login-page --merge`, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
   assert.equal(addedLine('commit', 'login-page'), PUBLISH_LINES.commit)
@@ -68,7 +68,7 @@ test('a run with a pull request branch: the levels that open a request name it, 
   assert.equal(addedLine(undefined, 'login-page'), undefined)
 })
 
-test('a pull request branch is on the record for the run\'s whole life: a resumed run, and one given the level only later, are told it', async () => {
+test('a pull request branch is on the record for the session\'s whole life: a resumed session, and one given the level only later, are told it', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
@@ -86,7 +86,7 @@ test('a pull request branch is on the record for the run\'s whole life: a resume
   }
 })
 
-test('a run with a publish level: its agent is told the sentence, the record keeps the level, and a resume of its conversation is not told it again (#2527); a run with none is told nothing', async () => {
+test('a session with a publish level: its agent is told the sentence, the record keeps the level, and a resume of its conversation is not told it again (#2527); a session with none is told nothing', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
@@ -159,7 +159,7 @@ test('a level taken away while the conversation goes on is said once: the earlie
   }
 })
 
-test('a run with an attached text: its agent is handed the text with the prompt, before the publish sentence; the record keeps the bare prompt and the text apart; a resumed run is not handed it again', async () => {
+test('a session with an attached text: its agent is handed the text with the prompt, before the publish sentence; the record keeps the bare prompt and the text apart; a resumed session is not handed it again', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
@@ -168,7 +168,7 @@ test('a run with an attached text: its agent is handed the text with the prompt,
     const first = await runCommand(repo, { prompt: '/answer-comments', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(prompts, [`/answer-comments\n\n${found}\n\n${PUBLISH_LINES.commit}`])
-    assert.equal((await findSession(repo, first.id))?.intent, '/answer-comments', 'the record keeps the bare prompt: it is what the run is counted under')
+    assert.equal((await findSession(repo, first.id))?.intent, '/answer-comments', 'the record keeps the bare prompt: it is what the session is counted under')
     const started = (await readDiary(repo, first.id))?.find(line => line.kind === 'start')
     assert.equal(started?.['prompt'], '/answer-comments', 'the diary keeps the prompt as written')
     assert.equal(started?.['attached'], found, 'the attached text apart from it')
@@ -183,10 +183,10 @@ test('a run with an attached text: its agent is handed the text with the prompt,
   }
 })
 
-test('a run started from a base, continued after its empty branch went with its checkout, starts again from that base', async () => {
+test('a session started from a base, continued after its empty branch went with its checkout, starts again from that base', async () => {
   const repo = await testRepo()
   try {
-    // Another run's branch, on origin, one commit past main.
+    // Another session's branch, on origin, one commit past main.
     await git(['checkout', '-q', '-b', 'agent-plan'], repo)
     await writeFile(join(repo, 'plan.txt'), 'the plan\n')
     await git(['add', '-A'], repo)
@@ -204,7 +204,7 @@ test('a run started from a base, continued after its empty branch went with its 
     assert.equal(runnerMark(ended!)?.baseCommit, planAt)
     assert.equal(ended!.caller?.['baseCommit'], planAt)
 
-    // The base moves on before the run is continued.
+    // The base moves on before the session is continued.
     await git(['checkout', '-q', 'agent-plan'], repo)
     await writeFile(join(repo, 'plan.txt'), 'the plan, revised\n')
     await git(['commit', '-q', '-am', 'Plan revised'], repo)
@@ -226,7 +226,7 @@ test('a run started from a base, continued after its empty branch went with its 
   }
 })
 
-test("a run from origin's default branch writes down the commit its branch was made at, and one made again after its empty branch went writes the new one", async () => {
+test("a session from origin's default branch writes down the commit its branch was made at, and one made again after its empty branch went writes the new one", async () => {
   const repo = await testRepo()
   try {
     const mainAt = (await git(['rev-parse', 'origin/main'], repo)).trim()
@@ -237,7 +237,7 @@ test("a run from origin's default branch writes down the commit its branch was m
     assert.equal(runnerMark(ended!)?.baseCommit, mainAt)
     assert.equal(ended!.caller?.['baseCommit'], mainAt)
 
-    // The default branch moves on before the run is continued.
+    // The default branch moves on before the session is continued.
     await writeFile(join(repo, 'later.txt'), 'later\n')
     await git(['add', '-A'], repo)
     await git(['commit', '-q', '-m', 'Later'], repo)
@@ -255,7 +255,7 @@ test("a run from origin's default branch writes down the commit its branch was m
   }
 })
 
-test('a run whose work was landed, continued: its branch is made again from the default branch, and its record no longer says landed', async () => {
+test('a session whose work was landed, continued: its branch is made again from the default branch, and its record no longer says landed', async () => {
   const repo = await testRepo()
   try {
     await git(['remote', 'remove', 'origin'], repo)
@@ -291,7 +291,7 @@ test('a run whose work was landed, continued: its branch is made again from the 
   }
 })
 
-test('a run in a project with no remote: one that commits nothing loses its empty branch once its checkout goes, one that commits keeps it, measured from the commit it was made at', async () => {
+test('a session in a project with no remote: one that commits nothing loses its empty branch once its checkout goes, one that commits keeps it, measured from the commit it was made at', async () => {
   const repo = await testRepo()
   try {
     await git(['remote', 'remove', 'origin'], repo)
@@ -324,11 +324,11 @@ test('a run in a project with no remote: one that commits nothing loses its empt
   }
 })
 
-test("a run whose commit another run's pushed branch holds keeps its branch: started from the default branch, or from a base", async () => {
+test("a session whose commit another session's pushed branch holds keeps its branch: started from the default branch, or from a base", async () => {
   const repo = await testRepo()
   try {
     // The agent commits, and its commit reaches origin under another branch's name before its
-    // turn ends (a branch another run started from this one pushed): origin has it, not this branch.
+    // turn ends (a branch another session started from this one pushed): origin has it, not this branch.
     const pushedElsewhere = (name: string): Driver => ({
       id: 'fake',
       start: async opts =>
@@ -359,7 +359,7 @@ test("a run whose commit another run's pushed branch holds keeps its branch: sta
   }
 })
 
-test('a run started from a base, continued on the branch its work is on, keeps the commit its own work begins at, however the base moved', async () => {
+test('a session started from a base, continued on the branch its work is on, keeps the commit its own work begins at, however the base moved', async () => {
   const repo = await testRepo()
   try {
     await git(['checkout', '-q', '-b', 'agent-plan'], repo)

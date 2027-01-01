@@ -9,16 +9,16 @@ import { reportedBy } from './reported-by.js'
 /** How far GitHub's clock and this computer's may differ. */
 const CLOCKS_MS = 2 * 60_000
 
-/** How long after a thread was opened the log of the run that opened it names it at the latest: its agent reads the address back at once, within 8 seconds in every log measured (#3035). */
+/** How long after a thread was opened the log of the session that opened it names it at the latest: its agent reads the address back at once, within 8 seconds in every log measured (#3035). */
 const NAMED_WITHIN_MS = 60_000
 
 /** Whether `account` opened a thread itself, by its opener's login and its text: not a report the dashboard posted as it for a person, which is that person's. */
 export const openedBy = (account: string, opener: string | undefined, text: string): boolean => opener !== undefined && sameLogin(opener, account) && reportedBy(text) === undefined
 
-/** A session's address, its run's id at its end. */
+/** A session's address, its session's id at its end. */
 const SESSION = /\]\(([^)\s]*\/(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z))\)/g
 
-/** The runs a comment or a pull request of OpenAgent's names as the one that wrote it: its first line links its session's page (`github comment`, `github open`). */
+/** The sessions a comment or a pull request of OpenAgent's names as the one that wrote it: its first line links its session's page (`github comment`, `github open`). */
 export function sessionsLinked(body: string): { session: string; url: string }[] {
   return [...(body.split('\n')[0] ?? '').matchAll(SESSION)].map(found => ({ session: found[2]!, url: found[1]! }))
 }
@@ -27,9 +27,9 @@ export function sessionsLinked(body: string): { session: string; url: string }[]
 export const allHere = (links: readonly { url: string }[], dashboard: string): boolean => links.every(link => link.url.startsWith(`${dashboard}/`))
 
 /**
- * The run of `runs` that opened the thread at one of `addresses` (GitHub has two for an
+ * The session of `sessions` that opened the thread at one of `addresses` (GitHub has two for an
  * organization's discussion) by its log: of those at work when it was opened, the one whose agent
- * named its address first, right after. What a run was told does not count: a person may give any
+ * named its address first, right after. What a session was told does not count: a person may give any
  * session the address.
  */
 export async function openerOf<R extends { card: SessionCard }>(addresses: readonly string[], openedAt: string, sessions: readonly R[], diary: (session: R) => Promise<readonly AnyDiaryLine[]>): Promise<R | undefined> {
@@ -39,10 +39,10 @@ export async function openerOf<R extends { card: SessionCard }>(addresses: reado
   return named.filter(({ at }) => at <= opened + NAMED_WITHIN_MS).sort((a, b) => a.at - b.at)[0]?.session
 }
 
-/** The lines of a run's log that are its agent's: what it wrote, what it called, and what the call gave back. */
+/** The lines of a session's log that are its agent's: what it wrote, what it called, and what the call gave back. */
 const AGENTS_LINES = new Set(['said', 'action', 'output'])
 
-/** When a run's agent first named one of `addresses`, by its log; never: infinity. */
+/** When a session's agent first named one of `addresses`, by its log; never: infinity. */
 function namedAt(diary: readonly AnyDiaryLine[], addresses: readonly string[]): number {
   // Not `/pull/2` in `/pull/20`.
   const address = new RegExp(`(?:${addresses.map(one => one.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?!\\d)`, 'i')

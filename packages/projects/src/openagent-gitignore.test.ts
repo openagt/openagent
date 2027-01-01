@@ -6,7 +6,7 @@ import { openagentGitignore } from './openagent-gitignore.js'
 
 test('against real git: everything under .openagent is hidden from git, the ignore file included (#1582)', async () => {
   // The lasting records live in the person's own folder, so the ignore file is "ignore it all" — a
-  // session's live state, the transient archive, and the run checkouts must never dirty main.
+  // session's live state, the transient archive, and the session checkouts must never dirty main.
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { execFileSync } = await import('node:child_process')
@@ -26,7 +26,7 @@ test('against real git: everything under .openagent is hidden from git, the igno
     await writeFile(join(fw, 'branches', 'agent-r9', 'file.txt'), 'x\n')
 
     const status = git('status', '--porcelain', '-uall')
-    assert.equal(status, '', 'a run\'s card and diary, a directory under it and the ignore file itself: git shows no trace of any')
+    assert.equal(status, '', 'a session\'s card and diary, a directory under it and the ignore file itself: git shows no trace of any')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

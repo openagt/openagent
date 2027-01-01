@@ -6,7 +6,7 @@ import { sessionOfProcess } from '@openagt/sessions'
 
 /**
  * What each session's processes use: the CPU time they took since the last look, and their memory now. A process is a
- * session's by the mark its run gave it (`sessionOfProcess`): its agent, the builds and tests it runs, and a server it left.
+ * session's by the mark its session gave it (`sessionOfProcess`): its agent, the builds and tests it runs, and a server it left.
  * One started for it by another program, as a container is by Docker, has no mark, and is none of its.
  *
  * Linux only, through `/proc`: elsewhere no process is anyone's.
@@ -59,7 +59,7 @@ function read(stat: string): { ppid: number; time: number; start: string } | und
 /** The memory a process holds that is its alone, in bytes, by its `status`. */
 const ownMemory = (status: string): number => Number(/^RssAnon:\s+(\d+) kB$/m.exec(status)?.[1] ?? 0) * 1024
 
-/** What the CPU time of each run's processes grew by from one look to the next. */
+/** What the CPU time of each session's processes grew by from one look to the next. */
 function growth(before: ReadonlyMap<Key, Seen>, now: ReadonlyMap<Key, Seen>): Map<string, number> {
   const grown = new Map<string, number>()
   const add = (session: string, time: number): void => void grown.set(session, (grown.get(session) ?? 0) + time)

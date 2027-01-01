@@ -54,7 +54,7 @@ export interface RowsProps {
   onConfigure: (row: ListedTicket, prompt: string) => void
   /** Adds a row's topic to the filters (#1144). */
   onTopic?: ((topic: string) => void) | undefined
-  /** Narrows the list to claimed tickets: a claim by none of the project's runs (#1144). */
+  /** Narrows the list to claimed tickets: a claim by none of the project's sessions (#1144). */
   onClaimed?: (() => void) | undefined
 }
 
@@ -95,7 +95,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   // Its next step on the queue: said beside a held row's stage, and on a phone, where no row offers its menu, on every row.
   const queued = useQueuedAsk(projectId, ticket)
   const said = claimSaid(ticket)
-  // A claim by one of the project's runs opens that run (#1748), a link to it; any other narrows the list to claimed (#1144).
+  // A claim by one of the project's sessions opens that session (#1748), a link to it; any other narrows the list to claimed (#1144).
   const session = ticket.lockedByAgent
   const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
   const stagePress = ticket.locked && session ? (
@@ -238,7 +238,7 @@ export function useTicketsMeta(projectId: string | null): TicketsMeta | undefine
 
 /**
  * A project's presses at a head's right: when its tickets were last updated, then "Update tickets", the one
- * button every surface that offers the update draws, its menu setting the run up before it starts; then a
+ * button every surface that offers the update draws, its menu setting the session up before it starts; then a
  * new ticket.
  */
 export function ProjectTicketsPresses({ projectId, primary = true }: { projectId: string; /** New ticket is the head's primary. */ primary?: boolean }) {

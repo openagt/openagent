@@ -38,7 +38,7 @@ export function CapItems({ caps, pick, used, onPick }: { caps: readonly number[]
 
 /** A session's Context as its meter offers it: the pick its record keeps, the one its next message goes with, the model's window. */
 export interface ContextChoice {
-  /** The pick the session's record keeps: `full` for a run from before sessions were capped. */
+  /** The pick the session's record keeps: `full` for a session from before sessions were capped. */
   pick: ContextPick
   /** The pick the next message goes with, where one was made. */
   pending?: ContextPick | undefined

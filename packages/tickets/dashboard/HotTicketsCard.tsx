@@ -13,19 +13,19 @@ import { priorityTone } from './lib/ticket-priority.js'
 // The Overview's hot-tickets card: a cross-project glance at what agents hold, what is flagged
 // high priority, and what waits on a person, nothing else. Its data is each project's tickets, read
 // through the server part as the page reads them (the list an agent reads), with each claim's
-// holder matched to the project's runs the dashboard knows. A row opens the ticket's own page; a
-// claim opens the run holding it; beside every row sit the actions the installed modules offer on
+// holder matched to the project's sessions the dashboard knows. A row opens the ticket's own page; a
+// claim opens the session holding it; beside every row sit the actions the installed modules offer on
 // a ticket as a link, this package's own "Add to queue" among them.
 
-/** The card's lanes: a claim, told apart by how its run stands ({@link claimState}), and the card's other two. */
+/** The card's lanes: a claim, told apart by how its session stands ({@link claimState}), and the card's other two. */
 type CardLane = ClaimState | Exclude<HotLane, 'claimed'>
 
-/** One ticket on the card, tagged with its project and lane, and the run holding it when one does. */
+/** One ticket on the card, tagged with its project and lane, and the session holding it when one does. */
 interface HotTicket {
   project: UiProject
   lane: CardLane
   ticket: WorkspaceTicket
-  /** The run holding it, and how it stands. */
+  /** The session holding it, and how it stands. */
   holder?: { id: string; status: string }
 }
 
@@ -45,7 +45,7 @@ const LANES: { key: CardLane; heading: string }[] = [
   { key: 'waiting', heading: 'Waiting' },
 ]
 
-/** How a holder's run ended, as a stale claim's row says it. */
+/** How a holder's session ended, as a stale claim's row says it. */
 const ENDED: Record<string, string> = { stopped: 'Session stopped', failed: 'Session failed', done: 'Session ended' }
 
 export function HotTicketsCard({ projects }: UiCardProps) {
@@ -57,7 +57,7 @@ export function HotTicketsCard({ projects }: UiCardProps) {
         projects.map(async project => {
           const listed = await listTickets(host, project.id)
           if ('error' in listed) return { project, hot: [], error: listed.error }
-          // Only the runs holding a claim, the few this card names, and none when nothing is claimed.
+          // Only the sessions holding a claim, the few this card names, and none when nothing is claimed.
           const holders = listed.tickets.flatMap(ticket => (ticket.locked && ticket.lockedBy !== undefined ? [ticket.lockedBy] : []))
           const agents = holders.length > 0 ? await readAgents(project.id, { ids: holders }).catch(() => []) : []
           const hot: HotTicket[] = []
@@ -82,7 +82,7 @@ export function HotTicketsCard({ projects }: UiCardProps) {
       }
     },
     NOTHING_READ,
-    // A local read per project plus its runs: a glance, not a feed.
+    // A local read per project plus its sessions: a glance, not a feed.
     30_000,
     [key],
     // Kept for the next visit: the page opens with the last tickets, faded until they are read again.
@@ -180,8 +180,8 @@ function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string
  * One ticket: its mark, its title, whose link covers the row, so a click anywhere on it opens its page, a short
  * fact at the end (its priority, what it waits on, its project where the card spans several), under the title in a narrow card, then what can be
  * done with it. A ticket held for nobody can be
- * gone on with (its run opens) or let go (the claim is lifted, and it is a ticket like any other
- * again); one held by a run at work, or in review or waiting, has nothing to be done here.
+ * gone on with (its session opens) or let go (the claim is lifted, and it is a ticket like any other
+ * again); one held by a session at work, or in review or waiting, has nothing to be done here.
  */
 function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolean; reload: () => Promise<void> }) {
   const host = useModuleHost()
@@ -219,7 +219,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   return (
     <li className="relative flex flex-wrap items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
       {lane === 'working' && holder ? (
-        // Over the title's cover: the mark opens the run, not the ticket.
+        // Over the title's cover: the mark opens the session, not the ticket.
         <a href={host.agentHref(project.id, holder.id)} onClick={inPlace(() => host.openAgent(project.id, holder.id))} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
           {mark}
         </a>

@@ -11,7 +11,7 @@ import type { CopyRepo } from '../src/handoff.js'
 
 export function CopyRepos({ projectId, agentId, working }: UiSessionProps) {
   const host = useModuleHost()
-  // A copy is made as the run starts, and its agent may add one while it works (`add`): read while it works, and again as it stops or goes on.
+  // A copy is made as the session starts, and its agent may add one while it works (`add`): read while it works, and again as it stops or goes on.
   const repos = usePolled<CopyRepo[] | null>(() => server(host).repos(projectId, { agentId }).catch(() => []), [], working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:repos:${projectId}:${agentId}` }).value
   return (
     <>

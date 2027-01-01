@@ -4,7 +4,7 @@ import type { SessionEvent } from '../../log/session-event.js'
 const DOING_MAX = 140
 
 /**
- * What a working run is doing, as its row of a list of subagents says it: the last thing it did (a
+ * What a working session is doing, as its row of a list of subagents says it: the last thing it did (a
  * tool it used, with what) or said, on one line; the last tool it used; and how many calls it made so far.
  */
 export interface AgentDoing {
@@ -20,7 +20,7 @@ export interface AgentDoing {
   calls: number
 }
 
-/** What a run's events say it is doing; none when they say no step and no word. */
+/** What a session's events say it is doing; none when they say no step and no word. */
 export function doingOf(events: readonly SessionEvent[]): AgentDoing | undefined {
   let doing: string | undefined
   let step: AgentDoing['step']

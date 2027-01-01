@@ -160,7 +160,7 @@ test('saving writes the skill file into the folder the coding agent reads, and t
   }
 })
 
-test("a shared automation knows whether a run of it can start: not before its file is on origin's default branch, as this clone last saw it, and with no remote not before it is committed; and whether git has its file at all", async () => {
+test("a shared automation knows whether a session of it can start: not before its file is on origin's default branch, as this clone last saw it, and with no remote not before it is committed; and whether git has its file at all", async () => {
   const repo = await testRepo()
   try {
     await addAutomation(repo, ANSWER, git)
@@ -197,7 +197,7 @@ test('a project with no remote and no skills folder yet: the folder is made, and
   }
 })
 
-test('kept on this computer alone, an automation is one file in the tool\'s own folder, hidden from git, and the project schedules it at once with its text as what a run is sent; a name taken by a skill or by another automation, shared or kept here, is refused both ways', async () => {
+test('kept on this computer alone, an automation is one file in the tool\'s own folder, hidden from git, and the project schedules it at once with its text as what a session is sent; a name taken by a skill or by another automation, shared or kept here, is refused both ways', async () => {
   const repo = await testRepo()
   try {
     const kept = await addAutomation(repo, ANSWER, git, { onThisComputer: true })
@@ -217,7 +217,7 @@ test('kept on this computer alone, an automation is one file in the tool\'s own 
     assert.deepEqual(await addAutomation(repo, { name: 'shared-one', prompt: 'p', every: '1d' }, git, { onThisComputer: true }), { ok: false, reason: 'taken', folder: '.claude/skills/shared-one' })
     // What cannot be saved is refused here as there, and writes nothing.
     assert.deepEqual(await addAutomation(repo, { name: 'never', prompt: 'p' }, git, { onThisComputer: true }), { ok: false, reason: 'bad-schedule', detail: 'it needs every or when, or both' })
-    // A text longer than a run can be handed is refused before it is saved; shared, it is a skill's text and has no such limit.
+    // A text longer than a session can be handed is refused before it is saved; shared, it is a skill's text and has no such limit.
     assert.deepEqual(await addAutomation(repo, { name: 'endless', prompt: 'x'.repeat(32_001), every: '1d' }, git, { onThisComputer: true }), { ok: false, reason: 'long-prompt', detail: 'the prompt is 32001 characters, and one kept on this computer has 32000 at most' })
     assert.equal((await addAutomation(repo, { name: 'longest', prompt: 'x'.repeat(32_000), every: '1d' }, git, { onThisComputer: true })).ok, true)
     await rm(join(repo, '.scheduler', 'automations', 'longest.md'))
@@ -266,7 +266,7 @@ test('an automation saved from here is found again, shared or kept on this compu
     await writeFile(join(repo, 'elsewhere', 'file-linked.md'), automationSkill({ name: 'file-linked', prompt: 'Run it.', every: '1d' }))
     await symlink('../../../elsewhere/file-linked.md', join(repo, '.claude', 'skills', 'file-linked', 'SKILL.md'))
     assert.equal(await left('file-linked'), `.claude/skills/file-linked ${SKILL}`)
-    // A skill only in the folder the coding agent of scheduled runs does not read.
+    // A skill only in the folder the coding agent of scheduled sessions does not read.
     await mkdir(join(repo, '.agents', 'skills', 'plan'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'plan', 'SKILL.md'), automationSkill({ name: 'plan', prompt: 'Plan.', every: '1d' }))
     assert.equal(await left('plan'), `.agents/skills/plan ${SKILL}`)

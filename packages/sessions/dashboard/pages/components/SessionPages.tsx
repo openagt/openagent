@@ -49,10 +49,10 @@ export function SessionPages({
 
   // The live feed of the session on the page; with none there is no feed.
   const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, thinking, replayed } = useLiveEvents(projectId, agentId)
-  // The run's feed says it ended before the poll of it does: read it now, so its page stops
+  // The session's feed says it ended before the poll of it does: read it now, so its page stops
   // reading as running (and its handoff is read) without waiting up to a poll for it. Only an end
-  // that comes after what the feed replays: the page of a run that ended before it was opened read
-  // the run as it opened, and it said so already.
+  // that comes after what the feed replays: the page of a session that ended before it was opened read
+  // the session as it opened, and it said so already.
   const lastEnd = events.filter(e => e.kind === 'end').at(-1)
   const endReplayed = useRef<{ replayed: boolean; end: unknown }>({ replayed: false, end: undefined })
   useEffect(() => {
@@ -66,7 +66,7 @@ export function SessionPages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastEnd, replayed])
 
-  // A session with no record once it was read: it was deleted, or never was here. The run
+  // A session with no record once it was read: it was deleted, or never was here. The session
   // just started is exempt only until a read has had it, the beat before its card lands.
   const gone = agentId !== null && session === null && state === 'fresh' && (!justStarted || started.listed === true)
   // What a listed session's page is called: nothing while its name is on its way.
@@ -79,8 +79,8 @@ export function SessionPages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, agentId, label, listed, gone])
 
-  // Whether the run's coding agent started subagents, and what it leaves running in the
-  // background now: they have the side panel's Background tasks tab, which says how many run.
+  // Whether the session's coding agent started subagents, and what it leaves running in the
+  // background now: they have the side panel's Background tasks tab, which says how many session.
   const subagents = useMemo(() => callSubagents(events), [events])
   const background = useMemo(() => (session?.status === 'running' ? (backgroundWait(events) ?? []) : []), [events, session?.status])
   const tasksRunning = subagents.filter(one => one.status === 'working').length + background.length
@@ -113,7 +113,7 @@ export function SessionPages({
       context={contextSet.context}
       toggleContext={contextSet.toggle}
       activity={events.length}
-      // What the run leaves running in the background and its subagents, when it has any.
+      // What the session leaves running in the background and its subagents, when it has any.
       background={
         agentId !== null && (subagents.length > 0 || background.length > 0) ? (
           <BackgroundTasksPane
@@ -176,7 +176,7 @@ export function SessionPages({
               onBack={onBack}
               {...(session !== null
                 ? { live: session.status === 'running', card: session, label, naming: awaitingName(session, namesSessions), onDeleted: () => onDeleted(projectId, session.id) }
-                : // Not read: either the run just started (its card lands a beat later) or one not read
+                : // Not read: either the session just started (its card lands a beat later) or one not read
                   // yet, where whether the agent runs is not known.
                   { live: justStarted ? true : null, label: namesSessions ? undefined : (justStarted && started.intent) || undefined, naming: justStarted && namesSessions })}
             />

@@ -1,7 +1,7 @@
 // How a tool call of the coding agent reads in the chat: a verb, then what it was done to
 // ("Read AGENTS.md", "Ran pnpm test"), and how a run of calls sums up ("Ran 2 commands and
 // changed 3 files"). A call's words are its coding agent's own (`CodingAgent.calls`): each
-// agent says how its calls read, and the chat reads those of the run's agent.
+// agent says how its calls read, and the chat reads those of the session's agent.
 
 import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/agent-driver/browser'
 import { sumEdits, type ChangedFile, type FileEdit } from './file-edits.js'
@@ -16,7 +16,7 @@ export interface CallOutput {
   stopped?: true
   exitCode?: number
   changed?: readonly FileEdit[]
-  /** The images the call gave back to the agent or made, as the run's log kept them. */
+  /** The images the call gave back to the agent or made, as the session's log kept them. */
   images?: readonly KeptImage[]
   /** When it gave it back. */
   at?: string
@@ -40,7 +40,7 @@ export interface Call {
 /** One step of the coding agent between two messages: a tool call, or what it thought. */
 export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
-/** How the run's coding agent (`calls`) says a call. */
+/** How the session's coding agent (`calls`) says a call. */
 export function callOf(calls: AgentCalls | undefined, { label, detail, output }: Pick<Call, 'label' | 'detail' | 'output'>): ToolCall {
   const call = toolCall(calls, label, detail, output?.changed)
   return output?.failed ? { ...call, failed: true } : call

@@ -18,7 +18,7 @@ let dir: string
 let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
-/** The host for the project at `root` whose runs are known so. */
+/** The host for the project at `root` whose sessions are known so. */
 const host = (sessions: Record<string, Partial<SessionSummary>> = {}): RpcHost =>
   rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (sessions[id] ? [sessionSummary({ id, ...sessions[id] })] : [])) }) })
 /** A call of function `name`, with an input as a page may send it: anything. */
@@ -43,14 +43,14 @@ test('the project read marks what is changed on disk, uncommitted', async () => 
   assert.deepEqual(await read('project', {}), { 'a.txt': { status: 'modified', committed: false, added: 1, removed: 1 }, 'new.txt': { status: 'untracked', committed: false, added: 1, removed: 0 } })
 })
 
-test('a diff without a run is the project folder’s', async () => {
+test('a diff without a session is the project folder’s', async () => {
   const diff = (await read('diff', { path: 'a.txt' })) as { patch: string }
   assert.match(diff.patch, /\+mine/)
   assert.equal(await read('diff', { path: 'nothing-changed.txt' }), null)
   assert.equal(await read('diff', { path: '../outside' }), null)
 })
 
-test('a working run’s counts are its own checkout’s; a run with none never shows the project folder’s as its own', async () => {
+test('a working session’s counts are its own checkout’s; a session with none never shows the project folder’s as its own', async () => {
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
@@ -60,12 +60,12 @@ test('a working run’s counts are its own checkout’s; a run with none never s
   assert.deepEqual(await read('counts', {}, sessions), [])
 })
 
-test('a run the host does not know yet is starting, nothing changed; a read naming no run is gone', async () => {
+test('a session the host does not know yet is starting, nothing changed; a read naming no session is gone', async () => {
   assert.deepEqual(await read('session', { agentId: 'session-unknown' }), { source: 'starting', changes: {}, from: 'main' })
   assert.deepEqual(await read('session', {}), { source: 'gone' })
 })
 
-test('a run’s commits and one commit’s changes and diff are read for the run; with no run, or a commit that is not the run’s, nothing is', async () => {
+test('a session’s commits and one commit’s changes and diff are read for the session; with no session, or a commit that is not the session’s, nothing is', async () => {
   const checkout = join(dir, 'wt-commits')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-c', checkout, 'main')
   await writeFile(join(checkout, 'c.txt'), 'c\n')
@@ -78,7 +78,7 @@ test('a run’s commits and one commit’s changes and diff are read for the run
   assert.deepEqual(await read('commit', { agentId: 'session-c', commit: sha }, sessions), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
   assert.equal(await read('commit', { agentId: 'session-c', commit: git(root, 'rev-parse', 'main') }, sessions), null)
   assert.equal(await read('commit', { commit: sha }, sessions), null)
-  // A later commit changes the file again: the first commit's diff is still its own, not the run's whole change.
+  // A later commit changes the file again: the first commit's diff is still its own, not the session's whole change.
   await writeFile(join(checkout, 'c.txt'), 'c\nmore\n')
   git(checkout, 'commit', '-q', '-am', 'More c')
   const inCommit = ((await read('diff', { agentId: 'session-c', path: 'c.txt', commit: sha }, sessions)) as { patch: string }).patch
@@ -88,7 +88,7 @@ test('a run’s commits and one commit’s changes and diff are read for the run
   assert.equal(await read('diff', { agentId: 'session-c', path: 'a.txt', commit: sha }, sessions), null)
 })
 
-test('a run’s read names the branch it is measured from and its own; a diff asked for whole shows every line', async () => {
+test('a session’s read names the branch it is measured from and its own; a diff asked for whole shows every line', async () => {
   const checkout = join(dir, 'wt-names')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-names', checkout, 'main')
   await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n') + '\n')

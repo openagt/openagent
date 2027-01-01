@@ -2,7 +2,7 @@ import { formatDay, type Preferences, type WaitingItem } from '@openagt/ui/modul
 import { STATE_GROUPS, agentLabel, stateGroupOf } from '@openagt/sessions/parts'
 import type { SessionRow } from './sessions.js'
 
-/** An order the sidebar's list of runs offers. */
+/** An order the sidebar's list of sessions offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
 
 /** The orders, as the sidebar's menu lists them: the default first. */
@@ -24,11 +24,11 @@ export const RECENTS_GROUP_LABELS: Readonly<Record<RecentsGroup, string>> = {
   day: 'Day',
 }
 
-/** What a group of runs with no project is called. */
+/** What a group of sessions with no project is called. */
 export const NO_PROJECT_LABEL = 'No project'
 
 /**
- * The date of a run that the list is ordered by, which its row's age and its day say too: its last
+ * The date of a session that the list is ordered by, which its row's age and its day say too: its last
  * prompt, its last update, or its start; by name, its start.
  */
 export function dateOf(agent: SessionRow, order: RecentsSort): string {
@@ -36,10 +36,10 @@ export function dateOf(agent: SessionRow, order: RecentsSort): string {
 }
 
 /**
- * The runs in one of the orders. By the last prompt, the default of the sidebar and the Logs page's
- * order, the run last prompted is first, whoever or whatever prompted it (a person, the scheduler, a
- * comment): it keeps its place while it works and when it ends. By creation, a run never moves. By
- * the last update, the run that did something last is first. By name, as the rows say it.
+ * The sessions in one of the orders. By the last prompt, the default of the sidebar and the Logs page's
+ * order, the session last prompted is first, whoever or whatever prompted it (a person, the scheduler, a
+ * comment): it keeps its place while it works and when it ends. By creation, a session never moves. By
+ * the last update, the session that did something last is first. By name, as the rows say it.
  */
 export function sortSessions<R extends { agent: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
   const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0)
@@ -49,8 +49,8 @@ export function sortSessions<R extends { agent: SessionRow }>(rows: readonly R[]
 }
 
 /**
- * The ordered runs cut into the groups the person picked, each under its line: by state, what waits
- * on the person first, then what works, then what is done, runs all alike staying one list; by project, a project's runs together where its first stands, the runs with none under "No project"; by day,
+ * The ordered sessions cut into the groups the person picked, each under its line: by state, what waits
+ * on the person first, then what works, then what is done, sessions all alike staying one list; by project, a project's sessions together where its first stands, the sessions with none under "No project"; by day,
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */

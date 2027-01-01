@@ -58,7 +58,7 @@ export interface Row extends Word {
   past?: true
   /** It has its 👀. */
   eyes?: true
-  /** GitHub refused its 👀: as which account it is put (none: the account runs use), how often it was, and when it is again. */
+  /** GitHub refused its 👀: as which account it is put (none: the account sessions use), how often it was, and when it is again. */
   refused?: { as?: string; tries: number; next: number }
   /** Why it is still here. */
   why?: string
@@ -117,7 +117,7 @@ export class Inbox {
     return [...this.rows.values()].filter(row => !left(row))
   }
 
-  /** The session `run` has the comments of `keys`: those of them that are no row are answered. */
+  /** The session `session` has the comments of `keys`: those of them that are no row are answered. */
   give(keys: readonly string[], session: string): string[] {
     return keys.filter(key => {
       const row = this.rows.get(key)

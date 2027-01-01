@@ -11,12 +11,12 @@ import { createCheckout } from './checkout.js'
 import { commandDirs, pathWithCommands } from './command-link.js'
 import { OWN_SKILL } from './skill-links.js'
 
-// A run's commands are on its agent's PATH, never in its checkout, whose node_modules the project's
+// A session's commands are on its agent's PATH, never in its checkout, whose node_modules the project's
 // package manager rewrites on every install; and no skill sends the agent to npm for them.
 
 const git = nodeGitRunner()
 
-test("a checkout holds nothing in node_modules: the project's package manager has nothing of the run's to delete", async () => {
+test("a checkout holds nothing in node_modules: the project's package manager has nothing of the session's to delete", async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'command-link-')))
   try {
     await git(['init', '-q', '-b', 'main'], repo)

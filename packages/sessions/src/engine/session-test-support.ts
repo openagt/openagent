@@ -1,4 +1,4 @@
-// What the run tests share: a fixed clock, fake git hosts and the fake agents a run is started with.
+// What the session tests share: a fixed clock, fake git hosts and the fake agents a session is started with.
 import { rmSync } from 'node:fs'
 import { worktreePath } from '../folder/own-folder.js'
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
@@ -16,17 +16,17 @@ import { git } from './test-repo.js'
 
 export const NOW = new Date('2026-09-16T14:01:00.000Z')
 
-/** What a run asks of its git host, as a test stands in for it: the pull request a branch has. */
+/** What a session asks of its git host, as a test stands in for it: the pull request a branch has. */
 export interface GitHost {
   requestOfBranch(dir: string, branch: string): Promise<PullRequest | undefined>
 }
 
-/** A git host with no pull request for any branch: what a run whose agent opened none reads. */
+/** A git host with no pull request for any branch: what a session whose agent opened none reads. */
 export const noGitHost: GitHost = { requestOfBranch: async () => undefined }
 
 /**
  * A git host holding one pull request for one branch, once the agent has opened it (`open()`): read
- * back by the run. Every call is kept.
+ * back by the session. Every call is kept.
  */
 export function fakeGitHost(branch: string, hook?: () => Promise<void>): GitHost & { open(): void; calls: string[][] } {
   let opened = false
@@ -85,7 +85,7 @@ export function committingDriver(): Driver {
   }
 }
 
-/** A clock a minute on at every reading: two runs of one process get two ids. */
+/** A clock a minute on at every reading: two sessions of one process get two ids. */
 export function ticking(): () => Date {
   let minutes = 0
   return () => new Date(NOW.getTime() + minutes++ * 60_000)
@@ -119,7 +119,7 @@ const noneMade = async (): Promise<never> => {
 /** What makes checkouts and copies (`sessions.folder`), there for a test that makes none. */
 export const noFolder: SessionFolder = { make: noneMade, nameRepos: noneMade, addRepos: noneMade, foundRepos: noneMade, release: noneMade, remove: noneMade }
 
-/** OpenAgent's accounts at a test's git host, by login, each with the environment a run works as it with; the first is the one runs use. Each account worked as is kept. */
+/** OpenAgent's accounts at a test's git host, by login, each with the environment a session works as it with; the first is the one sessions use. Each account worked as is kept. */
 export interface GitHostAccounts {
   accounts: Record<string, Record<string, string>>
   workedAs: string[]
@@ -128,7 +128,7 @@ export interface GitHostAccounts {
 export const fakeAccounts = (accounts: GitHostAccounts['accounts']): GitHostAccounts => ({ accounts, workedAs: [] })
 
 /**
- * A git host's module, as github is one: the run works as one of `accounts`, as none without them, and the pull request
+ * A git host's module, as github is one: the session works as one of `accounts`, as none without them, and the pull request
  * of its branch is read back, one it had before kept among the earlier ones.
  */
 function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition {
@@ -174,8 +174,8 @@ export function linking(name: string, dir: string): (ctx: SessionContext) => Pro
 }
 
 /**
- * The plugins every test's run goes through, on as OpenAgent's distribution starts them: logs and
- * ask as a run has them, their skills and ask's step, which reads {@link QUESTION}. Stand-ins of the
+ * The plugins every test's session goes through, on as OpenAgent's distribution starts them: logs and
+ * ask as a session has them, their skills and ask's step, which reads {@link QUESTION}. Stand-ins of the
  * tests' own, by the same names, since the real ones build on this package.
  */
 const PLUGINS: DistributionEntry[] = await (async () => {
@@ -184,7 +184,7 @@ const PLUGINS: DistributionEntry[] = await (async () => {
   const skill = async (name: string): Promise<string> => {
     const dir = join(skills, name)
     await mkdir(dir)
-    await writeFile(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: The ${name} plugin's skill, as a run gets it.\n---\n`)
+    await writeFile(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: The ${name} plugin's skill, as a session gets it.\n---\n`)
     return dir
   }
   const [logs, ask] = [await skill('logs'), await skill('ask')]
@@ -214,7 +214,7 @@ export function testLogins(list: string): AgentLogins {
 
 /**
  * A coding agent of the tests' own: `accounts` its list's name, `ready` its readiness,
- * `driver` the driver of each run (a {@link FakeDriver} saying `Done.` when absent), `models` what each
+ * `driver` the driver of each session (a {@link FakeDriver} saying `Done.` when absent), `models` what each
  * driver lists, and what it was built and asked with kept for a test to read.
  */
 export function testAgent(
@@ -241,15 +241,15 @@ export function testAgent(
   }
 }
 
-/** The tests' coding agents: Claude Code's id first, the one a run names none on, then Codex's. */
+/** The tests' coding agents: Claude Code's id first, the one a session names none on, then Codex's. */
 const TEST_AGENTS: readonly CodingAgent[] = [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })]
 
-/** The modules of a test's run, as OpenAgent's distribution lists them, with a git host's, the plugins logs and ask, and any module of the test's own; the run is on one of `agents`. */
+/** The modules of a test's session, as OpenAgent's distribution lists them, with a git host's, the plugins logs and ask, and any module of the test's own; the session is on one of `agents`. */
 export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly CodingAgent[] = TEST_AGENTS, host: ModuleDefinition = gitHostModule(noGitHost)): DistributionEntry[] {
   return [host, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 
-/** What a test's run goes through (`SessionDeps`): its modules, those of `before` first, and what the test stands in for: its git host's pull requests and accounts, git. */
+/** What a test's session goes through (`SessionDeps`): its modules, those of `before` first, and what the test stands in for: its git host's pull requests and accounts, git. */
 export function testSession(deps: { gitHost?: GitHost; git?: GitRunner; accounts?: GitHostAccounts; before?: readonly ModuleDefinition[]; also?: readonly ModuleDefinition[] } = {}): Pick<SessionDeps, 'plugins' | 'git'> {
   return {
     plugins: createPlugins((deps.before ?? []).map((module): DistributionEntry => ({ module })).concat(testModules(deps.also, undefined, gitHostModule(deps.gitHost ?? noGitHost, deps.accounts)))),

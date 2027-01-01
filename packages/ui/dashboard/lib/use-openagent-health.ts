@@ -104,5 +104,5 @@ function isOffline(): boolean {
   return !navigator.onLine && !isLoopbackHost(location.hostname)
 }
 
-/** OpenAgent is not answering ({@link useOpenAgentHealth}): what would ask it, Start, Send, Stop, an answer and a run's next step, is off until it does. */
+/** OpenAgent is not answering ({@link useOpenAgentHealth}): what would ask it, Start, Send, Stop, an answer and a session's next step, is off until it does. */
 export const OpenAgentDownContext = createContext(false)

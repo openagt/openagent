@@ -1,8 +1,8 @@
 import type { DriverEvent } from '@openagt/agent-driver'
 import type { By } from '../by.js'
 
-// A run's timeline: the events a page replays and
-// follows, whatever wrote the run's diary.
+// A session's timeline: the events a page replays and
+// follows, whatever wrote the session's diary.
 
 /** What happened in the agent, as its driver says it, with who sent it a message: the driver hands that back as it was given ({@link By}). */
 export type AgentEvent = WithBy<DriverEvent>
@@ -57,18 +57,18 @@ export interface ChoiceRequest {
 export type ChoiceBy = 'user' | 'auto'
 
 /**
- * The single type a run's timeline is read as. OpenAgent emits none of these itself (#1774):
- * a run's tool writes the run's diary, and every line of it is read as one of these so the
+ * The single type a session's timeline is read as. OpenAgent emits none of these itself (#1774):
+ * a session's tool writes the session's diary, and every line of it is read as one of these so the
  * dashboard and the terminal render one timeline whatever wrote it.
  *
  * What a diary yields today is the agent's own progress (`driver`), the session id it reports
  * (`coding-agent-session`), the question a turn ended on (`choice`), what it cost (`usage`) and how it
- * ended (`end`). **The rest of this union is a reading vocabulary for runs recorded before
+ * ended (`end`). **The rest of this union is a reading vocabulary for sessions recorded before
  * OpenAgent's own process stopped running agents** — OpenAgent's own narration back then. They are kept
  * because that history is still recorded and still has to render.
  *
  * Every event read from a diary line that says when it was written carries that time as `at`
- * (ISO 8601), so the timeline shows the same times live, after a reload, and once the run has
+ * (ISO 8601), so the timeline shows the same times live, after a reload, and once the session has
  * ended. Lines written before the diary kept times have none, and show none.
  */
 export type SessionEvent = { at?: string } & (
@@ -98,10 +98,10 @@ export type SessionEvent = { at?: string } & (
   | { kind: 'driver'; event: AgentEvent }
   /**
    * A live screen something the agent ran is showing: where it answers, on the loopback of the
-   * computer the run is on, live while it is the newest open screen at that address. `label`
+   * computer the session is on, live while it is the newest open screen at that address. `label`
    * names what it showed then. The same address with `ended` says the screen has gone, and with
-   * `until` that it outlives the run, up to that time: a screen is a browser the person looks at
-   * and clicks in, which the run ending does not take from them. Both of those are rows a reader
+   * `until` that it outlives the session, up to that time: a screen is a browser the person looks at
+   * and clicks in, which the session ending does not take from them. Both of those are rows a reader
    * shows nothing for. A diary line a command appends itself (agent-driver's `DIARY_ENV`);
    * OpenAgent passes a watcher's calls on to the address (sessions, `screen-route.ts`) and knows nothing
    * of what the screen is.
@@ -121,9 +121,9 @@ export type SessionEvent = { at?: string } & (
    * through an `error` block rather than left in prose the reader has to notice. The headline
    * is the first line, the detail is the rest.
    *
-   * An event, not a status: it says what happened at this point in the run and stays in the log
+   * An event, not a status: it says what happened at this point in the session and stays in the log
    * as history — nothing clears it, because nothing can un-happen it. What the modules find needs
-   * setting up in a project between runs is the other half (project-state.ts): those are
+   * setting up in a project between sessions is the other half (project-state.ts): those are
    * conditions that are true *now*, and clear themselves when the condition is gone.
    */
   | { kind: 'error'; headline: string; detail?: string }
@@ -133,7 +133,7 @@ export type SessionEvent = { at?: string } & (
    * An event for the same reason `branch` is: only an event reaches the agent's meta,
    * and the meta is what every later surface reads. Before this, each of them re-resolved the PR
    * live from the branch — trying the recorded branch, then the session-name branch, then the
-   * run-id branch, and filtering the results by whether the PR predated the session — which is a
+   * session-id branch, and filtering the results by whether the PR predated the session — which is a
    * three-way guess plus a timestamp heuristic standing in for one integer nobody had written down.
    */
   | { kind: 'pull-request'; number: number; url: string }
@@ -157,7 +157,7 @@ export type SessionEvent = { at?: string } & (
    */
   | { kind: 'settled' }
   /**
-   * The price of one turn in USD (#322): the run's record keeps a cost line per turn the
+   * The price of one turn in USD (#322): the session's record keeps a cost line per turn the
    * coding agent priced, and no token counts, so a turn without a price has no usage event
    * (#540). The dashboard adds them up into its spend readout. Nothing gates on it: an
    * agent already running is never cut short over spending, and the account's usage limit

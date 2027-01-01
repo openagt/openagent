@@ -7,7 +7,7 @@ import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './w
 
 /**
  * Reclaiming a checkout (#752/#737): the one implementation behind every surface that removes
- * one — a scheduler at a run's end and in its sweep, a dashboard's Remove button, the CLI.
+ * one — a scheduler at a session's end and in its sweep, a dashboard's Remove button, the CLI.
  *
  * **One rule: only what is committed may go.** The checkout is removed only once its branch holds
  * everything in it: a clean tree. The branch stays on this computer, so nothing the agent made
@@ -15,10 +15,10 @@ import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './w
  * uncommitted work is kept, until a person commits or deletes it. And nothing is pushed:
  * publishing a branch is a person's call, never a cleanup's.
  *
- * A finished run's checkout is kept while its branch holds work that is not merged (#2416): a
- * message sent to the run later goes on in it, with what it built. So is the checkout of a run that
+ * A finished session's checkout is kept while its branch holds work that is not merged (#2416): a
+ * message sent to the session later goes on in it, with what it built. So is the checkout of a session that
  * committed nothing, while it may be sent its next message: what it installed and built is in the
- * files git ignores, which go with the checkout. That is asked for (`keepWork`) by a run's end and
+ * files git ignores, which go with the checkout. That is asked for (`keepWork`) by a session's end and
  * by the sweep, which try again later; a person's own removal goes by the one rule alone.
  *
  * What the caller knows and git does not comes in as options: the branch the checkout was created
@@ -48,9 +48,9 @@ export interface ReclaimOptions {
   keepWork?: {
     merged?: (branch: string, tip: string) => Promise<boolean>
     /**
-     * Keep, too, a checkout whose branch holds nothing of its own: a run that committed nothing,
-     * which goes on there at its next message with what it installed and built. A run's end asks
-     * it; the sweep, for a run that ended lately.
+     * Keep, too, a checkout whose branch holds nothing of its own: a session that committed nothing,
+     * which goes on there at its next message with what it installed and built. A session's end asks
+     * it; the sweep, for a session that ended lately.
      */
     empty?: boolean
   }
@@ -69,7 +69,7 @@ export type ReclaimRefusal =
   | 'dirty'
   /** The branch holds work that is not merged, and the caller keeps such a checkout (`keepWork`). */
   | 'holds-work'
-  /** The branch holds nothing of its own, and the caller keeps such a checkout for the run's next message (`keepWork.empty`). */
+  /** The branch holds nothing of its own, and the caller keeps such a checkout for the session's next message (`keepWork.empty`). */
   | 'next-message'
 
 export type ReclaimOutcome =
@@ -135,7 +135,7 @@ export async function reclaimWorktree(repo: string, path: string, opts: ReclaimO
 
 /**
  * Discard one checkout (#1774): it goes whatever it holds, uncommitted work included. A person's
- * call, for a run they are throwing away, where the rule above would keep the checkout. The
+ * call, for a session they are throwing away, where the rule above would keep the checkout. The
  * branch and its commits stay: deleting a branch that may carry an open pull request is git's
  * business, never this tool's on the way out of a checkout. Only the not-a-worktree guard
  * applies: a directory git does not know as a worktree is left alone.

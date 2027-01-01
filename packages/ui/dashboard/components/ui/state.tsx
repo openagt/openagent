@@ -23,7 +23,7 @@ function hexagon(r: number): string {
 }
 
 /**
- * A state's mark. In a list of runs most are done, so colour and motion are kept for the few that
+ * A state's mark. In a list of sessions most are done, so colour and motion are kept for the few that
  * are alive or wrong (his pick, 2026-11-24). Working is blue, a line running around the edge of a
  * small cell; waiting and unlanded a solid cell that pulses, yellow and green, told apart by their
  * colour and by the word beside the mark (or its label). Failed is a solid cell crossed, in red. The

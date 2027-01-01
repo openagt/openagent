@@ -30,7 +30,7 @@ let dir: string
 let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
-/** What a test says of a run: its summary, with what its record keeps of its branch beside it, on this computer unless it names another. */
+/** What a test says of a session: its summary, with what its record keeps of its branch beside it, on this computer unless it names another. */
 type Said = Partial<Omit<SessionSummary, 'pr'>> & { pr?: { number: number }; baseCommit?: string; landed?: string }
 const session = ({ pr, baseCommit, landed, ...said }: Said): SessionSummary =>
   sessionSummary({
@@ -40,14 +40,14 @@ const session = ({ pr, baseCommit, landed, ...said }: Said): SessionSummary =>
     facts: { 'git-branches': { ...(baseCommit !== undefined ? { baseCommit } : {}), ...(landed !== undefined ? { landed } : {}) } },
   })
 
-/** The host for a run that has a checkout at `path`, and the record given, when one is. */
+/** The host for a session that has a checkout at `path`, and the record given, when one is. */
 const inCheckout = (path: string, record?: { baseCommit?: string }): RpcHost =>
   rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ checkout: path, ...record })] }) })
 
-/** A pull request on a run's branch, as the git host answers it. */
+/** A pull request on a session's branch, as the git host answers it. */
 type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
-/** The host for a run with no checkout, the given record, and the given pull requests on its branch. */
+/** The host for a session with no checkout, the given record, and the given pull requests on its branch. */
 function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
   return rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [session(agent)] }, { git: { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
@@ -58,7 +58,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
     } } }) })
 }
 
-/** Where the run with no checkout that `host` describes has its work. */
+/** Where the session with no checkout that `host` describes has its work. */
 const resolve = (host: RpcHost) => resolveAgentWork(host, 'session-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
@@ -108,7 +108,7 @@ test('a live checkout marks committed and uncommitted changes apart, the uncommi
   assert.equal(await readAgentFileDiff(root, at, 'README.md'), null)
 })
 
-test("a run in the project's own folder shows what is not committed there, and none of the commits of the branch it is on", async () => {
+test("a session in the project's own folder shows what is not committed there, and none of the commits of the branch it is on", async () => {
   const path = join(dir, 'wt-folder')
   git(root, 'worktree', 'add', '-q', '-b', 'my-work', path)
   commit(path, 'the person’s commit', { 'a.txt': 'a2\n' })
@@ -190,40 +190,40 @@ test('a branch the default branch already contains (a true merge) reads its merg
   assert.equal(noPr.source, 'branch', 'with no merge commit to read, the branch still answers')
 })
 
-/** A run that finished on this computer. */
+/** A session that finished on this computer. */
 const endedHere: Said = { status: 'done', computer: 'this-computer' }
 
-test('a run that finished here with no checkout, no branch and no pull request changed nothing', async () => {
+test('a session that finished here with no checkout, no branch and no pull request changed nothing', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
   assert.deepEqual(at, { source: 'unchanged' })
   assert.deepEqual(await readAgentChanges(root, at), { source: 'unchanged', changes: {} })
   assert.equal(await readAgentFileDiff(root, at, 'a.txt'), null, 'nothing changed, so nothing diffs')
-  // A run that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
+  // A session that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
   assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-computer', branch: 'agent-failed-before-work' })), at)
 })
 
 test('no checkout, no branch and no merge commit on this computer: gone', async () => {
-  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-computer', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a run from another computer: its branch may just not be here')
+  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-computer', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a session from another computer: its branch may just not be here')
   for (const status of ['waiting'] as const) {
-    assert.deepEqual(await resolve(deps({ status, computer: 'this-computer', branch: 'agent-renamed-away' })), { source: 'gone' }, `a ${status} run: its record may not name its branch's last name`)
+    assert.deepEqual(await resolve(deps({ status, computer: 'this-computer', branch: 'agent-renamed-away' })), { source: 'gone' }, `a ${status} session: its record may not name its branch's last name`)
   }
-  assert.deepEqual(await resolve(deps({ status: 'done' })), { source: 'gone' }, 'a run that names no computer')
+  assert.deepEqual(await resolve(deps({ status: 'done' })), { source: 'gone' }, 'a session that names no computer')
   const unfetched = { value: [{ number: 7, url: 'u', state: 'MERGED', title: '', mergeCommit: 'f'.repeat(40) }] }
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, unfetched)), { source: 'gone' }, 'a merge commit this computer has not fetched')
   const other = { value: [{ number: 8, url: 'u', state: 'MERGED', title: '', mergeCommit: git(root, 'rev-parse', 'HEAD') }] }
-  assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, other)), { source: 'gone' }, 'another pull request on the branch is not this run’s')
+  assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, other)), { source: 'gone' }, 'another pull request on the branch is not this session’s')
   assert.deepEqual(await readAgentChanges(root, { source: 'gone' }), { source: 'gone' })
 })
 
-test('a run starting here has changed nothing yet; one running elsewhere is pending', async () => {
+test('a session starting here has changed nothing yet; one running elsewhere is pending', async () => {
   const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [] }) })
-  assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the run wrote its record')
+  assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the session wrote its record')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting' }, 'recorded, its checkout not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-computer', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
   assert.deepEqual(await readAgentChanges(root, { source: 'starting' }), { source: 'starting', changes: {} })
 })
 
-test('a run whose record names a branch to start from that is not here is pending: it will fail on it, and a later read says so', async () => {
+test('a session whose record names a branch to start from that is not here is pending: it will fail on it, and a later read says so', async () => {
   const recorded = (record: Said): RpcHost =>
   rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session(record)] }) })
   assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'this-computer', base: 'main' })), { source: 'starting' })
@@ -246,7 +246,7 @@ test('while the pull request is being looked up, the answer is pending', async (
   assert.deepEqual(await resolve(deps({ branch: 'agent-gone', pr: { number: 7 } }, { pending: true })), { source: 'pending' })
 })
 
-test('a run started from another run’s branch is measured from the commit its own work begins at: in its checkout, on its branch, and once it is landed and its branch gone', async () => {
+test('a session started from another session’s branch is measured from the commit its own work begins at: in its checkout, on its branch, and once it is landed and its branch gone', async () => {
   git(root, 'checkout', '-q', 'main')
   // A main agent's branch with work of its own, and a subagent's started from it.
   const mainPath = join(dir, 'wt-main-agent')
@@ -263,7 +263,7 @@ test('a run started from another run’s branch is measured from the commit its 
   const live = await resolveAgentWork(inCheckout(subPath, { baseCommit: start }), 'session-sub')
   const liveRead = await readAgentChanges(root, live)
   assert.deepEqual(liveRead.source === 'checkout' && liveRead.changes, own)
-  assert.equal(await readAgentFileDiff(root, live, 'plan.txt'), null, 'the main agent’s file is no change of this run')
+  assert.equal(await readAgentFileDiff(root, live, 'plan.txt'), null, 'the main agent’s file is no change of this session')
 
   // On its branch, its checkout gone.
   git(root, 'worktree', 'remove', subPath)
@@ -292,17 +292,17 @@ test('a run started from another run’s branch is measured from the commit its 
   git(root, 'branch', '-q', '-D', 'agent-main-agent')
   assert.deepEqual(await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip }))), landedRead)
 
-  // A landed run whose commit this computer does not have is gone, never "changed nothing".
+  // A landed session whose commit this computer does not have is gone, never "changed nothing".
   assert.deepEqual(await resolve(deps({ status: 'done', computer: 'this-computer', landed: '0'.repeat(40) })), { source: 'gone' })
 })
 
-test('a run from the default branch whose record names its start: what it took in from the default branch is not marked, and its changes are still marked once the default branch has them', async () => {
+test('a session from the default branch whose record names its start: what it took in from the default branch is not marked, and its changes are still marked once the default branch has them', async () => {
   git(root, 'checkout', '-q', 'main')
   const start = git(root, 'rev-parse', 'main')
   const path = join(dir, 'wt-started')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-started', path, 'main')
   commit(path, 'own work', { 'own.txt': 'own\n' })
-  // The default branch moves on, and the run takes it in.
+  // The default branch moves on, and the session takes it in.
   commit(root, 'somebody else', { 'theirs.txt': 'theirs\n' })
   git(path, 'merge', '-q', '--no-ff', '-m', 'take main in', 'main')
   const own = { 'own.txt': { status: 'added', committed: true } }
@@ -321,7 +321,7 @@ test('a run from the default branch whose record names its start: what it took i
   git(root, 'branch', '-q', '-D', 'agent-started')
 })
 
-test('whether a run’s work is merged: not while the default branch lacks it, once that branch has it, once its pull request merged at its last commit, and never with work left uncommitted', async () => {
+test('whether a session’s work is merged: not while the default branch lacks it, once that branch has it, once its pull request merged at its last commit, and never with work left uncommitted', async () => {
   git(root, 'checkout', '-q', 'main')
   const start = git(root, 'rev-parse', 'main')
   const path = join(dir, 'wt-waiting')
@@ -366,7 +366,7 @@ test('whether a run’s work is merged: not while the default branch lacks it, o
   assert.equal(landed.source === 'landed' && landed.merged, true)
 })
 
-test('a run’s commits are listed newest first, uncommitted work in none; one commit reads as what it alone changed; a commit that is not the run’s is not read', async () => {
+test('a session’s commits are listed newest first, uncommitted work in none; one commit reads as what it alone changed; a commit that is not the session’s is not read', async () => {
   const path = join(dir, 'wt-commits')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-commits', path, 'main')
   const base = git(root, 'rev-parse', 'main')
@@ -390,12 +390,12 @@ test('a run’s commits are listed newest first, uncommitted work in none; one c
   assert.equal(await readAgentCommitFileDiff(root, at, first, 'a.txt'), null, 'a path the commit did not change')
   assert.equal(await readAgentCommitFileDiff(root, at, second, '../outside'), null)
 
-  // The project's own commit is not one of the run's, and neither is a name that is no commit id.
+  // The project's own commit is not one of the session's, and neither is a name that is no commit id.
   assert.equal(await readAgentCommitChanges(root, at, base), null)
   assert.equal(await readAgentCommitFileDiff(root, at, base, 'a.txt'), null)
   assert.equal(await readAgentCommitChanges(root, at, 'main'), null)
 
-  // The same list once the checkout is gone, read from the branch; none for a run with nothing measured.
+  // The same list once the checkout is gone, read from the branch; none for a session with nothing measured.
   const onBranch = await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-commits' }))
   assert.deepEqual((await readAgentCommits(root, onBranch)).map(c => c.sha), [second, first])
   assert.deepEqual(await readAgentCommitChanges(root, onBranch, first), { 'b.txt': { status: 'added', committed: true } })
@@ -419,7 +419,7 @@ test('each changed file carries its lines added and removed, committed or on dis
   assert.deepEqual(read.changes['staged.txt'], { status: 'added', committed: false, added: 2, removed: 0 })
 })
 
-test("a run's copy of another repository is read in its own folder, measured from the commit it was made at; a name that is no folder's own, or a copy not there, is gone", async () => {
+test("a session's copy of another repository is read in its own folder, measured from the commit it was made at; a name that is no folder's own, or a copy not there, is gone", async () => {
   const home = await mkdtemp(join(tmpdir(), 'copy-work-'))
   try {
     const copy = join(home, '2026-11-26T00-00-00-000Z', 'site')

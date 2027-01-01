@@ -7,7 +7,7 @@ import type { LoginWiring } from './wiring.js'
 
 // Adding an account takes as long as the person takes to sign in, and on a computer with no browser
 // it needs them twice: to open a page on another device, and to bring its code back. A command ends
-// long before that, and a page's call sooner. So the sign-in runs in a process of its own, and the
+// long before that, and a page's call sooner. So the sign-in sessions in a process of its own, and the
 // commands only start it, read how it goes from one file beside the accounts, hand it the code, or
 // stop it: the same for an agent, a card on any page, and Settings. It outlives whoever started
 // it, OpenAgent restarting included.

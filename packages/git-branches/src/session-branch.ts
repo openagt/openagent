@@ -10,12 +10,12 @@ import { nodeGitRunner, type GitRunner } from '@openagt/git'
  */
 const SESSION_KEY = 'openagent-run'
 
-/** Mark `branch` of the repository at `dir` as the run `id`'s. */
+/** Mark `branch` of the repository at `dir` as the session `id`'s. */
 export async function markSessionBranch(dir: string, branch: string, id: string, git: GitRunner = nodeGitRunner()): Promise<void> {
   await git(['config', `branch.${branch}.${SESSION_KEY}`, id], dir)
 }
 
-/** The local branches of the repository at `dir` marked as the run `id`'s; none where git cannot say. */
+/** The local branches of the repository at `dir` marked as the session `id`'s; none where git cannot say. */
 export async function sessionBranches(dir: string, id: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   const listed = await git(['config', '--get-regexp', `^branch\\..*\\.${SESSION_KEY}$`], dir).catch(() => '')
   return listed.split('\n').flatMap(line => {

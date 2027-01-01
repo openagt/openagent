@@ -113,7 +113,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
   })
 
   test("names the folder item for what it opens once the session's worktree is gone (#1195)", async () => {
-    // A finished, non-retained run has no checkout of its own, so the item resolves to the project
+    // A finished, non-retained session has no checkout of its own, so the item resolves to the project
     // root. Promising "the session's folder" there was a lie the user could not see.
     render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
@@ -139,7 +139,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
       { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
       { kind: 'coding-agent-session', codingAgentSessionId: '45015d11-755b-423c-ae71-8dbfd54f7cce' },
     ] as never
-    // The command is the run's coding agent's to say, and comes with the run's read.
+    // The command is the session's coding agent's to say, and comes with the session's read.
     const resume = "mkdir -p '/repo/.openagent/worktrees/session-1' && cd '/repo/.openagent/worktrees/session-1' && claude --resume 45015d11-755b-423c-ae71-8dbfd54f7cce"
     render(<AgentActionsMenu projectId="p1" agentId="session-1" events={events} onDeleted={vi.fn()} resumeCommand={resume} />)
     openMenu()
@@ -153,7 +153,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     await waitFor(() => expect(screen.getByText('Copied')).toBeTruthy())
   })
 
-  test('offers nothing to copy for a run that never reported a session', async () => {
+  test('offers nothing to copy for a session that never reported its coding agent session', async () => {
     render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Open in editor')).toBeTruthy())
@@ -242,7 +242,7 @@ describe('the live-session action: Stop', () => {
     expect(screen.queryByText('Stop agent')).toBeNull()
   })
 
-  test('a landed Stop reads "Stopping…" until the run is no longer live, and a continued run is stoppable again', async () => {
+  test('a landed Stop reads "Stopping…" until the session is no longer live, and a continued session is stoppable again', async () => {
     const ui = (live: boolean) => <AgentActionsMenu projectId="p1" agentId="session-menu-stop" events={[]} live={live} onDeleted={vi.fn()} />
     const { rerender } = render(ui(true))
     openMenu()
@@ -293,7 +293,7 @@ describe('the live-session action: Stop', () => {
     expect(await screen.findByText('box: stopping')).toBeTruthy()
   })
 
-  test('a run stopped from the menu and continued later can be stopped again', async () => {
+  test('a session stopped from the menu and continued later can be stopped again', async () => {
     stopSession.mockClear()
     const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
@@ -408,7 +408,7 @@ describe('the menu of an agent\'s page', () => {
     await waitFor(() => expect(screen.getByText('Open project folder')).toBeTruthy())
   })
 
-  test('a name the run was being given comes in letter by letter, as the session\'s row in the list does; one that was only slow to load, or was there from the start, is plain', () => {
+  test('a name the session was being given comes in letter by letter, as the session\'s row in the list does; one that was only slow to load, or was there from the start, is plain', () => {
     const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} naming />)
     rerender(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="Header comes in" />)
     const button = screen.getByRole('button', { name: /session actions/i })

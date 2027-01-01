@@ -67,7 +67,7 @@ async function packageOf(dir: string): Promise<{ name: string; bin: unknown; dir
 
 /**
  * This package's own skill, as a {@link SkillLink}, with its command: the skill's text runs
- * `branches`, this copy, which every run's agent has on its PATH (`command-link.ts`).
+ * `branches`, this copy, which every session's agent has on its PATH (`command-link.ts`).
  */
 export const OWN_SKILL: SkillLink = { name: SKILL_NAME, dir: SKILL_DIR, package: { name: '@openagt/git-branches', dir: SKILL_DIR, bins: { branches: join(CLI_BIN_DIR, 'branches') } } }
 
@@ -77,7 +77,7 @@ export const OWN_SKILL: SkillLink = { name: SKILL_NAME, dir: SKILL_DIR, package:
  * {@link hideLink}): a symlink at the checkout root would otherwise ride any sweeping `git add -A`
  * onto the agent's branch. Best-effort: an entry already at a link's path is left alone and is not
  * hidden, a link of this package's that points nowhere is made again, and a link that cannot be
- * made is a worse run, not a failed one.
+ * made is a worse session, not a failed one.
  */
 export async function linkSkill(repo: string, checkout: string, skills: readonly SkillLink[] = [], git: GitRunner = nodeGitRunner()): Promise<void> {
   await linkSkills(repo, checkout, [OWN_SKILL, ...skills], git, (dir, name) => hideLink(repo, checkout, dir, name, git))
@@ -87,7 +87,7 @@ export async function linkSkill(repo: string, checkout: string, skills: readonly
  * Link `skills` into a folder that is no checkout: a session's own folder, which has no project and
  * no git. The same links a checkout gets for each harness and each skill's package, without this
  * package's own skill, which is about branches, and with nothing to hide from a git that is not there.
- * Or the own folder of a run that works in the project's (`in-folder.ts`), `beside` being the
+ * Or the own folder of a session that works in the project's (`in-folder.ts`), `beside` being the
  * project's: a skill it has there itself, for a harness, gets no second one by its name.
  */
 export async function linkSkillsInFolder(folder: string, skills: readonly SkillLink[], git: GitRunner = nodeGitRunner(), beside?: string): Promise<void> {

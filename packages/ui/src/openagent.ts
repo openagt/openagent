@@ -27,13 +27,13 @@ import { updater, type Updater } from './update/updater.js'
 import { LAUNCHER_ENV } from './update/launcher.js'
 
 /**
- * The dashboard process (#302). It is a pure projection of files: a run's tool keeps the run's
- * card and diary in the run's checkout, and the dashboard *tails* them, pushing each new line to
- * connected browsers. No run<->dashboard IPC: the files are the seam. OpenAgent runs no agent:
- * a Start, and what a person says to a run, are `@openagt/sessions`'s, which
- * starts the run's own process, and reaches it through its inbox file, or resumes it once it has ended.
+ * The dashboard process (#302). It is a pure projection of files: a session's tool keeps the session's
+ * card and diary in the session's checkout, and the dashboard *tails* them, pushing each new line to
+ * connected browsers. No session<->dashboard IPC: the files are the seam. OpenAgent runs no agent:
+ * a Start, and what a person says to a session, are `@openagt/sessions`'s, which
+ * starts the session's own process, and reaches it through its inbox file, or resumes it once it has ended.
  *
- * It runs in the foreground and only in the foreground: Ctrl-C closes the dashboard. A run is
+ * It runs in the foreground and only in the foreground: Ctrl-C closes the dashboard. A session is
  * not OpenAgent's process, so it goes on to its end. There is no detached mode, so there is no
  * liveness record, no computer-global state file, and no second process to find, reuse or stop.
  */
@@ -83,7 +83,7 @@ export interface RunOpenAgentOptions {
 /** How long the teardown after Ctrl+C may take before OpenAgent ends without what is still running. */
 const SHUTDOWN_DEADLINE_MS = 10_000
 
-/** How long the teardown after a SIGTERM may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
+/** How long the teardown after a SIGTERM may take: the sessions pause meanwhile, within a service's stop timeout (90 s by default). */
 const PAUSE_DEADLINE_MS = 75_000
 
 /** How OpenAgent ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
@@ -97,11 +97,11 @@ export type OpenAgentEnd = 'stopped' | 'restart'
 export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgentEnd> {
   const port = opts.port ?? DEFAULT_OPENAGENT_PORT
   const env = opts.env ?? process.env
-  // What a press installs is found at once, by the checks and by every run started from here.
+  // What a press installs is found at once, by the checks and by every session started from here.
   withLocalBin(process.env)
   // On a computer shared by a team, a pick kept per person is the request's caller's (team/caller.ts).
   readCallersWith(currentCaller)
-  // What the person's terminal runs is found by the checks and by every run started from here: the
+  // What the person's terminal runs is found by the checks and by every session started from here: the
   // service's own PATH is the one its install's terminal had.
   await refreshLoginShellPath()
   // What OpenAgent does for a project lives in the runtime, so this body stays about OpenAgent's own lifecycle.
@@ -126,7 +126,7 @@ export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgent
     // Each person's own, on a computer shared by a team (team/preferences.ts).
     preferences: teamPreferencesStore(env),
     openAgentUpdate,
-    // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
+    // What a project's page and row say of it beside its sessions: the modules on in it say what needs setting up.
     projectState: projectStateReader({ app: async () => app }),
   }
   const dashboard: Dashboard = await startDashboard({
@@ -179,13 +179,13 @@ export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgent
   if (openAgentUpdate) watchUpdates(openAgentUpdate, app.plugins.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
-  // On a SIGTERM, a service's stop, the runs at work pause where they can go on, and go on once OpenAgent is back
+  // On a SIGTERM, a service's stop, the sessions at work pause where they can go on, and go on once OpenAgent is back
   // (#2452): the computer may be going down. Ctrl+C and an update leave them at work, as their processes outlive the
   // dashboard's: the next one finds them by their files (#3244).
   const pausing = ended === 'terminate'
 
   await stopWithin(opts.shutdownDeadlineMs ?? (pausing ? PAUSE_DEADLINE_MS : SHUTDOWN_DEADLINE_MS), async step => {
-    // Before the runs pause the dashboard goes: nobody says anything to a run while it pauses.
+    // Before the sessions pause the dashboard goes: nobody says anything to a session while it pauses.
     if (pausing) {
       step('the dashboard')
       await dashboard.close()

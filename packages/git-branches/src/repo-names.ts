@@ -1,4 +1,4 @@
-// How a session's repos are named in its folder, by whoever writes the run's options: the launcher's
+// How a session's repos are named in its folder, by whoever writes the session's options: the launcher's
 // Context picker in the browser, the `run --repos` command. Node-free, so both name them alike.
 import { SCRATCH_DIR, type SessionRepo } from '@openagt/sessions/browser'
 
@@ -7,7 +7,7 @@ export function folderName(path: string): string {
   return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path
 }
 
-/** Whether `name` can name a copy in a session's folder: one folder's own name, never a path, none of the folder's dot-entries (the run's live record is one), nor its scratch folder. */
+/** Whether `name` can name a copy in a session's folder: one folder's own name, never a path, none of the folder's dot-entries (the session's live record is one), nor its scratch folder. */
 export function isCopyName(name: unknown): name is string {
   return typeof name === 'string' && /^[^./\\][^/\\]*$/.test(name) && name !== SCRATCH_DIR
 }

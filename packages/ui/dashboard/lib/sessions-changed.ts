@@ -3,25 +3,25 @@ import type { AppChange } from '../../src/plugin.js'
 import type { Again } from './use-async.js'
 import { heard } from './rpc.js'
 
-// OpenAgent tells the page the moment the runs of a project change, here or on another computer
-// (`GET /_rpc/changes`), and the reads that list runs read again at once; and the moment a pull
-// request stands otherwise, when the reads that show one (the rows of the runs, a run's own page)
+// OpenAgent tells the page the moment the sessions of a project change, here or on another computer
+// (`GET /_rpc/changes`), and the reads that list sessions read again at once; and the moment a pull
+// request stands otherwise, when the reads that show one (the rows of the sessions, a session's own page)
 // read again together, so none says "open" of a request another already says is merged. While it tells, those
 // reads poll only as a safety, slowly: a told change is never waited for. One stream for the
 // whole page, open while a read listens and the tab is shown; `EventSource` opens it again by
 // itself when it drops (this file, when a gateway answered in OpenAgent's place), and every listener reads again then, for what changed meanwhile.
 
-/** How often a read of the runs polls while OpenAgent tells it of every change. */
+/** How often a read of the sessions polls while OpenAgent tells it of every change. */
 export const TOLD_EVERY_MS = 15_000
 
 /** How soon a stream the browser gave up on is opened again. */
 const OPEN_AGAIN_MS = 3_000
 
-/** Told a project whose runs changed, or every project (`undefined`) when the stream opened again, and each time a number of its own. */
+/** Told a project whose sessions changed, or every project (`undefined`) when the stream opened again, and each time a number of its own. */
 type Listener = (projectId: string | undefined, turn: number) => void
 
 const listeners = new Set<Listener>()
-/** The reads of a run's pull request, told each time a request moved, and when the stream opened again. */
+/** The reads of a session's pull request, told each time a request moved, and when the stream opened again. */
 const prListeners = new Set<(turn: number) => void>()
 const openListeners = new Set<() => void>()
 let stream: EventSource | undefined
@@ -40,7 +40,7 @@ function tell(projectId: string | undefined): void {
   for (const listener of [...listeners]) listener(projectId, turn)
 }
 
-/** Everything reads again: what changed while the stream was down, or a pull request that moved, which every list of runs marks too. */
+/** Everything reads again: what changed while the stream was down, or a pull request that moved, which every list of sessions marks too. */
 function tellAll(): void {
   tell(undefined)
   for (const listener of [...prListeners]) listener(turn)
@@ -94,7 +94,7 @@ if (typeof document !== 'undefined') {
 }
 
 /**
- * Call `read` each time the runs of `projectId` change (of any project, when it is `undefined`),
+ * Call `read` each time the sessions of `projectId` change (of any project, when it is `undefined`),
  * with the number of that change: reads that share an answer read once per change. Until the
  * answer is called.
  */
@@ -121,7 +121,7 @@ export function onPrsChanged(read: (turn: number) => void): () => void {
   }
 }
 
-/** Whether OpenAgent tells the page of every change of the runs right now. */
+/** Whether OpenAgent tells the page of every change of the sessions right now. */
 function useSessionsTold(): boolean {
   return useSyncExternalStore(
     listener => {
@@ -133,17 +133,17 @@ function useSessionsTold(): boolean {
   )
 }
 
-/** For a read of the runs of `projectId` (of every project, when it is `undefined`): read again at each change. */
+/** For a read of the sessions of `projectId` (of every project, when it is `undefined`): read again at each change. */
 export function sessionsAgain(projectId: string | undefined): Again {
   return read => onSessionsChanged(projectId, read)
 }
 
-/** For a read that shows a run's pull request: read again each time a request moved. */
+/** For a read that shows a session's pull request: read again each time a request moved. */
 export function prsAgain(): Again {
   return read => onPrsChanged(read)
 }
 
-/** How often a read of the runs polls: `everyMs`, or slowly while OpenAgent tells of every change. */
+/** How often a read of the sessions polls: `everyMs`, or slowly while OpenAgent tells of every change. */
 export function useSessionsPace(everyMs: number): number {
   return useSessionsTold() ? Math.max(everyMs, TOLD_EVERY_MS) : everyMs
 }

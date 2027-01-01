@@ -9,12 +9,12 @@ import { fontLicenses } from '../../../scripts/font-licenses.mjs'
 import { scanClasses } from './module/vite.ts'
 import { dashboardStylesVersion } from '../src/dashboard/page-styles.ts'
 
-// Opt-in (`pnpm dev:openagent`, i.e. OPENAGENT_IN_DEV_SERVER=1): let the dev server actually start runs.
+// Opt-in (`pnpm dev:openagent`, i.e. OPENAGENT_IN_DEV_SERVER=1): let the dev server actually start sessions.
 //
 // `pnpm dev` alone is the Vite dev server with no OpenAgent behind it, so nothing answers `/_rpc` and
 // a start fails (the same gap that leaves preferences unpersisted in dev). This plugin brings OpenAgent up *inside the dev
 // server's own process* and proxies `/_rpc` (the calls and the SSE stream) to it, so the
-// live-reload UI gets the full backend, run-starting included.
+// live-reload UI gets the full backend, session-starting included.
 //
 // In-process, not spawned: the CLI is foreground-only, so there is no detached OpenAgent to reuse and
 // nothing to leave behind — Ctrl-C on the dev server takes OpenAgent with it. `runOpenAgent` blocks
@@ -48,7 +48,7 @@ function openagentInDevServer(): Plugin {
         // comes from the source it is built from, so a signature change is still an error here.
         const built = new URL('../dist/openagent.js', import.meta.url).href
         const { runOpenAgent } = (await import(built)) as typeof import('../src/openagent.js')
-        // The dashboard and the runs it starts go through OpenAgent's distribution, this
+        // The dashboard and the sessions it starts go through OpenAgent's distribution, this
         // repository's `@openagt/dashboard`, as its `openagent` hands it down.
         const { handDownDistribution } = (await import(new URL('../dist/cli/distribution.js', import.meta.url).href)) as typeof import('../src/cli/distribution.js')
         handDownDistribution(process.env, fileURLToPath(new URL('../../dashboard/dist/distribution.js', import.meta.url)))
@@ -62,11 +62,11 @@ function openagentInDevServer(): Plugin {
         })
         const bound = new URL(url)
         target = { hostname: bound.hostname, port: bound.port || '4200' }
-        server.config.logger.info(`\n[openagent] started at ${url} — starting runs is enabled\n`)
+        server.config.logger.info(`\n[openagent] started at ${url} — starting sessions is enabled\n`)
       })().catch((err: unknown) => {
         server.config.logger.error(
           `[openagent] did not start (${err instanceof Error ? err.message : String(err)}); ` +
-            `reads still work, but starting a run stays disabled`,
+            `reads still work, but starting a session stays disabled`,
         )
       })
 

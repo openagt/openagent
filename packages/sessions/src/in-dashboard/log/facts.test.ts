@@ -15,7 +15,7 @@ test('sessionInfo merges the opening session with the latest coding-agent-sessio
   assert.equal(sessionInfo([{ kind: 'log', message: 'x' }]), null)
 })
 
-test('sessionInfo keeps the workspace the run used, so a removed worktree is still nameable (#1195)', () => {
+test('sessionInfo keeps the workspace the session used, so a removed worktree is still nameable (#1195)', () => {
   const events: SessionEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
     { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
@@ -39,7 +39,7 @@ test('agentErrors folds the errors the agent reported, oldest first (#1500)', ()
   ])
 })
 
-test('agentErrors also counts the error lines the run\'s tool writes in the diary: first line the headline, the rest the detail', () => {
+test('agentErrors also counts the error lines the session\'s tool writes in the diary: first line the headline, the rest the detail', () => {
   const events: SessionEvent[] = [
     { kind: 'driver', event: { type: 'text', text: 'working' } },
     { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1\nstderr: not signed in\n' } },

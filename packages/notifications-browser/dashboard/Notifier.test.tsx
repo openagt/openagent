@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const question = (session: string): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Run ${session}`, detail: 'Which way?', mark: 'question', projectId: 'p', projectName: 'p' })
+const question = (session: string): WaitingItem => ({ kind: 'waiting', module: 'ask', scope: 'session', session, id: `${session}:q`, words: 'Needs answer', title: `Session ${session}`, detail: 'Which way?', mark: 'question', projectId: 'p', projectName: 'p' })
 
 /** The kinds as the package's server part answers them, from `kinds`. */
 const callComputer = vi.fn(async (name: string): Promise<ModuleCallResult> => (name === 'kinds' ? { ok: true, output: kinds } : { ok: false, error: `no ${name} here` }))
@@ -67,7 +67,7 @@ describe('the notifier', () => {
     await waitFor(() => expect(made.map(each => each.title)).toEqual(['Waiting on human · openagt/skills']))
   })
 
-  test('what waits on the person is told once new, the first read being what already waited; a click opens the run', async () => {
+  test('what waits on the person is told once new, the first read being what already waited; a click opens the session', async () => {
     const { host, waiting } = render()
     waiting('fresh', [question('r1')])
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('kinds', {}))
@@ -99,7 +99,7 @@ describe('the notifier', () => {
     expect(made).toEqual([])
   })
 
-  test('the runs are not read while New activity is off; on, a run that starts is told', async () => {
+  test('the sessions are not read while New activity is off; on, a session that starts is told', async () => {
     const off = render()
     await waitFor(() => expect(callComputer).toHaveBeenCalled())
     await act(async () => {})

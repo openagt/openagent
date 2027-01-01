@@ -4,7 +4,7 @@ import { accountWindows, standingOn, type Standing } from '../src/accounts.js'
 
 // Where each account stands with the line where it is: how much of it is left, the line on its bar,
 // and whether automations can use it now or until when they wait. Reckoned here as Automations asks
-// it before each run (`standingOn`), so it follows the slider as it is dragged.
+// it before each session (`standingOn`), so it follows the slider as it is dragged.
 
 const DAY_MS = 24 * 60 * 60_000
 const QUARTER_MS = 15 * 60_000

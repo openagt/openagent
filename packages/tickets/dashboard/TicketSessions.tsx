@@ -11,7 +11,7 @@ export interface TicketSession {
 }
 
 /**
- * The sessions behind a ticket, from the project's runs: the one whose ask named its plan wrote it
+ * The sessions behind a ticket, from the project's sessions: the one whose ask named its plan wrote it
  * (the plan file carries no marker), and the one that worked it — asked about its file, or holding
  * its claim now.
  */
@@ -21,12 +21,12 @@ export function sessionsOf(agents: readonly ModuleAgent[], ticket: { file: strin
   return [...(plan ? [{ kind: 'plan' as const, agent: plan }] : []), ...(work && work.id !== plan?.id ? [{ kind: 'work' as const, agent: work }] : [])]
 }
 
-/** What each kind of run did to the ticket, said under the pointer. */
+/** What each kind of session did to the ticket, said under the pointer. */
 const DID = { plan: { running: 'Writing its plan', ended: 'Wrote its plan' }, work: { running: 'Working on it', ended: 'Worked on it' } } as const
-/** A planning run that ended with no plan beside the ticket wrote none: it was asked for one. */
+/** A planning session that ended with no plan beside the ticket wrote none: it was asked for one. */
 const ASKED = 'Asked for its plan'
 
-/** The runs that planned and worked a ticket, each named as the claim names its run, its row a link to it. */
+/** The sessions that planned and worked a ticket, each named as the claim names its session, its row a link to it. */
 export function TicketSessions({ sessions, planned, hrefOf, onOpen }: { sessions: readonly TicketSession[]; planned: boolean; hrefOf: (agentId: string) => string; onOpen: (agentId: string) => void }) {
   if (sessions.length === 0) return null
   return (

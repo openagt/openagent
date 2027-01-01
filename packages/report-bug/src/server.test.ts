@@ -34,7 +34,7 @@ interface Created {
 
 /**
  * A server whose `gh` answers as `create` says, and the host its functions are handed: OpenAgent's
- * accounts are `logins`, `runs` the one runs use (`mine` says otherwise for one caller), each able to
+ * accounts are `logins`, `runs` the one sessions use (`mine` says otherwise for one caller), each able to
  * write to the repository unless `readers` names it. `created` holds each issue asked for, `asked`
  * each time GitHub was asked what an account may do.
  */
@@ -61,7 +61,7 @@ function serving({ logins = ['suleimansh-agent'], forSessions = logins[0], mine,
     created.push(made)
     return create(made)
   }
-  /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
+  /** The accounts as the module that keeps them answers one caller: theirs, and the one their sessions use. */
   const accountsOf = (caller: TeamCaller | undefined): Plugins => {
     const theirs = caller && mine ? mine(caller) : { logins, forSessions }
     return fakePlugins<GitPlugin>({ git: { accounts: {
@@ -117,7 +117,7 @@ test('a report is posted as an issue on openagt/openagent: its title, its body f
   }
 })
 
-test('a report goes out as the person’s own GitHub account when OpenAgent has it; else as the one runs use, its text opening with who reported it', async () => {
+test('a report goes out as the person’s own GitHub account when OpenAgent has it; else as the one sessions use, its text opening with who reported it', async () => {
   const settings = memorySettings()
   await settings.set(PERSON_INFO, { name: 'Suleiman Shahbari', login: 'SuleimanSh' })
   const own = serving({ logins: ['suleimansh-agent', 'suleimansh'], forSessions: 'suleimansh-agent' })
@@ -144,7 +144,7 @@ test('a report goes out as the person’s own GitHub account when OpenAgent has 
   }
 })
 
-test('on a computer shared by a team, a person posts as their own sign-in’s account among the ones they may use, else as the one their runs use; with none, as nobody', async () => {
+test('on a computer shared by a team, a person posts as their own sign-in’s account among the ones they may use, else as the one their sessions use; with none, as nobody', async () => {
   const DANI: TeamCaller = { login: 'nitedani', name: 'Dani', owner: true, first: true, owners: ['nitedani'] }
   const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
   const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['nitedani'] }

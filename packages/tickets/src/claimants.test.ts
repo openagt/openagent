@@ -15,7 +15,7 @@ test('the agents assigned to each issue an open ticket tracks: who claimed the t
     treeFs({
       'tickets/2026-12-01_a.md': `Issue: [#2861](${issue})\n\n# A\n`,
       'tickets/2026-12-01_a.lock.md': 'CLAIMED: session-3\n',
-      'tickets/2026-12-01_a.claims.md': 'session-3\nrun-2\nagent-old-branch\n',
+      'tickets/2026-12-01_a.claims.md': 'session-3\nsession-2\nagent-old-branch\n',
       'tickets/2026-12-02_b.md': 'Issue: [#7](https://github.com/o/r/issues/7)\n\n# B\n',
       'tickets/2026-12-03_c.md': '# C, no issue\n',
       'tickets/2026-12-03_c.claims.md': 'session-9\n',

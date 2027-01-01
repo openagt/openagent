@@ -32,7 +32,7 @@ export function Writing({ text }: { text: string }) {
 }
 
 /**
- * The agent's reply, whole, as Markdown, in the page's own font rather than the log's. The image files it names that the run's log kept (`images`) are drawn from this
+ * The agent's reply, whole, as Markdown, in the page's own font rather than the log's. The image files it names that the session's log kept (`images`) are drawn from this
  * computer's copies, each by its address as the message wrote it.
  */
 export function Reply({ text, images }: { text: string; images?: readonly KeptImage[] | undefined }) {
@@ -142,7 +142,7 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
   return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }
 
-/** The question an answer is to, as the log has it, and the run that asked it. */
+/** The question an answer is to, as the log has it, and the session that asked it. */
 export interface AnsweredIn {
   choice: ChoiceRequest
   projectId: string
@@ -297,11 +297,11 @@ export interface Waiting {
   onSendNow?: (() => void) | undefined
   /** Send now is on its way. */
   sendingNow?: boolean | undefined
-  /** Why the run refused the last Send now. */
+  /** Why the session refused the last Send now. */
   refused?: string | undefined
   /** Cancel and edit: it goes back into the box. */
   onEdit?: (() => void) | undefined
-  /** The turn ended before the agent read it: it is the prompt the run goes on with, as one queued for after the turn is. */
+  /** The turn ended before the agent read it: it is the prompt the session goes on with, as one queued for after the turn is. */
   next?: boolean | undefined
 }
 
@@ -538,7 +538,7 @@ function Given({ item: { name, note, text, kept, items }, how }: { item: GivenIt
   )
 }
 
-/** The text the run's log kept as `kept`, that of the thing `name`, whole, as it was for the run: the page is sent it only now that it is opened. */
+/** The text the session's log kept as `kept`, that of the thing `name`, whole, as it was for the session: the page is sent it only now that it is opened. */
 function KeptText({ name, kept }: { name: string; kept: string }) {
   const { projectId, agentId } = useContext(CallSession) ?? {}
   const [read, setRead] = useState<{ text: string | null } | 'failed'>()

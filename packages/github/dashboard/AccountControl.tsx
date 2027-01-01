@@ -25,10 +25,10 @@ import { server, useAccounts, type AccountsRead } from './calls.js'
 //
 // In the launcher its list picks the account that session works as, over its profile's, or adds
 // one; with none picked, the first OpenAgent has. With no account, the line says so, and its press
-// adds one. In a session it says the account its record keeps: a run recorded before that was kept
+// adds one. In a session it says the account its record keeps: a session recorded before that was kept
 // says it was not. In a profile's editor it is the profile's account, over Default's, or not picked.
 
-/** The run options with github's account set, or taken out. */
+/** The session options with github's account set, or taken out. */
 function withAccount(options: SessionOptions, login: string | undefined): SessionOptions {
   const { github: was, ...rest } = options
   const { account: _old, ...github } = was ?? {}

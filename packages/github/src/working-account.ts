@@ -8,15 +8,15 @@ import type { GhRunner } from './gh.js'
 import { HOST, accountDir, accountsRoot, asAccount, isAccountDir, keepVerified, listedAccounts, picksPath, readFacts, sessionEnv, sessionsAccount, verifiedToken, whoAmI, type AccountFacts } from './accounts.js'
 
 /**
- * The account a command works as: one of OpenAgent's own, never the person's `gh`. Inside a run,
- * the account the run was given; elsewhere, the account runs use. With none, the command is
+ * The account a command works as: one of OpenAgent's own, never the person's `gh`. Inside a session,
+ * the account the session was given; elsewhere, the account sessions use. With none, the command is
  * refused and says where one is added. A token kept under an account's name goes out only once
  * GitHub said it is that account's. The refusals are the command line's: only it asks.
  */
 
 /**
- * `gh` working as one of OpenAgent's accounts: the one a run was given, when this runs inside
- * one; else the account runs use, with its token for git too, so a push `gh` makes goes as it.
+ * `gh` working as one of OpenAgent's accounts: the one a session was given, when this runs inside
+ * one; else the account sessions use, with its token for git too, so a push `gh` makes goes as it.
  */
 export async function workingGh({ gh, cwd, env }: { gh: GhRunner; cwd: string; env: NodeJS.ProcessEnv }): Promise<GhRunner> {
   const root = accountsRoot(env)
@@ -42,7 +42,7 @@ async function ghOf(login: string, { gh, cwd, env }: { gh: GhRunner; cwd: string
   return (args, at, more, input) => gh(args, at, { ...working, ...more }, input)
 }
 
-/** One of OpenAgent's accounts: `user`, when named, else the one runs use; refused when OpenAgent has no such account. */
+/** One of OpenAgent's accounts: `user`, when named, else the one sessions use; refused when OpenAgent has no such account. */
 export async function accountNamed(user: string | undefined, cwd: string, gh: GhRunner, env: NodeJS.ProcessEnv): Promise<{ login: string; dir: string }> {
   const root = accountsRoot(env)
   const accounts = await listedAccounts(root, cwd, gh)
@@ -55,8 +55,8 @@ export async function accountNamed(user: string | undefined, cwd: string, gh: Gh
 }
 
 /**
- * One of OpenAgent's accounts, `user` when named, else the one runs use, with its token: how work
- * outside a run reaches GitHub's API as that account. Refused, in words for the person, when OpenAgent has no such
+ * One of OpenAgent's accounts, `user` when named, else the one sessions use, with its token: how work
+ * outside a session reaches GitHub's API as that account. Refused, in words for the person, when OpenAgent has no such
  * account, or no token GitHub says is its own.
  */
 export async function accountToken(cwd: string, user: string | undefined, gh: GhRunner, env: NodeJS.ProcessEnv = process.env): Promise<{ login: string; token: string }> {
@@ -64,7 +64,7 @@ export async function accountToken(cwd: string, user: string | undefined, gh: Gh
   return { login, token: await tokenOf(login, dir, cwd, gh) }
 }
 
-/** Why a command finds no account to work as, OpenAgent having none: the line a run's check says (`sessionAccountMissing` says it with its press). */
+/** Why a command finds no account to work as, OpenAgent having none: the line a session's check says (`sessionAccountMissing` says it with its press). */
 export const NO_ACCOUNT = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
 
 function noAccount(): Refused {

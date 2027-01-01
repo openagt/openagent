@@ -65,7 +65,7 @@ describe('Git host accounts', () => {
     // The press that adds one is at the part's title, and none in the card.
     expect(screen.getByRole('button', { name: 'Add a GitHub account' }).textContent).toBe('Add')
     expect(within(card).queryByRole('button', { name: /Add/ })).toBeNull()
-    expect(card.textContent).not.toMatch(/runs use/i)
+    expect(card.textContent).not.toMatch(/sessions use/i)
     await openMenu(within(card).getByRole('button', { name: 'More for @octo-agent' }))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
   })

@@ -6,7 +6,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 // A file that is no image, picked with the message box's +, in a real browser (smoke.ts): the page
 // sends its bytes to sessions' route as it goes into the box, which shows it as a tile by its
-// name and size; the Start names it, the run goes with it, and the chat's tile downloads it as it was.
+// name and size; the Start names it, the session goes with it, and the chat's tile downloads it as it was.
 
 const { demo, flow, start, runIn } = smoke()
 

@@ -6,9 +6,9 @@ import type { AgentMeta } from '../../../src/rows/row.js'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the
 // chevron no longer pops in and out with the git/handoff data). It shows the "about this agent"
-// facts the wrapped agent's own chat does not: which agent and model ran it, off the run's card, the
+// facts the wrapped agent's own chat does not: which agent and model ran it, off the session's card, the
 // model by the name its agent gives it ("Opus 5.5" for `opus`),
-// and what it has spent so far, added up from the run's record: one usage event per turn the coding agent priced (#322), one
+// and what it has spent so far, added up from the session's record: one usage event per turn the coding agent priced (#322), one
 // result per turn it answered. The record keeps no token counts, so none are shown. The git
 // branch / changes sit in the bar row right above this, so they are not repeated here. The pull
 // request is, because the bar goes once the work is landed and the request would go with it.
@@ -24,7 +24,7 @@ function spend(events: SessionEvent[]): { costUsd?: number; turns: number } {
   return { ...(costUsd !== undefined ? { costUsd } : {}), turns }
 }
 
-/** What the strip reads off the run's card: the agent that ran it, the model it ran and when it started. */
+/** What the strip reads off the session's card: the agent that ran it, the model it ran and when it started. */
 export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt' | 'contextCap'>>
 
 /** A fact's label and its value; `logo`, an agent's mark, drawn before the value. */
@@ -40,7 +40,7 @@ function Fact({ label, value, title, logo }: { label: string; value: string; tit
   )
 }
 
-/** How long ago the run started, counted on while the strip is open; the moment itself under the pointer. */
+/** How long ago the session started, counted on while the strip is open; the moment itself under the pointer. */
 function Started({ at }: { at: string }) {
   useNow(true)
   return <Fact label="Started" value={formatAge(at)} title={formatDateTime(at)} />

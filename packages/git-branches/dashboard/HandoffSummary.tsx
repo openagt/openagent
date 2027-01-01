@@ -8,11 +8,11 @@ import type { Handoff } from '../src/handoff.js'
 /** The one-line verdict: what the session left behind, or that it left nothing. */
 export function HandoffSummary({ handoff }: { handoff: Handoff | null }) {
   if (!handoff) return null
-  // A landed run's branch is gone on purpose; what it held is read by its last commit, and when
+  // A landed session's branch is gone on purpose; what it held is read by its last commit, and when
   // this computer does not have that commit there is nothing to count: landed is said beside it.
   if (!handoff.exists && handoff.landed) return null
   // A branch that is gone and a branch that was never pushed are different facts, and the summary
-  // is only useful if it tells them apart. Gone because the run changed nothing is no changes.
+  // is only useful if it tells them apart. Gone because the session changed nothing is no changes.
   if (!handoff.exists) return <span className="text-muted-foreground">{handoff.unchanged ? 'no changes' : 'branch gone'}</span>
   const commits = `${handoff.commits.length} commit${handoff.commits.length === 1 ? '' : 's'}`
   // Commits that undo each other leave the files as the base has them. The commits are still what

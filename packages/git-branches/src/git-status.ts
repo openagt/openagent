@@ -1,8 +1,8 @@
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
 // A checkout's git status (#491, part of #488): the branch it is on, and whether its tree holds
-// uncommitted changes, a local git read. What the project's row above a working run's message box
-// says of the run's checkout.
+// uncommitted changes, a local git read. What the project's row above a working session's message box
+// says of the session's checkout.
 
 /** A checkout's git status. */
 export interface GitStatus {

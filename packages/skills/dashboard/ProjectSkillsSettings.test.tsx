@@ -48,7 +48,7 @@ test("each installed skill as the project has it; a switch is the project's alon
   expect(await screen.findByText('Saved')).toBeTruthy()
 })
 
-test("a skill the project's repository has its own of says so: its runs get that one", async () => {
+test("a skill the project's repository has its own of says so: its sessions get that one", async () => {
   render({ installed: [skill('style', true), skill('notes', false)], own: ['notes', 'deploy'] })
   expect(await screen.findByText('shop uses its own copy, whatever this switch says')).toBeTruthy()
   expect(stands()).toEqual(['style true', 'notes false'])

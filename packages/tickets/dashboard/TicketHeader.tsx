@@ -56,7 +56,7 @@ export function TicketHeader({
 }: {
   projectId: string
   ticket: WorkspaceTicketDetail
-  /** How the run holding its claim stands, when one of the project's runs holds it. */
+  /** How the session holding its claim stands, when one of the project's sessions holds it. */
   holderStatus?: string | undefined
   tab: TicketTab
   /** Edit the ticket by hand; none where the page does not edit it. */
@@ -80,7 +80,7 @@ export function TicketHeader({
     const outcome = await run(() => releaseClaim(host, projectId, ticket.file), 'Could not release the claim.')
     if (outcome.ok) lifted()
   }
-  // A run at work on it keeps working, and the ticket is then free for another agent: the release asks first.
+  // A session at work on it keeps working, and the ticket is then free for another agent: the release asks first.
   const [asking, setAsking] = useState(false)
   // Released, its press is gone: the focus goes to the ticket's title, not to the page's body.
   const title = useRef<HTMLHeadingElement>(null)
@@ -172,7 +172,7 @@ export function TicketHeader({
         open={asking}
         onOpenChange={setAsking}
         title="An agent is working on this ticket. Release it anyway?"
-        // A run's name is not a sentence's start: it may begin in lowercase, and with a colon in it.
+        // A session's name is not a sentence's start: it may begin in lowercase, and with a colon in it.
         body={`${holder ? `Session “${holder}”` : 'The agent'} keeps working, so a second agent may start on the same ticket.`}
         confirmLabel="Release"
         confirmBusyLabel="Releasing…"
@@ -209,7 +209,7 @@ export function TicketHeader({
   )
 }
 
-/** What is known of a ticket, one fact a line, then the runs that planned and worked it. */
+/** What is known of a ticket, one fact a line, then the sessions that planned and worked it. */
 export function TicketFacts({
   projectId,
   ticket,
@@ -250,7 +250,7 @@ export function TicketFacts({
             ) : (
               <span className="min-w-0 truncate">{holder}</span>
             )}
-            {/* A run at it is said by the stage's pulsing mark; one that ended is said here. */}
+            {/* A session at it is said by the stage's pulsing mark; one that ended is said here. */}
             {holderStatus !== undefined && claimState(holderStatus) !== 'working' && <span className="text-faint-foreground">{claimStanding(holderStatus)}</span>}
           </Fact>
         )}

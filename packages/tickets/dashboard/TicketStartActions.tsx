@@ -28,7 +28,7 @@ export function TicketStartActions({
   busy: boolean
   /** The prompt whose start is in flight, if any: only that ask's button spins. */
   starting?: string | null | undefined
-  /** Start an agent with the ask; `failure` is what to say when it cannot start, `title` the run's name when the ask's own words make a poor one. */
+  /** Start an agent with the ask; `failure` is what to say when it cannot start, `title` the session's name when the ask's own words make a poor one. */
   onStart: (prompt: string, failure: string, title?: string) => void
   /** The launcher, prefilled with the ask. */
   onConfigure: (prompt: string) => void
@@ -123,7 +123,7 @@ export function TicketStartActions({
 
 /**
  * Starting the work on a planned ticket: its ask, what is said when no agent could be started, and
- * the run's name, the ticket's title ({@link ticketSessionName}). Its Start press's, and a board's drop into Claimed.
+ * the session's name, the ticket's title ({@link ticketSessionName}). Its Start press's, and a board's drop into Claimed.
  */
 export function workStart(ticket: { file: string; title: string }): { prompt: string; failure: string; title: string } {
   return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketSessionName(ticket.title) }

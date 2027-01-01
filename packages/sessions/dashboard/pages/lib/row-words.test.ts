@@ -12,7 +12,7 @@ const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).repl
 // things — no ■ ◆ ✗, no indent, no computer's spelling of a time — and anything this does not name
 // keeps the terminal's line, so no row can come out empty.
 describe('the chat says a row in its own words', () => {
-  test('how a run ended: stopped is not a failure, and a failure says what went wrong', () => {
+  test('how a session ended: stopped is not a failure, and a failure says what went wrong', () => {
     expect(rowWords({ kind: 'end', ok: false, stopped: true })).toEqual({ said: 'Stopped' })
     // Paused by OpenAgent to start again: no error, the same word as a person's Stop (its line under the rule is `restart-stop.ts`'s).
     expect(rowWords({ kind: 'end', ok: false, paused: true, by: { openagent: 'update' } })).toEqual({ said: 'Stopped' })
@@ -35,7 +35,7 @@ describe('the chat says a row in its own words', () => {
   test('what was said: a log line, a notice and an error keep their own text', () => {
     expect(rowWords({ kind: 'log', message: 'the checkout was reclaimed' })).toEqual({ said: 'the checkout was reclaimed' })
     expect(rowWords({ kind: 'driver', event: { type: 'notice', message: 'resumed from the record' } })).toEqual({ said: 'resumed from the record' })
-    // OpenAgent's prompt to a run it restarted is said by its stop's rule (`restart-stop.ts`), no row words; nor the person's own prompt.
+    // OpenAgent's prompt to a session it restarted is said by its stop's rule (`restart-stop.ts`), no row words; nor the person's own prompt.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']) } })).toBeUndefined()
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.

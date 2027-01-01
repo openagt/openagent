@@ -11,7 +11,7 @@ import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLIS
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
 // shell line that says there is work, with "Try it"; when a row runs: what it waits for, said in a
 // line, and the one choice a person has, how often it runs; how many agents may work
-// on it at once; which coding agent, model, effort and account its runs are on; and what happens when one finishes.
+// on it at once; which coding agent, model, effort and account its sessions are on; and what happens when one finishes.
 
 /** A small text beside or under a field: what it means, or that it is optional. */
 const hint = 'text-xs text-muted-foreground'
@@ -19,7 +19,7 @@ const hint = 'text-xs text-muted-foreground'
 /** A field typed into or picked from, on a phone: a finger's 44, as the form's presses. */
 export const PHONE_FIELD = 'max-md:h-11'
 
-/** The choice that follows the person, of a model, a level or an account: a run its row names none for starts on what their Default profile picks for its agent, as their sessions do, the next account with room taking over at a limit. */
+/** The choice that follows the person, of a model, a level or an account: a session its row names none for starts on what their Default profile picks for its agent, as their sessions do, the next account with room taking over at a limit. */
 export const AS_DEFAULT = 'As your Default agent profile'
 
 /**
@@ -400,8 +400,8 @@ export function AgentsFields({ name, draft, asSaid, start, each = false, disable
 }
 
 /**
- * "When it finishes": what a run does with its work. Two choices, each with what it means: its pull
- * request opened, the default, or every one set to merge by itself once its checks pass. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
+ * "When it finishes": what a session does with its work. Two choices, each with what it means: its pull
+ * request opened, the default, or every one set to merge by itself once its checks pass. A row whose skill says how its sessions finish has no choice: its one line, as the skill says it.
  */
 export function PublishField({ finishes, pick, disabled, onChange }: { /** The skill's line, for a row with no choice. */ finishes: string | undefined; pick: PublishPick; disabled: boolean; onChange: (next: PublishPick) => void }) {
   const id = useId()
@@ -424,10 +424,10 @@ export function PublishField({ finishes, pick, disabled, onChange }: { /** The s
   )
 }
 
-/** The model a row's runs start on, while a person picks: the one that follows from its skill and the person's Default profile (`skill`), or a model's id. */
+/** The model a row's sessions start on, while a person picks: the one that follows from its skill and the person's Default profile (`skill`), or a model's id. */
 export type ModelDraft = 'skill' | (string & {})
 
-/** What a row's runs are on, while a person picks: the coding agent, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
+/** What a row's sessions are on, while a person picks: the coding agent, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
 export interface RunsOnDraft {
   agent: AgentName
   model: ModelDraft
@@ -467,7 +467,7 @@ function withPicked(first: string, offered: readonly { value: string; label: str
 }
 
 /**
- * "Agent", "Model", "Effort" and "Account": the coding agent a row's runs are on, the model they
+ * "Agent", "Model", "Effort" and "Account": the coding agent a row's sessions are on, the model they
  * start on, how hard it thinks, and the account of the agent's they start on. An agent whose own
  * skills folder does not hold the row's skill cannot run it, and is offered greyed with why. The
  * models are the picked agent's own list; the first choice is the one that follows when nobody
@@ -502,7 +502,7 @@ export function RunsOnFields({
   const unable = AGENTS.filter(a => !command.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
   const models = withPicked(follows, listed, model)
-  // The model the runs start on, where the row names one: the levels are its own.
+  // The model the sessions start on, where the row names one: the levels are its own.
   const named = model !== 'skill' ? model : skillsModel
   const levels = withPicked(AS_DEFAULT, modelEfforts(agents, agent, named).map(({ id }) => ({ value: id, label: effortLabel(id) })), effort)
   const owned = withPicked(AS_DEFAULT, (accounts[agent] ?? []).map(name => ({ value: name, label: name })), account)

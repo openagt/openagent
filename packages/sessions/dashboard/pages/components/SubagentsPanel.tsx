@@ -14,7 +14,7 @@ import { Seconds } from './ToolCalls.js'
 import { StopTask } from './StopTask.js'
 import { tokenWords } from './ContextCircle.js'
 
-// The pane of a run's subagents, beside its chat: a calm list of them, one line each (its state's
+// The pane of a session's subagents, beside its chat: a calm list of them, one line each (its state's
 // mark, its name, how long it worked), what waits on the person and what failed first; and under
 // the list the one a row opened, here or in the chat, as Claude Code on the web shows a subagent:
 // the whole prompt it was given, what it runs on, what it said and did, and what that came to. A
@@ -93,11 +93,11 @@ function rowOf(list: HTMLElement | null, key: string | undefined): HTMLElement |
   return [...(list?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(row => row.dataset['key'] === key) ?? null
 }
 
-/** Whether the person opened the ended ones' fold, by the run's page: theirs once pressed, for the page's life. */
+/** Whether the person opened the ended ones' fold, by the session's page: theirs once pressed, for the page's life. */
 const foldsOpened = new Map<string, boolean>()
 
 /**
- * The run's subagents, by {@link arrange}: what waits on the person, what failed, what works, what
+ * The session's subagents, by {@link arrange}: what waits on the person, what failed, what works, what
  * ended, those past eight rows folded. While the person is in it, it holds still (`useHold`): a row
  * that ends keeps its place, so the row under the pointer stays the one it was, and the fold neither
  * closes nor opens under the hand; the person's own press on it applies at once.
@@ -106,9 +106,9 @@ function SubagentList({ ref, fold, page, session, rows, shown, onPick, className
   ref: RefObject<HTMLDivElement | null>
   /** The fold's line, while it is drawn. */
   fold: Ref<HTMLButtonElement>
-  /** The run's page, which keeps the person's fold. */
+  /** The session's page, which keeps the person's fold. */
   page: string
-  /** The run, which a working row's ■ stops one subagent of. */
+  /** The session, which a working row's ■ stops one subagent of. */
   session: Session
   rows: readonly SubagentRow[]
   shown: string | undefined
@@ -183,7 +183,7 @@ function Span({ row }: { row: SubagentRow }): ReactNode {
 }
 
 
-/** A run, by its project and its id. */
+/** A session, by its project and its id. */
 type Session = { projectId: string; agentId: string }
 
 /**
@@ -236,7 +236,7 @@ function SubagentItem({ row, session, open, onPick }: { row: SubagentRow; sessio
             <span className="flex shrink-0 items-center gap-1.5">
               <SessionMark status={row.status} className="size-3" />
               {capitalized(sessionWord(row.status))}
-              {/* Its dot stands with its time: the chat's counter says nothing in a run's first two seconds. */}
+              {/* Its dot stands with its time: the chat's counter says nothing in a session's first two seconds. */}
               {timed && (
                 <span className="tabular-nums empty:hidden before:me-1.5 before:content-['·']">
                   {!row.working && 'ran '}

@@ -8,7 +8,7 @@ import { HOST } from './reach.js'
 import { changeSafety, readSafety } from './safety.js'
 
 // The person's own GitHub logins that agents can use on this computer: their `gh`, what git keeps
-// for github.com, their SSH keys; and the browsers signed in to GitHub. A run works as an account
+// for github.com, their SSH keys; and the browsers signed in to GitHub. A session works as an account
 // of OpenAgent's, but its agent runs as the person's own user, so what their terminal can reach an
 // agent can too. Each is asked the way a program of the person's would ask it, and no secret is
 // printed, kept or sent anywhere but to GitHub, whose it is.

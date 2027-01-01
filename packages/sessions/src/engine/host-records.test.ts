@@ -17,21 +17,21 @@ import { localHost } from './host.js'
 import { liveDir } from './live-card.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
-// This computer's host deleting a run, its checkout and its record, writing on a run's record what
-// a module found out once the run's process was gone, and refusing images it does not keep. Against real git: "was the work
+// This computer's host deleting a session, its checkout and its record, writing on a session's record what
+// a module found out once the session's process was gone, and refusing images it does not keep. Against real git: "was the work
 // actually gone, and the branch kept" is not a question a fake answers.
 
 const here = localHost({ plugins: fakePlugins(), host: 'this-box' })
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir })
 
-/** Record a run the way a run's process does: the two files that put its row in a list. */
+/** Record a session the way a session's process does: the two files that put its row in a list. */
 async function recordSession(repo: string, id: string, status: SessionCard['status'] = 'stopped'): Promise<{ card: string; diary: string }> {
   const written = await writeSession(repo, { id, startedAt: '2026-01-01T00:00:00.000Z', status }, [{ kind: 'ended', status: 'stopped' }])
   assert.ok(written.ok, 'the record landed')
   return (await sessionFiles(repo, id))!
 }
 
-test('deleting a run whose checkout is already gone still takes its record, and a second delete is fine (#1032)', async () => {
+test('deleting a session whose checkout is already gone still takes its record, and a second delete is fine (#1032)', async () => {
   const repo = await testRepo()
   try {
     const { card } = await recordSession(repo, 'session-x')
@@ -61,7 +61,7 @@ test('a checkout is never deleted by a session host with no module that makes th
   }
 })
 
-test('a run still working is not deleted, nor a name that is no run id', async () => {
+test('a session still working is not deleted, nor a name that is no session id', async () => {
   const repo = await testRepo()
   const id = 'session-live'
   try {
@@ -129,7 +129,7 @@ test("deleting a session's folder takes everything in it, and its record stays; 
   }
 })
 
-test("a run's record takes the pull request a press opened, and the work a press landed; facts it keeps none of are refused", async () => {
+test("a session's record takes the pull request a press opened, and the work a press landed; facts it keeps none of are refused", async () => {
   const repo = await testRepo()
   try {
     await recordSession(repo, 'session-pr', 'done')
@@ -190,7 +190,7 @@ test('a Start and a message naming an image this computer does not keep are refu
   }
 })
 
-test('deleting a run stops what it left running first, and nothing of another run (#2608)', async () => {
+test('deleting a session stops what it left running first, and nothing of another session (#2608)', async () => {
   const repo = await testRepo()
   try {
     await recordSession(repo, 'session-y')

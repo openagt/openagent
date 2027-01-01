@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clear, open, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
-// What a run owes on GitHub: one file per run, beside the lines that wait for its next leg.
+// What a session owes on GitHub: one file per session, beside the lines that wait for its next leg.
 
-test("a run's owed list is kept beside its waiting lines, in the folder its runs are kept in; one comment once; a cleared one says when and how", async () => {
+test("a session's owed list is kept beside its waiting lines, in the folder its sessions are kept in; one comment once; a cleared one says when and how", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'owed-'))
   try {
     const path = owedPath(dir, 'r1')

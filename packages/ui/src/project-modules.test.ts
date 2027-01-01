@@ -105,7 +105,7 @@ test('a module runs its own package\'s command in the project and gets its JSON,
       'w.js': 'export default {}',
       'bin/one': script(`
 const args = process.argv.slice(2)
-if (args[0] === 'fail') { console.error('first line'); console.error('refused: no such run'); process.exit(1) }
+if (args[0] === 'fail') { console.error('first line'); console.error('refused: no such session'); process.exit(1) }
 if (args[0] === 'words') { console.log('not json'); process.exit(0) }
 console.log(JSON.stringify({ args, cwd: process.cwd() }))`),
     })
@@ -122,7 +122,7 @@ console.log(JSON.stringify({ args, cwd: process.cwd() }))`),
     })
 
     assert.deepEqual(await runModuleCommand(root, one, ['--limit', '5']), { ok: true, output: { args: ['--limit', '5'], cwd: root } })
-    assert.deepEqual(await runModuleCommand(root, one, ['fail']), { ok: false, error: 'refused: no such run' })
+    assert.deepEqual(await runModuleCommand(root, one, ['fail']), { ok: false, error: 'refused: no such session' })
     assert.deepEqual(await runModuleCommand(root, one, ['words']), { ok: false, error: 'one printed no JSON' })
     assert.deepEqual(await runModuleCommand(root, one, [], 'other'), { ok: false, error: 'one has no command other' })
     assert.deepEqual(await runModuleCommand(root, one, Array.from({ length: 40 }, () => 'x')), { ok: false, error: 'too many or too long arguments' })

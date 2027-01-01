@@ -34,7 +34,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
   try {
     assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     const [project] = await listedProjects()
-    // A run's lock, as sessions keeps one while the run's process is alive: this process stands in for it.
+    // A session's lock, as sessions keeps one while the session's process is alive: this process stands in for it.
     const lock = join(folder, '.agent-runner', 'runs', '2026-10-06T10-00-00-000Z.lock')
     await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(lock, `${process.pid}\n`)
@@ -62,7 +62,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
   }
 })
 
-/** A project the dashboard added, with an agent at rest, an agent with work on its branch, records and a run's leftovers. */
+/** A project the dashboard added, with an agent at rest, an agent with work on its branch, records and a session's leftovers. */
 async function usedProject(folder: string): Promise<void> {
   assert.deepEqual(await addProject(folder), { ok: true, path: folder })
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: folder, encoding: 'utf8' })
@@ -72,7 +72,7 @@ async function usedProject(folder: string): Promise<void> {
   await writeFile(join(folder, '.branches', 'agent-worked', 'made.txt'), 'made\n')
   execFileSync('git', ['add', '-A'], { cwd: join(folder, '.branches', 'agent-worked') })
   execFileSync('git', ['commit', '-q', '-m', 'work'], { cwd: join(folder, '.branches', 'agent-worked') })
-  // The agents' records, and what a run leaves in the runner's directory.
+  // The agents' records, and what a session leaves in the runner's directory.
   assert.equal((await writeData(await dataScopeAt(folder), dir => writeFileWhole(join(dir, 'card.json'), '{}\n'))).ok, true)
   await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
   await writeFile(join(folder, '.agent-runner', 'runs', 'r1.stderr'), 'a warning\n')
@@ -182,7 +182,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
   }
 })
 
-test('removing a project with its files while a run of this computer is alive, one still booting too: refused, and nothing goes; a module that cannot clean up keeps the records and the dashboard\'s directory', async () => {
+test('removing a project with its files while a session of this computer is alive, one still booting too: refused, and nothing goes; a module that cannot clean up keeps the records and the dashboard\'s directory', async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'openagent-remove-live-')))
   const folder = join(base, 'project')
   const cfg = join(base, 'cfg')
@@ -193,14 +193,14 @@ test('removing a project with its files while a run of this computer is alive, o
   Object.assign(process.env, env)
   try {
     await usedProject(folder)
-    // A run that holds its lock and has no card yet: still booting, and at work all the same.
+    // A session that holds its lock and has no card yet: still booting, and at work all the same.
     await writeFile(join(folder, '.agent-runner', 'runs', 'booting.lock'), `${process.pid}\n`)
     const [project] = await listedProjects()
     assert.deepEqual(await removeProject(project!.id, true), { ok: false, error: 'An agent is working in this project. Stop it, then remove the project.' })
     assert.equal((await listedProjects()).length, 1, 'still on the list')
     assert.deepEqual((await readdir(join(folder, '.agent-runner', 'runs'))).sort(), ['booting.lock', 'r1.stderr'])
 
-    // The run ended. A scheduler set to keep running is alive here (this process stands in for it):
+    // The session ended. A scheduler set to keep running is alive here (this process stands in for it):
     // its module cannot clean up, so the project goes off the list and its records stay for it.
     await rm(join(folder, '.agent-runner', 'runs', 'booting.lock'))
     await mkdir(join(folder, '.scheduler'))

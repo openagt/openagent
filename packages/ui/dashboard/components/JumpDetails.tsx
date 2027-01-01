@@ -197,7 +197,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Words a person or a run said, under a heading, a rule before them: what a run asks in what it waits on's colour. */
+/** Words a person or a session said, under a heading, a rule before them: what a session asks in what it waits on's colour. */
 function Said({ heading, asks = false, children }: { heading: string; asks?: boolean; children: ReactNode }) {
   return (
     <section>

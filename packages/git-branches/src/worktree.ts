@@ -94,7 +94,7 @@ async function fetchedBase(repo: string, base: string, git: GitRunner): Promise<
  * command in another checkout may hold. Git makes the leaf dir (and any missing parents) itself. The
  * `agentId` is validated as path-safe first so a caller can never traverse out of
  * `.branches/`. Rejects on any git failure (a caller that wants a
- * run needs its checkout, so failure must surface, not be swallowed).
+ * session needs its checkout, so failure must surface, not be swallowed).
  */
 export async function addWorktree(
   repo: string,

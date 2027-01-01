@@ -1,12 +1,12 @@
 // `pnpm demo` (see README.md): the demo, for a person. The real dashboard on a throwaway home, with a
-// project whose runs are scripted and offline, opened in the browser. Ctrl+C stops it all and
+// project whose sessions are scripted and offline, opened in the browser. Ctrl+C stops it all and
 // removes it.
 import { openInBrowser, portOf } from '@openagt/ui/cli'
 import { startDemo } from './demo.js'
 
 const USAGE = `Usage: pnpm demo [--port <n>] [--npm]
 
-  The real dashboard on a throwaway home, with a project whose runs are scripted and offline.
+  The real dashboard on a throwaway home, with a project whose sessions are scripted and offline.
   --port <n>  the port it listens on; a free one otherwise.
   --npm       OpenAgent as installed from npm, following its releases; a git checkout following
               GitHub main otherwise. Either way an update is out (Settings › Updates), scripted too.`
@@ -61,7 +61,7 @@ console.log(`
 ◆ OpenAgent demo: ${demo.url}/${demo.project.name}/new
 
   A dashboard of its own, on a throwaway home: none of your projects, agents or logins are in it.
-  Its coding agent is scripted and offline. A word in the prompt picks what a run does:
+  Its coding agent is scripted and offline. A word in the prompt picks what a session does:
     ask      asks a question, and waits for your answer
     hold     keeps working until you stop it
     commit   commits a file, so its branch has work on it
@@ -70,9 +70,9 @@ console.log(`
     refuse   fails to start, and the page says why
     agents   starts subagents, and keeps working until you stop it
     background  leaves a test run going in the background, and waits on it until you stop it
-  Any other prompt is answered at once, and the run ends.
+  Any other prompt is answered at once, and the session ends.
 
-  The project "shop" has a run in each state, and two tickets.
+  The project "shop" has a session in each state, and two tickets.
   A project to add: ${demo.toAdd}
 
   Ctrl+C stops the demo and removes all of it.

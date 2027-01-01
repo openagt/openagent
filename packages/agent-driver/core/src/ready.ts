@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import type { DriverFix, DriverReadiness } from './agent.js'
 
 /**
- * Whether a coding agent's CLI can start a session at all, asked before a run spends a checkout
+ * Whether a coding agent's CLI can start a session at all, asked before a session spends a checkout
  * on it: the CLI is installed, and it is signed in. Installed is not the same as usable: a CLI
  * that resolves fine and is signed out starts, and every session dies before its first turn.
  *
@@ -30,7 +30,7 @@ export interface CliSpec {
   login: string
   /**
    * The commands a press may run for the person, each with no terminal and no admin: one that
-   * installs the CLI where it is found again (a folder on the PATH runs get), one that logs it in
+   * installs the CLI where it is found again (a folder on the PATH sessions get), one that logs it in
    * in this computer's browser. A CLI with none is fixed by hand, as its line says.
    */
   fixes?: { install?: string; login?: string }
@@ -46,7 +46,7 @@ export interface DriverReadyOptions {
   /** The user `sudo` recorded, named in the root warning. Default `SUDO_USER`. */
   sudoUser?: string | undefined
   /**
-   * Whether the person added an account beside the CLI's own login: one is a login runs use, so the
+   * Whether the person added an account beside the CLI's own login: one is a login sessions use, so the
    * CLI's own is not needed. Unsaid, only the CLI's own login counts.
    */
   addedAccount?: boolean

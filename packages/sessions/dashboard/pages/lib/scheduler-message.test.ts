@@ -4,12 +4,12 @@ import { expect, test } from 'vitest'
 import { schedulerAutomation, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
 import type { UiPrompt } from '@openagt/sessions/parts'
 
-// The scheduler's texts as runs' logs have them: its opening sentence, then what the automation's shell line printed, which
+// The scheduler's texts as sessions' logs have them: its opening sentence, then what the automation's shell line printed, which
 // only the module that names the automation shows as cards (`chat.promptCards`; github-auto-reply's, Tickets' own
 // tests show theirs).
 const PR = 'https://github.com/openagt/openagent/pull/2589'
-const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
-const RESUMED = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
+const RESUMED = 'The scheduler continues this session with this command because its check said what is below for it. It says why the session continues; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 

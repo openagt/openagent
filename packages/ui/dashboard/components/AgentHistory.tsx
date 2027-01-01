@@ -28,13 +28,13 @@ import { PopupPlacementContext } from './ui/popup-placement.js'
 import { SidebarResizer } from './SidebarResizer.js'
 import { HideSidebarButton } from './SidebarToggle.js'
 
-// The Runs rail (#314 second sidebar), now the shadcn Sidebar (#shared-shell): one component on
+// The Sessions rail (#314 second sidebar), now the shadcn Sidebar (#shared-shell): one component on
 // every route, so the home/Overview and a session page share the exact same left column instead of
 // the rail vanishing the moment no project is selected. "New" is the permanent home/launcher —
 // selecting it shows the page's question over the Start form (ProjectHome), and it is never consumed by an agent. Below
 // it sit the modules' pages, then the modules' parts (`app.sidebar`: the logs module's list of sessions),
 // told the project the select at the top names (#1513), or every one, and the session on the page. `started` seeds an optimistic "starting…"
-// row once a start reports its run, until that run's real card lands.
+// row once a start reports its session, until that session's real card lands.
 /** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
 export interface PageEntry {
   segment: string
@@ -42,7 +42,7 @@ export interface PageEntry {
   icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 }
 
-/** A run this page started, as the list of sessions stands in for it. */
+/** A session this page started, as the list of sessions stands in for it. */
 export interface StartedSession {
   /** New at each start. */
   tick: number
@@ -51,7 +51,7 @@ export interface StartedSession {
   /** The id the start reported for it: the row the stand-in waits for. */
   id: string
   projectId: string
-  /** Its project's label: the stand-in row names it as the run's own row will. */
+  /** Its project's label: the stand-in row names it as the session's own row will. */
   projectName?: string | undefined
 }
 
@@ -153,7 +153,7 @@ export function AgentHistory({
   projects?: ProjectSummary[]
   /** Start a new session in a project (its launcher). */
   onNewAgentInProject?: (projectId: string) => void
-  /** The run this page started last, its `tick` new at each start: the row standing in for it is up until its own is in the list. */
+  /** The session this page started last, its `tick` new at each start: the row standing in for it is up until its own is in the list. */
   started?: StartedSession | null
 }) {
   // On a phone the rail is a sheet over the page, opened from the bar of pages (PagesBar): going
@@ -169,14 +169,14 @@ export function AgentHistory({
       go(...args)
     }
   const label = useProjectLabel()
-  // The optimistic row, and the id of the run it stands in for.
+  // The optimistic row, and the id of the session it stands in for.
   const [optimistic, setOptimistic] = useState<StartedSession | null>(null)
 
   useEffect(() => {
     if (started) setOptimistic(started)
   }, [started?.tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Its list lets go of it once it holds the run the start reported, whatever its status: a run
+  // Its list lets go of it once it holds the session the start reported, whatever its status: a session
   // may be listed before its start comes back, and may end between two reads.
   useEffect(() => {
     setOptimistic(null)
@@ -212,7 +212,7 @@ export function AgentHistory({
   })
 
   // New is the active view when a project is open on its launcher (its "New" / Start-a-session
-  // screen: a project selected, no run picked, not following a live one). On the Overview that role
+  // screen: a project selected, no session picked, not following a live one). On the Overview that role
   // belongs to the Overview item instead, so the two are never active at once. A Not found page is none of them.
   const atProjectLauncher = !notFound && projectId !== null && selectedAgentId === null
 

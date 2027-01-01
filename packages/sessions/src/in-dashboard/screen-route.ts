@@ -12,8 +12,8 @@ import { SCREEN_ROUTE, type ScreenCall } from './screen-address.js'
  * in the session's diary names where the screen answers, on this computer's loopback. That address is
  * reached by nothing but this OpenAgent, which passes on two calls and no other:
  *
- * - `GET  /_screen/stream?project=<id>&run=<id>`: what the screen shows, as the screen's own bytes.
- * - `POST /_screen/input?project=<id>&run=<id>`: what the person did on it, as JSON.
+ * - `GET  /_screen/stream?project=<id>&session=<id>`: what the screen shows, as the screen's own bytes.
+ * - `POST /_screen/input?project=<id>&session=<id>`: what the person did on it, as JSON.
  *
  * What a screen answers is written by whatever the agent ran. So it is never a page here: the bytes are answered as bytes no
  * browser renders or runs, and the answer to an input is its status alone. What draws the screen
@@ -33,8 +33,8 @@ export function screenRoute(now: () => number = Date.now): AppRoute {
       if (!call) return end(res, 404, 'not found')
       const projectId = searchParams.get('project')
       const agentId = searchParams.get('session')
-      if (!projectId || !agentId) return end(res, 400, 'missing project or run')
-      if (!isSessionId(agentId)) return end(res, 400, 'not a run')
+      if (!projectId || !agentId) return end(res, 400, 'missing project or session')
+      if (!isSessionId(agentId)) return end(res, 400, 'not a session')
       return passToScreen(req, res, call, await known(`${projectId}\n${agentId}`, () => screenOf(app, projectId, agentId)).catch(() => undefined))
     },
   }

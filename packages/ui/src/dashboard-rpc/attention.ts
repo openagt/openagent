@@ -12,7 +12,7 @@ import { keptRead } from '../dashboard/kept-reads.js'
 
 /**
  * What every module on says needs the person: about this computer, and with a project, about it,
- * for the run options picked in its launcher. A project not known here is asked about as none.
+ * for the session options picked in its launcher. A project not known here is asked about as none.
  */
 export function onAttention(_ctx: DashboardContext, projectId: string | null, options?: SessionPlugins): Promise<AttentionRead> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a computer shared by a team.

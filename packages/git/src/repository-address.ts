@@ -1,7 +1,7 @@
 /**
  * The one name a project has on every computer: where its repository was cloned from, as
  * `host/path` (`github.com/me/shop`). A project's id is made from its folder's path, which is
- * another path on another computer, so a run sent to a computer names its project by this.
+ * another path on another computer, so a session sent to a computer names its project by this.
  *
  * The same repository reads the same whichever way it was cloned: the scheme, a user before the
  * host, a port, a trailing `.git` or slash are dropped, and letters are lowered, since the git

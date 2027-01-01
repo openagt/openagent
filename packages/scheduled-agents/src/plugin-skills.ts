@@ -6,7 +6,7 @@ import { projectOf } from '@openagt/sessions'
 import { skillsOf } from '@openagt/skills/plugin'
 import type { Unlisted } from './schedule.js'
 
-/** A skill a plugin on in the project gives its runs: its name, its folder, and the plugin. */
+/** A skill a plugin on in the project gives its sessions: its name, its folder, and the plugin. */
 export interface PluginSkill {
   name: string
   /** Its folder, `SKILL.md` and the files beside it. */
@@ -14,7 +14,7 @@ export interface PluginSkill {
   plugin: string
   /** The plugin's name as a person reads it (`GitHub replies`). */
   label: string
-  /** The folders of the commands it names, which every automation's check runs by name, as a run's agent does: on the check's PATH. */
+  /** The folders of the commands it names, which every automation's check runs by name, as a session's agent does: on the check's PATH. */
   commands?: string[]
 }
 
@@ -25,7 +25,7 @@ export interface PluginSkills {
 }
 
 /**
- * The skills the plugins on in the project give its runs (`SkillsPlugin`, #2394), read as a run's own
+ * The skills the plugins on in the project give its sessions (`SkillsPlugin`, #2394), read as a session's own
  * process reads them. A scheduler started by hand, outside OpenAgent, has no plugin, and schedules only
  * the project's own skills. A plugin whose skills could not be read is named with why.
  */

@@ -137,7 +137,7 @@ test('resumed after a turn stopped with work in the background, the CLI answers 
   push(parser, { type: 'user', isReplay: true, uuid: 'u1', message: { role: 'user', content: 'Run sleep 90 in the background.' }, session_id: 's1' })
   assert.deepEqual(idleOnCommand(parser, 'sleep 90', 'It runs in the background.').map(e => e.type), ['background'])
   assert.equal(parser.steer({ id: 'm1', text: 'and now?', words: 'and now?' }), true)
-  // The Stop is asked of the CLI, which stops the command and exits: not refused, for the run to kill the CLI.
+  // The Stop is asked of the CLI, which stops the command and exits: not refused, for the session to kill the CLI.
   assert.equal(parser.stop(), true)
   assert.deepEqual(io.lines.slice(1).map(line => line['request']), [{ subtype: 'stop_task', task_id: 'b1' }])
   assert.equal(parser.result().stopped, true)

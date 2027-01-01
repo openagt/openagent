@@ -36,7 +36,7 @@ export function StepNumber({ at, current = false }: { at: number; current?: bool
   )
 }
 
-/** {@link PanelGroup}s one under another whose rows' columns stand in one place down all of them, as one list's do (a day's runs under another's). */
+/** {@link PanelGroup}s one under another whose rows' columns stand in one place down all of them, as one list's do (a day's sessions under another's). */
 export function PanelGroups({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div className={cn('grid grid-cols-[minmax(0,1fr)_auto_auto] *:col-span-full', className)}>
@@ -136,7 +136,7 @@ export type Fact = ReactNode | { fact: ReactNode; className: string }
  * after it and not said. A fact never breaks inside itself: the run wraps between facts, and no line opens with a dot,
  * since the run stands 16 px out to its left and cuts that margin off, where a dot that would open a line stands. A fact
  * a narrow screen does not draw takes its dot along. A fact that is nothing (`false`, `''`, `undefined`) is left out.
- * `lead` (a badge) opens the run with no dot after it. `oneLine`: the run keeps to one line, and its last fact's words
+ * `lead` (a badge) opens the session with no dot after it. `oneLine`: the session keeps to one line, and its last fact's words
  * give way; on a phone, whose line is too short for that, it wraps as any other.
  */
 export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact[]; lead?: ReactNode; oneLine?: boolean; className?: string }) {

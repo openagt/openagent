@@ -31,27 +31,27 @@ export function useWaiting(): WaitingRead {
 /** The state of work an item puts its session in: its work to commit, push or merge, else an answer. */
 export const needState = (need: Pick<Waiting, 'mark'>): 'waiting' | 'unlanded' => (need.mark === undefined || need.mark === 'question' ? 'waiting' : 'unlanded')
 
-/** `read` less what waits on the runs `gone` names, by their ids: sessions deleted here, which a later read no longer lists. */
+/** `read` less what waits on the sessions `gone` names, by their ids: sessions deleted here, which a later read no longer lists. */
 export function withoutSessions(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
   if (gone.size === 0 || !read.items.some(item => item.session !== undefined && gone.has(item.session))) return read
   return { ...read, items: read.items.filter(item => item.session === undefined || !gone.has(item.session)) }
 }
 
-/** What waits on run `run` in `read`, by the items' keys ({@link waitingKey}). */
+/** What waits on session `session` in `read`, by the items' keys ({@link waitingKey}). */
 export function waitingOn(read: ProjectionRead<Waiting>, session: string): string[] {
   return read.items.flatMap(item => (item.session === session ? [waitingKey(item)] : []))
 }
 
 /**
  * `read` less the items `over` names, by their keys: what waited on the sessions a message or an
- * answer sent from here goes on with, which a read lists until each run has gone on, seconds later.
+ * answer sent from here goes on with, which a read lists until each session has gone on, seconds later.
  */
 export function withoutItems(read: ProjectionRead<Waiting>, over: ReadonlySet<string>): ProjectionRead<Waiting> {
   if (over.size === 0 || !read.items.some(item => over.has(waitingKey(item)))) return read
   return { ...read, items: read.items.filter(item => !over.has(waitingKey(item))) }
 }
 
-/** Of the items `over` names, the ones `read` still lists: one a read no longer lists is over, and is listed again when its run waits on it again. */
+/** Of the items `over` names, the ones `read` still lists: one a read no longer lists is over, and is listed again when its session waits on it again. */
 export function stillListed(over: ReadonlySet<string>, read: ProjectionRead<Waiting>): ReadonlySet<string> {
   const listed = new Set(read.items.map(waitingKey))
   return [...over].every(key => listed.has(key)) ? over : new Set([...over].filter(key => listed.has(key)))

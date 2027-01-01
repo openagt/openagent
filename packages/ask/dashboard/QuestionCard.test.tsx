@@ -445,10 +445,10 @@ describe('QuestionCard', () => {
   })
 
   test('a call the dashboard could not make says why, and the question stays answerable', async () => {
-    host.call.mockResolvedValue({ ok: false, error: 'the computer this run works on did not answer' })
+    host.call.mockResolvedValue({ ok: false, error: 'the computer this session works on did not answer' })
     render(panel())
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the computer this run works on did not answer'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the computer this session works on did not answer'))
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
   })
 

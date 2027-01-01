@@ -26,7 +26,7 @@ export async function defaultLogin(settings: Settings, caller?: TeamCaller): Pro
 
 /**
  * A saved profile, read: each module's slice as it was saved, so a profile keeps whatever the
- * modules' controls put in it. The fields the run engine takes from a profile as they are, the
+ * modules' controls put in it. The fields the session engine takes from a profile as they are, the
  * coding agent with its model and effort, the accounts, the repos, the skills and plugins picks and
  * how far the work goes, are read strictly: one that is not as it should be is left out, and so is
  * a slice left with nothing.

@@ -18,7 +18,7 @@ import { useRunOfferOf, type Offered } from './Places.js'
 // what it is about, and the press that fixes it — one of the module's own actions
 // (`attention.fix`), a page to open, or an entry of Settings. The shell says nothing of its own here. Where each kind is
 // drawn: the onboarding card the `setup` items about this computer, the steps above the message box
-// those about the run it would start (`scope: 'run'`, asked with the picks), the lines under the
+// those about the session it would start (`scope: 'session'`, asked with the picks), the lines under the
 // launcher's box those about the project, and the Settings gear the notes that are an update
 // (`update-notice.ts`).
 
@@ -41,7 +41,7 @@ const fixedOn = (projectId: string | undefined, item: string | undefined) => ({ 
 
 /**
  * What fixes the items of a list: for each, what a press does (the module's action the item names,
- * its dialog opened or its run run; or the page or the Settings entry it names), or nothing for an item with no fix, or
+ * its dialog opened or its session run; or the page or the Settings entry it names), or nothing for an item with no fix, or
  * whose action no module brings here; and the address of a fix that goes to a page or a Settings entry, so its press is
  * a link (`FixPress`). `overlay` is drawn where it outlives a menu that closed.
  * `onFixed` is told when a fix is done, so the list is asked again.
@@ -98,8 +98,8 @@ export function FixPress({ fix, href, loading, ...look }: { fix: () => void; hre
 }
 
 /**
- * The `setup` items about the run a box would start (`scope: 'run'`), over the page above it: what
- * stops that run, as the modules say it for the picks made there, said as the steps to take before
+ * The `setup` items about the session a box would start (`scope: 'session'`), over the page above it: what
+ * stops that session, as the modules say it for the picks made there, said as the steps to take before
  * it starts, numbered in one card as the Overview's "Set up OpenAgent" steps are (his pick A,
  * 2026-12-18): not as errors. Each with its fix, the first step's the page's main press.
  */

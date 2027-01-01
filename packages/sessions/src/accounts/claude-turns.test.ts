@@ -280,7 +280,7 @@ test('an account its agent refused, picked, is passed over with its reason (#301
   assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's account: the session continues on Rom's." }])
 }))
 
-test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
+test('a session starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const seen: Spawned[] = []
   const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + 3 * HOUR), code: 1 }, { lines: LIMITED(NOW + HOUR), code: 1 }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) })
@@ -342,7 +342,7 @@ test('with one account there is no choice: a turn tries it whatever a limit said
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), [OWN_NAME])
 }))
 
-test('a project’s own few: its runs use only the accounts it names, in the file’s order; one named is that one’s login; none still there is all of them', withFile(async (path, home) => {
+test('a project’s own few: its sessions use only the accounts it names, in the file’s order; one named is that one’s login; none still there is all of them', withFile(async (path, home) => {
   home.add('Dani', DANI)
   home.add('Rom', ROM)
   const seen: Spawned[] = []
@@ -379,7 +379,7 @@ test("an added account's turn runs in its folder, linked to the person's convers
   assert.equal(existsSync(join(folder, 'CLAUDE.md')), false, 'nothing the person does not have')
 }))
 
-test('the models are asked on the account a session starts on, in its folder: what a run there is given', withFile(async (path, home) => {
+test('the models are asked on the account a session starts on, in its folder: what a session there is given', withFile(async (path, home) => {
   const folder = home.add('Dani', DANI)
   const seen: Spawned[] = []
   const models = await new ClaudeCodeDriver({ spawn: turns([{ lines: INITIALIZED }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) }).listModels()
@@ -419,7 +419,7 @@ test('the models of a login in the environment are asked in a folder of their ow
   assert.equal(mine[0]!.env['CLAUDE_CONFIG_DIR'], own.CLAUDE_CONFIG_DIR)
 }))
 
-test('the person\'s own login first and not there: a run takes the next account, and a limit there hands over past it; alone it is still tried', withFile(async (path, home) => {
+test('the person\'s own login first and not there: a session takes the next account, and a limit there hands over past it; alone it is still tried', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const rotation = accountRotation(claudeLogins(), { path, now: () => NOW, ownLoginThere: () => false })
   assert.equal(rotation.first(home.env)?.name, 'Dani')

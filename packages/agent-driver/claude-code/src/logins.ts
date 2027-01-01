@@ -180,7 +180,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         return { ok: false, error: signed.error }
       }
       // The browser may have been signed in to an account on the list already, the person's own among them: that one is not added twice.
-      // The person's own once its login ended is none: Claude Code still says who it was, but no run can use it, and no list shows it (#3445).
+      // The person's own once its login ended is none: Claude Code still says who it was, but no session can use it, and no list shows it (#3445).
       const idOf = (account: AgentAccount): string | undefined =>
         account.login === undefined ? (ownLoginThere(env) ? claudeAccountHere(env) : undefined) : isFolderAccount(account) ? folderAccountId(accountFolder(account, env)) : undefined
       const id = folderAccountId(folder)

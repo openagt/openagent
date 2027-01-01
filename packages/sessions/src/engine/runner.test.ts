@@ -26,22 +26,22 @@ import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 import type { SessionContext, SessionPlugin } from '../plugin.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
-// the run's process's to write: pushing it takes seconds, and the page waits on the id.
+// the session's process's to write: pushing it takes seconds, and the page waits on the id.
 
 const NOW = new Date('2026-09-17T20:00:00.000Z')
 
-test('run --detach spawns the run with its id, to write its own marker, and answers the id at once', async () => {
+test('run --detach spawns the session with its id, to write its own marker, and answers the id at once', async () => {
   const repo = await testRepo()
   try {
     const spawned: unknown[] = []
     const started = await detachSession(repo, { prompt: '/work-queue now', now: () => NOW }, { spawn: async (_repo, session) => { spawned.push(session) } })
     assert.deepEqual(started, { id: '2026-09-17T20-00-00-000Z' })
-    assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue now', mark: true }], 'no coding agent and no model named: the run is on the first of its distribution, on its own default model')
+    assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue now', mark: true }], 'no coding agent and no model named: the session is on the first of its distribution, on its own default model')
     assert.equal(await findSession(repo, started.id), undefined, 'nothing written before the id is answered')
     const modelled: unknown[] = []
     await detachSession(repo, { prompt: 'Read the docs', model: 'opus', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, session) => { modelled.push(session) } })
     assert.deepEqual(modelled, [{ id: '2026-09-17T20-00-01-000Z', prompt: 'Read the docs', model: 'opus', mark: true }])
-    // Started from another branch: it reaches the spawned run.
+    // Started from another branch: it reaches the spawned session.
     const based: unknown[] = []
     const onBranch = await detachSession(repo, { prompt: 'Do task one', base: 'agent-plan', now: () => new Date(NOW.getTime() + 2000) }, { spawn: async (_repo, session) => { based.push(session) } })
     assert.deepEqual(based, [{ id: onBranch.id, prompt: 'Do task one', mark: true, base: 'agent-plan' }])
@@ -50,7 +50,7 @@ test('run --detach spawns the run with its id, to write its own marker, and answ
   }
 })
 
-test('runs started within one millisecond are each a run of their own', async () => {
+test('sessions started within one millisecond are each a session of their own', async () => {
   const at = new Date('2026-09-18T20:00:00.000Z')
   const spawned: Array<{ id?: string; prompt: string }> = []
   const start = (prompt: string) => detachSession('/repo', { prompt, now: () => at }, { spawn: async (_repo, session) => void spawned.push(session) })
@@ -58,7 +58,7 @@ test('runs started within one millisecond are each a run of their own', async ()
   assert.deepEqual(spawned.map(session => [session.id, session.prompt]), [['2026-09-18T20-00-00-000Z', 'one'], ['2026-09-18T20-00-00-001Z', 'two'], ['2026-09-18T20-00-00-002Z', 'three']])
 })
 
-test('run --detach --resume spawns the resume of a recorded run and answers its id at once; an unknown run is refused', async () => {
+test('run --detach --resume spawns the resume of a recorded session and answers its id at once; an unknown session is refused', async () => {
   const repo = await testRepo()
   try {
     const id = '2026-09-17T20-00-00-000Z'
@@ -67,7 +67,7 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
     const spawn = async (_repo: string, session: unknown): Promise<void> => { spawned.push(session) }
     assert.deepEqual(await detachResume(repo, { id, answer: 'Yes' }, { spawn }), { id })
     assert.deepEqual(spawned, [{ id, answer: 'Yes' }])
-    await assert.rejects(detachResume(repo, { id: 'no-such-run', text: 'go on' }, { spawn }), /no run no-such-run in this project/)
+    await assert.rejects(detachResume(repo, { id: 'no-such-session', text: 'go on' }, { spawn }), /no session no-such-session in this project/)
     assert.equal(spawned.length, 1)
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'go on' }), ['run', '--resume', 'r1', 'go on'])
     assert.deepEqual(resumeArgs({ id: 'r1', answer: 'Yes', model: 'opus' }), ['run', '--resume', 'r1', '--answer', 'Yes', '--model', 'opus'])
@@ -91,7 +91,7 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
   }
 })
 
-test('run --detach on Codex: the spawned run names Codex, no model unless one is given, and its follow-up', async () => {
+test('run --detach on Codex: the spawned session names Codex, no model unless one is given, and its follow-up', async () => {
   const repo = await testRepo()
   try {
     const spawned: unknown[] = []
@@ -103,23 +103,23 @@ test('run --detach on Codex: the spawned run names Codex, no model unless one is
     assert.deepEqual(modelled, [{ id: '2026-09-17T20-00-01-000Z', prompt: '/work-queue', driver: 'codex', model: 'gpt-5', mark: true }], 'a model given by hand is passed on')
     const levelled: unknown[] = []
     const withLevel = await detachSession(repo, { prompt: 'Fix the typo', publish: 'merge', now: () => new Date(NOW.getTime() + 3000) }, { spawn: async (_repo, session) => { levelled.push(session) } })
-    assert.deepEqual(levelled, [{ id: withLevel.id, prompt: 'Fix the typo', mark: true, publish: 'merge' }], 'the publish level a person picked reaches the run')
+    assert.deepEqual(levelled, [{ id: withLevel.id, prompt: 'Fix the typo', mark: true, publish: 'merge' }], 'the publish level a person picked reaches the session')
     const handed: unknown[] = []
     const withText = await detachSession(repo, { prompt: '/answer-comments', attached: 'Found:\n[1]', now: () => new Date(NOW.getTime() + 4000) }, { spawn: async (_repo, session) => { handed.push(session) } })
-    assert.deepEqual(handed, [{ id: withText.id, prompt: '/answer-comments', mark: true, attached: 'Found:\n[1]' }], 'a text attached to the prompt reaches the run')
+    assert.deepEqual(handed, [{ id: withText.id, prompt: '/answer-comments', mark: true, attached: 'Found:\n[1]' }], 'a text attached to the prompt reaches the session')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a run's driver is its coding agent's own, built with the run's id in its environment and this computer's setup parts as they are", () => {
+test("a session's driver is its coding agent's own, built with the session's id in its environment and this computer's setup parts as they are", () => {
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
   driverFor(codex, 'session-1', personal)
   assert.equal(codex.built[0]?.env['AGENT_ID'], 'session-1')
   assert.deepEqual(codex.built[0]?.personal, personal)
   assert.ok(codex.built[0]?.accounts, 'its turns go on its list of accounts')
-  // A session that only names a run is for no run's agent.
+  // A session that only names a session is for no session's agent.
   driverFor(codex, undefined, personal)
   assert.equal(codex.built[1]?.env['AGENT_ID'], undefined)
   // An agent with no list of accounts runs on its own login.
@@ -128,7 +128,7 @@ test("a run's driver is its coding agent's own, built with the run's id in its e
   assert.equal(own.built[0]?.accounts, undefined)
 })
 
-test("a run's agent gets none of the picks its process was started with: a dashboard it starts in its checkout runs on its own, and continues its runs", () => {
+test("a session's agent gets none of the picks its process was started with: a dashboard it starts in its checkout runs on its own, and continues its sessions", () => {
   const picks = { [ACCOUNT_ENV]: 'Dani', [GIT_ACCOUNT_ENV]: 'octo-agent', [PROFILE_ENV]: 'p1', [PLUGINS_WITHOUT_ENV]: 'discord', [PROJECT_SKILLS_ENV]: 'all', [INSTALLED_SKILLS_ENV]: 'style:on', [NAME_FILE_ENV]: '/tmp/name.json' }
   const before = Object.fromEntries(Object.keys(picks).map(name => [name, process.env[name]]))
   Object.assign(process.env, picks)
@@ -137,7 +137,7 @@ test("a run's agent gets none of the picks its process was started with: a dashb
     driverFor(codex, 'session-1', { memory: true, connectors: true, skills: true })
     const env = codex.built[0]!.env
     assert.deepEqual(Object.keys(picks).filter(name => env[name] !== undefined), [])
-    assert.equal(env['AGENT_ID'], 'session-1', 'the run its claims name')
+    assert.equal(env['AGENT_ID'], 'session-1', 'the session its claims name')
     assert.equal(env['PATH'], process.env['PATH'], 'the rest of the environment as it is')
   } finally {
     for (const [name, value] of Object.entries(before)) {
@@ -147,9 +147,9 @@ test("a run's agent gets none of the picks its process was started with: a dashb
   }
 })
 
-test('a run goes on its accounts, starting on the one whoever started it named, on Claude and on Codex alike', async () => {
+test('a session goes on its accounts, starting on the one whoever started it named, on Claude and on Codex alike', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'runner-accounts-'))
-  // The person's own login is there, in the environment: without one, a run takes the added accounts.
+  // The person's own login is there, in the environment: without one, a session takes the added accounts.
   const env = { XDG_CONFIG_HOME: dir, CLAUDE_CODE_OAUTH_TOKEN: 'own', CODEX_API_KEY: 'own' }
   for (const agent of ['claude', 'codex'] as const) {
     addAccount('Dani', 'x', accountsPath(agent, env))
@@ -201,7 +201,7 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
   }
 })
 
-test('a resumed run continues on the tool its record names, and a Codex run with no model resumes with none', async () => {
+test('a resumed session continues on the tool its record names, and a Codex run with no model resumes with none', async () => {
   const repo = await testRepo()
   try {
     const started: Array<{ session: FakeCodingAgentSession; token?: string }> = []
@@ -210,20 +210,20 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       namingModel: 'gpt-5.6-luna',
       start: async opts => {
         const session = await new FakeDriver({ turns: [{ text: turn }], codingAgentSessionId: 's-codex' }).start(opts)
-        // The session that names the run is its own, on the small model (`title.ts`): not one of
-        // the run's own, so it is not counted here.
+        // The session that names the session is its own, on the small model (`title.ts`): not one of
+        // the session's own, so it is not counted here.
         if (opts.system !== TITLE_SYSTEM) started.push({ session, ...(opts.env?.['GH_TOKEN'] !== undefined ? { token: opts.env['GH_TOKEN'] } : {}) })
         return session
       },
     })
-    // The run is on a profile, kept with the person through the store: the record keeps its id, and the resume goes on with its accounts as this computer has them.
+    // The session is on a profile, kept with the person through the store: the record keeps its id, and the resume goes on with its accounts as this computer has them.
     const home = await mkdtemp(join(tmpdir(), 'runner-profile-'))
     const homeBefore = process.env.XDG_CONFIG_HOME
     process.env.XDG_CONFIG_HOME = home
     try {
       await settingsIn(localStore()).set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { github: { account: 'octo-one' }, 'agent-driver': { claude: ['Dani', 'Nobody'] } } }])
       addAccount('Dani', 'x', accountsPath('claude'))
-      // The computer's own account at GitHub is another one by the time the run resumes.
+      // The computer's own account at GitHub is another one by the time the session resumes.
       const accounts = fakeAccounts({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
       const through = testSession({ accounts })
       const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
@@ -234,7 +234,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       const asked: string[] = []
       const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
-      assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this computer: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
+      assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this computer: the session loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
       assert.equal((await findSession(repo, first.id))?.caller?.['gitAccount'], 'octo-one')
       assert.equal((await findSession(repo, first.id))?.caller?.['profile'], 'reviewer', 'the profile stays on the record')
@@ -283,7 +283,7 @@ test("on a computer shared by a team, a continued session has its person's role 
   }
 })
 
-test("a run goes without the plugins its profile leaves out, where the session picked none; the session's pick goes over them, none of them too; another module's slice of the profile reaches the run", async () => {
+test("a session goes without the plugins its profile leaves out, where the session picked none; the session's pick goes over them, none of them too; another module's slice of the profile reaches the session", async () => {
   const repo = await testRepo()
   const settings = settingsIn(localStore())
   try {
@@ -321,7 +321,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
   }
 })
 
-test("a run starts with its profile's context and repos, Default's for what its profile leaves out, and they stay on its record; what the session picked goes over them, no repo at all too (#3072)", async () => {
+test("a session starts with its profile's context and repos, Default's for what its profile leaves out, and they stay on its record; what the session picked goes over them, no repo at all too (#3072)", async () => {
   const [repo, notes, blog] = [await testRepo(), await testRepo(), await testRepo()]
   const settings = settingsIn(localStore())
   try {
@@ -348,7 +348,7 @@ test("a run starts with its profile's context and repos, Default's for what its 
   }
 })
 
-test('a spawned run is told its tool, and its model only when it has one', () => {
+test('a spawned session is told its tool, and its model only when it has one', () => {
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', model: 'opus' }), ['run', '/work-queue', '--id', 'r1', '--model', 'opus'])
   // No repo at all is said: the ones of its profile are left out.
   assert.deepEqual(runArgs({ id: 'r1', prompt: 'x', repos: [] }), ['run', 'x', '--id', 'r1', '--repos='])
@@ -366,7 +366,7 @@ test('a spawned run is told its tool, and its model only when it has one', () =>
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', branch: 'dark-mode', for: 'https://github.com/o/r/pull/6' }), ['run', '/reply', '--id', 'r1', '--branch', 'dark-mode', '--for', 'https://github.com/o/r/pull/6'])
 })
 
-test("ready to run: what the run's coding agent says, asked with this computer's setup parts and whether an account was added to its own list", async () => {
+test("ready to run: what the session's coding agent says, asked with this computer's setup parts and whether an account was added to its own list", async () => {
   const repo = await testRepo()
   const config = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
@@ -403,7 +403,7 @@ test('ready to run on a coding agent the distribution does not have is refused, 
   }
 })
 
-test('ready to run: the computer\u2019s account at the git host, or the one picked for the session; no account, or one the git host cannot give, stops the run before it starts', async () => {
+test('ready to run: the computer\u2019s account at the git host, or the one picked for the session; no account, or one the git host cannot give, stops the session before it starts', async () => {
   const repo = await testRepo()
   try {
     const agent = testAgent('claude-code', { accounts: 'claude' })
@@ -423,7 +423,7 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
     assert.deepEqual(await readyToRun(plugins, repo, 'claude-code', { login: 'octo-agent' }), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined, 'octo-agent'])
 
-    // One this computer cannot use stops the run, naming it.
+    // One this computer cannot use stops the session, naming it.
     const out = await readyToRun(plugins, repo, 'claude-code', { login: 'stranger' })
     assert.match(out.problems[0]!, /works as @stranger at the git host.*gh knows no account stranger/)
   } finally {
@@ -431,13 +431,13 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
   }
 })
 
-// #2758: a watcher spawned every run with --called-by and no --row; each process refused it at
+// #2758: a watcher spawned every session with --called-by and no --row; each process refused it at
 // once, on its stderr alone, and the watcher counted the call as answered.
 
-test("a start whose command line the run refuses is refused at once, in the starter, and nothing is spawned", async () => {
+test("a start whose command line the session refuses is refused at once, in the starter, and nothing is spawned", async () => {
   const repo = await testRepo()
   try {
-    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the run/)
+    await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the session/)
     await assert.rejects(startResume(repo, { id: 'r1', text: 'and the docs', calledBy: 'rom' }), /--called-by names, with --row/)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined, 'no lock is left behind')
     await assert.rejects(access(sessionStderrPath(repo, 'r1')), 'no process was spawned')
@@ -446,10 +446,10 @@ test("a start whose command line the run refuses is refused at once, in the star
   }
 })
 
-test("a start whose run's process ended before it took the run is refused with what the process said; it is no run", async () => {
+test("a start whose session's process ended before it took the session is refused with what the process said; it is no session", async () => {
   const repo = await testRepo()
   try {
-    // A line every run takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
+    // A line every session takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
     await assert.rejects(startSession(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the session's process ended before the session started: no distribution was handed down to this process/)
     assert.equal(await findSession(repo, 'r1'), undefined)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined)

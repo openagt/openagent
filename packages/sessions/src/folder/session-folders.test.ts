@@ -19,7 +19,7 @@ test('a folder in the sessions home is about the home; any other is not', async 
   }
 })
 
-test('outside the sessions home and outside a repository, there is no root of runs', async () => {
+test('outside the sessions home and outside a repository, there is no root of sessions', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'oa-no-repo-'))
   try {
     await assert.rejects(sessionsRootOf(dir), /not a git repository/i)

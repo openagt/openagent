@@ -1,5 +1,5 @@
 // git-branches' UI part: the package's `./dashboard` export. The project's row in the panel of a
-// session's work above its message box (`chat.part` at `work`): the run's branch, while it works whether its
+// session's work above its message box (`chat.part` at `work`): the session's branch, while it works whether its
 // checkout holds changes and "Committing…" while the agent does what its Commit press asked, once
 // it has ended what its branch holds, and its next steps there (`chat.handoff`): Commit, Publish
 // branch, Merge on this computer, a copy's work brought back to its folder, and uncommitted work
@@ -7,7 +7,7 @@
 // copy by the repository it is a copy of in the Activity panel's Environment (`chat.part` at `environment`);
 // Remove worktree in the session's menu (`chat.menu`); under the box (`composer.control` at
 // `context`), after the project, the repos a session works with, each copied into its folder, and
-// the branch a run starts from, as Claude Code on the web has them; the Auto menu's Commit and Publish branch
+// the branch a session starts from, as Claude Code on the web has them; the Auto menu's Commit and Publish branch
 // (`composer.auto`); and the press that brings a project's folder up to its remote
 // (`attention.fix`), for the item its Node part says. What it reads and does is its own server
 // part's (`../src/server.ts`).
@@ -22,8 +22,8 @@ import { ReposControl } from './ReposControl.js'
 import { StartControl } from './StartControl.js'
 
 /**
- * Remove the checkout a finished run kept, beside its size on disk: only what is committed may
- * go, and its branch stays. Not offered while the run works, nor for a run with no checkout left.
+ * Remove the checkout a finished session kept, beside its size on disk: only what is committed may
+ * go, and its branch stays. Not offered while the session works, nor for a session with no checkout left.
  */
 const removeWorktree: UiActionAt<'chat.menu'> = {
   place: 'chat.menu',

@@ -47,7 +47,7 @@ import { LimitNotice } from '../../LimitNotice.js'
 // mounted, and `live` decides what they say. The log is the same log — while the agent is live it
 // arrives over the channel, and once it ends the archived copy is read and swapped in behind the
 // events already on screen.
-/** How long the bar waits for the run's own reads before it shows the facts that are in. */
+/** How long the bar waits for the session's own reads before it shows the facts that are in. */
 const READY_WAIT_MS = 1_000
 
 export function AgentView({
@@ -79,17 +79,17 @@ export function AgentView({
   agentId: string
   /** The live channel's events for this agent — all there is while it runs. */
   events: SessionEvent[]
-  /** Those events are the end of the run's log (`src/log/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
+  /** Those events are the end of the session's log (`src/log/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
   before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
-  /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
+  /** Read the batch of lines before the place `before` in the session's log: called as the reader nears the first row of the chat. */
   onOlder?: ((before: number) => void) | undefined
   /** That batch is being read. */
   loadingOlder?: boolean
   /** Whether the agent is still running; `null` while OpenAgent's list of agents has not been read, so it is not known yet. */
   live: boolean | null
-  /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
+  /** What the session's card says, off the sessions poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
   card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under' | 'backgroundSince'>>) | undefined
-  /** What the launcher said about this run as it started it: shown until the run's record says it. */
+  /** What the launcher said about this session as it started it: shown until the session's record says it. */
   picks?: StartPicks | undefined
   /** The session's own name — the same label the rail shows (#1030). It leads the action bar as
    * the stable identity, so the branch renaming itself near the end of an agent (#736) reads as a
@@ -106,7 +106,7 @@ export function AgentView({
   writing?: string
   /** What the agent is thinking, as far as it has got: the live row says it while it thinks. */
   thinking?: string
-  /** The live channel has brought the lines the run had written when it was opened; false while it replays them. */
+  /** The live channel has brought the lines the session had written when it was opened; false while it replays them. */
   replayed?: boolean
   /** The prompt this page just started the agent with: shown until the agent's own prompt line arrives. */
   startedWith?: string | undefined
@@ -122,7 +122,7 @@ export function AgentView({
   // The log on screen: the live channel's while the agent works, its archive once it has ended.
   const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, sent: before.sent, events }), [before.from, before.turns, before.earlier, before.sent, events])
   const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
-  // What is read off the whole run and not off its rows (what it spent, its errors, its session):
+  // What is read off the whole session and not off its rows (what it spent, its errors, its session):
   // the lines shown, after what the page was sent of the lines before them.
   const linesRead = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
   const older = useMemo(() => (onOlder && window.from > 0 ? () => onOlder(window.from) : undefined), [onOlder, window.from])
@@ -132,8 +132,8 @@ export function AgentView({
   // gives it (`chat.references`), by the project's repository address. With none, `#12` stays text.
   const issueLinks = useIssueLinks(projectId)
 
-  // Whether the agent is still working. A run that stops on a question ends `waiting` rather than
-  // staying up, so a live run is a working one. One not known yet is neither working nor ended:
+  // Whether the agent is still working. A session that stops on a question ends `waiting` rather than
+  // staying up, so a live session is a working one. One not known yet is neither working nor ended:
   // nothing is read for it and the bar waits.
   const working = live === true
 
@@ -142,11 +142,11 @@ export function AgentView({
   // The computer the session runs on, where another one started it: it is only read here.
   const elsewhere = card?.otherHost && card.host ? card.host : undefined
   const setup = useMemo(() => ({ workspace, branch, driver, elsewhere: elsewhere !== undefined }), [workspace, branch, driver, elsewhere])
-  // The coding agent the run is on: how its calls read in the chat. And how full this session's
-  // context is: the run's own last reading, against what its agent says the model holds. Either
+  // The coding agent the session is on: how its calls read in the chat. And how full this session's
+  // context is: the session's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
   const ranOn = agentOf(useAgents(), driver)
-  // The window its CLI said at the run's last turn, else what its agent says of the model; its
+  // The window its CLI said at the session's last turn, else what its agent says of the model; its
   // session's cap where that is less, which is where its agent compacts it.
   const modelWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
   const contextWindow = cappedWindow(modelWindow, card?.contextCap)
@@ -155,18 +155,18 @@ export function AgentView({
   // ("Read index.html"), a live screen, a subagent.
   const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
   const toggle = useCallback(() => setOpen(o => !o), [])
-  // What the file of an image a reply shows opens: a file of the run's checkout, in the pane of its files.
+  // What the file of an image a reply shows opens: a file of the session's checkout, in the pane of its files.
   const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inFilesPane(path, workspace) ? () => onOpenFile(path) : undefined) : undefined), [onOpenFile, workspace])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
-  // The prompt this page started the run with is on its way only until the run has ended.
+  // The prompt this page started the session with is on its way only until the session has ended.
   const { sending: shownSending, sendingAttachments, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.attachments)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
-  // A run writes its prompt line once its coding agent begins. Until then its prompt, off its card,
-  // is the chat's first row, after a reload and on a run stopped before it began too. Not while a
-  // working run's replay is still coming: its log is not read yet, and its prompt alone was the
-  // chat of a run just starting ("Starting <its coding agent> 12m 36s"), for the moment the replay took.
+  // A session writes its prompt line once its coding agent begins. Until then its prompt, off its card,
+  // is the chat's first row, after a reload and on a session stopped before it began too. Not while a
+  // working session's replay is still coming: its log is not read yet, and its prompt alone was the
+  // chat of a session just starting ("Starting <its coding agent> 12m 36s"), for the moment the replay took.
   const replaying = working && !replayed
   const standIn = card?.intent ?? startedWith
   // Nor over lines that start after the log's first: the prompt is before them.
@@ -179,26 +179,26 @@ export function AgentView({
   // The agent works, or is about to: on a message just sent, or as its feed shows before the
   // agents poll does.
   const going = feedLive || shownSending !== undefined
-  // Whether this agent kept its checkout (#737): a failed/stopped run does, a
-  // clean one had it removed when it finished. Its menu opens that folder. Read again as the run
+  // Whether this agent kept its checkout (#737): a failed/stopped session does, a
+  // clean one had it removed when it finished. Its menu opens that folder. Read again as the session
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
-  // ended run's is shown (a read then was asked again the moment the runs came in).
+  // ended session's is shown (a read then was asked again the moment the sessions came in).
   const ownCheckout = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { agentId }), null, [projectId, agentId, live, card?.saving === true])
   const hasWorktree = live === false && ownCheckout !== null
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so
   // both are right from the first frame.
-  // A message or an answer on its way ended no turn: the run goes on with it. Nor did a question
-  // answered whose record still says it waits, the run's log showing its next turn going on: the
+  // A message or an answer on its way ended no turn: the session goes on with it. Nor did a question
+  // answered whose record still says it waits, the session's log showing its next turn going on: the
   // record says so a poll later.
   const answered = card?.status === 'waiting' && isAgentActive(shown) && agentOutcome(shown) === undefined && shown.some(event => event.kind === 'end' && event.waiting === true)
   const outcome = working || shownSending !== undefined || answered ? undefined : (agentOutcome(shown) ?? (card ? cardOutcome(card.status) : undefined))
-  // Whether this run's own facts are in, so the bar shows them together: its log (for an ended
-  // run; a running one streams it). Before then the bar names the run and nothing else, never
-  // facts left from the run before. A run seen before is ready at once, from what was read last
+  // Whether this session's own facts are in, so the bar shows them together: its log (for an ended
+  // session; a running one streams it). Before then the bar names the session and nothing else, never
+  // facts left from the session before. A session seen before is ready at once, from what was read last
   // time. A read that has not answered within a second holds the bar back no longer: the facts
   // that are in show then.
-  // Which run the second has passed for: a flag would still be the last run's for a frame.
+  // Which run the second has passed for: a flag would still be the last session's for a frame.
   const [waitedFor, setWaitedFor] = useState<string | null>(null)
   useEffect(() => {
     const timer = setTimeout(() => setWaitedFor(agentId), READY_WAIT_MS)
@@ -222,15 +222,15 @@ export function AgentView({
     if (feedSettled) setSettledFor(agentId)
   }, [feedSettled, agentId])
 
-  // The run's pull request, the one its record names, as the list of runs marks it.
+  // The session's pull request, the one its record names, as the list of sessions marks it.
   const pr = useMemo(
     () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}), ...(card.prDiff ? { diff: card.prDiff } : {}), ...(card.prChecks ? { checks: card.prChecks } : {}), ...(card.prConflictsWith ? { conflictsWith: card.prConflictsWith } : {}) } : undefined),
     [card?.pr, card?.prState, card?.prTitle, card?.prDiff, card?.prChecks, card?.prConflictsWith],
   )
-  // The run's state after its name. The list of runs already says how an ended run ended, so the
+  // The session's state after its name. The list of sessions already says how an ended session ended, so the
   // bar says that from the first frame and never waits for this page's own reads. Once the reads
   // are in, the chat's own events say a question waits or how the last turn ended.
-  // A question stays in the log until the run's next turn starts: its answer on the way, it is asked no more.
+  // A question stays in the log until the session's next turn starts: its answer on the way, it is asked no more.
   const standing = ready
     ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && pendingChoices(shown).length > 0, outcome)
     : live === false && card
@@ -242,10 +242,10 @@ export function AgentView({
   const since = shownSending === undefined ? idleSince : undefined
   // What its work waits on the person for, as every list says it. A question is the chat's own to say, which knows of an answer first.
   const need = useWaiting().all.items.find(item => item.scope === 'session' && item.session === agentId && item.projectId === projectId && needState(item) === 'unlanded')
-  // The rest by the one rule for how a run stands, so the bar never says other than its row.
+  // The rest by the one rule for how a session stands, so the bar never says other than its row.
   const stands = standing !== undefined ? sessionState({ status: standing, saving: card?.saving, backgroundSince: since, prs: card && sessionPrs(card) }, need) : undefined
-  // What the modules' parts of the page are told: whether the run works, as its feed shows it (a
-  // message just sent included: a turn that ends is ended at once, before the list of runs says
+  // What the modules' parts of the page are told: whether the session works, as its feed shows it (a
+  // message just sent included: a turn that ends is ended at once, before the list of sessions says
   // so), or has ended, and what the shell knows of it beside its work.
   const session = useMemo(
     () => {
@@ -273,14 +273,14 @@ export function AgentView({
   // The session's options as the record keeps them, the launcher's until it is there; and what its next message goes with.
   const options: SessionOptions | undefined = card ? card.options : picks?.options
   const [next, setNext] = useNextOptions(projectId, agentId)
-  // A message box under the chat: until the run's record or its feed says whether it works there is none, nor for a run another computer started.
+  // A message box under the chat: until the session's record or its feed says whether it works there is none, nor for a session another computer started.
   const hasBox = !(live === null && !feedLive) && elsewhere === undefined
   // The meter's size is the Context the next message goes with (#2598), where the session takes one from here: the box's menu picks the same.
   const contextChoice = useMemo<ContextChoice | undefined>(() => {
     if (!hasBox) return undefined
     const pending = next?.['agent-driver']?.context
     return {
-      // A record with none is of a run from before sessions were capped, which holds the full window.
+      // A record with none is of a session from before sessions were capped, which holds the full window.
       pick: options?.['agent-driver']?.context ?? 'full',
       ...(pending !== undefined ? { pending } : {}),
       ...(modelWindow !== undefined ? { window: modelWindow } : {}),
@@ -334,7 +334,7 @@ export function AgentView({
             resumeCommand={card?.resumeCommand}
             activity={<ActivityButton>{activity}</ActivityButton>}
           />
-          {/* The always-available session-details strip: agent + spend (#322). What the run changed is
+          {/* The always-available session-details strip: agent + spend (#322). What the session changed is
               in the Changes pane, not here. */}
           {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
           <LimitNotice {...session} />
@@ -345,9 +345,9 @@ export function AgentView({
         <>
           {/* Why a step's press was refused, above the message box; the step itself is at the box (NextStep). */}
           {step.refused}
-          {/* Until the run's record or its feed says whether it works, no box: it would say an ended run's words. */}
+          {/* Until the session's record or its feed says whether it works, no box: it would say an ended session's words. */}
           {live === null && !feedLive ? null : elsewhere !== undefined ? (
-            // A run another computer started is only read here: a
+            // A session another computer started is only read here: a
             // message would continue it on this computer, under its id, with this computer's
             // logins and none of its conversation.
             <div className="@container mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
@@ -359,7 +359,7 @@ export function AgentView({
           <AgentComposer
             projectId={projectId}
             agentId={agentId}
-            // Working from the moment a message continues it, before its feed or the list of runs says so: a ⌘Enter
+            // Working from the moment a message continues it, before its feed or the list of sessions says so: a ⌘Enter
             // then queues, as it does while it works, and is never sent as a message that answers its question.
             live={going}
             asked={outcome?.waiting === true}
@@ -390,12 +390,12 @@ export function AgentView({
         </>
       }
     >
-      {/* Nothing to show yet is not the same thing in both states: a live run is waiting for its
+      {/* Nothing to show yet is not the same thing in both states: a live session is waiting for its
           first event, a finished one is still reading its log. */}
       {!feedSettled ? null : live !== true && archived === null && shown.length === 0 ? (
         <ChatNote>Loading session…</ChatNote>
       ) : replaying && shown.length === 0 && shownSending === undefined ? (
-        // A working run's log is replayed whole before it shows (`use-live-events.ts`): never its
+        // A working session's log is replayed whole before it shows (`use-live-events.ts`): never its
         // first turn as if it were going on while the rest is on its way.
         <ChatNote>Loading session…</ChatNote>
       ) : (
@@ -406,7 +406,7 @@ export function AgentView({
         // first streamed row absorbs the continuation one event at a time instead of jolting the
         // scroller when the poll lands.
         //
-        // Keyed by the run, as the rest of the page is not: what was opened in one agent's chat (its
+        // Keyed by the session, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
         <SessionChat projectId={projectId} agentId={agentId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
@@ -419,9 +419,9 @@ export function AgentView({
           loadingOlder={loadingOlder}
           projectId={projectId}
           agentId={agentId}
-          // Not known until the run's card is listed.
+          // Not known until the session's card is listed.
           person={card === undefined ? null : card.options?.caller?.login}
-          // A question's answer goes on with the run as a message does: on its way in the chat, and the shell is told.
+          // A question's answer goes on with the session as a message does: on its way in the chat, and the shell is told.
           onSaid={said => {
             onSending(said)
             onContinued?.(said)
@@ -448,7 +448,7 @@ export function AgentView({
 }
 
 /**
- * What the rows of a run's chat are given of the run: where `#12` leads (`issueLinks`), what opens a file a step or an
+ * What the rows of a session's chat are given of the session: where `#12` leads (`issueLinks`), what opens a file a step or an
  * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
  */
 function SessionChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {

@@ -38,11 +38,11 @@ const PERSON_MARK = 'size-5 text-xs font-medium'
 /** A Log row's age word inside the box it shares with the marks before it, which keeps its width. */
 const AGE_WORD = 'shrink-0 text-[11px] leading-4 text-muted-foreground tabular-nums'
 
-/** What a row shows beside its name and its age, by the person's picks: whose run it is, and which coding agent ran it. */
+/** What a row shows beside its name and its age, by the person's picks: whose session it is, and which coding agent ran it. */
 export type Showing = { person: boolean; agent: boolean }
 
 /**
- * A run's pull requests as marks: one glyph per state they stand in, in the git host's colours, and
+ * A session's pull requests as marks: one glyph per state they stand in, in the git host's colours, and
  * how many stand in it at the glyph's top right corner once there are several (his pick,
  * 2026-11-24), so two merged requests are one mark and not two. A request whose state is not known
  * has no mark (`PR_MARKS`).
@@ -68,7 +68,7 @@ function PrMarks({ prs }: { prs: readonly SessionPr[] }) {
 // used to carry the project, the person and the coding agent's logo too, wherever the rows of a
 // list differed in them, and at the rail's usual width that left the name three letters. What a
 // row has beyond its name is now its pull requests and the work it left on the computer, just
-// before its age, and whose run it is and which agent ran it once the person asks for them; all
+// before its age, and whose session it is and which agent ran it once the person asks for them; all
 // of it, and the project, is said when the row is pointed at.
 /**
  * A row's ⋯, over its end: shown while the row is under the pointer or the keyboard is on it, when what
@@ -120,20 +120,20 @@ function DrawnRow({
   codingAccount,
 }: {
   status: AgentStatus
-  /** Which of the marks that tell runs apart the person asked for; the row's hover and its name say them all. */
+  /** Which of the marks that tell sessions apart the person asked for; the row's hover and its name say them all. */
   show: Showing
   /** What the row is known by as it travels between the Log and "Pinned"; none for a stand-in. */
   glide?: string | undefined
   /** Which of the sidebar's lists it is in. */
   part?: 'pinned' | 'log'
-  /** Its session's menu, by the run's id, and whether it is open on this row; a stand-in has none. */
+  /** Its session's menu, by the session's id, and whether it is open on this row; a stand-in has none. */
   menu?: { id: string; open: boolean } | undefined
   /** Opens that menu, under the ⋯ or at the pointer. */
   onMenu?: ((at: MenuAt) => void) | undefined
   /** The pointer or the keyboard reached the ⋯, before any press. */
   onMenuNear?: (() => void) | undefined
   intent: string | undefined
-  /** The run's name is on its way: the row shows where it will go, not the prompt it would replace. */
+  /** The session's name is on its way: the row shows where it will go, not the prompt it would replace. */
   naming?: boolean
   /** When the sessions come from several projects, which one this is: the row's hover says it. */
   project?: string | undefined
@@ -146,15 +146,15 @@ function DrawnRow({
   model?: string | undefined
   /** How hard that model was told to think, by the coding agent's own word; none when it thought as it does by default. */
   effort?: string | undefined
-  /** The branch it was told to start from; none for a run started from the default branch. */
+  /** The branch it was told to start from; none for a session started from the default branch. */
   base?: string | undefined
   active: boolean
-  /** The run's page; the stand-in for a run not listed yet has none, and is a button. */
+  /** The session's page; the stand-in for a session not listed yet has none, and is a button. */
   href?: string | undefined
   onClick: () => void
   /** The pointer or the keyboard reached the row, before any click. */
   onNear?: (() => void) | undefined
-  /** The row stands in for a run just started, until that run's own row lands. */
+  /** The row stands in for a session just started, until that session's own row lands. */
   standIn?: boolean
   /** Ended clean, its process still saving its record and cleaning up its checkout (#1455): the row must
    *  not say "done" while the session's own pill says "saving…". */
@@ -163,25 +163,25 @@ function DrawnRow({
   backgroundSince?: string | undefined
   /** The time it is read at, to the minute, which that wait counts to: given with it alone, so no other row is drawn again each minute. */
   now?: number | undefined
-  /** The computer whose OpenAgent started the run, when that is another computer (#1648): a glyph names it. */
+  /** The computer whose OpenAgent started the session, when that is another computer (#1648): a glyph names it. */
   startedOn?: string | undefined
-  /** The run's pull requests, each with how it stands when the git host said: glyphs before the age. */
+  /** The session's pull requests, each with how it stands when the git host said: glyphs before the age. */
   prs?: readonly SessionPr[]
   /** What waits on the person for it, the Overview's "Waiting on human" item of it: the row waits, in its words. */
   need?: WaitingItem | undefined
-  /** Whose run it is, by the email its record is kept under. */
+  /** Whose session it is, by the email its record is kept under. */
   person?: string | undefined
-  /** Who their mark says it is, and for a run an agent's account started, that account. */
+  /** Who their mark says it is, and for a session an agent's account started, that account. */
   said?: string | undefined
-  /** Their name, for their mark's letters: the person's own, for their own runs. */
+  /** Their name, for their mark's letters: the person's own, for their own sessions. */
   name?: string | undefined
-  /** Their picture: the git host's, else the person's own, for their own runs. */
+  /** Their picture: the git host's, else the person's own, for their own sessions. */
   picture?: string | undefined
   /** The scheduler's command that started it on its own, nobody asking: its clock stands for a person, and says the command. */
   scheduled?: string | undefined
   /** The agent's account that started it, no person asking: a small clock goes on the person's picture. */
   startedBy?: string | undefined
-  /** The coding agent's account it ran on, as its record last said: a scheduled run's hover says it. */
+  /** The coding agent's account it ran on, as its record last said: a scheduled session's hover says it. */
   codingAccount?: string | undefined
 }) {
   const ran = agentOf(useAgents(), driver)
@@ -189,20 +189,20 @@ function DrawnRow({
   // A name that comes to a row that waited for it comes in as a new session's does.
   const waitedForName = useRef(false)
   if (naming) waitedForName.current = true
-  // The mark: the state's hexagon, by the rule every row of a run reads (`sessionState`, the Logs page's
+  // The mark: the state's hexagon, by the rule every row of a session reads (`sessionState`, the Logs page's
   // too), and the word that names it. What merged is said by its requests' own marks, beside it.
   const { state: marked, word } = sessionState({ status, saving, backgroundSince, prs }, need, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the computer, in the words and icon of "Waiting on human", gray (his pick).
   const left = need?.mark === 'changes' || need?.mark === 'branch' ? { Icon: need.mark === 'changes' ? FilePen : GitBranch, said: [need.words, need.detail].filter(Boolean).join(' · ') } : undefined
-  // A run the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
+  // A session the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
   const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined
   const personWords = schedulerWords ?? (person ? personSays : undefined)
   const Mark = startedBy !== undefined ? ClockedPersonMark : PersonMark
   const agentSaid = ran ? [ran.label, ...(model ? [model] : [])].join(' · ') : undefined
-  // Everything about the run in one sentence, the row's name for a reader that cannot see its
-  // marks or point at it: the word, where the run is and when it started, whose it is, which
+  // Everything about the session in one sentence, the row's name for a reader that cannot see its
+  // marks or point at it: the word, where the session is and when it started, whose it is, which
   // coding agent ran it, and the computer it ran on.
   const said = [
     word,
@@ -241,7 +241,7 @@ function DrawnRow({
             the prompt it is about to replace. */}
         {naming ? <span aria-hidden className="block h-3.5 w-2/3 animate-pulse rounded-sm bg-muted-foreground/20" /> : <RevealedTitle text={titleText} start={standIn || waitedForName.current} />}
       </span>
-      {/* Just before its age: what is unusual about where the run is, one small glyph (another
+      {/* Just before its age: what is unusual about where the session is, one small glyph (another
           computer; rare, so the row stays a mark and a name nearly always), then its pull
           requests and the work it left on the computer. */}
       {/* With its age, in one box set to the right and at least as wide as the age's own: the
@@ -268,10 +268,10 @@ function DrawnRow({
           {age}
         </span>
       </span>
-      {/* Whose run it is and which coding agent ran it, once the person asks for them (the menu
+      {/* Whose session it is and which coding agent ran it, once the person asks for them (the menu
           beside "Log"). With both, the agent's logo rides on the person's picture, one mark for
-          the two, so the name keeps its room. The row of a run just started holds the picture's
-          place with an empty circle, so its title has the same room when the run's own row lands. */}
+          the two, so the name keeps its room. The row of a session just started holds the picture's
+          place with an empty circle, so its title has the same room when the session's own row lands. */}
       {show.person && (personWords || standIn) && (
         <span className={cn('relative flex shrink-0', hidden)}>
           {personWords ? (

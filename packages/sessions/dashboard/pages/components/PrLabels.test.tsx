@@ -11,7 +11,7 @@ const SESSION = { projectId: 'p1', agentId: 'a1', working: false }
 
 afterEach(cleanup)
 
-describe('the run\'s pull requests above its box', () => {
+describe('the session\'s pull requests above its box', () => {
   test('one label each, oldest first: its mark in the colour of how it stands and its number, a link to the request; the state\'s word is in its name, not drawn, and no tooltip: its hover is the card', () => {
     render(<PrLabels session={SESSION} prs={[{ number: 4, url: 'https://x/pull/4', state: 'merged' }, { number: 5, url: 'https://x/pull/5', state: 'OPEN' }]} />)
     const links = screen.getAllByRole('link')

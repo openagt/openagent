@@ -7,7 +7,7 @@ import type { SessionOptions } from '../session-options.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`ui.attention`, #2394): on this computer, a coding
-// agent to run sessions on, as long as none can run; and above the box that would start a run,
+// agent to run sessions on, as long as none can run; and above the box that would start a session,
 // what stops the agent its picks would run on, with the press that fixes it. Each is fixed by one
 // of sessions' own actions (`attention.fix`): `connect` opens the window an account is added
 // in, `install` installs the agent's program with the command its package declared. And a coding
@@ -48,7 +48,7 @@ function either(states: readonly AgentState[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? 'a coding agent')
 }
 
-/** The item of the agent a run would be on, where it cannot run: what is in the way, and the press that fixes it. */
+/** The item of the agent a session would be on, where it cannot run: what is in the way, and the press that fixes it. */
 function sessionItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
   if (state.fixing) return { kind: 'setup', scope: 'session', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
@@ -65,16 +65,16 @@ function sessionItem(state: AgentState): AttentionItem {
 
 /**
  * What the coding agents need of the person: with no coding agent that can run here, one to
- * connect (about this computer, asked with no project); with run options asked (the launcher's), what stops the agent they
+ * connect (about this computer, asked with no project); with session options asked (the launcher's), what stops the agent they
  * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
 export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { options?: SessionOptions }, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
-  // Asked about this computer alone (no project, no run to start): its agents' newer versions.
+  // Asked about this computer alone (no project, no session to start): its agents' newer versions.
   const [all, versions] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
   const items: AttentionItem[] = versions.filter(update => update.behind).map(updateNote)
   if (all.length === 0) return items
-  // The step of this computer's, asked about it: a project's pages say what stops a run there by the item about the run to start.
+  // The step of this computer's, asked about it: a project's pages say what stops a session there by the item about the session to start.
   if (args.project === undefined && !all.some(state => state.ready)) {
     items.push({
       kind: 'setup',

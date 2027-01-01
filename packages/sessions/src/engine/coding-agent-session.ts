@@ -20,46 +20,46 @@ import { Told } from './told.js'
 import { fromLine } from './who.js'
 
 /**
- * The agent's session: its turns from the first prompt this process sends to the end of the last
+ * The coding agent's session: its turns from the first prompt this process sends to the end of the last
  * one it owes the agent. No system prompt and no gates: the command's skill file is the whole
  * instruction, and the agent publishes its own work, when asked to, through the skills in its
- * checkout. How far it takes its work is the run's publish level, said in one sentence after the
+ * checkout. How far it takes its work is the session's publish level, said in one sentence after the
  * prompt: commit the work, and from there push the branch, open its pull request, or set it to
  * merge once its checks pass. The sentence goes with the first message of the agent's conversation,
  * and again with a message only once it changed (a new level, a copy more), as every part OpenAgent
  * hands over besides the person's words does (#2527, {@link Told}); the record keeps it apart from
- * the message. A run with no level gets its prompt as written, and its agent commits only when the
+ * the message. A session with no level gets its prompt as written, and its agent commits only when the
  * prompt asks.
  *
  * What reaches the agent from outside comes through the session's inbox: a message written while a
  * turn runs reaches the agent at its next step, and a line still waiting when a turn ends becomes
- * the next turn. A run that asks the person (`SessionContext.asking`, ask's) reads the question a turn's
+ * the next turn. A session that asks the person (`SessionContext.asking`, ask's) reads the question a turn's
  * message ends on as its module writes one; when the last turn ended on a question, the agent's
- * tool's or its message's, and nothing waited, the run ends `waiting`, and the answer continues
- * it. A run that does not ask just ends, as done: the person replies with a message.
+ * tool's or its message's, and nothing waited, the session ends `waiting`, and the answer continues
+ * it. A session that does not ask just ends, as done: the person replies with a message.
  */
 
-/** How long naming a run from its report may hold its end up: the small model answers in a few seconds. Well within how long a restart waits for its runs to pause (`PAUSE_WAIT_MS`), which does not cut it. */
+/** How long naming a session from its report may hold its end up: the small model answers in a few seconds. Well within how long a restart waits for its sessions to pause (`PAUSE_WAIT_MS`), which does not cut it. */
 const REPORT_NAMING_TIMEOUT_MS = 15_000
 
 /**
- * What the run's agent is told of its waits in the background, in its framing: a command that waits
+ * What the session's agent is told of its waits in the background, in its framing: a command that waits
  * with no end (a loop watching for a pull request's checks) kept its session running after its turn
  * ended, for as long as it ran, while nobody was asked anything.
  */
 export const BACKGROUND_WAITS =
   'Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`, or a loop that gives up after a set time. A wait with none keeps your session running after your turn ends, until someone stops it.'
 
-/** The plugin whose check finds what a run of the scheduler's is handed, by its package. */
+/** The plugin whose check finds what a session of the scheduler's is handed, by its package. */
 const SCHEDULER = '@openagt/scheduled-agents'
 
-/** The detail a stopped run's record carries. */
+/** The detail a stopped session's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'
 
-/** The detail a run paused for an OpenAgent restart carries (`restart.ts`). */
+/** The detail a session paused for an OpenAgent restart carries (`restart.ts`). */
 export const PAUSED_DETAIL = 'paused while OpenAgent restarted: it goes on by itself once OpenAgent is back'
 
-/** What a run's end says beside its status: why it failed, that a signal stopped it, or that it waits for OpenAgent to be back. */
+/** What a session's end says beside its status: why it failed, that a signal stopped it, or that it waits for OpenAgent to be back. */
 export function detailOf(outcome: SessionOutcome): string | undefined {
   return outcome.status === 'failed' ? outcome.error : outcome.status === 'stopped' ? STOPPED_DETAIL : outcome.status === 'paused' ? PAUSED_DETAIL : undefined
 }
@@ -69,8 +69,8 @@ const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
 /**
  * Commit, in the project's own folder (`SessionMark.inFolder`), where the person's uncommitted changes are
- * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). The
- * dashboard hands such a run no level, every one taking a branch of its own there; one that is
+ * too: only the session's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). The
+ * dashboard hands such a session no level, every one taking a branch of its own there; one that is
  * handed Commit all the same never commits the person's changes.
  */
 export const IN_FOLDER_COMMIT_LINE = `${COMMIT_OPENING}, on the branch the folder is on: the changes you made, and none of the person's.`
@@ -100,7 +100,7 @@ const NO_REQUEST_ASKED = 'This asks you to change nothing: it only says where th
 /** Whether a level opens a pull request. */
 const opensRequest = (publish: Publish): boolean => publish === 'pr' || publish === 'merge'
 
-/** The sentence after a prompt that says how far to take the work, in a run with no pull request branch and no copies of repos. */
+/** The sentence after a prompt that says how far to take the work, in a session with no pull request branch and no copies of repos. */
 export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
   commit: levelLine('commit'),
   branch: levelLine('branch'),
@@ -115,11 +115,11 @@ export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
 export const NO_LEVEL_LINE = 'The earlier sentence on how far to take your work no longer holds: commit, push or open a pull request only when a message asks.'
 
 /**
- * The copies of the repos a run has as context: their folders, and whether they are all the run
+ * The copies of the repos a session has as context: their folders, and whether they are all the session
  * has to publish, as in a session with no project, or stand beside its checkout of a project.
  */
 export interface Copies {
-  /** Each copy's folder; more are added while the run goes on ({@link sessionRepos}). */
+  /** Each copy's folder; more are added while the session goes on ({@link sessionRepos}). */
   folders: string[]
   alone: boolean
   /** Whether the agent may bring in projects of the person's itself (`branches add`): each copy it adds is published as far. */
@@ -127,15 +127,15 @@ export interface Copies {
 }
 
 /**
- * The sentence a run adds after a prompt of its agent, the first of its conversation and the first
- * after it changed: that of its publish level, none for a run with none, naming the branch its pull request goes
+ * The sentence a session adds after a prompt of its agent, the first of its conversation and the first
+ * after it changed: that of its publish level, none for a session with none, naming the branch its pull request goes
  * into at a level that opens one. The session sends it after the prompt and writes it down apart
  * from it, so a reader shows the person's words as the person wrote them.
  *
- * One level holds for all the run works in (his pick, over a level per repo): a run with copies
+ * One level holds for all the session works in (his pick, over a level per repo): a session with copies
  * of repos is told to take each one it changed as far, on the copy's own branch. A session with
  * no project and no copy is told so of each project it brings in; one that may bring in none has
- * nothing to publish, and gets no sentence. A run in the project's own folder (`inFolder`) is told
+ * nothing to publish, and gets no sentence. A session in the project's own folder (`inFolder`) is told
  * to commit only its own changes ({@link IN_FOLDER_COMMIT_LINE}).
  */
 export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies, inFolder = false): string | undefined {
@@ -159,7 +159,7 @@ export function effortOf(effort: string | undefined): { effort?: string } {
   return effort !== undefined ? { effort } : {}
 }
 
-/** A prompt this process owes the agent, and the level a message taken from the inbox after the run's last turn gave the run with it. */
+/** A prompt this process owes the agent, and the level a message taken from the inbox after the session's last turn gave the session with it. */
 interface Queued {
   prompt: string
   publish?: string
@@ -175,7 +175,7 @@ interface Queued {
   images?: string[]
   /** The files it goes with, by their names in the file store. */
   files?: string[]
-  /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
+  /** The line it is made of: what waits again for the session, when a restart pauses it before it was sent. None for the leg's own prompt. */
   line?: PromptLine
   /** Who it is from. */
   by?: By
@@ -197,13 +197,13 @@ function queued(line: PromptLine): Queued {
 }
 
 /**
- * The agent's session in `workspace`, the run's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
- * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
- * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
+ * The coding agent's session in `workspace`, the session's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
+ * it, its live record kept in `dir`: how the session ended. A signal to stop asks the agent to end its
+ * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the session asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`SessionContext.context`),
- * handed over with the first prompt this process sends, after the text the run was given to attach:
+ * handed over with the first prompt this process sends, after the text the session was given to attach:
  * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
- * run has, which its publish sentence names; `folder` what copies more while it goes on.
+ * session has, which its publish sentence names; `folder` what copies more while it goes on.
  */
 export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: SessionAsking, given: readonly ToldPart[] = [], copies?: Copies, folder?: SessionFolder): Promise<SessionOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
@@ -218,7 +218,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     codingAgentSession = await leg.driver.start({
       onEvent: event => told.heard(event),
       cwd: workspace,
-      // The run's skills are linked in its own folder: the one its agent starts in, but for a run in the project's folder.
+      // The session's skills are linked in its own folder: the one its agent starts in, but for a session in the project's folder.
       ...(own !== workspace ? { skillsFolder: own } : {}),
       env,
       system: BACKGROUND_WAITS,
@@ -245,17 +245,17 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     await agent.take(givenAgent(line))
     return { ...agent.on(context.capped(said)), ...accountOf(givenAccount(line)) }
   }
-  // A message read while the turn runs that picks another model, effort or account ends it, and goes as the next prompt.
+  // A message read while the turn sessions that picks another model, effort or account ends it, and goes as the next prompt.
   const ownTurn = (line: Extract<PromptLine, { kind: 'message' }>): boolean => agent.changes(line) || movesAccount(line, codingAgentSession)
   const unwatch = repos.watch()
   try {
-    // The prompts this process owes the agent: the run's own, then the lines that reached the
+    // The prompts this process owes the agent: the session's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
-    // them was told the run has them, so this process sends them before it lets the run go.
+    // them was told the session has them, so this process sends them before it lets the session go.
     let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...(leg.pick !== undefined ? { agent: leg.pick } : {}), ...accountOf(leg.account), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
-    // A continued run whose agent never took a prompt had no conversation: it begins one, as a fresh run does.
+    // A continued session whose agent never took a prompt had no conversation: it begins one, as a fresh session does.
     let resume = continued && (resumeCodingAgentSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
-    // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
+    // A continued session whose record names no conversation it had has none to go on with: it starts afresh.
     let fresh = resume && resumeCodingAgentSessionId === undefined
     // Handed over with the first prompt this process sends, each part the conversation does not have yet.
     const fromCheck = leg.attached !== undefined && leg.by !== undefined && isOpenAgent(leg.by) && leg.by.openagent === 'scheduler'
@@ -270,7 +270,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       let held: InboxLine[] = []
       // What the last turn's agent was still running when a restart ended it.
       let cutOff: string[] = []
-      // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
+      // How many of the queue's prompts were sent: a pause keeps the ones after them for when the session goes on.
       let sentCount = 0
       try {
         for (const [i, { prompt, publish, images, files, repos: given, context: pick, agent: picked, account, by }] of queue.entries()) {
@@ -305,14 +305,14 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...byField(by),
           }))
-          const session = codingAgentSession
+          const current = codingAgentSession
           const anew = (): Promise<DriverTurn> => {
             told.forget()
-            return afresh(session, leg, prompt, { ...base, ...extras() })
+            return afresh(current, leg, prompt, { ...base, ...extras() })
           }
           const turn = fresh
             ? await anew()
-            : await session.prompt(prompt, { ...base, ...extras() }).catch((err: unknown) => {
+            : await current.prompt(prompt, { ...base, ...extras() }).catch((err: unknown) => {
                 if (err instanceof ConversationGoneError) return anew()
                 throw err
               })
@@ -333,7 +333,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       await repos.found()
       if (stopped.aborted) end = { status: stopped.reason === FOR_RESTART ? 'paused' : 'stopped' }
       else if (end.status === 'done' && asking) {
-        // The last turn asked and nothing waited in the inbox: the run ends here, waiting, and
+        // The last turn asked and nothing waited in the inbox: the session ends here, waiting, and
         // keeps its checkout for the answer to resume it.
         const question = (asked ?? asking.questionIn(lastText))?.title
         if (question !== undefined) end = { status: 'waiting', question }
@@ -344,13 +344,13 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       if (!live) break
       // The ended line leaves out a reason the diary already holds: the agent's error line, written
       // just before its process exited, says it, so the ended line says only that the agent exited.
-      // A pause is OpenAgent's: the run's log says so.
+      // A pause is OpenAgent's: the session's log says so.
       await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? { openagent: 'restart' } : undefined)
       await live.settled()
 
       // The card says ended now, so a line written from here on goes to the project's resume
       // hook, which waits for this process. What is in the inbox was written before: this
-      // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
+      // process's to send. A stopped session was stopped on purpose; what reached it is dropped. A paused
       // one keeps it, for when it goes on (`restart.ts`), with the prompts this process owed and never sent.
       // The queue's prompts never sent (a pause, a turn that failed) came first: lines a resume or the inbox owed the agent before this turn took more.
       const unsent = queue.slice(sentCount).flatMap(each => (each.line !== undefined ? [each.line] : []))
@@ -359,7 +359,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
         leg.cutOff = cutOff
       }
       if (end.status === 'stopped' || stopped.aborted) break
-      // Then what was said to the run once its card said ended ({@link waitingPath}): after the inbox, which came first.
+      // Then what was said to the session once its card said ended ({@link waitingPath}): after the inbox, which came first.
       const waiting = waitingPath(leg.repo, leg.id)
       let lines = [...promptLines([...unsent, ...(await takeInbox(inbox))]), ...promptLines(await takeInbox(waiting))]
       // A message queued for later answers no question: while only those wait, they wait on for the answer.
@@ -376,34 +376,34 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     await codingAgentSession?.dispose().catch(() => {})
   }
 
-  // The name lands on the card before the record is copied: a run named after that copy would be
-  // named only in its checkout, which is removed with the run.
+  // The name lands on the card before the record is copied: a session named after that copy would be
+  // named only in its checkout, which is removed with the session.
   await naming.done
   return end
 }
 
 /**
- * The run's short name, asked of a small model beside the first turn (`title.ts`), or as the run
+ * The session's short name, asked of a small model beside the first turn (`title.ts`), or as the session
  * began, before its checkout was made, when it was a fresh one no other tool marked (`runCommand`):
- * a run that is being continued was named when it began, and one whose agent never started has
- * nothing to name. `OPENAGENT_NAME_RUN=0` is the person's setting, put in this process's environment by whoever
+ * a session that is being continued was named when it began, and one whose agent never started has
+ * nothing to name. `OPENAGENT_NAME_SESSION=0` is the person's setting, put in this process's environment by whoever
  * started it: naming costs money for something only a person looks at, so it can be declined.
- * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
+ * A bare command is named later, from its agent's report (`fromReport`); but one session for a thread on
  * the git host (`/reply`), handed what was written there, is named after that as it starts, and
  * from its report only when that gave no name: an issue of one short line and two images (#2689)
- * gave none, and the run kept its command as its name. So is one started for a task that is
+ * gave none, and the session kept its command as its name. So is one started for a task that is
  * known (`run --task`: the queue entry `/work-queue` was handed), after that task, and one started
  * for items that are known (`run --item`: the tickets `/plan-tickets` was handed), after its command and them.
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
- * first leg's alone: a run OpenAgent paused in its first minute (#2452), or one that ended on a
+ * first leg's alone: a session OpenAgent paused in its first minute (#2452), or one that ended on a
  * question, ends that leg with no report of its work, and its next leg, the one that does the work,
- * was never named, so the run kept its command ("/work-queue · Needs merge").
+ * was never named, so the session kept its command ("/work-queue · Needs merge").
  */
-function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
-  const unnamed = process.env.OPENAGENT_NAME_SESSION !== '0' && session !== undefined && leg.card.title === undefined
+function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
+  const unnamed = process.env.OPENAGENT_NAME_SESSION !== '0' && codingAgentSession !== undefined && leg.card.title === undefined
   const mayName = unnamed && leg.earlier === undefined
-  // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
+  // What the session was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = namesNoWork(leg.card.intent ?? leg.prompt)
   const handed: { prompt: string; from: NamedFrom } | undefined =
     !mayName || !bare
@@ -416,31 +416,31 @@ function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped:
             ? { prompt: leg.attached, from: 'handed' }
             : undefined
   let fromReport = unnamed && bare
-  // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
-  // not take it, and stopped with the run.
+  // A fresh session's name was asked for as the session began (`runCommand`): it is dropped when the session will
+  // not take it, and stopped with the session.
   const asked = leg.named
   if (asked && (!mayName || stopped.aborted)) asked.stop.abort()
   else if (asked) stopped.addEventListener('abort', () => asked.stop.abort(), { once: true })
   const titled = async (title: string | undefined): Promise<void> => {
-    if (title !== undefined) await session?.log?.title(title)
+    if (title !== undefined) await codingAgentSession?.log?.title(title)
   }
-  // The card says while the name is being asked, and only then: a list holds the run's place for it.
+  // The card says while the name is being asked, and only then: a list holds the session's place for it.
   const asking = mayName && (!bare || handed !== undefined)
-  if (asking) void session?.log?.patch({ caller: { naming: true } })
-  // The name asked as the run starts; none when it was not asked, or the ask gave none.
+  if (asking) void codingAgentSession?.log?.patch({ caller: { naming: true } })
+  // The name asked as the session starts; none when it was not asked, or the ask gave none.
   const atStart: Promise<string | undefined> = asking
     ? (asked?.title ?? nameFor(leg.driver, { ...(handed ?? { prompt: leg.prompt }), signal: stopped })).catch(() => undefined)
     : Promise.resolve(undefined)
   return {
-    done: asking ? atStart.then(titled).then(() => session?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
+    done: asking ? atStart.then(titled).then(() => codingAgentSession?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
     // Named from its first report once its status is settled, before it is said ended, so the
     // name's line in the diary comes before the ended one; a stop meanwhile only cuts the naming
     // short. A question is no report of the work, and a few seconds is all a name may hold the
     // end up.
     //
-    // A pause meanwhile does not cut it: the turn is over, the run ends done whatever comes, and
-    // the restart waits longer for its runs (`PAUSE_WAIT_MS`) than this naming may take. Cut, it
-    // left the run unnamed for good, as no leg comes after a done one to name it.
+    // A pause meanwhile does not cut it: the turn is over, the session ends done whatever comes, and
+    // the restart waits longer for its sessions (`PAUSE_WAIT_MS`) than this naming may take. Cut, it
+    // left the session unnamed for good, as no leg comes after a done one to name it.
     async fromReport(status, report) {
       if (!fromReport || status !== 'done' || report.trim() === '') return
       fromReport = false
@@ -464,12 +464,12 @@ function nameSession(leg: Leg, session: CodingAgentSession | undefined, stopped:
 /**
  * The sentence after a prompt, when the conversation was not told it last, and the mark that keeps
  * the level it says: a message can change
- * the level from there on (`publish` on its inbox line, or on a line queued after the run's last
+ * the level from there on (`publish` on its inbox line, or on a line queued after the session's last
  * turn), and the record says so then.
  */
 function publishLevel(
   leg: Leg,
-  session: CodingAgentSession | undefined,
+  codingAgentSession: CodingAgentSession | undefined,
   copies: Copies | undefined,
   repos: SessionRepos,
   told: Told,
@@ -486,12 +486,12 @@ function publishLevel(
     if (level === undefined) return
     const { publish: _was, ...rest } = leg.mark
     leg.mark = { ...rest, ...(level !== null ? { publish: level } : {}) }
-    await session?.log?.patch({ caller: { runner: leg.mark, publish: leg.mark.publish } })
+    await codingAgentSession?.log?.patch({ caller: { runner: leg.mark, publish: leg.mark.publish } })
   }
   return {
     added,
     take,
-    // A line the driver takes from the inbox is handed here first: a message may say how far the run
+    // A line the driver takes from the inbox is handed here first: a message may say how far the session
     // takes its work from it on, and give the session more repos, copied before it goes, with the line
     // saying where; a line goes with the sentence in force now when the conversation was not told it
     // last, as a line handed over in a later turn may have changed it, and with who it is from when
@@ -511,12 +511,12 @@ function publishLevel(
  * message can change from it on (the session box's Context, #2598), the record saying so at once;
  * each prompt goes with its cap, which the coding agent compacts the conversation at.
  */
-function sessionContext(leg: Leg, session: CodingAgentSession | undefined): { take(pick: ContextPick | undefined): Promise<void>; capped(sent: DriverPromptOptions): DriverPromptOptions } {
+function sessionContext(leg: Leg, codingAgentSession: CodingAgentSession | undefined): { take(pick: ContextPick | undefined): Promise<void>; capped(sent: DriverPromptOptions): DriverPromptOptions } {
   return {
     async take(pick) {
       if (pick === undefined || pick === leg.mark.context) return
       leg.mark = { ...leg.mark, context: pick }
-      await session?.log?.patch({ caller: { runner: leg.mark } })
+      await codingAgentSession?.log?.patch({ caller: { runner: leg.mark } })
     },
     capped(sent) {
       const { contextCap: _was, ...rest } = sent
@@ -536,9 +536,9 @@ function accountOf(account: string | undefined): { account?: string } {
  * the turn under way keeps its account to its end, as a turn's process is signed in to one. Where
  * the record says none yet, any account picked is another.
  */
-function movesAccount(line: PromptLine, session: CodingAgentSession | undefined): boolean {
+function movesAccount(line: PromptLine, codingAgentSession: CodingAgentSession | undefined): boolean {
   const account = givenAccount(line)
-  return account !== undefined && account !== session?.log?.card.account
+  return account !== undefined && account !== codingAgentSession?.log?.card.account
 }
 
 /**
@@ -553,7 +553,7 @@ function movesAccount(line: PromptLine, session: CodingAgentSession | undefined)
  * for a smaller model it resumes on); the session's log says why. An agent that cannot list its
  * models has its pick taken as it is: its turn says so if its agent refuses it.
  */
-function sessionAgent(leg: Leg, session: CodingAgentSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
+function sessionAgent(leg: Leg, codingAgentSession: CodingAgentSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
   const inForce = (): AgentPick => ({ ...modelOf(leg.model), ...effortOf(leg.effort) })
   const differs = (to: AgentPick): boolean => to.model !== leg.model || to.effort !== leg.effort
   // The coding agent's models, read the first time a pick comes; `known` once they are in.
@@ -561,7 +561,7 @@ function sessionAgent(leg: Leg, session: CodingAgentSession | undefined): { chan
   let known: DriverModel[] | undefined
   const listed = (): Promise<DriverModel[] | undefined> =>
     (listing ??= (leg.driver.listModels?.().catch(() => undefined) ?? Promise.resolve(undefined)).then(models => (known = models !== undefined && models.length > 0 ? models : undefined)))
-  const say = (message: string): Promise<void> => session?.log?.record({ type: 'notice', message }) ?? Promise.resolve()
+  const say = (message: string): Promise<void> => codingAgentSession?.log?.record({ type: 'notice', message }) ?? Promise.resolve()
   const entry = (models: readonly DriverModel[], id: string): DriverModel | undefined => models.find(one => one.id === id || one.resolvedId === id)
   /** Why the session does not take a pick, by the models its agent lists: none where it takes it. */
   const refusal = (to: AgentPick, models: readonly DriverModel[]): string | undefined => {
@@ -569,7 +569,7 @@ function sessionAgent(leg: Leg, session: CodingAgentSession | undefined): { chan
     const model = entry(models, to.model)
     const now = leg.model !== undefined ? (entry(models, leg.model)?.name ?? leg.model) : 'the model it runs'
     if (model === undefined) return `${to.model} is not a model of this coding agent. The session continues with ${now}.`
-    const used = session?.log?.card.contextTokens
+    const used = codingAgentSession?.log?.card.contextTokens
     if (used !== undefined && model.contextWindow !== undefined && used > model.contextWindow)
       return `${model.name} holds ${capWords(model.contextWindow)} tokens and this conversation has ${capWords(used)}, so the session continues with ${now}. To switch, first pick a Context of ${capWords(model.contextWindow)} or less. Once the agent has compacted the conversation, pick ${model.name} again.`
     return undefined
@@ -607,7 +607,7 @@ function sessionAgent(leg: Leg, session: CodingAgentSession | undefined): { chan
       leg.effort = to.effort
       leg.mark = { ...leg.mark, picked: to }
       // The card says the pick until the agent names the model it runs, its full id; an effort left to the model is none until it says one.
-      await session?.log?.patch({ ...modelOf(to.model), effort: to.effort, caller: { runner: leg.mark } })
+      await codingAgentSession?.log?.patch({ ...modelOf(to.model), effort: to.effort, caller: { runner: leg.mark } })
     },
     on(sent) {
       const { model: _model, effort: _effort, ...rest } = sent
@@ -635,13 +635,13 @@ interface SessionRepos {
  * the record says so at once; its folder joins the copies the publish sentence names, and a resume
  * starts with it.
  */
-function sessionRepos(leg: Leg, session: CodingAgentSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): SessionRepos {
+function sessionRepos(leg: Leg, codingAgentSession: CodingAgentSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): SessionRepos {
   const home = sessionsHome()
   let looking = Promise.resolve()
   const keep = async (repos: SessionRepo[]): Promise<void> => {
     leg.mark = { ...leg.mark, repos }
     if (copies) copies.folders = repos.map(repo => join(sessionFolder(home, leg.id), repo.name))
-    await session?.log?.patch({ caller: { runner: leg.mark, repos } })
+    await codingAgentSession?.log?.patch({ caller: { runner: leg.mark, repos } })
   }
   return {
     add(folders) {
@@ -668,7 +668,7 @@ function sessionRepos(leg: Leg, session: CodingAgentSession | undefined, copies:
             if (typeof name === 'string' && !name.startsWith('.')) void found()
           })
         } catch {
-          // No folder yet: a run in a project has one only once it has copies.
+          // No folder yet: a session in a project has one only once it has copies.
           return undefined
         }
       })()
@@ -688,22 +688,22 @@ function sessionRepos(leg: Leg, session: CodingAgentSession | undefined, copies:
   }
 }
 
-/** The line a continued run's record gets where its coding agent starts a fresh conversation. */
+/** The line a continued session's record gets where its coding agent starts a fresh conversation. */
 export const AFRESH_NOTICE = "The coding agent no longer has this session's conversation. A new one starts here, and the agent first reads this session's log."
 
-/** What the agent of a run going on in a fresh conversation is handed after its prompt: where its earlier work is. */
+/** What the agent of a session going on in a fresh conversation is handed after its prompt: where its earlier work is. */
 export function earlierWorkLine(id: string, pr: { url: string } | undefined): string {
-  return `Your earlier conversation in this run is gone, so this one starts without it. Before anything else, read what you did before: this run's record, \`logs show ${id}\`${pr ? `, and the whole thread of its pull request, ${pr.url}` : ''}.`
+  return `Your earlier conversation in this session is gone, so this one starts without it. Before anything else, read what you did before: this session's record, \`logs show ${id}\`${pr ? `, and the whole thread of its pull request, ${pr.url}` : ''}.`
 }
 
 /**
- * A continued run's prompt in a fresh conversation (#2042): its agent no longer has the one the
- * record names, or the record names none. The run stays the same run, its record and branch, and
+ * A continued session's prompt in a fresh conversation (#2042): its agent no longer has the one the
+ * record names, or the record names none. The session stays the same session, its record and branch, and
  * its record says where the fresh conversation starts; the agent reads its own record first, the
  * diary that kept what it said, which outlives the agent's own copy of the conversation.
  */
-async function afresh(session: CodingAgentSession, leg: Leg, prompt: string, sent: DriverPromptOptions): Promise<DriverTurn> {
-  await session.log?.record({ type: 'notice', message: AFRESH_NOTICE })
+async function afresh(codingAgentSession: CodingAgentSession, leg: Leg, prompt: string, sent: DriverPromptOptions): Promise<DriverTurn> {
+  await codingAgentSession.log?.record({ type: 'notice', message: AFRESH_NOTICE })
   // What this process had to hand over (the copies made for it now) still goes, after the line on the earlier work.
-  return session.prompt(prompt, { ...sent, resume: false, attached: [{ text: earlierWorkLine(leg.id, leg.card.pr) }, ...(sent.attached ?? [])] })
+  return codingAgentSession.prompt(prompt, { ...sent, resume: false, attached: [{ text: earlierWorkLine(leg.id, leg.card.pr) }, ...(sent.attached ?? [])] })
 }

@@ -7,38 +7,38 @@ import { skillUseOf } from './skill-use.js'
 
 /**
  * The command line over the package: the reads OpenAgent's pages do, for an agent (and a person)
- * in a shell, in any clone of the repository. An agent only reads: its run is recorded by the
+ * in a shell, in any clone of the repository. An agent only reads: its session is recorded by the
  * process that ran it, not by the agent.
  *
- * OpenAgent reads and changes the runs through the same command, so it needs no code of this
+ * OpenAgent reads and changes the sessions through the same command, so it needs no code of this
  * package: `--full` prints the whole record (the writer's `caller` key, every diary
  * line), and `delete` / `patch` are its Delete and Open-PR buttons, written
  * like the writer's own records. The package's own pages read through its server part
  * (`server.ts`), which reads as the command does (`reads.ts`).
  *
  * It answers as every OpenAgent command does (`runCommandLine`); a refusal here is a rule saying
- * no: there is no such run.
+ * no: there is no such session.
  */
 
-/** How many runs the bare command prints unless told otherwise: enough to see what happened lately, not the whole history. */
+/** How many sessions the bare command prints unless told otherwise: enough to see what happened lately, not the whole history. */
 export const DEFAULT_LIMIT = 20
 
 export const USAGE = `usage: logs [command]
 
 ${helpRows([
-  ['(no command) [--branch <name>] [--limit N]', `the runs, newest first (the newest ${DEFAULT_LIMIT} unless --limit says otherwise), each with the person it is kept under; a session with no project that had a copy of this repo is listed too, with "noProject": true; --branch keeps the runs on one branch`],
-  ['show <id>', 'one run: its card, and what the agent said, its result, how it ended, what it cost'],
-  'For a dashboard that shows the runs, not for an agent:',
+  ['(no command) [--branch <name>] [--limit N]', `the sessions, newest first (the newest ${DEFAULT_LIMIT} unless --limit says otherwise), each with the person it is kept under; a session with no project that had a copy of this repo is listed too, with "noProject": true; --branch keeps the sessions on one branch`],
+  ['show <id>', 'one session: its card, and what the agent said, its result, how it ended, what it cost'],
+  'For a dashboard that shows the sessions, not for an agent:',
   ['--full', `with either read: the whole card (with the writer's caller key) and, for show, every diary line`],
-  ['people [--days N]', 'who works here: each person who started runs (by the folder their runs are kept in) or committed to the main branch, with their runs of the last N days (30 unless said), what they cost, how many are going now and how many wait on an answer, their commits, the name git knows them by, and when they last did either'],
-  ['skills [--days N]', 'which skills the agents used in the last N days (30 unless said): for each, how many times it was loaded or a run started with its command, in how many runs, and when last'],
-  ['delete <id>', 'remove a run, card and diary'],
+  ['people [--days N]', 'who works here: each person who started sessions (by the folder their sessions are kept in) or committed to the main branch, with their sessions of the last N days (30 unless said), what they cost, how many are going now and how many wait on an answer, their commits, the name git knows them by, and when they last did either'],
+  ['skills [--days N]', 'which skills the agents used in the last N days (30 unless said): for each, how many times it was loaded or a session started with its command, in how many sessions, and when last'],
+  ['delete <id>', 'remove a session, card and diary'],
   ['patch <id> [--branch <name>] [--pr <number> --pr-url <url>] [--landed <commit> --from <commit>]', 'set the branch the work landed on, and its pull request'],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void
@@ -50,7 +50,7 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
   return runCommandLine(argv, io, { program: 'logs', usage: USAGE, commands: COMMANDS, bare: list, failure: GIT_FAILED }, io, git)
 }
 
-/** The bare command: the runs, newest first, filtered and capped. */
+/** The bare command: the sessions, newest first, filtered and capped. */
 const list: Command<[CliIo, GitRunner]> = async (args, io, git) => {
   const { values } = parseCommandArgs(args, { branch: { type: 'string' }, limit: { type: 'string' }, ...READ_FLAGS }, 0)
   const limit = values.limit === undefined ? DEFAULT_LIMIT : wholeAbove0('--limit', values.limit)
@@ -120,12 +120,12 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 }
 
 function sessionIdArg(id: string): string {
-  if (!isSessionId(id)) throw new UsageError(`not a run id: ${id}`)
+  if (!isSessionId(id)) throw new UsageError(`not a session id: ${id}`)
   return id
 }
 
 function noSession(id: string): Refused {
-  return new Refused({ ok: false, reason: 'no-session', id }, `no run is named ${id}`)
+  return new Refused({ ok: false, reason: 'no-session', id }, `no session is named ${id}`)
 }
 
 /** A flag's value that must be a whole number above 0: `--limit`, `--days`. */

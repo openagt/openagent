@@ -10,11 +10,11 @@ import { NewSessionBar } from './NewSessionBar.js'
 // The box to start an agent is what the page is for, and the page holds nothing else (his pick): the
 // page's question, the box under it, and under the box what the project needs fixed, a quiet line
 // each. From 768px up the three stand as one group in the page's middle, a little above its centre,
-// and what would stop a run stands between the question and the box, lifting the question, never over
+// and what would stop a session stands between the question and the box, lifting the question, never over
 // it (a new user's "Connect GitHub" hid "What should we build…"); on a phone the box is at the
 // bottom, in the thumb's reach, and the question in the middle of the room over it. What waits on
-// the person is not here: it is the Overview's "Waiting on human". Starting a run
-// carries the box to its place on the run's page (StartAgentForm). The project's Docs are not here:
+// the person is not here: it is the Overview's "Waiting on human". Starting a session
+// carries the box to its place on the session's page (StartAgentForm). The project's Docs are not here:
 // they are the Docs pane (Panes), on this page as on an agent's.
 export function ProjectHome({
   projectId,

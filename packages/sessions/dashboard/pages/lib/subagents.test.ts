@@ -64,17 +64,17 @@ describe('callSubagents and subagentEvents', () => {
     expect(callSubagents([call, started, named, read, grep, said, answered, ended])[0]).toMatchObject({ status: 'ended', calls: 2, endedAt: '2026-10-01T10:00:40.000Z' })
   })
 
-  test("one still working when its run's process ended is over, stopped, also once a message continues the run; a new prompt alone ends none", () => {
+  test("one still working when its session's process ended is over, stopped, also once a message continues the session; a new prompt alone ends none", () => {
     const end: SessionEvent = { kind: 'end', ok: false, stopped: true, at: '2026-10-01T10:00:30.000Z' }
     const continued = ev({ type: 'start', prompt: 'And the footer too.' }, '01:00')
     expect(callSubagents([call, started, read, end, continued])[0]).toMatchObject({ status: 'stopped', endedAt: '2026-10-01T10:00:30.000Z' })
     expect(subagentRows([call, started, read, end, continued], true)[0]).toMatchObject({ status: 'stopped', working: false })
     expect(callSubagents([call, started, read, continued])[0]).toMatchObject({ status: 'working' })
-    // One that ended before the run's process did keeps how it ended.
+    // One that ended before the session's process did keeps how it ended.
     expect(callSubagents([call, started, said, answered, ended, end])[0]).toMatchObject({ status: 'ended', endedAt: '2026-10-01T10:00:40.000Z' })
   })
 
-  test("what the chat passes over: the subagent's events, its call and that call's answer, and all it said and did; never the run's own steps", () => {
+  test("what the chat passes over: the subagent's events, its call and that call's answer, and all it said and did; never the session's own steps", () => {
     const events = [call, started, named, read, grep, said, answered, ended, own]
     expect([...subagentEvents(events)]).toEqual([call, started, named, read, grep, said, answered, ended])
     // A call that starts several subagents is the one their `call` names.

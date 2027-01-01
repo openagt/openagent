@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { inBackground, sessionState, sessionTone, stateGroupOf } from './session-words.js'
 
-describe('a run whose agent ended its turn and waits, idle, on commands in the background', () => {
+describe('a session whose agent ended its turn and waits, idle, on commands in the background', () => {
   test('is in the background, for how long it has waited there: not working, nor waiting on the person', () => {
     const now = Date.parse('2026-12-14T18:29:30.000Z')
     expect(sessionState({ status: 'running', backgroundSince: '2026-12-14T18:10:00.000Z' }, undefined, now)).toEqual({ state: 'background', word: 'in background · 19m' })
@@ -15,15 +15,15 @@ describe('a run whose agent ended its turn and waits, idle, on commands in the b
   })
 })
 
-describe('a run paused for an OpenAgent restart (#2452)', () => {
-  test('says it is paused for the restart, stands with the runs at work, and is neither stopped nor failed', () => {
+describe('a session paused for an OpenAgent restart (#2452)', () => {
+  test('says it is paused for the restart, stands with the sessions at work, and is neither stopped nor failed', () => {
     expect(sessionState({ status: 'paused' })).toEqual({ state: 'paused', word: 'paused for restart' })
     expect(stateGroupOf({ status: 'paused' })).toBe('Working')
     expect(stateGroupOf({ status: 'stopped' })).toBe('Done')
   })
 })
 
-test('a run waits in a list cut by state whenever its mark says it waits: on its question, or on anything else the person is needed for, at work or done (#3159)', () => {
+test('a session waits in a list cut by state whenever its mark says it waits: on its question, or on anything else the person is needed for, at work or done (#3159)', () => {
   expect(stateGroupOf({ status: 'waiting' })).toBe('Waiting')
   expect(stateGroupOf({ status: 'done' }, { words: 'Needs merge', mark: 'pull-request' })).toBe('Waiting')
   expect(stateGroupOf({ status: 'running' }, { words: 'Needs answer' })).toBe('Waiting')

@@ -11,7 +11,7 @@ const NO_ACTIVITY: ProjectionRead<ActivityItem> = { items: [], whole: [] }
 /**
  * The notifier, drawn over every page and showing nothing (`app.overlay`): a browser notification
  * for each new thing that waits on the person, from the shell's one read of them, and, when the
- * person asks for it, for each run that starts or ends, read every 15 seconds and as soon as a run
+ * person asks for it, for each session that starts or ends, read every 15 seconds and as soon as a session
  * changes. A click opens what it is about.
  */
 export function Notifier() {

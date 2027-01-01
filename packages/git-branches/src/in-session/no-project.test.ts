@@ -15,12 +15,12 @@ import { sessionsHome, dataDir, SESSIONS } from '@openagt/local-data'
 import { addSessionRepos, sessionRepos } from '../session-folder.js'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 
-// A session with no project: a run in the sessions home works in a folder of its own there, with
+// A session with no project: a session in the sessions home works in a folder of its own there, with
 // no git, and its record is kept with the other sessions' in the personal folder.
 
 // A sessions home of these tests' own: the files run side by side, each in a process of its own,
-// and every run of another file's makes its scratch folder in the home this file empties.
-const CONFIG = mkdtempSync(join(tmpdir(), 'run-session-config-'))
+// and every session of another file's makes its scratch folder in the home this file empties.
+const CONFIG = mkdtempSync(join(tmpdir(), 'no-project-config-'))
 process.env['XDG_CONFIG_HOME'] = CONFIG
 after(() => rm(CONFIG, { recursive: true, force: true }))
 
@@ -40,7 +40,7 @@ function writingDriver(seen: { cwd?: string } = {}): Driver {
   }
 }
 
-// Every test here leaves the sessions home as it found it: another file's run, under the same id,
+// Every test here leaves the sessions home as it found it: another file's session, under the same id,
 // would find the copies one left in its folder and take them for its own.
 afterEach(async () => {
   await freshHome()
@@ -54,7 +54,7 @@ async function freshHome(): Promise<string> {
   return home
 }
 
-test('a run in the sessions home works in its own folder, keeps it, and is recorded with the sessions', async () => {
+test('a session in the sessions home works in its own folder, keeps it, and is recorded with the sessions', async () => {
   const home = await freshHome()
   const skill = join(home, '..', 'a-skill')
   await mkdir(skill, { recursive: true })
@@ -105,11 +105,11 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   assert.deepEqual(await sweep(home, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
-test('a run in the sessions home takes no flag about a branch', async () => {
+test('a session in the sessions home takes no flag about a branch', async () => {
   const home = await freshHome()
   const err: string[] = []
   assert.equal(await runCli(['run', '--base', 'main', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
-  assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
+  assert.match(err[0] ?? '', /--base is for a session in a project: a session with no project has no git/)
 })
 
 const PR_OPENING = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request with `github open`.'
@@ -196,14 +196,14 @@ test('a resumed session keeps its copies as the agent left them, and makes again
   }
 })
 
-test('a run in a project with repos works in its checkout of the project, has a copy of each repo in a session folder beside it, and its agent is told where they are, once', async () => {
+test('a session in a project with repos works in its checkout of the project, has a copy of each repo in a session folder beside it, and its agent is told where they are, once', async () => {
   const home = await freshHome()
   const project = await testRepo()
   const other = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([other])
     const cwds: string[] = []
-    // The agent leaves a file in its copy on its first turn: a copy it never touched would go with the run.
+    // The agent leaves a file in its copy on its first turn: a copy it never touched would go with the session.
     const driver = (): Driver => ({
       id: 'fake',
       start: async opts => {
@@ -229,7 +229,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
 
     const resumed = await resumeSession(project, { id: first.id, text: 'Go on', driver: driver(), host: 'this-box', pid: 4243, ...testSession() })
     assert.equal(resumed.status, 'done')
-    assert.equal(await readFile(join(copy, 'work.txt'), 'utf8'), 'the agent was here\n', 'a resumed run keeps its copy as it is')
+    assert.equal(await readFile(join(copy, 'work.txt'), 'utf8'), 'the agent was here\n', 'a resumed session keeps its copy as it is')
     assert.deepEqual((await readDiary(project, first.id))?.filter(line => line.kind === 'start').map(line => line['attached']), [told, undefined], 'and is not told again of a copy it has')
   } finally {
     await removeRepo(project)
@@ -237,7 +237,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
   }
 })
 
-test('the repos its project adds beside the picked ones are on the run\'s record as the picked ones are, and its agent is told to take them as far', async () => {
+test('the repos its project adds beside the picked ones are on the session\'s record as the picked ones are, and its agent is told to take them as far', async () => {
   await freshHome()
   const project = await testRepo()
   const picked = await repoWithoutOrigin()
@@ -269,7 +269,7 @@ test('repos are given by folders in them, each once, and a folder that is no rep
   }
 })
 
-test('--repos is read one folder per line, and handed on to the run\'s process; a resume takes them with a text', async () => {
+test('--repos is read one folder per line, and handed on to the session\'s process; a resume takes them with a text', async () => {
   const home = await freshHome()
   const repo = await testRepo()
   try {
@@ -288,7 +288,7 @@ test('--repos is read one folder per line, and handed on to the run\'s process; 
     // A copy picked to start from a branch of its origin: the branch after a tab on its line.
     assert.ok(runArgs({ id: ID, prompt: 'Read', repos: [{ name: 'repo', from: repo, base: 'dev' }] }).includes(`--repos=${repo}\tdev`))
     assert.ok(resumeArgs({ id: ID, text: 'More', repos: [repo, '/x/other'] }).includes(`--repos=${repo}\n/x/other`), 'a resume hands on the folders its message gives')
-    // The projects the session may bring in go as one JSON argument, and only to a new run: a resume has its record's.
+    // The projects the session may bring in go as one JSON argument, and only to a new session: a resume has its record's.
     const projects = [{ name: 'shop', dir: '/w/shop' }]
     assert.ok(runArgs({ id: ID, prompt: 'Read', projects }).includes(`--projects=${JSON.stringify(projects)}`))
     err.length = 0
@@ -329,7 +329,7 @@ test('a message gives a running session a repo: copied before the message goes, 
     const folder = sessionFolder(sessionsHome(), outcome.id)
     const copy = join(folder, 'repo')
     assert.equal(copyThen, true, 'the repo is a copy in the session folder before the message goes')
-    assert.equal(await lstat(copy).then(() => true, () => false), false, 'never touched, it goes with the run as a copy given at the start does')
+    assert.equal(await lstat(copy).then(() => true, () => false), false, 'never touched, it goes with the session as a copy given at the start does')
     const starts = (await readDiary(project, outcome.id))!.filter(line => line.kind === 'start')
     assert.deepEqual(starts.map(line => [line['prompt'], line['attached']]), [
       ['Fix it', undefined],
@@ -393,7 +393,7 @@ test("a copy the agent adds while its turn runs is on the session's live record 
   }
 })
 
-test('a resume with a message that gives a session with no project a repo: copied as the run goes on, its agent told where, and the record keeping it beside the ones it had', async () => {
+test('a resume with a message that gives a session with no project a repo: copied as the session goes on, its agent told where, and the record keeping it beside the ones it had', async () => {
   const home = await freshHome()
   const one = await testRepo()
   const two = await repoWithoutOrigin()

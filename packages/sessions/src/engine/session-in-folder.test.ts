@@ -22,9 +22,9 @@ import type { SessionPlugin } from '../plugin.js'
 import { noFolder, testSession, ticking, wrap } from './session-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
-// A run that works in the project's own folder (#2963), from its command line to its end, on a real
-// repository with the agent faked: what the agent finds and leaves there, two runs there at once,
-// and that whatever happens to a run after, the person's files and the run's changes stay.
+// A session that works in the project's own folder (#2963), from its command line to its end, on a real
+// repository with the agent faked: what the agent finds and leaves there, two sessions there at once,
+// and that whatever happens to a session after, the person's files and the session's changes stay.
 
 /** A project a person is in the middle of: on their branch, a file changed and never committed, and one git ignores. */
 async function busyRepo(): Promise<string> {
@@ -52,7 +52,7 @@ function workingDriver(work: (cwd: string, prompt: string, own: string) => Promi
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir })
 
-test("a run in the project's folder edits it where the person left it, commits nothing and names no branch; it goes on there with a message, and its folder swept or the run deleted, its changes stay", async () => {
+test("a session in the project's folder edits it where the person left it, commits nothing and names no branch; it goes on there with a message, and its folder swept or the session deleted, its changes stay", async () => {
   const repo = await busyRepo()
   try {
     const head = await git(['rev-parse', 'HEAD'], repo)
@@ -72,7 +72,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.deepEqual(await state(), [' M README.md\n?? fixed.txt\n', 'my/work\n', head, 'main\nmy/work\n'])
 
     const card = await findSession(repo, outcome.id)
-    assert.equal(card?.branch, undefined, "the person's branch is not the run's")
+    assert.equal(card?.branch, undefined, "the person's branch is not the session's")
     assert.equal((card?.caller?.['runner'] as Record<string, unknown>)['baseCommit'], undefined)
     const host = localHost({ plugins: fakePlugins(), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
     const ref = { id: outcome.id, project: projectAt(repo) }
@@ -86,10 +86,10 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.equal((await state())[0], left)
 
     await sweep(repo, { plugins: fakePlugins(), host: hostname(), isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
-    assert.equal(await exists(own), false, "the run's own folder went")
+    assert.equal(await exists(own), false, "the session's own folder went")
     assert.equal((await state())[0], left)
 
-    // Its own folder there again, the run is deleted.
+    // Its own folder there again, the session is deleted.
     await resumeSession(repo, { id: outcome.id, text: 'and more', driver, now, ...testSession() })
     assert.equal(await exists(own), true)
     await host.delete!(ref)
@@ -103,7 +103,7 @@ test("a run in the project's folder edits it where the person left it, commits n
   }
 })
 
-test("a run in the project's folder at Commit is told to commit only its own changes, on the branch the folder is on", async () => {
+test("a session in the project's folder at Commit is told to commit only its own changes, on the branch the folder is on", async () => {
   const repo = await busyRepo()
   try {
     const outcome = await runCommand(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), ...testSession() })
@@ -115,7 +115,7 @@ test("a run in the project's folder at Commit is told to commit only its own cha
   }
 })
 
-test("two runs in the project's folder at once: a message to one reaches it alone, and each has its own record", async () => {
+test("two sessions in the project's folder at once: a message to one reaches it alone, and each has its own record", async () => {
   const repo = await busyRepo()
   try {
     const now = ticking()
@@ -147,7 +147,7 @@ test("two runs in the project's folder at once: a message to one reaches it alon
   }
 })
 
-test("the start of a run in the project's folder: handed to its process as --in-folder, its readiness asked for a run that publishes nothing, and refused with anything that takes a branch", async () => {
+test("the start of a session in the project's folder: handed to its process as --in-folder, its readiness asked for a session that publishes nothing, and refused with anything that takes a branch", async () => {
   const repo = await testRepo()
   try {
     const spawned: SpawnedSession[] = []

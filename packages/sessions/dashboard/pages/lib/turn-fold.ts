@@ -113,7 +113,7 @@ export function stoppedWork(events: readonly SessionEvent[]): Set<SessionEvent> 
   let ended: SessionEvent[] = []
   for (const e of events) {
     if (e.kind === 'end') {
-      // The turn's own end (`result`) comes before the run's: the part it closed is the one stopped.
+      // The turn's own end (`result`) comes before the session's: the part it closed is the one stopped.
       // OpenAgent's own stop, to start again, is the person's Stop's: the part it cut is shown whole too.
       if (e.stopped || e.paused) for (const of of part.some(isWork) ? part : [...ended, ...part]) stopped.add(of)
       continue
@@ -182,8 +182,8 @@ const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', '
 
 /**
  * Whether the log's last turn has ended, by the log itself: the last thing the agent did after its
- * prompt is settling its turn (`result`), or the run's end. Until then the turn is shown whole,
- * whatever else says the agent stopped (a list of runs read late, a message on its way that the run already took).
+ * prompt is settling its turn (`result`), or the session's end. Until then the turn is shown whole,
+ * whatever else says the agent stopped (a list of sessions read late, a message on its way that the session already took).
  */
 export function lastTurnEnded(events: readonly SessionEvent[]): boolean {
   for (let at = events.length - 1; at >= 0; at--) {

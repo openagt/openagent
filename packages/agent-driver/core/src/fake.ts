@@ -21,14 +21,14 @@ export interface FakeDriverOptions {
   /**
    * Scripted turns, consumed in order across all `prompt` calls of a session.
    * Once exhausted the last one repeats, so a short script never starves a
-   * longer run. Ignored when {@link respond} is set.
+   * longer session. Ignored when {@link respond} is set.
    */
   turns?: FakeTurn[]
   /** Answer dynamically from the prompt. Takes precedence over {@link turns}. */
   respond?: (prompt: string, index: number) => FakeTurn | string
   /** Files each session is pre-seeded with, exposed via {@link CodingAgentSession.readCode}. */
   files?: Record<string, string>
-  /** Session id to report (default `"fake-session"`). */
+  /** Coding agent session id to report (default `"fake-session"`). */
   codingAgentSessionId?: string
   /** The model each turn says it runs on, as a real coding agent names it once started; the one its prompt names when absent, and none said when neither does. */
   model?: string
@@ -41,7 +41,7 @@ function asTurn(value: FakeTurn | string): FakeTurn {
 }
 
 /**
- * An in-memory {@link Driver} for tests and offline runs: it never spawns a
+ * An in-memory {@link Driver} for tests and offline sessions: it never spawns a
  * process, replays scripted turns deterministically, and emits the same
  * {@link DriverEvent} shape a real driver does, so a whole product can run
  * with no CLI installed and no model called.

@@ -36,7 +36,7 @@ function taken(port: number): Promise<boolean> {
 }
 
 /**
- * Whether `port` is free within `ms`: a dashboard told to stop closes its runs' views first, for
+ * Whether `port` is free within `ms`: a dashboard told to stop closes its sessions' views first, for
  * up to ten seconds, and holds its port until it has.
  */
 export async function freed(port: number, ms: number): Promise<boolean> {

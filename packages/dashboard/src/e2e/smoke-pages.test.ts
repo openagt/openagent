@@ -10,7 +10,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 const { demo, flow, start, runIn } = smoke()
 
-test("the Overview's Waiting on human, its package's card, lists the run waiting on its question, and the row opens that run", needsChrome, async () => {
+test("the Overview's Waiting on human, its package's card, lists the session waiting on its question, and the row opens that session", needsChrome, async () => {
   await flow('waiting-on-human', async page => {
     await start(page, 'ask which colour the login page should be')
     const waiting = await runIn('ask which colour the login page should be', ['waiting'])
@@ -41,7 +41,7 @@ test("Settings › Skills, not a row of the project's sidebar, has the skills ad
 test("the Tickets page lists the project's tickets", needsChrome, async () => {
   await flow('tickets', async page => {
     await page.getByRole('link', { name: 'Tickets', exact: true }).click()
-    // Each ticket by its title as it is: a run of an earlier story asked about "the login page", and
+    // Each ticket by its title as it is: a session of an earlier story asked about "the login page", and
     // the rail beside the list names it.
     await page.getByText('Login page', { exact: true }).waitFor()
     await page.getByText('Dark mode', { exact: true }).waitFor()
@@ -125,7 +125,7 @@ test("the files a # lists stay on a phone's screen, each with its name whole", n
   })
 })
 
-test('a repository on the computer is added as a project from the picker, and its runs are scripted as the demo\u2019s own', needsChrome, async () => {
+test('a repository on the computer is added as a project from the picker, and its sessions are scripted as the demo\u2019s own', needsChrome, async () => {
   await flow('add-project', async page => {
     const button = page.getByRole('button', { name: /^Session setup/ })
     await button.click()

@@ -61,9 +61,9 @@ export function shortCommand(command: string): string {
 
 /**
  * What stays on screen after a read: the sessions it read, and each one shown before that it could
- * not read this time (`unread`: its card or diary not there for a moment, as its run ends and its
+ * not read this time (`unread`: its card or diary not there for a moment, as its session ends and its
  * record is written), as it was shown. A session goes only once a read says so: it read the
- * session and found nothing left, or no process the session started runs any more.
+ * session and found nothing left, or no process the session started sessions any more.
  */
 export function keptSessions(shown: readonly LeftSession[], read: LeftRead): LeftSession[] {
   const listed = new Set(read.sessions.map(session => session.sessionId))

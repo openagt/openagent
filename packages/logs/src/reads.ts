@@ -9,9 +9,9 @@ import { peopleOf, readCommitLines, type PersonActivity } from './people.js'
 // project, or the sessions with no project (the sessions home).
 
 /**
- * Where a read finds the runs: the records it goes through, the runs' directory in them, and the
- * directory of the runs of elsewhere that had a copy of the project (`COPIES_DIR`): the sessions
- * with no project among them are listed here; another project's run is that project's, listed there.
+ * Where a read finds the sessions: the records it goes through, the sessions' directory in them, and the
+ * directory of the sessions of elsewhere that had a copy of the project (`COPIES_DIR`): the sessions
+ * with no project among them are listed here; another project's session is that project's, listed there.
  */
 export interface SessionsAt {
   reader: RecordsReader
@@ -19,7 +19,7 @@ export interface SessionsAt {
   copies: string
 }
 
-/** A run as the list gives it: with `noProject`, a session with no project that had a copy of this one. */
+/** A session as the list gives it: with `noProject`, a session with no project that had a copy of this one. */
 export type ListedSessionHere = ListedSession & { noProject?: true }
 
 /** The records a read goes through, from a project or the sessions home; from anywhere else, a refusal. */
@@ -29,9 +29,9 @@ export async function records(cwd: string, git: GitRunner): Promise<SessionsAt> 
 }
 
 /**
- * The runs, newest first and no more than `limit`, each with the person it is kept under, and the
+ * The sessions, newest first and no more than `limit`, each with the person it is kept under, and the
  * sessions with no project that had a copy of the project among them, each marked so; with a
- * `branch`, only the runs on it. The cards past the cap are never read.
+ * `branch`, only the sessions on it. The cards past the cap are never read.
  */
 export async function newestSessions({ reader, dir, copies }: SessionsAt, limit: number, branch?: string): Promise<ListedSessionHere[]> {
   // A session with no project has no branch here: none is on one.
@@ -47,7 +47,7 @@ export async function newestSessions({ reader, dir, copies }: SessionsAt, limit:
   return cards
 }
 
-/** One run with where it is kept: among the project's own, else among the sessions with no project that had a copy of it. */
+/** One session with where it is kept: among the project's own, else among the sessions with no project that had a copy of it. */
 export async function sessionAt({ reader, dir, copies }: SessionsAt, id: string): Promise<{ at: string; session: SessionEntry; noProject: boolean } | undefined> {
   const own = await findEntry(reader, dir, id)
   if (own) return { at: dir, session: own, noProject: false }
@@ -57,7 +57,7 @@ export async function sessionAt({ reader, dir, copies }: SessionsAt, id: string)
 }
 
 /**
- * Who works in the project at `cwd`: each person who started runs since `since` or committed to its
+ * Who works in the project at `cwd`: each person who started sessions since `since` or committed to its
  * main branch, the one git commits as here marked as them.
  */
 export async function peopleAt(cwd: string, since: number, git: GitRunner): Promise<PersonActivity[]> {

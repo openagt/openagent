@@ -79,7 +79,7 @@ test('an agent that is installed and has no account is no press here: its log-in
   })
 })
 
-test("an agent is asked whether an account was added to its own list: with the CLI signed out, that account is a login runs use", async () => {
+test("an agent is asked whether an account was added to its own list: with the CLI signed out, that account is a login sessions use", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'oa-ready-'))
   const before = process.env['XDG_CONFIG_HOME']
   const asked: CodingAgentReadyOptions[] = []

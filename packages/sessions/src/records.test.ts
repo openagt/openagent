@@ -13,7 +13,7 @@ test('the cards of a folder are read many at a time and never all at once, and c
     read: async path => {
       most = Math.max(most, ++open)
       const session = path.split('/').at(-1)!.replace('.json', '')
-      // The newer the run, the later its card is there.
+      // The newer the session, the later its card is there.
       await new Promise(resolve => setTimeout(resolve, ids.indexOf(session) % 7))
       open--
       return session === ids[3] ? '{not json' : JSON.stringify({ id: session, startedAt: '2026-07-04T00:00:00.000Z', status: 'done' })

@@ -13,11 +13,11 @@ const SESSIONS = [
   session('newest', '2026-10-21T10:00:00.000Z'),
 ]
 
-test('a module is sent only the runs it asked for, each in the fields a module reads', () => {
+test('a module is sent only the sessions it asked for, each in the fields a module reads', () => {
   assert.deepEqual(
     moduleAgents(SESSIONS).map(agent => agent.id),
     ['old', 'holder', 'recent', 'newest'],
-    'nothing asked: every run',
+    'nothing asked: every session',
   )
   assert.deepEqual(moduleAgents(SESSIONS, { ids: ['holder', 'gone'] }), [{ id: 'holder', status: 'waiting', startedAt: '2026-09-01T10:00:00.000Z' }])
   assert.deepEqual(moduleAgents(SESSIONS, { ids: ['recent'] }), [{ id: 'recent', status: 'done', startedAt: '2026-10-20T10:00:00.000Z', person: 'ada@example.com', cost: 1.5 }])
@@ -25,13 +25,13 @@ test('a module is sent only the runs it asked for, each in the fields a module r
   assert.deepEqual(moduleAgents(SESSIONS, { ids: ['old'] }), [{ id: 'old', status: 'done', startedAt: '2026-08-01T10:00:00.000Z', name: 'agent-old', ask: 'an old ask' }])
 })
 
-test("a run's pull request reaches a module with how the git host last said it stands, so a merged run reads as the sidebar's", () => {
+test("a session's pull request reaches a module with how the git host last said it stands, so a merged session reads as the sidebar's", () => {
   const pr = { number: 48, url: 'https://example.com/pull/48' }
   assert.deepEqual(moduleAgents([session('merged', '2026-10-20T10:00:00.000Z', { pr, prState: 'merged' })])[0]!.pr, { ...pr, state: 'merged' })
   assert.deepEqual(moduleAgents([session('unread', '2026-10-20T10:00:00.000Z', { pr })])[0]!.pr, pr, 'not read yet: no state')
 })
 
-test("every pull request of a run reaches a module, as its row in the sidebar marks them: the earlier ones, its own, its copies'", () => {
+test("every pull request of a session reaches a module, as its row in the sidebar marks them: the earlier ones, its own, its copies'", () => {
   const own = { number: 2521, url: 'https://github.com/o/r/pull/2521' }
   const earlier = { number: 2518, url: 'https://github.com/o/r/pull/2518', state: 'merged' as const }
   const copy = { repo: 'site', number: 4, url: 'https://github.com/o/site/pull/4', state: 'open' as const }

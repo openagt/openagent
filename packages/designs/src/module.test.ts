@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import designs from './module.js'
 
-test('designs is a plugin kept per project, as tickets is, giving its runs its skill and its command', async () => {
+test('designs is a plugin kept per project, as tickets is, giving its sessions its skill and its command', async () => {
   assert.equal(designs.plugin?.scope, 'project')
   const skills = await designs.skills.sessionSkills!({})
   assert.equal(skills.length, 1)

@@ -40,10 +40,10 @@ export interface DashboardDeps {
 /**
  * What sessions does in the dashboard (`UiPlugin`): what the coding agents need of the person (`attention.ts`), with the installs a press started
  * ended as the app stops; what the list of what waits on the person has to know of a session (`attention-sessions.ts`); the projects a session is at work in (`at-work.ts`), and when each was last active (`last-active.ts`); the pages told when a session changes (`sessions-watch.ts`), or a pull request; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
- * images a person's messages go with, served to the page (`images-route.ts`), and a session's live screen (`screen-route.ts`). The runs at work are
+ * images a person's messages go with, served to the page (`images-route.ts`), and a session's live screen (`screen-route.ts`). The sessions at work are
  * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
- * taken off the list while a run's process is alive there, and one taken off with its files loses
- * what sessions left in it. A demo scripts the processes its paused runs go on in (`deps`).
+ * taken off the list while a session's process is alive there, and one taken off with its files loses
+ * what sessions left in it. A demo scripts the processes its paused sessions go on in (`deps`).
  */
 export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui'] {
   const watch = new SessionsWatch()
@@ -54,7 +54,7 @@ export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui']
     watching: app => watch.watching(app),
     lastActive,
     lifecycle: {
-      // Once the app is back, the runs it paused go on; as its service stops, it pauses them.
+      // Once the app is back, the sessions it paused go on; as its service stops, it pauses them.
       started: app => {
         sweepSessions(app)
         // A pull request that moved is a change, whether or not a page is open to be told of it.
@@ -77,7 +77,7 @@ export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui']
   }
 }
 
-/** Where this computer's runs are: the projects on its list, and the sessions home. */
+/** Where this computer's sessions are: the projects on its list, and the sessions home. */
 async function sessionFolders(settings: Settings): Promise<string[]> {
   const projects = await projectFolders(settings)().catch((): string[] => [])
   return [...projects, sessionsHome()]
@@ -85,7 +85,7 @@ async function sessionFolders(settings: Settings): Promise<string[]> {
 
 /**
  * What sessions left in `project`, removed (`cleanupSessions`), then what each module left there for them
- * (`projectCleaned`), whichever were on. Refused while a run's process is alive there: nothing is removed.
+ * (`projectCleaned`), whichever were on. Refused while a session's process is alive there: nothing is removed.
  */
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanupSessions(project.dir)

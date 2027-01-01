@@ -20,7 +20,7 @@ import { MERGES_WATCHED, copyRequestsWaiting, inDashboard, requestsWaiting } fro
 
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 
-test("the project's open requests that wait on the person to merge them: a run's goes to the run, by the request its record names or its branch (the newest run on it); one of no run that OpenAgent's account opened opens on GitHub, a draft of it is not asking", () => {
+test("the project's open requests that wait on the person to merge them: a session's goes to the session, by the request its record names or its branch (the newest session on it); one of no session that OpenAgent's account opened opens on GitHub, a draft of it is not asking", () => {
   const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, createdAt: '2026-08-21T10:00:00Z', ...over })
   const session = (id: string, startedAt: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt, prompt: '', ...over })
   const sessions = [
@@ -33,14 +33,14 @@ test("the project's open requests that wait on the person to merge them: a run's
     items.map(item => [item.id, item.scope, item.session, item.title]),
     [
       ['https://github.com/o/r/pull/1', 'session', 'r1', 'Fix the login'],
-      ['https://github.com/o/r/pull/2', 'run', 'r2', 'agent/dark-mode'],
+      ['https://github.com/o/r/pull/2', 'session', 'r2', 'agent/dark-mode'],
       ['https://github.com/o/r/pull/3', 'project', undefined, 'Request 3'],
     ],
   )
   assert.deepEqual(items[2], { kind: 'waiting', scope: 'project', id: 'https://github.com/o/r/pull/3', words: 'Needs merge', title: 'Request 3', detail: '#3', mark: 'pull-request', since: '2026-08-21T10:00:00Z', fix: { label: 'Open PR #3', href: 'https://github.com/o/r/pull/3' } })
 })
 
-test('a request set to merge by itself once its checks pass waits on no one: neither its run nor the project lists it (#2614)', () => {
+test('a request set to merge by itself once its checks pass waits on no one: neither its session nor the project lists it (#2614)', () => {
   const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, author: 'me-agent', ...over })
   const sessions: SessionSummary[] = [{ id: 'r1', status: 'done', startedAt: '2026-12-09T02:20:00Z', prompt: '', title: 'Each /triage row says only its own part', pr: { number: 2611, url: 'https://github.com/o/r/pull/2611' } }]
   const items = requestsWaiting([pr(2611, { armed: true }), pr(2612, { armed: true }), pr(2613)], sessions, ['me-agent'])
@@ -84,11 +84,11 @@ test("a session sent one task after another waits on the person with each reques
     ['#2510', 'session', 'r1', 'Merged PRs stuck in queue'],
     ['#2400', 'project', undefined, 'Request 2400'],
   ]
-  assert.deepEqual(named(requestsWaiting(open, [queued], ['me-agent'], left)), expected, 'a request opened before the run started is not its own')
+  assert.deepEqual(named(requestsWaiting(open, [queued], ['me-agent'], left)), expected, 'a request opened before the session started is not its own')
   const ended: SessionSummary = { ...queued, status: 'done', endedAt: '2026-12-05T22:21:22Z', pr: { number: 2510, url: open[2]!.url }, earlierPrs: [{ number: 2508, url: open[0]!.url }, { number: 2509, url: open[1]!.url }] }
   assert.deepEqual(named(requestsWaiting(open, [ended], ['me-agent'])), expected)
 
-  // The module reads the branches only for a working run, and only while a request opened since it started is of no run.
+  // The module reads the branches only for a working session, and only while a request opened since it started is of no session.
   const asked: string[] = []
   const attention = (sessions: SessionSummary[]) =>
     inDashboard({
@@ -102,7 +102,7 @@ test("a session sent one task after another waits on the person with each reques
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
   assert.deepEqual(named(await attention([ended])), expected)
-  assert.equal(asked.length, 1, 'an ended run: its record names them')
+  assert.equal(asked.length, 1, 'an ended session: its record names them')
 })
 
 test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of OpenAgent's accounts of theirs does", async () => {
@@ -150,7 +150,7 @@ test("an open request of a session's copy of another repository waits on the per
   ])
 })
 
-test("above the box that would start a run in a project on GitHub, OpenAgent with no GitHub account is a step with its press, \"Connect GitHub\", in place of the check's line to read", async () => {
+test("above the box that would start a session in a project on GitHub, OpenAgent with no GitHub account is a step with its press, \"Connect GitHub\", in place of the check's line to read", async () => {
   // The project's requests are read as one of OpenAgent's accounts: with none, those reads refuse, and the step is said all the same.
   const attention = (accounts: { login: string; ok: boolean }[]) =>
     inDashboard({
@@ -175,9 +175,9 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
     // The onboarding card's step it says again: the Overview, which shows the card, leaves it out under the box.
     step: 'no-account',
   })
-  // With an account, nothing; nor on the project's own pages, which start no run; nor for an account the session names, which the check says by its name.
+  // With an account, nothing; nor on the project's own pages, which start no session; nor for an account the session names, which the check says by its name.
   assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: {} } as never, app), [])
-  // A run in the project's folder publishes nothing: nothing stops it.
+  // A session in the project's folder publishes nothing: nothing stops it.
   assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: { 'git-branches': { worksIn: 'folder' } } } as never, app), [])
   await assert.rejects(async () => attention([])({ project: SHOP } as never, app), new RegExp(NO_ACCOUNT))
   await assert.rejects(async () => attention([])({ project: SHOP, options: { github: { account: 'octo-agent' } } } as never, app), new RegExp(NO_ACCOUNT))
@@ -192,7 +192,7 @@ test("a session with no project waits on the request it opened from its copy of 
   const items = await attention({ waiting: async () => [] } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => [session] }) }))
   assert.deepEqual(
     items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'session' && item.session, item.id]),
-    [['run', 's1', url]],
+    [['session', 's1', url]],
   )
 })
 

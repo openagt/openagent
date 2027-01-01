@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render as rendered, renderHook, screen, waitFo
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 
-// A long session's page (`src/log/log-window.ts`): it holds the end of the run's log, reads the lines
+// A long session's page (`src/log/log-window.ts`): it holds the end of the session's log, reads the lines
 // before as the reader scrolls up to them, keeps each row the same row as they land, and reads what
 // a command printed when its row is opened.
 
@@ -47,7 +47,7 @@ function sight(state: 'hidden' | 'visible') {
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
 }
 
-describe('the feed of a long run', () => {
+describe('the feed of a long session', () => {
   test('holds the end of the log, by its place in it, and follows from there', async () => {
     const ch = fakeChannel()
     openEvents.mockResolvedValue(ch.channel)
@@ -95,7 +95,7 @@ describe('the feed of a long run', () => {
     expect(result.current.window).toMatchObject({ from: 797, turns: 6 })
     expect(result.current.events).toEqual([prompt('seven'), said('answer seven'), prompt('eight'), prompt('nine')])
     expect(result.current.events[3]).toBe(held)
-    // What the run writes next still lands at the end.
+    // What the session writes next still lands at the end.
     ch.push(said('answer nine'))
     expect(result.current.events.at(-1)).toEqual(said('answer nine'))
     expect(result.current.window.from).toBe(797)
@@ -164,7 +164,7 @@ describe('the feed of a long run', () => {
     }
   })
 
-  test("an ended run's record and its stream are compared by where they end, and the one shown reaches as far back as either", async () => {
+  test("an ended session's record and its stream are compared by where they end, and the one shown reaches as far back as either", async () => {
     // The record: the last turn. The stream: the same turn, and the turn before it, read on a scroll up.
     const last = [prompt('nine'), said('answer nine'), { kind: 'end', ok: true } as SessionEvent]
     log.mockResolvedValue(window(800, 8, last))
@@ -197,7 +197,7 @@ const rowIds = () => [...screen.getByLabelText('Agent output').querySelectorAll(
 /** Two animation frames, after which the chat asks for the lines before it when the reader is at its top. */
 const twoFrames = () => act(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 
-describe('the chat of a long run', () => {
+describe('the chat of a long session', () => {
   const SETUP = { workspace: '/repo', branch: 'agent-x', driver: 'claude-code', elsewhere: false }
   const tail = [prompt('nine'), said('answer nine')]
 
@@ -339,7 +339,7 @@ describe('the chat of a long run', () => {
   })
 })
 
-describe('a command of a long run', () => {
+describe('a command of a long session', () => {
   const held = { type: 'action' as const, label: 'Bash', detail: 'pnpm test --run', whole: 'pnpm test\n  --run', id: 't1', output: { text: '', held: true as const } }
 
   test('what it printed is read when its row is opened, not before', async () => {

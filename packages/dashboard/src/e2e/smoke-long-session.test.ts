@@ -17,7 +17,7 @@ const SESSION = '2026-07-19T10-00-00-000Z'
 const TURNS = 12
 const STEPS = 40
 
-/** A turn of the run's diary: its prompt, forty commands, each with what it printed and a word of the agent after it, and the answer. 123 lines. */
+/** A turn of the session's diary: its prompt, forty commands, each with what it printed and a word of the agent after it, and the answer. 123 lines. */
 function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
   const steps = Array.from({ length: STEPS }, (_, at) => [
     { kind: 'action', label: 'Bash', detail: `echo ${n}.${at}`, whole: `echo ${n}.${at}`, id: `t${n}c${at}` },
@@ -31,7 +31,7 @@ function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
 /** The first turn's answer: a bare link to a pull request and a link by its words, which the jump list's card says as `#2511` and `the guide`. */
 const LINKED_ANSWER = 'answer 1: opened https://github.com/acme/shop/pull/2511, see [the guide](https://example.com/docs/guides/long-sessions/the-jump-list)'
 
-/** Record a run of twelve such turns, ended, in the demo's project: 1,476 lines. */
+/** Record a session of twelve such turns, ended, in the demo's project: 1,476 lines. */
 async function recordLongSession(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
@@ -40,7 +40,7 @@ async function recordLongSession(to: Demo): Promise<void> {
     const diary = [...Array.from({ length: TURNS }, (_, n) => turn(n + 1)).flat(), { kind: 'ended', status: 'done' }]
     const card = { id: SESSION, startedAt: '2026-07-19T10:00:00.000Z', endedAt: '2026-07-19T12:00:00.000Z', status: 'done', intent: 'prompt 1', title: 'A long session' }
     const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], diary)
-    assert.ok(written.ok, 'the long run is recorded')
+    assert.ok(written.ok, 'the long session is recorded')
   } finally {
     if (home === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = home
@@ -114,7 +114,7 @@ async function wheelUpTo(page: Page, px: number): Promise<void> {
 test("a long session opens on its last turn, reads the turns before on a scroll up with the reader's place kept, and a command's output when its row is opened", needsChrome, async () => {
   await recordLongSession(demo())
   await flow('long-session', async page => {
-    // What the page is sent of the run before anything is opened or scrolled.
+    // What the page is sent of the session before anything is opened or scrolled.
     const sent: string[] = []
     page.on('response', response => {
       if (/\/_rpc\/%40openagt%2Fsessions\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(SESSION))) void response.text().then(body => sent.push(body), () => {})

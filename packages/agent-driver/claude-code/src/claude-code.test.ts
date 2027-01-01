@@ -786,7 +786,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   assert.ok(bare.args.includes('--strict-mcp-config'))
   assert.ok(!bare.args.includes('--mcp-config'), 'no servers either, so none are written')
   assert.ok(bare.args.includes('--no-session-persistence'), 'and nobody goes back to it, so it is not saved')
-  // Nor the person's instructions: a small model naming a run answered from them ("Ubuntu dev box
+  // Nor the person's instructions: a small model naming a session answered from them ("Ubuntu dev box
   // pnpm") rather than from the words it was given.
   assert.equal(bare.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
   assert.equal(bare.env['HOME'], '/home/me', 'the rest of its environment is the driver’s')
@@ -1007,9 +1007,9 @@ async function spawnedWith(opts: ConstructorParameters<typeof ClaudeCodeDriver>[
   return seen!
 }
 
-test("a session's agent gets the run's own variables on top of the driver's environment, and the person's setup still applies", async () => {
-  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' }, personal: { memory: false, connectors: true, skills: true } }, { GH_TOKEN: 'the-run' })
-  assert.equal(seen.env['GH_TOKEN'], 'the-run')
+test("a session's agent gets the session's own variables on top of the driver's environment, and the person's setup still applies", async () => {
+  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' }, personal: { memory: false, connectors: true, skills: true } }, { GH_TOKEN: 'the-session' })
+  assert.equal(seen.env['GH_TOKEN'], 'the-session')
   assert.equal(seen.env['KEEP'], 'yes')
   assert.equal(seen.env['CLAUDE_CODE_DISABLE_AUTO_MEMORY'], '1')
 })

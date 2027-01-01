@@ -363,7 +363,7 @@ test('a stop the agent cannot be asked for ends its process instead', async () =
   assert.deepEqual(agent.killed, ['SIGTERM'])
 })
 
-test('what the CLI still prints once its turn is over, as it is ended, is not said: it would land after the run\'s end', async () => {
+test('what the CLI still prints once its turn is over, as it is ended, is not said: it would land after the session\'s end', async () => {
   const agent = drivenProcess()
   const emitted: DriverEvent['type'][] = []
   const parser: AgentCliParser = { push: () => [{ type: 'background', tasks: [] }], result: () => ({ text: '' }), stop: () => false }

@@ -11,7 +11,7 @@ import { humansLine, personOfSession } from './co-authors.js'
 
 const ROM = { login: 'brillout', name: 'Rom', id: 1005638, owner: false, owners: ['suleimansh'] }
 
-test('a run that commits as an account is told to name each human who prompted a commit, with the line of whom it was started for, and how to get anyone else\'s', async () => {
+test('a session that commits as an account is told to name each human who prompted a commit, with the line of whom it was started for, and how to get anyone else\'s', async () => {
   const told = await humansLine(ROM)
   assert.match(told, /^End each commit message with a `Co-authored-by:` line for each human who prompted you to make that commit, beside the line you add for yourself: /)
   assert.ok(told.includes('For @brillout, whom this session was started for: `Co-authored-by: Rom <1005638+brillout@users.noreply.github.com>`.'))
@@ -22,7 +22,7 @@ test("a guest's line is asked of GitHub, as OpenAgent does not know their number
   assert.match(await humansLine({ login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true }), /never an agent's account\. For anyone, by their GitHub username: `gh api /)
 })
 
-test('on a computer of one person, they are who git says in the project, whatever account the process commits as; on a shared one with nobody the run is for, nobody', async () => {
+test('on a computer of one person, they are who git says in the project, whatever account the process commits as; on a shared one with nobody the session is for, nobody', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'co-authors-'))
   const before = { ...process.env }
   try {

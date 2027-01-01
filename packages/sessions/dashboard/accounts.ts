@@ -5,7 +5,7 @@ import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 
 // A list's accounts as the menu under the message box and other packages' pages (`parts/accounts.ts`) show them: in the order
-// runs try them, each by its name, how full it is and whether a limit keeps it out. Read off the
+// sessions try them, each by its name, how full it is and whether a limit keeps it out. Read off the
 // server part's `list` and `usage`, what the accounts card reads too: the one that resets first
 // first, before it the one the Default profile starts on ({@link pickedFirst}), or, in a menu that picks one, the
 // session's own pick, or its profile's ({@link startingOn}).
@@ -32,11 +32,11 @@ export interface AccountRow {
   own: boolean
   /** Whose it is, in words ("@brillout's"), where it is shared with the person and not theirs. */
   sharedBy?: string
-  /** The person's own, and the agent has no such login: runs skip it while another account is there. */
+  /** The person's own, and the agent has no such login: sessions skip it while another account is there. */
   signedOut?: true
   /** How full it is, shortest window first; none when nothing said it yet. */
   windows: AccountWindow[]
-  /** When those were said, epoch ms, when not now: an added Claude account is known from its last run. */
+  /** When those were said, epoch ms, when not now: an added Claude account is known from its last session. */
   asOf?: number
   /** Until when a limit keeps it out, epoch ms. */
   limitedUntil?: number
@@ -107,10 +107,10 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
   }))
 }
 
-/** The rows as runs try them in that order: which one the next session starts on, and which a limit keeps out. */
+/** The rows as sessions try them in that order: which one the next session starts on, and which a limit keeps out. */
 function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
   const rows = accounts.map(({ state: _was, ...row }): AccountRow => row)
-  // The first free one is the one a run takes; with one account there is no order to say.
+  // The first free one is the one a session takes; with one account there is no order to say.
   if (rows.length > 1) {
     const free = rows.filter(row => row.limitedUntil === undefined && (!row.signedOut || rows.every(other => other.own)))
     for (const row of rows) if (row.limitedUntil !== undefined) row.state = 'limited'
@@ -131,7 +131,7 @@ export function startingOn(view: AccountsView, account: string | undefined, only
 
 /**
  * Every list's accounts (`claude`, `codex`), none asked while `on` is off. Who the
- * accounts are and which one runs take first (`list`) is read apart from how full each is
+ * accounts are and which one sessions take first (`list`) is read apart from how full each is
  * (`usage`), which asks each account's usage and takes seconds: the launcher's line names the
  * account with the model from the list alone, and its menu adds how full each is once that is in.
  * Elsewhere the rows wait for both, so a bar is never drawn empty. `known`: the list answered, or
@@ -172,7 +172,7 @@ export function useAccounts(host: ModuleHost, list: string | undefined, on = tru
   return list !== undefined ? views?.[list] : undefined
 }
 
-/** The accounts a run can take: the person's own is left out when the agent has no such login and another account is there. */
+/** The accounts a session can take: the person's own is left out when the agent has no such login and another account is there. */
 export function sessionAccounts(view: AccountsView): AccountRow[] {
   const there = view.accounts.filter(account => !account.signedOut)
   return there.length > 0 ? there : view.accounts
@@ -197,7 +197,7 @@ export function accountUse(account: AccountRow): AccountUse {
 }
 
 /**
- * The account a run takes first: the first with room, as the rotation skips one a limit
+ * The account a session takes first: the first with room, as the rotation skips one a limit
  * keeps out (#2762), the accounts card's "next in line"; the first of all when every one is at its limit,
  * or there is one.
  */
@@ -206,7 +206,7 @@ export function takenAccount(view: AccountsView): AccountRow | undefined {
   return accounts.find(account => account.state === 'next') ?? accounts[0]
 }
 
-/** The account a run takes first, as the launcher's line says it: its name, and how much of it is left. */
+/** The account a session takes first, as the launcher's line says it: its name, and how much of it is left. */
 export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
   const first = view && takenAccount(view)
   return first && { name: first.name, ...accountUse(first) }

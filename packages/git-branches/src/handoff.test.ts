@@ -80,7 +80,7 @@ test("a copy is read in its own folder, on the branch it is on now, from the com
   }
 })
 
-test('a run changed nothing when it ended on this computer with no pull request and nothing landed', () => {
+test('a session changed nothing when it ended on this computer with no pull request and nothing landed', () => {
   const ended = { computer: 'here' }
   for (const status of ['done', 'failed', 'stopped'] as const) assert.equal(changedNothing({ ...ended, status }, 'here'), true, status)
   for (const status of ['working', 'waiting', 'paused'] as const) assert.equal(changedNothing({ ...ended, status }, 'here'), false, status)

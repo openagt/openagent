@@ -12,11 +12,11 @@ import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { ModuleDefinition } from '@openagt/plugins'
 
 
-// One run end to end on a real repository, with the agent faked: the marker, the checkout, the
-// live card the session keeps, the record with what the agent said and cost, the reclaim; a run
+// One session end to end on a real repository, with the agent faked: the marker, the checkout, the
+// live card the session keeps, the record with what the agent said and cost, the reclaim; a session
 // that ends on a question, kept and resumed with the answer.
 
-test('a run: marker, checkout, the live card, the prompt once, the record, the checkout kept with its work, its branch not pushed', async () => {
+test('a session: marker, checkout, the live card, the prompt once, the record, the checkout kept with its work, its branch not pushed', async () => {
   const repo = await testRepo()
   try {
     const seen: { cwd: string; card?: unknown } = { cwd: '' }
@@ -26,7 +26,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
       id: driver.id,
       start: async opts => {
         const codingAgentSession = await driver.start(opts)
-        // Mid-run: the live card is what the dashboard reads, running under this pid.
+        // Mid-session: the live card is what the dashboard reads, running under this pid.
         await codingAgentSession.log?.settled()
         seen.cwd = opts.cwd
         seen.card = await readLiveCard(opts.cwd, '2026-09-16T14-01-00-000Z')
@@ -52,7 +52,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.equal(card['branch'], 'agent-2026-09-16T14-01-00-000Z')
     assert.deepEqual(card['caller'], { runner: { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt }, pid: 4242, host: 'this-box', options: { 'agent-driver': { driver: 'fake', model: 'opus' } }, baseCommit: mainAt, kind: 'prompt', workspace: seen.cwd }, 'the agent it runs on is said as the options it was asked, for the control under the message box')
 
-    // The checkout stays while its work is not merged (#2416), for a message sent to the run later: the branch is here, unpushed, and the record says where the work is.
+    // The checkout stays while its work is not merged (#2416), for a message sent to the session later: the branch is here, unpushed, and the record says where the work is.
     assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), true)
     assert.equal((await git(['rev-parse', '--verify', 'refs/heads/agent-fix-it'], repo)).trim().length, 40)
     await assert.rejects(() => git(['rev-parse', '--verify', 'refs/remotes/origin/agent-fix-it'], repo), 'nothing is pushed for the agent')
@@ -70,7 +70,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'Fixed it and committed.' })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
 
-    // The live directory was hidden in the run's checkout alone: the project's own is still
+    // The live directory was hidden in the session's checkout alone: the project's own is still
     // one it can track a file in, as a project that shares its profiles does.
     await mkdir(join(repo, '.openagent'))
     await writeFile(join(repo, '.openagent', '.gitignore'), '*\n!.gitignore\n')
@@ -108,10 +108,10 @@ test("an agent that commits nothing: done, no PR, its checkout and empty branch 
   }
 })
 
-test('a run is named by the agent\'s small model: the name on its record, and a line in its diary', async () => {
+test('a session is named by the agent\'s small model: the name on its record, and a line in its diary', async () => {
   const repo = await testRepo()
   try {
-    // The run's agent and the one that names it are the same CLI, so one fake answers both: the
+    // The session's agent and the one that names it are the same CLI, so one fake answers both: the
     // naming session is the one asked to name something.
     const driver: Driver = {
       id: 'claude-code',
@@ -130,7 +130,7 @@ test('a run is named by the agent\'s small model: the name on its record, and a 
     )
 
     // Naming turned off by the person: whoever started this process said so in its environment, and
-    // the run keeps the words they typed. Nothing is asked of a model, so nothing is paid for.
+    // the session keeps the words they typed. Nothing is asked of a model, so nothing is paid for.
     const was = process.env.OPENAGENT_NAME_SESSION
     process.env.OPENAGENT_NAME_SESSION = '0'
     try {
@@ -146,7 +146,7 @@ test('a run is named by the agent\'s small model: the name on its record, and a 
   }
 })
 
-test('a fresh run is named while its checkout is made, not after its agent has started: the name is the first thing a person waits on', async () => {
+test('a fresh session is named while its checkout is made, not after its agent has started: the name is the first thing a person waits on', async () => {
   const repo = await testRepo()
   try {
     let askedToName: () => void = () => {}
@@ -159,8 +159,8 @@ test('a fresh run is named while its checkout is made, not after its agent has s
           if (text.includes('Name this coding session')) askedToName()
         }),
     }
-    // The run's first step is a module's, and waits here until the name
-    // was asked for, which only a run that asks first gets to before its checkout is made. A run
+    // The session's first step is a module's, and waits here until the name
+    // was asked for, which only a session that asks first gets to before its checkout is made. A session
     // that asked after its agent started would never get there, and the wait gives up.
     let namedFirst = false
     const slow: ModuleDefinition & SessionPlugin = {
@@ -180,7 +180,7 @@ test('a fresh run is named while its checkout is made, not after its agent has s
   }
 })
 
-test('a run handed the name its starter asked for keeps that one, and asks none of its own', async () => {
+test('a session handed the name its starter asked for keeps that one, and asks none of its own', async () => {
   const repo = await testRepo()
   const dir = await mkdtemp(join(tmpdir(), 'handed-name-'))
   try {
@@ -192,7 +192,7 @@ test('a run handed the name its starter asked for keeps that one, and asks none 
         new FakeDriver({
           respond: prompt => {
             asked.push(prompt)
-            return prompt.includes('Name this coding session') ? 'Asked by the run' : 'Done.'
+            return prompt.includes('Name this coding session') ? 'Asked by the session' : 'Done.'
           },
         }).start(opts),
     }
@@ -204,7 +204,7 @@ test('a run handed the name its starter asked for keeps that one, and asks none 
     assert.equal((await findSession(repo, session.id))?.title, 'Readme condensing')
     assert.ok(!asked.some(prompt => prompt.includes('Name this coding session')), 'no name asked twice')
 
-    // Asked before the run's driver could be made (`runProject`, before the git host's account): taken as it is.
+    // Asked before the session's driver could be made (`runProject`, before the git host's account): taken as it is.
     const early = await runCommand(repo, {
       prompt: 'make readme.md shorter again',
       naming: { title: Promise.resolve('Started early'), stop: new AbortController() },
@@ -220,7 +220,7 @@ test('a run handed the name its starter asked for keeps that one, and asks none 
   }
 })
 
-test('a run asked only a slash command keeps it while it works, and is named from its agent\'s report', async () => {
+test('a session asked only a slash command keeps it while it works, and is named from its agent\'s report', async () => {
   const repo = await testRepo()
   try {
     const asked: string[] = []
@@ -243,12 +243,12 @@ test('a run asked only a slash command keeps it while it works, and is named fro
     const record = await findSession(repo, session.id)
     assert.equal(record?.title, 'Base-ui rename plan')
     assert.equal(record?.intent, '/work-queue')
-    // The name is said before the run ended, so the ended line stays the diary's last.
+    // The name is said before the session ended, so the ended line stays the diary's last.
     const kinds = (await readUntimedDiary(repo, session.id)).map(line => line.kind)
     assert.ok(kinds.indexOf('title') < kinds.indexOf('ended'))
     assert.equal(kinds.at(-1), 'ended')
 
-    // A run that ends on a question has not reported its work: it is not named from the question.
+    // A session that ends on a question has not reported its work: it is not named from the question.
     const asking: Driver = { id: 'claude-code', namingModel: 'haiku', start: opts => new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'Ship it question' : QUESTION) }).start(opts) }
     const waiting = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
     assert.equal(waiting.status, 'waiting')
@@ -378,7 +378,7 @@ test('a bare command run for a thread on the git host that its thread gives no n
   }
 })
 
-test('a run\'s card says its name is being asked while it is, not once the ask ends without one, nor for a slash command', async () => {
+test('a session\'s card says its name is being asked while it is, not once the ask ends without one, nor for a slash command', async () => {
   const repo = await testRepo()
   try {
     let answer: (title: string | undefined) => void = () => {}
@@ -415,7 +415,7 @@ test('a run\'s card says its name is being asked while it is, not once the ask e
   }
 })
 
-test('a run told how hard to think starts its agent that way and keeps it on its record', async () => {
+test('a session told how hard to think starts its agent that way and keeps it on its record', async () => {
   const repo = await testRepo()
   try {
     const sessions: FakeCodingAgentSession[] = []
@@ -430,7 +430,7 @@ test('a run told how hard to think starts its agent that way and keeps it on its
     }
     const session = await runCommand(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
-    // The naming session is the agent's own small model and thinks as it does by default; the run's
+    // The naming session is the agent's own small model and thinks as it does by default; the session's
     // own session is the one told.
     assert.ok(sessions.some(codingAgentSession => codingAgentSession.sent.some(sent => sent.effort === 'high')))
     assert.equal((await findSession(repo, session.id))?.effort, 'high')
@@ -439,21 +439,21 @@ test('a run told how hard to think starts its agent that way and keeps it on its
   }
 })
 
-test('a run marked by another tool keeps that tool\'s own fields on its record, to the end', async () => {
+test('a session marked by another tool keeps that tool\'s own fields on its record, to the end', async () => {
   const repo = await testRepo()
   try {
-    // What a tool that spawns runs may write before it spawns one: a name for the run as its title,
-    // and keys of its own under its own key. Neither is an argument of the run.
+    // What a tool that spawns sessions may write before it spawns one: a name for the session as its title,
+    // and keys of its own under its own key. Neither is an argument of the session.
     const marker = markerCard({ id: 'sub-1', startedAt: NOW.toISOString(), prompt: 'write about.html', driver: 'fake', mark: { host: 'laptop', pid: 1 } })
     await writeMarker(repo, { ...marker, title: 'Write about.html from the README', caller: { ...marker.caller, task: 'write-about-html', retries: 'sub-0' } })
     const session = await runCommand(repo, { prompt: 'write about.html', id: 'sub-1', marked: true, driver: new FakeDriver({ respond: () => 'Done.' }), now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     const ended = await findSession(repo, 'sub-1')
-    assert.equal(ended?.status, 'done', 'the run ended and wrote its own record')
-    assert.equal(ended?.title, 'Write about.html from the README', 'the title the tool gave it survives the end of the run')
+    assert.equal(ended?.status, 'done', 'the session ended and wrote its own record')
+    assert.equal(ended?.title, 'Write about.html from the README', 'the title the tool gave it survives the end of the session')
     assert.equal(ended?.caller?.['task'], 'write-about-html', 'and so does the task its row is named by')
     assert.equal(ended?.caller?.['retries'], 'sub-0', 'every key of the writer\'s, not a list this code knows')
-    // What the run itself knows is the run's: a marker never speaks over it.
+    // What the session itself knows is the session's: a marker never speaks over it.
     assert.equal(ended?.caller?.['pid'], process.pid, 'the pid is this process\'s, not the marker\'s')
     assert.equal(ended?.status, 'done', 'and the status is the one it ended with, never the marker\'s `running`')
   } finally {
@@ -486,7 +486,7 @@ test('the tick\'s run does not mark itself again, and a dirty tree keeps the che
 })
 
 
-test("a run holds its lock while the agent works: a sweep of this computer leaves it alone, and the lock goes once the run has answered", async () => {
+test("a session holds its lock while the agent works: a sweep of this computer leaves it alone, and the lock goes once the session has answered", async () => {
   const repo = await testRepo()
   try {
     const id = '2026-09-16T14-01-00-000Z'
@@ -497,8 +497,8 @@ test("a run holds its lock while the agent works: a sweep of this computer leave
       start: async opts => {
         const fake = await new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
         return wrap(fake, async () => {
-          // Mid-turn, the live card says running: the lock names the run's process, and a sweep on
-          // this computer, a scheduler's tick, finds the run held and touches nothing.
+          // Mid-turn, the live card says running: the lock names the session's process, and a sweep on
+          // this computer, a scheduler's tick, finds the session held and touches nothing.
           await fake.log?.settled()
           seen.holder = await lockHolder(repo, id, isAlive)
           seen.swept = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive, now: () => NOW })
@@ -514,7 +514,7 @@ test("a run holds its lock while the agent works: a sweep of this computer leave
     assert.equal(seen.checkout, true, 'the checkout survives the sweep')
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
-    assert.equal(await lockHolder(repo, id, isAlive), undefined, 'let go once the run has answered')
+    assert.equal(await lockHolder(repo, id, isAlive), undefined, 'let go once the session has answered')
   } finally {
     await removeRepo(repo)
   }

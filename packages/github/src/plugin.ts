@@ -13,14 +13,14 @@ export interface MergedPullRequest {
 export interface PullRequestMergedArgs {
   project: ProjectRef
   pullRequest: MergedPullRequest
-  /** Whether run `run` opened it, where the run's own record does not say it yet: github knows it from what the run noted. */
+  /** Whether session `session` opened it, where the session's own record does not say it yet: github knows it from what the session noted. */
   openedBy(session: string): Promise<boolean>
 }
 
 /** What a plugin does as a pull request merged: closes what it closes. Answers what it closed, each by its name (a ticket by its file). */
 export type PullRequestMerged = (args: PullRequestMergedArgs) => Promise<readonly string[]>
 
-/** An issue, by its address on its tracker, and the agents assigned to it: each a run's id or a branch, the one working on it now first. */
+/** An issue, by its address on its tracker, and the agents assigned to it: each a session's id or a branch, the one working on it now first. */
 export interface AssignedAgents {
   issue: string
   agents: string[]

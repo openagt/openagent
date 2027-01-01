@@ -21,7 +21,7 @@ export interface QueuedRow {
   onRemove: () => void
 }
 
-/** The bar; nothing when no message is queued. `busy`: a send now is on its way. `refused`: why the run refused the last one. */
+/** The bar; nothing when no message is queued. `busy`: a send now is on its way. `refused`: why the session refused the last one. */
 export function QueuedBar({ messages, busy = false, refused }: { messages: readonly QueuedRow[]; busy?: boolean; refused?: string | undefined }) {
   const down = useContext(OpenAgentDownContext)
   if (messages.length === 0) return null

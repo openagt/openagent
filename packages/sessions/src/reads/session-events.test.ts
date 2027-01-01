@@ -36,10 +36,10 @@ test('a diary agent-driver\'s own log wrote reads back as OpenAgent\'s events: d
   assert.deepEqual(fromDiaryLine({ kind: 'thought', text: 'Check the test first.' }), { kind: 'driver', event: { type: 'thought', text: 'Check the test first.' } })
   assert.deepEqual(fromDiaryLine({ kind: 'notice', message: 'retried' }), { kind: 'driver', event: { type: 'notice', message: 'retried' } })
   assert.deepEqual(fromDiaryLine({ kind: 'error', message: 'claude exited with code 1' }), { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1' } })
-  // An `error` block of a run recorded before OpenAgent's own process stopped running agents is the agent's own report, not a driver's.
+  // An `error` block of a session recorded before OpenAgent's own process stopped running agents is the agent's own report, not a driver's.
   assert.deepEqual(fromDiaryLine({ kind: 'error', headline: 'gh is not signed in', detail: 'ran gh auth status' }), { kind: 'error', headline: 'gh is not signed in', detail: 'ran gh auth status' })
   assert.deepEqual(fromDiaryLine({ kind: 'coding-agent-session', codingAgentSessionId: 's-1' }), { kind: 'coding-agent-session', codingAgentSessionId: 's-1' })
-  // OpenAgent's own session event, written by its run child, still reads as itself.
+  // OpenAgent's own session event, written by its session child, still reads as itself.
   assert.deepEqual(fromDiaryLine({ kind: 'session', driver: 'claude-code', workspace: '/w', fake: false }), { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false })
   assert.deepEqual(fromDiaryLine({ kind: 'question', title: 'Ship it?', options: [{ id: 'opt:0', label: 'Approve' }, { id: 'opt:1', label: 'Decline', stop: true }], recommended: 'opt:0' }), {
     kind: 'choice',
@@ -87,8 +87,8 @@ test('what the agent waited on in the background reads back as its event: a page
   assert.deepEqual(fromDiaryLine({ kind: 'background', tasks: [] }), { kind: 'driver', event: { type: 'background', tasks: [] } })
 })
 
-test('a line whose kind is no longer an event reads as nothing, so an old run shows no empty rows', () => {
-  // Kinds runs wrote before OpenAgent stopped running agents: nothing reads them any more.
+test('a line whose kind is no longer an event reads as nothing, so an old session shows no empty rows', () => {
+  // Kinds sessions wrote before OpenAgent stopped running agents: nothing reads them any more.
   assert.equal(fromDiaryLine({ kind: 'handoff', outcome: 'done', pushed: true, url: 'https://x/pr/1' }), undefined)
   assert.equal(fromDiaryLine({ kind: 'bootstrap', at: '2026-07-26T14:50:54.113Z' }), undefined)
   // What an agent loaded, from before the things it was given had one shape.

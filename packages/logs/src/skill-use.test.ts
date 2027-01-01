@@ -8,7 +8,7 @@ const DAY = 86_400_000
 const NOW = Date.parse('2026-10-25T12:00:00.000Z')
 const idAt = (ms: number): string => new Date(ms).toISOString().replace(/:/g, '-').replace('.', '-')
 
-/** One person's runs in memory: each its ask and the skills its agent loaded; each read counted. */
+/** One person's sessions in memory: each its ask and the skills its agent loaded; each read counted. */
 function records(sessions: { at: number; intent?: string; loaded: string[] }[]): RecordsReader & { reads: string[] } {
   const files = new Map<string, string>()
   for (const session of sessions) {
@@ -24,7 +24,7 @@ function records(sessions: { at: number; intent?: string; loaded: string[] }[]):
   }
 }
 
-test('each skill the agents loaded or a run was started with, the most used first, in how many runs; only the days asked for are read', async () => {
+test('each skill the agents loaded or a session was started with, the most used first, in how many sessions; only the days asked for are read', async () => {
   const reader = records([
     { at: NOW - 1 * DAY, intent: '/work-queue', loaded: ['queue', 'tickets'] },
     { at: NOW - 2 * DAY, intent: 'fix the login page', loaded: ['tickets', 'tickets'] },
@@ -35,12 +35,12 @@ test('each skill the agents loaded or a run was started with, the most used firs
     used.map(use => [use.skill, use.uses, use.sessions]),
     [
       ['tickets', 3, 2],
-      // A tie: the one used last first; the queue was loaded a second after the run was started with /work-queue.
+      // A tie: the one used last first; the queue was loaded a second after the session was started with /work-queue.
       ['queue', 1, 1],
       ['work-queue', 1, 1],
     ],
   )
   assert.equal(used[0]!.lastAt, new Date(NOW - DAY + 1000).toISOString())
-  // The run of 40 days ago is not read.
+  // The session of 40 days ago is not read.
   assert.equal(reader.reads.length, 4)
 })

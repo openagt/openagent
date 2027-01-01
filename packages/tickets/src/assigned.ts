@@ -7,14 +7,14 @@ import { holdingSession } from './holding-session.js'
 
 /** How {@link assignedAtWork} learns whether an agent is at work: a test gives its own. */
 export interface AssignedDeps {
-  /** Whether `agent` is a run of the project, its data at `dataDir`, still at work. */
+  /** Whether `agent` is a session of the project, its data at `dataDir`, still at work. */
   atWork?: (dataDir: string, agent: string) => Promise<boolean>
 }
 
 /**
  * The issues of the project whose clone `cwd` is in that an agent at work is assigned to, as the project's plugins say
- * (`issueAssignedAgents`): Tickets names who holds or held each issue's ticket, github-auto-reply the run started for the
- * issue, before it writes any ticket (#2610). Each issue keeps those of its agents that are runs of the project still at
+ * (`issueAssignedAgents`): Tickets names who holds or held each issue's ticket, github-auto-reply the session started for the
+ * issue, before it writes any ticket (#2610). Each issue keeps those of its agents that are sessions of the project still at
  * work; one that ended, or a branch, is none. Whoever keeps work by issue leaves these to them: the update-tickets check.
  */
 export async function assignedAtWork(cwd: string, plugins: Plugins, git: GitRunner, deps: AssignedDeps = {}): Promise<AssignedAgents[]> {

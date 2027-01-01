@@ -18,7 +18,7 @@ function fakeGit(url: string): { git: GitRunner; calls: string[][] } {
   return { git, calls }
 }
 
-test("the start point's fetch goes as the account runs use, never the person's own login: with no account it is refused, and git never fetches", async () => {
+test("the start point's fetch goes as the account sessions use, never the person's own login: with no account it is refused, and git never fetches", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'scheduler-fetch-'))
   const previous = process.env.XDG_CONFIG_HOME
   // No account of OpenAgent's on this computer.

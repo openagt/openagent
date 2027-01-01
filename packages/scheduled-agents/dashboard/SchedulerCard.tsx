@@ -7,7 +7,7 @@ import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, scheduler
 // read with `scheduler status` every 10 seconds. It is called what its page is called, and
 // its title opens that page. Per project: the rows that are switched on, each with when it starts
 // next, in the words its Edit panel uses ("Next start in 3h, if there is work"); then one line for
-// the rows that are switched off, however many they are. A row whose last look started a run opens
+// the rows that are switched off, however many they are. A row whose last look started a session opens
 // that agent. A project whose scheduler is not running says, under its status, that nothing starts
 // there, and leads to the page, which says how to start it; one that schedules nothing leads there too.
 //
@@ -120,9 +120,9 @@ export function SchedulerCard({ projects }: UiCardProps) {
 }
 
 /**
- * One row that is switched on: a dot, its name, and when it starts next; the run its last look
+ * One row that is switched on: a dot, its name, and when it starts next; the session its last look
  * started opens from it. At its end, "Run now" starts one at once, and what it answered
- * stays on the row: the run it started, or why none did.
+ * stays on the row: the session it started, or why none did.
  */
 function OnRow({ project, command, stopped, lookedAt, sessionHref, onOpenSession, reload }: { project: UiProject; command: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; sessionHref: (session: string) => string; onOpenSession: (session: string) => void; reload: () => Promise<void> }) {
   const host = useModuleHost()

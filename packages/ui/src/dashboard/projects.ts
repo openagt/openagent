@@ -39,7 +39,7 @@ export interface ProjectSummary {
   /**
    * ISO timestamp of the project's newest activity: its most recent session, say (`ui.lastActive`).
    * Not part of the summary itself: the dashboard's project list attaches it, as it does `errors`,
-   * so finding a project by its id reads none of its runs.
+   * so finding a project by its id reads none of its sessions.
    */
   lastActivityAt?: string
   /**
@@ -82,8 +82,8 @@ export interface SummarizeDeps {
 /**
  * Derive a {@link ProjectSummary} from a record of the list: its name (its repository's) and its
  * repository's address. Forgiving: a failed read reads as a project named by its folder with no
- * address, never a throw. It reads none of the project's runs: every call that names a project by
- * its id finds it on this list, and a switch between two sessions read every run of every project
+ * address, never a throw. It reads none of the project's sessions: every call that names a project by
+ * its id finds it on this list, and a switch between two sessions read every session of every project
  * six times for it.
  */
 export async function summarizeProject(record: ProjectRecord, deps: SummarizeDeps = {}): Promise<ProjectSummary> {
@@ -148,7 +148,7 @@ export function defaultProjectsProvider(deps: ProviderDeps = {}): ProjectsProvid
       return Promise.all((await present()).map(summarize))
     },
     async resolvePath(id) {
-      // The sessions with no project work in the sessions home, as a project's runs work in its folder.
+      // The sessions with no project work in the sessions home, as a project's sessions work in its folder.
       if (id === SESSIONS_ID) return sessionsHome()
       return (await present()).find(record => record.id === id)?.path
     },

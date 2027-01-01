@@ -41,7 +41,7 @@ describe('AgentActionBar', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
-  test('the run\'s state stands after its name, in the run table\'s word on its soft fill', () => {
+  test('the session\'s state stands after its name, in the session table\'s word on its soft fill', () => {
     const { container } = render(<AgentActionBar projectId="p1" agentId="session-1" events={AGENTS.running!} label="Dark mode" stands={{ state: 'running', word: 'working' }} />)
     expect(container.textContent).toBe('[Dark mode ⌄]Working')
     // Told to a screen reader as it changes.

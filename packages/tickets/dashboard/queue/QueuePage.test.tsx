@@ -147,7 +147,7 @@ describe('QueuePage', () => {
       await waitFor(() => expect(host.startSession.mock.calls).toEqual([['p1', workOnEntryPrompt('Hot fix')]]))
     })
 
-    test('beside a free entry\'s "Start now", its menu sets a run up first or removes it; one an agent is on, only removes it', async () => {
+    test('beside a free entry\'s "Start now", its menu sets a session up first or removes it; one an agent is on, only removes it', async () => {
       host = fakeHost({ p1: FULL })
       vi.mocked(readAgents).mockImplementation(async () => [{ id: 'session-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)

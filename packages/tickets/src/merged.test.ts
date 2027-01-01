@@ -67,7 +67,7 @@ test('the merge closes them in the project\'s data, each with its plan, kept und
 const SESSION = '2026-12-18T14-18-07-017Z'
 const HELD = '2026-12-18_held.md'
 
-/** A project whose one ticket, which pull request 11's body closes, `holder` holds; `card` is the holder's run record, when it is a session. */
+/** A project whose one ticket, which pull request 11's body closes, `holder` holds; `card` is the holder's session record, when it is a session. */
 async function held(holder: string, card?: object) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-held-')))
   await git(['init', '-q', '-b', 'main'], root)

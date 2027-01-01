@@ -19,8 +19,8 @@ beforeEach(() => {
   queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
 })
 
-// The panel reaches the dashboard through the host: a run started with `startSession` (which lands
-// on the run itself), a launcher opened with `configureSession`, and the last-update stamp read with
+// The panel reaches the dashboard through the host: a session started with `startSession` (which lands
+// on the session itself), a launcher opened with `configureSession`, and the last-update stamp read with
 // the server part's `meta`.
 let meta: Record<string, unknown> = {}
 let host: FakeHost
@@ -87,7 +87,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('the tickets list', () => {
-  test('lists the tickets one a line, saying where each stands, and a claim held by none of the runs by its holder\'s name', async () => {
+  test('lists the tickets one a line, saying where each stands, and a claim held by none of the sessions by its holder\'s name', async () => {
     render(<Rows tickets={[ticket({ priority: '8', locked: true, lockedBy: 'agent-1' })]} />)
     expect(await screen.findByText('Do the thing')).toBeTruthy()
     expect(screen.getByText('agent-1').closest('[title]')?.getAttribute('title')).toBe('Claimed by agent-1')
@@ -161,7 +161,7 @@ describe('the tickets list', () => {
     expect(screen.queryByRole('button', { name: /other ways to (work on|plan) do the thing/i })).toBeNull()
   })
 
-  test("a claim says how it stands, beside its run's own mark: working, moving and in colour; waiting on human, pulsing in its own colour; the run ended; any other holder by name, its mark still", async () => {
+  test("a claim says how it stands, beside its session's own mark: working, moving and in colour; waiting on human, pulsing in its own colour; the session ended; any other holder by name, its mark still", async () => {
     const session = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus })
     render(<Rows tickets={[session('running')]} />)
     const working = (await screen.findByText('Working')).closest('[title]')!
@@ -200,7 +200,7 @@ describe('the tickets list', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  test('the claim marker filters to claimed tickets on click (#1144); a claim by one of the project\'s runs opens that run (#1748)', async () => {
+  test('the claim marker filters to claimed tickets on click (#1144); a claim by one of the project\'s sessions opens that session (#1748)', async () => {
     const onClaimed = vi.fn()
     const onOpen = vi.fn()
     render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' })]} onOpen={onOpen} onClaimed={onClaimed} />)

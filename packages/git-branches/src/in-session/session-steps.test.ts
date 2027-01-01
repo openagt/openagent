@@ -10,12 +10,12 @@ import { worktreePath } from '@openagt/sessions/folder'
 import { committingDriver, findSession, git, NOW, readUntimedDiary, removeRepo, resumeSession, runCommand, STOPPED_DETAIL, testRepo } from '@openagt/sessions/testing/session'
 import { testSession } from './support.js'
 
-// A run whose checkout is not made, or is as the run is stopped: its end, its record, and what is kept.
+// A session whose checkout is not made, or is as the session is stopped: its end, its record, and what is kept.
 
-/** An agent that must never start: the run ends before its turns. */
+/** An agent that must never start: the session ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test('a run whose checkout cannot be made is recorded failed, saying which step failed and why, and its agent never starts', async () => {
+test('a session whose checkout cannot be made is recorded failed, saying which step failed and why, and its agent never starts', async () => {
   const repo = await testRepo()
   try {
     const started = { yes: false }
@@ -31,10 +31,10 @@ test('a run whose checkout cannot be made is recorded failed, saying which step 
   }
 })
 
-test('a run stopped while its checkout is made is not started: the agent never runs, the run is recorded stopped, and the checkout is kept for its next message', async () => {
+test('a session stopped while its checkout is made is not started: the agent never runs, the session is recorded stopped, and the checkout is kept for its next message', async () => {
   const repo = await testRepo()
   try {
-    // The signal comes while git makes the checkout: without the run's handler, it would end this test's own process.
+    // The signal comes while git makes the checkout: without the session's handler, it would end this test's own process.
     const signalling: GitRunner = async (args, cwd) => {
       const out = await git(args, cwd)
       if (args[0] === 'worktree' && args[1] === 'add') {
@@ -47,7 +47,7 @@ test('a run stopped while its checkout is made is not started: the agent never r
     const outcome = await runCommand(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, ...testSession({ git: signalling }) })
     assert.equal(outcome.status, 'stopped', outcome.detail)
     assert.equal(outcome.detail, STOPPED_DETAIL)
-    assert.equal(started.yes, false, 'the steps still to prepare the run, and its turns, are skipped')
+    assert.equal(started.yes, false, 'the steps still to prepare the session, and its turns, are skipped')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), true)
     const card = await findSession(repo, outcome.id)
@@ -59,7 +59,7 @@ test('a run stopped while its checkout is made is not started: the agent never r
   }
 })
 
-test('a continued run whose checkout cannot be made is recorded failed, its record going on from what it held', async () => {
+test('a continued session whose checkout cannot be made is recorded failed, its record going on from what it held', async () => {
   const repo = await testRepo()
   const elsewhere = await mkdtemp(join(tmpdir(), 'agent-runner-elsewhere-'))
   try {
@@ -67,7 +67,7 @@ test('a continued run whose checkout cannot be made is recorded failed, its reco
     assert.equal(first.status, 'done')
     assert.equal(first.branch, 'agent-fix-it')
     const before = await readUntimedDiary(repo, first.id)
-    // The checkout the run kept is gone, and its branch is checked out somewhere else now: git gives it no second checkout.
+    // The checkout the session kept is gone, and its branch is checked out somewhere else now: git gives it no second checkout.
     await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
     await git(['worktree', 'add', join(elsewhere, 'tree'), 'agent-fix-it'], repo)
 

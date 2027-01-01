@@ -3,7 +3,7 @@ import { cleanup, render, waitFor } from '@testing-library/react'
 import { forgetRemembered } from './use-async.js'
 
 // A page opened again has every module's code in the browser's cache: it comes in all at once, and
-// the page is drawn with all of it in one go, not once per module (twenty draws of a run's page held
+// the page is drawn with all of it in one go, not once per module (twenty draws of a session's page held
 // the answers that had come in meanwhile for half a second).
 
 const onModules = vi.hoisted(() => vi.fn())

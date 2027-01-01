@@ -8,7 +8,7 @@ import { publishedBase } from '@openagt/git'
 import { FakeDriver, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { findSession, resumeSession, runCommand, runnerMark, git, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 
-// A run told to start from a branch as origin has it, end to end on a real repository and a real
+// A session told to start from a branch as origin has it, end to end on a real repository and a real
 // bare origin, with the agent faked. Its own file: `session.test.ts` is at the runner's time limit.
 
 /** A fake agent that notes the commit its checkout is on. */
@@ -22,7 +22,7 @@ function looking(seen: { head: string }): Driver {
   }
 }
 
-test('a run started from a branch only origin has starts on origin\'s copy, fetched then; its record names the branch as a person reads it, and keeps where it started for a resume', async () => {
+test('a session started from a branch only origin has starts on origin\'s copy, fetched then; its record names the branch as a person reads it, and keeps where it started for a resume', async () => {
   const repo = await testRepo()
   const other = join(dirname(repo), 'other')
   try {
@@ -53,7 +53,7 @@ test('a run started from a branch only origin has starts on origin\'s copy, fetc
     assert.equal(continued.status, 'done')
     assert.equal(seen.head, theirs)
 
-    // Gone from origin: the run fails on its record, with words, and started from nothing else.
+    // Gone from origin: the session fails on its record, with words, and started from nothing else.
     await git(['push', '-q', 'origin', '--delete', 'feature-x'], other)
     const gone = await runCommand(repo, { prompt: 'Do it again', base: publishedBase('feature-x'), driver: new FakeDriver({ turns: [{ text: 'Never asked.' }] }), now: () => NOW, ...testSession() })
     assert.equal(gone.status, 'failed')

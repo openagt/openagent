@@ -109,56 +109,56 @@ export interface SessionFolder {
 }
 
 /**
- * What a run's steps share, from the first to the last: what one step sets, the next reads (the
+ * What a session's steps share, from the first to the last: what one step sets, the next reads (the
  * skills step links into the worktree the workspace step made).
  */
 export interface SessionContext {
   readonly id: string
-  /** The project the run is in; none for a session with no project. */
+  /** The project the session is in; none for a session with no project. */
   readonly project?: ProjectRef
-  /** What the person asked: the run's first prompt, also on a resume, which brings its own (`resume`). */
+  /** What the person asked: the session's first prompt, also on a resume, which brings its own (`resume`). */
   readonly prompt: string
-  /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
+  /** What the session was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
   readonly for?: string
   readonly options: SessionOptions
   /** The coding agent it is on: its id, and whether it has a tool of its own to ask the person with. */
   readonly agent: { readonly id: string; readonly ownQuestionTool?: boolean }
-  /** What a resume brings; none on the run's first start. */
+  /** What a resume brings; none on the session's first start. */
   readonly resume?: SessionInput
-  /** The folder the agent works in, once the run's checkout is made. */
+  /** The folder the agent works in, once the session's checkout is made. */
   workspace?: string
   /** Folders of repos copied into the session's folder beside the ones its options pick, such as the ones its project adds: said before the folder is made (`beforeFolder`). */
   readonly repos: string[]
   /** The person's projects the session may bring in by itself, when its options name none: said before the folder is made (`beforeFolder`). */
   readonly projects: SessionProject[]
-  /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
+  /** What the steps before the agent starts tell it: handed over with the first prompt the session's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
   readonly context: ToldPart[]
   /**
-   * Variables the run works with, such as those of the account it works as at its git
-   * host. Its agent's environment gets them, and so does the run's own git (its checkout's
+   * Variables the session works with, such as those of the account it works as at its git
+   * host. Its agent's environment gets them, and so does the session's own git (its checkout's
    * fetch, its record's push).
    */
   readonly env: Record<string, string>
-  /** What each module found out about the run (github's pull request, git-branches' branch): kept on its record. */
+  /** What each module found out about the session (github's pull request, git-branches' branch): kept on its record. */
   readonly facts: SessionFacts
   /**
-   * How the run asks the person, set before the agent starts by the module that asks (ask): a turn
-   * that ends on a question then ends the run `waiting`, its question waiting for the answer that
-   * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
+   * How the session asks the person, set before the agent starts by the module that asks (ask): a turn
+   * that ends on a question then ends the session `waiting`, its question waiting for the answer that
+   * resumes it. Without it, a turn that asks just ends the session: the person replies with a message.
    */
   asking?: SessionAsking
   /** When the agent started, in this process, ISO: what it opened at a git host was opened since. None when it never did. */
   agentStarted?: string
-  /** How the run ended: set by the agent's turns, read by the finishing steps. */
+  /** How the session ended: set by the agent's turns, read by the finishing steps. */
   outcome?: SessionOutcome
-  /** Aborted when the run is asked to stop. */
+  /** Aborted when the session is asked to stop. */
   readonly signal: AbortSignal
   readonly settings: Settings
   /** The modules, for a package to call the functions they give it. */
   readonly plugins: Plugins
 }
 
-/** How a run asks the person: what the module that asks set on its context (`SessionContext.asking`). */
+/** How a session asks the person: what the module that asks set on its context (`SessionContext.asking`). */
 export interface SessionAsking {
   /**
    * The question a turn's last message ends on, written the module's way (ask's `await-choices`
@@ -169,24 +169,24 @@ export interface SessionAsking {
 }
 
 /**
- * How a run ended, as its finishing steps read it: one that waits, waits on the question its last
+ * How a session ended, as its finishing steps read it: one that waits, waits on the question its last
  * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
  * in the checkout it keeps.
  */
 export type SessionOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
 
-/** What a run resumes with: a message, or the answer to the question it stopped on. */
+/** What a session resumes with: a message, or the answer to the question it stopped on. */
 export interface SessionInput {
   text?: string
   answer?: string
   /** Who said it: a person, or OpenAgent itself ({@link InboxLine}'s `by`). */
   by?: By
-  /** With a message: how far the run takes its work from it on, when the person changed it: a level, or `nothing`. */
+  /** With a message: how far the session takes its work from it on, when the person changed it: a level, or `nothing`. */
   publish?: Publish | 'nothing'
   /** With a message: the images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
   images?: string[]
   /** With a message: the files it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
   files?: string[]
-  /** With a message: the repos it gives the session, by their folders, each copied into the session's folder before the run goes on. */
+  /** With a message: the repos it gives the session, by their folders, each copied into the session's folder before the session goes on. */
   repos?: string[]
 }

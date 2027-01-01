@@ -151,7 +151,7 @@ test('Team mode on: what the dashboard knows answers only a browser signed in, o
   }
 })
 
-test('whom a page may be opened by: nobody named with Team mode off; with it on, the owner and everyone with a browser signed in, until its sign-in runs out', async () => {
+test('whom a page may be opened by: nobody named with Team mode off; with it on, the owner and everyone with a browser signed in, until its sign-in sessions out', async () => {
   const r = await rig()
   try {
     const store = teamStore(r.file)

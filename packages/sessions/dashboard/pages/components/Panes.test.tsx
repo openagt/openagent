@@ -217,7 +217,7 @@ describe('tabs', () => {
     expect(screen.getByRole('list', { name: 'What the panel can show' })).toBeTruthy()
   })
 
-  test('a module\'s pane on one of the run\'s copied repos is a tab of its own, named for the repo, and is given the repo', () => {
+  test('a module\'s pane on one of the session\'s copied repos is a tab of its own, named for the repo, and is given the repo', () => {
     render(<Page />)
     act(() => setPaneOpen('p1/r1', `@openagt/ui-pane-files/files#${'oa-newuser'}`, true))
     expect(tabs()).toEqual(['Files · oa-newuser'])
@@ -239,7 +239,7 @@ describe('tabs', () => {
 })
 
 describe('what a module\'s pane is given', () => {
-  test('the project, the run, how far its feed is, and the Context\'s files alone', () => {
+  test('the project, the session, how far its feed is, and the Context\'s files alone', () => {
     render(<Page files={['a.ts', 'b.ts']} context={new Set(['a.ts', '/some/project'])} activity={7} />)
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
@@ -251,7 +251,7 @@ describe('what a module\'s pane is given', () => {
     expect([...props.context.files]).toEqual(['a.ts'])
   })
 
-  test('on the "New agent session" page it is given no run', () => {
+  test('on the "New agent session" page it is given no session', () => {
     render(<Page agentId={null} activity={7} />)
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
@@ -374,8 +374,8 @@ describe('asked for from the chat', () => {
   })
 })
 
-describe("a run's background tasks", () => {
-  test('a run that left something running or started subagents has a Background tasks tab in the panel\'s list, after the modules\' and Docs, saying how many run', async () => {
+describe("a session's background tasks", () => {
+  test('a session that left something running or started subagents has a Background tasks tab in the panel\'s list, after the modules\' and Docs, saying how many session', async () => {
     render(<Page background={<div>the background</div>} counts={{ background: <span>2 running</span> }} />)
     fireEvent.click(opener())
     await waitFor(() => expect(entry('Docs')).toBeTruthy())
@@ -384,7 +384,7 @@ describe("a run's background tasks", () => {
     expect(within(body()!).getByText('the background')).toBeTruthy()
   })
 
-  test('a subagent asked for from the chat opens the tab; an ask on a run with none opens nothing', () => {
+  test('a subagent asked for from the chat opens the tab; an ask on a session with none opens nothing', () => {
     const { rerender } = render(<Page />)
     act(() => revealSubagent('p1/r1', 'call-1'))
     expect(panel()).toBeNull()

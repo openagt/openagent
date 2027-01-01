@@ -32,7 +32,7 @@ function fencedBlocks(text: string, tag: string): string[] {
  * The question a message ends on, from the last usable `await-choices` block in it, or
  * `undefined` when the agent just finished, the common case.
  *
- * Tolerant, because a bad parse must never end a run: ids are synthesized from position when
+ * Tolerant, because a bad parse must never end a session: ids are synthesized from position when
  * the agent names none, a label-less option is dropped, a blank title falls back, `recommended`
  * may be a label or an id, and a malformed block is skipped for an earlier good one. A block
  * whose options all fall away is not a question.

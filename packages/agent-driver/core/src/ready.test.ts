@@ -63,7 +63,7 @@ test('a signed-out CLI is a problem naming the command that fixes it', async () 
   assert.deepEqual(ready.problems, ['`agent` is not signed in. Run `agent login`, then start again.'])
 })
 
-test('a signed-out CLI is ready when an account is added beside it: runs use that login', async () => {
+test('a signed-out CLI is ready when an account is added beside it: sessions use that login', async () => {
   const signedOut = probeFor({ auth: { ok: true, output: 'no' } })
   assert.equal((await checkCliReady(spec, { ...notRoot, probe: signedOut, addedAccount: false })).problems.length, 1)
   assert.deepEqual(await checkCliReady(spec, { ...notRoot, probe: signedOut, addedAccount: true }), { problems: [], warnings: [], ownSignedOut: true })

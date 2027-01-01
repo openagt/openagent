@@ -14,10 +14,10 @@ export interface ProjectDesign extends DesignRead {
   projectName: string
 }
 
-/** The sessions a page names, by id: the name a list of runs gives each. */
+/** The sessions a page names, by id: the name a list of sessions gives each. */
 export type SessionNames = Readonly<Record<string, string>>
 
-/** A session's name, as a list of runs says it. */
+/** A session's name, as a list of sessions says it. */
 export function sessionName(agent: Pick<ModuleAgent, 'title' | 'ask'>): string {
   return agent.title ?? (agent.ask?.split('\n')[0]?.slice(0, 60) || 'Untitled session')
 }
@@ -92,7 +92,7 @@ const SOON_MS = 4_000
 /** How long after a session is named it is looked for that soon: a gone one is not asked for every few seconds for good. */
 const SOON_FOR_MS = 60_000
 
-/** A session of the project, read again as runs change: undefined until read, null when it is not listed (gone, or not yet). */
+/** A session of the project, read again as sessions change: undefined until read, null when it is not listed (gone, or not yet). */
 export function useAgent(host: ModuleHost, projectId: string, id: string | undefined, everyMs: number): ModuleAgent | null | undefined {
   const [missing, setMissing] = useState(false)
   const since = useRef({ id, at: Date.now() })

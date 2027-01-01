@@ -1,9 +1,9 @@
 // Team mode (`ui`'s team/): one computer shared by a team, each person signed in with GitHub, as
 // themselves. A module learns who it acts for from the caller its function is handed
-// (`RpcComputerHost.caller`), and a run from the one it was started for (`SessionOptions.caller`, kept
+// (`RpcComputerHost.caller`), and a session from the one it was started for (`SessionOptions.caller`, kept
 // on its record): none on a computer of one person, where everything is that person's.
 
-/** Who a call or a run is for, on a computer shared by a team. */
+/** Who a call or a session is for, on a computer shared by a team. */
 export interface TeamCaller {
   /** Their GitHub username. */
   login: string
@@ -23,8 +23,8 @@ export interface TeamCaller {
   owners: string[]
   /**
    * Not one of this OpenAgent's people: someone who can write to the project on its git host and
-   * called its agent there, whose run it is. They have nothing of their own here, and their run goes
-   * on this computer's accounts and picks, as a run of the computer's own.
+   * called its agent there, whose session it is. They have nothing of their own here, and their session goes
+   * on this computer's accounts and picks, as a session of the computer's own.
    */
   guest?: true
 }
@@ -57,14 +57,14 @@ export function ownedFor(caller: TeamCaller | undefined, owned: { owner?: string
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
-/** Whether `caller` may change something owned: only its owner (every owner of the team for what has none); anyone with no caller, and a guest's run, which goes on this computer's. */
+/** Whether `caller` may change something owned: only its owner (every owner of the team for what has none); anyone with no caller, and a guest's session, which goes on this computer's. */
 export function ownsIt(caller: TeamCaller | undefined, owned: { owner?: string }): boolean {
   if (!caller || caller.guest) return true
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
 /**
- * What of `items` is for `caller` ({@link ownedFor}), in the order their runs take them: theirs,
+ * What of `items` is for `caller` ({@link ownedFor}), in the order their sessions take them: theirs,
  * then the shared ones, each in the order given. What has no owner is among the first owner's, from
  * before Team mode; to another owner it comes after what they added themselves, so a teammate made
  * an owner goes on running on their own.
@@ -110,7 +110,7 @@ export function teamCallerOf(value: unknown): TeamCaller | undefined {
   }
 }
 
-/** `login`, someone who is none of this OpenAgent's people, as the caller of a run their words on the git host started: a guest of the team of `owners`, none while Team mode is off. */
+/** `login`, someone who is none of this OpenAgent's people, as the caller of a session their words on the git host started: a guest of the team of `owners`, none while Team mode is off. */
 export function guestOf(login: string, owners: string[]): TeamCaller {
   return { login, owner: false, owners, guest: true }
 }
@@ -134,7 +134,7 @@ export function anyOwner(owners: readonly string[]): string {
   return names.length > 0 ? `${names.join(', ')} or ${last}` : last
 }
 
-/** GitHub's own address for a person: what their runs are kept under, on a computer shared by a team. */
+/** GitHub's own address for a person: what their sessions are kept under, on a computer shared by a team. */
 export function noreplyEmail(caller: Pick<TeamCaller, 'login' | 'id'>): string {
   return caller.id !== undefined ? `${caller.id}+${caller.login}@users.noreply.github.com` : `${caller.login}@users.noreply.github.com`
 }

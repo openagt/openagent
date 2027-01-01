@@ -2,8 +2,8 @@ import { dirname, join } from 'node:path'
 import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
 
 /**
- * Which of a project's skills a run gets: a run's checkout starts from a branch, so a skill in the
- * project's folder reaches its runs only once it is on that branch. Until then OpenAgent says it is
+ * Which of a project's skills a session gets: a session's checkout starts from a branch, so a skill in the
+ * project's folder reaches its sessions only once it is on that branch. Until then OpenAgent says it is
  * waiting, and the message box does not offer its command.
  */
 
@@ -11,15 +11,15 @@ import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git
 const TEXTS_DIR = '.agents/skills'
 const LINKS_DIR = '.claude/skills'
 
-/** The branch runs start from: `ref` is what git is asked, `name` what a person reads. */
+/** The branch sessions start from: `ref` is what git is asked, `name` what a person reads. */
 export interface StartBranch {
   ref: string
   name: string
 }
 
 /**
- * The branch runs start from in the project at `root`: origin's default branch as this clone has
- * it, else the branch the folder is on (a project with no remote starts a run from its last local
+ * The branch sessions start from in the project at `root`: origin's default branch as this clone has
+ * it, else the branch the folder is on (a project with no remote starts a session from its last local
  * commit). Read locally, never fetched. None where the folder is on no branch, or is no repository.
  */
 export async function startBranch(root: string, git: GitRunner = nodeGitRunner()): Promise<StartBranch | undefined> {

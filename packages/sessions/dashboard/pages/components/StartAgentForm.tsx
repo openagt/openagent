@@ -19,21 +19,21 @@ import { Composer, type ComposerHandle } from './Composer.js'
 
 
 
-// Start a run in the selected project (#405): a free-text box, where `/` lists the project's
+// Start a session in the selected project (#405): a free-text box, where `/` lists the project's
 // commands, and Start (the server part's `start`), which hands it to this computer's
 // sessions. The editor + control row are the shared Composer (#721); this form owns the submit.
-// What would stop the run (a coding agent not installed or signed out) is said before the Start,
-// from the sessions' own check. What a press fixes is a step, as a module's item about the run says it in the check's place (connecting
+// What would stop the session (a coding agent not installed or signed out) is said before the Start,
+// from the sessions' own check. What a press fixes is a step, as a module's item about the session says it in the check's place (connecting
 // GitHub, connecting the agent), numbered in one card with its press (his pick A, 2026-12-18), not
 // a red error; what no press fixes, a line of its own. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
 // comes or goes. On the Overview it is said under the box's row, in the page's flow, so it hides
 // none of the cards under it; and a step the "Set up OpenAgent" card above shows is said there alone.
-// The Context picker (#439/#314) gives the run files to look at: the picked files ride the prompt as
+// The Context picker (#439/#314) gives the session files to look at: the picked files ride the prompt as
 // one `Context:` line at its end.
 // Under the box, one button opens one menu (BoxMenu.tsx): where the session works (the projects
 // module's list), the coding agent, its model and effort, and the session's setup, every pick the
-// modules' (`composer.control`), which go with the Start in its run options. The form adds its own
+// modules' (`composer.control`), which go with the Start in its session options. The form adds its own
 // row to the setup, "When it finishes": what the agent does by itself then (the Auto level): Off, or the project's own folder in its place where the session
 // can work there (#2963), then the levels the modules offer (`composer.auto`), then Open PR and
 // Merge on green where the project has a git host. The level goes with the Start; Off and the folder
@@ -41,7 +41,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // Every pick is the session's alone (#3072). Where it picks nothing the menu shows what its profile
 // starts a session with, which is also what OpenAgent starts it with: the project's folder where
 // it is offered and the profile says no level, else Commit, which pushes nothing, where it says none.
-// With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
+// With no project (`SESSIONS_ID`), the session starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
 export function StartAgentForm({
@@ -102,11 +102,11 @@ export function StartAgentForm({
     onPickProject(id)
   }
 
-  // What would stop a run these picks start, as the modules say it (`ui.attention`): said above the box, each with its fix.
+  // What would stop a session these picks start, as the modules say it (`ui.attention`): said above the box, each with its fix.
   // Asked again at once when one of their presses ran (an account added), not at the next poll.
   const [fixed, setFixed] = useState(0)
-  // Where the run would work, as OpenAgent will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
-  // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
+  // Where the session would work, as OpenAgent will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
+  // is asked about the session: what stops one on a branch of its own (no account to publish as) may not stop this one.
   // The level that decides it: picked for this session, else its profile's.
   const chosen = publish ?? defaults?.publish
   const worksIn = useWorksIn(noProject ? null : projectId, options, chosen)
@@ -132,19 +132,19 @@ export function StartAgentForm({
   // This session's alone: a level from Commit on takes a branch of its own, the folder none (`works-in.ts`).
   const pickPublish = (pick: PublishPick) => setPicks({ publish: pick })
 
-  // Asked again at each change of the picks, and once what the modules said would stop the run is
+  // Asked again at each change of the picks, and once what the modules said would stop the session is
   // fixed: the check says what is still in the way. Not as the modules' word first comes
   // in, which only found what stops it: the check was asked twice on every load. Nor before what the
-  // session starts with is read, for the same reason: another default is another run to check.
+  // session starts with is read, for the same reason: another default is another session to check.
   const sessionItems = (attention ?? []).filter(item => item.scope === 'session').length
-  // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
+  // The check's lines a module's item about the session says in its own words, with its press: said once, as the item ("Connect GitHub").
   const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'session' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(sessionItems)
   const readiness = useLoaded(defaults && placed ? () => projectSessions.startCheck(projectId, { options: asked }) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
-  // While the start is asked for, the form says nothing of it: the run's page, a moment later, says
+  // While the start is asked for, the form says nothing of it: the session's page, a moment later, says
   // what goes on in its log's last row ("Starting Claude Code").
   const submit = async (text: string, { attachments }: { attachments: string[] }) => {
     setNote(null)
@@ -155,9 +155,9 @@ export function StartAgentForm({
       ...(publish !== undefined ? { publish } : {}),
     })
     if (result) {
-      // Show the run in the Runs rail immediately (#405): its tool writes the run's card a beat
+      // Show the session in the Sessions rail immediately (#405): its tool writes the session's card a beat
       // later, so seed an optimistic row with the typed prompt until the real one takes over.
-      // What this page says goes with it, for the run's page until the run's record says it.
+      // What this page says goes with it, for the session's page until the session's record says it.
       // The box keeps the words until the move has taken its picture of them; its draft goes with the page.
       void carryBox(() => {
         keepDraft(`launcher:${projectId}`, '')
@@ -166,7 +166,7 @@ export function StartAgentForm({
           ...(Object.keys(asked).length > 0 ? { options: asked } : {}),
           publish: publishPick,
           ...(attachments.length > 0 ? { attachments } : {}),
-        }) // select the run we just started (#761)
+        }) // select the session we just started (#761)
       }).finally(() => composerRef.current?.clear())
       setPicks(null)
     } else setRefused(true)
@@ -233,7 +233,7 @@ export function StartAgentForm({
             {/* A start that hit what the check says says nothing the boxes below do not. */}
             {/* A reason may be worded to go on after "could not start:". */}
             {error && !readiness?.problems.length && <Refusal {...said(capitalized(error))} />}
-            {/* What the check says its agent's own fix is for, a module's item about the run says, with its press. */}
+            {/* What the check says its agent's own fix is for, a module's item about the session says, with its press. */}
             {readiness?.problems
               .filter(problem => !(problem === readiness.fix?.problem && sessionItems > 0) && !answered.has(problem))
               .map(problem => (
@@ -274,9 +274,9 @@ export function StartAgentForm({
 }
 
 /**
- * The items about the run to start, on the Overview while its "Set up OpenAgent" card is there: a
+ * The items about the session to start, on the Overview while its "Set up OpenAgent" card is there: a
  * step the card shows (one of its items about this computer) is said there, with its press, so the
- * item about the run that says it again ("Connect GitHub", by its `step`) is left out.
+ * item about the session that says it again ("Connect GitHub", by its `step`) is left out.
  */
 function OverviewSetupSteps({ items, ...line }: { items: readonly Attention[]; projectId: string; onFixed: () => void }) {
   const card = useAttention(null)
@@ -287,9 +287,9 @@ function OverviewSetupSteps({ items, ...line }: { items: readonly Attention[]; p
 }
 
 /**
- * Starting a run carries the box from this page to its place on the run's page in one movement: the
+ * Starting a session carries the box from this page to its place on the session's page in one movement: the
  * browser's own view transition, the box named the same on both (`composer`, Composer and
- * tailwind.css), and the words in it the same as the run's first message (`words`). Under reduced
+ * tailwind.css), and the words in it the same as the session's first message (`words`). Under reduced
  * motion, or where the browser has none, the page just changes. Settles once the move is over.
  */
 function carryBox(update: () => void): Promise<void> {
@@ -303,7 +303,7 @@ function carryBox(update: () => void): Promise<void> {
 }
 
 /**
- * Why no run starts, or would not, above the message box: what is wrong in one line, then smaller
+ * Why no session starts, or would not, above the message box: what is wrong in one line, then smaller
  * what to do about it, and the press that does it. The tint and the mark say it is wrong; the words are the
  * text's own colour, which reads on the tint. Opaque, since it lies over the page.
  */
@@ -337,7 +337,7 @@ function said(line: string): { title: ReactNode; detail?: ReactNode } {
   return { title: <InlineMarkdown text={line.slice(0, end + 1)} />, detail: <InlineMarkdown text={line.slice(end + 1).trim()} /> }
 }
 
-/** How many times `count` went down since the form was drawn: what stopped the run fixed, not more of it found. */
+/** How many times `count` went down since the form was drawn: what stopped the session fixed, not more of it found. */
 function useTimesFewer(count: number): number {
   const seen = useRef({ count, fewer: 0 })
   if (count < seen.current.count) seen.current.fewer++

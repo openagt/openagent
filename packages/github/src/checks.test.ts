@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, actionsJobOf, checksArgs, checksGoing, failedLog, fixText, parseChecks, redChecksLine } from './checks.js'
 
-// The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a run in.
+// The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a session in.
 
 const NEVER = '0001-01-01T00:00:00Z'
 const run = (name: string, status: string, conclusion: string, startedAt = '2026-12-11T10:00:00Z', completedAt = NEVER) => ({ __typename: 'CheckRun', name, status, conclusion, startedAt, completedAt, detailsUrl: `https://github.com/o/r/actions/runs/1/job/${name.length}` })
@@ -88,7 +88,7 @@ test("a red check in /reply's words: one by its page, several each by theirs", (
   assert.equal(redChecksLine([{ name: 'a', url: 'https://x/1' }, { name: 'b', url: 'https://x/2' }, { name: 'c' }]), 'The checks "a" (https://x/1), "b" (https://x/2) and "c" (no link) failed.')
 })
 
-test("what a run is told to fix its request's failed checks: the request, each check in /reply's words with its log, and what /reply's skill asks", () => {
+test("what a session is told to fix its request's failed checks: the request, each check in /reply's words with its log, and what /reply's skill asks", () => {
   const text = fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, true, {
     failed: [
       { name: 'test', url: 'https://github.com/o/r/actions/runs/1/job/2', log: 'FAIL cart.test.ts\n```js\nexpect(1).toBe(2)\n```' },
@@ -117,7 +117,7 @@ test("what a run is told to fix its request's failed checks: the request, each c
   assert.match(fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, false, { failed: [{ name: 'test' }] }), /^On pull request #12 /)
 })
 
-test("what a run is told to fix its request's conflict: the conflict first, in /reply's words, and what /reply's skill asks of a conflict, then of its red checks", () => {
+test("what a session is told to fix its request's conflict: the conflict first, in /reply's words, and what /reply's skill asks of a conflict, then of its red checks", () => {
   const pr = { number: 12, url: 'https://github.com/o/r/pull/12' }
   assert.equal(
     fixText(pr, true, { conflictsWith: 'main', failed: [] }),

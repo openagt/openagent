@@ -19,7 +19,7 @@ import { renameInProfiles } from '../profile-agent.js'
 export const USAGE = `usage: account-rotation <command>
 
 ${helpRows([
-  ['list', `the accounts of each coding agent's list in the order runs try them, never a login, and the lists whose agent is not installed`],
+  ['list', `the accounts of each coding agent's list in the order sessions try them, never a login, and the lists whose agent is not installed`],
   ['usage', 'how full each account is, read now where it can be'],
   ['add <claude|codex> <name>', 'start adding a new account under <name>: the person signs in, and this answers at once'],
   ['adding', 'how adding stands for each list: where to sign in, and why the last one did not go through'],
@@ -28,7 +28,7 @@ ${helpRows([
   ['remove <claude|codex> <name>', 'take an added account off the list'],
   ['sign-out <claude|codex>', `log the person's own login out, their terminal too`],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
-  ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's runs use your account, or stop"],
+  ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's sessions use your account, or stop"],
 ])}`
 
 /** What the command asks of the distribution's plugins. */

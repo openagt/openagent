@@ -17,7 +17,7 @@ import { useNamesSessions } from './agents.js'
 const EVERY_MS = 2000
 const STARTING_EVERY_MS = 400
 
-const keyOf = (projectId: string, agentId: string): string => `run:${projectId}:${agentId}`
+const keyOf = (projectId: string, agentId: string): string => `session:${projectId}:${agentId}`
 
 /** Read a session, and an ended one's log, before its page is opened: the page then shows them in its first frame. A working one's page reads no saved log. */
 export function readSessionAhead(projectId: string, agentId: string, ended: boolean): void {
@@ -28,7 +28,7 @@ export function readSessionAhead(projectId: string, agentId: string, ended: bool
 /**
  * The session `agentId` of `projectId`, read whole; none while it is not read, or is not there,
  * which `state` tells apart: `fresh` once a read has answered. While OpenAgent tells the page of
- * each change of the runs it is read at each, and polled only as a safety (`sessions-changed.ts`).
+ * each change of the sessions it is read at each, and polled only as a safety (`sessions-changed.ts`).
  * `starting`: it was just started from this page.
  */
 export function useSession(projectId: string | null, agentId: string | null, starting = false): { session: AgentMeta | null; reload: () => void; state: ReadState } {

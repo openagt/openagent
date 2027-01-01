@@ -32,7 +32,7 @@ export const TitledRows = createContext(false)
 
 /**
  * What a row draws after its pull request's number, before its count: the mark of the request's checks
- * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
+ * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose session they are.
  */
 export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
 

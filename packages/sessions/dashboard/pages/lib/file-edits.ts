@@ -21,7 +21,7 @@ export function inCheckout(path: string, workspace: string | undefined): string 
 }
 
 /**
- * Whether a file is one the pane of the run's files opens: said from the checkout ({@link inCheckout}), not by a whole
+ * Whether a file is one the pane of the session's files opens: said from the checkout ({@link inCheckout}), not by a whole
  * path outside it. Unlike {@link inProject}, a whole path is not when the checkout is not known.
  */
 export function inFilesPane(path: string, workspace: string | undefined): boolean {
@@ -29,14 +29,14 @@ export function inFilesPane(path: string, workspace: string | undefined): boolea
 }
 
 /**
- * Whether an edit is one of the run's changes at all: a file the agent wrote **outside** its
+ * Whether an edit is one of the session's changes at all: a file the agent wrote **outside** its
  * checkout is not. The agents name a file by its whole path, and an agent writes outside its
  * checkout often enough that this is not an edge case: a plan saved beside the checkout, a note
  * in the home folder. Such a row read as a change of the project, named by its bare last part, and opened nothing:
  * the panes read a file of the project, and a path outside it is refused on purpose.
  *
  * Only an absolute path can be judged this way. A relative one is the checkout's by definition and
- * is kept, and so is everything when the checkout is not known, which leaves a run whose record
+ * is kept, and so is everything when the checkout is not known, which leaves a session whose record
  * carries no workspace reading as it did before.
  */
 export function inProject(path: string, workspace: string | undefined): boolean {

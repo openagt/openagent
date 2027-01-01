@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { markOtherHost, withPrStates } from './marks.js'
 import type { AgentMeta } from './row.js'
 
-test('a run another computer\'s OpenAgent started is handed to the dashboard as from another computer (#1648)', () => {
+test('a session another computer\'s OpenAgent started is handed to the dashboard as from another computer (#1648)', () => {
   const session = (host?: string): AgentMeta => ({ status: 'done', id: 'r', startedAt: '', updatedAt: '', ...(host ? { host } : {}) }) as AgentMeta
   assert.equal(markOtherHost(session('rom-thinkpad-x280'), 'suleiman-mbp').otherHost, true)
   assert.equal(markOtherHost(session('suleiman-mbp'), 'suleiman-mbp').otherHost, undefined)
@@ -12,14 +12,14 @@ test('a run another computer\'s OpenAgent started is handed to the dashboard as 
   assert.equal(markOtherHost(session(), 'suleiman-mbp').otherHost, undefined)
 })
 
-test('each run with a pull request is marked with how it stands and its title, as its module last read it; one with no request, or one no module read, is left as it was', () => {
+test('each session with a pull request is marked with how it stands and its title, as its module last read it; one with no request, or one no module read, is left as it was', () => {
   const session = (id: string, pr?: number): AgentMeta => ({ id, status: 'done', startedAt: '2026-10-18T13:00:00.000Z', promptedAt: '2026-10-18T13:00:00.000Z', updatedAt: '2026-10-18T13:00:00.000Z', ...(pr !== undefined ? { pr: { number: pr, url: `https://example.com/pull/${pr}` } } : {}) })
   const read = new Map([['https://example.com/pull/7', { state: 'merged' as const, title: 'Dark mode' }], ['https://example.com/pull/8', { state: 'draft' as const, title: 'Login page' }]])
   const states = { get: (url: string) => read.get(url) }
   const marked = withPrStates([session('a', 7), session('b', 8), session('c'), session('d', 99)], states)
   assert.deepEqual(marked.map(agent => [agent.id, agent.prState, agent.prTitle]), [['a', 'merged', 'Dark mode'], ['b', 'draft', 'Login page'], ['c', undefined, undefined], ['d', undefined, undefined]])
   assert.ok(!('prState' in marked[2]!) && !('prState' in marked[3]!))
-  // The requests a run opened before its last one are marked the same way.
+  // The requests a session opened before its last one are marked the same way.
   const [moved] = withPrStates([{ ...session('f', 8), earlierPrs: [{ number: 7, url: 'https://example.com/pull/7' }, { number: 99, url: 'https://example.com/pull/99' }] }], states)
   assert.deepEqual(moved!.earlierPrs, [{ number: 7, url: 'https://example.com/pull/7', state: 'merged', title: 'Dark mode' }, { number: 99, url: 'https://example.com/pull/99' }])
   // And the requests of its copies of other repositories.
@@ -27,7 +27,7 @@ test('each run with a pull request is marked with how it stands and its title, a
   assert.deepEqual(copied!.copyPrs, [{ repo: 'site', number: 8, url: 'https://example.com/pull/8', state: 'draft', title: 'Login page' }])
 })
 
-test("a working run's row has the requests read as its own before its record names them: the one on its branch is its request, the others its earlier ones; a request its record names is not said twice", () => {
+test("a working session's row has the requests read as its own before its record names them: the one on its branch is its request, the others its earlier ones; a request its record names is not said twice", () => {
   const url = (number: number) => `https://example.com/pull/${number}`
   const working: AgentMeta = { id: 'w', status: 'running', startedAt: '2026-12-05T21:38:42.875Z', promptedAt: '2026-12-05T21:38:42.875Z', updatedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-session-many-prs' }
   const read = new Map([[url(2511), { state: 'open' as const, title: 'Every pull request a session opens shows on its page' }], [url(2508), { state: 'merged' as const }]])
@@ -41,13 +41,13 @@ test("a working run's row has the requests read as its own before its record nam
   const states = { get: (one: string) => read.get(one), ofSession }
   const [marked, other] = withPrStates([working, { ...working, id: 'x' }], states)
   assert.deepEqual([marked!.pr, marked!.prState, marked!.prTitle, marked!.earlierPrs], [{ number: 2511, url: url(2511) }, 'open', 'Every pull request a session opens shows on its page', [{ number: 2508, url: url(2508), state: 'merged' }]])
-  assert.deepEqual(other, { ...working, id: 'x' }, "another run's row is left as it was")
+  assert.deepEqual(other, { ...working, id: 'x' }, "another session's row is left as it was")
   // Once it ended, its record names them: each is said once.
   const [ended] = withPrStates([{ ...working, status: 'done', pr: { number: 2511, url: url(2511) }, earlierPrs: [{ number: 2508, url: url(2508) }] }], states)
   assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
 })
 
-test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its title and its branch: each has a row of its own", () => {
+test("each of a session's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its title and its branch: each has a row of its own", () => {
   const url = (number: number) => `https://example.com/pull/${number}`
   const read = new Map([
     [url(2518), { state: 'merged' as const, title: 'Sessions open faster', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],
@@ -78,7 +78,7 @@ test("a working session's requests read as its copy's (`repo`) are that copy's, 
   ])
 })
 
-test("each of a run's open requests is marked with its checks and its conflict, as its git host last listed them: its own, an earlier one's, a copy's", () => {
+test("each of a session's open requests is marked with its checks and its conflict, as its git host last listed them: its own, an earlier one's, a copy's", () => {
   const checks = [{ name: 'test', state: 'running' as const }]
   const read = new Map([
     ['https://example.com/pull/7', { state: 'open' as const, checks, conflictsWith: 'main' }],

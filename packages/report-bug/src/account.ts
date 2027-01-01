@@ -6,7 +6,7 @@ import type { Reporter } from './body.js'
 
 // The account a report goes out as (#2768): one of OpenAgent's GitHub accounts, never the person's
 // own `gh`, asked of the module that keeps them through the host (`gitAccountsOf`). The person's own
-// account when OpenAgent has it, so the issue is theirs; else the one their runs use, an agent's,
+// account when OpenAgent has it, so the issue is theirs; else the one their sessions use, an agent's,
 // and the issue's text then opens with who reported it.
 
 /** Where the reports go: the git host OpenAgent's repository is on. */

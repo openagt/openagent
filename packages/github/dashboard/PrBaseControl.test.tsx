@@ -8,8 +8,8 @@ import { GearMenu, gear, openSetupLine, setupLine } from '@openagt/sessions/part
 import type { SessionOptions } from '@openagt/sessions'
 import { PrBaseControl } from './PrBaseControl.js'
 
-// The branch a run's pull request goes into, a line of the gear's menu under the message box, its
-// module's calls as a test answers them: `prTarget` says the main branch, and the branch the run
+// The branch a session's pull request goes into, a line of the gear's menu under the message box, its
+// module's calls as a test answers them: `prTarget` says the main branch, and the branch the session
 // starts from (git-branches' pick) where origin has it.
 
 let target: { main?: string; start?: string } = {}
@@ -44,7 +44,7 @@ async function noLine() {
 }
 
 describe("the launcher's pull request base", () => {
-  test('a run started from a branch origin has opens its request into that branch, which goes with the Start; the main branch picked instead sends none and reads so', async () => {
+  test('a session started from a branch origin has opens its request into that branch, which goes with the Start; the main branch picked instead sends none and reads so', async () => {
     target = { main: 'main', start: 'feature-x' }
     const told = draw()
     expect((await openSetupLine('Pull request into')).textContent).toBe('Pull request into: feature-x')

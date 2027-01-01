@@ -324,7 +324,7 @@ describe('Composer (#721)', () => {
     expect(onPromptChange).toHaveBeenLastCalledWith('hi')
   })
 
-  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch runs start from. */
+  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch sessions start from. */
   function commandsModule() {
     const list = vi.fn(async () => [{ id: 'work-queue', label: '/work-queue', text: '/work-queue ', description: 'Work the agent queue' }, { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' }])
     const entry = { place: 'composer.menu' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }

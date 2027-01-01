@@ -4,12 +4,12 @@ import type { AgentMeta } from '../../src/rows/row.js'
 import type { PullRequestCheck } from '../../src/pull-request.js'
 import type { UiChatPartProps } from './places.js'
 
-/** How a run's pull request stands, as the git host last said. */
+/** How a session's pull request stands, as the git host last said. */
 export type PrState = NonNullable<AgentMeta['prState']>
 
 /**
- * A run's pull request, one glyph per state in the git host's own colours, wherever the run's
- * request is marked (its row in the sidebar, the labels under its message box), so a list of runs
+ * A session's pull request, one glyph per state in the git host's own colours, wherever the session's
+ * request is marked (its row in the sidebar, the labels under its message box), so a list of sessions
  * says which have work waiting for review and which landed without opening one. Each state has its
  * own shape too, for a reader who cannot tell the colours apart. A request whose state is not
  * known, older than the git host lists or not read yet, has no mark: a plain one read as one more
@@ -28,11 +28,11 @@ export function prStateOf(hostState: string): PrState | undefined {
   return state === 'open' || state === 'draft' || state === 'merged' || state === 'closed' ? state : undefined
 }
 
-/** One of a run's pull requests, and how it stands when the git host said, with its checks and its conflict while it is open; no state for one not read. */
+/** One of a session's pull requests, and how it stands when the git host said, with its checks and its conflict while it is open; no state for one not read. */
 export interface SessionPr {
   number: number
   url: string
-  /** The copy of another repository it is of, by the copy's name; none for the run's own project's. */
+  /** The copy of another repository it is of, by the copy's name; none for the session's own project's. */
   repo?: string | undefined
   state?: PrState | undefined
   checks?: PullRequestCheck[] | undefined
@@ -40,9 +40,9 @@ export interface SessionPr {
 }
 
 /**
- * A run's pull requests, the earlier ones first and each once: the ones it opened before, the one
+ * A session's pull requests, the earlier ones first and each once: the ones it opened before, the one
  * its record names now, then its copies' of other repositories, each with how it stands as the
- * list of runs marks it. Every mark of a run's requests reads them here (its row in the sidebar,
+ * list of sessions marks it. Every mark of a session's requests reads them here (its row in the sidebar,
  * the labels under its message box), so a merge turns them all at once.
  */
 export function sessionPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'prConflictsWith' | 'earlierPrs' | 'copyPrs'>): SessionPr[] {
@@ -53,7 +53,7 @@ export function sessionPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' 
 }
 
 /**
- * The pull requests of the run a part of its page is told of, each once, in the order of {@link sessionPrs}:
+ * The pull requests of the session a part of its page is told of, each once, in the order of {@link sessionPrs}:
  * what the labels under its message box label, and the card there opens the rows of.
  */
 export function partPrs({ pr, earlierPrs = [], copyPrs = [] }: Pick<UiChatPartProps, 'pr' | 'earlierPrs' | 'copyPrs'>) {

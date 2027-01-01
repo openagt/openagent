@@ -23,7 +23,7 @@ const BLOG = { id: 'blog', path: '/blog', addedAt: '2026-01-01T00:00:00.000Z', n
 
 const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'session', session: 'r-ask', words: 'Needs answer', title: 'Pick a colour', mark: 'question' }
 
-/** Every run there is, the last prompted first. */
+/** Every session there is, the last prompted first. */
 const SESSIONS = [
   session('shop', 'r-cart', 'Cart page', { also: ['feat/cart', '#12', 'Keep the basket between visits'], note: '#12' }),
   session('shop', 'r-ask', 'Pick a colour'),
@@ -252,7 +252,7 @@ describe('the jump', () => {
     expect(document.querySelector('[data-whose]')?.textContent).toBe('All projects')
   })
 
-  test('a run waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
+  test('a session waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
     const merge: Waiting = { ...WAITING, module: 'github', session: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
     draw({ waiting: [WAITING, merge] })
     await openedJump()
@@ -263,7 +263,7 @@ describe('the jump', () => {
     expect(row('Pick a colour').querySelector('.text-warning')).not.toBeNull()
   })
 
-  test('the runs last opened come first among the recent ones, and the one on the page is not among them', async () => {
+  test('the sessions last opened come first among the recent ones, and the one on the page is not among them', async () => {
     draw({ here: { projectId: 'blog', agentId: 'r-post' } })
     cleanup()
     draw({ waiting: [], here: { projectId: 'shop', agentId: 'r-cart' } })
@@ -272,7 +272,7 @@ describe('the jump', () => {
     expect(shown()['Recent sessions']).toEqual(['First post', 'Pick a colour'])
   })
 
-  test('typed into, a run is found by its title, its branch, its pull request’s number and title, the best match first', async () => {
+  test('typed into, a session is found by its title, its branch, its pull request’s number and title, the best match first', async () => {
     draw()
     await openedJump()
     const input = await screen.findByRole('combobox')
@@ -292,14 +292,14 @@ describe('the jump', () => {
     expect(screen.getByText('Nothing matches “nothing like it”')).toBeTruthy()
   })
 
-  test('each row leads with its mark, a run its state and a page its icon, and what was typed stands out in its name', async () => {
+  test('each row leads with its mark, a session its state and a page its icon, and what was typed stands out in its name', async () => {
     draw()
     await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'pa ca' } })
     const cart = screen.getByRole('option', { name: /Cart page/ })
     expect([...cart.querySelectorAll('strong')].map(found => found.textContent)).toEqual(['Ca', 'pa'])
-    // A run's hexagon, not an icon.
+    // A session's hexagon, not an icon.
     expect(cart.querySelector('svg')).toBeTruthy()
     expect(cart.querySelector('svg.lucide')).toBeNull()
     fireEvent.change(input, { target: { value: 'tick' } })
@@ -459,7 +459,7 @@ describe('the jump', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
-  test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
+  test('every other session is read as it opens, and what it adds comes under what is shown, never among it', async () => {
     let answer: (sessions: UiJumpResult[]) => void = () => {}
     // Five recent ones, and a sixth, read as the page came up.
     const found = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
@@ -478,7 +478,7 @@ describe('the jump', () => {
     expect(shown()).toEqual({ Sessions: ['Post about posts', 'An old post'] })
   })
 
-  test('a thousand runs are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
+  test('a thousand sessions are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
     everySession = async () => Array.from({ length: 1000 }, (_, at) => session('shop', `r${at}`, `Run number ${at}`))
     draw()
     await openedJump()

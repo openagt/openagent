@@ -15,8 +15,8 @@ import { IN_FOLDER_LINE } from '@openagt/sessions/testing/session'
 import { makePlace, reclaim } from './in-session/support.js'
 import { linkSkillsInFolder } from './skill-links.js'
 
-// A run that works in the project's own folder (#2963), on real repositories. Whatever is done to
-// the run, the folder keeps what it holds: the person's changes, committed nowhere, are in it.
+// A session that works in the project's own folder (#2963), on real repositories. Whatever is done to
+// the session, the folder keeps what it holds: the person's changes, committed nowhere, are in it.
 
 const git = nodeGitRunner()
 const ID = '2026-12-20T10-00-00-000Z'
@@ -53,7 +53,7 @@ async function stateOf(dir: string): Promise<unknown> {
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
 
-test("a run told to works in the project's folder, on the branch it has out, with a folder of its own beside; its facts name no branch, and its end leaves the project as it was", async () => {
+test("a session told to works in the project's folder, on the branch it has out, with a folder of its own beside; its facts name no branch, and its end leaves the project as it was", async () => {
   const p = await busyProject()
   try {
     const before = await stateOf(p.dir)
@@ -68,13 +68,13 @@ test("a run told to works in the project's folder, on the branch it has out, wit
     assert.equal((await reclaim({ id: ID, project: p, workspace: p.dir, inFolder: true }, git)).reclaimed, false)
     assert.deepEqual(await workingInFolder(p.dir), [], 'it is at work no more')
     assert.equal(await isInFolder(p.dir, ID), true, 'its own folder stays for its next message')
-    assert.deepEqual(await stateOf(p.dir), before, 'git shows nothing of the run, and nothing of the person’s changed')
+    assert.deepEqual(await stateOf(p.dir), before, 'git shows nothing of the session, and nothing of the person’s changed')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }
 })
 
-test("a run in the project's folder starts from no branch: a base or a branch named with it is refused", async () => {
+test("a session in the project's folder starts from no branch: a base or a branch named with it is refused", async () => {
   const p = await busyProject()
   try {
     for (const named of [{ base: 'main' }, { branch: 'main' }]) {
@@ -85,7 +85,7 @@ test("a run in the project's folder starts from no branch: a base or a branch na
   }
 })
 
-test("whatever removes a run removes its own folder alone: the project's folder and all it holds stay", async () => {
+test("whatever removes a session removes its own folder alone: the project's folder and all it holds stay", async () => {
   const p = await busyProject()
   try {
     await openInFolder(p.dir, ID, git)
@@ -97,7 +97,7 @@ test("whatever removes a run removes its own folder alone: the project's folder 
     await openInFolder(p.dir, ID, git)
     assert.equal(await dropInFolder(p.dir, ID, 'all'), true)
     assert.equal(await exists(worktreePath(p.dir, ID)), false)
-    assert.deepEqual(await stateOf(p.dir), before, 'the run deleted')
+    assert.deepEqual(await stateOf(p.dir), before, 'the session deleted')
     assert.equal(await dropInFolder(p.dir, ID, 'all'), false, 'nothing left to drop')
 
     await openInFolder(p.dir, ID, git)
@@ -109,7 +109,7 @@ test("whatever removes a run removes its own folder alone: the project's folder 
   }
 })
 
-test("a checkout is never taken for a run's own folder: it is not dropped as one, nor does its run work in the project's folder", async () => {
+test("a checkout is never taken for a session's own folder: it is not dropped as one, nor does its session work in the project's folder", async () => {
   const p = await busyProject()
   try {
     const own = worktreePath(p.dir, ID)
@@ -124,7 +124,7 @@ test("a checkout is never taken for a run's own folder: it is not dropped as one
   }
 })
 
-test("the runs at work in the project's folder are the ones whose process is alive", async () => {
+test("the sessions at work in the project's folder are the ones whose process is alive", async () => {
   const p = await busyProject()
   const other = '2026-12-20T11-00-00-000Z'
   try {
@@ -161,7 +161,7 @@ test("branches status tells the agent it works in the project's folder; an agent
   }
 })
 
-test("a run's skills are linked in its own folder, but for the ones the project's folder has itself, for each coding agent", async () => {
+test("a session's skills are linked in its own folder, but for the ones the project's folder has itself, for each coding agent", async () => {
   const p = await busyProject()
   const skills = await realpath(await mkdtemp(join(tmpdir(), 'in-folder-skills-')))
   try {

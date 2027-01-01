@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { forgetStartedNames, nameStarted, withStartedNames } from './started-names.js'
 
-test("a list shows the name asked at Start on the run's row until its record has its own, and the row as being named while it is asked", async () => {
+test("a list shows the name asked at Start on the session's row until its record has its own, and the row as being named while it is asked", async () => {
   let named: (title: string | undefined) => void = () => {}
   nameStarted('session-1', new Promise(resolve => (named = resolve)))
   nameStarted('session-3', Promise.resolve(undefined))

@@ -116,7 +116,7 @@ export function formatSince(value: string | undefined): string {
 }
 
 /**
- * The day of a timestamp, as a heading over a list of runs says it: "Today", "Yesterday", else the
+ * The day of a timestamp, as a heading over a list of sessions says it: "Today", "Yesterday", else the
  * weekday and the date in the browser's own language, with the year when it is another one. Empty
  * when there is no date to read.
  */

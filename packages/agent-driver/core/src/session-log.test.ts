@@ -52,7 +52,7 @@ test('the thought being written goes in the live file, marked a thought, and goe
   }
 })
 
-test('a run that ends mid-message leaves no live file', async () => {
+test('a session that ends mid-message leaves no live file', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-live-'))
   try {
     const log = new FileSessionLog(dir, { id: 'r1' })
@@ -107,7 +107,7 @@ test('a tool call and what it gave back are two diary lines, the second naming t
   }
 })
 
-test('the run can be named once: the name on the card and a line in the diary, and a second name is ignored', async () => {
+test('the session can be named once: the name on the card and a line in the diary, and a second name is ignored', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-title-'))
   try {
     const log = new FileSessionLog(dir, { id: 'r1' })
@@ -165,7 +165,7 @@ test('the card says how full the conversation is now, the newest reading replaci
   }
 })
 
-test('the card says since when the agent waits, idle, on commands in the background: from the first set said, until it wakes, the run ends or it waits on its subagents alone', async () => {
+test('the card says since when the agent waits, idle, on commands in the background: from the first set said, until it wakes, the session ends or it waits on its subagents alone', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-background-'))
   try {
     // A minute on at each line written.
@@ -263,7 +263,7 @@ test('what an agent loaded, as a log wrote it before it had one shape, reads as 
   }
 })
 
-test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
+test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the session too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
   try {
     const files = { label: 'Files', items: [{ name: 'AGENTS.md' }] }
@@ -310,7 +310,7 @@ test('the account a turn runs on goes on the card, the newest replacing the one 
   }
 })
 
-test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the run's legs too", async () => {
+test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the session's legs too", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-cost-'))
   try {
     const usage = (costUsd: number) => ({ costUsd, costSoFar: true as const, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 })

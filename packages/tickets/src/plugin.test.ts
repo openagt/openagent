@@ -8,7 +8,7 @@ import { nodeGitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir, writeFileWhole } from '@openagt/local-data'
 import plugin from './plugin.js'
 
-test('the tickets give their runs their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
+test('the tickets give their sessions their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
   const skills = await plugin.skills.sessionSkills!({})
   assert.deepEqual(
     skills.map(skill => [skill.name, skill.command]),

@@ -2,8 +2,8 @@ import { limitGoOn } from './go-on.js'
 import type { AgentEvent, SessionEvent } from './session-event.js'
 import { byField, type By } from '../by.js'
 
-// The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
-// it, from its first line, before it showed anything waited longer the longer the run was: 1,800
+// The part of a session's log its page holds. A session's log only grows, and a page that was sent all of
+// it, from its first line, before it showed anything waited longer the longer the session was: 1,800
 // lines and 1.2 MB for a session of two hours, most of it what its commands printed, behind rows
 // nobody had opened. So the page is sent the log's end (its last turn or so), the lines before
 // that a batch at a time as the person scrolls up to them, and what a call printed when its row
@@ -52,7 +52,7 @@ export interface SentBefore {
 /** What a jump list's card says of an answer at most: four lines of it. */
 const ANSWER_CHARS = 300
 
-/** What opens a stream of a run's events: where the window it replays starts. Its events follow. */
+/** What opens a stream of a session's events: where the window it replays starts. Its events follow. */
 export type LogWindowStart = Omit<LogWindow, 'events'> & { kind: 'stream-window' }
 
 /** A page is sent at least this many lines of a log's end: about two screens of a chat. */
@@ -170,7 +170,7 @@ export function windowBefore(events: readonly SessionEvent[], before: number, up
   return { ...window, events: window.events.slice(0, Math.max(0, end - window.from)) }
 }
 
-/** A window that holds nothing: a run with no line, or none read yet. */
+/** A window that holds nothing: a session with no line, or none read yet. */
 export const NO_WINDOW: LogWindow = { from: 0, turns: 0, earlier: [], sent: [], events: [] }
 
 /**

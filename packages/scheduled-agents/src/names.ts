@@ -8,23 +8,23 @@ export const STATE_FILE = 'state.json'
 
 /**
  * Under the state directory: the automations a person keeps on this computer alone, one file each
- * (`<name>.md`), written like a skill's file. Never tracked, never in a run's checkout.
+ * (`<name>.md`), written like a skill's file. Never tracked, never in a session's checkout.
  */
 export const OWN_AUTOMATIONS_DIR = `${STATE_DIR}/automations`
 
-/** The longest text an automation kept on this computer may have, in characters: it travels to its run as one command-line argument. */
+/** The longest text an automation kept on this computer may have, in characters: it travels to its session as one command-line argument. */
 export const OWN_TEXT_MAX = 32_000
 
 /** Under the state directory: the scheduler's own log. */
 export const SCHEDULER_LOG = 'scheduler.log'
 
-/** The coding agents a scheduled run can be on, by the names `agent-runner` takes. */
+/** The coding agents a scheduled session can be on, by the names `agent-runner` takes. */
 export const AGENTS = ['claude-code', 'codex'] as const
 
-/** One of the coding agents a scheduled run can be on. */
+/** One of the coding agents a scheduled session can be on. */
 export type AgentName = (typeof AGENTS)[number]
 
-/** Whether a value names a coding agent a scheduled run can be on. */
+/** Whether a value names a coding agent a scheduled session can be on. */
 export function isAgent(value: unknown): value is AgentName {
   return (AGENTS as readonly unknown[]).includes(value)
 }
@@ -38,25 +38,25 @@ export const AGENT_LABELS: Readonly<Record<AgentName, string>> = { 'claude-code'
  */
 export const AGENT_SKILLS_DIR: Readonly<Record<AgentName, string>> = { 'claude-code': '.claude/skills', codex: '.agents/skills' }
 
-/** The coding agent a scheduled run is on where neither its skill nor a person names one, when it can read the skill. */
+/** The coding agent a scheduled session is on where neither its skill nor a person names one, when it can read the skill. */
 export const DEFAULT_AGENT: AgentName = 'claude-code'
 
-/** Where a shared automation is saved, and the first folder the schedule is read from: the skills folder of the agent a run is on by default. */
+/** Where a shared automation is saved, and the first folder the schedule is read from: the skills folder of the agent a session is on by default. */
 export const SESSION_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How a run of an automation ends on a computer where nobody picked: its pull request opened. */
+/** How a session of an automation ends on a computer where nobody picked: its pull request opened. */
 export const DEFAULT_PUBLISH = 'pr'
 
-/** Runs of one command in flight at once, where neither its skill nor a person names a number. */
+/** Sessions of one command in flight at once, where neither its skill nor a person names a number. */
 export const DEFAULT_CAP = 1
 
-/** The most runs of one command a skill or a person may let be in flight at once. */
+/** The most sessions of one command a skill or a person may let be in flight at once. */
 export const MAX_AGENTS = 99
 
-/** What a skill's `agents` says for as many runs at once as the size of the computer allows, in place of a number. */
+/** What a skill's `agents` says for as many sessions at once as the size of the computer allows, in place of a number. */
 export const BY_COMPUTER = 'by-computer'
 
 /** Whether a value is a number of agents at once: a whole number from 1 to 99. */
@@ -67,10 +67,10 @@ export function isAgents(value: unknown): value is number {
 /** The name a check reads the time of its command's last start under (`$LAST_RUN`). */
 export const LAST_RUN_ENV = 'LAST_RUN'
 
-/** Where a check finds when its command was switched on on this computer: a check that starts runs for what is new leaves what came before. */
+/** Where a check finds when its command was switched on on this computer: a check that starts sessions for what is new leaves what came before. */
 export const SWITCHED_ON_ENV = 'SWITCHED_ON'
 
-/** Whether a value is a time as the tools write one: an ISO date and time a date reads (`2026-10-09T10:00:00.000Z`). What a switched-on command's switch holds, and a run record's start. */
+/** Whether a value is a time as the tools write one: an ISO date and time a date reads (`2026-10-09T10:00:00.000Z`). What a switched-on command's switch holds, and a session record's start. */
 export function isTime(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value))
 }
@@ -87,7 +87,7 @@ export function isCommandName(text: string): boolean {
   return /^[a-z0-9][a-z0-9-]*$/.test(text) && !text.includes('---')
 }
 
-/** How long a tick waits for origin's default branch to be fetched before it starts a run: the wait a run's own checkout gives the same fetch. */
+/** How long a tick waits for origin's default branch to be fetched before it starts a session: the wait a session's own checkout gives the same fetch. */
 export const START_POINT_FETCH_MS = 5_000
 
 /** How often a started scheduler ticks. */
@@ -96,7 +96,7 @@ export const TICK_MS = 60_000
 /** How often the scheduler's process looks whether an automation that may be checked between ticks is due again (`check-every`). */
 export const GLANCE_MS = 5_000
 
-/** How much of what a check printed a run is handed, in characters: enough for a list of work, short of a prompt nobody can read. */
+/** How much of what a check printed a session is handed, in characters: enough for a list of work, short of a prompt nobody can read. */
 export const FOUND_MAX = 8_000
 
 /** How far back a check asks from when nothing says since when: a line that is only being tried, and a command started by hand that never started and is switched off. "Since now" would never find anything. */

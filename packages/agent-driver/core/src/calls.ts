@@ -2,7 +2,7 @@
  * How a coding agent's tool calls read in the chat (`CodingAgent.calls`, #2394): a verb, then what it
  * was done to ("Read AGENTS.md", "Ran pnpm test"). Each agent names its calls its own way — one by
  * its tool's name, another by the kind of the item it reports — so each says, as data, how its own
- * read; the chat names none of them and reads the words of the run's own agent.
+ * read; the chat names none of them and reads the words of the session's own agent.
  */
 
 /**

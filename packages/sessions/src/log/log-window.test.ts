@@ -5,7 +5,7 @@ import { limitWindowWords, switchedAccountPrompt, switchedNotice } from './go-on
 import type { SessionEvent } from './session-event.js'
 import { callDetail, olderFrom, reachingBack, windowBefore, windowOf, withoutLongTexts } from './log-window.js'
 
-// The part of a run's log its page is sent: its end, the batch before a place, and no call's long texts.
+// The part of a session's log its page is sent: its end, the batch before a place, and no call's long texts.
 
 const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
 const said = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })

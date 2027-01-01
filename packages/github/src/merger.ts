@@ -39,7 +39,7 @@ async function mayMerge(home: string, login: string, base: string | undefined, c
 }
 
 /**
- * Who merges a pull request into `base` (default: the default branch) of the repository at `cwd`: the account runs use (the caller's own, on a
+ * Who merges a pull request into `base` (default: the default branch) of the repository at `cwd`: the account sessions use (the caller's own, on a
  * computer shared by a team) where it may, else the first other one that may; none where no account
  * here may. Unknown (undefined) for a repository not on GitHub, with no account, or where GitHub did
  * not say of an account that it may and did not say of every one that it may not.

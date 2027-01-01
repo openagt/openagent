@@ -11,7 +11,7 @@ import { projectSessions } from '../../parts/server.js'
 // the log arrives over the channel, and once it ends the archived copy is read and swapped in
 // behind the events already on screen.
 //
-// Both are the end of the run's log, not the whole of it (`src/log/log-window.ts`), each by its place
+// Both are the end of the session's log, not the whole of it (`src/log/log-window.ts`), each by its place
 // in the log: they are compared by where they end, and the one shown reaches as far back as
 // either does, so the lines read on a scroll up (they are put before the channel's) stay shown
 // whichever of the two the page shows.
@@ -32,7 +32,7 @@ export function useAgentFeed(
   archived: SessionEvent[] | null
   /** The events the page shows. */
   shown: SessionEvent[]
-  /** Those events by their place in the run's log, with what the page reads of the ones before them. */
+  /** Those events by their place in the session's log, with what the page reads of the ones before them. */
   window: LogWindow
   /** The shown log's current leg has not ended. */
   active: boolean
@@ -43,7 +43,7 @@ export function useAgentFeed(
   // The archived log, read only once the agent has ended: while it runs, the channel is the truth.
   // `archiveBehind` re-reads it whenever the live channel has outgrown the copy on screen (#1460):
   // a resumed session streams new events while `live` is still false for a poll round-trip, and a
-  // line written as a clean run is recorded only ever lands in the archive — its worktree journal is
+  // line written as a clean session is recorded only ever lands in the archive — its worktree journal is
   // torn down with the worktree — so without this the PR line waited for a manual refresh.
   const [archiveBehind, setArchiveBehind] = useState(0)
   const events = channel.events
@@ -51,17 +51,17 @@ export function useAgentFeed(
     live === false ? () => projectSessions.log(projectId, { agentId }) : null,
     null,
     [projectId, agentId, live, archiveBehind],
-    // Going back to an ended run shows its log at once, as last read, while it is read again.
+    // Going back to an ended session shows its log at once, as last read, while it is read again.
     { remember: agentLogKey(projectId, agentId) },
   )
-  // Whether the run works is not known before the list of runs is read: its saved log is read
-  // beside that list rather than after it, and an ended run's page has it as the list says it ended
-  // (the session page's reads went one after another: the projects, the runs, then the log).
+  // Whether the session works is not known before the list of sessions is read: its saved log is read
+  // beside that list rather than after it, and an ended session's page has it as the list says it ended
+  // (the session page's reads went one after another: the projects, the sessions, then the log).
   useEffect(() => {
     if (live === null) readAgentLogAhead(projectId, agentId)
   }, [projectId, agentId, live])
   const archived = record?.events ?? null
-  // Where each ends in the run's log: the two start where they were cut, not at the same line.
+  // Where each ends in the session's log: the two start where they were cut, not at the same line.
   const channelEnd = channel.from + events.length
   const recordEnd = record ? record.from + record.events.length : 0
   // The page is mounted un-keyed, so switching agents only swaps props: a stale `archiveBehind`
@@ -75,7 +75,7 @@ export function useAgentFeed(
   // session has no events." until a manual refresh.
   //
   // A STALE archive never wins either (#1460): on Resume the channel streams the new leg while
-  // `live` waits on the 2s runs poll, and serving the frozen archive for that window is what made
+  // `live` waits on the 2s sessions poll, and serving the frozen archive for that window is what made
   // the whole continuation land in one jolting commit — or, when the poll lost the race entirely,
   // not render at all until a refresh. The channel is preferred the moment it knows more; the
   // archive is re-read behind it (`archiveBehind` above) and takes back over once it has caught
@@ -93,7 +93,7 @@ export function useAgentFeed(
   const feedAhead = sameJournal && events.length > 0 && channelEnd > recordEnd
   const fromRecord = !working && record !== null && record.events.length > 0 && !feedAhead
   // The one shown reaches back as far as the other does: the lines read on a scroll up are the
-  // channel's, and an ended run's record is cut at its last turn.
+  // channel's, and an ended session's record is cut at its last turn.
   const window = useMemo(() => (fromRecord ? reachingBack(record, sameJournal ? channel : null) : working ? channel : reachingBack(channel, sameJournal ? record : null)), [fromRecord, working, record, channel, sameJournal])
   const shown = window.events
   useEffect(() => {
@@ -105,22 +105,22 @@ export function useAgentFeed(
   // the composer slot, so the continuation renders (and Stop takes over from Resume) the moment
   // the first event lands rather than when the poll does.
   //
-  // Once the feed has shown the run going again, it keeps saying so until the log shows that turn
+  // Once the feed has shown the session going again, it keeps saying so until the log shows that turn
   // end: the archive re-read above catches up with the channel within milliseconds, the channel
   // then knows no more than it, and without this the page said "ended" again until the poll
   // landed, the spinner row flashing in between. Only a turn seen starting past an
   // archive that was read counts: before the first read the channel is ahead of nothing.
   const [resumedFor, setResumedFor] = useState<string | null>(null)
   const active = isAgentActive(shown)
-  // A continued run's next leg writes nothing until its coding agent answers (agent-driver's `continuingTurn`):
-  // an end among the lines the feed had when this page saw the list of runs say it works, its replay
+  // A continued session's next leg writes nothing until its coding agent answers (agent-driver's `continuingTurn`):
+  // an end among the lines the feed had when this page saw the list of sessions say it works, its replay
   // in, is the leg before's. Told by the lines' order, never their times: those are OpenAgent's
   // clock, and this browser's may be another device's.
   const [workingFrom, setWorkingFrom] = useState<{ agentId: string; lines: number } | null>(null)
   if (!working && workingFrom !== null) setWorkingFrom(null)
   else if (working && replayed && workingFrom?.agentId !== agentId) setWorkingFrom({ agentId, lines: window.from + shown.length })
   const endedSince = workingFrom?.agentId === agentId && shown.slice(Math.max(0, workingFrom.lines - window.from)).some(event => event.kind === 'end')
-  // The feed's own end line ends it at once, with the "Stopped" it draws: the list of runs says so up to a poll later.
+  // The feed's own end line ends it at once, with the "Stopped" it draws: the list of sessions says so up to a poll later.
   const feedLive = (working && (agentOutcome(shown) === undefined || !endedSince)) || (active && (feedAhead || resumedFor === agentId))
   useEffect(() => {
     if (active && feedAhead && archived !== null) setResumedFor(agentId)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-// A run just started: its title comes in letter by letter, each out of a light blur, as Claude
-// Code on the web shows a new session's. The stand-in row starts it; the run's own row, taking that
+// A session just started: its title comes in letter by letter, each out of a light blur, as Claude
+// Code on the web shows a new session's. The stand-in row starts it; the session's own row, taking that
 // row's place a moment later, goes on from where it was, so the title neither restarts nor jumps
 // to whole. Kept by the title's words, for as long as a reveal lasts. Once it is over the title is
 // plain text again: letters left as finished animations are what iOS Safari leaves half drawn.

@@ -32,7 +32,7 @@ test("the branches a checkout moved through since a time: each one switched from
   }
 })
 
-test("the branches a run made beside its checkout, marked as its own, are among them, never another run's (#2577)", async () => {
+test("the branches a session made beside its checkout, marked as its own, are among them, never another session's (#2577)", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'left-branches-'))
   try {
     git(dir, undefined, 'init', '-q', '-b', 'agent-first')

@@ -9,7 +9,7 @@ import { CONTEXT_LINES } from './context-lines.js'
 
 // One changed file's diff for the Changes pane (#816, #817). The list already says a file is new,
 // modified or deleted; this says what actually changed, without leaving the dashboard for
-// `git diff`. Read against whatever checkout the caller resolved, so a run's diff shows its
+// `git diff`. Read against whatever checkout the caller resolved, so a session's diff shows its
 // worktree and not the project root (#815).
 //
 // The read takes a caller-supplied path, so the guard is here rather than at the call site:
@@ -148,7 +148,7 @@ export interface DiffOptions {
 
 /**
  * The diff for one changed file in the checkout at `cwd`, or, given a `range`, between two
- * commits of the repository at `cwd` (a run's committed change, `session.ts`).
+ * commits of the repository at `cwd` (a session's committed change, `session.ts`).
  *
  * Tracked files diff against `HEAD`, not the index, so a change the agent staged still shows;
  * that also matches `git status --porcelain`, which is what dotted the file in the first place.

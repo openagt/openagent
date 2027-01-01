@@ -5,7 +5,7 @@ import { callerNow, sameLogin, type TeamCaller } from '@openagt/team'
 import type { ProjectRef } from '@openagt/plugins'
 import type { AppContext, AttentionSession } from '@openagt/ui/plugin'
 
-// What the list of what waits on the person has to know of a session (`ui.runs`).
+// What the list of what waits on the person has to know of a session (`ui.sessions`).
 
 /** What that list has to know of the project's sessions, or with none of the ones with no project. Fails where they cannot be read. */
 export async function attentionSessions(project: ProjectRef | undefined, app: Pick<AppContext, 'plugins' | 'projects'>, viewer: TeamCaller | undefined = callerNow()): Promise<ReadonlyMap<string, AttentionSession>> {

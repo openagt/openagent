@@ -265,7 +265,7 @@ test('one added from a tag stays on its tag', async () => {
   }
 })
 
-test('the installed skills a run gets: each its pick names on, each it does not name that is on by default', () => {
+test('the installed skills a session gets: each its pick names on, each it does not name that is on by default', () => {
   const skill = (name: string, on: boolean): InstalledSkill => ({ name, description: name, on, at: '2026-12-18T12:00:00.000Z' })
   const installed = [skill('style', true), skill('notes', false), skill('tone', true)]
   assert.deepEqual(installedInForce(installed, undefined).map(one => one.name), ['style', 'tone'])

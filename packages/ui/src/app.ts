@@ -25,7 +25,7 @@ export interface AttentionRead {
   whole: boolean
 }
 
-/** What the modules on say of the runs items are about, by id, and whether each one answered. */
+/** What the modules on say of the sessions items are about, by id, and whether each one answered. */
 export interface SessionsRead {
   sessions: ReadonlyMap<string, AttentionSession>
   whole: boolean
@@ -57,7 +57,7 @@ export interface App {
    * With no project, a plugin kept per project is asked where it is on in every project, or in one (`AppAttention`).
    */
   attention(args: AttentionArgs): Promise<AttentionRead>
-  /** What the modules on say of the project's runs, or with none of the ones with no project (`AppSessions`). */
+  /** What the modules on say of the project's sessions, or with none of the ones with no project (`AppSessions`). */
   sessions(project: ProjectRef | undefined): Promise<SessionsRead>
   /** The projects something works in now, by id, each once: what every module on says (`AppWorking`). */
   working(): Promise<string[]>

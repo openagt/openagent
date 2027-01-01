@@ -29,7 +29,7 @@ async function skillPackage(root: string, name: string): Promise<string> {
   return dir
 }
 
-test("a run's skills are linked into its checkout for every coding agent, with the command each teaches, hidden from git; the project's own skill of a name and the ones the run leaves out are its own", async () => {
+test("a session's skills are linked into its checkout for every coding agent, with the command each teaches, hidden from git; the project's own skill of a name and the ones the session leaves out are its own", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-module-')))
   const repo = join(base, 'repo')
   try {
@@ -53,14 +53,14 @@ test("a run's skills are linked into its checkout for every coding agent, with t
     assert.deepEqual(path.slice(0, 2), [join(queue, 'bin'), join(tickets, 'bin')])
     assert.equal(await lstat(join(checkout, 'node_modules')).then(() => true, () => false), false, 'nothing in the checkout a package manager rewrites')
     assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
-    assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the run leaves out is out of its checkout')
+    assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the session leaves out is out of its checkout')
     assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
   } finally {
     await rm(base, { recursive: true, force: true })
   }
 })
 
-test("a run's commands still run after the project installs its packages: they are on its agent's PATH, not in the checkout's node_modules", async () => {
+test("a session's commands still run after the project installs its packages: they are on its agent's PATH, not in the checkout's node_modules", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-path-')))
   const repo = join(base, 'repo')
   try {
@@ -86,7 +86,7 @@ test("a run's commands still run after the project installs its packages: they a
   }
 })
 
-test("the skills of the run's copies of other repositories are linked beside the run's own; a skill of a name already there, a module's or the project's, wins", async () => {
+test("the skills of the session's copies of other repositories are linked beside the session's own; a skill of a name already there, a module's or the project's, wins", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-copies-')))
   const had = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = base
@@ -117,7 +117,7 @@ test("the skills of the run's copies of other repositories are linked beside the
   }
 })
 
-test("the skills installed on the computer are linked beside the modules' as the run's picks say over each one's default in its project; a module's skill of a name, and the project's own, win", async () => {
+test("the skills installed on the computer are linked beside the modules' as the session's picks say over each one's default in its project; a module's skill of a name, and the project's own, win", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-installed-module-')))
   const repo = join(base, 'repo')
   const installed = join(base, 'installed')
@@ -140,15 +140,15 @@ test("the skills installed on the computer are linked beside the modules' as the
     const skill = (name: string, on: boolean) => ({ name, description: `The installed ${name}.`, on, at: '2026-12-18T12:00:00.000Z' })
     // `gone` is listed, its folder is not there: nothing is linked for it.
     await settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('tone', false), skill('plain', true), skill('deploy', true), skill('queue', true), skill('gone', true)])
-    // The project's own switches: over each one's default, under the run's picks.
+    // The project's own switches: over each one's default, under the session's picks.
     await settings.set(PROJECT_SWITCHES, { tone: true, plain: false, notes: false }, project)
     await linkSkills({ id: 'a1', project, workspace: checkout, options: { installed: { notes: true, style: false } }, settings }, skills, git, installed)
     const text = (dir: string, name: string) => readFile(join(checkout, dir, name, 'SKILL.md'), 'utf8').catch(() => undefined)
     for (const dir of HARNESS_SKILL_DIRS) {
       assert.match((await text(dir, 'tone')) ?? '', /The installed tone/, `${dir}: off by default, on in the project`)
       assert.equal(await text(dir, 'plain'), undefined, `${dir}: on by default, off in the project`)
-      assert.match((await text(dir, 'notes')) ?? '', /The installed notes/, `${dir}: off by default and in the project, on by the run's pick`)
-      assert.equal(await text(dir, 'style'), undefined, `${dir}: on by default, off by the run's pick`)
+      assert.match((await text(dir, 'notes')) ?? '', /The installed notes/, `${dir}: off by default and in the project, on by the session's pick`)
+      assert.equal(await text(dir, 'style'), undefined, `${dir}: on by default, off by the session's pick`)
       assert.equal(await text(dir, 'gone'), undefined)
       assert.doesNotMatch((await text(dir, 'queue')) ?? '', /The installed queue/, `${dir}: the module's skill of the name wins`)
     }
@@ -159,7 +159,7 @@ test("the skills installed on the computer are linked beside the modules' as the
   }
 })
 
-test("a run in the project's own folder has its skills in a folder of its own, the branches skill among them; the project's folder gets none, and its own skill of a name is not doubled", async () => {
+test("a session in the project's own folder has its skills in a folder of its own, the branches skill among them; the project's folder gets none, and its own skill of a name is not doubled", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-module-')))
   const repo = join(base, 'repo')
   try {

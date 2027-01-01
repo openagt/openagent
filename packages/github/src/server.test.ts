@@ -16,9 +16,9 @@ import { cliWiring } from './host-accounts.js'
 import type { InboxLine } from '@openagt/agent-driver'
 import { checksHelp, fixPr, sessionPrs } from './server.js'
 
-// The run's pull requests, as the row above its message box shows them.
+// The session's pull requests, as the row above its message box shows them.
 
-/** A repository with no folder here is read at GitHub by its name (`requests --repo`): gh is scripted, as the account runs use, and says what each was asked. */
+/** A repository with no folder here is read at GitHub by its name (`requests --repo`): gh is scripted, as the account sessions use, and says what each was asked. */
 const ghAsked: string[] = []
 /** The repositories whose open requests' checks were read, by name, apart. */
 const checksAsked: string[] = []
@@ -40,7 +40,7 @@ cliWiring.deps = {
 const SESSION = '2026-11-26T00-43-44-681Z'
 const found = (said: Partial<SessionSummary>) => async (): Promise<SessionSummary[]> => [sessionSummary(said)]
 
-test("a run's copies' pull requests are its own too, after the project's: a session with no project has only theirs", async () => {
+test("a session's copies' pull requests are its own too, after the project's: a session with no project has only theirs", async () => {
   const own = { number: 47, url: 'https://github.com/o/test-project/pull/47' }
   const copy = { repo: 'oa-newuser', number: 9, url: 'https://github.com/o/oa-newuser/pull/9' }
   const both = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found({ pr: own, copyPrs: [copy] }) }) })
@@ -50,7 +50,7 @@ test("a run's copies' pull requests are its own too, after the project's: a sess
 })
 
 test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; they are kept as its own", async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'run-prs-'))
+  const dir = mkdtempSync(join(tmpdir(), 'session-prs-'))
   try {
     const git = (at: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: at } })
     git('2026-12-05T21:38:00Z', 'init', '-q', '-b', 'agent-merged-pr-leaves-queue')
@@ -95,7 +95,7 @@ test("a working session's requests are read off its checkout, as soon as each is
 })
 
 test("a working session's requests from any branch of its copies are its own as soon as each is opened: one from a second checkout made in the copy too (vikejs/vike#3858, #2577)", async () => {
-  const config = mkdtempSync(join(tmpdir(), 'run-prs-copies-'))
+  const config = mkdtempSync(join(tmpdir(), 'session-prs-copies-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = config
   try {
@@ -134,7 +134,7 @@ test("a working session's requests from any branch of its copies are its own as 
 })
 
 test("a working session's requests opened from a clone outside it are its own as soon as each is opened, as it noted them: another repository's read at GitHub by its name, the project's own with its earlier ones (#2664)", async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'run-prs-noted-'))
+  const dir = mkdtempSync(join(tmpdir(), 'session-prs-noted-'))
   try {
     execFileSync('git', ['init', '-q', '-b', 'agent-assets'], { cwd: dir })
     execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/vikejs/vike.git'], { cwd: dir })
@@ -150,7 +150,7 @@ test("a working session's requests opened from a clone outside it are its own as
     assert.deepEqual((await sessionPrs(working, { agentId: SESSION })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
     assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")
-    // Read again, each stands as GitHub said, and both are kept as the run's.
+    // Read again, each stands as GitHub said, and both are kept as the session's.
     assert.deepEqual((await sessionPrs(working, { agentId: SESSION })).map(pr => [pr.number, pr.state]), [
       [3873, 'open'],
       [263, 'open'],
@@ -165,7 +165,7 @@ test("a working session's requests opened from a clone outside it are its own as
   }
 })
 
-test("a failed check: a press asks the run, with the check's log, never while it works", async () => {
+test("a failed check: a press asks the session, with the check's log, never while it works", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fix-checks-'))
   try {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
@@ -179,7 +179,7 @@ test("a failed check: a press asks the run, with the check's log, never while it
     let status: SessionStatus = 'done'
     const host = rpcHost({ root: dir, project: async () => project, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ status, branch: 'agent-fix', pr: { number: 5, url } })], steer: async (_run, line) => void said.push(line) }) })
 
-    // The press is offered: whatever else may hand the run its red check, a press while it works is refused (#3003).
+    // The press is offered: whatever else may hand the session its red check, a press while it works is refused (#3003).
     assert.deepEqual(await checksHelp(host, { agentId: SESSION, url }), { asked: false })
 
     // Never while it works.

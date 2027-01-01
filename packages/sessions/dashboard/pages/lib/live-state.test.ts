@@ -34,11 +34,11 @@ describe('pendingChoices', () => {
     // says the question's audience is gone. Rendering past it left the panel answerable forever.
     const end: SessionEvent = { kind: 'end', ok: false, stopped: true, detail: 'its process died without reporting an end' }
     expect(pendingChoices([choice('c1', 'One?'), choice('c2', 'Two?'), end])).toEqual([])
-    // A gate asked after a (continued) run's next leg opens fresh — end only closes what came before.
+    // A gate asked after a (continued) session's next leg opens fresh — end only closes what came before.
     expect(pendingChoices([choice('c1', 'One?'), end, choice('c2', 'Two?')]).map(c => c.id)).toEqual(['c2'])
   })
 
-  // A run that asks ENDS on its question (#1774): waiting, its checkout kept for the answer.
+  // A session that asks ENDS on its question (#1774): waiting, its checkout kept for the answer.
   test('a question stays open through an end that says waiting', () => {
     const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
     expect(pendingChoices([choice('q', 'Which?'), waiting]).map(c => c.id)).toEqual(['q'])
@@ -78,7 +78,7 @@ describe('isAgentActive', () => {
     expect(isAgentActive(resumed)).toBe(true)
   })
 
-  test("a line the stopped turn's agent wrote after its end does not take the run up again; the next prompt does", () => {
+  test("a line the stopped turn's agent wrote after its end does not take the session up again; the next prompt does", () => {
     const stopped = [
       { kind: 'driver', event: { type: 'start', prompt: 'Run sleep 90 in the background' } },
       { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', since: '2026-12-07T01:12:16.576Z', command: 'sleep 90' }] } },
@@ -94,39 +94,39 @@ describe('isAgentActive', () => {
 describe('currentAgentEvents', () => {
   const session = (workspace: string): SessionEvent => ({ kind: 'session', driver: 'claude', workspace, fake: false })
 
-  test('returns the feed whole when no run has opened yet', () => {
+  test('returns the feed whole when no session has opened yet', () => {
     const events: SessionEvent[] = [{ kind: 'log', message: 'warming up' }]
     expect(currentAgentEvents(events)).toEqual(events)
   })
 
-  test('keeps a single run intact, session-first', () => {
+  test('keeps a single session intact, session-first', () => {
     const events: SessionEvent[] = [session('/repo'), { kind: 'log', message: 'go' }, { kind: 'end', ok: true }]
     expect(currentAgentEvents(events)).toEqual(events)
   })
 
-  test('drops a previous run once a new run opens (the bug)', () => {
+  test('drops a previous session once a new session opens (the bug)', () => {
     const events: SessionEvent[] = [
       session('/repo'),
-      { kind: 'log', message: 'run 1' },
+      { kind: 'log', message: 'session 1' },
       { kind: 'end', ok: true },
       session('/repo'),
-      { kind: 'log', message: 'run 2' },
+      { kind: 'log', message: 'session 2' },
     ]
-    expect(currentAgentEvents(events)).toEqual([session('/repo'), { kind: 'log', message: 'run 2' }])
+    expect(currentAgentEvents(events)).toEqual([session('/repo'), { kind: 'log', message: 'session 2' }])
   })
 
-  test('a just-finished second run keeps its own end, not the first run', () => {
+  test('a just-finished second session keeps its own end, not the first session', () => {
     const events: SessionEvent[] = [
       session('/repo'),
-      { kind: 'log', message: 'run 1' },
+      { kind: 'log', message: 'session 1' },
       { kind: 'end', ok: true },
       session('/repo'),
-      { kind: 'log', message: 'run 2' },
+      { kind: 'log', message: 'session 2' },
       { kind: 'end', ok: false, stopped: true },
     ]
     expect(currentAgentEvents(events)).toEqual([
       session('/repo'),
-      { kind: 'log', message: 'run 2' },
+      { kind: 'log', message: 'session 2' },
       { kind: 'end', ok: false, stopped: true },
     ])
   })
@@ -145,7 +145,7 @@ describe('cardOutcome', () => {
 })
 
 describe('agentOutcome', () => {
-  test('undefined while the run is still going', () => {
+  test('undefined while the session is still going', () => {
     expect(agentOutcome([{ kind: 'log', message: 'hi' }])).toBeUndefined()
   })
 

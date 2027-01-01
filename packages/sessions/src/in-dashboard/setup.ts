@@ -12,7 +12,7 @@ import { hasAddedAccount } from '../accounts/accounts.js'
 
 /** How a coding agent's CLI is on this computer, and what a press does about what is missing. */
 export interface AgentState {
-  /** The agent, by the id a run's options name it by. */
+  /** The agent, by the id a session's options name it by. */
   agent: string
   /** Its name for a person: `Claude Code`. */
   label: string
@@ -24,7 +24,7 @@ export interface AgentState {
   problem?: string
   /** What a press does about it, when the agent's package declared a command for it. */
   fix?: DriverFix
-  /** The agent's own login is out, and runs use an added account: the own login is no account to show. */
+  /** The agent's own login is out, and sessions use an added account: the own login is no account to show. */
   ownSignedOut?: true
   /** The install a press started, going on. */
   fixing?: 'install'
@@ -53,7 +53,7 @@ const installs = new Map<string, { fixing?: 'install'; failed?: string }>()
 /** The readiness each agent last said, and when. */
 const kept = new Map<string, { at: number; ready: Promise<DriverReadiness> }>()
 
-/** What `agent` says would stop a run on it here: asked now, or less than a few seconds ago. */
+/** What `agent` says would stop a session on it here: asked now, or less than a few seconds ago. */
 function readinessOf(agent: CodingAgent): Promise<DriverReadiness> {
   const now = setupWiring.now()
   const was = kept.get(agent.id)

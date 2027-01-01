@@ -1,7 +1,7 @@
 import type { AgentMeta, AgentStatus } from '../rows/row.js'
 import type { ProjectRef } from '@openagt/plugins'
 
-// The "New activity" feed (#627): the cross-project stream of run lifecycle transitions that
+// The "New activity" feed (#627): the cross-project stream of session lifecycle transitions that
 // do NOT need the human — an agent started, an agent finished. A page reads it with
 // `readActivity` (`@openagt/sessions/parts`): the notifications-browser plugin's opt-in kind, the counterpart to what
 // waits on the person. Same shape and same "only genuinely new" diff as ui's `waiting.ts`, so the plugin
@@ -41,7 +41,7 @@ export interface ActivityRead {
 
 /** Injectable seam so {@link buildActivity} is unit-testable off disk. */
 export interface ActivityDeps {
-  /** A project's runs, live prepended to the archived history, newest-first. */
+  /** A project's sessions, live prepended to the archived history, newest-first. */
   readAgents: (project: ProjectRef) => Promise<AgentMeta[]>
 }
 
@@ -66,7 +66,7 @@ function activityFor(project: ProjectRef, agent: AgentMeta): Activity {
  * comes back named as one that was *not* read whole (#1623), since "nothing happened there" and
  * "I could not look" are the same empty list to everyone but the notification watcher.
  *
- * The `started` and `finished` items for one agent are told apart by their kind, so a run that is
+ * The `started` and `finished` items for one agent are told apart by their kind, so a session that is
  * still going notifies once (started) and again when it lands (finished). An agent that
  * both starts and finishes between two polls is only ever seen terminal, so it notifies once
  * (finished) — one quick agent, one line.

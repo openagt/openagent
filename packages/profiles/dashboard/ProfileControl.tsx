@@ -25,7 +25,7 @@ function Said({ say, name }: Pick<UiComposerControlProps, 'say'> & { name: strin
   return null
 }
 
-/** The run options on the profile `id`; Default's name none. */
+/** The session options on the profile `id`; Default's name none. */
 function withProfile(options: SessionOptions, id: string): SessionOptions {
   const { profiles: _was, ...rest } = options
   return id === DEFAULT_PROFILE ? rest : { ...rest, profiles: { profile: id } }

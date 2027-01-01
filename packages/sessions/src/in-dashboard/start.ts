@@ -56,8 +56,8 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
   const prompt = typeof start.prompt === 'string' ? start.prompt.trim() : ''
   // The images and the files are taken by their names, or refused, by the sessions themselves.
   if (prompt === '' && images.length + files.length === 0) return { ok: false, error: 'a prompt, an image or a file is required' }
-  if (options !== undefined && !isSessionOptions(options)) return { ok: false, error: 'The run options are one object per module.' }
-  if (title !== undefined && (typeof title !== 'string' || title.trim() === '')) return { ok: false, error: 'A run is named in words.' }
+  if (options !== undefined && !isSessionOptions(options)) return { ok: false, error: 'The session options are one object per module.' }
+  if (title !== undefined && (typeof title !== 'string' || title.trim() === '')) return { ok: false, error: 'A session is named in words.' }
   const project = await host.project()
   const picked = isPublishPick(publish) ? publish : (await profileStart(host, options?.profiles?.profile)).publish
   const place = (project ? await worksInOf(options ?? {}, picked, host) : undefined)?.place ?? 'branch'

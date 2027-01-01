@@ -17,7 +17,7 @@ async function withProfiles(profiles: Record<string, ProfileOptions>) {
   return settings
 }
 
-test("a run started by no launcher is on what the Default profile has its coding agent start on, whichever agent is that profile's", async () => {
+test("a session started by no launcher is on what the Default profile has its coding agent start on, whichever agent is that profile's", async () => {
   assert.deepEqual(await defaultsFor(memorySettings(), 'claude-code'), {}, 'nothing picked')
   const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', context: 500_000, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'astra', account: 'Home' } } } } })
   assert.deepEqual(await defaultsFor(settings, 'claude-code'), { model: 'opus', effort: 'high', account: 'Work' })

@@ -1,14 +1,14 @@
 // skills' part of a session's options: which skills it gets.
 
-/** skills' slice: which of the project's own skills the run gets, and which of the skills installed on the computer. The modules' skills are their plugins' to switch (`PluginsOptions`). */
+/** skills' slice: which of the project's own skills the session gets, and which of the skills installed on the computer. The modules' skills are their plugins' to switch (`PluginsOptions`). */
 export interface SkillsOptions {
   /**
-   * Which of the project's own skills the run gets: every one, none, or the ones named. Absent, its
+   * Which of the project's own skills the session gets: every one, none, or the ones named. Absent, its
    * profile's, and every one when that names none. A named skill the project does not have is not there.
    */
   project?: 'all' | 'none' | string[]
   /**
-   * The skills installed on the computer (Settings › Skills) the run gets or goes without, by
+   * The skills installed on the computer (Settings › Skills) the session gets or goes without, by
    * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its project's
    * switch, else its own default, picked as it was installed. A named skill the computer does not
    * have is not there.

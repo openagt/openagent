@@ -16,13 +16,13 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // automations a person made with "New automation", the commands the project's skills schedule, as
 // the project's files say them now, and those the skills of the plugins on in it schedule.
 //
-// A row is the same whichever group it is in, two lines after the mark of its last run: its name with
-// what it says it does and a small tag of what its runs do when they finish (open a pull request,
+// A row is the same whichever group it is in, two lines after the mark of its last session: its name with
+// what it says it does and a small tag of what its sessions do when they finish (open a pull request,
 // merge every PR, or what its skill says, as "Only updates tickets"), and its
-// three controls: "Run now" starts one run of it at once (`scheduler now`), "Edit" opens its dialog
+// three controls: "Run now" starts one session of it at once (`scheduler now`), "Edit" opens its dialog
 // (`EditPanel.tsx`), both in a "⋯" on a phone, and its switch says whether it runs by itself
 // (`switch`); then one line of its picks (when it runs, how many agents at once) and of where it
-// stands (when it last ran or that its last run failed, and what the scheduler last decided for it). One dialog or form is open at a time, and nothing opens over one
+// stands (when it last ran or that its last session failed, and what the scheduler last decided for it). One dialog or form is open at a time, and nothing opens over one
 // that holds a change not saved yet.
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
@@ -136,7 +136,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
     return answer
   }
 
-  /** Start one run of a row at once (`scheduler now`): its button says so until the run is started, or why none was. */
+  /** Start one session of a row at once (`scheduler now`): its button says so until the session is started, or why none was. */
   const startNow = async (id: string, project: UiProject, command: string): Promise<void> => {
     setStarting(current => [...current, id])
     await save(id, ask(project, ['now', command]), startedNow)
@@ -283,7 +283,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                               // What held every start back at the scheduler's last look holds one asked for now too: it would start nothing.
                               const unstartable = cannotRun(scheduled) !== undefined || (schedulerStopped(row) === undefined && heldBy(scheduled) === 'every start')
                               return (
-                                // The mark of its last run, then two lines, as a card's row that says more than its name: the name
+                                // The mark of its last session, then two lines, as a card's row that says more than its name: the name
                                 // with what it does, its presses and its switch at the right; then, quieter, its picks and where it
                                 // stands. Its panel and what its last press answered open under them, on the name's edge.
                                 <li
@@ -297,14 +297,14 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                 >
                                   <div className="flex items-start gap-3">
                                     <span className="flex h-5 w-4 shrink-0 items-center">
-                                      {/* Its last run's state; an empty outline for one that never ran (a state the run words do not name), as its line says. */}
+                                      {/* Its last session's state; an empty outline for one that never ran (a state the session words do not name), as its line says. */}
                                       <SessionMark status={scheduled.lastSession === undefined ? 'never ran' : scheduled.lastSession.failed ? 'failed' : scheduled.lastSession.running ? 'running' : 'done'} />
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate leading-5 max-md:line-clamp-2 max-md:whitespace-normal">
                                         {/* Each is set off at its end, not at its start, so what opens a phone's second line stands under the name. */}
                                         <span className="mr-1 font-medium">{title}</span>{' '}
-                                        {/* What its runs do when they finish, in the words its dialog picks them by. */}
+                                        {/* What its sessions do when they finish, in the words its dialog picks them by. */}
                                         <Badge data-tag className="mr-1 align-[1px]">{publishes(scheduled)}</Badge>{' '}
                                         {/* What it says it does, after its name and quieter, apart from it as a list's row sets its
                                             detail: cut with it at the row's end, and whole in its panel. */}
@@ -544,14 +544,14 @@ function PhoneRowShapes() {
 
 /**
  * A row's second line, joined as a card's row joins its facts: where it stands (when it last ran, that its
- * last run failed, or that it is still going, which opens that run); what holds it or when it starts next,
+ * last session failed, or that it is still going, which opens that session); what holds it or when it starts next,
  * when there is something to say (what the scheduler last decided for it while it is on, or, while the
  * scheduler is stopped, that it does not start; a command the coding agent cannot run says so whatever its
- * switch); then its picks: its pace, and how many agents at once when that is worth saying. What its runs do
+ * switch); then its picks: its pace, and how many agents at once when that is worth saying. What its sessions do
  * when they finish is its tag's, beside its name; its other picks are its Edit dialog's. One line, cut, under a
  * mouse; wrapped whole on a phone.
  */
-/** Who switched the row on (`words`), and when under the pointer; an agent's switch opens its run. */
+/** Who switched the row on (`words`), and when under the pointer; an agent's switch opens its session. */
 function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; project: UiProject; at: string; agent: string | undefined; words: string }) {
   return (
     <Tooltip>

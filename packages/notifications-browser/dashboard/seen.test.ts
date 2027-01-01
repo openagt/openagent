@@ -31,7 +31,7 @@ test('the first read is a baseline; after it, only the new items', () => {
   expect(tracker.observe([pr(1, 'u1'), pr(2, 'u2')], ['p'])).toEqual([])
 })
 
-test("the identity is the caller's, so a run started and the same run finished are two items", () => {
+test("the identity is the caller's, so a session started and the same session finished are two items", () => {
   const tracker = new SeenTracker(activityKey, projectOf)
   expect(tracker.observe([started('r1')], ['p'])).toEqual([])
   expect(tracker.observe([finished('r1')], ['p']).map(item => item.kind)).toEqual(['finished'])

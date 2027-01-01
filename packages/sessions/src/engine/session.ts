@@ -25,45 +25,45 @@ import { detailOf, effortOf, modelOf } from './coding-agent-session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
- * One run (#1774): one list of steps (`steps.ts`): the place it works in, the
+ * One session (#1774): one list of steps (`steps.ts`): the place it works in, the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
  * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
- * the run have steps of their own in it (`SessionPlugin`): its skills linked, ask's question, the person told at its end. A
- * step that prepares the run and fails ends it failed, recorded with what went wrong; the steps that
- * finish it run whatever its end. This process records the run and reclaims
- * the checkout when the agent stops; a run that dies is caught by the sweep, which a scheduler
+ * the session have steps of their own in it (`SessionPlugin`): its skills linked, ask's question, the person told at its end. A
+ * step that prepares the session and fails ends it failed, recorded with what went wrong; the steps that
+ * finish it run whatever its end. This process records the session and reclaims
+ * the checkout when the agent stops; a session that dies is caught by the sweep, which a scheduler
  * runs on every tick.
  *
- * The session keeps the run's live record itself, the card and the diary under `.openagent/`
- * in the checkout, in the run record's shape; this process adds its mark, the pid and the host,
- * and copies the two files onto the branch unchanged when the run ends. When the last turn ended
- * on a question and nothing waited in its inbox, the run ends `waiting`, keeps its checkout, and
- * the answer resumes it (`resumeSession`): the same run, the same record, continued.
+ * The session keeps the session's live record itself, the card and the diary under `.openagent/`
+ * in the checkout, in the session record's shape; this process adds its mark, the pid and the host,
+ * and copies the two files onto the branch unchanged when the session ends. When the last turn ended
+ * on a question and nothing waited in its inbox, the session ends `waiting`, keeps its checkout, and
+ * the answer resumes it (`resumeSession`): the same session, the same record, continued.
  *
- * SIGINT or SIGTERM to this process stops the run: before its agent starts, the steps still to
+ * SIGINT or SIGTERM to this process stops the session: before its agent starts, the steps still to
  * prepare it are skipped; once it has, the agent is asked to end its turn where it is, and its
- * conversation keeps everything up to there. The run is recorded `stopped`, and the checkout is
+ * conversation keeps everything up to there. The session is recorded `stopped`, and the checkout is
  * reclaimed when its branch holds all of it. A second signal ends the agent's process tree at once.
- * That is what a dashboard's Stop sends, the pid being on the live card. A message to a stopped run
- * continues it, as one to any ended run does.
+ * That is what a dashboard's Stop sends, the pid being on the live card. A message to a stopped session
+ * continues it, as one to any ended session does.
  *
  * One-shot: `agent-runner run <prompt>` runs on its own. A scheduler's tick spawns the same thing
  * with the marker already written and the id chosen.
  *
- * The pull request a run's branch has on GitHub is read back; a project that is not there records none.
+ * The pull request a session's branch has on GitHub is read back; a project that is not there records none.
  *
- * A run may be started from a branch other than origin's default (`run --base <ref>`), and with
+ * A session may be started from a branch other than origin's default (`run --base <ref>`), and with
  * its pull request going into one (`run --pr-base <branch>`); both are on its record for its whole
  * life.
  *
- * A run started in the sessions home has no project: it works in a folder of its own there
+ * A session started in the sessions home has no project: it works in a folder of its own there
  * (`../folder/session-folders.ts`), with no branch, no pull request and nothing to reclaim, and its record is
  * kept with the other sessions'.
  */
 
 /**
- * What a run is asked: its prompt, and how far and from where it takes its work. The same whether
- * the run goes on in this process, in a process spawned for it (`runner.ts`), or detached.
+ * What a session is asked: its prompt, and how far and from where it takes its work. The same whether
+ * the session goes on in this process, in a process spawned for it (`runner.ts`), or detached.
  */
 export interface SessionRequest {
   /** What the agent is told, usually a slash command. */
@@ -76,31 +76,31 @@ export interface SessionRequest {
   context?: ContextPick
   /** How far the agent publishes when it finishes (`run --publish`); absent, only what the prompt itself asks. */
   publish?: Publish
-  /** A text handed to the agent with the prompt, after it (`run --attach`), such as what a scheduler's check found: the record keeps it apart from the prompt, which stays the run's name. */
+  /** A text handed to the agent with the prompt, after it (`run --attach`), such as what a scheduler's check found: the record keeps it apart from the prompt, which stays the session's name. */
   attached?: string
-  /** The one task a bare command is started for, when whoever starts it knows (`run --task`), such as the queue entry the scheduler hands `/work-queue`: the run is named after it as it starts. The agent is told nothing of it here. */
+  /** The one task a bare command is started for, when whoever starts it knows (`run --task`), such as the queue entry the scheduler hands `/work-queue`: the session is named after it as it starts. The agent is told nothing of it here. */
   task?: string
-  /** What a bare command works on, all of it, when whoever starts it knows (`run --item`, once each), such as the tickets the scheduler hands `/plan-tickets`: the run is named after the command and them as it starts. The agent is told nothing of them here. */
+  /** What a bare command works on, all of it, when whoever starts it knows (`run --item`, once each), such as the tickets the scheduler hands `/plan-tickets`: the session is named after the command and them as it starts. The agent is told nothing of them here. */
   items?: string[]
   /** The images the prompt goes with, by their names in this computer's image store (`run --image`): the agent looks at them with it. */
   images?: string[]
   /** The files the prompt goes with, by their names in this computer's file store (`run --file`): the agent is told where each is. */
   files?: string[]
-  /** The branch the run's fresh branch starts from (`run --base`); origin's default branch when absent. */
+  /** The branch the session's fresh branch starts from (`run --base`); origin's default branch when absent. */
   base?: string
-  /** The run works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
+  /** The session works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
   inFolder?: true
-  /** The branch the run's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
+  /** The branch the session's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
   prBase?: string
   /** The branch to work on (`run --branch`), one that exists, such as a person's pull request's; a fresh `agent-<id>` when absent. */
   branch?: string
-  /** What the run is started for (`run --for`), kept on its mark: a thread on the git host, by its address. */
+  /** What the session is started for (`run --for`), kept on its mark: a thread on the git host, by its address. */
   for?: string
   /** The scheduler's row that starts it (`run --row`): its log says the scheduler started it. */
   row?: string
   /** Whose words on the git host called for it (`run --called-by`), by their username: its log says the scheduler started it for them. */
   calledBy?: string
-  /** The scheduler's row that started it on its own, nobody asking (`run --row <name> --scheduled`), kept on its mark: the run is the scheduler's (`Lasting.scheduled`). */
+  /** The scheduler's row that started it on its own, nobody asking (`run --row <name> --scheduled`), kept on its mark: the session is the scheduler's (`Lasting.scheduled`). */
   scheduled?: string
   /** The agent's account that started it, no person asking (`run --called-by <login> --by-agent`), kept on its mark (`Lasting.startedBy`). */
   startedBy?: string
@@ -110,44 +110,44 @@ export interface SessionRequest {
   projects?: SessionProject[]
 }
 
-/** What the profile a run is on brings each of its legs. */
+/** What the profile a session is on brings each of its legs. */
 interface OnProfile {
-  /** The profile's run options, as it stands at this leg: the ones the run's record keeps go over them. None when absent. */
+  /** The profile's session options, as it stands at this leg: the ones the session's record keeps go over them. None when absent. */
   profileOptions?: SessionOptions
 }
 
 export interface RunCommandOptions extends SessionRequest, SessionDeps, OnProfile {
   /**
-   * The run's name, already being asked for by whoever starts the run, from before it could make
-   * this run's driver ({@link namedAtStart}); asked for here as the run begins when absent.
+   * The session's name, already being asked for by whoever starts the session, from before it could make
+   * this session's driver ({@link namedAtStart}); asked for here as the session begins when absent.
    */
   naming?: AskedName
-  /** The run's id; minted from the start time when absent. */
+  /** The session's id; minted from the start time when absent. */
   id?: string
   /**
-   * When the run was asked for, ISO: the start its record holds. A scheduler asks, then marks and
-   * spawns, and the seconds between belong to the run: its marker and its record name one start.
+   * When the session was asked for, ISO: the start its record holds. A scheduler asks, then marks and
+   * spawns, and the seconds between belong to the session: its marker and its record name one start.
    * This process's clock when absent.
    */
   startedAt?: string
-  /** Whether the run's marker is already on the branch: a scheduler's tick writes it before it spawns. A person's run marks itself. */
+  /** Whether the session's marker is already on the branch: a scheduler's tick writes it before it spawns. A person's session marks itself. */
   marked?: boolean
   /**
-   * The account asked for at the git host: the session's pick, or its profile's; the account runs
-   * use when absent. The run's record keeps the one it works as, as its git host's module says.
+   * The account asked for at the git host: the session's pick, or its profile's; the account sessions
+   * use when absent. The session's record keeps the one it works as, as its git host's module says.
    */
   gitAccount?: string
-  /** The profile the run is on, by its id (`OPENAGENT_PROFILE`), kept on its mark; Default when absent. */
+  /** The profile the session is on, by its id (`OPENAGENT_PROFILE`), kept on its mark; Default when absent. */
   profile?: string
   /** The session's picks, kept on its mark (`profile.ts` SessionPicks): the enabled plugins it goes without, which of the project's own skills stay in its checkout, which installed skills it gets. */
   pluginsWithout?: string[]
   projectSkills?: ProjectSkillsPick
   installedSkills?: InstalledSkillsPick
-  /** On a computer shared by a team, who the run is for, kept on its mark: every leg takes their logins, and the shared ones. */
+  /** On a computer shared by a team, who the session is for, kept on its mark: every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
 }
 
-/** How a run went, as its command answers it. */
+/** How a session went, as its command answers it. */
 export interface SessionResult {
   id: string
   status: Exclude<CardStatus, 'running'>
@@ -160,10 +160,10 @@ export interface SessionResult {
 }
 
 /**
- * Whether a run is named the moment it starts: not a run another tool marked, whose marker may
+ * Whether a session is named the moment it starts: not a session another tool marked, whose marker may
  * carry its name, nor one whose prompt says nothing of the work (a bare command, images alone),
  * named from its report (`title.ts`); and not when the person turned naming off
- * (`OPENAGENT_NAME_RUN=0`).
+ * (`OPENAGENT_NAME_SESSION=0`).
  */
 export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolean {
   return process.env.OPENAGENT_NAME_SESSION !== '0' && !opts.marked && !namesNoWork(opts.prompt)
@@ -173,22 +173,22 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
   const here = sessionProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? sessionIdFrom(startedAt)
-  // The context it starts with is kept whatever was picked: a record with none is a run from before sessions were capped.
+  // The context it starts with is kept whatever was picked: a record with none is a session from before sessions were capped.
   // With no module that makes checkouts, it works in the project's own folder, where nothing goes past a commit.
   const checkouts = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
   const lasts = lasting(checkouts ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
   const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
 
   return withSessionLock(repo, id, here, async () => {
-    // A person's run marks itself once it works as its accounts (`steps.ts`);
-    // a scheduler's run was marked before it was spawned. The marker never writes `.git/config`, so
-    // the agent's own git is never locked out by it. The run's record waits on it, so it lands after.
+    // A person's session marks itself once it works as its accounts (`steps.ts`);
+    // a scheduler's session was marked before it was spawned. The marker never writes `.git/config`, so
+    // the agent's own git is never locked out by it. The session's record waits on it, so it lands after.
     const card = markerCard({ id, startedAt, prompt: opts.prompt, driver: opts.driver.id, ...modelOf(opts.model), mark })
 
-    // The run's short name is asked for first of all, beside the checkout and the agent's start
-    // rather than after them: the name is the first thing a person watching the run waits on, and
-    // asking takes seconds of its own (`title.ts`). Earlier still when whoever starts the run asked
-    // already (`runProject`, before the git host's account is read), and only for a run that is
+    // The session's short name is asked for first of all, beside the checkout and the agent's start
+    // rather than after them: the name is the first thing a person watching the session waits on, and
+    // asking takes seconds of its own (`title.ts`). Earlier still when whoever starts the session asked
+    // already (`runProject`, before the git host's account is read), and only for a session that is
     // named at start ({@link namedAtStart}).
     const named = opts.naming ?? (namedAtStart(opts) ? askName(opts.driver, opts.prompt) : undefined)
 
@@ -201,7 +201,7 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
         prompt: opts.prompt,
-        // The run's first prompt is from the scheduler's row that started it, else from the person it was started for.
+        // The session's first prompt is from the scheduler's row that started it, else from the person it was started for.
         ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.task !== undefined ? { task: opts.task } : {}),
@@ -218,7 +218,7 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
 }
 
 export interface ResumeOptions extends SessionDeps, OnProfile {
-  /** The run to continue: one that ended `waiting`, or any ended run whose session the driver can resume. */
+  /** The session to continue: one that ended `waiting`, or any ended session whose session the driver can resume. */
   id: string
   /** The user's words to the agent; or, with `answer`, absent. */
   text?: string
@@ -226,21 +226,21 @@ export interface ResumeOptions extends SessionDeps, OnProfile {
   images?: string[]
   /** The files the words go with, by their names in this computer's file store. */
   files?: string[]
-  /** The chosen label or labels, answering the question the run's last turn asked. */
+  /** The chosen label or labels, answering the question the session's last turn asked. */
   answer?: string
-  /** How far the run takes its work from here on: a level, or `null` for none; the level its record names when absent. */
+  /** How far the session takes its work from here on: a level, or `null` for none; the level its record names when absent. */
   publish?: Publish | null
-  /** On a computer shared by a team, whom the run is for, in their role as it stands now; as its record has them when absent. */
+  /** On a computer shared by a team, whom the session is for, in their role as it stands now; as its record has them when absent. */
   startedFor?: TeamCaller
-  /** The scheduler's row that resumes the run, kept on its mark with the time: it counts the run as its own from then on. */
+  /** The scheduler's row that resumes the session, kept on its mark with the time: it counts the session as its own from then on. */
   row?: string
-  /** The plugin whose skill gives that row, kept with it: the leg goes with it, switched on where the run is or not (#2770). */
+  /** The plugin whose skill gives that row, kept with it: the leg goes with it, switched on where the session is or not (#2770). */
   plugin?: string
   /** Who the text or the answer is from: a person, or OpenAgent itself; the scheduler, for a resume its row asks for. */
   by?: By
   /** Whose words on the git host the scheduler's row resumes it for (`run --resume --called-by`), by their username. */
   calledBy?: string
-  /** The model the run goes on with from this leg on (`run --resume --model`), at its own default effort unless one is given; the record's own when absent. */
+  /** The model the session goes on with from this leg on (`run --resume --model`), at its own default effort unless one is given; the record's own when absent. */
   model?: string
   /** How hard the model may think from this leg on (`run --resume --effort`); the record's own when absent, or the model's default when a model is given. */
   effort?: string
@@ -255,8 +255,8 @@ export interface ResumeOptions extends SessionDeps, OnProfile {
 }
 
 /**
- * What was said to the run `id` while no process of it worked, taken, in the order it came; none when nothing waits.
- * A run waiting on its question takes its answer first: a message queued for later is no answer to it, and while
+ * What was said to the session `id` while no process of it worked, taken, in the order it came; none when nothing waits.
+ * A session waiting on its question takes its answer first: a message queued for later is no answer to it, and while
  * no answer waits, the queued ones wait on, untaken.
  */
 async function waitingLines(repo: string, id: string, asking: boolean): Promise<[PromptLine, ...PromptLine[]] | undefined> {
@@ -288,7 +288,7 @@ function accountOf(line: PromptLine): Pick<ResumeOptions, 'account'> {
   return account !== undefined ? { account } : {}
 }
 
-/** The level a line takes the run to from it on, as a resume is given it. */
+/** The level a line takes the session to from it on, as a resume is given it. */
 function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
   if (line.kind !== 'message' || line.publish === undefined) return {}
   if (line.publish === NO_PUBLISH) return { publish: null }
@@ -296,35 +296,35 @@ function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
 }
 
 /**
- * Continue an ended run: the same id, the same record, the same branch. The checkout is the one
- * the run kept, or a new one attached to its branch; a branch that went with the checkout, for
+ * Continue an ended session: the same id, the same record, the same branch. The checkout is the one
+ * the session kept, or a new one attached to its branch; a branch that went with the checkout, for
  * holding nothing, starts again from the base the record names, or origin's default branch. The session resumes by the id the
  * record carries; the diary goes on from where it stopped. A conversation the coding agent no
- * longer has, or a record that names none, is not the end of the run: it goes on in a fresh one,
- * whose agent reads the run's record first (`afresh`). The prompt is the user's text, or the
- * continuation of the question the run ended on with the given answer. The sentence of the publish
- * level the record keeps, or of the one the resume gives the run from here on, is said after it. A run whose work was landed, its branch gone
+ * longer has, or a record that names none, is not the end of the session: it goes on in a fresh one,
+ * whose agent reads the session's record first (`afresh`). The prompt is the user's text, or the
+ * continuation of the question the session ended on with the given answer. The sentence of the publish
+ * level the record keeps, or of the one the resume gives the session from here on, is said after it. A session whose work was landed, its branch gone
  * with that, is no longer recorded as landed once it is on a branch made again: what it does from
  * here is not.
  */
 export async function resumeSession(repo: string, opts: ResumeOptions): Promise<SessionResult> {
   const here = sessionProcess(opts)
-  // Another process of this run, the one that ended it and still records and reclaims, or a
-  // resume started just before this one, goes first: this one waits, then reads the run as that
+  // Another process of this session, the one that ended it and still records and reclaims, or a
+  // resume started just before this one, goes first: this one waits, then reads the session as that
   // one left it.
   return withSessionLock(repo, opts.id, here, async () => {
     const card = await findSession(repo, opts.id, here.logs)
-    if (!card) throw new Error(`no run ${opts.id}`)
-    // Every process of this run is gone by now, so a record still saying running is one whose
+    if (!card) throw new Error(`no session ${opts.id}`)
+    // Every process of this session is gone by now, so a record still saying running is one whose
     // process died before it could end it: the sweep's to close first.
-    if (card.status === 'running') throw new Error(`run ${opts.id} is still recorded running`)
+    if (card.status === 'running') throw new Error(`session ${opts.id} is still recorded running`)
     const previous = runnerMark(card)
-    if (!previous) throw new Error(`run ${opts.id} is not this tool's`)
-    // A run paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
+    if (!previous) throw new Error(`session ${opts.id} is not this tool's`)
+    // A session paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
     const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const codingAgentSessionId = typeof card.caller?.['codingAgentSessionId'] === 'string' ? (card.caller['codingAgentSessionId'] as string) : undefined
-    // What waited for the run: a process before this one took it, or it goes on with it.
+    // What waited for the session: a process before this one took it, or it goes on with it.
     let queued: PromptLine[] = []
     if (opts.inbox) {
       const waiting = await waitingLines(repo, opts.id, card.status === 'waiting')
@@ -345,13 +345,13 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
       prompt = continuationPrompt(title, opts.answer)
       resume = { answer: opts.answer, ...byField(opts.by) }
     } else if (opts.text !== undefined && (opts.text !== '' || Object.keys(attachments(opts)).length > 0)) {
-      // A run stopped before its agent took its own prompt never had it: it goes first, the words after it. One paused
+      // A session stopped before its agent took its own prompt never had it: it goes first, the words after it. One paused
       // then has it waiting first, as it was given (`parkForRestart`): it goes alone.
       const untaken = card.intent && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
       prompt = untaken ? `${card.intent}\n\n${opts.text}` : opts.text
       resume = { text: opts.text, ...attachments(opts), ...byField(opts.by) }
     } else {
-      throw new Error('a text, images or files, or an answer is needed to resume a run')
+      throw new Error('a text, images or files, or an answer is needed to resume a session')
     }
 
     // The level its record names, or the one this resume gives it from here on.
@@ -391,22 +391,22 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
 }
 
 /**
- * The run's own prompt, from whoever gave it, when its record says its agent never took it: a run
- * paused before its first turn goes on with it as the run would have begun, not as a turn going
+ * The session's own prompt, from whoever gave it, when its record says its agent never took it: a session
+ * paused before its first turn goes on with it as the session would have begun, not as a turn going
  * on. None when the agent took it, or the leg recorded nothing.
  */
 function untakenPrompt(leg: Leg): PromptLine | undefined {
-  // The earlier legs' lines come first on the record: a message that continues a run is untaken when none of this leg's says it began.
+  // The earlier legs' lines come first on the record: a message that continues a session is untaken when none of this leg's says it began.
   if (leg.recorded === undefined || leg.recorded.diary.slice(leg.earlier?.diary.length ?? 0).some(line => line.kind === 'start')) return undefined
   return { kind: 'message', text: leg.prompt, ...attachments(leg), ...byField(leg.by) }
 }
 
-/** The scheduler's row `row` as who did something to a run, for `calledBy`'s words when someone's called for it. */
+/** The scheduler's row `row` as who did something to a session, for `calledBy`'s words when someone's called for it. */
 function scheduled(row: string, calledBy: string | undefined): By {
   return { openagent: 'scheduler', row, ...(calledBy !== undefined ? { for: calledBy } : {}) }
 }
 
-/** What the run's record keeps of what its modules found out: where a resume starts from. */
+/** What the session's record keeps of what its modules found out: where a resume starts from. */
 function recordedFacts(card: SessionCard, mark: RunnerMark): SessionFacts {
   const earlier = earlierPrs(card)
   const branches = { ...(card.branch !== undefined ? { branch: card.branch } : {}), ...(mark.baseCommit !== undefined ? { baseCommit: mark.baseCommit } : {}) }
@@ -415,8 +415,8 @@ function recordedFacts(card: SessionCard, mark: RunnerMark): SessionFacts {
 }
 
 /**
- * The run's options, one slice per module, as the run was asked them and its record keeps them,
- * over its profile's, slice by slice: within a module's slice, what the run was asked wins, and the
+ * The session's options, one slice per module, as the session was asked them and its record keeps them,
+ * over its profile's, slice by slice: within a module's slice, what the session was asked wins, and the
  * profile gives the rest (the plugins it goes without, the project's skills it gets, its accounts).
  */
 function optionsOf(mark: RunnerMark, branch: string | undefined, profile: SessionOptions = {}): SessionOptions {
@@ -426,7 +426,7 @@ function optionsOf(mark: RunnerMark, branch: string | undefined, profile: Sessio
 
 /**
  * The options of a leg a scheduler's row resumed, with the plugin whose skill gives the row: the
- * leg goes with it where the run is, switched on there or not. The reply row of the project a run
+ * leg goes with it where the session is, switched on there or not. The reply row of the project a session
  * of another project opened a pull request in wakes it in its own project, which may have GitHub
  * replies off: the leg still gets the plugin's skill and its owed list, to clear what it answers (#2770).
  */
@@ -449,31 +449,31 @@ function isSlice(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The project a run in `dir` is in, as a module is handed it; none for a run in the sessions home, which has no project. */
+/** The project a session in `dir` is in, as a module is handed it; none for a session in the sessions home, which has no project. */
 export async function projectOf(dir: string, git: GitRunner): Promise<ProjectRef | undefined> {
   if ((await sessionsHomeOf(dir)) !== undefined) return undefined
   const remote = await repositoryAddress(dir, git)
   return { id: projectId(dir), name: await projectNameOf(dir, git), dir, ...(remote !== undefined ? { remote } : {}) }
 }
 
-/** What a leg starts from beside what its steps share: the run's modules, and what the run brings them. */
+/** What a leg starts from beside what its steps share: the session's modules, and what the session brings them. */
 interface LegStart {
   plugins: Plugins
-  /** What a resume brings; none for a fresh run. */
+  /** What a resume brings; none for a fresh session. */
   resume?: SessionInput
-  /** What the run's modules found out on its earlier legs. */
+  /** What the session's modules found out on its earlier legs. */
   facts: SessionFacts
-  /** The branch a fresh run was told to work on (`run --branch`). */
+  /** The branch a fresh session was told to work on (`run --branch`). */
   branch?: string
-  /** The run options of the profile the run is on, as it stands at this leg. */
+  /** The session options of the profile the session is on, as it stands at this leg. */
   profile?: SessionOptions
 }
 
 /**
- * A leg of the run, through its steps in their order (`steps.ts`). A signal stops the run:
+ * A leg of the session, through its steps in their order (`steps.ts`). A signal stops the session:
  * the first asks the agent to end its turn where it is, as Esc does in Claude Code, and the driver
  * ends its process tree only when it cannot ask or the agent does not stop; a second one ends the
- * tree at once. The handlers stay until this process is done, so a signal that comes while the run
+ * tree at once. The handlers stay until this process is done, so a signal that comes while the session
  * records and reclaims never kills it halfway through a write. A finishing step that fails is said
  * on the log, and the others go on.
  */
@@ -488,14 +488,14 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<Sess
   const unpause = pausable(stop)
   try {
     const { plugins } = start
-    // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
+    // A session is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a session of a project.
     leg.here.logs = { projects: projectFolders(plugins.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
     const ctx: SessionContext = {
       id: leg.id,
       ...(project ? { project } : {}),
-      // The run's first prompt, also on a resume: what continues it is the agent's (`leg.prompt`).
+      // The session's first prompt, also on a resume: what continues it is the agent's (`leg.prompt`).
       prompt: leg.card.intent ?? leg.prompt,
       ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
       options,
@@ -514,7 +514,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<Sess
     const { outcome, errors } = await runPipeline(stepsOf(leg, on), ctx)
     for (const { step, error } of errors) leg.here.log(`[agent-runner] could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
-    // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.
+    // after the session's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.
     if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? leg.queued ?? [], leg.cutOff ?? [], untakenPrompt(leg))
     const { branch, reclaimed } = ctx.facts['git-branches'] ?? {}
     const pr = ctx.facts.github?.pr
@@ -533,7 +533,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<Sess
     unpause()
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
-    // The run's environment was this process's for the leg alone.
+    // The session's environment was this process's for the leg alone.
     leg.leaveEnvironment?.()
   }
 }

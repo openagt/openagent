@@ -24,7 +24,7 @@ export const QUIET_PRESS = 'focus-ring relative z-10 rounded-sm pointer-fine:hov
 
 /**
  * Where a ticket stands, in a word of one size, what it waits on in a tooltip. A claim's mark is
- * its run's, and with `standing` (a list's row, where "Claimed" is the group's name or the filter's)
+ * its session's, and with `standing` (a list's row, where "Claimed" is the group's name or the filter's)
  * its word says how the claim stands too, never by the mark's colour alone ({@link claimSaid}).
  */
 export function StageWord({ ticket, standing = false }: { ticket: WorkspaceTicket; standing?: boolean }) {
@@ -41,8 +41,8 @@ export function StageWord({ ticket, standing = false }: { ticket: WorkspaceTicke
 }
 
 /**
- * How a claim stands, as the ticket's page says it: its run at work or waiting on the person, or
- * the run ended ("Session done"); a claim held by anything but one of the project's runs, a person or
+ * How a claim stands, as the ticket's page says it: its session at work or waiting on the person, or
+ * the session ended ("Session done"); a claim held by anything but one of the project's sessions, a person or
  * another computer, by its holder's name.
  */
 export function claimSaid(ticket: WorkspaceTicket): string {
@@ -53,8 +53,8 @@ export function claimSaid(ticket: WorkspaceTicket): string {
 }
 
 /**
- * A claim's mark, of the stage marks' one size: the holding run's own while one of the project's
- * runs holds it (pulsing while it works or waits), a still one for any other holder.
+ * A claim's mark, of the stage marks' one size: the holding session's own while one of the project's
+ * sessions holds it (pulsing while it works or waits), a still one for any other holder.
  */
 function ClaimMark({ ticket }: { ticket: WorkspaceTicket }) {
   if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="idle" className="size-3" />

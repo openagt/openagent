@@ -43,9 +43,9 @@ test('setup saves the webhook for this user only, and send posts to it with no p
     assert.equal(saved.code, 0)
     assert.equal((await readFile(webhookFile(env), 'utf8')).trim(), url)
     assert.equal((await stat(webhookFile(env))).mode & 0o777, 0o600)
-    const sent = await cli(env, 'send', 'gemstack: a run is waiting for you')
+    const sent = await cli(env, 'send', 'gemstack: a session is waiting for you')
     assert.deepEqual([sent.code, sent.json], [0, { ok: true, source: 'saved' }])
-    assert.deepEqual(bodies, [{ content: 'gemstack: a run is waiting for you', allowed_mentions: { parse: [] } }])
+    assert.deepEqual(bodies, [{ content: 'gemstack: a session is waiting for you', allowed_mentions: { parse: [] } }])
     assert.deepEqual((await cli(env, 'status')).json, { ok: true, webhook: true, source: 'saved' })
   } finally {
     server.close()

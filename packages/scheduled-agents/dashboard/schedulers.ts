@@ -9,7 +9,7 @@ import type { DriverEffort } from '@openagt/agent-driver/browser'
 // `status` promises reads as absent, and a project whose scheduler cannot be read is a row that
 // says why.
 
-/** How a row's runs may end, as a person picks it, in the order offered, with its label: the default first. */
+/** How a row's sessions may end, as a person picks it, in the order offered, with its label: the default first. */
 export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
   pr: 'Open a pull request',
   merge: 'Merge every pull request',
@@ -38,19 +38,19 @@ export interface AutomationStatus {
   on: boolean
   /** While it is on: when it was switched on, ISO, and who did, where that was kept. */
   switchedOn?: { at: string; by?: SwitchedOnBy }
-  /** How a run of the command ends on this computer: the pick made here, else a pull request. None of the row's while it {@link finishes} its own way. */
+  /** How a session of the command ends on this computer: the pick made here, else a pull request. None of the row's while it {@link finishes} its own way. */
   publish: PublishPick
-  /** How its runs end, in its skill's one line, for a row that offers no choice (`Only updates tickets. It never opens a pull request.`). */
+  /** How its sessions end, in its skill's one line, for a row that offers no choice (`Only updates tickets. It never opens a pull request.`). */
   finishes?: string
   /** This computer's pace for the command, where a person set one: it stands in for the skill's interval. */
   pace?: PacePick
-  /** How many runs of the command its skill lets be in flight at once, when it is more than one. */
+  /** How many sessions of the command its skill lets be in flight at once, when it is more than one. */
   skillAgents?: number
-  /** This computer's number of runs of the command in flight at once, where a person set one: it stands in for the skill's. */
+  /** This computer's number of sessions of the command in flight at once, where a person set one: it stands in for the skill's. */
   agents?: number
   /** What the command's skill does, in the skill's own words, when it says. */
   description?: string
-  /** Whether the row also resumes runs its check names: those go on with their own coding agent, model and publish level, and the picks are for the runs it starts. */
+  /** Whether the row also resumes sessions its check names: those go on with their own coding agent, model and publish level, and the picks are for the sessions it starts. */
   each?: true
   /** Whether the command is an automation the person keeps on this computer alone, not a skill of the project. */
   onThisComputer?: true
@@ -62,49 +62,49 @@ export interface AutomationStatus {
   withPlugin?: string
   /** A shared automation whose file git never had: removing it takes it from nobody else. */
   untracked?: true
-  /** A shared automation whose file is not where a run's checkout starts, as this computer last saw it: that start point. A run of it would start nothing. */
+  /** A shared automation whose file is not where a session's checkout starts, as this computer last saw it: that start point. A session of it would start nothing. */
   notOn?: string
-  /** The command's last run, when it has one: which run, when it started, and whether it failed. */
+  /** The command's last session, when it has one: which run, when it started, and whether it failed. */
   lastSession?: LastSession
-  /** When a tick last started the command, also once that run's session was deleted. */
+  /** When a tick last started the command, also once that session was deleted. */
   startedAt?: string
   /** What the scheduler's last tick decided for the command, when it decided anything. */
   decision?: TickDecision
-  /** The coding agent the command is made for: where its runs are on until a person picks another here. */
+  /** The coding agent the command is made for: where its sessions are on until a person picks another here. */
   home: AgentName
   /** The model its skill names, when it names one. */
   skillModel?: string
-  /** The coding agent that model is a model of: the runs start on it only while they are on that agent. */
+  /** The coding agent that model is a model of: the sessions start on it only while they are on that agent. */
   skillModelAgent?: AgentName
   /** The coding agents that can run the command: those whose own skills folder holds its skill. */
   able: readonly AgentName[]
-  /** The coding agent this computer's runs of the command are on, where a person picked another than the one it is made for. */
+  /** The coding agent this computer's sessions of the command are on, where a person picked another than the one it is made for. */
   runsOn?: AgentName
-  /** The model this computer's runs of the command start on, where a person picked one for the agent its runs are on. A pick made for another agent is none. */
+  /** The model this computer's sessions of the command start on, where a person picked one for the agent its sessions are on. A pick made for another agent is none. */
   model?: string
-  /** How hard this computer's runs of the command think, where a person picked a level for the model they start on. A pick made for another model is none. */
+  /** How hard this computer's sessions of the command think, where a person picked a level for the model they start on. A pick made for another model is none. */
   effort?: string
-  /** The account of its agent's this computer's runs of the command start on, where a person picked one for the agent its runs are on. A pick made for another agent is none. */
+  /** The account of its agent's this computer's sessions of the command start on, where a person picked one for the agent its sessions are on. A pick made for another agent is none. */
   account?: string
 }
 
-/** The coding agent a row's runs are on, on this computer: the one picked here, else the one the row is made for. */
+/** The coding agent a row's sessions are on, on this computer: the one picked here, else the one the row is made for. */
 export function agentOf(command: Pick<AutomationStatus, 'home' | 'runsOn'>): AgentName {
   return command.runsOn ?? command.home
 }
 
 /**
- * The model a row names for its runs on this computer, given the agent they are on: the one picked
+ * The model a row names for its sessions on this computer, given the agent they are on: the one picked
  * here for that agent; else the one its skill names for that agent. None: they start on the
  * person's Default profile's for that agent, as their sessions do. The same rule the scheduler follows.
- * `agent` may be one being tried in the panel: the pick, made for the agent the runs are on now,
+ * `agent` may be one being tried in the panel: the pick, made for the agent the sessions are on now,
  * does not go with another.
  */
 export function modelOf(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'model' | 'skillModel' | 'skillModelAgent'>, agent: AgentName = agentOf(command)): string | undefined {
   return (agent === agentOf(command) ? command.model : undefined) ?? (agent === command.skillModelAgent ? command.skillModel : undefined)
 }
 
-/** A coding agent as the page is given it: its name for a run, its label, and the models it lists. */
+/** A coding agent as the page is given it: its name for a session, its label, and the models it lists. */
 export interface AgentModels {
   value: string
   label: string
@@ -119,7 +119,7 @@ export function modelLabel(agents: readonly AgentModels[], agent: AgentName, id:
   return agents.find(a => a.value === agent)?.models.find(m => m.value === id)?.label ?? id
 }
 
-/** What a row that also resumes runs says beside its picks: a run it continues keeps its own. */
+/** What a row that also resumes sessions says beside its picks: a session it continues keeps its own. */
 export const EACH_KEEPS_OWN = 'Sessions it resumes keep the settings they started with'
 
 /** The levels of effort a model of an agent takes, as the agent lists them: none for a model it does not list, or that takes none. */
@@ -128,7 +128,7 @@ export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, m
 }
 
 /**
- * What a row's runs are on, for its line: the agent, the model when the row names one with the
+ * What a row's sessions are on, for its line: the agent, the model when the row names one with the
  * level picked for it, and the account picked for them ("Claude Code, Opus 5.5 High, account
  * Work"; "Codex").
  */
@@ -139,7 +139,7 @@ export function runsOnWords(command: AutomationStatus, agents: readonly AgentMod
   return `${AGENT_LABELS[agent]}${model === undefined ? '' : `, ${modelLabel(agents, agent, model)}${effort}`}${command.account !== undefined ? `, account ${command.account}` : ''}`
 }
 
-/** A command's last run as the scheduler lists it: the run's id, when it started (ISO), whether it failed, and whether it is still going. */
+/** A command's last session as the scheduler lists it: the session's id, when it started (ISO), whether it failed, and whether it is still going. */
 export interface LastSession {
   id: string
   at: string
@@ -147,7 +147,7 @@ export interface LastSession {
   running?: true
 }
 
-/** A row's last run out of what `status` printed; nothing when it is not what the command promises. */
+/** A row's last session out of what `status` printed; nothing when it is not what the command promises. */
 function lastSessionOf(value: unknown): LastSession | undefined {
   const session = record(value)
   if (typeof session['id'] !== 'string' || session['id'] === '' || !isTime(session['at'])) return undefined
@@ -196,7 +196,7 @@ export interface SchedulerRow {
   commands: AutomationStatus[]
   /** The skills whose `schedule` cannot be read, and the automations kept on this computer that are not listed. */
   unreadable: UnreadableSchedule[]
-  /** Each coding agent's accounts on this computer, by name, in the order its runs try them: what a row's account is picked from. */
+  /** Each coding agent's accounts on this computer, by name, in the order its sessions try them: what a row's account is picked from. */
   codingAccounts: Partial<Record<AgentName, string[]>>
 }
 
@@ -275,7 +275,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     const decision = decisions.find(d => d.command === command && !d.outcome.startsWith(UNREADABLE) && !d.outcome.startsWith(UNLISTED))
     const skillModel = typeof row['model'] === 'string' && row['model'] !== '' ? { skillModel: row['model'], skillModelAgent: isAgent(row['modelAgent']) ? row['modelAgent'] : DEFAULT_AGENT } : {}
     const model = modelPick['agent'] === on && typeof modelPick['model'] === 'string' && modelPick['model'].trim() !== '' ? { model: modelPick['model'] } : {}
-    // A level picked for another model than the one the runs start on is none, and so is an account picked for another agent.
+    // A level picked for another model than the one the sessions start on is none, and so is an account picked for another agent.
     const inForce = modelOf({ home, ...(on !== home ? { runsOn: on } : {}), ...model, ...skillModel })
     commands.push({
       command,
@@ -294,7 +294,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       home,
       ...skillModel,
       able: Array.isArray(row['able']) ? AGENTS.filter(agent => (row['able'] as unknown[]).includes(agent)) : AGENTS,
-      // The agent the row is made for is no pick, whatever the state still holds; and a model picked for another agent than the one its runs are on is none.
+      // The agent the row is made for is no pick, whatever the state still holds; and a model picked for another agent than the one its sessions are on is none.
       ...(on !== home ? { runsOn: on } : {}),
       ...model,
       ...(inForce !== undefined && effortPick['agent'] === on && effortPick['model'] === inForce && typeof effortPick['effort'] === 'string' && effortPick['effort'].trim() !== '' ? { effort: effortPick['effort'] } : {}),
@@ -461,7 +461,7 @@ export function withDraft(command: AutomationStatus, draft: PaceDraft): Automati
   return { ...rest, pace: args[0] === 'work' ? { work: true } : { every: args[0]!, ...(args[1] !== undefined ? { at: args[1] } : {}), since: '' } }
 }
 
-/** How many runs of an automation may be in flight at once, as this computer counts: the number set here, else the skill's, one when it says none. */
+/** How many sessions of an automation may be in flight at once, as this computer counts: the number set here, else the skill's, one when it says none. */
 export function atOnce(command: AutomationStatus): number {
   return command.agents ?? command.skillAgents ?? 1
 }
@@ -496,7 +496,7 @@ export function agentsArgs(draft: AgentsDraft): string[] | undefined {
 }
 
 /**
- * How an automation's runs end on this computer, in the few words of its row's tag: the choice
+ * How an automation's sessions end on this computer, in the few words of its row's tag: the choice
  * picked, or, for a row with none, the first sentence of what its skill says ("Only updates tickets").
  */
 export function publishes(command: Pick<AutomationStatus, 'publish' | 'finishes'>): string {
@@ -536,7 +536,7 @@ function waitingWords(command: AutomationStatus, now: Date): string | undefined 
   return nextStart(command, now)
 }
 
-/** That a run of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its runs are on, or, a shared automation, not yet where a run's checkout starts. Nothing for a row that can run. */
+/** That a session of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its sessions are on, or, a shared automation, not yet where a session's checkout starts. Nothing for a row that can run. */
 export function cannotRun(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(command)
   if (!command.able.includes(agent)) return notThere(AGENT_LABELS[agent], AGENT_SKILLS_DIR[agent])
@@ -544,16 +544,16 @@ export function cannotRun(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'a
   return undefined
 }
 
-/** That a skill is not yet where a run's checkout starts: not committed, with no remote; else not on that branch, as this clone or this computer last saw it. */
+/** That a skill is not yet where a session's checkout starts: not committed, with no remote; else not on that branch, as this clone or this computer last saw it. */
 const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ' (as of the last fetch)' : ''}`)
 
 const notThere = (agent: string, dir: string): string => `Cannot start on ${agent}: its skill is not in ${dir}`
 
 /**
  * What the scheduler's last look found holds a row back, whatever its pace: its skill is not where
- * a run's checkout starts, or its coding agent is not ready, which hold back "Run now" too; or the
+ * a session's checkout starts, or its coding agent is not ready, which hold back "Run now" too; or the
  * usage limit, which holds back only the starts the scheduler makes by itself. Nothing for any other look,
- * nor for one run of a row with each: its own agent and usage limit are asked for it, and hold it alone.
+ * nor for one session of a row with each: its own agent and usage limit are asked for it, and hold it alone.
  */
 export function heldBy(command: Pick<AutomationStatus, 'decision'>): 'every start' | 'usage limit' | undefined {
   const held = /^(not on \S+|not ready: |usage limit: )/.exec(command.decision?.outcome ?? '')
@@ -569,12 +569,12 @@ export function checkFailed(command: Pick<AutomationStatus, 'decision'>): boolea
 /** One decision of the scheduler, a tick's or the answer to "Run now", for a person; nothing for one the row already says in another place: that it is switched off, that it started. A wait that is not over is said by {@link decided}, which knows the row. */
 export function outcomeWords(outcome: string | undefined): string | undefined {
   if (outcome === undefined || outcome === 'switched off on this computer' || outcome.startsWith('started ') || outcome.startsWith('resumed ')) return undefined
-  // A row with each says why of each run it did not resume or start: the reason is said as any other.
-  const notGone = /^(?:run \S+ not resumed|no run for \S+): (.*)$/.exec(outcome)
+  // A row with each says why of each session it did not resume or start: the reason is said as any other.
+  const notGone = /^(?:session \S+ not resumed|no session for \S+): (.*)$/.exec(outcome)
   if (notGone) return outcomeWords(notGone[1]!)
   const elsewhere = /^not a command of (.+?): its skill is only under .+, not (\S+)$/.exec(outcome)
   if (elsewhere) return notThere(elsewhere[1]!, elsewhere[2]!)
-  // The latest look's, not the last run's: that run may well have had work.
+  // The latest look's, not the last session's: that session may well have had work.
   if (outcome === 'not due') return 'Nothing waiting now'
   const unpublished = /^not on (\S+?)( as this clone last saw it)?: /.exec(outcome)
   if (unpublished) return notYet(unpublished[1]!, unpublished[2] !== undefined)
@@ -619,7 +619,7 @@ export function nextStart(command: AutomationStatus, now: Date = new Date()): st
 /**
  * What a command that is switched on says of its next start, in one line. Why it cannot start,
  * where the scheduler's last look gave a reason only the tool knows (the usage limit, a check that
- * failed, enough of it running already, a skill that is not where a run starts); else when it
+ * failed, enough of it running already, a skill that is not where a session starts); else when it
  * starts next, by its pace ({@link nextStart}).
  */
 export function startsNext(command: AutomationStatus, now: Date = new Date()): string {
@@ -661,17 +661,17 @@ export function schedulerStatus(row: Pick<SchedulerRow, 'error' | 'on' | 'runnin
   return { label: 'on', tone: 'text-success' }
 }
 
-/** What a row says after a press: the run it started, why none did, or that it failed. */
+/** What a row says after a press: the session it started, why none did, or that it failed. */
 export interface Answered {
   failed?: string
   note?: string
   started?: string
-  /** Whether the run started is one that went on, not a new one. */
+  /** Whether the session started is one that went on, not a new one. */
   resumed?: true
 }
 
 /**
- * What "Run now" answered (`scheduler now`), for the row to say: the run it started, or why
+ * What "Run now" answered (`scheduler now`), for the row to say: the session it started, or why
  * none started, in the page's words for the scheduler's decision. Nothing to do, or one already
  * running, is no failure.
  */
@@ -682,7 +682,7 @@ export function startedNow(answer: ModuleCommandResult): Answered {
   }
   if (answer.error === 'not due') return { note: 'Nothing started. There is no work.' }
   if (answer.error.startsWith('cap reached ')) return { note: `Nothing started. ${outcomeWords(answer.error)}.` }
-  // The dashboard ended the command before it answered: whether it had started the run by then is not known here.
+  // The dashboard ended the command before it answered: whether it had started the session by then is not known here.
   if (answer.error.endsWith(' took too long')) return { failed: 'No answer in time. A session may have started all the same: check when it last ran.' }
   const why = outcomeWords(answer.error) ?? answer.error
   return { failed: `Nothing started. ${/[.!?]$/.test(why) ? why : `${why}.`}` }

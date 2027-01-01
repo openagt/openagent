@@ -2,7 +2,7 @@ import type { DashboardDistribution } from '@openagt/ui/cli'
 
 /**
  * The packages OpenAgent runs (#2394): its `openagent` command serves the dashboard with them
- * (`bin.ts`), and hands this file down to every process the dashboard starts, a run's own among
+ * (`bin.ts`), and hands this file down to every process the dashboard starts, a session's own among
  * them, which loads each package's `./module` from here, resolved from this package's install.
  * The dashboard reads the rest of each package off it: its page and cards (`./dashboard`), its
  * commands, the kinds of data it provides.
@@ -18,18 +18,18 @@ const DISTRIBUTION: DashboardDistribution = [
   // git-branches: a session's checkout and branch of its own, and its copies of repos, what they hold, and its next steps: commit, publish,
   // merge. Without it a session works in the project's own folder.
   { package: '@openagt/git-branches' },
-  // github: OpenAgent's GitHub accounts, which git works as; its skill is in every run of a project on GitHub; a
+  // github: OpenAgent's GitHub accounts, which git works as; its skill is in every session of a project on GitHub; a
   // session's pull requests, the ones that wait on the person, and Settings › Accounts.
   { package: '@openagt/github' },
   // skills: the skills a session gets, linked where it works; Settings › Skills, the skills installed on the
   // computer; and the message box's Skills line.
   { package: '@openagt/skills' },
-  // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
-  // their turns and the run's record, and their accounts with their rotation. This computer's: the
+  // sessions: the coding agents a session can be on (Claude Code and Codex, the CLIs on this computer),
+  // their turns and the session's record, and their accounts with their rotation. This computer's: the
   // accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions' },
   // scheduled-agents: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
-  // the Automations page and card; its skill is in every project's runs.
+  // the Automations page and card; its skill is in every project's sessions.
   { package: '@openagt/scheduled-agents' },
   // The Changes and Files panes.
   { package: '@openagt/ui-pane-changes' },
@@ -48,7 +48,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // the VM agents run in and the red bar across the top while something is critical (#2828). The
   // VM's set-up switches it on in the VM.
   { package: '@openagt/safe' },
-  // notifications-command, a plugin that starts off: the person's command, run when a run on this
+  // notifications-command, a plugin that starts off: the person's command, run when a session on this
   // computer needs them.
   { package: '@openagt/notifications-command' },
   // notifications-browser, a plugin that starts on, kept per person: desktop notifications while
@@ -63,9 +63,9 @@ const DISTRIBUTION: DashboardDistribution = [
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid' },
-  // usage-limit, a beta plugin that starts off: where the runs automations start by
+  // usage-limit, a beta plugin that starts off: where the sessions automations start by
   // themselves stop, one line for every account of this computer, set in Settings › Usage limit. Off,
-  // an automation takes an account until it is at its limit, as a person's run does.
+  // an automation takes an account until it is at its limit, as a person's session does.
   { package: '@openagt/usage-limit' },
   // cleanup, a plugin that starts on, kept per computer: once a day it deletes what old sessions installed
   // and built, and, once a person switches that on, their whole folders.
@@ -75,7 +75,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/computer-resources', on: true },
   // The plugins kept per project: ask and logs start on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
-  // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier runs.
+  // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier sessions.
   { package: '@openagt/logs', on: true },
   // tickets: the tickets and the agent queue they are worked from, with the Tickets and Queue pages.
   { package: '@openagt/tickets' },

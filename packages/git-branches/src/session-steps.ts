@@ -17,18 +17,18 @@ import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
 // anything is linked into it; the copies of its repos; and the checkout reclaimed once the record says how the
 // session ended.
 
-/** The run {@link makeCheckout} makes a checkout for. */
+/** The session {@link makeCheckout} makes a checkout for. */
 export interface CheckoutFor {
   id: string
   /** The project it is in. */
   project: { id: string; dir: string }
   options?: GitBranchesOptions | undefined
-  /** The run goes on, on the branch its record names; absent on its first start. */
+  /** The session goes on, on the branch its record names; absent on its first start. */
   resumed?: { branch?: string | undefined } | undefined
   settings: Settings
 }
 
-/** A run's checkout, once made. */
+/** A session's checkout, once made. */
 export interface Checkout {
   /** The folder its agent works in. */
   workspace: string
@@ -37,20 +37,20 @@ export interface Checkout {
 }
 
 /**
- * The run's checkout of the project, the branches package's one
- * sequence, on a fresh branch or on the one the run was given. A continued run goes on in the
+ * The session's checkout of the project, the branches package's one
+ * sequence, on a fresh branch or on the one the session was given. A continued session goes on in the
  * checkout it kept, or in a new one attached to its branch.
  *
- * A run that makes its own branch writes down the commit the branch was made at, kept for its
- * whole life: the run's own work is what came after it, which is how it is still told apart once
- * it is merged. A branch the run was given holds another run's work, begun elsewhere, and a branch
- * a continued run still has holds its own, so neither writes one; a branch that was gone
+ * A session that makes its own branch writes down the commit the branch was made at, kept for its
+ * whole life: the session's own work is what came after it, which is how it is still told apart once
+ * it is merged. A branch the session was given holds another session's work, begun elsewhere, and a branch
+ * a continued session still has holds its own, so neither writes one; a branch that was gone
  * everywhere, made again from where its base is now, writes the new one.
  */
 export async function makeCheckout({ id, project, options = {}, resumed, settings }: CheckoutFor, git: GitRunner = nodeGitRunner()): Promise<Checkout> {
   const { dir } = project
   // The branch ends up on git's command line: only a branch name goes there. Refused, not dropped:
-  // a run started from the main branch instead would be a silent swap.
+  // a session started from the main branch instead would be a silent swap.
   for (const named of [options.base, options.branch]) if (named !== undefined && !isBranchName(named.replace(/^refs\/remotes\//, ''))) throw new Error(`not a branch name: ${named}`)
   if (resumed) {
     const checkout = await keptCheckout(dir, id, resumed.branch, options.base, git)
@@ -68,10 +68,10 @@ export async function makeCheckout({ id, project, options = {}, resumed, setting
 }
 
 /**
- * The copies of repos a run in a project has beside its checkout, in its session's folder: of the
+ * The copies of repos a session in a project has beside its checkout, in its session's folder: of the
  * ones picked for it (`repos`), and the ones its project adds beside its own (`beside`, their
  * folders), each named beside the ones picked, a repo picked already once. The agent starts in the
- * checkout and would not find them: it is told where each one made now is. Nothing for a run with
+ * checkout and would not find them: it is told where each one made now is. Nothing for a session with
  * none of either.
  */
 export async function copyRepos(id: string, { repos = [], beside = [] }: { repos?: GitBranchesOptions['repos']; beside?: readonly string[] | undefined }, git: GitRunner = nodeGitRunner()): Promise<GitBranchesFacts | undefined> {
@@ -81,14 +81,14 @@ export async function copyRepos(id: string, { repos = [], beside = [] }: { repos
   return { copies: copiesIn(id, folder), ...(added.length > 0 ? { repos: [...repos, ...added] } : {}) }
 }
 
-/** The copies just made in a session's folder, as the run's facts name them. */
+/** The copies just made in a session's folder, as the session's facts name them. */
 function copiesIn(id: string, { path, made }: Awaited<ReturnType<typeof openSessionFolder>>): NonNullable<GitBranchesFacts['copies']> {
   return { folder: path, branch: agentBranchName(id), made: made.map(({ name, from }) => ({ name, from })) }
 }
 
 /**
- * Where a run of the project starts from when its options name nothing: the pick made in the
- * launcher for every next run of the project (`START_FROM`), the branch its folder is on now, or
+ * Where a session of the project starts from when its options name nothing: the pick made in the
+ * launcher for every next session of the project (`START_FROM`), the branch its folder is on now, or
  * origin's copy of one of its branches; origin's default branch with none. A folder on no branch
  * has no local branch to start from.
  */
@@ -102,7 +102,7 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
 
 /**
  * What the agent is told of the repos the task is about, beside the project: the copies of the
- * run's repos made for this start, where each is and where it came from.
+ * session's repos made for this start, where each is and where it came from.
  */
 export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFacts['copies']>): string {
   const copies = made.map(repo => `${join(folder, repo.name)} (copied from ${repo.from})`).join(', ')
@@ -117,7 +117,7 @@ export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFact
  * Injected names, not a command that lists them (Rom, 11-24: cheaper). A project the session has a
  * copy of already is not offered; a resume was told them when it began.
  *
- * The command is this package's, `branches`, which every run's agent has on its PATH (`in-session.ts`),
+ * The command is this package's, `branches`, which every session's agent has on its PATH (`in-session.ts`),
  * a session with no project's too.
  */
 export function projectsToAdd(
@@ -132,7 +132,7 @@ export function projectsToAdd(
 }
 
 /**
- * A continued run's checkout: the one it kept, or a new one attached to its branch; a branch that
+ * A continued session's checkout: the one it kept, or a new one attached to its branch; a branch that
  * went with the checkout, for holding nothing, starts again from `base`, or origin's default branch.
  * A folder in its place that is no checkout (what a server left running wrote after the removal, or a
  * removal cut short) is moved aside: git run in it acts on the project's folder, on the person's branch.
@@ -145,7 +145,7 @@ async function keptCheckout(dir: string, id: string, branch: string | undefined,
   return attachCheckout(dir, { agentId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
 }
 
-/** The commit a checkout just made is at: where the run's own work begins. Nothing when git cannot say. */
+/** The commit a checkout just made is at: where the session's own work begins. Nothing when git cannot say. */
 async function startCommit(checkout: string, git: GitRunner): Promise<{ baseCommit?: string }> {
   const commit = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], checkout).catch(() => '')).trim()
   return commit ? { baseCommit: commit } : {}
@@ -155,11 +155,11 @@ async function startCommit(checkout: string, git: GitRunner): Promise<{ baseComm
  * The checkout goes once its branch holds everything in it (the branches rule) and all of that is
  * merged already. The branch stays on this computer: nothing is pushed here, publishing is the
  * agent's when it was asked, the person's otherwise. A dirty tree keeps the checkout, and so does a
- * branch holding work not merged yet (#2416): a message sent to the run later goes on there, with
- * what it built, and the sweep takes the checkout once the work is merged. So does a run that
+ * branch holding work not merged yet (#2416): a message sent to the session later goes on there, with
+ * what it built, and the sweep takes the checkout once the work is merged. So does a session that
  * committed nothing: its next message goes on there with what it installed and built, the files
- * git ignores, and the sweep takes the checkout once the run has had none for a while (`keepEmpty`).
- * As it ends (`copies`), a run keeps, of its copies of repos, the ones that hold work: the ones it never
+ * git ignores, and the sweep takes the checkout once the session has had none for a while (`keepEmpty`).
+ * As it ends (`copies`), a session keeps, of its copies of repos, the ones that hold work: the ones it never
  * touched go, the ones added while it went on too.
  */
 export async function release({ id, project, checkout, baseCommit, keepEmpty, merged, copies }: EndedSession, git: GitRunner = nodeGitRunner()): Promise<ReleasedFolder> {

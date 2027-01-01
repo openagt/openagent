@@ -28,7 +28,7 @@ import { JumpDetails, jumpState, waitsOn, type JumpAbout } from './JumpDetails.j
 import { useSettingsEntries, type Entry as SettingsEntry } from './SettingsPage.js'
 import { isMobileScreen } from '../lib/use-mobile.js'
 
-// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page, the
+// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the session, the page, the
 // project or the repo meant. The recent sessions and the projects have short keys (#2628): `0`
 // and Enter is the newest session, `v` and Enter the project vike, and so are the letters on its mark
 // in the rail, `vi` (#2782). What this page has read already
@@ -49,9 +49,9 @@ type RepoToAdd = { folder: string } | { address: string }
 
 /** A place to jump to, with where it takes the page, or the repo it offers to add as a project. */
 type Place = JumpRow & {
-  /** Before the name, in a 16 square: a run's state, a page's icon, a project's mark. */
+  /** Before the name, in a 16 square: a session's state, a page's icon, a project's mark. */
   mark: ReactNode
-  /** Quieter, at the right: the project, what the run waits on, its pull request. */
+  /** Quieter, at the right: the project, what the session waits on, its pull request. */
   meta?: (string | undefined)[]
   /** What the details say of it while the highlight is on it. */
   about: JumpAbout
@@ -60,7 +60,7 @@ type Place = JumpRow & {
 /** A page's or a project's icon, as the sidebar draws it, in a row's mark. */
 const iconMark = (Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>): ReactNode => <Icon className="size-4 text-muted-foreground" aria-hidden />
 
-/** Where the runs last opened are kept, newest first, in this browser. */
+/** Where the sessions last opened are kept, newest first, in this browser. */
 const OPENED_KEY = 'oa.jump-opened'
 const OPENED_KEPT = 20
 
@@ -77,7 +77,7 @@ function keepOpened(key: string): void {
   try {
     localStorage.setItem(OPENED_KEY, JSON.stringify([key, ...readOpened().filter(kept => kept !== key)].slice(0, OPENED_KEPT)))
   } catch {
-    // A browser that keeps nothing lists the newest runs as the recent ones.
+    // A browser that keeps nothing lists the newest sessions as the recent ones.
   }
 }
 
@@ -91,7 +91,7 @@ export function openJump(): void {
 
 const sessionKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
 
-/** What tells a result from the others: the place it opens. A session's is its run's key, by which what waits on the person and the runs last opened are known too. */
+/** What tells a result from the others: the place it opens. A session's is its session's key, by which what waits on the person and the sessions last opened are known too. */
 const resultKey = ({ projectId, opens }: UiJumpResult): string => ('session' in opens ? sessionKey(projectId, opens.session) : [`page:${projectId}`, opens.page, ...(opens.path ?? [])].join('/'))
 
 /** One of the modules' `jump.places`. */
@@ -103,7 +103,7 @@ const finderKey = (finder: Finder): string => `${finder.package}/${finder.id}`
 /** The heading of a finder's recent results: "Recent sessions". */
 const recentLabel = (finder: Finder): string => `Recent ${finder.label.toLowerCase()}`
 
-/** How many of a finder's recent results the jump lists before anything is typed, the runs last opened first: the first finder's keyed `0` to `4`. */
+/** How many of a finder's recent results the jump lists before anything is typed, the sessions last opened first: the first finder's keyed `0` to `4`. */
 const RECENT_SHOWN = 5
 
 /** The heading of what waits on the person. */
@@ -141,7 +141,7 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
   projects: readonly ProjectSummary[]
   /** The project picked in the sidebar, or none. */
   scope: string | null
-  /** The run on the page now. */
+  /** The session on the page now. */
   here: { projectId: string | null; agentId: string | null }
   hrefOf: (to: Route) => string
   go: (to: Route) => void
@@ -289,12 +289,12 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
       return [{
         ...row,
         name,
-        // Found by what the run's own row is found by (its branch, its request), and by what waits.
+        // Found by what the session's own row is found by (its branch, its request), and by what waits.
         also: [...(row.also ?? []), ...(item.detail !== undefined ? [item.detail] : [])],
         meta: [scope === null ? label(item.projectId, item.projectName) : undefined, item.words],
       }]
     })
-    // The runs last opened, then the others in their finder's order, of the picked project, not the
+    // The sessions last opened, then the others in their finder's order, of the picked project, not the
     // one on the page; one that waits on the person drawn as it waits.
     const waits = new Map(waitingRows.map(place => [place.key, place]))
     const recentRows = foundRows.filter(({ finder }) => finder.recent)

@@ -7,14 +7,14 @@ import { codingAgent } from '../agents.js'
 import { findSession } from '../record-store.js'
 import { diaryEnd } from './diary-end.js'
 
-// A run its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
+// A session its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
 // 5-hour limit"): its page said the failure and nothing more, and sat there for nine hours, the
 // way on being a message the person had to write ("you were stopped by the limit; it has reset,
 // continue"). The agent said which window stopped it and when that window resets, in the usage
 // reading it gave just before it exited; that is read here, with whether an account of the
-// computer's has room now, so the page can say when the run can go on and go on at one press.
+// computer's has room now, so the page can say when the session can go on and go on at one press.
 
-/** A run its usage limit stopped: the window that did, when it resets, and the account with room now, where the computer has one. */
+/** A session its usage limit stopped: the window that did, when it resets, and the account with room now, where the computer has one. */
 export interface LimitStop {
   /** The usage window that stopped it, as the agent names it: `five_hour`, `seven_day`. */
   window: string
@@ -22,7 +22,7 @@ export interface LimitStop {
   resetsAt: number
   /** The coding agent's service, as a person reads it: `Claude`. */
   agent?: string
-  /** Another account of the agent's on this computer with room now: the run goes on there at once. */
+  /** Another account of the agent's on this computer with room now: the session goes on there at once. */
   roomOn?: string
 }
 
@@ -57,7 +57,7 @@ export function hasRoom(account: AgentAccount, now: number): boolean {
 }
 
 /**
- * The account a run stopped at its limit can go on on now: one with room, of the accounts its runs
+ * The account a session stopped at its limit can go on on now: one with room, of the accounts its sessions
  * may take. Only where there are two or more: with one, the account that stopped it is the one
  * there is, and it has room once its window resets (the turn that hit it marks the others).
  */
@@ -75,7 +75,7 @@ export interface LimitStopDeps {
   env?: NodeJS.ProcessEnv
 }
 
-/** The run `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its coding agent, one of `plugins`'. */
+/** The session `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its coding agent, one of `plugins`'. */
 export async function limitStopOf(plugins: PackagePlugins, root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
   const card = await findSession(root, id).catch(() => undefined)
   if (card?.status !== 'failed') return undefined

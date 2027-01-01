@@ -3,7 +3,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { tellPluginsSwitched } from '../../../../ui/dashboard/lib/plugins-switched.js'
 
-// The host's check of a run's start is asked again once what the modules said would stop the run
+// The host's check of a session's start is asked again once what the modules said would stop the session
 // is fixed; not as the modules' word first comes in, which only finds what stops it (it was asked
 // twice on every load of the launcher), nor before what the session starts with is read.
 
@@ -30,7 +30,7 @@ const noop = () => {}
 const props = { projectId: 'p1', files: [], context: new Set<string>(), addContext: noop, removeContext: noop, toggleContext: noop, onPickProject: noop }
 const signedOut = { module: '@openagt/sessions', kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Claude Code is not signed in' }
 
-test('the check is asked once as the launcher opens, though the modules then say what stops the run; and again once that is fixed', async () => {
+test('the check is asked once as the launcher opens, though the modules then say what stops the session; and again once that is fixed', async () => {
   onAttention.mockResolvedValue({ items: [signedOut], whole: true })
   let read = () => {}
   profileDefaults.mockImplementation(() => new Promise(resolve => (read = () => resolve({ 'agent-driver': { driver: 'codex' } }))))

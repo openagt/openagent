@@ -8,5 +8,5 @@ export type ScreenCall = 'stream' | 'input'
 
 /** Where the page makes `call` to the live screen of the session `agentId`, of a project or with none (`SESSIONS_ID`). */
 export function screenAddress(call: ScreenCall, projectId: string, agentId: string): string {
-  return `${SCREEN_ROUTE}/${call}?project=${encodeURIComponent(projectId)}&run=${encodeURIComponent(agentId)}`
+  return `${SCREEN_ROUTE}/${call}?project=${encodeURIComponent(projectId)}&session=${encodeURIComponent(agentId)}`
 }

@@ -1,7 +1,7 @@
 // The sessions of the E2E stories and the demo (see README.md): `@openagt/sessions`' own, with
-// their checks, their steering and their Stop, whose runs' processes are
+// their checks, their steering and their Stop, whose sessions' processes are
 // `fake-session-bin.js` in place of `agent-runner run`. So a Start goes the whole production way (the
-// dashboard's call, the sessions, a detached run writing the files the dashboard reads) offline, and
+// dashboard's call, the sessions, a detached session writing the files the dashboard reads) offline, and
 // only the coding agent is scripted.
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ import { FAKE_SESSION } from './fixture.js'
 
 /**
  * Where every start and resume of a world appends what it was handed, one JSON line each, when it
- * is set: the only place a story can see it, the run being detached.
+ * is set: the only place a story can see it, the session being detached.
  */
 export const STARTS_FILE_ENV = 'OPENAGENT_E2E_STARTS_FILE'
 
@@ -40,19 +40,19 @@ function record(call: HostCall): void {
   if (file) appendFileSync(file, JSON.stringify(call) + '\n')
 }
 
-/** The run's own process, detached, as agent-runner's is: what it does is in its environment. */
+/** The session's own process, detached, as agent-runner's is: what it does is in its environment. */
 function detach(repo: string, args: string[], env: Record<string, string | undefined>): void {
   const defined = Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined))
-  // Marked with its run's id, as agent-runner's is: what it starts is found as the run's (#2608).
+  // Marked with its session's id, as agent-runner's is: what it starts is found as the session's (#2608).
   const id = args[1]
   spawn(process.execPath, [FAKE_SESSION, ...args], { cwd: repo, env: { ...process.env, ...defined, ...(id !== undefined ? { [AGENT_ID_ENV]: id } : {}) }, detached: true, stdio: 'ignore' }).unref()
 }
 
 async function spawnSession(repo: string, session: SpawnedSession): Promise<void> {
   record({ call: 'start', id: session.id, prompt: session.prompt, ...pick(session, ['driver', 'model', 'publish', 'base']), ...(session.images ? { images: session.images } : {}), ...(session.files ? { files: session.files } : {}) })
-  // A run its process cannot make: refused before it begins, as a run whose checkout cannot be made is.
+  // A session its process cannot make: refused before it begins, as a session whose checkout cannot be made is.
   if (session.prompt.includes('refuse')) throw new Error('the project has no such command')
-  if ((await sessionsHomeOf(repo)) !== undefined) throw new Error('The scripted runs are runs of a project: start this one in a project.')
+  if ((await sessionsHomeOf(repo)) !== undefined) throw new Error('The scripted sessions are sessions of a project: start this one in a project.')
   detach(repo, ['run', session.id], { ...session.env, PROMPT: session.prompt, DRIVER: session.driver, MODEL: session.model, PUBLISH: session.publish, IN_FOLDER: session.inFolder ? '1' : undefined, IMAGES: session.images?.join(','), FILES: session.files?.join('\n') })
 }
 
@@ -75,7 +75,7 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
   return Object.fromEntries(keys.filter(key => from[key] !== undefined).map(key => [key, String(from[key])])) as Partial<Record<K, string>>
 }
 
-/** This computer's sessions with their runs scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
+/** This computer's sessions with their sessions scripted: nothing stands in the way of a session, which needs no coding agent's CLI and no login. */
 export function scriptedSessions(plugins: Plugins): LocalSessions {
   return openSessions({ plugins, spawnSession, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
@@ -105,7 +105,7 @@ const MODELS: Record<string, DriverModel[]> = {
   ],
 }
 
-/** The coding agents scripted as the runs are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
+/** The coding agents scripted as the sessions are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
 export function readyAgents(agents: readonly CodingAgent[]): CodingAgent[] {
   return agents.map(agent => ({
     ...agent,

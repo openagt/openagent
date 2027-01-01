@@ -9,7 +9,7 @@ import { folderName } from '../src/repo-names.js'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 
 // The repos a session works with, under the message box (`composer.control` at `context`): the
-// launcher's menu that picks them into the run's options, and a session's, which adds to the ones it has.
+// launcher's menu that picks them into the session's options, and a session's, which adds to the ones it has.
 
 const onRepos = vi.fn()
 
@@ -49,7 +49,7 @@ const READ = { hosted: [], reposLoading: false, hostedLoading: false }
 const context = () => screen.getByRole('combobox', { name: /^Repos/ })
 
 describe("the session's repos", () => {
-  test("a copy is named by the repo folder's own name, as the run names it", () => {
+  test("a copy is named by the repo folder's own name, as the session names it", () => {
     expect(folderName('/home/me/oss/vike')).toBe('vike')
     expect(folderName('/home/me/oss/vike/')).toBe('vike')
     expect(folderName('C:\\code\\site')).toBe('site')

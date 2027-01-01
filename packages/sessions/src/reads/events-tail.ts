@@ -24,7 +24,7 @@ const POLL_MS = 1000
  * waiting on it forever would freeze its feed.
  *
  * Kept transport-agnostic (a plain `onEvent` callback, not a stream) so the file
- * side can be driven on its own; `session-reads.ts` wires it to the host's stream of a run.
+ * side can be driven on its own; `session-reads.ts` wires it to the host's stream of a session.
  */
 export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => void, onReplayed?: () => void): () => void {
   const tailer = new JsonlTailer<T>(path, onEvent)
@@ -43,7 +43,7 @@ export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => voi
 }
 
 /**
- * Reads the message or the thought a run is writing, from the live file beside its diary, for
+ * Reads the message or the thought a session is writing, from the live file beside its diary, for
  * {@link tailAgentEvents}' `afterPull`: the file changes in the diary's directory, so the diary's
  * watch reads it too. `send` gets the text, with `thought` for a thought, when it changed, and
  * `''` once the file is gone. A file read while it is being written, not yet whole JSON, says
@@ -74,7 +74,7 @@ function livePartial(file: string): { text: string; thought?: true } | undefined
   }
 }
 
-/** Where a relocating tail reads now: a file it follows, a finished run's lines, whole, or nowhere yet (`pending`: ask again shortly). */
+/** Where a relocating tail reads now: a file it follows, a finished session's lines, whole, or nowhere yet (`pending`: ask again shortly). */
 export type TailTarget<T> = { file: string } | { finished: T[] } | { pending: true }
 
 /** Whether the file at `path` holds at least one byte; a file that cannot be read holds nothing. */
@@ -87,28 +87,28 @@ function holdsSomething(path: string): boolean {
 }
 
 /**
- * Tail a run's diary across its relocations: the same read-then-follow as {@link tailEvents},
+ * Tail a session's diary across its relocations: the same read-then-follow as {@link tailEvents},
  * but where the diary is is asked again whenever the tailed file is not there.
  *
- * A run's diary does not sit still. While the run works it is a file in the run's checkout; when
- * the run ends its tool records it and reclaims the checkout, and from then on the diary is the
- * finished run's, read whole from the project's records. A fixed-path tail whose file was
+ * A session's diary does not sit still. While the session works it is a file in the session's checkout; when
+ * the session ends its tool records it and reclaims the checkout, and from then on the diary is the
+ * finished session's, read whole from the project's records. A fixed-path tail whose file was
  * retired went silent *without the final lines* whenever the last `fs.watch` signal was lost —
- * the 1s poll then found the file gone and had nothing to read, so the feed never learned the run
+ * the 1s poll then found the file gone and had nothing to read, so the feed never learned the session
  * ended. This tail treats a missing file as the question it is: it asks `resolve` where the diary
- * is now (`diaryOf` answers the finished run once the checkout is gone, #1472). A new
- * file retargets the same tailer and follows it. A finished run's lines are the same lines the
+ * is now (`diaryOf` answers the finished session once the checkout is gone, #1472). A new
+ * file retargets the same tailer and follows it. A finished session's lines are the same lines the
  * file had, in the same order, so the ones past the count already delivered are sent and the tail
  * ends: a finished diary does not grow. The same file, or no answer, means the diary has not
- * moved, and the tail keeps waiting where it is. A diary that is nowhere yet (`pending`: the run
+ * moved, and the tail keeps waiting where it is. A diary that is nowhere yet (`pending`: the session
  * was started a moment ago and its tool has not made the checkout, or it is being continued and
  * its checkout is on its way back) is asked for again on the same cadence until it has a home,
  * and only then followed; the replay boundary is reported once what that home holds has been
  * delivered, not before: a feed that reconnects swaps what it shows for the replay at the
  * boundary, and a boundary reported with nothing delivered emptied a chat that was full, for as
  * long as the diary took to have a home. Asking even when the file was never seen matters for a
- * short run (#1774): started, ended and reclaimed between two polls, its diary was only ever
- * visible as a finished run.
+ * short session (#1774): started, ended and reclaimed between two polls, its diary was only ever
+ * visible as a finished session.
  *
  * `onReplayed` keeps {@link tailEvents}' once-per-subscription contract: a relocation is not a
  * new replay boundary, so it never fires twice.
@@ -135,12 +135,12 @@ export function tailAgentEvents<T = unknown>(
     delivered++
     onEvent(event)
   }
-  /** The finished run's lines the feed has not had yet; then wait for the run to be resumed. */
+  /** The finished session's lines the feed has not had yet; then wait for the session to be resumed. */
   const finish = (lines: T[]): void => {
     stopFollow?.()
     stopFollow = undefined
     for (const line of lines.slice(delivered)) deliver(line)
-    // A boundary owed for a file that never came: the finished run's lines are the replay.
+    // A boundary owed for a file that never came: the finished session's lines are the replay.
     const boundary = owed
     owed = undefined
     boundary?.()
@@ -190,11 +190,11 @@ export function tailAgentEvents<T = unknown>(
   }
 
   /**
-   * Follow `file` from its start: what is there is the replay, and appends follow. A resumed run's
+   * Follow `file` from its start: what is there is the replay, and appends follow. A resumed session's
    * diary starts with the lines the feed already had, so as many lines as were delivered are skipped.
-   * The same holds when the file is rewritten in place: a run continued in the checkout it kept
+   * The same holds when the file is rewritten in place: a session continued in the checkout it kept
    * has its diary written again, whole, before the new lines, and the tailer reads a rewritten
-   * file from its top. It is one run's diary either way, so what was delivered is skipped again.
+   * file from its top. It is one session's diary either way, so what was delivered is skipped again.
    */
   const begin = (file: string, onReplayedOnce: () => void): void => {
     path = file
@@ -224,9 +224,9 @@ export function tailAgentEvents<T = unknown>(
   }
 
   /**
-   * The diary is nowhere yet, or is a finished run's: ask again after a poll, until it has a home.
-   * A finished run is asked about for as long as the feed is open, since it may be resumed: its diary
-   * is then a file in a checkout again, or, for a resumed run that already ended again, more
+   * The diary is nowhere yet, or is a finished session's: ask again after a poll, until it has a home.
+   * A finished session is asked about for as long as the feed is open, since it may be resumed: its diary
+   * is then a file in a checkout again, or, for a resumed session that already ended again, more
    * finished lines. `replayed` is the boundary still owed, when the diary had no home at first:
    * it is reported once the home's lines are delivered.
    */
@@ -234,7 +234,7 @@ export function tailAgentEvents<T = unknown>(
     if (stopped) return
     waiting = setTimeout(() => {
       waiting = undefined
-      // A finished run is asked about from the shared, cached reads: the question may stay open for hours.
+      // A finished session is asked about from the shared, cached reads: the question may stay open for hours.
       void resolve({ cached: finished }).then(
         next => {
           if (stopped) return

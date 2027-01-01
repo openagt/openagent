@@ -11,8 +11,8 @@ import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
 
-// What the dashboard shows and does of a run that works in the project's own folder (#2963), on real
-// repositories. Whatever is done to the run, the folder keeps what it holds.
+// What the dashboard shows and does of a session that works in the project's own folder (#2963), on real
+// repositories. Whatever is done to the session, the folder keeps what it holds.
 
 const git = nodeGitRunner()
 const ID = '2026-12-20T10-00-00-000Z'
@@ -47,7 +47,7 @@ async function stateOf(dir: string): Promise<unknown> {
   }
 }
 
-test("discarding a run's changes and removing its checkout leave the project's folder it works in, and all it holds, as they are", async () => {
+test("discarding a session's changes and removing its checkout leave the project's folder it works in, and all it holds, as they are", async () => {
   const p = await busyProject()
   try {
     await openInFolder(p.dir, ID, git)
@@ -57,7 +57,7 @@ test("discarding a run's changes and removing its checkout leave the project's f
     assert.deepEqual(await checkout(host, { agentId: ID }), { kept: false }, 'no checkout to remove')
     await removeCheckout(host, { agentId: ID })
     assert.deepEqual(await stateOf(p.dir), before)
-    // A record that does not say where the run worked: git in its own folder would act on the project's.
+    // A record that does not say where the session worked: git in its own folder would act on the project's.
     const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary()] }) })
     assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' })
     assert.deepEqual(await stateOf(p.dir), before)
@@ -66,7 +66,7 @@ test("discarding a run's changes and removing its checkout leave the project's f
   }
 })
 
-test("what a run in the project's folder leaves to do is what it changed there and did not commit, none of the person's own changes; one that changed nothing leaves nothing; Commit asks it for its own changes alone", async () => {
+test("what a session in the project's folder leaves to do is what it changed there and did not commit, none of the person's own changes; one that changed nothing leaves nothing; Commit asks it for its own changes alone", async () => {
   const p = await busyProject()
   try {
     const said: unknown[] = []
@@ -87,7 +87,7 @@ test("what a run in the project's folder leaves to do is what it changed there a
     assert.deepEqual(await pending(), ['draft.md', 'src/new.ts'])
     assert.deepEqual((await worktree(host, { agentId: ID }))?.checkout, { path: p.dir, dirty: true })
     await leaveFolder(p.dir, ID, git)
-    // The person goes on with their own afterwards: it is not the run's.
+    // The person goes on with their own afterwards: it is not the session's.
     await writeFile(join(p.dir, 'later.md'), 'mine\n')
     const left = await handoff(host, { agentId: ID })
     assert.deepEqual([left?.inFolder, left?.branch, left?.pendingFiles, left?.commits], [true, 'my/work', ['draft.md', 'src/new.ts'], []])
@@ -95,7 +95,7 @@ test("what a run in the project's folder leaves to do is what it changed there a
     assert.deepEqual(said, [{ kind: 'message', text: COMMIT_IN_FOLDER_ASK }])
 
     await git(['add', 'src/new.ts', 'draft.md'], p.dir)
-    await git(['commit', '-q', '-m', 'the run\'s'], p.dir)
+    await git(['commit', '-q', '-m', 'the session\'s'], p.dir)
     assert.deepEqual(await pending(), [], 'committed, nothing is left')
   } finally {
     await rm(p.dir, { recursive: true, force: true })

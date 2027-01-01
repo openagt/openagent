@@ -115,7 +115,7 @@ test('a scheduler ending clears its own pid only: a pid another scheduler wrote 
   assert.deepEqual(withoutPid({ ...DEFAULT_STATE, on: true }, 100), { ...DEFAULT_STATE, on: true })
 })
 
-test("a run of an automation opens its pull request until a person picks merge on this computer; an automation whose skill says how its runs finish is told no level, whatever was picked", () => {
+test("a session of an automation opens its pull request until a person picks merge on this computer; an automation whose skill says how its sessions finish is told no level, whatever was picked", () => {
   assert.equal(publishInForce(DEFAULT_STATE, { name: 'post-merge-cleanup' }), 'pr')
 
   const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'merge'), 'publishes', 'triage quick', 'merge')
@@ -163,7 +163,7 @@ test("the cap in force is this computer's number of agents at once, else the ski
   assert.equal(withPick(mine, 'agents', 'plan-tickets', undefined), mine)
 })
 
-test("the coding agent a run is on is this computer's pick, else the one the command is made for; its model is this computer's pick, else its skill's on the agent the skill is made for; none else, where the run starts on the person's own pick", () => {
+test("the coding agent a session is on is this computer's pick, else the one the command is made for; its model is this computer's pick, else its skill's on the agent the skill is made for; none else, where the session starts on the person's own pick", () => {
   const CLAUDE = '.claude/skills'
   const CODEX = '.agents/skills'
   const both = { name: 'update-tickets', dirs: [CLAUDE, CODEX] }
@@ -173,7 +173,7 @@ test("the coding agent a run is on is this computer's pick, else the one the com
   // The skill names its model: it goes with the agent the skill is made for, and with no other.
   const cheap = { ...both, model: 'haiku' }
   assert.deepEqual([modelInForce(state, cheap, 'claude-code'), modelInForce(state, cheap, 'codex')], ['haiku', undefined])
-  // The skill names Codex: its runs are on Codex, on Codex's own default unless the skill names a model too.
+  // The skill names Codex: its sessions are on Codex, on Codex's own default unless the skill names a model too.
   const forCodex = { ...both, agent: 'codex' as const }
   assert.deepEqual([agentInForce(state, forCodex), modelInForce(state, forCodex, 'codex'), modelInForce(state, { ...forCodex, model: 'gpt-5.5' }, 'codex')], ['codex', undefined, 'gpt-5.5'])
   // A person switched that automation to Claude Code here: the skill's model was for Codex, so none.

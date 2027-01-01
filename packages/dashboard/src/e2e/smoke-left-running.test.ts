@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { test } from 'node:test'
 import { needsChrome, smoke } from './smoke.js'
 
-// What a session left running (#2608), in a real browser: a run whose agent leaves a server
+// What a session left running (#2608), in a real browser: a session whose agent leaves a server
 // running and ends, listed in its Activity panel and on the Overview under Left running, with its
 // port and its session, and stopped from there.
 

@@ -62,9 +62,9 @@ export interface ComposerHandle {
 // its right; under it one button (BoxMenu.tsx, his pick A, 2026-11-27) saying the project, the
 // model and its effort, which opens the one menu of everything the session starts with; inside a
 // session, at that row's right, its pull requests or the step that waits, whose card opens on the box.
-// Factored out of the launcher (StartAgentForm) so the run-view chat (AgentComposer) gets the
+// Factored out of the launcher (StartAgentForm) so the session-view chat (AgentComposer) gets the
 // same surface, wired to the same data (files, commands, saved prompts, prefs). The caller owns
-// what happens on submit: the launcher starts a run, the chat says the text to the run. The `@`
+// what happens on submit: the launcher starts a session, the chat says the text to the session. The `@`
 // picker's project list and the `/` list's commands are Composer's own concern, so it loads
 // them here (#743) rather than making every host pass the same lists down.
 export const Composer = forwardRef<ComposerHandle, {
@@ -110,7 +110,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** What stands right on the box: the messages queued for after the turn (`QueuedBar.tsx`). */
   overBox?: ReactNode
   /** Occupies the submit slot while the box is empty (#1455): the session page's Stop while the
-   *  run is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
+   *  session is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
    *  like Claude Code's composer. Typing swaps it for the arrow (a live send still queues), and
    *  without one the slot keeps its collapse-when-empty behavior for the launcher. */
   idleControl?: ReactNode

@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('useStartAgent', () => {
-  test('a start that answers a run is one call, with the picks it was given', async () => {
+  test('a start that answers a session is one call, with the picks it was given', async () => {
     startSession.mockResolvedValue({ ok: true, agentId: 'r1' })
     const { result } = renderHook(() => useStartAgent())
     let started: unknown
@@ -23,7 +23,7 @@ describe('useStartAgent', () => {
     expect(result.current.error).toBeNull()
   })
 
-  test('a refusal is shown as it is, and answers no run', async () => {
+  test('a refusal is shown as it is, and answers no session', async () => {
     startSession.mockResolvedValue({ ok: false, error: 'Claude Code is not signed in.' })
     const { result } = renderHook(() => useStartAgent())
     let started: unknown = 'not yet'

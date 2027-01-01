@@ -85,7 +85,7 @@ export function ChecksGlyph({ sum }: { sum: PrSum }) {
 }
 
 /**
- * The mark of the run's request `pr`: its conflict or its checks, a link to them on GitHub (to the
+ * The mark of the session's request `pr`: its conflict or its checks, a link to them on GitHub (to the
  * request, for a conflict, whose page says it) with each one in its hover. Drawn for an open request
  * (a draft too), or one whose state is not read yet: a merged or closed one has nothing to wait on.
  */
@@ -170,7 +170,7 @@ export function ChecksCard({ projectId, agentId, working, pr, sum }: UiPrChecksP
   )
 }
 
-/** How often the hover asks again who fixes what failed, while it is open: a press here, then the run starting on it. */
+/** How often the hover asks again who fixes what failed, while it is open: a press here, then the session starting on it. */
 const HELP_MS = 3_000
 
 /**

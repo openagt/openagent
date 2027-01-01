@@ -6,7 +6,7 @@ import { sessionFiles } from '../record-store.js'
 import { folderOf } from '../reads/session-reads.js'
 import { liveDir } from './live-card.js'
 
-// The end of a run's diary, for what its last leg came to: whether a usage limit stopped it
+// The end of a session's diary, for what its last leg came to: whether a usage limit stopped it
 // (`limit-stop.ts`), whether its agent did anything at all.
 
 /** How much of the diary's end is read: its last turn's end, many times over, and never the megabytes a long session has. */
@@ -28,7 +28,7 @@ async function fileTail(path: string, bytes: number): Promise<string | undefined
   }
 }
 
-/** The end of the diary of the run `id` of the project at `root`: in the run's checkout while it has one (a dirty one stays), else its record's. `undefined` when it cannot be read. */
+/** The end of the diary of the session `id` of the project at `root`: in the session's checkout while it has one (a dirty one stays), else its record's. `undefined` when it cannot be read. */
 export async function diaryEnd(root: string, id: string): Promise<AnyDiaryLine[] | undefined> {
   const folder = await folderOf(root, id).catch(() => undefined)
   const diary = folder ? join(liveDir(folder.path), logDiaryFile(id)) : (await sessionFiles(root, id).catch(() => undefined))?.diary
@@ -43,7 +43,7 @@ export function actedIn(lines: readonly AnyDiaryLine[], since: string): boolean 
 }
 
 /**
- * Whether the agent of the run `id` did anything since `since`: a leg that failed before it called
+ * Whether the agent of the session `id` did anything since `since`: a leg that failed before it called
  * a tool (its account refused, its program not started) never reached the work. `undefined` when
  * the diary cannot be read.
  */

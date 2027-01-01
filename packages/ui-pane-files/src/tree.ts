@@ -9,33 +9,33 @@ import { listCommitFiles, listFiles } from './list.js'
 import { safeRepoPath } from '@openagt/ui/checkout-file'
 import { fileContent, readFileContent, type FileContent } from './read.js'
 
-// A run's files, for the agent page's Files pane, for as long as git still has them. The run's
-// checkout while it exists; once it is reclaimed, the run's branch, local or on origin; once the
-// branch is gone too, the commit its pull request merged as, or, for a run its main agent landed,
-// the last commit its record kept. A run that ended `done`, `failed` or `stopped` on this computer
+// A session's files, for the agent page's Files pane, for as long as git still has them. The session's
+// checkout while it exists; once it is reclaimed, the session's branch, local or on origin; once the
+// branch is gone too, the commit its pull request merged as, or, for a session its main agent landed,
+// the last commit its record kept. A session that ended `done`, `failed` or `stopped` on this computer
 // and left no checkout, no branch and no pull request changed nothing: its branch went with its
 // checkout because the remote already had everything on it, so the pane shows the project as it
-// is. Any other run is never judged so: one from another computer may simply not have its branch
+// is. Any other session is never judged so: one from another computer may simply not have its branch
 // here. Every source is read through git by ref in the project's own repository, never copied, and
-// never fetched: the pane polls, and a fetch on a poll is a network call. A run none of them is
+// never fetched: the pane polls, and a fetch on a poll is a network call. A session none of them is
 // left for is gone, and says so.
 
-/** Where a run's files are read from. */
+/** Where a session's files are read from. */
 export type AgentFilesAt =
   | { source: 'checkout'; path: string }
   | { source: 'branch'; branch: string; ref: string }
   | { source: 'merge'; number: number; ref: string }
-  /** The run's work was landed and its branch went: the last commit of its work. */
+  /** The session's work was landed and its branch went: the last commit of its work. */
   | { source: 'landed'; ref: string }
-  /** The run changed nothing: the project's default branch. */
+  /** The session changed nothing: the project's default branch. */
   | { source: 'unchanged'; ref: string }
-  /** The run is starting here, its checkout not made yet: the commit it will be made from. */
+  /** The session is starting here, its checkout not made yet: the commit it will be made from. */
   | { source: 'starting'; ref: string }
-  /** The run is recorded running elsewhere, or its pull request is still being looked up: a later read knows. */
+  /** The session is recorded running elsewhere, or its pull request is still being looked up: a later read knows. */
   | { source: 'pending' }
   | { source: 'gone' }
 
-/** What the pane shows for a run: its files at their last state, and where they were read from. */
+/** What the pane shows for a session: its files at their last state, and where they were read from. */
 export type AgentTree =
   | { source: 'checkout' | 'landed' | 'unchanged' | 'starting'; files: string[] }
   | { source: 'branch'; branch: string; files: string[] }
@@ -62,20 +62,20 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 }
 
 /**
- * Where the run `agentId` of the project the host reads has its files: its checkout, else its
+ * Where the session `agentId` of the project the host reads has its files: its checkout, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
- * as, else the commit its record kept when it was landed, else, for a run that changed
+ * as, else the commit its record kept when it was landed, else, for a session that changed
  * nothing, the default branch, else gone.
  */
 export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
   const [session] = await projectSessions(host).sessions({ ids: [agentId] }).catch(() => [])
-  // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
-  // source, and the run is not starting either: it just ended, and its record may not say so yet.
+  // A checkout listed a moment ago may have been reclaimed since, as the session ended: then it is no
+  // source, and the session is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = session?.checkout !== undefined && !existsSync(session.checkout)
   if (session?.checkout && !reclaimed) return { source: 'checkout', path: session.checkout }
-  // Nothing known of the run yet: it is starting. A run writes its record, then makes its checkout
+  // Nothing known of the session yet: it is starting. A session writes its record, then makes its checkout
   // from origin's default branch, seconds after the page that started it opened: those are its files.
   if (!session) return starting(ask, root, git, undefined)
   const branch = session.branch
@@ -96,7 +96,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' |
   const kept = session.facts?.['git-branches']?.landed
   const landed = kept !== undefined ? await commitOf(ask, kept) : undefined
   if (landed) return { source: 'landed', ref: landed }
-  // Its branch is gone and nothing else holds its work: the one rule for a run that changed nothing.
+  // Its branch is gone and nothing else holds its work: the one rule for a session that changed nothing.
   if (changedNothing(session, thisHost)) {
     const main = await defaultBranch(ask)
     const ref = main && (await commitOf(ask, main))
@@ -110,7 +110,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' |
 }
 
 /**
- * A run starting here: the branch its record says it was told to start from, else origin's default
+ * A session starting here: the branch its record says it was told to start from, else origin's default
  * branch, which its checkout is made from (the project's HEAD in a repository with no remote);
  * pending when there is none, or when the branch named is not here.
  */
@@ -121,7 +121,7 @@ async function starting(ask: (args: string[]) => Promise<string>, root: string, 
 
 /**
  * The Files pane's answer for a resolved source: every file git sees in a checkout, or the tree of
- * the commit a branch, a merge, a landed run, an unchanged or a starting one is read at.
+ * the commit a branch, a merge, a landed session, an unchanged or a starting one is read at.
  */
 export async function readAgentTree(root: string, at: AgentFilesAt, git: GitRunner = nodeGitRunner()): Promise<AgentTree> {
   if (at.source === 'pending' || at.source === 'gone') return at

@@ -30,7 +30,7 @@ const R1 = '2026-07-04T00-00-00-000Z'
 const R2 = '2026-07-05T00-00-00-000Z'
 const R3 = '2026-07-06T00-00-00-000Z'
 
-test('a run is recorded under the person the repo commits as; listed newest first; found, read, patched and deleted', async () => {
+test('a session is recorded under the person the repo commits as; listed newest first; found, read, patched and deleted', async () => {
   const { root, cleanup } = await repo()
   try {
     const wrote = await writeSession(root, card(R2, { intent: 'second', caller: { pid: 1 } }), [{ kind: 'said', text: 'hi' }, { kind: 'ended', status: 'done' }])
@@ -41,7 +41,7 @@ test('a run is recorded under the person the repo commits as; listed newest firs
     assert.equal(await readFile(join(person, `${R2}.jsonl`), 'utf8'), '{"kind":"said","text":"hi"}\n{"kind":"ended","status":"done"}\n')
 
     assert.deepEqual((await listSessions(root)).map(c => [c.id, c.person]), [[R2, 'dev@example.com'], [R1, 'dev@example.com']], 'newest first, each with the person it is kept under')
-    assert.deepEqual((await listSessions(root, { since: Date.parse('2026-07-04T12:00:00.000Z') })).map(c => c.id), [R2], 'since keeps the runs started at or after it')
+    assert.deepEqual((await listSessions(root, { since: Date.parse('2026-07-04T12:00:00.000Z') })).map(c => c.id), [R2], 'since keeps the sessions started at or after it')
     assert.deepEqual(await findSession(root, R1), { ...card(R1), intent: 'first' })
     assert.equal(await findSession(root, 'nope'), undefined)
     assert.equal(await findSession(root, '../escape'), undefined)
@@ -53,12 +53,12 @@ test('a run is recorded under the person the repo commits as; listed newest firs
     assert.equal(await patchSession(root, R1, { branch: 'claude/fix', pr: { number: 7, url: 'https://x/pull/7' } }), true)
     assert.deepEqual((await findSession(root, R1))?.pr, { number: 7, url: 'https://x/pull/7' })
     assert.equal((await findSession(root, R1))?.branch, 'claude/fix')
-    assert.equal(await patchSession(root, 'nope', { branch: 'x' }), false, 'no such run: nothing patched')
+    assert.equal(await patchSession(root, 'nope', { branch: 'x' }), false, 'no such session: nothing patched')
 
-    // A file another package keeps beside the run, named after its id, goes with it.
+    // A file another package keeps beside the session, named after its id, goes with it.
     await writeFile(join(person, `${R1}.plan.md`), '# Plan\n')
     assert.deepEqual(await deleteSession(root, R1), { ok: true, found: true })
-    assert.deepEqual((await readdir(person)).sort(), [`${R2}.json`, `${R2}.jsonl`], 'its diary and the file beside it went too; another run stays')
+    assert.deepEqual((await readdir(person)).sort(), [`${R2}.json`, `${R2}.jsonl`], 'its diary and the file beside it went too; another session stays')
     assert.deepEqual((await listSessions(root)).map(c => c.id), [R2])
     assert.deepEqual(await deleteSession(root, R1), { ok: true, found: false }, 'gone already')
   } finally {
@@ -66,12 +66,12 @@ test('a run is recorded under the person the repo commits as; listed newest firs
   }
 })
 
-test("a run that works as an account is recorded under the person who started it, not under the account its environment signs the project's commits as", async () => {
+test("a session that works as an account is recorded under the person who started it, not under the account its environment signs the project's commits as", async () => {
   const { root, cleanup } = await repo('Ada@Example.com')
   const identity = join(await realpath(await mkdtemp(join(tmpdir(), 'logs-store-account-'))), 'commits.gitconfig')
   await writeFile(identity, '[user]\n\tname = "octo-agent"\n\temail = "1+octo-agent@users.noreply.github.com"\n')
   const common = await realpath((await git(['rev-parse', '--path-format=absolute', '--git-common-dir'], root)).trim())
-  // What a run's environment holds once it works as an account (`sessionEnv`, @openagt/github).
+  // What a session's environment holds once it works as an account (`sessionEnv`, @openagt/github).
   const account = { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: `includeIf.gitdir:${common}.path`, GIT_CONFIG_VALUE_0: identity, GIT_CONFIG_KEY_1: `includeIf.gitdir:${common}/**.path`, GIT_CONFIG_VALUE_1: identity }
   const before = Object.fromEntries(Object.keys(account).map(key => [key, process.env[key]]))
   Object.assign(process.env, account)
@@ -89,7 +89,7 @@ test("a run that works as an account is recorded under the person who started it
   }
 })
 
-test('on a computer shared by a team, a run is recorded under its person, as GitHub knows them, not under the computer’s git user', async () => {
+test('on a computer shared by a team, a session is recorded under its person, as GitHub knows them, not under the computer’s git user', async () => {
   const { root, cleanup } = await repo('Computer@Example.com')
   try {
     const startedFor = { login: 'suleimansh', id: 13323859, owner: false, owners: ['nitedani'] }
@@ -104,10 +104,10 @@ test('on a computer shared by a team, a run is recorded under its person, as Git
   }
 })
 
-test('a run recorded again stays where it sits, even under another person; a card that does not parse is skipped', async () => {
+test('a session recorded again stays where it sits, even under another person; a card that does not parse is skipped', async () => {
   const { root, cleanup } = await repo('me@example.com')
   try {
-    // Another person's run, filed under them.
+    // Another person's session, filed under them.
     await writeData(await dataScopeAt(root), async dir => {
       await writeFileWhole(join(dir, SESSIONS_DIR, 'them@example.com', `${R3}.json`), JSON.stringify(card(R3, { status: 'running' })))
       await writeFileWhole(join(dir, SESSIONS_DIR, 'them@example.com', `${R3}.jsonl`), '')
@@ -126,7 +126,7 @@ test('a run recorded again stays where it sits, even under another person; a car
   }
 })
 
-test('a folder with no records has no runs', async () => {
+test('a folder with no records has no sessions', async () => {
   assert.deepEqual(await listSessions('/nowhere'), [])
 })
 
@@ -152,7 +152,7 @@ test("a session with no project is recorded in each listed project it has a copy
     assert.deepEqual(JSON.parse(await readFile(copy!, 'utf8')), session)
     assert.equal(await readFile(diary!, 'utf8'), '{"kind":"said","text":"hi"}\n', 'and its diary')
     assert.deepEqual(await copies(unlisted.root), [], 'a folder not on the list gets nothing')
-    assert.deepEqual(await listSessions(listed.root), [], "never among the project's own runs")
+    assert.deepEqual(await listSessions(listed.root), [], "never among the project's own sessions")
     assert.deepEqual((await listCopiedSessions(listed.root)).map(session => session.id), [R1], 'listed apart, as the sessions that had a copy of it')
     assert.deepEqual(await listCopiedSessions(unlisted.root), [])
 
@@ -171,7 +171,7 @@ test("a session with no project is recorded in each listed project it has a copy
   }
 })
 
-test("a run in a project is recorded in each other listed project it has a copy of too: by the folder its copy came from, or by the repository its copy opened a pull request on (#2770); its copy names its project", async () => {
+test("a session in a project is recorded in each other listed project it has a copy of too: by the folder its copy came from, or by the repository its copy opened a pull request on (#2770); its copy names its project", async () => {
   const app = await repo()
   const lib = await repo()
   const site = await repo()
@@ -199,7 +199,7 @@ test("a run in a project is recorded in each other listed project it has a copy 
     const diary = join(await dataDir(await dataScopeAt(lib.root)), COPIES_DIR, 'dev@example.com', `${R1}.jsonl`)
     assert.equal(await readFile(diary, 'utf8'), '{"kind":"said","text":"cloning"}\n{"kind":"said","text":"answered"}\n')
     assert.deepEqual((await listCopiedSessions(lib.root)).map(session => session.id), [R1])
-    assert.deepEqual(await listSessions(lib.root), [], "never among that project's own runs")
+    assert.deepEqual(await listSessions(lib.root), [], "never among that project's own sessions")
     assert.deepEqual(await copyOf(app.root), [], 'nor among its own project\'s copies')
     assert.deepEqual(await copyOf(site.root), [], 'a project it has no copy of gets nothing')
     assert.equal((await findSession(app.root, R1))?.projectDir, undefined, 'its own record names no project')

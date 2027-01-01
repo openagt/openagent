@@ -19,7 +19,7 @@ test('the memory store: saves several files at once, removes with null, lists un
   assert.deepEqual(await store.list(scope, 'sessions'), ['sessions/1.json'])
   assert.deepEqual(await store.list(scope, ''), ['sessions/1.json', 'tickets/a.md'])
   assert.equal(await store.read(scope, 'sessions/2.json'), undefined)
-  assert.deepEqual(changed, ['sessions/1.json', 'sessions/2.json', 'sessions/2.json'], 'the ticket is not under runs')
+  assert.deepEqual(changed, ['sessions/1.json', 'sessions/2.json', 'sessions/2.json'], 'the ticket is not under sessions')
   stop()
   await store.save(scope, { 'sessions/3.json': '{}' })
   assert.equal(changed.length, 3, 'a watcher that stopped hears nothing more')

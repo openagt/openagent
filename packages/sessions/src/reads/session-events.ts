@@ -4,17 +4,17 @@ import { byField, byOf } from '../by.js'
 import type { AnyDiaryLine } from '../record.js'
 
 /**
- * A run's diary, read as the events its page follows (`localHost`'s `events`, #1769): what the run page
+ * A session's diary, read as the events its page follows (`localHost`'s `events`, #1769): what the session page
  * replays and tails. The record's four kinds of diary line are the shape; the lines agent-driver's
  * own log writes are read beside them, and whatever else a writer put there as it is.
  */
 
 /**
- * One diary line as one OpenAgent event: what the agent said, its result, the run's end and its
+ * One diary line as one OpenAgent event: what the agent said, its result, the session's end and its
  * cost are the shape's four kinds; a line of any other kind is an OpenAgent event as written, and
- * one whose kind is no longer an event (the kinds of runs recorded before OpenAgent stopped
+ * one whose kind is no longer an event (the kinds of sessions recorded before OpenAgent stopped
  * running agents) reads as nothing. The line's time, `at`, is the event's, whatever the kind, and a
- * question's id: a run's second question is not its first.
+ * question's id: a session's second question is not its first.
  */
 export function fromDiaryLine(line: AnyDiaryLine): SessionEvent | undefined {
   const { at, ...rest } = line
@@ -73,7 +73,7 @@ function eventOf(line: AnyDiaryLine): SessionEvent | undefined {
         ...(typeof line['detail'] === 'string' ? { detail: line['detail'] } : {}),
         ...byField(byOf(line['by'])),
       }
-    // An error line with a headline is the agent's own `error` block, from a run recorded before the
+    // An error line with a headline is the agent's own `error` block, from a session recorded before the
     // OpenAgent's own process stopped running agents; any other is agent-driver's, a driver's message.
     case 'error': {
       if (typeof line['headline'] === 'string') {
@@ -133,7 +133,7 @@ function eventOf(line: AnyDiaryLine): SessionEvent | undefined {
   }
 }
 
-/** A diary as the run's events, for a reader that replays them. */
+/** A diary as the session's events, for a reader that replays them. */
 export function eventsOf(lines: readonly AnyDiaryLine[]): SessionEvent[] {
   return lines.flatMap(line => fromDiaryLine(line) ?? [])
 }

@@ -9,9 +9,9 @@ import type { StartFrom } from '../src/start-from.js'
 import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { StartControl } from './StartControl.js'
 
-// The branch a run starts from, in the row under the message box (`composer.control` at
+// The branch a session starts from, in the row under the message box (`composer.control` at
 // `context`), its module's calls as a test answers them: in the launcher, the menu that picks it for
-// every next run of the project, "Branches" with a row per repo once the session copies repos; in a
+// every next session of the project, "Branches" with a row per repo once the session copies repos; in a
 // session, the branch its record says it started from.
 
 const LOCAL = { kind: 'local' } as const
@@ -147,7 +147,7 @@ describe("the launcher's start", () => {
     expect(names().slice(0, 2)).toEqual(['main', 'My local branch main'])
   })
 
-  test('picking a row saves it for every next run of the project, and the chip reads it; the main branch is no pick', async () => {
+  test('picking a row saves it for every next session of the project, and the chip reads it; the main branch is no pick', async () => {
     await renderMenu()
     await openMenu(trigger())
     places = { main: 'main', local: 'my/work', pick: LOCAL }

@@ -114,7 +114,7 @@ export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] |
 }
 
 /**
- * Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
+ * Run an offered action: its link, its dialog, or its session, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
  * A question, a dialog and `pending` are those of the `on` they were pressed for: with another one shown (the browser's Back pressed
  * over the question), a yes would run on that one.
  */

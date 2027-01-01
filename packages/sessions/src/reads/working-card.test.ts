@@ -11,9 +11,9 @@ import type { SessionCard } from '../record.js'
 import { writeSession } from '../record-store.js'
 import { wholeDiary, workingCard } from './session-reads.js'
 
-// A working run as a reader that tells runs by their branch reads it (ticket-platform#18).
+// A working session as a reader that tells sessions by their branch reads it (ticket-platform#18).
 
-test("a working run's first leg is read with its live card over its record: the marker names no branch, the live card does; a run that ended is its record", async () => {
+test("a working session's first leg is read with its live card over its record: the marker names no branch, the live card does; a session that ended is its record", async () => {
   const repo = await testRepo()
   try {
     const id = '2026-12-06T18-30-18-952Z'
@@ -21,7 +21,7 @@ test("a working run's first leg is read with its live card over its record: the 
     await git(['worktree', 'add', '-b', `agent-${id}`, checkout], repo)
     await mkdir(liveDir(checkout), { recursive: true })
     await writeFile(join(liveDir(checkout), logCardFile(id)), JSON.stringify({ id, startedAt: '2026-12-06T18:30:19.200Z', turnStartedAt: '2026-12-06T18:30:19.200Z', status: 'running', branch: `agent-${id}`, caller: { host: 'experiment', pid: 560348, workspace: checkout } }))
-    // The marker as the run wrote it as it started: running, the account it works as, no branch.
+    // The marker as the session wrote it as it started: running, the account it works as, no branch.
     const marker: SessionCard = { id, startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'experiment', gitAccount: 'suleimansh-agent' } }
     const read = await workingCard(repo, marker)
     assert.equal(read.branch, `agent-${id}`)
@@ -35,7 +35,7 @@ test("a working run's first leg is read with its live card over its record: the 
   }
 })
 
-test("all of a run's diary is read where it is: in its folder while it has one, else its record's; none for no such run", async () => {
+test("all of a session's diary is read where it is: in its folder while it has one, else its record's; none for no such session", async () => {
   const repo = await testRepo()
   try {
     const id = '2026-12-06T18-30-18-952Z'

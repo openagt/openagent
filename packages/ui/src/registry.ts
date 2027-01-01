@@ -18,25 +18,25 @@ import { nodeFs } from './node-fs.js'
  */
 export interface Preferences {
   /**
-   * How the sidebar orders its list of runs: `prompted` (the one last prompted first, whoever or
+   * How the sidebar orders its list of sessions: `prompted` (the one last prompted first, whoever or
    * whatever sent it), `created` (newest started first), `updated` (the one that last did something
    * first) or `name`. **Absent = `prompted`**.
    */
   recentsSort?: 'prompted' | 'created' | 'updated' | 'name'
   /**
-   * What a row of the sidebar's list shows beside the run's name and age: whose run it is
+   * What a row of the sidebar's list shows beside the session's name and age: whose session it is
    * (`recentsPerson`) and which coding agent ran it (`recentsAgent`). **Absent = neither**: the
    * row's hover says both, and a row is its name first.
    */
   recentsPerson?: boolean
   recentsAgent?: boolean
   /**
-   * What the sidebar's list is grouped by, each group under its own line: how the runs stand
+   * What the sidebar's list is grouped by, each group under its own line: how the sessions stand
    * (`state`: working, then done), their `project`, or the `day` they are ordered by; `none` is one
    * list. **Absent = `none`**.
    */
   recentsGroup?: 'none' | 'state' | 'project' | 'day'
-  /** The sessions the person pinned, by their runs' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
+  /** The sessions the person pinned, by their sessions' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
   pinnedSessions?: string[]
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
@@ -88,7 +88,7 @@ export interface PreferencesStore {
    */
   patch(patch: Preferences): Promise<Preferences>
   /**
-   * Pin a session, by its run's id, or take its pin off, in the list as it is stored, and hand back the
+   * Pin a session, by its session's id, or take its pin off, in the list as it is stored, and hand back the
    * stored result: a page's own copy of the list may lack what another tab pinned since.
    */
   pin(session: string, pinned: boolean): Promise<Preferences>

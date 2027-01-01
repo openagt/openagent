@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
 // Codex homes: the folder Codex keeps a login and its conversations in (`CODEX_HOME`). The
-// person's own; the one kept on this computer for runs with `skills` off, which links to the
+// person's own; the one kept on this computer for sessions with `skills` off, which links to the
 // person's login; and an added account's (`codex-accounts.ts`), which links to its own.
 
 /** Where this package keeps what it makes on this computer: `$XDG_STATE_HOME/agent-driver`, or under `~/.local/state`. */

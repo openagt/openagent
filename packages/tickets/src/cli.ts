@@ -32,14 +32,14 @@ ${helpRows([
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
   ['close-merged', 'close the tickets whose pull request merged while a session held them, once that session ended: { closed }; what the update-tickets check runs'],
-  ['assigned', "the issues an agent at work is assigned to, as the project's plugins say: [{ issue, agents }], each agent a run of the project still at work; what the update-tickets check runs"],
+  ['assigned', "the issues an agent at work is assigned to, as the project's plugins say: [{ issue, agents }], each agent a session of the project still at work; what the update-tickets check runs"],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
   ['release <file> [--force]', `lift your own claim, which closes a ticket whose pull request merged meanwhile; --force lifts anyone's (a person's act)`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   /** Everything on standard input, for `put`. */

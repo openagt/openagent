@@ -17,7 +17,7 @@ const R2 = '2026-07-05T00-00-00-000Z'
 const R3 = '2026-07-06T00-00-00-000Z'
 const card = (id: string, over: Record<string, unknown> = {}) => ({ id, startedAt: id.replace(/-(\d\d)-(\d\d)-(\d\d\d)Z$/, ':$1:$2.$3Z'), status: 'done', ...over })
 
-/** The runs of the project: two people, three runs, one diary with the writer's lines among the agent's. */
+/** The sessions of the project: two people, three sessions, one diary with the writer's lines among the agent's. */
 const SESSION_FILES: Record<string, string> = {
   [`a@a/${R1}.json`]: JSON.stringify(card(R1, { intent: 'first try', branch: 'agent-r1', status: 'failed', caller: { pid: 1, host: 'laptop' } })),
   [`a@a/${R1}.jsonl`]: [
@@ -32,10 +32,10 @@ const SESSION_FILES: Record<string, string> = {
   [`b@b/${R2}.json`]: JSON.stringify(card(R2, { intent: 'second try', branch: 'agent-r2', pr: { number: 3, url: 'https://x/pull/3' }, cost: 1.25 })),
   [`b@b/${R2}.jsonl`]: '{"kind":"ended","status":"done"}\n',
   [`b@b/${R3}.json`]: JSON.stringify(card(R3, { intent: 'unrelated', branch: 'agent-r3' })),
-  'b@b/notes.md': 'not a run\n',
+  'b@b/notes.md': 'not a session\n',
 }
 
-/** A project whose data holds `runs`, plus N worktrees of it acting as agents. */
+/** A project whose data holds `sessions`, plus N worktrees of it acting as agents. */
 async function rig(agentCount: number, sessions: Record<string, string> = SESSION_FILES) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-')))
   await git(['init', '-q', '-b', 'main'], root)
@@ -63,7 +63,7 @@ async function run(cwd: string, argv: string[]) {
   return { code, json: out.length ? JSON.parse(out.join('\n')) : undefined, stderr: err.join('\n') }
 }
 
-test('the bare command lists every person\'s runs, newest first, the package\'s fields only; --branch and --limit narrow it', async () => {
+test('the bare command lists every person\'s sessions, newest first, the package\'s fields only; --branch and --limit narrow it', async () => {
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
@@ -73,7 +73,7 @@ test('the bare command lists every person\'s runs, newest first, the package\'s 
       all.json.map((c: { id: string }) => c.id),
       [R3, R2, R1],
     )
-    assert.deepEqual(all.json[2], { ...card(R1), intent: 'first try', branch: 'agent-r1', status: 'failed', person: 'a@a' }, 'caller is the writer\'s, not printed; the person the run is kept under is')
+    assert.deepEqual(all.json[2], { ...card(R1), intent: 'first try', branch: 'agent-r1', status: 'failed', person: 'a@a' }, 'caller is the writer\'s, not printed; the person the session is kept under is')
     assert.deepEqual((await run(a!, ['--branch', 'agent-r3'])).json.map((c: { id: string }) => c.id), [R3])
     assert.deepEqual((await run(a!, ['--limit', '1'])).json.map((c: { id: string }) => c.id), [R3])
     assert.deepEqual((await run(a!, ['--branch', 'agent-r1', '--limit', '1'])).json.map((c: { id: string }) => c.id), [R1], 'the cap counts matches')
@@ -83,7 +83,7 @@ test('the bare command lists every person\'s runs, newest first, the package\'s 
   }
 })
 
-test('a session with no project that had a copy of the repo is listed among its runs, by when it started, marked noProject; show reads it; --branch leaves it out', async () => {
+test('a session with no project that had a copy of the repo is listed among its sessions, by when it started, marked noProject; show reads it; --branch leaves it out', async () => {
   const R0 = '2026-07-05T12-00-00-000Z'
   const { agents, cleanup } = await rig(1, {
     ...SESSION_FILES,
@@ -102,7 +102,7 @@ test('a session with no project that had a copy of the repo is listed among its 
   }
 })
 
-test("another project's run that had a copy of the repo is that project's: neither listed here nor shown", async () => {
+test("another project's session that had a copy of the repo is that project's: neither listed here nor shown", async () => {
   const R0 = '2026-07-05T12-00-00-000Z'
   const { agents, cleanup } = await rig(1, {
     ...SESSION_FILES,
@@ -133,7 +133,7 @@ test('the bare command caps at the default limit', async () => {
   }
 })
 
-test('show prints the card with the agent\'s lines of the diary, never the writer\'s; an unknown run is refused', async () => {
+test('show prints the card with the agent\'s lines of the diary, never the writer\'s; an unknown session is refused', async () => {
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
@@ -155,7 +155,7 @@ test('show prints the card with the agent\'s lines of the diary, never the write
     const missing = await run(a!, ['show', '2026-01-01T00-00-00-000Z'])
     assert.equal(missing.code, 1)
     assert.deepEqual(missing.json, { ok: false, reason: 'no-session', id: '2026-01-01T00-00-00-000Z' })
-    assert.match(missing.stderr, /no run is named/)
+    assert.match(missing.stderr, /no session is named/)
   } finally {
     await cleanup()
   }
@@ -175,7 +175,7 @@ test('usage: an unknown command, a stray argument, a bad limit and an unsafe id'
     assert.equal((await run(a!, ['show'])).code, 2)
     assert.equal((await run(a!, ['show', 'a', 'b'])).code, 2)
     assert.equal((await run(a!, ['show', '../escape'])).code, 2)
-    assert.deepEqual((await run(a!, [])).json, [], 'no runs yet reads as none')
+    assert.deepEqual((await run(a!, [])).json, [], 'no sessions yet reads as none')
   } finally {
     await cleanup()
   }
@@ -195,7 +195,7 @@ test('--full prints caller and every diary line', async () => {
     assert.equal(list[2].caller, undefined, 'caller only with --full')
     const full = (await run(a!, ['--full', '--limit', '5'])).json
     assert.deepEqual(full[2].caller, { pid: 1, host: 'laptop' })
-    // Each run with the person it is kept under, whichever way the list is read.
+    // Each session with the person it is kept under, whichever way the list is read.
     for (const read of [list, full]) assert.deepEqual(read.map((c: { person: string }) => c.person), ['b@b', 'b@b', 'a@a'])
     const shown = await run(a!, ['show', R1, '--full'])
     assert.equal(shown.code, 0)
@@ -206,7 +206,7 @@ test('--full prints caller and every diary line', async () => {
   }
 })
 
-test('delete removes a run; patch sets the branch and the pull request, or that the work landed; an unknown run is refused', async () => {
+test('delete removes a session; patch sets the branch and the pull request, or that the work landed; an unknown session is refused', async () => {
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
@@ -246,8 +246,8 @@ test('delete removes a run; patch sets the branch and the pull request, or that 
   }
 })
 
-test('people and skills read the runs of the last days; --days is a whole number above 0', async () => {
-  // A run started with a skill's command, whose agent loaded another skill.
+test('people and skills read the sessions of the last days; --days is a whole number above 0', async () => {
+  // A session started with a skill's command, whose agent loaded another skill.
   const R5 = '2026-07-08T00-00-00-000Z'
   const sessions = { ...SESSION_FILES, [`a@a/${R5}.json`]: JSON.stringify(card(R5, { intent: '/work-queue now', cost: 0.5 })), [`a@a/${R5}.jsonl`]: '{"kind":"action","label":"Skill","detail":"tickets","at":"2026-07-08T00:01:00.000Z"}\n' }
   const { agents, cleanup } = await rig(1, sessions)
@@ -255,7 +255,7 @@ test('people and skills read the runs of the last days; --days is a whole number
   try {
     const people = await run(a!, ['people', '--days', '3650'])
     assert.equal(people.code, 0)
-    // The people who started runs, and the one who committed to the main branch.
+    // The people who started sessions, and the one who committed to the main branch.
     assert.deepEqual(
       people.json.map((p: { person: string; sessions: number; commits: number; cost: number }) => [p.person, p.sessions, p.commits, p.cost]),
       [

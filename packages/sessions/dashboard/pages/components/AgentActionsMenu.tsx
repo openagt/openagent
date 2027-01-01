@@ -25,11 +25,11 @@ export function AgentActionsMenu({
   projectId: string
   agentId: string
   events: SessionEvent[]
-  /** The run works, as its page knows it: before its feed shows the leg a message continued it with, too. */
+  /** The session works, as its page knows it: before its feed shows the leg a message continued it with, too. */
   live?: boolean
   /** The session's name: what the session's menu reads. Not known yet, a grey bar holds its place. */
   label?: string | undefined
-  /** The session's name is still coming (a run just started): when it arrives it comes in letter by letter. A name that was only slow to load comes in plain. */
+  /** The session's name is still coming (a session just started): when it arrives it comes in letter by letter. A name that was only slow to load comes in plain. */
   naming?: boolean
   retainedWorktree?: boolean
   /** It works in the project's own folder: see {@link SessionMenuOf.inFolder}. */
@@ -40,7 +40,7 @@ export function AgentActionsMenu({
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
 }) {
-  // A name the run was being given comes in letter by letter, as the session's row in the list does.
+  // A name the session was being given comes in letter by letter, as the session's row in the list does.
   // Per session: the next one opened has a name of its own, and was not waited for because this one's was.
   const waited = useRef<{ agent: string; naming: boolean }>({ agent: agentId, naming: false })
   if (waited.current.agent !== agentId) waited.current = { agent: agentId, naming: false }

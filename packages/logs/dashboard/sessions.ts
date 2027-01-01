@@ -101,7 +101,7 @@ export async function sessionsToFind(host: ModuleHost, projectIds: readonly stri
   })
 }
 
-/** What a session is known by in a list: a run's id alone may be in two projects. */
+/** What a session is known by in a list: a session's id alone may be in two projects. */
 export const sessionKey = (projectId: string, agentId: string): string => `${projectId}:${agentId}`
 
 /**

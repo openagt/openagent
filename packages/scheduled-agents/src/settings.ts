@@ -66,7 +66,7 @@ export const SETTINGS = {
     if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the coding agent names it (low, high, …)')
     const command = await scheduled()
     return s => {
-      // A level is one model's: the pick is kept with the model the command's runs start on here, and holds only while they do.
+      // A level is one model's: the pick is kept with the model the command's sessions start on here, and holds only while they do.
       const agent = agentInForce(s, command)
       const model = modelInForce(s, command, agent)
       if (model === undefined) throw new Refused({ ok: false, reason: 'no-model', command: name }, `${name} names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first`)
@@ -89,7 +89,7 @@ export const SETTINGS = {
   async publish({ name, scheduled }, to) {
     if (!(PUBLISH_PICKS as readonly string[]).includes(to)) throw new UsageError(`${to} is none of ${PUBLISH_PICKS.join(', ')}`)
     const { finishes } = await scheduled()
-    if (finishes !== undefined) throw new Refused({ ok: false, reason: 'no-choice', command: name, finishes }, `${name} has no choice of how its runs end: ${finishes}`)
+    if (finishes !== undefined) throw new Refused({ ok: false, reason: 'no-choice', command: name, finishes }, `${name} has no choice of how its sessions end: ${finishes}`)
     // The default is no pick to keep.
     return s => withPick(s, 'publishes', name, to === DEFAULT_PUBLISH ? undefined : (to as PublishPick))
   },

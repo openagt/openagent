@@ -19,7 +19,7 @@ const SLUG = '2026-07-20_do-the-thing.md'
 const TICKET = { file: SLUG, title: 'Do the thing', summary: '', date: '2026-01-01T00:00:00.000Z', planned: true, content: '# Do the thing\n' }
 const PLAN = 'Effort: 2\n\n# [Plan] Do the thing\n\n## The plan\n\nDo it in two steps.'
 
-/** The page over a `show` answer carrying `plan` (or not), and the project's runs. */
+/** The page over a `show` answer carrying `plan` (or not), and the project's sessions. */
 const render = (plan: string | undefined, agents: ModuleAgent[] = []): FakeHost => {
   const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: TICKET, ...(plan === undefined ? {} : { plan }) } } }, { p1: agents })
   renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
@@ -124,7 +124,7 @@ describe('TicketPlanPage (#685)', () => {
     expect(await screen.findByText('The plan')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Plan now' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Start work' }))
-    // The run goes by the ticket's title, not by a name made of its file's.
+    // The session goes by the ticket's title, not by a name made of its file's.
     await waitFor(() => expect(host.startSession).toHaveBeenCalledWith('p1', workOnTicketPrompt(SLUG), { title: 'Do the thing' }))
     cleanup()
     const held = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: { ...TICKET, locked: true }, plan: PLAN } } }, { p1: [] })

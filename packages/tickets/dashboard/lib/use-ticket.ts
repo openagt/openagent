@@ -7,9 +7,9 @@ import { holdingSession } from './holding-session.js'
 import type { WorkspaceTicketDetail } from './types.js'
 
 /**
- * One ticket as its pages read it: the ticket with its holder resolved against the project's runs
- * (a lock names a run's id, so a claim a run made links to its page and reads as its session name),
- * its plan, how the run holding its claim stands, and the sessions that planned and worked it.
+ * One ticket as its pages read it: the ticket with its holder resolved against the project's sessions
+ * (a lock names a session's id, so a claim a session made links to its page and reads as its session name),
+ * its plan, how the session holding its claim stands, and the sessions that planned and worked it.
  * `ticket` is null for a ticket that is not there (deleted since the list read, a stale link).
  */
 export type TicketRead =

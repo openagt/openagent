@@ -81,12 +81,12 @@ export class ClaudeCodeDriver implements Driver {
   readonly id = 'claude-code'
   /** Its agent asks with AskUserQuestion, which the CLI asks over stdin (`--permission-prompt-tool stdio`). */
   readonly ownQuestionTool = true
-  /** Its smallest, quickest model: a run's short name is asked of it. */
+  /** Its smallest, quickest model: a session's short name is asked of it. */
   readonly namingModel = 'haiku'
   constructor(private readonly opts: ClaudeCodeDriverOptions = {}) {}
 
   start(opts: DriverStartOptions): Promise<CodingAgentSession> {
-    // The run's own variables go over the driver's environment, for this session alone.
+    // The session's own variables go over the driver's environment, for this session alone.
     const options = opts.env !== undefined ? { ...this.opts, env: { ...(this.opts.env ?? process.env), ...opts.env } } : this.opts
     return Promise.resolve(new ClaudeCodeSession(withPersonal(options), opts))
   }
@@ -104,7 +104,7 @@ export class ClaudeCodeDriver implements Driver {
 
   /**
    * The models Claude Code's own `/model` picker offers, with the person's setup parts as a session
-   * loads them: on accounts, those of the account a run takes first, which is what a run is given.
+   * loads them: on accounts, those of the account a session takes first, which is what a session is given.
    */
   listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
     const { bin, env: setupEnv, extraArgs, spawn, accounts } = withPersonal(this.opts)
@@ -155,7 +155,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
   /** Path to the written `--mcp-config` file, lazily created on first use. */
   private mcpConfigPath: string | undefined
   /**
-   * The agent's own session id from the last turn (#714). Retained so a
+   * Claude Code's own session id from the last turn (#714). Retained so a
    * {@link DriverPromptOptions.resume} prompt can `--resume` the same
    * conversation; resume keeps the id stable, so consecutive chat messages chain.
    */
@@ -177,7 +177,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
     this.cwd = startOpts.cwd
     this.id = `claude-code-${++sessionCounter}`
     // Resume a finished agent (#720): seeding lastCodingAgentSessionId makes the very first `resume` prompt
-    // `--resume` this conversation, exactly as a mid-run chat turn continues its own session.
+    // `--resume` this conversation, exactly as a mid-session chat turn continues its own session.
     this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
@@ -206,7 +206,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
           },
         })
       : await this.turnOn(text, opts, new StreamJsonParser(this.config.backgroundWaitMs), env, emit)
-    // Track the agent's session so a later resume continues this exact conversation.
+    // Track Claude Code's session so a later resume continues this exact conversation.
     if (turn.codingAgentSessionId) this.lastCodingAgentSessionId = turn.codingAgentSessionId
     return finishTurn(this, turn, opts, emit)
   }
@@ -240,7 +240,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),
-        // What it loaded is for the session's log: one that keeps none (naming a run) is not asked.
+        // What it loaded is for the session's log: one that keeps none (naming a session) is not asked.
         parser: talking(parser, promptSent(said, sent), sent.images, this.log && sayLoaded),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
@@ -302,7 +302,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
 
   dispose(): Promise<void> {
     // Each prompt spawns and reaps its own process, so the only durable thing is
-    // the temp MCP config file; drop it. The session id reaches the UI via the
+    // the temp MCP config file; drop it. Its session id reaches the UI via the
     // emitted result event.
     if (this.mcpConfigPath) {
       try {
@@ -316,7 +316,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
   }
 
   /**
-   * The environment of the session's `claude` processes. One with no tools (naming a run) reads no
+   * The environment of the session's `claude` processes. One with no tools (naming a session) reads no
    * CLAUDE.md either: the person's own instructions are not the words it is given, and with them a
    * small model answered from them — "Ubuntu dev box pnpm" for a question about the computer.
    */
@@ -354,7 +354,7 @@ export class ClaudeCodeSession implements CodingAgentSession {
     // such a turn, so its conversation is not saved: each left a folder in `~/.claude/projects` for good.
     if (this.startOpts.noTools) args.push('--tools', '', '--strict-mcp-config', '--no-session-persistence')
     // Claude Code asks its questions over stdin, which gives the agent its AskUserQuestion tool. The
-    // same switch gives it plan mode's two tools, which no run here has: its plan is its reply. Its
+    // same switch gives it plan mode's two tools, which no session here has: its plan is its reply. Its
     // tools to wake up later never do: its process ends with its turn. It waits in the background.
     else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate')
     const mcpConfig = this.startOpts.noTools ? undefined : this.mcpConfigFile()

@@ -103,12 +103,12 @@ test("an automation's signal has its check run at once, not once its check-every
   }
 })
 
-test("a check runs with the folders of the commands the plugins' skills name first on its PATH, each once: it runs them by name, as their runs' agents do", () => {
+test("a check runs with the folders of the commands the plugins' skills name first on its PATH, each once: it runs them by name, as their sessions' agents do", () => {
   assert.equal(checkPath({ commandDirs: ['/opt/replies/bin', '/opt/tickets/bin'] }, '/usr/bin:/opt/replies/bin:/bin'), '/opt/replies/bin:/opt/tickets/bin:/usr/bin:/bin')
   assert.equal(checkPath({}, '/usr/bin'), '/usr/bin')
 })
 
-test("a run an automation's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home, another project's in that project", async () => {
+test("a session an automation's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home, another project's in that project", async () => {
   const repo = await testRepo()
   const other = await testRepo()
   const config = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-sessions-')))

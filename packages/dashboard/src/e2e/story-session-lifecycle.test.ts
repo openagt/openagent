@@ -6,21 +6,21 @@ import { join } from 'node:path'
 import type { StartPlace } from '@openagt/sessions/server'
 import { makeWorld, waitFor, release, git } from './harness.js'
 
-// The run lifecycle stories (README.md): what a user sees between clicking Start and reading the
-// recorded run's row — through the same RPCs the dashboard calls, this computer's sessions, and a
-// real detached run process with the fake driver in the agent seat.
+// The session lifecycle stories (README.md): what a user sees between clicking Start and reading the
+// recorded session's row — through the same RPCs the dashboard calls, this computer's sessions, and a
+// real detached session process with the fake driver in the agent seat.
 
-/** What git-branches' server part answers about a run, as the project's row above its message box calls it. */
+/** What git-branches' server part answers about a session, as the project's row above its message box calls it. */
 async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc'], projectId: string, name: 'worktree' | 'handoff', agentId: string): Promise<T> {
   const said = await rpc.callModule(projectId, '@openagt/git-branches', name, { agentId })
   assert.ok(said.ok, `${name}: ${said.ok ? '' : said.error}`)
   return said.output as T
 }
 
-/** Where a run works, as git-branches reads it. */
+/** Where a session works, as git-branches reads it. */
 type Worktree = { checkout?: { path: string; dirty: boolean }; branch?: string } | null
 
-test("start a run, watch it live, and read the recorded row when it ends", async () => {
+test("start a session, watch it live, and read the recorded row when it ends", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -28,14 +28,14 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     const agentId = await world.startAgent(project, 'Add a login page and commit it', { options: { 'agent-driver': { driver: 'codex', model: 'gpt-5' }, 'git-branches': { base: 'main' } }, publish: 'merge' })
     const tail = await world.tailAgent(project, agentId)
 
-    // The run's process got the prompt and the person's picks, and the id the sessions answered is the
-    // run's. The run is detached, so the recorded call is the only place this contract is
+    // The session's process got the prompt and the person's picks, and the id the sessions answered is the
+    // session's. The session is detached, so the recorded call is the only place this contract is
     // observable. The project has no git host package, so no pull request can be opened: the
     // level picked, merge, is handed over as the furthest the project goes, the branch.
     const call = (await world.hostCalls())[0]!
     assert.deepEqual(call, { call: 'start', id: agentId, prompt: 'Add a login page and commit it', driver: 'codex', model: 'gpt-5', publish: 'branch', base: 'main' })
 
-    // The feed is the run's own diary, tailed from the moment of the Start, before the run's
+    // The feed is the session's own diary, tailed from the moment of the Start, before the session's
     // checkout exists: the agent's reply, then the end.
     const end = await waitFor(() => tail.events.find(e => e.kind === 'end'), 'the end event')
     assert.equal(end.kind === 'end' && end.ok, true)
@@ -43,21 +43,21 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     tail.stop()
 
     // The sidebar row settles to done, carrying what the list renders: the prompt as the label,
-    // the branch the work is on, and the coding agent and model the run's card names.
+    // the branch the work is on, and the coding agent and model the session's card names.
     const meta = await world.waitAgent(project, agentId, 'done')
     assert.equal(meta.intent, 'Add a login page and commit it')
     assert.equal(meta.branch, `agent-${agentId}`)
     assert.equal(meta.driver, 'codex')
     assert.equal(meta.model, 'gpt-5')
 
-    // The run's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
-    // message sent to the run later goes on there, and the branch is on this computer only.
+    // The session's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
+    // message sent to the session later goes on there, and the branch is on this computer only.
     await world.waitRecorded(project, agentId)
     const kept = await world.folder(project, agentId)
-    assert.ok(kept, 'the checkout stays with the work the run committed')
-    assert.ok((await git(project.cwd, 'branch', '--list', `agent-${agentId}`)).includes(`agent-${agentId}`), 'the run\'s branch is still here')
+    assert.ok(kept, 'the checkout stays with the work the session committed')
+    assert.ok((await git(project.cwd, 'branch', '--list', `agent-${agentId}`)).includes(`agent-${agentId}`), 'the session\'s branch is still here')
     assert.equal((await git(project.cwd, 'ls-remote', '--heads', 'origin')).includes(`agent-${agentId}`), false, 'and not on origin')
-    // Its project's row says what is true of the run: its own checkout, clean, on its branch. Never
+    // Its project's row says what is true of the session: its own checkout, clean, on its branch. Never
     // the user's own checkout's branch and "clean".
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { checkout: { path: kept, dirty: false }, branch: `agent-${agentId}` })
     // Remove worktree, in the session's menu, takes it: then only the branch its record names is left to say.
@@ -66,7 +66,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     await world.waitRetired(project, agentId)
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { branch: `agent-${agentId}` })
 
-    // The recorded run replays the story the live tail told, and the cross-project surfaces list it.
+    // The recorded session replays the story the live tail told, and the cross-project surfaces list it.
     const replay = await waitFor(async () => {
       const events = await world.log(project, agentId)
       return events.some(e => e.kind === 'end') ? events : undefined
@@ -85,18 +85,18 @@ test("start a run, watch it live, and read the recorded row when it ends", async
       return panel?.exists ? panel : undefined
     }, 'the panel to report the branch')
     assert.equal(handoff.branch, `agent-${agentId}`)
-    assert.equal(handoff.pushed, false, 'the run published nothing')
+    assert.equal(handoff.pushed, false, 'the session published nothing')
   } finally {
     await world.close()
   }
 })
 
-test('two runs at once, each in its own checkout (#736)', async () => {
+test('two sessions at once, each in its own checkout (#736)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    // Both runs hold before their first turn, so both are provably working at the same time. A
+    // Both sessions hold before their first turn, so both are provably working at the same time. A
     // person's Start has no cap: the click is the brake.
     const sessionA = await world.startAgent(project, 'hold: first feature')
     const sessionB = await world.startAgent(project, 'hold: second feature')
@@ -109,7 +109,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
     const agents = await world.agents(project)
     assert.equal(agents.filter(r => [sessionA, sessionB].includes(r.id) && r.status === 'running').length, 2)
     const [wtA, wtB] = [await world.folder(project, sessionA), await world.folder(project, sessionB)]
-    assert.ok(wtA && wtB, 'each run reports a checkout of its own')
+    assert.ok(wtA && wtB, 'each session reports a checkout of its own')
     assert.notEqual(wtA, wtB)
     assert.notEqual(wtA, project.cwd)
 
@@ -123,12 +123,12 @@ test('two runs at once, each in its own checkout (#736)', async () => {
   }
 })
 
-test("the Changes and Files panes find a run's work: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
+test("the Changes and Files panes find a session's work: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    /** What a pane's function answers about the run, as the page calls it. */
+    /** What a pane's function answers about the session, as the page calls it. */
     const pane = async (pkg: '@openagt/ui-pane-changes' | '@openagt/ui-pane-files', name: 'session' | 'tree', agentId: string): Promise<Record<string, unknown>> => {
       const said = await rpc.callModule(project.id, pkg, name, { agentId })
       assert.ok(said.ok, `${pkg} ${name}: ${said.ok ? '' : said.error}`)
@@ -137,7 +137,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     const agentId = await world.startAgent(project, 'hold: commit the work')
     await world.waitAgent(project, agentId, 'running')
     const checkout = await world.folder(project, agentId)
-    assert.ok(checkout, 'the run works in a checkout of its own')
+    assert.ok(checkout, 'the session works in a checkout of its own')
 
     // Working: a file it wrote and has not committed is read where it is, in its checkout.
     await writeFile(join(checkout, 'draft.txt'), 'a draft\n')
@@ -172,7 +172,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
   }
 })
 
-test('a checkout git can no longer read, as one being removed, still answers with the run\'s branch', async () => {
+test('a checkout git can no longer read, as one being removed, still answers with the session\'s branch', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -180,8 +180,8 @@ test('a checkout git can no longer read, as one being removed, still answers wit
     const agentId = await world.startAgent(project, 'hold: a change')
     await world.waitAgent(project, agentId, 'running')
     const path = (await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId))?.checkout?.path
-    assert.ok(path, 'the run has a checkout')
-    // What the run's clean-up leaves for a moment: the folder is there, git cannot read it. An
+    assert.ok(path, 'the session has a checkout')
+    // What the session's clean-up leaves for a moment: the folder is there, git cannot read it. An
     // answer without the branch put the project's row above the message box away until the next read.
     // A checkout's `.git` is a file naming where its repository is: pointed nowhere, git fails
     // there rather than reading the project's own checkout above it.

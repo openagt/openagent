@@ -9,8 +9,8 @@ import { prHandoffOf, readEarlierPr, readSessionPr, requestText, type PrRead } f
 import { holdRequest, type GitHostFor, type GitHostRequest, type LinkedPr } from './pulls.js'
 import { HELD_MS } from './pulls.js'
 
-// The pull request of an ended run's work (#799), in the bar above its message box: which of its
-// branch's requests is the run's, what the bar offers for it, and what a new one says. The
+// The pull request of an ended session's work (#799), in the bar above its message box: which of its
+// branch's requests is the session's, what the bar offers for it, and what a new one says. The
 // branch's facts are given as git-branches would read them; the requests as GitHub would answer.
 
 const HANDOFF: Handoff = {
@@ -32,12 +32,12 @@ const noCarries = async () => undefined
 test('a branch with work no request has, on GitHub and committed, is offered a request; pushed or not is said', async () => {
   assert.deepEqual(await prHandoffOf(read(), noCarries), { open: { pushed: true, branch: 'agent/fix' } })
   assert.deepEqual(await prHandoffOf(read({}, { pushed: false }), noCarries), { open: { pushed: false, branch: 'agent/fix' } })
-  // What a request into the default branch carries beyond the run's own work goes with the offer.
+  // What a request into the default branch carries beyond the session's own work goes with the offer.
   const carries = { base: 'origin/feature', commits: 4, files: 6, insertions: 40, deletions: 2 }
   assert.deepEqual(await prHandoffOf(read(), async () => carries), { open: { pushed: true, branch: 'agent/fix', carries } })
 })
 
-test('no request is offered for work left uncommitted, a landed run, a gone, empty or merged branch, no remote, or a repository not on GitHub', async () => {
+test('no request is offered for work left uncommitted, a landed session, a gone, empty or merged branch, no remote, or a repository not on GitHub', async () => {
   for (const [over, handoff] of [
     [{}, { pendingFiles: ['a.ts'] }],
     [{}, { landed: true }],
@@ -52,7 +52,7 @@ test('no request is offered for work left uncommitted, a landed run, a gone, emp
   assert.deepEqual(await prHandoffOf(undefined), {})
 })
 
-test("the run's open request: its merge is offered; armed, it merges by itself; commits it does not have yet are pushed first", async () => {
+test("the session's open request: its merge is offered; armed, it merges by itself; commits it does not have yet are pushed first", async () => {
   assert.deepEqual(await prHandoffOf(read({ pr: OPEN }), noCarries), { pr: OPEN, merge: true })
   assert.deepEqual(await prHandoffOf(read({ pr: { ...OPEN, armed: true } }), noCarries), { pr: { ...OPEN, armed: true }, armed: true })
   // The request's head is an earlier commit of the branch: the newer one is pushed into it.
@@ -78,7 +78,7 @@ const REQUEST: GitHostRequest = { number: 7, url: OPEN.url, state: 'open', title
 const session = (said: Partial<SessionSummary>): SessionSummary => sessionSummary({ branch: 'agent/fix', ...said })
 const deps = (gitHost: GitHostFor) => ({ gitHost, branch: async () => HANDOFF, onGithub: async () => true, git: (async () => '') as GitRunner })
 
-test("the run's request is the one its record names, read live for its state; one GitHub no longer lists keeps its number", async () => {
+test("the session's request is the one its record names, read live for its state; one GitHub no longer lists keeps its number", async () => {
   const { gitHost } = hostAnswering([{ ...REQUEST, state: 'merged' }])
   const found = await readSessionPr('/repo-recorded', 'r1', session({ pr: { number: 7, url: OPEN.url } }), undefined, deps(gitHost))
   assert.equal(found?.pr?.state, 'MERGED')
@@ -86,14 +86,14 @@ test("the run's request is the one its record names, read live for its state; on
   assert.deepEqual(gone?.pr, { number: 9, url: 'https://github.com/o/r/pull/9', state: 'UNKNOWN', title: '' })
 })
 
-test("a recorded request of another branch's name, a contributor's the run was called on and pushed to, is read among the project's requests for its state (#2982)", async () => {
+test("a recorded request of another branch's name, a contributor's the session was called on and pushed to, is read among the project's requests for its state (#2982)", async () => {
   const theirs: GitHostRequest = { ...REQUEST, number: 3893, url: 'https://github.com/o/r/pull/3893', branch: 'fix/stream-end-error', state: 'merged' }
   const gitHost: GitHostFor = async () => ({ requests: async query => ({ ok: true, requests: query.branch === undefined ? [theirs] : [] }) })
   const found = await readSessionPr('/repo-called-on', 'r1', session({ pr: { number: 3893, url: theirs.url } }), undefined, deps(gitHost))
   assert.equal(found?.pr?.state, 'MERGED')
 })
 
-test("with none recorded, the branch's open request is the run's, or one opened since the run started; an older closed one is a predecessor's", async () => {
+test("with none recorded, the branch's open request is the session's, or one opened since the session started; an older closed one is a predecessor's", async () => {
   const startedAt = '2026-08-21T09:00:00Z'
   assert.equal((await readSessionPr('/repo-open', 'r1', session({ startedAt }), undefined, deps(hostAnswering([REQUEST]).gitHost)))?.pr?.number, 7)
   const older: GitHostRequest = { ...REQUEST, state: 'closed', createdAt: '2026-08-20T10:00:00Z' }
@@ -115,7 +115,7 @@ test("a contributor's request checked out as `gh pr checkout` does is the branch
   const prSession = session({ branch: 'pr-3832', startedAt: '2026-08-21T09:00:00Z' })
   const found = await readSessionPr('/repo-checked-out', 'r1', prSession, undefined, { ...deps(gitHost), git })
   assert.deepEqual(asked, ['pr-3832', 'codex/fix'])
-  assert.equal(found?.pr?.number, 3832, 'opened before the run started, and the branch is its head all the same')
+  assert.equal(found?.pr?.number, 3832, 'opened before the session started, and the branch is its head all the same')
   assert.deepEqual(await prHandoffOf(found, noCarries), { pr: found?.pr }, 'no Open PR')
 
   // A request of that name whose head is none of the branch's commits is someone else's.
@@ -131,7 +131,7 @@ test("a contributor's request checked out as `gh pr checkout` does is the branch
   assert.deepEqual(asked, ['pr-3832'])
 })
 
-test('a repository not on GitHub asks GitHub for nothing, and a run with no branch and nothing landed has nothing to read', async () => {
+test('a repository not on GitHub asks GitHub for nothing, and a session with no branch and nothing landed has nothing to read', async () => {
   const { gitHost, reads } = hostAnswering([REQUEST])
   const found = await readSessionPr('/repo-elsewhere', 'r1', session({}), undefined, { ...deps(gitHost), onGithub: async () => false })
   assert.equal(found?.onGithub, false)
@@ -140,11 +140,11 @@ test('a repository not on GitHub asks GitHub for nothing, and a run with no bran
   assert.equal(await readSessionPr('/repo-none', 'r1', session({}), undefined, { ...deps(gitHost), branch: async () => undefined }), undefined)
 })
 
-test("the requests read before the run ended are read again: they cannot know of the one it opened on its way out", async () => {
+test("the requests read before the session ended are read again: they cannot know of the one it opened on its way out", async () => {
   const { gitHost, reads } = hostAnswering([REQUEST])
   await readSessionPr('/repo-ended', 'r1', session({}), undefined, deps(gitHost))
   assert.equal(reads(), 1)
-  // The same read again, the run not ended later than it: the answer kept is the answer.
+  // The same read again, the session not ended later than it: the answer kept is the answer.
   await readSessionPr('/repo-ended', 'r1', session({ endedAt: '2000-01-01T00:00:00Z' }), undefined, deps(gitHost))
   assert.equal(reads(), 1)
   await readSessionPr('/repo-ended', 'r1', session({ endedAt: new Date(Date.now() + 60_000).toISOString() }), undefined, deps(gitHost))
@@ -212,7 +212,7 @@ test('a request of one commit is titled by the session and says what changed: th
   })
 })
 
-test('a request of several commits is titled by the session, else the name its branch was given, never the run id an unnamed branch carries; its commits listed oldest first', async () => {
+test('a request of several commits is titled by the session, else the name its branch was given, never the session id an unnamed branch carries; its commits listed oldest first', async () => {
   const id = '2026-12-02T22-56-44-125Z'
   assert.deepEqual(await requestText('/repo', id, { ...HANDOFF, name: id }, { title: 'Fix the login' }), { title: 'Fix the login', body: `- First\n- Second\n\n1 file changed, +3 −1.\n\nOpened from OpenAgent session \`${id}\`.` })
   assert.equal((await requestText('/repo', 'r1', { ...HANDOFF, name: 'fix-the-login' })).title, 'fix-the-login')

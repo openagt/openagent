@@ -44,7 +44,7 @@ type Row = ListedSession & { key: string; need: WaitingItem | undefined; project
 
 /**
  * The sidebar's list of sessions, a part of the sidebar (`app.sidebar`): the ones the person pinned, then the Log, every
- * other one, a run each: its mark, its name, its age. The same sessions as the Logs page, which says
+ * other one, a session each: its mark, its name, its age. The same sessions as the Logs page, which says
  * more of each. What waits on the person stays in
  * its place, its mark saying so, and stands first when the list is cut by state; the Overview lists what waits.
  */
@@ -83,7 +83,7 @@ export function SidebarLog() {
     }),
     order,
   )
-  // The run just started, until its own row is in.
+  // The session just started, until its own row is in.
   const standsIn = starting !== null && !rows.some(row => row.agent.id === starting.agentId)
   const isOpen = (row: Row) => open !== null && row.agent.id === open.agentId && row.projectId === open.projectId
   // The ones the person pinned, in the order they pinned them, each once: cut by project, a session listed under two has two rows.
@@ -189,10 +189,10 @@ export function SidebarLog() {
             and its fade, 32 + 16, so the label never covers the row it is about. */}
         <SidebarGroupContent className="[&_:is(a,button)]:scroll-mt-12">
           <SidebarMenu className="gap-0.5">
-            {/* A just-started run, until its own row is in the list — highlighted while following it. */}
+            {/* A just-started session, until its own row is in the list — highlighted while following it. */}
             {standsIn && (
               <SidebarMenuItem>
-                {/* Drawn as the run's own row will be a few seconds on (the same marks, not
+                {/* Drawn as the session's own row will be a few seconds on (the same marks, not
                     dimmed), so that row taking its place changes nothing on screen. With naming
                     on that row will carry a name, so this one holds the place rather than
                     printing the prompt and having it swapped a second later. */}

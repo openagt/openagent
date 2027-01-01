@@ -191,7 +191,7 @@ export interface TriedLine {
 export function triedLine(output: unknown): TriedLine {
   const answer = record(output)
   const printed = typeof answer['printed'] === 'string' ? answer['printed'] : ''
-  const lastRun = typeof answer['lastSession'] === 'string' ? { lastRun: answer['lastSession'] } : {}
+  const lastRun = typeof answer['lastRun'] === 'string' ? { lastRun: answer['lastRun'] } : {}
   if (answer['ran'] !== true) return { ...lastRun, printed, verdict: `The command failed${typeof answer['error'] === 'string' && answer['error'] !== '' ? `: ${answer['error']}` : '.'}`, tone: 'failed' }
   return answer['due'] === true ? { ...lastRun, printed, verdict: 'It found work: an agent would start now.', tone: 'start' } : { ...lastRun, printed, verdict: 'It found no work: no agent would start.', tone: 'quiet' }
 }
@@ -203,13 +203,13 @@ export function writtenLine(output: unknown): { line: string } | { said: string 
   return { said: typeof answer['none'] === 'string' ? `No shell command can do that: ${answer['none']}` : 'Could not write the command.' }
 }
 
-/** Read what `scheduler add` or `edit` printed: the file it wrote, where a run's checkout starts, whether it is kept on this computer alone, and the tool's name for what the file says now, when it gives one. */
+/** Read what `scheduler add` or `edit` printed: the file it wrote, where a session's checkout starts, whether it is kept on this computer alone, and the tool's name for what the file says now, when it gives one. */
 export function savedFile(output: unknown): { file: string; startsFrom: string; onThisComputer: boolean; version?: string } {
   const answer = record(output)
   return { file: typeof answer['file'] === 'string' ? answer['file'] : 'a skill file', startsFrom: typeof answer['startsFrom'] === 'string' ? answer['startsFrom'] : 'HEAD', onThisComputer: answer['onThisComputer'] === true, ...(typeof answer['version'] === 'string' ? { version: answer['version'] } : {}) }
 }
 
-/** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a run's checkout starts; one kept on this computer needs nothing. */
+/** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a session's checkout starts; one kept on this computer needs nothing. */
 export function savedWords(saved: { startsFrom: string; onThisComputer: boolean }): string {
   return saved.onThisComputer ? 'Nothing to commit: it is kept on this computer only.' : startsWhen(saved.startsFrom)
 }

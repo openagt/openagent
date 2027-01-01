@@ -6,7 +6,7 @@ import { designsClient } from './client.js'
 
 // A design's comments as a page reads them, and how one is sent: an ask goes to the session that
 // made the design, which the server wakes; when that session is gone, the page starts a new one
-// with it, as a person's press starts a run, and notes on the comment that it went there. An
+// with it, as a person's press starts a session, and notes on the comment that it went there. An
 // answer of the agent's is undone, or asked again a different way, through the same server; and
 // so is an edit made in a board by hand written into the board's file.
 
