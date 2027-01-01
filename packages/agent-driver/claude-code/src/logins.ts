@@ -192,7 +192,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       return { ok: true, login }
     },
     isSignInCode,
-    // Logged out there, so Claude Code keeps nothing of it on this computer, and its folder taken away.
+    // Signed out there, so Claude Code keeps nothing of it on this computer, and its folder removed.
     async forget(account, env) {
       if (!isFolderAccount(account)) return
       const folder = accountFolder(account, env)

@@ -1,6 +1,6 @@
 import { withLocalBin } from './local-bin.js'
 import { refreshLoginShellPath } from './shell-path.js'
-import { startDashboard, type Dashboard } from './dashboard/server.js'
+import { holdingPort, startDashboard, type Dashboard } from './dashboard/server.js'
 import { createProjectRuntime } from './project-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
@@ -61,6 +61,8 @@ export interface RunOpenAgentOptions {
   signal?: AbortSignal
   /** Env the registry is read from. Default `process.env`; injectable for tests. */
   env?: NodeJS.ProcessEnv
+  /** What is done before anything of this computer's is read, with the port held: the distribution's (`CliOptions.prepare`). */
+  prepare?: () => Promise<void>
   /** Called once the server has bound, before it blocks. The only way a caller learns the port. */
   onListening?: (state: OpenAgentState) => void
   /**
@@ -97,6 +99,7 @@ export type OpenAgentEnd = 'stopped' | 'restart'
 export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgentEnd> {
   const port = opts.port ?? DEFAULT_OPENAGENT_PORT
   const env = opts.env ?? process.env
+  if (opts.prepare) await holdingPort(port, opts.prepare)
   // What a press installs is found at once, by the checks and by every session started from here.
   withLocalBin(process.env)
   // On a computer shared by a team, a pick kept per person is the request's caller's (team/caller.ts).

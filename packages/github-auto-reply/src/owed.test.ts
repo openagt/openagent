@@ -12,7 +12,7 @@ test("a session's owed list is kept beside its waiting lines, in the folder its 
   const dir = await mkdtemp(join(tmpdir(), 'owed-'))
   try {
     const path = owedPath(dir, 'r1')
-    assert.equal(path, join(dir, '.agent-runner', 'runs', 'r1.github-owed.json'))
+    assert.equal(path, join(dir, '.agent-runner', 'sessions', 'r1.github-owed.json'))
     assert.deepEqual(await readOwed(path), [], 'none yet')
     const a = { url: 'u-a', said: '@rom on #1: Why?', handed: '2026-12-06T15:00:00.000Z' }
     const b = { url: 'u-b', said: '@rom on #1: And this.', handed: '2026-12-06T15:01:00.000Z' }

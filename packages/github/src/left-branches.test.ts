@@ -40,8 +40,8 @@ test("the branches a session made beside its copy, marked as its own, are among 
     const since = new Date(Date.now() - 1000).toISOString()
     git(dir, undefined, 'worktree', 'add', '-q', '-b', 'agent-second', join(dir, '.branches', 'agent-second'))
     git(dir, undefined, 'worktree', 'add', '-q', '-b', 'agent-other', join(dir, '.branches', 'agent-other'))
-    git(dir, undefined, 'config', 'branch.agent-second.openagent-run', 'r1')
-    git(dir, undefined, 'config', 'branch.agent-other.openagent-run', 'r2')
+    git(dir, undefined, 'config', 'branch.agent-second.openagent-session', 'r1')
+    git(dir, undefined, 'config', 'branch.agent-other.openagent-session', 'r2')
     assert.deepEqual(await branchesWorked(dir, since, 'r1'), ['agent-second'], "its copy never left its branch: the sibling's is said by its mark")
     assert.deepEqual(await branchesWorked(join(dir, '.branches', 'agent-other'), since, 'r1'), ['agent-second'], 'read from any copy')
   } finally {

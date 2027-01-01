@@ -73,7 +73,7 @@ async function held(holder: string, card?: object) {
   await git(['init', '-q', '-b', 'main'], root)
   const data = await dataDir(await dataScopeAt(root))
   const tickets = join(data, 'tickets')
-  const record = (card: object) => writeFileWhole(join(data, 'agents', 's@s', `${holder}.json`), JSON.stringify({ id: holder, ...card }))
+  const record = (card: object) => writeFileWhole(join(data, 'sessions', 's@s', `${holder}.json`), JSON.stringify({ id: holder, ...card }))
   await writeFileWhole(join(tickets, HELD), '# Held\n')
   await writeFileWhole(join(tickets, '2026-12-18_held.lock.md'), `CLAIMED: ${holder}\n`)
   if (card) await record(card)

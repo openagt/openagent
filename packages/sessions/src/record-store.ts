@@ -4,15 +4,15 @@ import { nodeDataFiles, dataDir, writeData, type DataFiles, type DataWrite, sess
 import { nodeGitRunner, addressOfRemote, repositoryAddress, type GitRunner } from '@openagt/git'
 import { noreplyEmail, teamCallerOf, type TeamCaller } from '@openagt/team'
 import { byGivenName } from './given-name.js'
-import { COPIES_DIR, SESSIONS_DIR, formatDiary, formatSessionCard, parseDiary, parseSessionCard, personDir, sessionCardFile, sessionDiaryFile, isSessionId, type ListedSession, type AnyDiaryLine, type SessionCard, type SessionPatch } from './record.js'
+import { ELSEWHERE_DIR, SESSIONS_DIR, formatDiary, formatSessionCard, parseDiary, parseSessionCard, personDir, sessionCardFile, sessionDiaryFile, isSessionId, type ListedSession, type AnyDiaryLine, type SessionCard, type SessionPatch } from './record.js'
 import { findEntry, readCard, readCards, type RecordsReader } from './records.js'
 
-// Where the sessions live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
+// Where the sessions live: `sessions/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
 // in the personal folder. This module reads that directory, walking it as `records.ts` does, and
 // writes through the caller's funnel. The `logs` command reads with `records.ts` alone.
 //
 // A session is recorded in its project's data, a session with no project in the sessions home; and
-// again in the data of each project it has a copy of (`COPIES_DIR`), so that project's reply check
+// again in the data of each project it has a copy of (`ELSEWHERE_DIR`), so that project's reply check
 // hears what is said on the pull requests it opened there, and its logs list a session with no
 // project: every write, patch and delete of its record goes to each of them after its own.
 
@@ -86,20 +86,20 @@ export async function listSessions(root: string, opts: { since?: number } = {}, 
 }
 
 /**
- * The sessions of elsewhere that had a copy of the project (`COPIES_DIR`), as their records were copied
+ * The sessions of elsewhere that had a copy of the project (`ELSEWHERE_DIR`), as their records were copied
  * into its data, each with the person it is kept under: what works on the project from a session
  * with no project or from another project, its pull requests among it. Never throws: none is none.
  */
 export async function listCopiedSessions(root: string, deps: RecordDeps = {}): Promise<ListedSession[]> {
   const r = resolveRecordDeps(deps)
-  return readCards(asRecords(r), join(await dataDir(await dataScopeAt(root, r.git)), COPIES_DIR))
+  return readCards(asRecords(r), join(await dataDir(await dataScopeAt(root, r.git)), ELSEWHERE_DIR))
 }
 
 /** One session of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */
 export async function findCopiedSession(root: string, id: string, deps: RecordDeps = {}): Promise<SessionCard | undefined> {
   if (!isSessionId(id)) return undefined
   const r = resolveRecordDeps(deps)
-  const dir = join(await dataDir(await dataScopeAt(root, r.git)), COPIES_DIR)
+  const dir = join(await dataDir(await dataScopeAt(root, r.git)), ELSEWHERE_DIR)
   const session = await findEntry(asRecords(r), dir, id)
   return session && readCard(asRecords(r), dir, session)
 }
@@ -233,7 +233,7 @@ async function copyOut(root: string, card: SessionCard, diary: () => Promise<rea
   const lines = formatDiary(await diary())
   for (const copy of copies) {
     await r.funnel(copy, async data => {
-      const dir = join(data, COPIES_DIR, (await copyEntry(data, card.id, r)) ?? person)
+      const dir = join(data, ELSEWHERE_DIR, (await copyEntry(data, card.id, r)) ?? person)
       await r.write(join(dir, sessionCardFile(card.id)), copied)
       await r.write(join(dir, sessionDiaryFile(card.id)), lines)
     })
@@ -242,7 +242,7 @@ async function copyOut(root: string, card: SessionCard, diary: () => Promise<rea
 
 /** The person a session's copy of its record is kept under in a project's data, when it is there. */
 async function copyEntry(data: string, id: string, r: RecordFiles): Promise<string | undefined> {
-  return (await findEntry(asRecords(r), join(data, COPIES_DIR), id))?.person
+  return (await findEntry(asRecords(r), join(data, ELSEWHERE_DIR), id))?.person
 }
 
 /**
@@ -321,7 +321,7 @@ export async function deleteSession(root: string, id: string, deps: RecordDeps =
   for (const copy of await copiedInto(root, deleted, r)) {
     await r.funnel(copy, async data => {
       const person = await copyEntry(data, id, r)
-      if (person !== undefined) await removeNamed(join(data, COPIES_DIR, person), id, r)
+      if (person !== undefined) await removeNamed(join(data, ELSEWHERE_DIR, person), id, r)
     })
   }
   return { ok: true, found }

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { sessionsHome, dataScopeAt, dataDir, SESSIONS, writeFileWhole } from '@openagt/local-data'
 import { runCli, DEFAULT_LIMIT } from './cli.js'
-import { COPIES_DIR, SESSIONS_DIR } from '@openagt/sessions'
+import { ELSEWHERE_DIR, SESSIONS_DIR } from '@openagt/sessions'
 
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
@@ -87,8 +87,8 @@ test('a session with no project that had a copy of the repo is listed among its 
   const R0 = '2026-07-05T12-00-00-000Z'
   const { agents, cleanup } = await rig(1, {
     ...SESSION_FILES,
-    [`../${COPIES_DIR}/c@c/${R0}.json`]: JSON.stringify(card(R0, { intent: 'with copies', caller: { runner: { repos: [{ name: 'shop', from: '/work/shop' }, { name: 'site', from: '/work/site' }] } } })),
-    [`../${COPIES_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Edited the README."}\n',
+    [`../${ELSEWHERE_DIR}/c@c/${R0}.json`]: JSON.stringify(card(R0, { intent: 'with copies', caller: { runner: { repos: [{ name: 'shop', from: '/work/shop' }, { name: 'site', from: '/work/site' }] } } })),
+    [`../${ELSEWHERE_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Edited the README."}\n',
   })
   try {
     const [a] = agents
@@ -106,8 +106,8 @@ test("another project's session that had a copy of the repo is that project's: n
   const R0 = '2026-07-05T12-00-00-000Z'
   const { agents, cleanup } = await rig(1, {
     ...SESSION_FILES,
-    [`../${COPIES_DIR}/c@c/${R0}.json`]: JSON.stringify(card(R0, { intent: 'in the app', projectDir: '/work/app', caller: { copyPrs: [{ repo: 'lib', number: 59, url: 'https://github.com/me/lib/pull/59' }] } })),
-    [`../${COPIES_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Opened the pull request."}\n',
+    [`../${ELSEWHERE_DIR}/c@c/${R0}.json`]: JSON.stringify(card(R0, { intent: 'in the app', projectDir: '/work/app', caller: { copyPrs: [{ repo: 'lib', number: 59, url: 'https://github.com/me/lib/pull/59' }] } })),
+    [`../${ELSEWHERE_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Opened the pull request."}\n',
   })
   try {
     const [a] = agents

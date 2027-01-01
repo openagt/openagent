@@ -183,9 +183,9 @@ test('the startup footer prints the version, and asks npm nothing: Settings says
 })
 
 /** A server on an ephemeral port of this computer, answering with `listener`: what holds the port a second `openagent` is given. */
-async function holdPort(listener: RequestListener): Promise<{ port: number; close: () => Promise<void> }> {
+async function holdPort(listener: RequestListener, port = 0): Promise<{ port: number; close: () => Promise<void> }> {
   const server = createServer(listener)
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve))
   return { port: (server.address() as AddressInfo).port, close: () => new Promise(resolve => server.close(() => resolve())) }
 }
 
@@ -227,6 +227,28 @@ test('a second run hands its repository to the dashboard on the port, prints the
   } finally {
     await running.close()
   }
+})
+
+test('what a distribution prepares is done with the port held, before the dashboard is up; not by an `openagent` that finds another on the port', async () => {
+  const taken = await holdPort(() => {})
+  try {
+    await withConfig(async () => {
+      const prepare = async (): Promise<void> => assert.fail('another OpenAgent is at work on these files')
+      assert.equal(await runCli(['--port', String(taken.port)], { distribution: DISTRIBUTION, io: capture().io, prepare }), 1)
+    })
+  } finally {
+    await taken.close()
+  }
+  await withConfig(async () => {
+    const { io, out, err } = capture()
+    const prepare = async (): Promise<void> => {
+      assert.deepEqual(out, [], 'no dashboard is up')
+      await assert.rejects(holdPort(() => {}, taken.port), { code: 'EADDRINUSE' })
+      throw new Error('a file could not be read')
+    }
+    assert.equal(await runCli(['--port', String(taken.port)], { distribution: DISTRIBUTION, io, prepare }), 1)
+    assert.deepEqual(err, ['could not start the dashboard: a file could not be read'])
+  })
 })
 
 test('a dashboard that may not have its port, or not write its folder, says which and what to do; any other reason is said as it is', async t => {

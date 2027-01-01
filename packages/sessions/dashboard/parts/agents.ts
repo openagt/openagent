@@ -89,5 +89,5 @@ export function useCodingAgents(): CodingAgent[] {
 
 /** Whether each session started on this computer is named as it starts (a setting of the sessions package's): a list holds a new session's place for its name. */
 export function useNamesSessions(): boolean {
-  return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'names-runs', stored: true })
+  return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'name-sessions', stored: true })
 }

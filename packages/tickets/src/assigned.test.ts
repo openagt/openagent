@@ -34,9 +34,9 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
   try {
     const data = await dataDir(await dataScopeAt(root))
     const card = (status: string) => JSON.stringify({ id: 'x', startedAt: '2026-12-14T15:02:11Z', status })
-    await writeFileWhole(join(data, 'agents', 'dani', 'r-running.json'), card('running'))
-    await writeFileWhole(join(data, 'agents', 'dani', 'r-waiting.json'), card('waiting'))
-    await writeFileWhole(join(data, 'agents', 'dani', 'r-done.json'), card('done'))
+    await writeFileWhole(join(data, 'sessions', 'dani', 'r-running.json'), card('running'))
+    await writeFileWhole(join(data, 'sessions', 'dani', 'r-waiting.json'), card('waiting'))
+    await writeFileWhole(join(data, 'sessions', 'dani', 'r-done.json'), card('done'))
     await writeFileWhole(join(data, 'sessions', 'dani', 'r-copy.json'), card('paused'))
     let asked: ProjectRef | undefined
     const issueAssignedSessions = async ({ project: of }: { project: ProjectRef }) => {

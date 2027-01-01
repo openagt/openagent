@@ -157,7 +157,7 @@ test('a marker of this computer with no copy behind it: failed with the stderr t
   try {
     const mark = { host: 'this-box', pid: 999_999 }
     await writeMarker(repo, markerCard({ id: 'crashed', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
-    await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
+    await mkdir(join(repo, '.agent-runner', 'sessions'), { recursive: true })
     await writeFile(sessionStderrPath(repo, 'crashed'), 'node: cannot find module agent-driver\n')
     await writeMarker(repo, markerCard({ id: 'vanished', startedAt: '2026-09-16T14:02:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await writeMarker(repo, markerCard({ id: 'theirs', startedAt: '2026-09-16T14:03:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark: { ...mark, host: 'other-box' } }))

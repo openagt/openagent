@@ -3,20 +3,20 @@
 // what the two files hold, and how they are read back. Nothing here touches git or a disk.
 
 /**
- * Where the sessions live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
+ * Where the sessions live: `sessions/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
  * (`@openagt/local-data` knows where that is, in the person's own folder).
  */
-export const SESSIONS_DIR = 'agents'
+export const SESSIONS_DIR = 'sessions'
 
 /**
  * Where a project's data keeps the records of the sessions of elsewhere that had a copy of it: a
- * session with no project's, and a session of another project's. `sessions/<who>/<id>.json` and
+ * session with no project's, and a session of another project's. `sessions-elsewhere/<who>/<id>.json` and
  * `<id>.jsonl`, the same two files as the session's own record, written there too each time it is.
  * Beside the project's own sessions, not among them: what works on the project's sessions (its sweep, its
  * scheduler) never takes one for its own. The project's reply check hears the pull requests they
  * opened in its repository; its logs list the sessions with no project among them.
  */
-export const COPIES_DIR = 'sessions'
+export const ELSEWHERE_DIR = 'sessions-elsewhere'
 
 /** How a session stands: still going, or how it ended; `paused` while OpenAgent restarts, which resumes it (`engine/restart.ts`). */
 export type CardStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
@@ -76,7 +76,7 @@ export interface SessionCard {
   /** The writer's own record, under one key: stored as given, never read. */
   caller?: Record<string, unknown>
   /**
-   * On the copy of a session in a project that another project's data keeps (`COPIES_DIR`): the folder
+   * On the copy of a session in a project that another project's data keeps (`ELSEWHERE_DIR`): the folder
    * of the project the session is in, where its own record is and where it goes on. None on a session's own
    * record, nor on a session with no project's copy, which goes on in the sessions home.
    */

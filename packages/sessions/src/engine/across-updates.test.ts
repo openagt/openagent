@@ -16,8 +16,9 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 //
 // When one must change, sessions at work through that update would be taken for dead: marked
 // failed, and a message would start a second agent beside the first, in the same folder. So the
-// new version also reads the files as they were, or pauses such sessions as it starts
-// (`pauseSessions`, `restart.ts`, by the pid in the old lock); then change this test.
+// new version also reads the files as they were, or pauses such sessions as it starts, by the pid in
+// the old lock, as it did when the names in them changed (#3454, `dashboard/src/stored-names.ts`); then
+// change this test.
 
 const ID = '2026-12-28T20-00-00-000Z'
 /** The session's process: this test's own, which lives. */
@@ -38,8 +39,8 @@ test('a session at work, as the version before an update left its files, is foun
       JSON.stringify({ id: ID, startedAt, status: 'running', intent: 'Fix the parser.', driver: 'fake', model: 'opus', branch: `agent-${ID}`, caller: { runner, pid: PID, host: 'this-box', kind: 'prompt' } }),
     )
     await writeFile(join(copy, '.openagent', `${ID}.jsonl`), `${JSON.stringify({ kind: 'start', prompt: 'Fix the parser.', at: startedAt })}\n`)
-    await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
-    await writeFile(join(repo, '.agent-runner', 'runs', `${ID}.lock`), `${PID}\n`)
+    await mkdir(join(repo, '.agent-runner', 'sessions'), { recursive: true })
+    await writeFile(join(repo, '.agent-runner', 'sessions', `${ID}.lock`), `${PID}\n`)
 
     assert.deepEqual(await sessionsAlive(repo), [ID], 'its process is known')
     const resumed: string[] = []

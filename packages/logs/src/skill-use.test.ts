@@ -13,8 +13,8 @@ function records(sessions: { at: number; intent?: string; loaded: string[] }[]):
   const files = new Map<string, string>()
   for (const session of sessions) {
     const id = idAt(session.at)
-    files.set(`agents/ada@x.dev/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: 'done', ...(session.intent ? { intent: session.intent } : {}) }))
-    files.set(`agents/ada@x.dev/${id}.jsonl`, [{ kind: 'start', prompt: session.intent ?? '' }, ...session.loaded.map(skill => ({ kind: 'action', label: 'Skill', detail: skill, at: new Date(session.at + 1000).toISOString() })), { kind: 'action', label: 'Bash', detail: 'ls' }].map(line => JSON.stringify(line)).join('\n'))
+    files.set(`sessions/ada@x.dev/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: 'done', ...(session.intent ? { intent: session.intent } : {}) }))
+    files.set(`sessions/ada@x.dev/${id}.jsonl`, [{ kind: 'start', prompt: session.intent ?? '' }, ...session.loaded.map(skill => ({ kind: 'action', label: 'Skill', detail: skill, at: new Date(session.at + 1000).toISOString() })), { kind: 'action', label: 'Bash', detail: 'ls' }].map(line => JSON.stringify(line)).join('\n'))
   }
   const reads: string[] = []
   return {
@@ -30,7 +30,7 @@ test('each skill the agents loaded or a session was started with, the most used 
     { at: NOW - 2 * DAY, intent: 'fix the login page', loaded: ['tickets', 'tickets'] },
     { at: NOW - 40 * DAY, loaded: ['browser'] },
   ])
-  const used = await skillUseOf(reader, 'agents', NOW - 30 * DAY)
+  const used = await skillUseOf(reader, 'sessions', NOW - 30 * DAY)
   assert.deepEqual(
     used.map(use => [use.skill, use.uses, use.sessions]),
     [

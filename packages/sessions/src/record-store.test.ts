@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { appendDiary, copyHome, deleteSession, findCopiedSession, findSession, listCopiedSessions, listSessions, patchSession, readDiary, sessionFiles, writeSession } from './record-store.js'
-import { COPIES_DIR, SESSIONS_DIR } from './record.js'
+import { ELSEWHERE_DIR, SESSIONS_DIR } from './record.js'
 
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
@@ -143,7 +143,7 @@ test("a session with no project is recorded in each listed project it has a copy
     const session = card(R1, { intent: 'both', caller: { runner: { host: 'h', repos: [{ name: 'a', from: listed.root }, { name: 'b', from: unlisted.root }] } } })
     assert.equal((await writeSession(home, session, [{ kind: 'said', text: 'hi' }], deps)).ok, true)
     const copies = async (root: string): Promise<string[]> => {
-      const dir = join(await dataDir(await dataScopeAt(root)), COPIES_DIR)
+      const dir = join(await dataDir(await dataScopeAt(root)), ELSEWHERE_DIR)
       const files = await readdir(dir, { recursive: true }).catch((): string[] => [])
       return files.filter(file => /\.jsonl?$/.test(file)).sort().map(file => join(dir, file))
     }
@@ -182,7 +182,7 @@ test("a session in a project is recorded in each other listed project it has a c
     await git(['remote', 'add', 'origin', `https://github.com/${owner}/app.git`], app.root)
     const deps = { projects: async () => [app.root, lib.root, site.root] }
     const copyOf = async (root: string): Promise<string[]> => {
-      const dir = join(await dataDir(await dataScopeAt(root)), COPIES_DIR)
+      const dir = join(await dataDir(await dataScopeAt(root)), ELSEWHERE_DIR)
       return (await readdir(dir, { recursive: true }).catch((): string[] => [])).filter(file => /\.jsonl?$/.test(file)).sort()
     }
     // A clone its agent made itself: no folder it came from, nothing to tell until its pull request is known.
@@ -196,7 +196,7 @@ test("a session in a project is recorded in each other listed project it has a c
     assert.equal(copyHome(copied!), app.root)
     assert.deepEqual(await readDiary(app.root, R1), [{ kind: 'said', text: 'cloning' }])
     assert.equal(await appendDiary(app.root, R1, [{ kind: 'said', text: 'answered' }], deps), true)
-    const diary = join(await dataDir(await dataScopeAt(lib.root)), COPIES_DIR, 'dev@example.com', `${R1}.jsonl`)
+    const diary = join(await dataDir(await dataScopeAt(lib.root)), ELSEWHERE_DIR, 'dev@example.com', `${R1}.jsonl`)
     assert.equal(await readFile(diary, 'utf8'), '{"kind":"said","text":"cloning"}\n{"kind":"said","text":"answered"}\n')
     assert.deepEqual((await listCopiedSessions(lib.root)).map(session => session.id), [R1])
     assert.deepEqual(await listSessions(lib.root), [], "never among that project's own sessions")

@@ -23,7 +23,7 @@ function GhSignOutDialog({ login, onDone }: { login: string | undefined; onDone:
       title={`Sign out @${login}?`}
       body={<InlineMarkdown text={`Your agents and you can then no longer use @${login} through \`gh\` on this computer. To sign in again, run \`gh auth login\`.`} />}
       confirmLabel="Sign out"
-      confirmBusyLabel="Logging out…"
+      confirmBusyLabel="Signing out…"
       onConfirm={async () => {
         const pressed = await server(host).ghSignOut({ login })
         if (!pressed.ok) throw new Error(pressed.error)

@@ -43,7 +43,7 @@ test('a project removed from the list with its files: the module removes what th
     await assert.rejects(async () => removed(project, app, { files: true }), { message: 'a session is still working in this project (r2): stop it first' })
 
     await releaseSessionLock(repo, 'r2', process.pid)
-    assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/sessions', '.agent-runner'], kept: [] })
     assert.deepEqual(asked, [project, false], "every module cleans up after them, a plugin that is off too, once the sessions' own is gone")
   } finally {
     await removeRepo(repo)
@@ -60,7 +60,7 @@ test("a project is not removed while a session's process holds its lock there; a
     assert.equal(await refused(), 'An agent is working in this project. Stop it, then remove the project.')
     await releaseSessionLock(dir, 'r2', process.pid)
     assert.equal(await refused(), undefined, 'a session that ended holds no lock')
-    await writeFile(join(dir, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
+    await writeFile(join(dir, '.agent-runner', 'sessions', 'r3.lock'), `${2 ** 31 - 1}\n`)
     assert.equal(await refused(), undefined)
   } finally {
     await removeRepo(dir)

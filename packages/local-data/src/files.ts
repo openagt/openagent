@@ -82,13 +82,13 @@ export async function writeIn(folder: string, changes: Changes): Promise<void> {
  * Write one file whole, its folders made: written aside in its directory, then moved over the old
  * one. A write in place empties the file before it fills it, so a read in between found half a
  * session's card, which does not parse, and the session was not there for that read. A write that fails
- * leaves the old file as it was and nothing beside it.
+ * leaves the old file as it was and nothing beside it. `mode` is its permissions, the usual ones when unsaid.
  */
-export async function writeFileWhole(path: string, content: string): Promise<void> {
+export async function writeFileWhole(path: string, content: string, mode?: number): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const aside = join(dirname(path), `.${basename(path)}.${process.pid}-${randomBytes(4).toString('hex')}${WRITING}`)
   try {
-    await writeFile(aside, content, 'utf8')
+    await writeFile(aside, content, { encoding: 'utf8', ...(mode !== undefined ? { mode } : {}) })
     await rename(aside, path)
   } catch (err) {
     await rm(aside, { force: true }).catch(() => {})

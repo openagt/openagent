@@ -64,7 +64,7 @@ export interface AutomationStatus {
   untracked?: true
   /** A shared automation whose file is not where a session's copy starts, as this computer last saw it: that start point. A session of it would start nothing. */
   notOn?: string
-  /** The automation's last session, when it has one: which run, when it started, and whether it failed. */
+  /** The automation's last session, when it has one: which session, when it started, and whether it failed. */
   lastSession?: LastSession
   /** When a tick last started the automation, also once that session was deleted. */
   startedAt?: string

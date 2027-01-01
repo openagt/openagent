@@ -6,7 +6,7 @@ import { OPENAGENT_DIR } from '@openagt/plugins'
 export const RUNNER_DIR = '.agent-runner'
 
 /** Under the tool's directory: one lock and one stderr file per session. */
-export const SESSIONS_DIR = 'runs'
+export const SESSIONS_DIR = 'sessions'
 
 /** The dashboard's directory in a project it knows: made and hidden from git when the project is added. */
 export const DASHBOARD_DIR = OPENAGENT_DIR

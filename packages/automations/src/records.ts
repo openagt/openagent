@@ -57,7 +57,7 @@ export async function lastStart(repo: string, automation: string, schedule: Sche
   return latest
 }
 
-/** An automation's last session, as a dashboard lists it: which run, when it started, and whether it failed. */
+/** An automation's last session, as a dashboard lists it: which session, when it started, and whether it failed. */
 export interface LastSession {
   id: string
   /** When the session started, ISO. */

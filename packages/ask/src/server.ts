@@ -61,7 +61,7 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 export const answer = act(async (host: RpcHost, input: { sessionId: string; question: string } & Answers): Promise<Answered> => {
   const sessionId = text(input?.sessionId)
   const id = text(input?.question)
-  if (!sessionId || !id) return { ok: false, error: 'which run, and which of its questions?' }
+  if (!sessionId || !id) return { ok: false, error: 'which session, and which of its questions?' }
   const key = `${host.root}\0${sessionId}`
   return inTurn(key, async (): Promise<Answered> => {
     const open = await projectSessions(host).questions(sessionId)

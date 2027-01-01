@@ -5,7 +5,7 @@ import { defineSetting } from '@openagt/plugins'
  * a session is listed by what it was asked. A Start that brings a name of its own is named that.
  */
 export const NAME_SESSIONS = defineSetting<boolean>({
-  key: 'agent-driver.name-runs',
+  key: 'sessions.name-sessions',
   scope: 'computer',
   perPerson: true,
   default: true,

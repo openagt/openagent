@@ -33,7 +33,7 @@ test('the sessions\' files, the directory and the rule hiding it go; the project
     await ranOnce(repo, 'r1')
     assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
 
-    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: ['.agent-runner/sessions', '.agent-runner'], kept: [] })
     assert.equal(await exists(join(repo, '.agent-runner')), false)
     assert.doesNotMatch(await excludeOf(repo), /agent-runner/)
     assert.equal(await outside(repo), before)
@@ -53,7 +53,7 @@ test('the settings file is the person\'s and stays, with the directory and the r
 
     assert.deepEqual(await cleanupSessions(repo), {
       ok: true,
-      removed: ['.agent-runner/runs'],
+      removed: ['.agent-runner/sessions'],
       kept: [
         { path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' },
         { path: '.agent-runner/notes.txt', reason: 'not made by agent-runner' },
@@ -74,10 +74,10 @@ test('while a session\'s process is alive nothing is removed', async () => {
     await ranOnce(repo, 'r1')
     await acquireSessionLock(repo, 'r2', { pid: 11, isAlive: () => true })
     assert.deepEqual(await cleanupSessions(repo, { isAlive: pid => pid === 11 }), { ok: false, reason: 'running', sessions: ['r2'] })
-    assert.deepEqual((await readdir(join(repo, '.agent-runner', 'runs'))).sort(), ['r1.stderr', 'r2.lock'])
+    assert.deepEqual((await readdir(join(repo, '.agent-runner', 'sessions'))).sort(), ['r1.stderr', 'r2.lock'])
 
     // The process died: its lock holds nothing.
-    assert.deepEqual(await cleanupSessions(repo, { isAlive: () => false }), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupSessions(repo, { isAlive: () => false }), { ok: true, removed: ['.agent-runner/sessions', '.agent-runner'], kept: [] })
   } finally {
     await removeRepo(repo)
   }
@@ -86,15 +86,15 @@ test('while a session\'s process is alive nothing is removed', async () => {
 test('files git tracks are never removed', async () => {
   const repo = await testRepo()
   try {
-    await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
-    await writeFile(join(repo, '.agent-runner', 'runs', 'kept.stderr'), 'tracked\n')
-    await git(['add', '-f', '.agent-runner/runs/kept.stderr'], repo)
+    await mkdir(join(repo, '.agent-runner', 'sessions'), { recursive: true })
+    await writeFile(join(repo, '.agent-runner', 'sessions', 'kept.stderr'), 'tracked\n')
+    await git(['add', '-f', '.agent-runner/sessions/kept.stderr'], repo)
     await git(['commit', '-q', '-m', 'track a session file'], repo)
 
-    await writeFile(join(repo, '.agent-runner', 'runs', 'gone.stderr'), 'not tracked\n')
-    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/kept.stderr', reason: 'git tracks it' }] })
-    assert.deepEqual(await readdir(join(repo, '.agent-runner', 'runs')), ['kept.stderr'])
-    assert.equal(await readFile(join(repo, '.agent-runner', 'runs', 'kept.stderr'), 'utf8'), 'tracked\n')
+    await writeFile(join(repo, '.agent-runner', 'sessions', 'gone.stderr'), 'not tracked\n')
+    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/sessions/kept.stderr', reason: 'git tracks it' }] })
+    assert.deepEqual(await readdir(join(repo, '.agent-runner', 'sessions')), ['kept.stderr'])
+    assert.equal(await readFile(join(repo, '.agent-runner', 'sessions', 'kept.stderr'), 'utf8'), 'tracked\n')
   } finally {
     await removeRepo(repo)
   }
@@ -104,9 +104,9 @@ test('only the tool\'s own kinds of file go from the sessions\' directory: a per
   const repo = await testRepo()
   try {
     await ranOnce(repo, 'r1')
-    await writeFile(join(repo, '.agent-runner', 'runs', 'notes.txt'), 'mine\n')
-    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/notes.txt', reason: 'not made by agent-runner' }] })
-    assert.deepEqual(await readdir(join(repo, '.agent-runner', 'runs')), ['notes.txt'])
+    await writeFile(join(repo, '.agent-runner', 'sessions', 'notes.txt'), 'mine\n')
+    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/sessions/notes.txt', reason: 'not made by agent-runner' }] })
+    assert.deepEqual(await readdir(join(repo, '.agent-runner', 'sessions')), ['notes.txt'])
     assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
   } finally {
     await removeRepo(repo)
@@ -117,11 +117,11 @@ test('a link in the directory\'s place is followed nowhere: what it points at is
   const repo = await testRepo()
   const elsewhere = await mkdtemp(join(tmpdir(), 'agent-runner-elsewhere-'))
   try {
-    await mkdir(join(elsewhere, 'runs'))
-    await writeFile(join(elsewhere, 'runs', 'r1.stderr'), 'someone else\'s\n')
+    await mkdir(join(elsewhere, 'sessions'))
+    await writeFile(join(elsewhere, 'sessions', 'r1.stderr'), 'someone else\'s\n')
     await symlink(elsewhere, join(repo, '.agent-runner'))
     assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner', reason: 'not made by agent-runner' }] })
-    assert.equal(await readFile(join(elsewhere, 'runs', 'r1.stderr'), 'utf8'), 'someone else\'s\n')
+    assert.equal(await readFile(join(elsewhere, 'sessions', 'r1.stderr'), 'utf8'), 'someone else\'s\n')
   } finally {
     await removeRepo(repo)
     await rm(elsewhere, { recursive: true, force: true })
@@ -142,7 +142,7 @@ test('the rule hiding the directory is the repository\'s: it stays while another
     await mkdir(join(other, '.agent-runner'))
     await writeFile(join(other, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
     await ranOnce(repo, 'r1')
-    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: ['.agent-runner/sessions', '.agent-runner'], kept: [] })
     assert.equal(await excludeOf(repo), '/.agent-runner\n', 'the other copy\'s directory is still hidden')
     assert.equal((await git(['status', '--porcelain'], other)).trim(), '')
   } finally {

@@ -52,7 +52,7 @@ function either(states: readonly AgentState[]): string {
 function sessionItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
   if (state.fixing) return { kind: 'setup', scope: 'session', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
-  // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
+  // Signed out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
   if (signedOut(state) && state.list !== undefined) {
     return { kind: 'setup', scope: 'session', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }

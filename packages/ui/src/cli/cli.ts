@@ -143,6 +143,11 @@ export interface CliOptions {
    * Absent, it serves in this process.
    */
   launch?: string
+  /**
+   * What bare `openagent` does before it reads anything of this computer's and serves, while no other
+   * OpenAgent does: a distribution brings there the files one before it wrote up to date.
+   */
+  prepare?: () => Promise<void>
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
   io?: CliIO
@@ -192,7 +197,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runOpenAgentCommand(args: CliArgs, io: CliIO, { updates }: Pick<CliOptions, 'updates'>): Promise<number> {
+async function runOpenAgentCommand(args: CliArgs, io: CliIO, { updates, prepare }: Pick<CliOptions, 'updates' | 'prepare'>): Promise<number> {
   const port = args.port ?? DEFAULT_OPENAGENT_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
@@ -205,6 +210,7 @@ async function runOpenAgentCommand(args: CliArgs, io: CliIO, { updates }: Pick<C
     ended = await runOpenAgent({
       port,
       ...(updates ? { updates } : {}),
+      ...(prepare ? { prepare } : {}),
       onListening: state => {
         url = state.url
         io.out(`◆ dashboard running: ${state.url}`)

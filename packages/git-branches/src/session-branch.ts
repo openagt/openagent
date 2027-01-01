@@ -2,13 +2,13 @@ import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
 /**
  * A branch a session made beside its own copy, marked with the session's id in the repository's
- * config (`branch.<branch>.openagent-run`): `branches create` and `branches attach` run by an agent
+ * config (`branch.<branch>.openagent-session`): `branches create` and `branches attach` run by an agent
  * make a sibling copy (`<project>/.branches/agent-y`) that nothing else tells apart from another
  * session's, and the pull request opened from it is the session's all the same (#2577). The config is
  * the repository's, read from every copy of it; `git branch -m` carries it to the new name, and
  * `git branch -d` drops it.
  */
-const SESSION_KEY = 'openagent-run'
+const SESSION_KEY = 'openagent-session'
 
 /** Mark `branch` of the repository at `dir` as the session `id`'s. */
 export async function markSessionBranch(dir: string, branch: string, id: string, git: GitRunner = nodeGitRunner()): Promise<void> {

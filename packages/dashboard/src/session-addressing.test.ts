@@ -270,7 +270,7 @@ test('a resumed session reads as running, not as its recorded first leg (#768)',
   const ctx = await projectWithSessionFolder() // its copy's card says `running`
   try {
     // Its first leg was recorded when it ended.
-    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
+    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'sessions', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.sessionId}.json`), JSON.stringify({ id: ctx.sessionId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
     const sessions = await listed(ctx.projectId)
@@ -286,7 +286,7 @@ test('a resumed session reads as running, not as its recorded first leg (#768)',
 test('the session a page opens is read whole, by its id: its prompt and its options; none for an id that is not there', async () => {
   const ctx = await projectWithSessionFolder({ pid: 0, host: 'elsewhere' }, { status: 'done' })
   try {
-    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
+    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'sessions', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     const id = '2026-07-18T10-00-00-000Z'
     const prompt = 'Make the list smaller. '.repeat(40)

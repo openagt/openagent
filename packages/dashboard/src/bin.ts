@@ -9,6 +9,7 @@ import { runCli } from '@openagt/ui/cli'
 runCli(process.argv.slice(2), {
   distribution: fileURLToPath(new URL('./distribution.js', import.meta.url)),
   launch: fileURLToPath(import.meta.url),
+  prepare: async () => (await import('./stored-names.js')).convertStoredNames(process.env, { log: line => console.log(line) }),
   uninstall: async argv => (await import('@openagt/install')).runCommand('uninstall', argv),
 })
   .then(code => process.exit(code))

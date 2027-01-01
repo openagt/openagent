@@ -87,6 +87,6 @@ test('the questions asked with one are answered with it, and the agent is told e
 
 test('an input that names no session or no question is refused', async () => {
   const { host } = project('/p/input', [ONE])
-  assert.deepEqual(await answer(host, { question: 'q1', picked: 'l' } as never), { ok: false, error: 'which run, and which of its questions?' })
-  assert.deepEqual(await answer(host, { sessionId: 'session-1', picked: 'l' } as never), { ok: false, error: 'which run, and which of its questions?' })
+  assert.deepEqual(await answer(host, { question: 'q1', picked: 'l' } as never), { ok: false, error: 'which session, and which of its questions?' })
+  assert.deepEqual(await answer(host, { sessionId: 'session-1', picked: 'l' } as never), { ok: false, error: 'which session, and which of its questions?' })
 })

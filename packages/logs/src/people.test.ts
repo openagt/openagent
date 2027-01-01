@@ -14,8 +14,8 @@ function records(people: Record<string, { at: number; status: string; cost?: num
   for (const [person, sessions] of Object.entries(people))
     for (const session of sessions) {
       const id = idAt(session.at)
-      files.set(`agents/${person}/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: session.status, ...(session.cost !== undefined ? { cost: session.cost } : {}) }))
-      files.set(`agents/${person}/${id}.jsonl`, '')
+      files.set(`sessions/${person}/${id}.json`, JSON.stringify({ id, startedAt: new Date(session.at).toISOString(), status: session.status, ...(session.cost !== undefined ? { cost: session.cost } : {}) }))
+      files.set(`sessions/${person}/${id}.jsonl`, '')
     }
   const reads: string[] = []
   return {
@@ -42,7 +42,7 @@ test('each person who started sessions, the busiest first: the sessions of the l
     ],
     'rom@y.dev': [{ at: NOW - 40 * DAY, status: 'done' }],
   })
-  const people = await peopleOf(reader, 'agents', NOW - 7 * DAY, { email: 'ADA@x.dev', name: 'Ada' })
+  const people = await peopleOf(reader, 'sessions', NOW - 7 * DAY, { email: 'ADA@x.dev', name: 'Ada' })
   assert.deepEqual(people, [
     // With no commit to give a name, the person at this computer has git's.
     { person: 'ada@x.dev', name: 'Ada', sessions: 3, running: 1, waiting: 1, cost: 0.75, commits: 0, lastAt: new Date(NOW - DAY).toISOString(), you: true },
@@ -66,7 +66,7 @@ test('whoever committed to the main branch is one of them too, by the name of th
       'not a commit line',
     ].join('\n'),
   )
-  const people = await peopleOf(reader, 'agents', NOW - 30 * DAY, undefined, commits)
+  const people = await peopleOf(reader, 'sessions', NOW - 30 * DAY, undefined, commits)
   assert.deepEqual(people.map(person => [person.person, person.name, person.commits, person.lastAt]), [
     ['git@brillout.com', 'Romuald Brillout', 2, new Date(NOW - 2 * DAY).toISOString()],
     ['new@z.dev', 'New Person', 1, new Date(NOW - 3 * DAY).toISOString()],

@@ -73,7 +73,7 @@ test('a session in the sessions home works in its own folder, keeps it, and is r
   assert.equal(card?.status, 'done')
   assert.equal(card?.branch, undefined)
   assert.equal(card?.intent, 'Read the news')
-  const people = join(await dataDir(SESSIONS), 'agents')
+  const people = join(await dataDir(SESSIONS), 'sessions')
   const [person] = await readdir(people)
   assert.deepEqual((await readdir(join(people, person!))).sort(), [`${ID}.json`, `${ID}.jsonl`], "the record is in the personal folder's sessions directory")
 })

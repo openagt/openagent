@@ -203,6 +203,22 @@ function listen(server: Server, port: number): Promise<number> {
   })
 }
 
+/**
+ * Do `work` with the dashboard's port held, before the dashboard listens on it: a port taken fails
+ * as the dashboard's start would, and an OpenAgent started meanwhile finds it taken. A page that
+ * asks meanwhile is hung up on, as while OpenAgent is off.
+ */
+export async function holdingPort(port: number, work: () => Promise<void>): Promise<void> {
+  const server = createServer()
+  server.on('connection', socket => socket.destroy())
+  await listen(server, port)
+  try {
+    await work()
+  } finally {
+    await new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
+  }
+}
+
 async function closeServer(server: Server): Promise<void> {
   const closed = new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
   await changesAnswered()

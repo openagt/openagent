@@ -21,7 +21,7 @@ export { addedLine, BACKGROUND_WAITS } from './engine/coding-agent-session.js'
 export { Told } from './engine/told.js'
 export { actedSince } from './engine/diary-end.js'
 // A session's record: its card and its diary, what the two files hold, and who did what to the session.
-export { COPIES_DIR, SESSIONS_DIR, agentLines, isSessionId, newestFirst, parseSessionCard, publicCard, sessionIdFrom, startOfId, type AnyDiaryLine, type ListedSession, type SessionCard, type SessionPatch } from './record.js'
+export { ELSEWHERE_DIR, SESSIONS_DIR, agentLines, isSessionId, newestFirst, parseSessionCard, publicCard, sessionIdFrom, startOfId, type AnyDiaryLine, type ListedSession, type SessionCard, type SessionPatch } from './record.js'
 // The sessions' records in a project's data, how they are read and written.
 export { sessionIdsOf, sessionEntries, findEntry, readCard, readSessionDiary, type RecordsReader, type SessionEntry } from './records.js'
 export { listSessions, listCopiedSessions, findCopiedSession, copyHome, findSession, sessionFiles, readDiary, writeSession, patchSession, deleteSession, type RecordDeps } from './record-store.js'
