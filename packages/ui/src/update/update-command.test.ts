@@ -55,6 +55,9 @@ test('with no dashboard on the port, the update is made ready here, and the next
     const current = said()
     assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'current', at: 'now' }), ...current.io }), 0)
     assert.match(current.out.join('\n'), /Up to date: OpenAgent runs the latest release\./)
+    const own = said()
+    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('checkout', { step: 'available', to: 'b'.repeat(40), behind: 1, at: 'now', diverged: true }), ...own.io }), 1)
+    assert.match(own.err.join('\n'), /bbbbbbb is out, but this checkout has commits of its own, so OpenAgent does not update it\. Merge the new version into it/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -3,7 +3,7 @@ import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMen
 import { RunMark, useCodingAgents } from '@openagt/sessions/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
-import { CodeWords, Command } from './CodeWords.js'
+import { CodeWords } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { PHONE_FIELD } from './fields.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
@@ -31,9 +31,6 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // with its plugin: its switch only shows where the plugin's stands, and its line says which to press.
 
 const EMPTY: SchedulerRow[] = []
-
-/** The command that starts the scheduler, run in the project. OpenAgent starts it as it starts, wherever an automation is on. */
-const START = 'npx @openagt/scheduled-agents@0.1 start'
 
 /** How long a running scheduler may go without a look before its line says so: two ticks missed. */
 const LATE = 3 * TICK_MS
@@ -450,14 +447,12 @@ function StatusShape() {
 /**
  * A project's scheduler in one line: whether it runs, and the model rows on Claude Code start on where
  * nothing else names one; then, in the warning colour, a look that is late; while it is
- * off with an automation on (a person stopped it: OpenAgent starts it as it starts), the ways to start it again: Start it, and
- * "In a terminal", which shows under the line the command that does it (`start`), and why a start
- * failed. Off with no automation on, it has nothing to start, and says what starts it. The page says it is off here alone. Under the page's line when the page shows one project,
+ * off with an automation on (a person stopped it: OpenAgent starts it as it starts), Start it, and why a start
+ * failed. Started in a terminal, it would know none of the switches kept in OpenAgent's settings. Off with no automation on, it has nothing to start, and says what starts it. The page says it is off here alone. Under the page's line when the page shows one project,
  * else under the project's name.
  */
 function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
   const status = schedulerStatus(row)
-  const [commands, setCommands] = useState(false)
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState<string>()
   const off = row.error === undefined && !row.on && isAnyOn(row)
@@ -469,15 +464,6 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
       if (!answer.ok) setFailed(answer.error)
     })
   }
-  // What starts it: a row of its own under the facts, in the page's words' size, so the way out of "off" reads as one.
-  const presses = off && [
-    <Button variant="secondary" size="sm" className={PHONE_FIELD} disabled={starting} onClick={start}>
-      Start it
-    </Button>,
-    <Button variant="secondary" size="sm" className={PHONE_FIELD} aria-expanded={commands} onClick={() => setCommands(shown => !shown)}>
-      In a terminal
-    </Button>,
-  ]
   return (
     <div className={className}>
       {/* Joined as every line of facts is. */}
@@ -499,14 +485,14 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
           ),
         ]}
       />
-      {presses && <div className="mt-2 flex flex-wrap items-center gap-2 max-md:mt-3">{presses.map((press, at) => <span key={at}>{press}</span>)}</div>}
-      {off && failed !== undefined && <p className="mt-2 max-w-180 text-sm text-warning">{`It did not start: ${failed}`}</p>}
-      {off && commands && (
-        <div className="mt-3 max-w-180 space-y-2 text-sm text-muted-foreground">
-          <p>To start it, run in the project:</p>
-          <Command text={START} />
+      {off && (
+        <div className="mt-2 max-md:mt-3">
+          <Button variant="secondary" size="sm" className={PHONE_FIELD} disabled={starting} onClick={start}>
+            Start it
+          </Button>
         </div>
       )}
+      {off && failed !== undefined && <p className="mt-2 max-w-180 text-sm text-warning">{`It did not start: ${failed}`}</p>}
     </div>
   )
 }

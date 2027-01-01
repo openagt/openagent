@@ -235,18 +235,3 @@ test('a request outside the RPC prefix is declined, so the static handler gets i
     await server.close()
   }
 })
-
-test('the changes stream answers as Server-Sent Events, and says at once that it listens', async () => {
-  const server = await mounted()
-  const page = new AbortController()
-  try {
-    const res = await fetch(`${server.url}/_rpc/changes`, { signal: page.signal })
-    assert.equal(res.status, 200)
-    assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
-    const { value } = await res.body!.getReader().read()
-    assert.equal(new TextDecoder().decode(value), ': listening\n\n')
-  } finally {
-    page.abort()
-    await server.close()
-  }
-})

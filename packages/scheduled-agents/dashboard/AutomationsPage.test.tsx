@@ -635,7 +635,7 @@ describe('the Automations page: its rows', () => {
     expect(late.className).toMatch(/text-warning/)
   })
 
-  test('a scheduler that is off says so once with the ways to start it, and one on with no process says what that means and how it starts', async () => {
+  test('a scheduler that is off says so once with the press that starts it, and one on with no process says what that means and how it starts', async () => {
     const { host, runCommand } = hostAnswering(projectId => ({ ok: true, output: { ...STATUS, ...(projectId === 'p1' ? { lastTick: { ...STATUS.lastTick, decisions: [], note: 'no automations in this project' } } : { on: false, lastTick: { ...STATUS.lastTick, decisions: [], note: 'off' } }) } }))
     show(host, [GEMSTACK, OTHER])
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
@@ -646,23 +646,15 @@ describe('the Automations page: its rows', () => {
     expect(within(other).queryByText(/^The scheduler is off/)).toBeNull()
     const facts = within(other).getByText('Scheduler off').parentElement!.parentElement!
     expect(facts.textContent).toMatch(/^Scheduler off·Last active /)
-    expect(facts.nextElementSibling!.textContent).toBe('Start itIn a terminal')
+    expect(facts.nextElementSibling!.textContent).toBe('Start it')
     fireEvent.click(within(other).getByRole('button', { name: 'Start it' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['start']))
     expect(within(gemstack).queryByRole('button', { name: 'Start it' })).toBeNull()
-    // Beside it, the command that starts it, behind a press of their own, set as code with a button that copies it, named by the command.
-    expect(within(other).queryByText('npx @openagt/scheduled-agents@0.1 start')).toBeNull()
-    fireEvent.click(within(other).getByRole('button', { name: 'In a terminal' }))
-    expect(within(other).getByText('npx @openagt/scheduled-agents@0.1 start').tagName).toBe('CODE')
-    expect(within(other).getByRole('button', { name: 'Copy the start command' })).toBeTruthy()
-    expect(within(other).queryByText(/scheduled-agents@0\.1 init/)).toBeNull()
-    expect(within(gemstack).queryByRole('button', { name: 'In a terminal' })).toBeNull()
     expect(within(gemstack).queryByText(/so nothing here starts/)).toBeNull()
     cleanup()
     const { host: stopped } = hostAnswering(() => ({ ok: true, output: { ...STATUS, running: false } }))
     show(stopped)
     expect(await screen.findByText(/^The scheduler stopped running, so no automation starts\. OpenAgent tries to start it again every minute\.$/)).toBeTruthy()
-    expect(screen.queryByText('npx @openagt/scheduled-agents@0.1 start')).toBeNull()
   })
 
   test('a start that fails says why under the line, and the scheduler is still off', async () => {

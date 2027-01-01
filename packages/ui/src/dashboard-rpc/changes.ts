@@ -1,7 +1,7 @@
 import type { App } from '../app.js'
 import type { AppChange } from '../plugin.js'
 
-// What the page is told the moment it should read again (`GET /_rpc/changes`): the runs of a
+// What the page is told the moment it should read again (`/_rpc/changes`): the runs of a
 // project changed, or a pull request stands otherwise, which every place that shows one reads again
 // together, the rows of the runs with the run's own page. The modules say it (`AppContext.changed`).
 // The page reads the list itself, as it always does; this only says when, so it reads at once

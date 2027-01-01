@@ -5,16 +5,15 @@ import { act, renderHook } from '@testing-library/react'
 class FakeStream {
   static made: FakeStream[] = []
   onopen: (() => void) | null = null
-  onerror: (() => void) | null = null
+  onclose: (() => void) | null = null
   onmessage: ((message: { data: string }) => void) | null = null
   closed = false
-  /** 2 once the browser gave up on it, as `EventSource.CLOSED`. */
-  readyState = 0
-  constructor(readonly url: string) {
+  constructor(readonly url: URL) {
     FakeStream.made.push(this)
   }
   close(): void {
     this.closed = true
+    this.onclose?.()
   }
   open(): void {
     act(() => this.onopen?.())
@@ -27,12 +26,26 @@ class FakeStream {
   }
 }
 
+/** `stream` drops, as when OpenAgent restarts: the one the page opens in its place, a moment later. */
+function again(stream: FakeStream): FakeStream {
+  const before = FakeStream.made.length
+  act(() => stream.onclose?.())
+  expect(FakeStream.made).toHaveLength(before)
+  vi.advanceTimersByTime(10_000)
+  expect(FakeStream.made).toHaveLength(before + 1)
+  return FakeStream.made.at(-1)!
+}
+
 beforeEach(() => {
   FakeStream.made = []
-  vi.stubGlobal('EventSource', FakeStream)
+  vi.stubGlobal('WebSocket', FakeStream)
+  vi.useFakeTimers()
   vi.resetModules()
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 test("a read of one project's runs is told of that project's changes, and of every project's when the stream opened again", async () => {
   const { onRunsChanged } = await import('./runs-changed.js')
@@ -41,8 +54,8 @@ test("a read of one project's runs is told of that project's changes, and of eve
   const stopShop = onRunsChanged('shop', change => shop.push(change))
   const stopAny = onRunsChanged(undefined, change => any.push(change))
   // One stream for the page, however many read.
-  expect(FakeStream.made.map(stream => stream.url)).toEqual(['/_rpc/changes'])
-  const stream = FakeStream.made[0]!
+  expect(FakeStream.made.map(stream => stream.url.href)).toEqual(['ws://localhost:3000/_rpc/changes'])
+  let stream = FakeStream.made[0]!
   stream.open()
   expect([shop, any]).toEqual([[], []])
   stream.tell('blog')
@@ -51,13 +64,15 @@ test("a read of one project's runs is told of that project's changes, and of eve
   expect(shop).toEqual([2])
   expect(any).toEqual([1, 2])
   // It dropped and opened again: what changed meanwhile is read by all.
-  act(() => stream.onerror?.())
+  stream = again(stream)
   stream.open()
   expect(shop).toEqual([2, 3])
   stopShop()
   stopAny()
-  // Nobody reads: the stream is let go.
+  // Nobody reads: the stream is let go, and not opened again.
   expect(stream.closed).toBe(true)
+  vi.advanceTimersByTime(10_000)
+  expect(FakeStream.made).toHaveLength(2)
 })
 
 test('a pull request that moved is read again by every read that shows one together: the lists of runs, whatever their project, and the reads of a run\'s own request', async () => {
@@ -66,45 +81,20 @@ test('a pull request that moved is read again by every read that shows one toget
   const pr: number[] = []
   const stopShop = onRunsChanged('shop', change => shop.push(change))
   const stopPr = onPrsChanged(change => pr.push(change))
-  const stream = FakeStream.made[0]!
+  let stream = FakeStream.made[0]!
   stream.open()
   stream.tell('shop')
   expect([shop, pr]).toEqual([[1], []])
   stream.tellPrs()
   expect([shop, pr]).toEqual([[1, 2], [2]])
   // It dropped and opened again: a request's read reads again too.
-  act(() => stream.onerror?.())
+  stream = again(stream)
   stream.open()
   expect(pr).toEqual([2, 3])
   stopShop()
   expect(stream.closed).toBe(false)
   stopPr()
   expect(stream.closed).toBe(true)
-})
-
-test('a stream the browser gave up on, as a gateway answered while OpenAgent restarted, is opened again, and what changed meanwhile is read', async () => {
-  vi.useFakeTimers()
-  try {
-    const { onRunsChanged } = await import('./runs-changed.js')
-    const shop: number[] = []
-    const stop = onRunsChanged('shop', change => shop.push(change))
-    const stream = FakeStream.made[0]!
-    stream.open()
-    // Dropped, the browser opens it again itself.
-    act(() => stream.onerror?.())
-    vi.advanceTimersByTime(10_000)
-    expect(FakeStream.made).toHaveLength(1)
-    stream.readyState = 2
-    act(() => stream.onerror?.())
-    vi.advanceTimersByTime(10_000)
-    expect(FakeStream.made).toHaveLength(2)
-    FakeStream.made[1]!.open()
-    expect(shop).toEqual([1])
-    stop()
-    expect(FakeStream.made[1]!.closed).toBe(true)
-  } finally {
-    vi.useRealTimers()
-  }
 })
 
 test('a read of the runs polls slowly only while the daemon tells of every change', async () => {
@@ -114,7 +104,7 @@ test('a read of the runs polls slowly only while the daemon tells of every chang
   const stop = onRunsChanged('shop', () => {})
   FakeStream.made[0]!.open()
   expect(result.current).toBe(TOLD_EVERY_MS)
-  act(() => FakeStream.made[0]!.onerror?.())
+  act(() => FakeStream.made[0]!.onclose?.())
   expect(result.current).toBe(2000)
   stop()
 })

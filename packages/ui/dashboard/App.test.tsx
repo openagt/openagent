@@ -240,10 +240,10 @@ describe('the queue of what needs you', () => {
   test('a change of the runs reads it again at once, as it does the sidebar', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
-      'EventSource',
+      'WebSocket',
       class {
         onopen = null
-        onerror = null
+        onclose = null
         onmessage: ((message: { data: string }) => void) | null = null
         constructor() {
           streams.push(this)
@@ -314,10 +314,10 @@ describe('a session a message or an answer goes on with, sent from its page', ()
   test('what waited on it leaves the sidebar at once, though a read of what waits says it until the run has gone on; a run that waits again is listed again', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
     vi.stubGlobal(
-      'EventSource',
+      'WebSocket',
       class {
         onopen = null
-        onerror = null
+        onclose = null
         onmessage: ((message: { data: string }) => void) | null = null
         constructor() {
           streams.push(this)

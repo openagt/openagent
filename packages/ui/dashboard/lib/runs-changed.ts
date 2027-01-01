@@ -4,17 +4,19 @@ import type { Again } from './use-async.js'
 import { heard } from './rpc.js'
 
 // The daemon tells the page the moment the runs of a project change, here or on another computer
-// (`GET /_rpc/changes`), and the reads that list runs read again at once; and the moment a pull
+// (`/_rpc/changes`), and the reads that list runs read again at once; and the moment a pull
 // request stands otherwise, when the reads that show one (the rows of the runs, a run's own page)
 // read again together, so none says "open" of a request another already says is merged. While it tells, those
-// reads poll only as a safety, slowly: a told change is never waited for. One stream for the
-// whole page, open while a read listens and the tab is shown; `EventSource` opens it again by
-// itself when it drops (this file, when a gateway answered in OpenAgent's place), and every listener reads again then, for what changed meanwhile.
+// reads poll only as a safety, slowly: a told change is never waited for. One WebSocket for the
+// whole page, open while a read listens and the tab is shown, opened again when it drops, and every
+// listener reads again then, for what changed meanwhile. A WebSocket, because a browser holds at most
+// six plain connections to one address over http, all its windows together: with a stream of changes
+// and one of its session in each window, a third window left none for the calls, and every window hung.
 
 /** How often a read of the runs polls while the daemon tells it of every change. */
 export const TOLD_EVERY_MS = 15_000
 
-/** How soon a stream the browser gave up on is opened again. */
+/** How soon a stream that dropped is opened again. */
 const OPEN_AGAIN_MS = 3_000
 
 /** Told a project whose runs changed, or every project (`undefined`) when the stream opened again, and each time a number of its own. */
@@ -24,7 +26,7 @@ const listeners = new Set<Listener>()
 /** The reads of a run's pull request, told each time a request moved, and when the stream opened again. */
 const prListeners = new Set<(turn: number) => void>()
 const openListeners = new Set<() => void>()
-let stream: EventSource | undefined
+let stream: WebSocket | undefined
 let open = false
 let opened = false
 let turn = 0
@@ -51,8 +53,10 @@ const listening = (): number => listeners.size + prListeners.size
 const shown = (): boolean => typeof document === 'undefined' || document.visibilityState !== 'hidden'
 
 function connect(): void {
-  if (stream || typeof EventSource === 'undefined' || listening() === 0 || !shown()) return
-  const source = new EventSource('/_rpc/changes')
+  if (stream || typeof WebSocket === 'undefined' || listening() === 0 || !shown()) return
+  const address = new URL('/_rpc/changes', window.location.href)
+  address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:'
+  const source = new WebSocket(address)
   stream = source
   source.onopen = () => {
     heard()
@@ -61,11 +65,11 @@ function connect(): void {
     if (opened) tellAll()
     opened = true
   }
-  source.onerror = () => {
-    setOpen(false)
-    // Closed for good (2, `EventSource.CLOSED`): something else answered, such as a gateway's 502 while OpenAgent restarts. Opened again here.
-    if (source.readyState !== 2 || stream !== source) return
+  source.onclose = () => {
+    // Let go by this page ({@link disconnect}), not dropped.
+    if (stream !== source) return
     stream = undefined
+    setOpen(false)
     setTimeout(connect, OPEN_AGAIN_MS)
   }
   source.onmessage = message => {

@@ -153,8 +153,8 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   }
   const server = createServer(handle)
   const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined
-  // The live rooms (live-serve.ts): a page's request turned into a WebSocket.
-  const live = makeLiveMount(team, moduleLiveRoom)
+  // What a page is told of, and the live rooms (live-serve.ts): its request turned into a WebSocket.
+  const live = makeLiveMount(team, context.app, moduleLiveRoom)
   server.on('upgrade', live.upgrade)
   secureServer?.on('upgrade', live.upgrade)
   const close = async () => {
@@ -206,7 +206,7 @@ function listen(server: Server, port: number): Promise<number> {
 async function closeServer(server: Server): Promise<void> {
   const closed = new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
   await changesAnswered()
-  // Force-close keep-alive + streaming sockets (an open /_rpc/changes body) so close() resolves instead of waiting on them.
+  // Force-close keep-alive + streaming sockets (a session's events) so close() resolves instead of waiting on them.
   server.closeAllConnections()
   await closed
 }
