@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
+import { isGitTimeout, nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, isSafeAgentId, worktreeDirEntries, worktreePath } from '@openagt/sessions/folder'
 
 /**
@@ -104,9 +104,22 @@ export async function addWorktree(
   if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
   const path = worktreePath(repo, opts.agentId)
   const base = opts.base !== undefined ? await fetchedBase(repo, opts.base, git) : await freshStart(repo, git)
-  await git(['worktree', 'add', '--no-track', '-b', opts.branch, path, ...(base ? [base] : [])], repo)
+  await addCheckout(repo, path, ['--no-track', '-b', opts.branch, path, ...(base ? [base] : [])], git)
   await leaveOut(path, opts.without, git)
   return { path, branch: opts.branch }
+}
+
+/**
+ * `git worktree add`. The project's `post-checkout` hook runs once the checkout is whole, and git fails where the hook
+ * does (Git LFS's, with no `git-lfs` on this computer): the checkout is as good as without the hook. Where git itself
+ * fails, it leaves none.
+ */
+async function addCheckout(repo: string, path: string, args: string[], git: GitRunner): Promise<void> {
+  const there = () => stat(join(path, '.git')).then(() => true, () => false)
+  const before = await there()
+  await git(['worktree', 'add', ...args], repo).catch(async (err: unknown) => {
+    if (before || isGitTimeout(err) || !(await there())) throw err
+  })
 }
 
 /**
@@ -145,7 +158,7 @@ export async function attachWorktree(
   // A checkout deleted by hand is still registered, and git makes no other in its place: that one alone is forgotten.
   if (!(await stat(path).then(() => true, () => false))) await git(['worktree', 'remove', '--force', path], repo).catch(() => {})
   if (await has(`refs/heads/${opts.branch}`)) {
-    await git(['worktree', 'add', path, opts.branch], repo)
+    await addCheckout(repo, path, [path, opts.branch], git)
     await leaveOut(path, opts.without, git)
     return { path, branch: opts.branch }
   }
@@ -157,7 +170,7 @@ export async function attachWorktree(
   for (const ref of starts) if (start === undefined && (await has(ref))) start = ref
   const again = start !== theirs
   start ??= await freshStart(repo, git)
-  await git(['worktree', 'add', '--no-track', '-b', opts.branch, path, ...(start ? [start] : [])], repo)
+  await addCheckout(repo, path, ['--no-track', '-b', opts.branch, path, ...(start ? [start] : [])], git)
   await leaveOut(path, opts.without, git)
   return { path, branch: opts.branch, ...(again ? { again: true } : {}) }
 }

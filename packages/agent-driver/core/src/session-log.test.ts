@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
@@ -47,6 +47,34 @@ test('the thought being written goes in the live file, marked a thought, and goe
     await recorded
     assert.equal(existsSync(log.livePath), false)
     assert.deepEqual(await kinds(log), ['thinking', 'thought'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("an agent's `git clean -fdx`, which takes the log with all git does not track, loses no line: the log is back, hidden from git as before, with the next one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-cleaned-'))
+  try {
+    const own = join(dir, '.openagent')
+    await mkdir(own)
+    await writeFile(join(own, '.gitignore'), '*\n')
+    const log = new FileSessionLog(own, { id: 'r1' })
+    await log.open()
+    await log.record({ type: 'start', prompt: 'Build it' })
+    // A command of the agent's writes a line of its own there too.
+    await appendFile(log.diaryPath, '{"kind":"screen"}\n')
+    for (const text of ['Cleaned.', 'Built.']) {
+      await rm(own, { recursive: true })
+      await log.record({ type: 'text', text })
+    }
+    await rm(own, { recursive: true })
+    await log.end('done')
+    assert.deepEqual(await kinds(log), ['start', 'screen', 'said', 'said', 'ended'])
+    assert.equal(await readFile(join(own, '.gitignore'), 'utf8'), '*\n')
+    assert.equal((JSON.parse(await readFile(log.cardPath, 'utf8')) as { status: string }).status, 'done')
+    await log.reopen()
+    await log.record({ type: 'text', text: 'More.' })
+    assert.equal((await kinds(log)).length, 6)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
