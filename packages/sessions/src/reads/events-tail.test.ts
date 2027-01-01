@@ -119,8 +119,8 @@ test('tailEvents reports the replay boundary even when the log does not exist ye
   }
 })
 
-// The relocating tail: while a session has its checkout, its diary is a file there; when the session is
-// recorded and the checkout removed, the diary is the finished session's lines, read whole from the
+// The relocating tail: while a session has its copy, its diary is a file there; when the session is
+// recorded and the copy removed, the diary is the finished session's lines, read whole from the
 // project's sessions provider. tailSessionEvents asks again when the tailed file disappears and sends
 // the finished lines past the count it already delivered — once, with no replay.
 
@@ -243,15 +243,15 @@ test('tailSessionEvents stays put while the resolver has no better answer', asyn
   }
 })
 
-test('tailSessionEvents finds a diary it never saw in its checkout: a short session, started and recorded between two polls (#1774)', async () => {
+test('tailSessionEvents finds a diary it never saw in its copy: a short session, started and recorded between two polls (#1774)', async () => {
   const cwd = await tmpWorkspace()
-  const checkout = join(cwd, 'checkout', 'diary.jsonl') // never exists: the session came and went
+  const copy = join(cwd, 'checkout', 'diary.jsonl') // never exists: the session came and went
   const recorded = join(cwd, 'recorded-diary.jsonl')
   const seen: string[] = []
   let sync = 0
   const { existsSync } = await import('node:fs')
   const stop = tailSessionEvents<SessionEvent>(
-    async () => (existsSync(recorded) ? finished(recorded) : { file: checkout }),
+    async () => (existsSync(recorded) ? finished(recorded) : { file: copy }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
   )
@@ -363,7 +363,7 @@ test('tailSessionEvents keeps asking after a session finished: a resume is follo
   try {
     await sleep(1300)
     assert.deepEqual(seen, ['one', 'two'])
-    // Resumed: its checkout's diary starts with the lines the feed has, then the new leg.
+    // Resumed: its copy's diary starts with the lines the feed has, then the new leg.
     await writeFile(diary, line('one') + line('two') + line('three'))
     answer = { file: diary }
     await sleep(1400)
@@ -371,7 +371,7 @@ test('tailSessionEvents keeps asking after a session finished: a resume is follo
     await appendFile(diary, line('four'))
     await sleep(1400)
     assert.deepEqual(seen, ['one', 'two', 'three', 'four'])
-    // Ended again: recorded, the checkout reclaimed.
+    // Ended again: recorded, the copy reclaimed.
     answer = { finished: [...leg1, { kind: 'log', message: 'three' }, { kind: 'log', message: 'four' }, { kind: 'log', message: 'five' }] as SessionEvent[] }
     await rm(diary)
     await sleep(1400)
@@ -384,7 +384,7 @@ test('tailSessionEvents keeps asking after a session finished: a resume is follo
   }
 })
 
-test('tailSessionEvents on a diary rewritten in place: a session continued in the checkout it kept sends only its new lines', async () => {
+test('tailSessionEvents on a diary rewritten in place: a session continued in the copy it kept sends only its new lines', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   await writeFile(diary, line('one') + line('two'))
@@ -451,7 +451,7 @@ test('tailSessionEvents on a diary that is there and still empty: the replay mar
   }
 })
 
-test('tailSessionEvents on a checkout whose diary is not written yet: the replay marker waits for the file', async () => {
+test('tailSessionEvents on a copy whose diary is not written yet: the replay marker waits for the file', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const order: string[] = []

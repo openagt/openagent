@@ -33,7 +33,7 @@ describe('the chat says a row in its own words', () => {
   })
 
   test('what was said: a log line, a notice and an error keep their own text', () => {
-    expect(rowWords({ kind: 'log', message: 'the checkout was reclaimed' })).toEqual({ said: 'the checkout was reclaimed' })
+    expect(rowWords({ kind: 'log', message: 'the copy was reclaimed' })).toEqual({ said: 'the copy was reclaimed' })
     expect(rowWords({ kind: 'driver', event: { type: 'notice', message: 'resumed from the record' } })).toEqual({ said: 'resumed from the record' })
     // OpenAgent's prompt to a session it restarted is said by its stop's rule (`restart-stop.ts`), no row words; nor the person's own prompt.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']) } })).toBeUndefined()

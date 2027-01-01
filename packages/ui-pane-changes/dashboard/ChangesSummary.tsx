@@ -7,7 +7,7 @@ import { readCounts } from './reads.js'
 // What a working session has changed so far, on its page (#817): a count in the bar above the message
 // box. Which files changed, and their diffs, are in the Changes pane.
 //
-// Read from the session's own checkout, not from the agent's tool calls: a tool's name reaches the
+// Read from the session's own copy, not from the agent's tool calls: a tool's name reaches the
 // dashboard but not its arguments, and git is both the honest source (the outcome, not the intent)
 // and the one that works for every coding agent. Read only while the session works: once it has ended,
 // the dashboard's handoff says what its branch holds, and until that is read the count stays as the
@@ -41,7 +41,7 @@ export function ChangesSummary({ projectId, sessionId, working }: UiSessionProps
   const session = `${projectId}\0${sessionId}`
   const [read, setRead] = useState<{ session: string; changes: FileChange[] } | null>(null)
   const changes = read?.session === session ? read.changes : (lastCounts.get(session) ?? [])
-  // Read every 8 seconds while the session works, and never after: a session with no checkout left has
+  // Read every 8 seconds while the session works, and never after: a session with no copy left has
   // nothing to read, and the count it ended with stays until the handoff takes over.
   const [tick, setTick] = useState(0)
   useEffect(() => {

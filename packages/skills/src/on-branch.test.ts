@@ -110,7 +110,7 @@ test("the names of the project's own skills that its sessions get: none that is 
     assert.deepEqual(await names(clone), ['deploy'])
     // No remote: a session starts from the folder's last commit.
     assert.deepEqual(await names(origin), ['deploy'])
-    // A folder that is no repository has no checkout to give a session a skill.
+    // A folder that is no repository has no copy to give a session a skill.
     await skill(plain, '.agents/skills', 'notes')
     assert.deepEqual(await names(plain), [])
   } finally {

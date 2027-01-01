@@ -9,12 +9,12 @@ import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git
 import { gitAccountsOf, type MergeLookup } from '@openagt/git/plugin'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
-import { safeRepoPath } from '@openagt/ui/checkout-file'
+import { safeRepoPath } from '@openagt/ui/repo-file'
 import { CONTEXT_LINES } from './context-lines.js'
 import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
 
 // What a session changed, for the session page's Changes pane, for as long as git still has it. The session's
-// checkout while it exists; once it is reclaimed, the session's branch, local or on origin; once the
+// copy while it exists; once it is reclaimed, the session's branch, local or on origin; once the
 // branch is gone too, the commit its pull request merged as, or, for a session its main agent landed,
 // the last commit its record kept. A session's record says the commit its own work begins at. A session
 // started from a branch other than the default one (a subagent starts from its main agent's) is
@@ -22,8 +22,8 @@ import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } f
 // own. So is a session whose work the default branch already contains: measured from that branch,
 // nothing would be left of it.
 // A session that ended `done`, `failed`
-// or `stopped` on this computer and left no checkout, no branch and no pull request changed nothing:
-// its branch went with its checkout because the remote already had everything on it, so the pane
+// or `stopped` on this computer and left no copy, no branch and no pull request changed nothing:
+// its branch went with its copy because the remote already had everything on it, so the pane
 // lists nothing. Any other session is never judged so: one from another
 // computer may simply not have its branch here. Every source is read through git by ref in the
 // project's own repository, never copied, and never fetched: the pane polls, and a fetch on a poll
@@ -35,7 +35,7 @@ import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } f
  * merged it. A merge commit and a landed commit are merged by what they are.
  */
 export type SessionWorkAt =
-  | { source: 'checkout'; path: string; base?: string; merged: boolean }
+  | { source: 'copy'; path: string; base?: string; merged: boolean }
   /** The session works in the project's own folder: what is uncommitted there, its edits and the person's, which nothing tells apart. */
   | { source: 'folder'; path: string }
   | { source: 'branch'; branch: string; ref: string; base?: string; merged: boolean }
@@ -44,13 +44,13 @@ export type SessionWorkAt =
   | { source: 'landed'; ref: string; base?: string }
   /** The session changed nothing. */
   | { source: 'unchanged' }
-  /** The session is starting here, its checkout not made yet: nothing is changed yet. */
+  /** The session is starting here, its copy not made yet: nothing is changed yet. */
   | { source: 'starting' }
   /** The session is recorded running elsewhere, or its pull request is still being looked up: a later read knows. */
   | { source: 'pending' }
   | { source: 'gone' }
 
-/** One changed path: what changed, and whether it is committed or only on disk in the checkout. */
+/** One changed path: what changed, and whether it is committed or only on disk in the copy. */
 export interface FileMark {
   status: FileGitStatus
   committed: boolean
@@ -64,7 +64,7 @@ export interface FileMark {
  * all of it is merged, nothing left uncommitted: the pane still lists the changes, and says so.
  */
 export type ChangesRead =
-  | { source: 'checkout'; changes: Record<string, FileMark>; merged: boolean }
+  | { source: 'copy'; changes: Record<string, FileMark>; merged: boolean }
   | { source: 'folder'; changes: Record<string, FileMark> }
   | { source: 'branch'; branch: string; changes: Record<string, FileMark>; merged: boolean }
   | { source: 'merge'; number: number; changes: Record<string, FileMark>; merged: boolean }
@@ -89,8 +89,8 @@ export async function defaultBranchName(root: string, git: GitRunner = nodeGitRu
   return (await defaultBranch(asker(git, root)))?.replace(/^origin\//, '')
 }
 
-/** The name of the branch a checkout has out; none for a detached one. */
-export async function checkoutBranch(path: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
+/** The name of the branch a copy has out; none for a detached one. */
+export async function copyBranch(path: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   const name = await asker(git, path)(['rev-parse', '--abbrev-ref', 'HEAD'])
   return name && name !== 'HEAD' ? name : undefined
 }
@@ -132,7 +132,7 @@ async function inDefaultBranch(ask: (args: string[]) => Promise<string>, tip: st
 
 /**
  * Where the work of the session's copy `repo` of another repository is: the copy's own folder in the
- * session's folder, a clone on its own branch, measured as a checkout is, from where it left its
+ * session's folder, a clone on its own branch, measured as a copy is, from where it left its
  * default branch, with the commit it was made at as the copy names it (git-branches'
  * `openagent.start`). Gone for a name that is no folder's own, and for
  * a copy that is not there any more.
@@ -141,23 +141,23 @@ export async function resolveCopyWork(sessionId: string, repo: string, git: GitR
   if (!/^[^./\\][^/\\]*$/.test(repo) || !/^[\w.-]+$/.test(sessionId)) return { source: 'gone' }
   const path = join(home, sessionId, repo)
   if (!existsSync(join(path, '.git'))) return { source: 'gone' }
-  // Measured as a checkout is: from where it left its default branch, the commit it was made at
+  // Measured as a copy is: from where it left its default branch, the commit it was made at
   // weighed in when it names one (a copy made before copies named it does not).
   const ask = asker(git, path)
   const start = (await git(['config', '--get', 'openagent.start'], path).catch(() => '')).trim() || undefined
   const base = await forkPoint(ask, 'HEAD', start)
-  return { source: 'checkout', path, ...(base ? { base } : {}), merged: await inDefaultBranch(ask, 'HEAD') }
+  return { source: 'copy', path, ...(base ? { base } : {}), merged: await inDefaultBranch(ask, 'HEAD') }
 }
 
 /**
- * Where the session `sessionId` of the project the host reads has its work: its checkout, else its
+ * Where the session `sessionId` of the project the host reads has its work: its copy, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
  * as, else the commit its record kept when it was landed, else, for a session that changed
  * nothing, the default branch, else gone. A branch the
  * default branch already contains (a true merge) shows no change when the session's record names no
  * start, so there the merge commit is preferred when this computer has it.
  *
- * A checkout and a branch also say whether their committed work is merged: the default branch
+ * A copy and a branch also say whether their committed work is merged: the default branch
  * has their last commit, or, for a branch, its pull request merged at that very commit (a squash
  * leaves the branch outside the default branch; a commit made after the merge is not merged).
  */
@@ -166,17 +166,17 @@ export async function resolveSessionWork(host: Pick<RpcHost, 'root' | 'project' 
   const ask = asker(git, root)
   const [session] = await projectSessions(host).sessions({ ids: [sessionId] }).catch(() => [])
   const facts = session?.facts?.['git-branches']
-  // A checkout listed a moment ago may have been reclaimed since, as the session ended: then it is no
+  // A copy listed a moment ago may have been reclaimed since, as the session ended: then it is no
   // source, and the session is not starting either: it just ended, and its record may not say so yet.
-  const reclaimed = session?.checkout !== undefined && !existsSync(session.checkout)
-  if (session?.checkout && !reclaimed) {
+  const reclaimed = session?.folder !== undefined && !existsSync(session.folder)
+  if (session?.folder && !reclaimed) {
     // In the project's own folder the commits are the branch's, the person's: only what is not committed there is shown.
-    if (worksInFolder(session.options)) return { source: 'folder', path: session.checkout }
-    const inCheckout = asker(git, session.checkout)
-    const base = await forkPoint(inCheckout, 'HEAD', facts?.baseCommit)
-    return { source: 'checkout', path: session.checkout, ...(base ? { base } : {}), merged: await inDefaultBranch(inCheckout, 'HEAD') }
+    if (worksInFolder(session.options)) return { source: 'folder', path: session.folder }
+    const inCopy = asker(git, session.folder)
+    const base = await forkPoint(inCopy, 'HEAD', facts?.baseCommit)
+    return { source: 'copy', path: session.folder, ...(base ? { base } : {}), merged: await inDefaultBranch(inCopy, 'HEAD') }
   }
-  // Nothing known of the session yet: it is starting. A session writes its record, then makes its checkout
+  // Nothing known of the session yet: it is starting. A session writes its record, then makes its copy
   // from origin's default branch, seconds after the page that started it opened.
   if (!session) return starting(ask, root, git, undefined)
   const branch = session.branch
@@ -216,8 +216,8 @@ export async function resolveSessionWork(host: Pick<RpcHost, 'root' | 'project' 
     const main = await defaultBranch(ask)
     if (main && (await commitOf(ask, main))) return { source: 'unchanged' }
   }
-  // Recorded running, with no checkout and no branch here yet: still starting, not gone. Here, its
-  // checkout is being made from the branch its record names, or origin's default branch; elsewhere,
+  // Recorded running, with no copy and no branch here yet: still starting, not gone. Here, its
+  // copy is being made from the branch its record names, or origin's default branch; elsewhere,
   // its branch is not here yet.
   if (session.status === 'working') return session.computer === thisHost && !reclaimed ? starting(ask, root, git, session.base) : { source: 'pending' }
   return { source: 'gone' }
@@ -225,7 +225,7 @@ export async function resolveSessionWork(host: Pick<RpcHost, 'root' | 'project' 
 
 /**
  * A session starting here: the branch its record says it was told to start from, else origin's default
- * branch, which its checkout is made from (the project's HEAD in a repository with no remote);
+ * branch, which its copy is made from (the project's HEAD in a repository with no remote);
  * pending when there is none, or when the branch named is not here.
  */
 async function starting(ask: (args: string[]) => Promise<string>, root: string, git: GitRunner, base: string | undefined): Promise<SessionWorkAt> {
@@ -247,7 +247,7 @@ interface Span {
  * changed nothing, one starting, pending or gone, and one whose start is not known.
  */
 function spanOf(root: string, at: SessionWorkAt): Span | undefined {
-  if (at.source === 'checkout') return at.base ? { cwd: at.path, from: at.base, to: 'HEAD' } : undefined
+  if (at.source === 'copy') return at.base ? { cwd: at.path, from: at.base, to: 'HEAD' } : undefined
   if (at.source === 'branch' || at.source === 'merge' || at.source === 'landed') return at.base ? { cwd: root, from: at.base, to: at.ref } : undefined
   return undefined
 }
@@ -283,7 +283,7 @@ async function committedFileDiff(git: GitRunner, span: Span, path: string, conte
   return mark ? readFileDiff(span.cwd, path, mark.status, { range: span, context }, git) : null
 }
 
-/** What is changed on disk in the checkout at `cwd` and not committed, with line counts. */
+/** What is changed on disk in the copy at `cwd` and not committed, with line counts. */
 export async function pendingChanges(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Record<string, FileMark>> {
   const changes: Record<string, FileMark> = {}
   for (const change of await readFileChanges(cwd, await readFileStatuses(cwd, git), git)) {
@@ -293,7 +293,7 @@ export async function pendingChanges(cwd: string, git: GitRunner = nodeGitRunner
 }
 
 /**
- * The pane's answer for a resolved source. A checkout marks both what the session committed since it
+ * The pane's answer for a resolved source. A copy marks both what the session committed since it
  * forked and what is on disk uncommitted, the uncommitted mark winning a path marked both: it is
  * what the file is now. The project's own folder marks what is uncommitted in it. A branch, a merge or a landed commit marks what the commit changed, all
  * committed. A session that changed nothing, and one starting, mark nothing.
@@ -303,11 +303,11 @@ export async function readSessionChanges(root: string, at: SessionWorkAt, git: G
   if (at.source === 'unchanged' || at.source === 'starting') return { source: at.source, changes: {} }
   if (at.source === 'folder') return { source: 'folder', changes: await pendingChanges(at.path, git) }
   const span = spanOf(root, at)
-  if (at.source === 'checkout') {
+  if (at.source === 'copy') {
     const [committed, pending] = await Promise.all([committedChanges(git, span), pendingChanges(at.path, git)])
     const changes: Record<string, FileMark> = { ...committed, ...pending }
     // Merged only with nothing left on disk: uncommitted work is not in the default branch.
-    return { source: 'checkout', changes, merged: at.merged && Object.keys(committed).length > 0 && Object.keys(pending).length === 0 }
+    return { source: 'copy', changes, merged: at.merged && Object.keys(committed).length > 0 && Object.keys(pending).length === 0 }
   }
   const changes = await committedChanges(git, span)
   // A session that changed nothing has nothing merged.
@@ -317,14 +317,14 @@ export async function readSessionChanges(root: string, at: SessionWorkAt, git: G
 }
 
 /**
- * One changed file's diff, from the same source the list was read from. In a checkout an
+ * One changed file's diff, from the same source the list was read from. In a copy an
  * uncommitted file diffs as it always has (against its last commit); a committed one diffs from
- * the fork point to the checkout's last commit. On a branch, a merge or a landed commit it is the
+ * the fork point to the copy's last commit. On a branch, a merge or a landed commit it is the
  * commit's own change. Null for a path that is unsafe or not changed there.
  */
 export async function readSessionFileDiff(root: string, at: SessionWorkAt, path: string, context: number = CONTEXT_LINES, git: GitRunner = nodeGitRunner()): Promise<FileDiff | null> {
   if (!safeRepoPath(path)) return null
-  if (at.source === 'checkout' || at.source === 'folder') {
+  if (at.source === 'copy' || at.source === 'folder') {
     const pending = (await readFileStatuses(at.path, git))[path]
     if (pending) return readFileDiff(at.path, path, pending, { context }, git)
   }
@@ -352,7 +352,7 @@ const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 /**
  * The commits of a session's work, newest first, from the same source its changes are read from: the
  * ones between the commit its changes are measured from and its last commit. Uncommitted work is
- * in no commit, so a checkout's list may be shorter than what the pane lists.
+ * in no commit, so a copy's list may be shorter than what the pane lists.
  */
 export async function readSessionCommits(root: string, at: SessionWorkAt, git: GitRunner = nodeGitRunner()): Promise<SessionCommit[]> {
   const span = spanOf(root, at)

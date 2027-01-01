@@ -29,15 +29,15 @@ test('a session at work, as the version before an update left its files, is foun
     const startedAt = '2026-12-28T20:00:00.000Z'
     const runner = { host: 'this-box', pid: PID }
     await writeMarker(repo, markerCard({ id: ID, startedAt, prompt: 'Fix the parser.', driver: 'fake', model: 'opus', mark: runner }))
-    const checkout = join(repo, '.branches', `agent-${ID}`)
-    await git(['worktree', 'add', '-q', '-b', `agent-${ID}`, checkout], repo)
-    await mkdir(join(checkout, '.openagent'), { recursive: true })
-    await writeFile(join(checkout, '.openagent', '.gitignore'), '*\n')
+    const copy = join(repo, '.branches', `agent-${ID}`)
+    await git(['worktree', 'add', '-q', '-b', `agent-${ID}`, copy], repo)
+    await mkdir(join(copy, '.openagent'), { recursive: true })
+    await writeFile(join(copy, '.openagent', '.gitignore'), '*\n')
     await writeFile(
-      join(checkout, '.openagent', `${ID}.json`),
+      join(copy, '.openagent', `${ID}.json`),
       JSON.stringify({ id: ID, startedAt, status: 'running', intent: 'Fix the parser.', driver: 'fake', model: 'opus', branch: `agent-${ID}`, caller: { runner, pid: PID, host: 'this-box', kind: 'prompt' } }),
     )
-    await writeFile(join(checkout, '.openagent', `${ID}.jsonl`), `${JSON.stringify({ kind: 'start', prompt: 'Fix the parser.', at: startedAt })}\n`)
+    await writeFile(join(copy, '.openagent', `${ID}.jsonl`), `${JSON.stringify({ kind: 'start', prompt: 'Fix the parser.', at: startedAt })}\n`)
     await mkdir(join(repo, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(join(repo, '.agent-runner', 'runs', `${ID}.lock`), `${PID}\n`)
 
@@ -49,7 +49,7 @@ test('a session at work, as the version before an update left its files, is foun
     assert.deepEqual(listed, [{ id: ID, status: 'working', gone: undefined }])
 
     await host.steer({ project, id: ID }, { kind: 'message', text: 'Also update the docs.' })
-    const inbox = (await readFile(join(checkout, '.openagent', 'inbox.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as object)
+    const inbox = (await readFile(join(copy, '.openagent', 'inbox.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as object)
     assert.deepEqual(inbox, [{ kind: 'message', text: 'Also update the docs.' }], 'where its process reads its messages, as it reads them')
     assert.deepEqual(resumed, [], 'no second agent is started beside it')
 

@@ -4,10 +4,10 @@ import type { LowDisk } from '../src/in-dashboard/disk.js'
 import { server } from './reads.js'
 
 // The Overview's notice of a disk almost full (#2608): one a project or the sessions work on, with
-// under a tenth of it free or under 5 GB, and what each project's checkouts take there, since
+// under a tenth of it free or under 5 GB, and what each project's copies take there, since
 // they stay while they hold work not merged. Nothing drawn while every disk has room.
 
-/** How often the disks are read again: a `statfs` each, and the checkouts' last measure. */
+/** How often the disks are read again: a `statfs` each, and the copies' last measure. */
 const EVERY_MS = 5 * 60_000
 
 const NONE: LowDisk[] = []
@@ -15,8 +15,8 @@ const NONE: LowDisk[] = []
 /** What the notice says of one disk: "The disk holding /home/me/shop is 93% full: 9 GB left. Session folders: shop 1.7 GB, site 234 MB." */
 export function lowDiskSaid(disk: LowDisk): string {
   const full = Math.round((1 - disk.freeBytes / disk.totalBytes) * 100)
-  const checkouts = disk.checkouts.length > 0 ? ` Session folders: ${disk.checkouts.map(one => `${one.name} ${formatBytes(one.bytes)}`).join(', ')}.` : ''
-  return `The disk holding ${disk.path} is ${full}% full: ${formatBytes(disk.freeBytes)} left.${checkouts}`
+  const copies = disk.copies.length > 0 ? ` Session folders: ${disk.copies.map(one => `${one.name} ${formatBytes(one.bytes)}`).join(', ')}.` : ''
+  return `The disk holding ${disk.path} is ${full}% full: ${formatBytes(disk.freeBytes)} left.${copies}`
 }
 
 export function DiskNotice(_props: UiCardProps) {

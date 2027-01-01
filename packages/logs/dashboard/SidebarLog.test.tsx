@@ -624,7 +624,7 @@ describe('a log read ahead', () => {
 describe('the order and the cut of the list', () => {
   test('the list is in the order picked beside "Log": by the last prompt, in one list, unless picked otherwise', async () => {
     const sessions = [
-      // The server lists a session that holds a checkout first: an old one just answered.
+      // The server lists a session that holds a copy first: an old one just answered.
       session({ id: 'old', status: 'waiting', startedAt: '2026-10-18T10:00:00Z', updatedAt: '2026-10-20T09:00:00Z', title: 'Old question' }),
       session({ id: 'new', status: 'done', startedAt: '2026-10-20T08:00:00Z', updatedAt: '2026-10-20T08:01:00Z', title: 'New work' }),
       // Started first of all, and prompted last.

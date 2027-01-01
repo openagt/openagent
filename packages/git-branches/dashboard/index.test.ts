@@ -8,23 +8,23 @@ import gitBranches from './index.js'
 const actions = gitBranches.hooks['ui.action'] ?? []
 const action = <P extends 'chat.menu' | 'attention.fix'>(place: P, id: string) => actions.find(each => each.place === place && each.id === id) as UiActionAt<P>
 
-describe("the session's menu: Remove worktree", () => {
-  const removing = (checkout: { kept: boolean; sizeBytes?: number }) => {
-    const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => ({ ok: true, output: name === 'checkout' ? checkout : { ok: true, said: 'Removed the worktree.' } }))
+describe("the session's menu: Remove session's folder", () => {
+  const removing = (copy: { kept: boolean; sizeBytes?: number }) => {
+    const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => ({ ok: true, output: name === 'keptCopy' ? copy : { ok: true, said: 'Removed the session’s folder.' } }))
     return { host: fakeHost('@openagt/git-branches', { call }), call }
   }
   const on = { projectId: 'p1', sessionId: 'r1' }
 
-  test('offered only for a session that kept its checkout, its size on disk said beside it and in its hover', async () => {
-    expect(await action('chat.menu', 'remove-worktree').offer!(removing({ kept: false }).host, on)).toBeUndefined()
-    expect(await action('chat.menu', 'remove-worktree').offer!(removing({ kept: true, sizeBytes: 1_258_291 }).host, on)).toEqual({ note: '1.2 MB', title: 'The worktree takes 1.2 MB on disk' })
-    expect(await action('chat.menu', 'remove-worktree').offer!(removing({ kept: true }).host, on)).toEqual({})
+  test('offered only for a session that kept its copy, its size on disk said beside it and in its hover', async () => {
+    expect(await action('chat.menu', 'remove-folder').offer!(removing({ kept: false }).host, on)).toBeUndefined()
+    expect(await action('chat.menu', 'remove-folder').offer!(removing({ kept: true, sizeBytes: 1_258_291 }).host, on)).toEqual({ note: '1.2 MB', title: 'The session’s folder takes 1.2 MB on disk' })
+    expect(await action('chat.menu', 'remove-folder').offer!(removing({ kept: true }).host, on)).toEqual({})
   })
 
   test('a press asks the server part to remove it', async () => {
     const { host, call } = removing({ kept: true })
-    expect(await action('chat.menu', 'remove-worktree').run!(host, on)).toEqual({ ok: true, said: 'Removed the worktree.' })
-    expect(call).toHaveBeenCalledWith('p1', 'removeCheckout', { sessionId: 'r1' })
+    expect(await action('chat.menu', 'remove-folder').run!(host, on)).toEqual({ ok: true, said: 'Removed the session’s folder.' })
+    expect(call).toHaveBeenCalledWith('p1', 'removeCopy', { sessionId: 'r1' })
   })
 })
 

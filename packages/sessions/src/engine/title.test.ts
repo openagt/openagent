@@ -94,7 +94,7 @@ test('a name that ends in the word "session" is the name before it', () => {
 
 test('a sentence is no name, and neither is an empty answer: the session keeps the person\'s words', () => {
   const asked = 'commit hello.sh'
-  // What a coding agent answered when it was asked in the session's own checkout and looked around.
+  // What a coding agent answered when it was asked in the session's own copy and looked around.
   assert.equal(titleOf('The file is hello.sh in the branch agent-2026-10-14T06-27-07-791Z, committed', asked), undefined)
   assert.equal(titleOf('a'.repeat(MAX_TITLE + 20), asked), undefined)
   assert.equal(titleOf('   \n  ', asked), undefined)
@@ -152,7 +152,7 @@ test('the agent is asked in a session of its own, on its small model', async () 
   assert.equal(driver.starts.length, 1)
   assert.equal(driver.sessions[0]?.sent[0]?.model, 'haiku', "the agent's own small model")
   assert.equal(driver.starts[0]?.system, TITLE_SYSTEM)
-  // An empty folder of its own, never the session's checkout: there is nothing there to look at, and
+  // An empty folder of its own, never the session's copy: there is nothing there to look at, and
   // nothing of it makes the session's tree dirty.
   assert.ok(driver.starts[0]?.cwd.includes('openagent-naming-'))
   assert.deepEqual(await readdir(driver.starts[0]!.cwd).catch(() => 'gone'), 'gone', 'the folder is removed after')

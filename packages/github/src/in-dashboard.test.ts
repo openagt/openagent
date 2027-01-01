@@ -71,7 +71,7 @@ test('a request set to merge by itself waits on the person again with a red chec
   )
 })
 
-test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the ones its account opened on the branches its checkout left since it started", async () => {
+test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the ones its account opened on the branches its copy left since it started", async () => {
   const pr = (number: number, branch: string, createdAt: string, author = 'me-agent') => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author })
   // #2507 is a contributor's, opened while the session worked, which it checked out to review it and left: not its own, nor the person's.
   const open = [pr(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'), pr(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'), pr(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'), pr(2400, 'agent-old-work', '2026-12-01T10:00:00Z'), pr(2507, 'codex/literal-hash-fragment-links', '2026-12-05T21:45:00Z', 'a-contributor')]

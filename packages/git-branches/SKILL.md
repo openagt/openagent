@@ -9,7 +9,7 @@ Your work goes on a branch named `agent-<name>`, unless whoever started you cont
 
 ## The command
 
-Run the `branches` command inside your checkout, which is on your PATH: run it as `branches`, never through `npx` (it is not on npm). `status`, `name` and `push` (with no flag) are yours; the rest are the caller's.
+Run the `branches` command, which is on your PATH, inside your copy of the project, the folder you were started in: run it as `branches`, never through `npx` (it is not on npm). `status`, `name` and `push` (with no flag) are yours; the rest are the caller's.
 
 ## Where you are
 
@@ -26,7 +26,7 @@ It prints JSON; `branch` is the branch you are on.
 - Never `git stash`, `git reset --hard`, `git restore`, `git checkout -- <file>` or `git clean` what you did not write: it may be the person's only copy.
 - Before you finish, `"clean": false` is fine: your changes stay uncommitted, for the person to look at.
 
-**A branch starting with `agent-`.** Its checkout is your whole workspace: read and write only there, and in the other repositories you bring into your session (below). Dependency files and skill folders are links to the user's copies: never edit them. If something you need is outside your checkout, say so and stop.
+**A branch starting with `agent-`.** Your copy of the project is your whole workspace: read and write only there, and in the other repositories you bring into your session (below). Dependency files and skill folders are links to the user's copies: never edit them. If something you need is outside your copy, say so and stop.
 
 Before your first change, name the session with `[a-z0-9-]+`, starting with a letter or digit, saying what the work is, unless your branch already differs from `path`'s last segment: then it is named, keep it.
 
@@ -36,7 +36,7 @@ branches name <name>
 
 It renames your branch to `agent-<name>` and prints it in `branch`: `agent-<name>-2`, `-3`, … when `<name>` was taken; a name outside `[a-z0-9-]+` is refused as `invalid-name`.
 
-**Any other branch.** If the checkout sits under `.branches/`, you were put on this branch on purpose: stay on it, do not name it. Otherwise you are in a plain clone on someone else's branch. Before your first change, create your own and switch to it, `<name>` as above (another if it exists, locally or on origin):
+**Any other branch.** If your copy sits under `.branches/`, you were put on this branch on purpose: stay on it, do not name it. Otherwise you are in a plain clone on someone else's branch. Before your first change, create your own and switch to it, `<name>` as above (another if it exists, locally or on origin):
 
 ```
 git switch -c agent-<name>
@@ -46,11 +46,11 @@ From then on, work as on an `agent-` branch; nothing in a plain clone is a link.
 
 ## Another repository
 
-When the work needs a repository other than the project, bring it into your session, never clone it into `/tmp` or anywhere else: OpenAgent shows your session's work and pull requests only from your checkout and your session's folder. One of the person's projects you were handed: `branches add <project>`. Any other: clone it into your session's folder (`sessionFolder` in `branches status`), under the repository's name, and work there on a branch of your own, `agent-<name>`.
+When the work needs a repository other than the project, bring it into your session, never clone it into `/tmp` or anywhere else: OpenAgent shows your session's work and pull requests only from your copy and your session's folder. One of the person's projects you were handed: `branches add <project>`. Any other: clone it into your session's folder (`sessionFolder` in `branches status`), under the repository's name, and work there on a branch of your own, `agent-<name>`.
 
 ## Scratch files
 
-Files you need only while you work (test inputs, downloads, probe scripts, logs, screenshots, a draft) go in `$TMPDIR`, never in `/tmp` and never in your checkout: it is your session's own scratch folder, beside your checkout, and what you start gets it too (`mktemp`, a tool's temporary files). It goes when your checkout does or when the session is deleted. Delete there what nobody will use once you are done, and name what you keep in your reply. `TMPDIR` unset means OpenAgent did not start you, and you have no scratch folder.
+Files you need only while you work (test inputs, downloads, probe scripts, logs, screenshots, a draft) go in `$TMPDIR`, never in `/tmp` and never in your copy of the project: `$TMPDIR` is your session's own scratch folder, outside your copy, and what you start gets it too (`mktemp`, a tool's temporary files). It goes when your copy does or when the session is deleted. Delete there what nobody will use once you are done, and name what you keep in your reply. `TMPDIR` unset means OpenAgent did not start you, and you have no scratch folder.
 
 ## Commit as you go
 
@@ -84,4 +84,4 @@ Only when the person asks you to merge your work into the project's main branch,
 branches merge <your branch>
 ```
 
-It merges your branch into the main branch, in the project's own folder. A conflict changes nothing and names the files in `files`: say so and stop. Your checkout and your branch stay.
+It merges your branch into the main branch, in the project's own folder. A conflict changes nothing and names the files in `files`: say so and stop. Your copy and your branch stay.

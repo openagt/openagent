@@ -19,7 +19,7 @@ import { QueuedBar } from './QueuedBar.js'
 import { backgroundFinished, backgroundSince, backgroundWait, usageLimitNow } from '../lib/session-log.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { SessionFeed } from './SessionFeed.js'
-import { CallSession, Checkout, OpenChange, OpenFile, SessionCalls } from './ToolCalls.js'
+import { CallSession, CopyPath, OpenChange, OpenFile, SessionCalls } from './ToolCalls.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
 import { SessionDetails, type SessionDetailsCard } from './SessionDetails.js'
 import { usePaneOpeners } from '../lib/reveal.js'
@@ -155,7 +155,7 @@ export function SessionView({
   // ("Read index.html"), a live screen, a subagent.
   const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, sessionId)
   const toggle = useCallback(() => setOpen(o => !o), [])
-  // What the file of an image a reply shows opens: a file of the session's checkout, in the pane of its files.
+  // What the file of an image a reply shows opens: a file of the session's copy, in the pane of its files.
   const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inFilesPane(path, workspace) ? () => onOpenFile(path) : undefined) : undefined), [onOpenFile, workspace])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
@@ -179,12 +179,12 @@ export function SessionView({
   // The agent works, or is about to: on a message just sent, or as its feed shows before the
   // agents poll does.
   const going = feedLive || shownSending !== undefined
-  // Whether this agent kept its checkout (#737): a failed/stopped session does, a
+  // Whether this agent kept its copy (#737): a failed/stopped session does, a
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the session
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
   // ended session's is shown (a read then was asked again the moment the sessions came in).
-  const ownCheckout = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { sessionId }), null, [projectId, sessionId, live, card?.saving === true])
-  const hasWorktree = live === false && ownCheckout !== null
+  const ownFolder = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { sessionId }), null, [projectId, sessionId, live, card?.saving === true])
+  const hasFolder = live === false && ownFolder !== null
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so
   // both are right from the first frame.
@@ -322,7 +322,7 @@ export function SessionView({
             live={feedLive}
             label={label}
             naming={naming}
-            retainedWorktree={hasWorktree}
+            keptFolder={hasFolder}
             inFolder={worksInFolder(options)}
             onDeleted={onDeleted}
             onBack={onBack}
@@ -409,7 +409,7 @@ export function SessionView({
         // Keyed by the session, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
-        <SessionChat projectId={projectId} sessionId={sessionId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
+        <SessionChat projectId={projectId} sessionId={sessionId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} copy={workspace} calls={ranOn?.calls}>
         <SessionFeed
           key={sessionId}
           events={chat}
@@ -449,9 +449,9 @@ export function SessionView({
 
 /**
  * What the rows of a session's chat are given of the session: where `#12` leads (`issueLinks`), what opens a file a step or an
- * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
+ * image names, or a change, its copy, how its coding agent says its calls, and the reads of what its calls hold back.
  */
-function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
+function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, copy, calls, children }: {
   projectId: string
   sessionId: string
   working: boolean
@@ -459,7 +459,7 @@ function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, im
   onOpenFile: ((path: string) => void) | undefined
   imageFiles: ((path: string) => (() => void) | undefined) | undefined
   onOpenChange: ((path: string) => void) | undefined
-  checkout: string | undefined
+  copy: string | undefined
   calls: AgentCalls | undefined
   children: ReactNode
 }) {
@@ -468,7 +468,7 @@ function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, im
       <OpenFile.Provider value={onOpenFile}>
         <ImageFiles.Provider value={imageFiles}>
           <OpenChange.Provider value={onOpenChange}>
-            <Checkout.Provider value={checkout}>
+            <CopyPath.Provider value={copy}>
               <SessionCalls.Provider value={calls}>
                 <CallSession.Provider value={useMemo(() => ({ projectId, sessionId, working }), [projectId, sessionId, working])}>
                   <CallDetailsOf projectId={projectId} sessionId={sessionId}>
@@ -476,7 +476,7 @@ function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, im
                   </CallDetailsOf>
                 </CallSession.Provider>
               </SessionCalls.Provider>
-            </Checkout.Provider>
+            </CopyPath.Provider>
           </OpenChange.Provider>
         </ImageFiles.Provider>
       </OpenFile.Provider>

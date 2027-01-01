@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GitTimeoutError, nodeGitRunner, type GitRunner } from '@openagt/git'
-import { createCheckout } from './checkout.js'
-import { FORK_NEEDS_WORKFLOW_SCOPE, pushBranch, pushBranchByName, pushCheckout, pushReason } from './push.js'
+import { createCopy } from './make-copy.js'
+import { FORK_NEEDS_WORKFLOW_SCOPE, pushBranch, pushBranchByName, pushCopy, pushReason } from './push.js'
 import { runCli } from './cli.js'
 
 // Pushing is the agent's last git step (#1820): the branch reaches origin, on a clean tree only.
@@ -40,30 +40,30 @@ async function commitWork(path: string): Promise<void> {
 
 const onOrigin = async (repo: string, branch: string): Promise<string> => (await git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], repo).catch(() => '')).trim()
 
-test('push: a clean checkout\'s branch reaches origin; a dirty tree is refused before anything is pushed', async () => {
+test('push: a clean copy\'s branch reaches origin; a dirty tree is refused before anything is pushed', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     await writeFile(join(path, 'notes.txt'), 'uncommitted\n')
-    assert.deepEqual(await pushCheckout(path), { ok: false, reason: 'dirty', branch: 'agent-a1' })
+    assert.deepEqual(await pushCopy(path), { ok: false, reason: 'dirty', branch: 'agent-a1' })
     assert.equal(await onOrigin(repo, 'agent-a1'), '', 'nothing was pushed')
 
     await rm(join(path, 'notes.txt'))
     await commitWork(path)
-    assert.deepEqual(await pushCheckout(path), { ok: true, branch: 'agent-a1', pushed: true })
+    assert.deepEqual(await pushCopy(path), { ok: true, branch: 'agent-a1', pushed: true })
     assert.equal(await onOrigin(repo, 'agent-a1'), (await git(['rev-parse', 'HEAD'], path)).trim())
     // No upstream is written: that takes the shared `.git/config` lock a running agent's own git command may need.
     assert.equal(await git(['config', '--get', 'branch.agent-a1.remote'], repo).catch(() => ''), '', 'no upstream set')
-    assert.deepEqual(await pushCheckout(join(path, '..')), { ok: false, reason: 'not-a-worktree' })
+    assert.deepEqual(await pushCopy(join(path, '..')), { ok: false, reason: 'not-a-worktree' })
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
-test('push by name: the checkout on the branch is pushed under its clean rule; a local branch without one is pushed; one only origin has is left as it is; one nowhere is no-branch', async () => {
+test('push by name: the copy on the branch is pushed under its clean rule; a local branch without one is pushed; one only origin has is left as it is; one nowhere is no-branch', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'b1' })
+    const { path } = await createCopy(repo, { sessionId: 'b1' })
     await commitWork(path)
     await writeFile(join(path, 'draft.txt'), 'uncommitted\n')
     assert.deepEqual(await pushBranchByName(repo, 'agent-b1'), { ok: false, reason: 'dirty', branch: 'agent-b1' })
@@ -71,7 +71,7 @@ test('push by name: the checkout on the branch is pushed under its clean rule; a
     assert.deepEqual(await pushBranchByName(repo, 'agent-b1'), { ok: true, branch: 'agent-b1', pushed: true })
     assert.equal(await onOrigin(repo, 'agent-b1'), (await git(['rev-parse', 'HEAD'], path)).trim())
 
-    // A local branch with no checkout: the agent's checkout was reclaimed already.
+    // A local branch with no copy: the session's copy was reclaimed already.
     await git(['branch', 'agent-b2', 'main'], repo)
     await git(['switch', '-q', 'agent-b2'], repo)
     await commitWork(repo)
@@ -94,10 +94,10 @@ test('push by name: the checkout on the branch is pushed under its clean rule; a
   }
 })
 
-test('the command line: a bare `push` acts on the checkout it runs in, `push --branch` on the project; a refusal is exit 1 with its line', async () => {
+test('the command line: a bare `push` acts on the copy it runs in, `push --branch` on the project; a refusal is exit 1 with its line', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'c1' })
+    const { path } = await createCopy(repo, { sessionId: 'c1' })
     const io = () => {
       const out: string[] = []
       const err: string[] = []
@@ -131,7 +131,7 @@ test('the command line: a bare `push` acts on the checkout it runs in, `push --b
 test("an agent's push merges origin's latest default branch in first, so its pull request never goes out conflicting; one that conflicts is undone and pushes nothing (#2885)", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'm1' })
+    const { path } = await createCopy(repo, { sessionId: 'm1' })
     await commitWork(path)
     // Also for a person whose git merges only what is straight ahead.
     await git(['config', 'merge.ff', 'only'], repo)
@@ -158,7 +158,7 @@ test("an agent's push merges origin's latest default branch in first, so its pul
     assert.equal((await git(['log', '-1', '--format=%P', pushed], repo)).trim().split(' ').length, 2, 'a merge, never a rebase')
 
     // Nothing new on main: pushed as it is, nothing merged.
-    assert.deepEqual(await pushCheckout(path, git, {}), { ok: true, branch: 'agent-m1', pushed: true })
+    assert.deepEqual(await pushCopy(path, git, {}), { ok: true, branch: 'agent-m1', pushed: true })
 
     // Main changes the line the branch changed: the merge is undone, nothing is pushed, and the files are named.
     await moveMain('index.html', '<h1>Hi</h1>\n')
@@ -172,11 +172,11 @@ test("an agent's push merges origin's latest default branch in first, so its pul
     assert.match(conflict.err[0]!, /^agent-m1 conflicts with the latest main, in index\.html; nothing was pushed\. Merge origin\/main into it yourself/)
     assert.equal(await onOrigin(repo, 'agent-m1'), pushed, 'nothing pushed')
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), head, 'the merge undone')
-    assert.equal((await git(['status', '--porcelain'], path)).trim(), '', 'the checkout left clean')
+    assert.equal((await git(['status', '--porcelain'], path)).trim(), '', 'the copy left clean')
 
     // --base names the branch its pull request goes into: that one's latest is merged in, not main's.
     await git(['push', '-q', 'origin', `${pushed}:refs/heads/release`], repo)
-    assert.deepEqual(await pushCheckout(path, git, { base: 'release' }), { ok: true, branch: 'agent-m1', pushed: true })
+    assert.deepEqual(await pushCopy(path, git, { base: 'release' }), { ok: true, branch: 'agent-m1', pushed: true })
     // A person's push by name merges nothing.
     assert.deepEqual(await pushBranchByName(repo, 'agent-m1'), { ok: true, branch: 'agent-m1', pushed: true })
   } finally {
@@ -184,11 +184,11 @@ test("an agent's push merges origin's latest default branch in first, so its pul
   }
 })
 
-test("a refused push names the fork its checkout's own config says is behind the project for want of the workflow scope; another checkout's push names none", async () => {
+test("a refused push names the fork its copy's own config says is behind the project for want of the workflow scope; another copy's push names none", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'f1' })
-    const other = (await createCheckout(repo, { sessionId: 'f2' })).path
+    const { path } = await createCopy(repo, { sessionId: 'f1' })
+    const other = (await createCopy(repo, { sessionId: 'f2' })).path
     await commitWork(path)
     await commitWork(other)
     await git(['config', 'extensions.worktreeConfig', 'true'], path)
@@ -196,26 +196,26 @@ test("a refused push names the fork its checkout's own config says is behind the
     // GitHub refuses it: here, an origin that declines every push.
     const hook = join(repo, '..', 'origin.git', 'hooks', 'pre-receive')
     await writeFile(hook, '#!/bin/sh\necho declined >&2\nexit 1\n', { mode: 0o755 })
-    const refused = await pushCheckout(path)
+    const refused = await pushCopy(path)
     assert.equal(refused.ok, false)
     assert.equal(!refused.ok && refused.reason === 'push-failed' ? refused.forkBehind : undefined, 'brillout-agent/vike')
-    const plain = await pushCheckout(other)
+    const plain = await pushCopy(other)
     assert.equal(!plain.ok && plain.reason === 'push-failed' && 'forkBehind' in plain, false)
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
-test("a checkout's push goes where its own config sends it, not where the project's folder's does: a session's fork", async () => {
+test("a copy's push goes where its own config sends it, not where the project's folder's does: a session's fork", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'p1' })
+    const { path } = await createCopy(repo, { sessionId: 'p1' })
     await commitWork(path)
     const fork = join(repo, '..', 'fork.git')
     await git(['init', '-q', '--bare', fork], repo)
     await git(['config', 'extensions.worktreeConfig', 'true'], path)
     await git(['config', '--worktree', 'remote.origin.pushurl', fork], path)
-    assert.deepEqual(await pushCheckout(path), { ok: true, branch: 'agent-p1', pushed: true })
+    assert.deepEqual(await pushCopy(path), { ok: true, branch: 'agent-p1', pushed: true })
     assert.equal((await git(['rev-parse', 'refs/heads/agent-p1'], fork)).trim(), (await git(['rev-parse', 'HEAD'], path)).trim())
     assert.equal(await git(['rev-parse', '--verify', '--quiet', 'refs/heads/agent-p1'], join(repo, '..', 'origin.git')).catch(() => ''), '', 'not pushed to origin')
   } finally {
@@ -246,11 +246,11 @@ test('a timed-out push says so instead of reading like a rejected push (#997)', 
 test("a push the host's rules declined says which rule, in the host's own words", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'd1' })
+    const { path } = await createCopy(repo, { sessionId: 'd1' })
     await commitWork(path)
     const hook = join(repo, '..', 'origin.git', 'hooks', 'pre-receive')
     await writeFile(hook, '#!/bin/sh\necho "error: GH001: Large files detected." >&2\necho >&2\necho "  ————————" >&2\necho "error: File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB" >&2\nexit 1\n', { mode: 0o755 })
-    const declined = await pushCheckout(path)
+    const declined = await pushCopy(path)
     assert.equal(!declined.ok && declined.reason === 'push-failed' ? declined.detail : undefined, 'pre-receive hook declined: GH001: Large files detected. · File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB')
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
@@ -260,14 +260,14 @@ test("a push the host's rules declined says which rule, in the host's own words"
 test("a push the repository's own pre-push hook stopped says so, with the last it printed", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'h1' })
+    const { path } = await createCopy(repo, { sessionId: 'h1' })
     await commitWork(path)
     const hook = join(repo, '.git', 'hooks', 'pre-push')
     await writeFile(hook, '#!/bin/sh\necho checking\necho "src/a.ts: 3 problems"\necho "Fix them, then push."\necho "husky - pre-push script failed (code 1)" >&2\nexit 1\n', { mode: 0o755 })
-    const stopped = await pushCheckout(path)
+    const stopped = await pushCopy(path)
     assert.equal(!stopped.ok && stopped.reason === 'push-failed' ? stopped.detail : undefined, "The repository's pre-push hook stopped it: src/a.ts: 3 problems · Fix them, then push. · husky - pre-push script failed (code 1)")
     await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
-    const silent = await pushCheckout(path)
+    const silent = await pushCopy(path)
     assert.equal(!silent.ok && silent.reason === 'push-failed' ? silent.detail : undefined, "The repository's pre-push hook stopped it")
     // An error of git's own is no hook's.
     assert.equal(pushReason(new Error("Command failed: git push origin x\nerror: src refspec x does not match any\nerror: failed to push some refs to 'o'")), 'error: src refspec x does not match any')

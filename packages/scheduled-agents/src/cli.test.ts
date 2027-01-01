@@ -52,7 +52,7 @@ test('status reads the state; stop turns it off; every answer is one JSON object
     assert.equal(stopped.code, 0)
     assert.equal((stopped.out as { on: boolean }).on, false)
 
-    // From inside a checkout the same command still acts on the project.
+    // From inside a copy the same command still acts on the project.
     const nested = await run(join(repo, '.claude'), 'status')
     assert.equal((nested.out as { on: boolean }).on, false)
   } finally {
@@ -752,7 +752,7 @@ test("status lists the schedule as the project's files say it at that moment, wi
     assert.deepEqual([added.running, added.lastTick], [false, undefined])
     assert.deepEqual(added.schedule, [
       // Each with the coding agent it is made for and the ones that can run it: a shared one's skill is in Claude Code's folder alone, one kept on this computer is handed to any.
-      // A shared one is not yet where a session's checkout starts, nor in git at all: nothing is committed for the person.
+      // A shared one is not yet where a session's copy starts, nor in git at all: nothing is committed for the person.
       { command: 'answer-comments', every: '15m', when: 'gh api comments', waitsFor: 'when someone commented', description: 'Answer each new comment below.', editable: true, agent: 'claude-code', able: ['claude-code'], untracked: true, notOn: 'origin/main' },
       { command: 'tidy', every: '1d', description: 'Tidy up.', onThisComputer: true, editable: true, agent: 'claude-code', able: ['claude-code', 'codex'] },
     ])
@@ -870,10 +870,10 @@ test('now starts nothing for a command no skill schedules, or one its coding age
     const elsewhere = await run(repo, 'now', 'for-codex')
     const outcome = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
     assert.deepEqual([elsewhere.code, elsewhere.out, elsewhere.err.split('\n').at(-1)], [1, { ok: false, reason: 'not-started', command: 'for-codex', outcome }, outcome])
-    // A skill that is only in Codex's folder is Codex's to run: it gets as far as where a session's checkout starts, where nobody published it.
+    // A skill that is only in Codex's folder is Codex's to run: it gets as far as where a session's copy starts, where nobody published it.
     await mkdir(join(repo, '.agents', 'skills', 'codex-only'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'codex-only', 'SKILL.md'), '---\nname: codex-only\nschedule:\n  every: 1d\n---\nDo the job.\n')
-    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there")
+    assert.equal(((await run(repo, 'now', 'codex-only')).out as { outcome: string }).outcome, "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there")
     // Nothing was written for a session that never was.
     assert.equal((await readState(repo, settings)).lastTick, undefined)
   } finally {

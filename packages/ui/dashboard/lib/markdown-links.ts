@@ -20,6 +20,6 @@ export const IssueLinks = createContext<((number: number) => string | undefined)
 /**
  * What the file of an image the text shows opens, by its address as the text wrote it
  * (`![chart](chart.png)`): the button beside its name, shown large. Given by the agent's page, for a
- * file of the session's checkout where a pane shows the session's files; else `FileLinks`', else none.
+ * file of the session's copy where a pane shows the session's files; else `FileLinks`', else none.
  */
 export const ImageFiles = createContext<((path: string) => (() => void) | undefined) | undefined>(undefined)

@@ -50,7 +50,7 @@ function detach(repo: string, args: string[], env: Record<string, string | undef
 
 async function spawnSession(repo: string, session: SpawnedSession): Promise<void> {
   record({ call: 'start', id: session.id, prompt: session.prompt, ...pick(session, ['driver', 'model', 'publish', 'base']), ...(session.images ? { images: session.images } : {}), ...(session.files ? { files: session.files } : {}) })
-  // A session its process cannot make: refused before it begins, as a session whose checkout cannot be made is.
+  // A session its process cannot make: refused before it begins, as a session whose copy cannot be made is.
   if (session.prompt.includes('refuse')) throw new Error('the project has no such command')
   if ((await sessionsHomeOf(repo)) !== undefined) throw new Error('The scripted sessions are sessions of a project: start this one in a project.')
   detach(repo, ['run', session.id], { ...session.env, PROMPT: session.prompt, DRIVER: session.driver, MODEL: session.model, PUBLISH: session.publish, IN_FOLDER: session.inFolder ? '1' : undefined, IMAGES: session.images?.join(','), FILES: session.files?.join('\n') })

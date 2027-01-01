@@ -7,7 +7,7 @@ import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 const render = (ui: Parameters<typeof renderWithHost>[0]) => renderWithHost(ui, fakeHost('@openagt/ui-pane-changes'))
 
 const readProject = vi.fn(async () => ({}) as unknown)
-const readSession = vi.fn(async () => ({ source: 'checkout', changes: {}, merged: false }) as unknown)
+const readSession = vi.fn(async () => ({ source: 'copy', changes: {}, merged: false }) as unknown)
 const readDiff = vi.fn(async () => null as unknown)
 const readCommits = vi.fn(async () => [] as unknown)
 const readCommit = vi.fn(async () => null as unknown)
@@ -29,7 +29,7 @@ beforeEach(() => {
   forgetChangesState()
   vi.clearAllMocks()
   readProject.mockResolvedValue({})
-  readSession.mockResolvedValue({ source: 'checkout', changes, merged: false, from: 'main', to: 'agent-x' })
+  readSession.mockResolvedValue({ source: 'copy', changes, merged: false, from: 'main', to: 'agent-x' })
   readCommits.mockResolvedValue([])
   readCommit.mockResolvedValue(null)
   readDiff.mockResolvedValue({ path: 'src/app.ts', status: 'modified', patch: '@@ -1 +1 @@\n-const b = 2\n+const b = 3', added: 1, removed: 1, truncated: false, binary: false })
@@ -93,7 +93,7 @@ describe('ChangesPanel', () => {
   test('when the picked file leaves the list, the first file is picked again', async () => {
     const { rerender } = render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} activity={1} />)
     fireEvent.click(await findRow(/new\.ts/))
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'src/app.ts': changes['src/app.ts'], 'old.txt': changes['old.txt'] }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'src/app.ts': changes['src/app.ts'], 'old.txt': changes['old.txt'] }, merged: false })
     rerender(<ChangesPanel projectId="p1" sessionId="session-1" context={context} activity={2} />)
     await waitFor(() => expect(queryRow(/new\.ts/)).toBeNull())
     expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true')
@@ -245,7 +245,7 @@ describe('ChangesPanel commits', () => {
   })
 
   test('commits that leave no change still show, and the place of the diff says they cancel out', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: {}, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: {}, merged: false })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     await waitFor(() => expect(commitRows()).toHaveLength(3))
     expect(screen.getByText('No changes left: this session’s commits undo each other.')).toBeTruthy()
@@ -267,7 +267,7 @@ describe('ChangesPanel commits', () => {
   })
 
   test('"This session changed no files." is not said before the commits are read', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: {}, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: {}, merged: false })
     let answer: (commits: unknown) => void = () => {}
     readCommits.mockReturnValue(new Promise(resolve => (answer = resolve)) as never)
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
@@ -347,7 +347,7 @@ describe('ChangesPanel, a file asked for from the chat', () => {
 
 describe('ChangesPanel, as Claude Code on the web draws it', () => {
   test('each file shows its lines added and removed, a count of none too: in the list, and at the end of its diff\'s bar', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'src/app.ts': { status: 'modified', committed: true, added: 3, removed: 0 } }, merged: false, from: 'main', to: 'agent-x' })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'src/app.ts': { status: 'modified', committed: true, added: 3, removed: 0 } }, merged: false, from: 'main', to: 'agent-x' })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     await waitFor(() => expect(row(/app\.ts/).textContent).toContain('app.ts+3 −0'))
     // Said in words, not as the signs a screen reader would spell out.
@@ -357,7 +357,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
 
   test('each file says what git did to it in a letter, and the header the sum of every file\'s lines', async () => {
     readSession.mockResolvedValue({
-      source: 'checkout',
+      source: 'copy',
       changes: { 'src/app.ts': { status: 'modified', committed: true, added: 3, removed: 2 }, 'src/new.ts': { status: 'added', committed: true, added: 4, removed: 0 } },
       merged: false,
       from: 'main',
@@ -370,7 +370,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
   })
 
   test('a diff numbers its lines and says how many unchanged lines it leaves out; a click shows the whole file', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'src/app.ts': { status: 'modified', committed: true } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'src/app.ts': { status: 'modified', committed: true } }, merged: false })
     readDiff.mockResolvedValue({ path: 'src/app.ts', status: 'modified', patch: '@@ -10,2 +10,2 @@\n a = 1\n-b = 2\n+b = 3', added: 1, removed: 1, truncated: false, binary: false, lines: 30 })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByText('9 unmodified lines')).toBeTruthy())
@@ -458,7 +458,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
   })
 
   test('"Show more lines" stands only while the file has lines under its last change', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'src/app.ts': { status: 'modified', committed: true } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'src/app.ts': { status: 'modified', committed: true } }, merged: false })
     readDiff.mockResolvedValue({ path: 'src/app.ts', status: 'modified', patch: '@@ -1 +1 @@\n-a\n+b', added: 1, removed: 1, truncated: false, binary: false, lines: 1 })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     await waitFor(() => expect(screen.getByText('b')).toBeTruthy())
@@ -466,7 +466,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
   })
 
   test('a binary, an empty, a cut, a missing and a failed diff each say so', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'a.bin': { status: 'modified', committed: true } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'a.bin': { status: 'modified', committed: true } }, merged: false })
     const say = async (diff: unknown, words: string) => {
       readDiff.mockImplementation(async () => (diff instanceof Error ? Promise.reject(diff) : diff) as never)
       render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
@@ -487,7 +487,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
   })
 
   test('a changed image is its picture before and after, side by side; a new one after only; an SVG its lines as well', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'shot.png': { status: 'modified', committed: true } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'shot.png': { status: 'modified', committed: true } }, merged: false })
     readDiff.mockResolvedValue({ path: 'shot.png', status: 'modified', patch: '', added: 0, removed: 0, truncated: false, binary: true, images: { before: 'data:image/png;base64,AA==', after: 'data:image/png;base64,AQ==' } })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     const pictures = within(await screen.findByRole('group', { name: 'Image' }))
@@ -499,7 +499,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     cleanup()
     forgetRemembered()
 
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'logo.svg': { status: 'untracked', committed: false } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'logo.svg': { status: 'untracked', committed: false } }, merged: false })
     readDiff.mockResolvedValue({ path: 'logo.svg', status: 'untracked', patch: '+<svg>\n+<rect/>\n+</svg>', added: 3, removed: 0, truncated: false, binary: false, images: { after: 'data:image/svg+xml;base64,AA==' } })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     const svg = within(await screen.findByRole('group', { name: 'Image' }))
@@ -509,7 +509,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
   })
 
   test('a file longer than a diff may be offers no whole view: it would be cut before the change', async () => {
-    readSession.mockResolvedValue({ source: 'checkout', changes: { 'pnpm-lock.yaml': { status: 'modified', committed: true } }, merged: false })
+    readSession.mockResolvedValue({ source: 'copy', changes: { 'pnpm-lock.yaml': { status: 'modified', committed: true } }, merged: false })
     readDiff.mockResolvedValue({ path: 'pnpm-lock.yaml', status: 'modified', patch: '@@ -7000 +7000 @@\n-a\n+b', added: 1, removed: 1, truncated: false, binary: false, lines: 9000 })
     render(<ChangesPanel projectId="p1" sessionId="session-1" context={context} />)
     const gap = await screen.findByText('6999 unmodified lines')

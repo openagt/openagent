@@ -152,7 +152,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     // Work an agent left uncommitted, and the person's own settings for the runner.
     await writeFile(join(folder, '.branches', 'agent-idle', 'draft.txt'), 'draft\n')
     await writeFile(join(folder, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
-    // A second checkout of the same repository, on the list as a project of its own.
+    // A second clone of the same repository, on the list as a project of its own.
     git('worktree', 'add', '-q', '-b', 'second', second)
     assert.deepEqual(await addProject(second), { ok: true, path: second })
     const project = (await listedProjects()).find(listed => listed.path === folder)
@@ -162,7 +162,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     const cleanup = outcome.ok ? outcome.cleanup : undefined
     assert.deepEqual(cleanup?.failed, [])
     assert.deepEqual(cleanup?.kept, [
-      { path: '.branches/agent-idle', reason: 'agent-idle has uncommitted work; the checkout was kept' },
+      { path: '.branches/agent-idle', reason: 'agent-idle has uncommitted work; the folder was kept' },
       { path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' },
       { path: await dataDir(await dataScopeAt(folder)), reason: `another project on the list uses it: ${second}` },
       { path: '.openagent/notes.md', reason: 'git tracks it' },

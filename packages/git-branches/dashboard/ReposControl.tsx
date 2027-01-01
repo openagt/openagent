@@ -28,7 +28,7 @@ import { folderName, nameRepos } from '../src/repo-names.js'
 import type { SessionRepo } from '@openagt/sessions/folder'
 
 // The repos a session works with, a row of the box's menu (`composer.control` at `context`): each
-// copied into the session's folder, beside the session's checkout of its project or, with no project,
+// copied into the session's folder, beside the session's copy of its project or, with no project,
 // as all it works in. In the launcher, over its profile's, and in a profile's editor, over
 // Default's, a menu ticks them on and off, written to the session's options (`options['git-branches'].repos`), each named as its copy will be; in a
 // session, the repos its record keeps stay ticked, and one ticked beside them goes with the next message.
@@ -385,7 +385,7 @@ function RowWords({ label, detail, tag }: { label: string; detail: string; tag?:
   )
 }
 
-/** The repos of the box: the ones picked, else the ones that hold where none are (`defaults`), without `own`, the folder of the project it is in, whose checkout is the session's. */
+/** The repos of the box: the ones picked, else the ones that hold where none are (`defaults`), without `own`, the folder of the project it is in, whose copy is the session's. */
 export function reposIn({ options, defaults }: Pick<UiComposerControlProps, 'options' | 'defaults'>, own: string | undefined): readonly SessionRepo[] {
   return (options['git-branches']?.repos ?? defaults?.['git-branches']?.repos ?? []).filter(repo => repo.from !== own)
 }
@@ -399,7 +399,7 @@ export function withRepos(options: SessionOptions, repos: readonly SessionRepo[]
 }
 
 /**
- * The control: the menu that picks the repos, the project the box is in left out (its own checkout
+ * The control: the menu that picks the repos, the project the box is in left out (its own copy
  * is the session's). In a session, the repos it has stay ticked, and one ticked beside them is copied
  * in with the next message.
  */

@@ -10,7 +10,7 @@ import { HandoffSummary } from './HandoffSummary.js'
 // project's is: its branch, what the branch holds, and its next steps (`chat.handoff` with the
 // copy's name). A copy holding no work has no row. While the agent works, a copy's row says what it
 // changed so far, as the project's row does, and offers no step yet. A copy may have several pull
-// requests (a second checkout made in it, `branches create`, #2577): its row has the one of the
+// requests (a second copy made in it, `branches create`, #2577): its row has the one of the
 // branch it is on, and each other one has a row of its own after it, as the project's earlier ones do.
 // A request of the session's in a repo the session has no copy of (opened with `github open` from a clone
 // made outside the session, #2664) has a row too, after the copies': its repo, its number and its

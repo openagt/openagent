@@ -14,7 +14,7 @@ import { sessionsAlive } from './session-lock.js'
  * empty. The settings file is the person's own writing and stays, and so does anything else
  * found there, each named with the reason. A file git tracks is never removed. The rule that
  * hides the directory from git goes only when this pass removed the directory and no other
- * checkout of the repository holds one: every checkout reads the same exclude file. While a
+ * copy of the repository holds one: every copy reads the same exclude file. While a
  * session's process is alive nothing is removed at all: its lock is what keeps a second process off
  * the session.
  */
@@ -74,9 +74,9 @@ export async function cleanupSessions(repo: string, deps: CleanupDeps = {}): Pro
   if (kept.length > 0) return { ok: true, removed, kept }
   if (!(await rmdir(dir).then(() => true, () => false))) return { ok: true, removed, kept: [{ path: RUNNER_DIR, reason: 'not empty' }] }
   removed.push(RUNNER_DIR)
-  // The rule is the repository's, read by every checkout of it: it stays while one still has the directory.
-  const checkouts = await repositoryCheckouts(repo, git).catch(() => undefined)
-  if (checkouts && !(await anyHolds(checkouts, RUNNER_DIR))) await unexcludeFromGit(repo, `/${RUNNER_DIR}`, undefined, git).catch(() => {})
+  // The rule is the repository's, read by every copy of it: it stays while one still has the directory.
+  const copies = await repositoryCheckouts(repo, git).catch(() => undefined)
+  if (copies && !(await anyHolds(copies, RUNNER_DIR))) await unexcludeFromGit(repo, `/${RUNNER_DIR}`, undefined, git).catch(() => {})
   return { ok: true, removed, kept }
 }
 
@@ -92,7 +92,7 @@ async function kindOf(path: string): Promise<'none' | 'directory' | 'file' | 'ot
   return entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
 }
 
-async function anyHolds(checkouts: readonly string[], name: string): Promise<boolean> {
-  for (const checkout of checkouts) if ((await kindOf(join(checkout, name))) !== 'none') return true
+async function anyHolds(copies: readonly string[], name: string): Promise<boolean> {
+  for (const copy of copies) if ((await kindOf(join(copy, name))) !== 'none') return true
   return false
 }

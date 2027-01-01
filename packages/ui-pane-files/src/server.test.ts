@@ -51,12 +51,12 @@ test('a file without a session is the project folder’s', async () => {
   assert.equal(await read('content', { path: '../outside' }), null)
 })
 
-test('a session’s tree and files are its own checkout’s', async () => {
-  const checkout = join(dir, 'wt')
-  git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
-  await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const sessions = { 'session-x': { checkout } }
-  assert.deepEqual(await read('tree', { sessionId: 'session-x' }, sessions), { source: 'checkout', files: ['a.txt', 'b.txt'] })
+test('a session’s tree and files are its own copy’s', async () => {
+  const copy = join(dir, 'wt')
+  git(root, 'worktree', 'add', '-q', '-b', 'agent-x', copy)
+  await writeFile(join(copy, 'b.txt'), 'b\n')
+  const sessions = { 'session-x': { folder: copy } }
+  assert.deepEqual(await read('tree', { sessionId: 'session-x' }, sessions), { source: 'copy', files: ['a.txt', 'b.txt'] })
   assert.equal(((await read('content', { sessionId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the session’s copy, not the person’s edit in the project folder')
 })
 

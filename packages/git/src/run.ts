@@ -84,7 +84,7 @@ function gitCommand(args: string[]): string[] {
 /**
  * The timeout for one git invocation, chosen by subcommand (#997). One flat 10s budget once
  * covered every call site, so the slowest two ran under what is really a read's budget: a
- * SIGTERM'd `worktree add` drops an agent into the user's main checkout, a SIGTERM'd `push` may
+ * SIGTERM'd `worktree add` drops an agent into the project's own folder, a SIGTERM'd `push` may
  * have half-landed.
  */
 export function gitTimeoutMs(args: string[]): number {
@@ -135,7 +135,7 @@ export function isGitTimeout(err: unknown): err is GitTimeoutError {
  * {@link GitTimeoutError} when the operation outran its {@link gitTimeoutMs} budget.
  *
  * The buffer is raised well past the default because a repo crawl (`git ls-files`) prints a
- * line per file, and a large checkout overruns it.
+ * line per file, and a large copy overruns it.
  *
  * `env` is added to the process's own environment for each call: an account's, for a talk with a
  * remote as that account.
@@ -246,7 +246,7 @@ export async function originDefaultBranch(repo: string, git: GitRunner = nodeGit
   return undefined
 }
 
-/** The root of the checkout `cwd` is in — an agent's own, from anywhere under it. Rejects outside a repo. */
+/** The root of the copy `cwd` is in — an agent's own, from anywhere under it. Rejects outside a repo. */
 export async function checkoutRoot(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
   // A checkout's own top folder, kept while its `.git` stays (`keptGit`): every list of what waits asks it of each project.
   return (await keptGit(git, ['rev-parse', '--show-toplevel'], cwd, () => [])).trim()

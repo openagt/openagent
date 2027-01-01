@@ -380,7 +380,7 @@ export class CodexSession implements CodingAgentSession {
   private buildArgs(gitDir: string | undefined, cap: number | undefined, effort: string | undefined): string[] {
     const args = ['app-server']
     // `workspace-write` keeps a `.git/` directory at the workspace root read-only,
-    // so in a plain checkout (not a worktree) the agent's commit fails on
+    // so in a plain checkout (not a copy) the agent's commit fails on
     // `.git/index.lock` (verified on codex-cli 0.144.4, #1747). The git dir is made
     // writable: committing is the agent's job, and a worktree's git dir already is.
     // The `-c` value is TOML; a JSON string array is a valid TOML array.

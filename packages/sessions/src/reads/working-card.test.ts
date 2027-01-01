@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { git, removeRepo, testRepo } from '../engine/test-repo.js'
 import { liveDir } from '../engine/live-card.js'
 import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
@@ -17,10 +17,10 @@ test("a working session's first leg is read with its live card over its record: 
   const repo = await testRepo()
   try {
     const id = '2026-12-06T18-30-18-952Z'
-    const checkout = worktreePath(repo, id)
-    await git(['worktree', 'add', '-b', `agent-${id}`, checkout], repo)
-    await mkdir(liveDir(checkout), { recursive: true })
-    await writeFile(join(liveDir(checkout), logCardFile(id)), JSON.stringify({ id, startedAt: '2026-12-06T18:30:19.200Z', turnStartedAt: '2026-12-06T18:30:19.200Z', status: 'running', branch: `agent-${id}`, caller: { host: 'experiment', pid: 560348, workspace: checkout } }))
+    const copy = copyPath(repo, id)
+    await git(['worktree', 'add', '-b', `agent-${id}`, copy], repo)
+    await mkdir(liveDir(copy), { recursive: true })
+    await writeFile(join(liveDir(copy), logCardFile(id)), JSON.stringify({ id, startedAt: '2026-12-06T18:30:19.200Z', turnStartedAt: '2026-12-06T18:30:19.200Z', status: 'running', branch: `agent-${id}`, caller: { host: 'experiment', pid: 560348, workspace: copy } }))
     // The marker as the session wrote it as it started: running, the account it works as, no branch.
     const marker: SessionCard = { id, startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'experiment', gitAccount: 'suleimansh-agent' } }
     const read = await workingCard(repo, marker)
@@ -42,9 +42,9 @@ test("all of a session's diary is read where it is: in its folder while it has o
     const recorded = [{ kind: 'said', text: 'recorded' }]
     await writeSession(repo, { id, startedAt: '2026-12-06T18:30:19.200Z', status: 'done' }, recorded)
     assert.deepEqual(await wholeDiary(repo, id), recorded)
-    const checkout = worktreePath(repo, id)
-    await mkdir(liveDir(checkout), { recursive: true })
-    await writeFile(join(liveDir(checkout), logDiaryFile(id)), '{"kind":"said","text":"live"}\n')
+    const copy = copyPath(repo, id)
+    await mkdir(liveDir(copy), { recursive: true })
+    await writeFile(join(liveDir(copy), logDiaryFile(id)), '{"kind":"said","text":"live"}\n')
     assert.deepEqual(await wholeDiary(repo, id), [{ kind: 'said', text: 'live' }])
     assert.deepEqual(await wholeDiary(repo, '2026-12-06T18-40-00-000Z'), [])
   } finally {

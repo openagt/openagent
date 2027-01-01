@@ -9,7 +9,7 @@ import type { AnyDiaryLine } from '../record.js'
 
 /**
  * A project for the tests: one commit on `main`, a bare `origin`, a tracked
- * `.claude/skills/work-queue`. Real git, because the checkouts and the reclaim rule are git.
+ * `.claude/skills/work-queue`. Real git, because the copies and the reclaim rule are git.
  */
 
 export const git = nodeGitRunner()

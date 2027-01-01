@@ -9,12 +9,12 @@ import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
-// the branch stands, the files its checkout left uncommitted. What the bar above the message box
+// the branch stands, the files its copy left uncommitted. What the bar above the message box
 // says of the work and the next steps it offers (Commit, Publish branch, Merge) are read from it.
 //
-// The read is branch-addressed, not checkout-addressed: the common end state has no checkout left,
+// The read is branch-addressed, not copy-addressed: the common end state has no copy left,
 // so the branch is the subject and the project's repository only where it is read from, and a
-// finished session reads the same whether or not its checkout still exists. Its pull request is the
+// finished session reads the same whether or not its copy still exists. Its pull request is the
 // git host's question, never asked here.
 //
 // A session's copies of repos (its Context) are read the same way, each in its own folder in the
@@ -70,8 +70,8 @@ export interface Handoff {
   /** The branch is already merged into the base. */
   merged: boolean
   /**
-   * The files the session changed and never committed, read from its own checkout (#1173): not on
-   * the branch yet, so not in `commits`. Absent when no checkout is on the branch any more.
+   * The files the session changed and never committed, read from its own copy (#1173): not on
+   * the branch yet, so not in `commits`. Absent when no copy is on the branch any more.
    */
   pendingFiles?: string[]
   /** A session's copy of a repo with no remote: the folder it was copied from, where its work goes back to, and whether that folder has the branch already. */
@@ -102,7 +102,7 @@ export interface WorkAt {
   landed?: string
   /** The session changed nothing, so a branch it no longer has held nothing. */
   changedNothing: boolean
-  /** A copy of a repo: its folder is its own checkout, on the session's branch, where its uncommitted files are. */
+  /** A copy of a repo: it is its own folder, on the session's branch, where its uncommitted files are. */
   copy?: true
   /** The last commits of the work the person discarded, as the session's record keeps them (`GitBranchesFacts.setAside`). */
   setAside?: readonly string[]
@@ -143,7 +143,7 @@ async function isRepository(dir: string): Promise<boolean> {
 /**
  * Whether a session changed nothing: it ended on this computer (`here`) with no pull request and nothing
  * landed, so a branch it no longer has held nothing (#1850): its tool deletes a branch with its
- * checkout only when the branch holds nothing.
+ * copy only when the branch holds nothing.
  */
 export function changedNothing(session: WorkedSession, here: string = hostname()): boolean {
   const ended = session.status === 'done' || session.status === 'failed' || session.status === 'stopped'
@@ -205,7 +205,7 @@ export async function readHandoff(at: WorkAt, git: GitRunner = nodeGitRunner()):
   if (ref === undefined) return undefined
   const [found] = await readBranchStates(at.cwd, [ref], git, at.from)
   if (!found) return undefined
-  // A copy's checkout is its own folder, which no checkout of a project's is: its uncommitted files are read there.
+  // A copy of a repo is a clone in its own folder, no git worktree of the project's: its uncommitted files are read there.
   const state = at.copy && found.pendingFiles === undefined ? { ...found, ...(await copyPending(at.cwd, git)) } : found
   const commits = state.commits.map(commit => ({ sha: commit.sha, short: commit.sha.slice(0, 7), subject: commit.subject }))
   const files = state.files.map(file => ({ path: file.path, insertions: file.insertions, deletions: file.deletions, binary: file.binary }))

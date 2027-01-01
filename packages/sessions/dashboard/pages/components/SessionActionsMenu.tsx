@@ -16,7 +16,7 @@ export function SessionActionsMenu({
   live = false,
   label,
   naming = false,
-  retainedWorktree = false,
+  keptFolder = false,
   inFolder = false,
   onDeleted,
   details,
@@ -31,7 +31,7 @@ export function SessionActionsMenu({
   label?: string | undefined
   /** The session's name is still coming (a session just started): when it arrives it comes in letter by letter. A name that was only slow to load comes in plain. */
   naming?: boolean
-  retainedWorktree?: boolean
+  keptFolder?: boolean
   /** It works in the project's own folder: see {@link SessionMenuOf.inFolder}. */
   inFolder?: boolean
   onDeleted?: (() => void) | undefined
@@ -47,7 +47,7 @@ export function SessionActionsMenu({
   if (naming) waited.current.naming = true
   const name = label?.trim() || sessionId
   const [open, setOpen] = useState(false)
-  const menu = useSessionMenu({ projectId, sessionId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, inFolder, onDeleted }, open)
+  const menu = useSessionMenu({ projectId, sessionId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: keptFolder, inFolder, onDeleted }, open)
 
   return (
     <>

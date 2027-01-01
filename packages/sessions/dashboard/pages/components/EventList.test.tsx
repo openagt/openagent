@@ -9,7 +9,7 @@ import { formatClock, formatResetMoment } from '../../../../ui/dashboard/lib/for
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
 import { SAMPLE_CALLS, questionCard } from '../../test-utils.js'
-import { CallSession, Checkout, OpenFile, SessionCalls } from './ToolCalls.js'
+import { CallSession, CopyPath, OpenFile, SessionCalls } from './ToolCalls.js'
 import type { UiCallProps } from '@openagt/sessions/parts'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
@@ -974,9 +974,9 @@ describe('EventList, the session being set up', () => {
     const opened: string[] = []
     const { container } = render(
       <OpenFile.Provider value={path => opened.push(path)}>
-        <Checkout.Provider value="/w">
+        <CopyPath.Provider value="/w">
           <EventList events={events} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
-        </Checkout.Provider>
+        </CopyPath.Provider>
       </OpenFile.Provider>,
     )
     expect(container.querySelector('[data-typed]')?.textContent).toBe('Show me ![logo](logo.svg)')
@@ -997,11 +997,11 @@ describe('EventList, the session being set up', () => {
     const large = await screen.findByRole('dialog', { name: 'Image' })
     expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${shot}`)
     expect(large.textContent).toContain('page.png')
-    // A screenshot outside the checkout is no file the side panel shows: no button opens it there.
+    // A screenshot outside the copy is no file the side panel shows: no button opens it there.
     expect(within(large).queryByRole('button', { name: /in the side panel/ })).toBeNull()
     fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
-    // A file of the checkout's has its button beside its name, which opens it there.
+    // A file of the copy's has its button beside its name, which opens it there.
     fireEvent.click(screen.getByRole('button', { name: 'Open chart.png' }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Image' })).getByRole('button', { name: 'Open chart.png in the side panel' }))
     expect(opened).toEqual(['chart.png'])

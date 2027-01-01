@@ -8,7 +8,7 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from '
 import { nodeGitRunner } from '@openagt/git'
 import { addWorktree, reclaimWorktree, type ReclaimOptions } from './index.js'
 
-// #982: one rule decides every removal — the checkout goes only once its branch holds everything
+// #982: one rule decides every removal — the copy goes only once its branch holds everything
 // in it, and the branch stays. Nothing is ever pushed: publishing is a person's call. Against real
 // git, because "was the diff actually destroyed" is not a question a fake answers.
 
@@ -16,7 +16,7 @@ const SESSION_ID = 'session1'
 const ORDINARY: ReclaimOptions = { birthBranch: agentBranchName(SESSION_ID) }
 
 /**
- * A repo whose checkout holds an uncommitted edit, as a failed agent leaves one, with a bare repo
+ * A repo whose copy holds an uncommitted edit, as a failed agent leaves one, with a bare repo
  * standing in for `origin` — real, since whether the work reached it is the whole subject.
  */
 async function repoWithDirtyWorktree(opts: { remote?: boolean } = {}): Promise<{ repo: string; path: string; branch: string }> {
@@ -47,7 +47,7 @@ async function commitWork(path: string, message = 'work'): Promise<void> {
   await git(['commit', '-q', '-m', message], path)
 }
 
-/** A caller's own bookkeeping directory inside the checkout, hidden from `git status` the way that caller does it. */
+/** A caller's own bookkeeping directory inside the copy, hidden from `git status` the way that caller does it. */
 async function ignoreStateDir(repo: string, path: string): Promise<void> {
   await mkdir(join(repo, '.git', 'info'), { recursive: true })
   await writeFile(join(repo, '.git', 'info', 'exclude'), '.state/\n')
@@ -55,12 +55,12 @@ async function ignoreStateDir(repo: string, path: string): Promise<void> {
   await writeFile(join(path, '.state', 'agent.json'), '{}')
 }
 
-test('a checkout holding uncommitted work is kept — nothing is committed for the agent (#1638)', async () => {
+test('a copy holding uncommitted work is kept — nothing is committed for the agent (#1638)', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: false, reason: 'dirty', branch })
-    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still on disk')
+    assert.equal((await stat(path)).isDirectory(), true, 'the copy is still on disk')
     assert.match(await readFile(join(path, 'index.html'), 'utf8'), /Welcome!/, 'with the work still in it, uncommitted')
     assert.equal((await git(['log', '--format=%s', branch], repo)).trim(), 'init', 'no commit was grabbed')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'and nothing reached the remote')
@@ -69,14 +69,14 @@ test('a checkout holding uncommitted work is kept — nothing is committed for t
   }
 })
 
-test('a reclaimed checkout keeps the work its agent committed, on its branch, and pushes nothing (#982)', async () => {
+test('a reclaimed copy keeps the work its agent committed, on its branch, and pushes nothing (#982)', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['show', `${branch}:index.html`], repo), /Welcome!/, 'the committed edit survived on the branch')
     assert.equal((await git(['ls-remote', '--heads', 'origin', 'agent-*'], repo)).trim(), '', 'and nothing reached the remote: publishing is a person\'s call')
   } finally {
@@ -84,27 +84,27 @@ test('a reclaimed checkout keeps the work its agent committed, on its branch, an
   }
 })
 
-test('in a repository with no remote the checkout goes too, and its branch stays', async () => {
+test('in a repository with no remote the copy goes too, and its branch stays', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree({ remote: false })
   const git = nodeGitRunner()
   try {
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['show', `${branch}:index.html`], repo), /Welcome!/, 'the branch stays')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
 })
 
-test('a checkout on the user\'s own unpushed branch goes, and the branch stays, never pushed for them', async () => {
+test('a copy on the user\'s own unpushed branch goes, and the branch stays, never pushed for them', async () => {
   const { repo, path } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
     await git(['checkout', '-q', '-b', 'release'], path)
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(SESSION_ID)] })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['show', 'release:index.html'], repo), /Welcome!/, 'the branch stays')
     assert.equal((await git(['ls-remote', '--heads', 'origin'], repo)).trim(), '', 'nothing reached the remote')
   } finally {
@@ -112,8 +112,8 @@ test('a checkout on the user\'s own unpushed branch goes, and the branch stays, 
   }
 })
 
-test('a session branch holding nothing the remote lacks goes with its checkout, unpushed (#1650)', async () => {
-  // A triage that changed nothing in its checkout, or a session stopped before its first commit: the
+test('a session branch holding nothing the remote lacks goes with its copy, unpushed (#1650)', async () => {
+  // A triage that changed nothing in its copy, or a session stopped before its first commit: the
   // branch tip is the commit it started from, which origin already has.
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
@@ -122,9 +122,9 @@ test('a session branch holding nothing the remote lacks goes with its checkout, 
     await git(['checkout', '--', '.'], path)
     await ignoreStateDir(repo, path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [branch] })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'nothing reached origin')
-    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${branch}`], repo), 'and the branch went with the checkout')
+    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${branch}`], repo), 'and the branch went with the copy')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -139,7 +139,7 @@ test('a session branch pushed under its own name holds its own work, so it stays
     await commitWork(path)
     await git(['push', '-q', 'origin', branch], path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['show', `${branch}:index.html`], repo), /Welcome!/, 'the branch stays')
   } finally {
     await rm(repo, { recursive: true, force: true })
@@ -157,7 +157,7 @@ test('a session branch another session was started from, and pushed, still holds
     await commitWork(path)
     await git(['push', '-q', 'origin', `${branch}:refs/heads/agent-sub`], path)
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['show', `${branch}:index.html`], repo), /Welcome!/, 'the branch stays')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'and is not pushed')
   } finally {
@@ -165,8 +165,8 @@ test('a session branch another session was started from, and pushed, still holds
   }
 })
 
-/** A second agent's checkout, on a branch started from the first agent's tip, as a subagent's is; the commit it started from. */
-async function checkoutStartedFrom(repo: string, base: string): Promise<{ path: string; branch: string; from: string }> {
+/** A second session's copy, on a branch started from the first agent's tip, as a subagent's is; the commit it started from. */
+async function copyStartedFrom(repo: string, base: string): Promise<{ path: string; branch: string; from: string }> {
   const git = nodeGitRunner()
   const sub = await addWorktree(repo, { sessionId: 'session2', branch: agentBranchName('session2'), base }, git)
   return { ...sub, from: (await git(['rev-parse', 'HEAD'], sub.path)).trim() }
@@ -174,7 +174,7 @@ async function checkoutStartedFrom(repo: string, base: string): Promise<{ path: 
 
 const STARTED: ReclaimOptions = { birthBranch: agentBranchName('session2') }
 
-test('a session branch with no commit past the commit it started from goes with its checkout, unpushed', async () => {
+test('a session branch with no commit past the commit it started from goes with its copy, unpushed', async () => {
   // A subagent that committed nothing: its tip is the main agent's commit, which origin has under
   // the main agent's name.
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -183,10 +183,10 @@ test('a session branch with no commit past the commit it started from goes with 
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
     await git(['push', '-q', 'origin', branch], path)
-    const sub = await checkoutStartedFrom(repo, branch)
+    const sub = await copyStartedFrom(repo, branch)
     assert.deepEqual(await reclaimWorktree(repo, sub.path, { ...STARTED, from: sub.from }), { ok: true, branchesDeleted: [sub.branch] })
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${sub.branch}`], repo), 'nothing reached origin')
-    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo), 'and the branch went with the checkout')
+    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo), 'and the branch went with the copy')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -199,7 +199,7 @@ test('a session branch with a commit past the commit it started from stays, what
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
     await git(['push', '-q', 'origin', branch], path)
-    const sub = await checkoutStartedFrom(repo, branch)
+    const sub = await copyStartedFrom(repo, branch)
     await writeFile(join(sub.path, 'sub.txt'), 'own\n')
     await commitWork(sub.path, 'the subagent\'s own')
     await git(['push', '-q', 'origin', `${sub.branch}:refs/heads/agent-third`], sub.path)
@@ -211,7 +211,7 @@ test('a session branch with a commit past the commit it started from stays, what
   }
 })
 
-test('a session branch at the commit it started from goes with its checkout, though no name on the remote holds that commit', async () => {
+test('a session branch at the commit it started from goes with its copy, though no name on the remote holds that commit', async () => {
   // Started from a branch nobody published, as every subagent's is: it committed nothing, so it
   // holds nothing of its own.
   const { repo, path, branch } = await repoWithDirtyWorktree()
@@ -219,9 +219,9 @@ test('a session branch at the commit it started from goes with its checkout, tho
   try {
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
-    const sub = await checkoutStartedFrom(repo, branch)
+    const sub = await copyStartedFrom(repo, branch)
     assert.deepEqual(await reclaimWorktree(repo, sub.path, { ...STARTED, from: sub.from }), { ok: true, branchesDeleted: [sub.branch] })
-    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo), 'the branch went with the checkout')
+    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo), 'the branch went with the copy')
     assert.equal((await git(['ls-remote', '--heads', 'origin', 'agent-*'], repo)).trim(), '', 'and nothing reached origin')
   } finally {
     await rm(repo, { recursive: true, force: true })
@@ -236,7 +236,7 @@ test('a session branch started off the default branch, its start not named, is k
   try {
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
-    const sub = await checkoutStartedFrom(repo, branch)
+    const sub = await copyStartedFrom(repo, branch)
     assert.deepEqual(await reclaimWorktree(repo, sub.path, STARTED), { ok: true })
     assert.equal((await git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo)).trim(), sub.from, 'kept')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${sub.branch}`], repo), 'and not pushed')
@@ -252,7 +252,7 @@ test('a start commit this computer does not have proves nothing: a branch the re
   try {
     await git(['push', '-q', 'origin', 'HEAD:main'], repo)
     await commitWork(path)
-    const sub = await checkoutStartedFrom(repo, branch)
+    const sub = await copyStartedFrom(repo, branch)
     assert.deepEqual(await reclaimWorktree(repo, sub.path, { ...STARTED, from: '0123456789abcdef0123456789abcdef01234567' }), { ok: true })
     assert.equal((await git(['rev-parse', '--verify', `refs/heads/${sub.branch}`], repo)).trim(), sub.from, 'kept')
   } finally {
@@ -274,13 +274,13 @@ test('a session branch whose start is named goes once the remote\'s default bran
     // Merged: the remote's default branch has every commit on it.
     await git(['push', '-q', 'origin', `${branch}:main`], repo)
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from }), { ok: true, branchesDeleted: [branch] })
-    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${branch}`], repo), 'the branch went with the checkout')
+    await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/${branch}`], repo), 'the branch went with the copy')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
 })
 
-test('with no remote, a session branch with no commit past its start goes with its checkout, and one with a commit stays', async () => {
+test('with no remote, a session branch with no commit past its start goes with its copy, and one with a commit stays', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree({ remote: false })
   const git = nodeGitRunner()
   try {
@@ -298,9 +298,9 @@ test('with no remote, a session branch with no commit past its start goes with i
   }
 })
 
-test('a leftover checkout on a branch not minted for an agent keeps that branch, empty or not (#1650)', async () => {
-  // Found on a rig: a reclaimed checkout sitting on `main`. It held nothing, and `git branch -D
-  // main` failed only because the primary checkout had it out — git's refusal is not the guard.
+test('a leftover copy on a branch not minted for an agent keeps that branch, empty or not (#1650)', async () => {
+  // Found on a rig: a reclaimed copy sitting on `main`. It held nothing, and `git branch -D
+  // main` failed only because the primary copy had it out — git's refusal is not the guard.
   const { repo, path } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -311,7 +311,7 @@ test('a leftover checkout on a branch not minted for an agent keeps that branch,
     // The user's branch stays; the birth branch it was cut from is ours and holds nothing
     // `release` does not, so that one goes (#1657).
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true, branchesDeleted: [agentBranchName(SESSION_ID)] })
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     await git(['rev-parse', '--verify', 'refs/heads/release'], repo)
   } finally {
     await rm(repo, { recursive: true, force: true })
@@ -319,7 +319,7 @@ test('a leftover checkout on a branch not minted for an agent keeps that branch,
 })
 
 test('a directory that is not a git worktree is refused before any git runs in it (#1654)', async () => {
-  // A checkout removed by hand, then a marker written into the path. Git, asked in that
+  // A copy removed by hand, then a marker written into the path. Git, asked in that
   // directory, answers for the enclosing repo — so the ordinary rule would judge the user's main
   // for deletion.
   const { repo, path: worktree } = await repoWithDirtyWorktree()
@@ -338,7 +338,7 @@ test('a directory that is not a git worktree is refused before any git runs in i
   }
 })
 
-test('the birth branch the agent branched away from goes with the checkout when the kept branch contains it (#1657)', async () => {
+test('the birth branch the agent branched away from goes with the copy when the kept branch contains it (#1657)', async () => {
   const { repo, path, branch: birth } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -433,8 +433,8 @@ test('a birth branch another worktree has checked out is not named as deleted (#
     await commitWork(path)
     // Someone else holds the birth branch out: git will refuse to delete it.
     await git(['worktree', 'add', '-q', join(repo, 'elsewhere'), birth], repo)
-    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true }, 'the checkout goes, no branch is claimed deleted')
-    await assert.rejects(() => stat(path), 'the checkout is gone')
+    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true }, 'the copy goes, no branch is claimed deleted')
+    await assert.rejects(() => stat(path), 'the copy is gone')
     assert.match(await git(['rev-parse', '--verify', `refs/heads/${birth}`], repo), /^[0-9a-f]{40}/, 'the birth branch still exists')
   } finally {
     await rm(repo, { recursive: true, force: true })
@@ -445,7 +445,7 @@ test('a birth branch another worktree has checked out is not named as deleted (#
 // failed removal cannot be staged this way.
 const asRoot = process.getuid?.() === 0 ? { skip: 'run as root: a read-only directory does not stop root' } : {}
 
-test('a checkout git cannot remove even by force is not reported as reclaimed (#1757)', asRoot, async () => {
+test('a copy git cannot remove even by force is not reported as reclaimed (#1757)', asRoot, async () => {
   const { repo, path } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
@@ -454,43 +454,43 @@ test('a checkout git cannot remove even by force is not reported as reclaimed (#
     // No write permission on the directory: nothing inside it can be unlinked.
     await chmod(path, 0o555)
     await assert.rejects(() => reclaimWorktree(repo, path, ORDINARY), 'the removal that failed is said, not swallowed')
-    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still there')
+    assert.equal((await stat(path)).isDirectory(), true, 'the copy is still there')
   } finally {
     await chmod(path, 0o755).catch(() => {})
     await rm(repo, { recursive: true, force: true })
   }
 })
 
-// #2416: a session's end and the sweep keep a checkout whose branch holds work not merged yet, so a
+// #2416: a session's end and the sweep keep a copy whose branch holds work not merged yet, so a
 // message sent to the session later goes on in it, with what it built.
 
-test('asked to keep work, a checkout whose branch holds a commit not merged is kept (#2416)', async () => {
+test('asked to keep work, a copy whose branch holds a commit not merged is kept (#2416)', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   try {
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} }), { ok: false, reason: 'holds-work', branch })
-    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still on disk')
+    assert.equal((await stat(path)).isDirectory(), true, 'the copy is still on disk')
     assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true }, 'a removal that does not ask goes by the one rule')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
 })
 
-test('asked to keep work, a checkout whose session committed nothing still goes, its branch with it (#2416); asked to keep it empty too, it stays for the session\'s next message', async () => {
+test('asked to keep work, a copy whose session committed nothing still goes, its branch with it (#2416); asked to keep it empty too, it stays for the session\'s next message', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
     await git(['checkout', '--', 'index.html'], path)
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from, keepWork: { empty: true } }), { ok: false, reason: 'next-message', branch })
-    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still on disk')
+    assert.equal((await stat(path)).isDirectory(), true, 'the copy is still on disk')
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from, keepWork: {} }), { ok: true, branchesDeleted: [branch] })
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
 })
 
-test('asked to keep work, the checkout goes once the project\'s own default branch holds the work (#2416)', async () => {
+test('asked to keep work, the copy goes once the project\'s own default branch holds the work (#2416)', async () => {
   const { repo, path } = await repoWithDirtyWorktree({ remote: false })
   const git = nodeGitRunner()
   try {
@@ -503,7 +503,7 @@ test('asked to keep work, the checkout goes once the project\'s own default bran
   }
 })
 
-test('asked to keep work, the checkout goes once its pull request merged at the branch\'s last commit, and not at an older one (#2416)', async () => {
+test('asked to keep work, the copy goes once its pull request merged at the branch\'s last commit, and not at an older one (#2416)', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {

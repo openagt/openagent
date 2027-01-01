@@ -60,7 +60,7 @@ export interface Lasting {
   publish?: Publish
   /** What this session's own branch started from (`run --base`): a branch of this clone, or origin's copy of one (`publishedBase`); origin's default branch when absent. */
   base?: string
-  /** The session works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
+  /** The session works in the project's own folder (`run --in-folder`), on the branch it has out; in a copy and on a branch of its own when absent. */
   inFolder?: true
   /** The branch the session's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
   prBase?: string
@@ -85,7 +85,7 @@ export interface Lasting {
   profile?: string
   /** The enabled plugins the session goes without (`OPENAGENT_PLUGINS_WITHOUT`), by name: the session's pick, none of them for an empty list; its profile's when absent. */
   pluginsWithout?: string[]
-  /** Which of the project's own skills stay in the session's checkout (`OPENAGENT_PROJECT_SKILLS`), the session's pick: every one, none, or the ones named; its profile's when absent, and every one when that names none. */
+  /** Which of the project's own skills stay in the session's copy (`OPENAGENT_PROJECT_SKILLS`), the session's pick: every one, none, or the ones named; its profile's when absent, and every one when that names none. */
   projectSkills?: ProjectSkillsPick
   /** Which of the skills installed on the computer the session gets or goes without (`OPENAGENT_INSTALLED_SKILLS`), the session's pick, by name; its profile's when absent, and each one's default where neither names it. */
   installedSkills?: InstalledSkillsPick
@@ -243,7 +243,7 @@ export function markOptions(mark: Lasting): SessionOptions {
   }
 }
 
-/** What the reclaim of a session's checkout is told: the commit its branch was made at, when its mark names one. */
+/** What the reclaim of a session's copy is told: the commit its branch was made at, when its mark names one. */
 export function startOf(card: SessionCard): { baseCommit?: string } {
   const baseCommit = runnerMark(card)?.baseCommit
   return baseCommit !== undefined ? { baseCommit } : {}
@@ -275,9 +275,9 @@ export function recordSession(repo: string, card: SessionCard, diary: readonly A
 
 /**
  * Record a session again without its branch when the reclaim deleted that branch: one that held
- * nothing goes with its checkout, and the record must not name a branch that is gone. Written
+ * nothing goes with its copy, and the record must not name a branch that is gone. Written
  * after the reclaim rather than reclaiming first, so the record never says `running` with no
- * checkout behind it. Nothing is written when the branch stayed.
+ * copy behind it. Nothing is written when the branch stayed.
  */
 export async function recordBranchGone(repo: string, card: SessionCard, diary: readonly AnyDiaryLine[], deleted: readonly string[] | undefined, deps: RecordDeps = {}): Promise<DataWrite | undefined> {
   if (card.branch === undefined || !deleted?.includes(card.branch)) return undefined

@@ -5,9 +5,9 @@
 //                                    IN_FOLDER for one that works in the project's own folder
 //   node <this file> continue <id>   a resume: TEXT or ANSWER, and PUBLISH
 //
-// and it does what `agent-runner run` does, offline: it makes the session's checkout (none for a session in the project's folder), drives
+// and it does what `agent-runner run` does, offline: it makes the session's copy (none for a session in the project's folder), drives
 // agent-driver's scripted FakeDriver with the real session log and the real inbox, records the
-// session through the `logs` skill, and reclaims the checkout by the branches
+// session through the `logs` skill, and reclaims the copy by the branches
 // rule. So every file the dashboard reads is written by the same code a real session writes it with;
 // only the coding agent is scripted.
 //
@@ -17,7 +17,7 @@
 //   "ask"     the first turn ends on a question, so the session ends `waiting`; with "questions", on
 //             several asked at once;
 //   "commit"  the session commits a file, so its branch holds work to push;
-//   "edit"    the session's coding agent reads the checkout's README.md and adds a line to it, each a
+//   "edit"    the session's coding agent reads the copy's README.md and adds a line to it, each a
 //             call that names the file by its whole path, as Claude Code's do;
 //   "agents"  the session's coding agent starts subagents of its own, one of which fails, and the session
 //             keeps working until it is stopped; "many" starts more of them;
@@ -27,7 +27,7 @@
 //             session that shows a mock does, and ends: the server lives on, marked with the session's
 //             id, until it is stopped or the project's folder is gone (#2608);
 //   "fails"   the session fails;
-//   "images"  the session's coding agent makes two images in the checkout, logo.svg and chart.png, with
+//   "images"  the session's coding agent makes two images in the copy, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
@@ -42,7 +42,7 @@
 //             and answers in the comment's thread, with the real designs command. Asked for
 //             another try at it ("Rethink this"), it does the same in another colour.
 import { existsSync } from 'node:fs'
-import { SESSION_ID_ENV, agentBranchName, isInFolder, leaveFolder, openInFolder, openScratch, worktreePath } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV, agentBranchName, isInFolder, leaveFolder, openInFolder, openScratch, copyPath } from '@openagt/sessions/folder'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
@@ -52,7 +52,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { BACKGROUND_WAITS, Told, acquireSessionLock, releaseSessionLock, workedIn, listenForPause, parkForRestart, pausable, addedLine, findSession, readDiary, writeSession, NAME_FILE_ENV, givenName, parseSessionCard, type AnyDiaryLine, type SessionCard } from '@openagt/sessions'
 import { isPublish, type Publish } from '@openagt/sessions'
 import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, startEvent, type PromptExtras, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
-import { attachCheckout, createCheckout, reclaimWorktree } from '@openagt/git-branches'
+import { attachCopy, createCopy, reclaimWorktree } from '@openagt/git-branches'
 import { nodeGitRunner, worktreeBranch } from '@openagt/git'
 import { OPENAGENT_DIR } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
@@ -99,8 +99,8 @@ const questionIn = (said: string) => (text: string): Question | undefined => {
 const [mode, sessionId] = process.argv.slice(2)
 const repo = process.cwd()
 const git = nodeGitRunner()
-/** The session's own folder: its checkout, or for one that works in the project's folder, the plain folder in its place. */
-const OWN = worktreePath(repo, sessionId ?? '')
+/** The session's own folder: its copy, or for one that works in the project's folder, the plain folder in its place. */
+const OWN = copyPath(repo, sessionId ?? '')
 /** What a session that holds waits for (the harness's `release`). */
 const GO = join(OWN, OPENAGENT_DIR, 'go')
 
@@ -150,9 +150,9 @@ async function leaveServer(prompt: string, log: SessionLog, repo: string, id: st
   return said
 }
 
-/** What an `edit` session's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
-async function editReadme(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras): Promise<string> {
-  const readme = join(checkout, 'README.md')
+/** What an `edit` session's coding agent does: reads the copy's README.md, adds a line to it, and says so. */
+async function editReadme(prompt: string, log: SessionLog, workspace: string, extras: PromptExtras): Promise<string> {
+  const readme = join(workspace, 'README.md')
   const was = await readFile(readme, 'utf8')
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Read', detail: readme, id: 'toolu_read' })
@@ -206,16 +206,16 @@ function screenshot(): Buffer {
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="60" fill="#d62828"/><polygon fill="#fff" points="64,20 74.6,49.4 105.8,50.4 81.1,69.6 89.9,99.6 64,82 38.1,99.6 46.9,69.6 22.2,50.4 53.4,49.4"/></svg>\n'
 
 /**
- * What an `images` session's coding agent does: makes logo.svg and chart.png in the checkout with one
+ * What an `images` session's coding agent does: makes logo.svg and chart.png in the copy with one
  * command, reads a screenshot it then deletes, and names the images in its reply; with
  * `unfinished`, its reply waits for `go` in the session's own folder.
  */
-async function showImages(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
+async function showImages(prompt: string, log: SessionLog, workspace: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
   await log.record(startEvent(prompt, extras))
   const make = "cat > logo.svg <<'EOF'\n<svg …/>\nEOF\npython3 /tmp/chart.py chart.png"
   await log.record({ type: 'action', label: 'Bash', detail: 'cat > logo.svg <<\'EOF\' <svg …/> EOF python3 /tmp/chart.py chart.png', whole: make, summary: 'Make the logo and the chart', id: 'toolu_make' })
-  await writeFile(join(checkout, 'logo.svg'), LOGO)
-  await writeFile(join(checkout, 'chart.png'), barChart())
+  await writeFile(join(workspace, 'logo.svg'), LOGO)
+  await writeFile(join(workspace, 'chart.png'), barChart())
   await log.record({ type: 'output', id: 'toolu_make', text: 'Wrote chart.png' })
   const shots = await mkdtemp(join(tmpdir(), 'demo-shots-'))
   const shot = join(shots, 'page.png')
@@ -233,9 +233,9 @@ async function showImages(prompt: string, log: SessionLog, checkout: string, ext
   const said = [
     'I made both images. By their whole paths:',
     '',
-    `![logo.svg](${join(checkout, 'logo.svg')})`,
+    `![logo.svg](${join(workspace, 'logo.svg')})`,
     '',
-    `![chart.png](${join(checkout, 'chart.png')})`,
+    `![chart.png](${join(workspace, 'chart.png')})`,
     '',
     'Your four lines:',
     '',
@@ -325,18 +325,18 @@ async function recorded(id: string): Promise<SessionCard> {
   }
 }
 
-/** What the scripted agent's program says it loaded: the project's AGENTS.md, two MCP servers, one of them with no login, and the skills in the checkout, the project's and the one linked in. */
-async function loadedIn(checkout: string): Promise<DriverEvent> {
-  const skills = join(checkout, '.claude', 'skills')
+/** What the scripted agent's program says it loaded: the project's AGENTS.md, two MCP servers, one of them with no login, and the skills in the copy, the project's and the one linked in. */
+async function loadedIn(workspace: string): Promise<DriverEvent> {
+  const skills = join(workspace, '.claude', 'skills')
   const names = (await readdir(skills).catch(() => [])).filter(name => existsSync(join(skills, name, 'SKILL.md')))
-  return loadedEvents({ cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) })
+  return loadedEvents({ cwd: workspace, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })({ files: [join(workspace, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) })
 }
 
-/** One start of the session in `checkout`, the project's folder for one that works there: the prompt, the log, the inbox, the record, the reclaim. */
-async function session(id: string, checkout: string, prompt: string, card: Omit<SessionCard, 'status'>, continued: boolean): Promise<void> {
+/** One start of the session in `workspace`, the project's folder for one that works there: the prompt, the log, the inbox, the record, the reclaim. */
+async function session(id: string, workspace: string, prompt: string, card: Omit<SessionCard, 'status'>, continued: boolean): Promise<void> {
   const dir = join(OWN, OPENAGENT_DIR)
   const inFolder = await isInFolder(repo, id)
-  // Hidden from git in this checkout alone, as the runner does: a `.gitignore` of `*`, the project's own kept.
+  // Hidden from git in this copy alone, as the runner does: a `.gitignore` of `*`, the project's own kept.
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {})
   // The session's lock, as agent-runner's process holds it: OpenAgent finds the sessions at work by it, to pause them for a restart.
@@ -362,7 +362,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       return `done: ${words(said)}`
     },
   })
-  const codingAgentSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
+  const codingAgentSession = await driver.start({ cwd: workspace, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
   const log = codingAgentSession.log!
   if (!continued) {
     // Its record while it works, as agent-runner has one: a rename is kept there. It lists the session as running, so it comes
@@ -372,7 +372,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   }
   // Its program says what it loaded after each prompt, as a real one does.
   const record = log.record.bind(log)
-  const loaded = await loadedIn(checkout)
+  const loaded = await loadedIn(workspace)
   log.record = async event => void (await Promise.all([record(event), ...(event.type === 'start' ? [record(loaded)] : [])]))
   // The name its starter asked for, taken beside the first turn as agent-runner takes it: the page
   // shows it for a while from the starter, and for good once the session's record has it. The scripted
@@ -411,7 +411,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
         event => void log.record(event),
       )
       while (!stop.signal.aborted && !(await exists(GO))) {
-        // Its checkout removed under it (the demo's home gone): nothing is left to release it or to write to.
+        // Its copy removed under it (the demo's home gone): nothing is left to release it or to write to.
         if (!(await exists(OWN))) return
         await new Promise(r => setTimeout(r, 50))
       }
@@ -419,9 +419,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       for (const line of await reading.over()) await appendInbox(inbox, line)
     }
     if (prompt.includes('commit') && !continued) {
-      await writeFile(join(checkout, 'work.txt'), `${prompt}\n`)
-      await git(['add', 'work.txt'], checkout)
-      await git(['commit', '-q', '-m', 'the session\'s work'], checkout)
+      await writeFile(join(workspace, 'work.txt'), `${prompt}\n`)
+      await git(['add', 'work.txt'], workspace)
+      await git(['commit', '-q', '-m', 'the session\'s work'], workspace)
     }
     // Its prompt is in its log already, from before it held.
     // The session asks as one with ask on asks: its message's block is its question.
@@ -437,15 +437,15 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     const leaves = prompt.includes('leave') && !continued
     if (leaves) lastText = await leaveServer(prompt, log, repo, id, extras)
     const edits = prompt.includes('edit') && !continued
-    if (edits) lastText = await editReadme(prompt, log, checkout, extras)
+    if (edits) lastText = await editReadme(prompt, log, workspace, extras)
     const pictures = prompt.includes('images') && !continued
-    if (pictures) lastText = await showImages(prompt, log, checkout, extras, stop.signal)
+    if (pictures) lastText = await showImages(prompt, log, workspace, extras, stop.signal)
     const scratches = prompt.includes('scratch') && !continued
     if (scratches) lastText = await keepScratch(prompt, log, id, extras)
     const answers = ASKED.test(words(prompt))
-    if (answers) lastText = await answerComment(words(prompt), log, checkout, id, extras)
+    if (answers) lastText = await answerComment(words(prompt), log, workspace, id, extras)
     const designs = prompt.includes('design') && !continued && !answers
-    if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
+    if (designs) lastText = await drawDesign(prompt, log, workspace, id, extras, stop.signal)
     if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await codingAgentSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
   } catch {
     status = 'failed'
@@ -454,7 +454,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   if (stop.signal.aborted) status = stop.signal.reason === FOR_RESTART ? 'paused' : 'stopped'
   else if (status === 'done' && parseQuestion(lastText)) status = 'waiting'
 
-  if (!inFolder) await log.patch({ branch: (await worktreeBranch(checkout, git).catch(() => undefined)) ?? agentBranchName(id) })
+  if (!inFolder) await log.patch({ branch: (await worktreeBranch(workspace, git).catch(() => undefined)) ?? agentBranchName(id) })
   await log.end(status, undefined, status === 'paused' ? { openagent: 'restart' } : undefined)
   // On the card before the record is copied, as agent-runner has it.
   await named
@@ -467,7 +467,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   if (status === 'paused') await parkForRestart(repo, id, [])
   else if (inFolder) {
     // Nothing to reclaim: what it did is in the project's folder.
-  } else if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
+  } else if (status !== 'waiting') await reclaimWorktree(repo, workspace, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
   await releaseSessionLock(repo, id, process.pid)
 }
 
@@ -477,14 +477,14 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
  * `unfinished`, its last board waits for `go` in the session's own folder. The real designs command
  * does each put: the chat draws the design's card by what the command notes of it.
  */
-async function drawDesign(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
+async function drawDesign(prompt: string, log: SessionLog, workspace: string, id: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
   const folder = `${new Date().toISOString().slice(0, 10)}_${CART_DESIGN.slug}`
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'text', text: 'I’m drawing four layouts of the cart page in a design, one board each. You can watch them fill in on the right.' })
   const json = designJsonOf({ ...CART_DESIGN, facts: { ...CART_DESIGN.facts, made: new Date().toISOString(), session: id } })
   const put = `designs put ${folder}/design.json <<'EOF'`
   await log.record({ type: 'action', label: 'Bash', detail: put, whole: `${put}\n${json}EOF`, summary: 'Put the design', id: 'toolu_design' })
-  await designsCommand(['put', `${folder}/design.json`], checkout, id, json)
+  await designsCommand(['put', `${folder}/design.json`], workspace, id, json)
   await log.record({ type: 'output', id: 'toolu_design', text: JSON.stringify({ ok: true, file: `${folder}/design.json` }) })
   for (const [at, board] of CART_DESIGN.boards.entries()) {
     if (at === CART_DESIGN.boards.length - 1 && prompt.includes('unfinished')) {
@@ -496,7 +496,7 @@ async function drawDesign(prompt: string, log: SessionLog, checkout: string, id:
     } else await sleep(400)
     const command = `designs put ${folder}/${board.file} < ${board.file}`
     await log.record({ type: 'action', label: 'Bash', detail: command, summary: `Put board ${board.title}`, id: `toolu_board_${at}` })
-    await designsCommand(['put', `${folder}/${board.file}`], checkout, id, board.html)
+    await designsCommand(['put', `${folder}/${board.file}`], workspace, id, board.html)
     await log.record({ type: 'output', id: `toolu_board_${at}`, text: JSON.stringify({ ok: true, file: `${folder}/${board.file}` }) })
   }
   const said = `The design is ${folder}: today’s cart, then A with the summary on the side, B with a free shipping bar, and C with big pictures.`
@@ -522,7 +522,7 @@ async function designsCommand(args: string[], cwd: string, id: string, stdin?: s
  * copied or deleted one), puts a new board beside the one asked about, the element asked about marked out in it, and answers in the
  * comment's thread. The real designs command does each.
  */
-async function answerComment(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras): Promise<string> {
+async function answerComment(prompt: string, log: SessionLog, workspace: string, id: string, extras: PromptExtras): Promise<string> {
   const [, , folder] = ASKED.exec(prompt)!
   const comment = /designs answer \S+ (\S+) </.exec(prompt)?.[1] ?? ''
   const file = /^Board: .*\((\S+\.html)\)/m.exec(prompt)?.[1] ?? ''
@@ -533,7 +533,7 @@ async function answerComment(prompt: string, log: SessionLog, checkout: string, 
     // A moment at each step, as a real agent takes far longer: the canvas is seen saying it is at work.
     await sleep(500)
     await log.record({ type: 'action', label: 'Bash', detail, summary, id: `toolu_answer_${n}` })
-    const out = (await designsCommand(args, checkout, id, stdin)) as { ok?: boolean } & Record<string, unknown>
+    const out = (await designsCommand(args, workspace, id, stdin)) as { ok?: boolean } & Record<string, unknown>
     await log.record({ type: 'output', id: `toolu_answer_${n}`, text: JSON.stringify(out) })
     return out
   }
@@ -568,19 +568,19 @@ async function main(): Promise<void> {
     const prompt = process.env['PROMPT'] ?? ''
     const inFolder = process.env['IN_FOLDER'] !== undefined
     if (inFolder) await openInFolder(repo, sessionId, git)
-    const checkout = inFolder ? { path: repo } : await createCheckout(repo, { sessionId: sessionId }, git)
+    const workspace = inFolder ? { path: repo } : await createCopy(repo, { sessionId: sessionId }, git)
     // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused sessions of this computer by it.
-    const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
+    const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: workspace.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
-    await session(sessionId, checkout.path, prompt, { id: sessionId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }, false)
+    await session(sessionId, workspace.path, prompt, { id: sessionId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in workspace ? { branch: workspace.branch } : {}), caller }, false)
     return
   }
   if (mode === 'continue' && sessionId) {
     const card = await recorded(sessionId)
     const inFolder = workedIn(card) === 'folder'
     if (inFolder) await openInFolder(repo, sessionId, git)
-    const checkout = inFolder ? repo : (await exists(OWN)) ? OWN : (await attachCheckout(repo, { sessionId: sessionId, branch: card.branch ?? agentBranchName(sessionId) }, git)).path
-    // A checkout made again holds no diary: the recorded one is put back, so the log continues it.
+    const workspace = inFolder ? repo : (await exists(OWN)) ? OWN : (await attachCopy(repo, { sessionId: sessionId, branch: card.branch ?? agentBranchName(sessionId) }, git)).path
+    // A copy made again holds no diary: the recorded one is put back, so the log continues it.
     if (!(await exists(join(OWN, OPENAGENT_DIR, logDiaryFile(sessionId))))) {
       await mkdir(join(OWN, OPENAGENT_DIR), { recursive: true })
       await writeFile(join(OWN, OPENAGENT_DIR, logDiaryFile(sessionId)), ((await readDiary(repo, sessionId)) ?? []).map(line => JSON.stringify(line) + '\n').join(''))
@@ -590,7 +590,7 @@ async function main(): Promise<void> {
     const prompt = answer !== undefined ? continuationPrompt(String(question?.['title'] ?? ''), answer) : (process.env['TEXT'] ?? '')
     const { status: _status, endedAt: _endedAt, ...rest } = card
     const { publish: had, ...caller } = card.caller ?? {}
-    await session(sessionId, checkout, prompt, { ...rest, caller: { ...caller, pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout, ...publishOf(process.env['PUBLISH'], had) } }, true)
+    await session(sessionId, workspace, prompt, { ...rest, caller: { ...caller, pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: workspace, ...publishOf(process.env['PUBLISH'], had) } }, true)
     return
   }
   throw new Error(`fake-session-bin: unknown mode ${mode}`)

@@ -5,9 +5,9 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, parsePorcelain } from '@openagt/git'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { nameBranch } from './name.js'
-import { checkoutStamp, forgetAddressTips, parseCommits, parseNumstat, readBranchStates } from './branch-state.js'
+import { copyStamp, forgetAddressTips, parseCommits, parseNumstat, readBranchStates } from './branch-state.js'
 import { runCli } from './cli.js'
 
 // What a branch holds and where it stands (#1774): the caller's read of a finished agent's
@@ -41,10 +41,10 @@ async function commit(path: string, file: string, content: string, message: stri
   await git(['commit', '-q', '-m', message], path)
 }
 
-test('show: the commits and files beyond the base, whether the remote has the tip, and what the checkout left uncommitted', async () => {
+test('show: the commits and files beyond the base, whether the remote has the tip, and what the copy left uncommitted', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     await commit(path, 'index.html', '<h1>Welcome</h1>\nmore\n', 'welcome')
     await commit(path, 'notes.md', 'notes\n', 'notes')
     await writeFile(join(path, 'draft.txt'), 'not committed\n')
@@ -63,7 +63,7 @@ test('show: the commits and files beyond the base, whether the remote has the ti
     assert.equal(state.hasRemote, true)
     assert.equal(state.pushed, false, 'nothing pushed yet')
     assert.equal(state.merged, false)
-    assert.deepEqual(state.pendingFiles, ['draft.txt'], 'the checkout on the branch names its uncommitted work')
+    assert.deepEqual(state.pendingFiles, ['draft.txt'], 'the copy on the branch names its uncommitted work')
 
     await rm(join(path, 'draft.txt'))
     await git(['push', '-q', 'origin', 'agent-a1'], path)
@@ -86,7 +86,7 @@ test('show: the commits and files beyond the base, whether the remote has the ti
 test('show: several branches answer in the order asked; a branch that is gone answers exists false with empty lists', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'a2' })
+    const { path } = await createCopy(repo, { sessionId: 'a2' })
     await commit(path, 'index.html', '<h1>Two</h1>\n', 'two')
     const states = await readBranchStates(repo, ['nope', 'agent-a2', 'main'], git)
     assert.deepEqual(
@@ -98,7 +98,7 @@ test('show: several branches answer in the order asked; a branch that is gone an
       ],
     )
     assert.deepEqual(states[0], { branch: 'nope', exists: false, commits: [], files: [], hasRemote: true, pushed: false, merged: false })
-    assert.equal('pendingFiles' in states[2]!, false, 'no checkout is on main: nobody asked')
+    assert.equal('pendingFiles' in states[2]!, false, 'no copy is on main: nobody asked')
 
     // The command line: a bare JSON array, one element per branch named.
     const out: string[] = []
@@ -222,7 +222,7 @@ test('show: a repository with no remote has no remote and nothing pushed; withou
     await git(['switch', '-q', '-c', 'agent-x'], repo)
     await commit(repo, 'b.txt', 'b\n', 'b')
     const [state] = await readBranchStates(repo, ['agent-x'], git)
-    // No checkout is on `agent-x`, so nothing tells a birth branch apart: it is named by its suffix.
+    // No copy is on `agent-x`, so nothing tells a birth branch apart: it is named by its suffix.
     assert.deepEqual(state, { branch: 'agent-x', name: 'x', exists: true, commits: [], files: [], hasRemote: false, pushed: false, merged: false })
   } finally {
     await rm(repo, { recursive: true, force: true, maxRetries: 10 })
@@ -245,14 +245,14 @@ test('the parsers: a subject with spaces, a binary numstat entry, a renamed and 
 test('show: the name the agent gave its work is the branch minus the prefix; none for a birth branch or a branch the package did not mint', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     await nameBranch(path, 'fix-login', git)
-    await createCheckout(repo, { sessionId: 'a2' })
+    await createCopy(repo, { sessionId: 'a2' })
     const [named, birth, main, gone] = await readBranchStates(repo, ['agent-fix-login', 'agent-a2', 'main', 'agent-gone'], git)
     assert.equal(named?.name, 'fix-login')
-    assert.equal(birth?.name, undefined, 'the branch a checkout was created on names nothing')
+    assert.equal(birth?.name, undefined, 'the branch a copy was created on names nothing')
     assert.equal(main?.name, undefined, 'not this package\'s branch')
-    // A branch no checkout is on cannot be told from a birth branch, so it is named by its suffix.
+    // A branch no copy is on cannot be told from a birth branch, so it is named by its suffix.
     assert.equal(gone?.exists, false)
     assert.equal(gone?.name, 'gone')
   } finally {
@@ -264,7 +264,7 @@ test('show --from: a branch made from the default branch counts only its own wor
   const repo = await repoWithOrigin()
   try {
     const start = (await git(['rev-parse', 'origin/main'], repo)).trim()
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     await commit(path, 'notes.md', 'notes\n', 'notes')
 
     // The default branch moves on, and the branch takes it in: that is not the branch's own work.
@@ -297,10 +297,10 @@ test('show --from: a branch started from another branch is measured from the com
   const repo = await repoWithOrigin()
   try {
     // A main agent's branch with work of its own, and a subagent's branch started from it.
-    const main = await createCheckout(repo, { sessionId: 'm1' })
+    const main = await createCopy(repo, { sessionId: 'm1' })
     await commit(main.path, 'feature.md', 'feature\n', 'the main agent\'s work')
     const start = (await git(['rev-parse', 'HEAD'], main.path)).trim()
-    const sub = await createCheckout(repo, { sessionId: 's1', base: 'agent-m1' })
+    const sub = await createCopy(repo, { sessionId: 's1', base: 'agent-m1' })
     await commit(sub.path, 'part.md', 'part\n', 'the subagent\'s part')
     const tip = (await git(['rev-parse', 'HEAD'], sub.path)).trim()
 
@@ -347,22 +347,22 @@ test('show --from: a branch started from another branch is measured from the com
   }
 })
 
-test("a checkout's stamp stays while another branch of the repository moves, and changes once something is staged or committed in it", async () => {
+test("a copy's stamp stays while another branch of the repository moves, and changes once something is staged or committed in it", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
-    const first = await checkoutStamp(path)
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
+    const first = await copyStamp(path)
     assert.notEqual(first, undefined)
     await commit(repo, 'elsewhere.md', 'elsewhere\n', 'elsewhere')
-    assert.equal(await checkoutStamp(path), first)
+    assert.equal(await copyStamp(path), first)
     await writeFile(join(path, 'cart.txt'), 'cart\n')
-    assert.equal(await checkoutStamp(path), first, 'a file not staged is not seen')
+    assert.equal(await copyStamp(path), first, 'a file not staged is not seen')
     await git(['add', '-A'], path)
-    const staged = await checkoutStamp(path)
+    const staged = await copyStamp(path)
     assert.notEqual(staged, first)
     await commit(path, 'cart.txt', 'a cart\n', 'cart')
-    assert.notEqual(await checkoutStamp(path), staged)
-    assert.equal(await checkoutStamp(join(path, '..')), undefined, 'a folder with no .git of its own has none')
+    assert.notEqual(await copyStamp(path), staged)
+    assert.equal(await copyStamp(join(path, '..')), undefined, 'a folder with no .git of its own has none')
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }

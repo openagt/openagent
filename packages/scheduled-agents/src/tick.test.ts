@@ -75,7 +75,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     host: 'this-box',
     now: () => NOW,
     sweep: async () => {},
-    // Every automation's skill is where a session's checkout starts, unless a test says otherwise.
+    // Every automation's skill is where a session's copy starts, unless a test says otherwise.
     atStart: async () => ({ ref: 'origin/main', reached: true, there: true }),
     check: async (shell, lastRun) => {
       seen.checks.push(shell)
@@ -200,11 +200,11 @@ test('a due command under its cap with usage to spare is marked on the branch, t
   assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue', scheduled: 'work-queue' }])
 })
 
-test("a command that would start and whose skill is not where a session's checkout starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the usage limit are read", async () => {
+test("a command that would start and whose skill is not where a session's copy starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the usage limit are read", async () => {
   const commands = [command('work-queue'), command('answer-comments', { when: 'gh api comments' }), command('triage quick', { every: every('6h') }), command('watch-competitor', { when: 'curl reddit' }), command('plan-tickets', { every: every('6h') })]
   const asked: string[] = []
   const order: string[] = []
-  // On origin's default branch: the work-queue skill and the triage skill. The skills of the two commands a person wrote are in this checkout only.
+  // On origin's default branch: the work-queue skill and the triage skill. The skills of the two commands a person wrote are in this copy only.
   const there = new Set(['.claude/skills/work-queue/SKILL.md', '.claude/skills/triage/SKILL.md'])
   const { deps: d, seen } = deps({
     commands,
@@ -217,7 +217,7 @@ test("a command that would start and whose skill is not where a session's checko
   const record = await tick(d)
   assert.deepEqual(record.decisions.map(d => [d.command, d.outcome.replace(/^started .*/, 'started')]), [
     ['work-queue', 'started'],
-    ['answer-comments', "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there"],
+    ['answer-comments', "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there"],
     ['triage quick', 'started'],
     ['watch-competitor', 'switched off on this computer'],
     ['plan-tickets', 'not due (last start 1h ago, every 6h)'],
@@ -231,7 +231,7 @@ test("a command that would start and whose skill is not where a session's checko
   assert.match((await tick(capped.deps)).decisions[0]!.outcome, /^cap reached/)
 })
 
-test("a command of a plugin's skill starts with nothing asked of where a session's checkout starts: the session links the plugin's skill into its checkout itself", async () => {
+test("a command of a plugin's skill starts with nothing asked of where a session's copy starts: the session links the plugin's skill into its copy itself", async () => {
   const plugin = { dirs: [CLAUDE, CODEX], plugin: 'queue' }
   const { deps: d, seen } = deps({ commands: [command('work-queue', { when: 'npx queue', ...plugin })], atStart: async file => assert.fail(`asked where ${file} is`) })
   const record = await tick(d)
@@ -239,11 +239,11 @@ test("a command of a plugin's skill starts with nothing asked of where a session
   assert.deepEqual(seen.spawned.map(s => s.prompt), ['/work-queue'], 'sent as the slash command its skill teaches')
 })
 
-test("a skill that is missing where a session's checkout starts says how the start point was read: origin that could not be reached, a repository with no remote", async () => {
+test("a skill that is missing where a session's copy starts says how the start point was read: origin that could not be reached, a repository with no remote", async () => {
   const offline = deps({ commands: [command('answer-comments')], atStart: async () => ({ ref: 'origin/main', reached: false, there: false }) })
-  assert.deepEqual((await tick(offline.deps)).decisions, [{ command: 'answer-comments', outcome: "not on origin/main as this clone last saw it: a session's checkout starts from origin/main, and the command's skill is not there" }])
+  assert.deepEqual((await tick(offline.deps)).decisions, [{ command: 'answer-comments', outcome: "not on origin/main as this clone last saw it: a session's copy starts from origin/main, and the command's skill is not there" }])
   const local = deps({ commands: [command('answer-comments')], atStart: async () => ({ ref: 'HEAD', reached: true, there: false }) })
-  assert.deepEqual((await tick(local.deps)).decisions, [{ command: 'answer-comments', outcome: "not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there" }])
+  assert.deepEqual((await tick(local.deps)).decisions, [{ command: 'answer-comments', outcome: "not on HEAD: a session's copy starts from HEAD, and the command's skill is not there" }])
   // Origin not reached and the skill there as last seen: the session starts, and its own fetch decides.
   const stale = deps({ commands: [command('answer-comments')], atStart: async () => ({ ref: 'origin/main', reached: false, there: true }) })
   assert.match((await tick(stale.deps)).decisions[0]!.outcome, /^started /)
@@ -265,7 +265,7 @@ test("an automation whose sessions take the first task its check lists hands its
   assert.deepEqual(await spawned({ takes: 'all' }, 'two entries'), [undefined, undefined])
 })
 
-test("an automation kept on this computer starts like any command: its session's prompt is its name, and it is handed its text, then what its check printed; no skill folder is asked for, and nothing is asked of where a session's checkout starts; the tick lists it as this computer's", async () => {
+test("an automation kept on this computer starts like any command: its session's prompt is its name, and it is handed its text, then what its check printed; no skill folder is asked for, and nothing is asked of where a session's copy starts; the tick lists it as this computer's", async () => {
   const text = '/answer each new comment below.\n\n- Be short.'
   const own = { dir: '.scheduler/automations', dirs: ['.scheduler/automations'], text, description: 'Answer each new comment below.' }
   const commands = [command('answer-comments', { when: 'gh api comments', ...own, editable: true }), command('daily-notes', { every: every('1d'), ...own }), command('work-queue')]
@@ -822,13 +822,13 @@ test('a session asked for by hand starts whatever the switch, the pace and the l
   assert.deepEqual(switched.seen.since, ['2026-09-16T13:59:30Z'])
 })
 
-test('a session asked for by hand is held by what holds a tick apart from the switch, the pace and the limit: the cap, where a checkout starts, the coding agent, the skill folder; nothing is swept', async () => {
+test('a session asked for by hand is held by what holds a tick apart from the switch, the pace and the limit: the cap, where a copy starts, the coding agent, the skill folder; nothing is swept', async () => {
   const queue = command('work-queue')
   const off = { stateOver: { switches: {} } }
   const full = deps({ ...off, inFlightCards: [running('r1', 'work-queue')] })
   assert.deepEqual(await startNow(full.deps, queue), { ok: false, outcome: 'cap reached (1 in flight: r1 on other-box)' })
   const unpublished = deps({ ...off, atStart: async () => ({ ref: 'origin/main', reached: true, there: false }) })
-  assert.deepEqual(await startNow(unpublished.deps, queue), { ok: false, outcome: "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there" })
+  assert.deepEqual(await startNow(unpublished.deps, queue), { ok: false, outcome: "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there" })
   const signedOut = deps({ ...off, ready: async () => ({ problems: ['Claude Code is not signed in.'], warnings: [] }) })
   assert.deepEqual(await startNow(signedOut.deps, queue), { ok: false, outcome: 'not ready: Claude Code is not signed in.' })
   const swept: string[] = []

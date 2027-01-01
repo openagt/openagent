@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { nodeGitRunner } from '@openagt/git'
 import { liveDir } from '../engine/live-card.js'
 import { writeSession } from '../record-store.js'
@@ -25,9 +25,9 @@ test('the session list reads the recorded coding account with the model and refr
     assert.deepEqual((await read())?.agent, { id: 'claude-code', model: 'claude-opus-5-5', effort: 'high', account: 'Suleiman' })
     assert.equal((await read())?.status, 'done')
 
-    const checkout = worktreePath(root, id)
-    await mkdir(liveDir(checkout), { recursive: true })
-    const live = join(liveDir(checkout), logCardFile(id))
+    const copy = copyPath(root, id)
+    await mkdir(liveDir(copy), { recursive: true })
+    const live = join(liveDir(copy), logCardFile(id))
     await writeFile(live, JSON.stringify({ ...card, status: 'running' }))
     assert.equal((await read())?.agent?.account, 'Suleiman')
     await writeFile(live, JSON.stringify({ ...card, status: 'running', account: 'Rom' }))

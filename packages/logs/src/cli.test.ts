@@ -35,7 +35,7 @@ const SESSION_FILES: Record<string, string> = {
   'b@b/notes.md': 'not a session\n',
 }
 
-/** A project whose data holds `sessions`, plus N worktrees of it acting as agents. */
+/** A project whose data holds `sessions`, plus N copies of it acting as agents. */
 async function rig(agentCount: number, sessions: Record<string, string> = SESSION_FILES) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-')))
   await git(['init', '-q', '-b', 'main'], root)

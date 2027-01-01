@@ -15,9 +15,9 @@ import { isOnCommit, startRef } from './start-point.js'
  * prompt; its front matter makes it a command (`disable-model-invocation`) and carries the
  * `schedule` the person picked: a pace, a check, or both.
  *
- * Shared with the project, it is a file in the person's checkout, in the folder the coding agent
+ * Shared with the project, it is a file in the person's folder, in the folder the coding agent
  * that runs automations reads. Like any skill a person writes there, it is no command to a
- * session until it is on the commit a session's checkout starts from: the person commits it and brings it
+ * session until it is on the commit a session's copy starts from: the person commits it and brings it
  * there. Kept on this computer alone, it is the same file in the tool's own folder, and a session is
  * handed its text with a prompt that is the automation's name.
  *
@@ -66,7 +66,7 @@ export interface Written {
   command: string
   /** The file written, from the repository root. */
   file: string
-  /** What a session's checkout starts from, as git names it: where a shared automation's file has to get to before its command can start. */
+  /** What a session's copy starts from, as git names it: where a shared automation's file has to get to before its command can start. */
   startsFrom: string
   /** Whether it is kept on this computer alone: it needs no commit, and its command can start at once. */
   onThisComputer?: true
@@ -83,7 +83,7 @@ function versionOf(text: string): string {
  * Save an automation, shared with the project or kept on this computer alone.
  *
  * Shared, it is a skill file of the project, which the person commits; like any skill, its command
- * starts no session before the file is on the commit a session's checkout starts from. Kept on this
+ * starts no session before the file is on the commit a session's copy starts from. Kept on this
  * computer, it is one file in the tool's own folder, hidden from git like the state: nobody else
  * gets it, nothing is to commit, and a session of it is handed its text.
  *
@@ -219,8 +219,8 @@ export interface AutomationChange {
  * it stay its own.
  *
  * A shared one is a file of the project: the change is the person's to commit, and a session reads
- * the prompt from the commit its checkout starts from, so it is told the new words only once the
- * change is there, while the tick reads the new pace and the new check from the person's checkout
+ * the prompt from the commit its copy starts from, so it is told the new words only once the
+ * change is there, while the tick reads the new pace and the new check from the person's folder
  * at once. One kept on this computer has only its file: the next tick reads all of it.
  *
  * Refused for a name that is no automation the tool wrote ({@link savedAutomation}), and for what
@@ -269,7 +269,7 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
        * not be asked.
        */
       git: 'committed' | 'staged' | 'nothing' | 'unknown'
-      /** What a session's checkout starts from, as git names it: until the deletion is there, everyone else who has the project keeps the command. */
+      /** What a session's copy starts from, as git names it: until the deletion is there, everyone else who has the project keeps the command. */
       startsFrom: string
     }
 )
@@ -306,7 +306,7 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
 /**
  * What git holds of a shared automation's file, as `status` says it: whether git has
  * it at all (a file never added is `untracked`: removing it takes it from nobody else), and, when
- * it is not at `ref`, where a session's checkout starts as this clone last saw it, that start point
+ * it is not at `ref`, where a session's copy starts as this clone last saw it, that start point
  * (`notOn`): a session of it would start nothing. Nothing is fetched; a commit that cannot be read
  * says nothing.
  */

@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { writeSession } from '@openagt/sessions'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
 import { needsChrome, smoke, pickFinish } from './smoke.js'
@@ -42,25 +42,25 @@ const MEASURE = `(() => {
 
 test("a session's work with files left uncommitted: the repo's name, what its branch holds, the files and the press never drawn over each other; the files give way first", needsChrome, async () => {
   await flow('next-step-layout', async page => {
-    // On a branch of its own, Commit picked: what this looks at is its checkout.
+    // On a branch of its own, Commit picked: what this looks at is its copy.
     await pickFinish(page, 'Commit')
     await start(page, 'commit the cart page')
     const session = await runIn('commit the cart page', ['done'])
     // A session left more than it committed: work on its branch, and files changed after that, named by long paths.
-    const checkout = worktreePath(demo().project.cwd, session.id)
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: checkout })
+    const copy = copyPath(demo().project.cwd, session.id)
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: copy })
     const files = ['packages/github/src/module.test.ts', 'packages/github/src/module.ts', 'packages/github/dashboard/handoff.tsx']
     for (const file of files) {
-      mkdirSync(dirname(join(checkout, file)), { recursive: true })
-      writeFileSync(join(checkout, file), `${Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n')}\n`)
+      mkdirSync(dirname(join(copy, file)), { recursive: true })
+      writeFileSync(join(copy, file), `${Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n')}\n`)
     }
     // Lines taken out too, so what the branch holds reads "+N −N", as wide as it gets.
-    const tracked = execFileSync('git', ['ls-files'], { cwd: checkout, encoding: 'utf8' }).split('\n').filter(Boolean)
-    const emptied = tracked.find(file => !files.includes(file) && readFileSync(join(checkout, file), 'utf8').split('\n').length > 4)!
-    writeFileSync(join(checkout, emptied), '')
+    const tracked = execFileSync('git', ['ls-files'], { cwd: copy, encoding: 'utf8' }).split('\n').filter(Boolean)
+    const emptied = tracked.find(file => !files.includes(file) && readFileSync(join(copy, file), 'utf8').split('\n').length > 4)!
+    writeFileSync(join(copy, emptied), '')
     git('add', '-A')
     git('commit', '-q', '-m', 'the github files')
-    for (const file of files) appendFileSync(join(checkout, file), 'more\n')
+    for (const file of files) appendFileSync(join(copy, file), 'more\n')
     await page.reload()
     // Shut until the pointer is on its label, at the right of the row under the box.
     const label = page.locator('[data-next-step-label] button')

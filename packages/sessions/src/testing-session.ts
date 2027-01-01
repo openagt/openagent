@@ -3,7 +3,7 @@
 export { runCli } from './engine/cli.js'
 export { localHost } from './engine/host.js'
 export { hideLiveDir, inboxPath, liveDir, readLiveCard } from './engine/live-card.js'
-export { IN_FOLDER_LINE, makePlace, reclaimCheckout } from './engine/package-steps.js'
+export { IN_FOLDER_LINE, makePlace, reclaimCopy } from './engine/package-steps.js'
 export { markerCard, recordSession, runnerMark, writeMarker } from './engine/records.js'
 export { PAUSE_SIGNAL, listenForPause, pausable, resumePaused } from './engine/restart.js'
 export { acquireSessionLock, lockHolder, releaseSessionLock, sessionStderrPath, waitingPath } from './engine/session-lock.js'

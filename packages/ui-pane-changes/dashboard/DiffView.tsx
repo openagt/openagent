@@ -1,7 +1,7 @@
 import { ChevronsUpDown } from 'lucide-react'
 import { FilePicture, Pieces, Skeleton, cn, useHighlighted } from '@openagt/ui/module'
 import type { FileDiff } from '../src/diff.js'
-import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/repo-file'
 
 // A file's diff as Claude Code on the web draws it: each line with its number, added lines green,
 // removed lines red, and the unchanged lines git left out between two changes as one row that says

@@ -8,7 +8,7 @@ import { appendInbox, takeInbox, FakeDriver, promptSent, splitParts, type Driver
 import { appendDiary, findSession, readDiary, inboxPath, acquireSessionLock, releaseSessionLock, waitingPath, resumeSession, runCommand, AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_DETAIL, recordSession, runnerMark, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, fakeAccounts, wrap, QUESTION, committingDriver, ticking, type GitHost } from '@openagt/sessions/testing/session'
 import { defineModule, enabledSetting, settingsIn } from '@openagt/plugins'
 import { localStore } from '@openagt/local-data'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 
 
@@ -44,7 +44,7 @@ function patientDriver(on: 'stop' | 'signal', prompted: () => void): Driver {
   }
 }
 
-test('a signal to the session\'s process stops it: the agent asked to end its turn, the session recorded `stopped`, the checkout kept for its next message', async () => {
+test('a signal to the session\'s process stops it: the agent asked to end its turn, the session recorded `stopped`, the copy kept for its next message', async () => {
   const repo = await testRepo()
   try {
     let prompted!: () => void
@@ -57,7 +57,7 @@ test('a signal to the session\'s process stops it: the agent asked to end its tu
     assert.ok(Date.now() - pressed < 4000, 'stopped by the agent, not by a timeout')
     assert.equal(outcome.status, 'stopped')
     assert.equal(outcome.detail, STOPPED_DETAIL)
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' })
     const card = await findSession(repo, outcome.id)
     assert.equal(card?.status, 'stopped')
     const diary = await readUntimedDiary(repo, outcome.id)
@@ -138,7 +138,7 @@ test('a message a stopped session never read is not sent when the session is con
   try {
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
-    // Its work left uncommitted, so the stopped session keeps its checkout, and a message sent for after its turn waits there.
+    // Its work left uncommitted, so the stopped session keeps its copy, and a message sent for after its turn waits there.
     const working: Driver = {
       id: 'fake',
       start: async opts => {
@@ -214,15 +214,15 @@ test('what was said to a session while none of its processes worked goes on in t
   }
 })
 
-test('a session whose last turn asked ends waiting and keeps its checkout; the answer resumes the same session, which then ends done and keeps it for the next', async () => {
+test('a session whose last turn asked ends waiting and keeps its copy; the answer resumes the same session, which then ends done and keeps it for the next', async () => {
   const repo = await testRepo()
   try {
     // First session: the agent asks. Second session, resumed by the recorded id: it finishes.
     const asking = new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' })
     const first = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: asking, host: 'this-box', pid: 4242, now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
-    assert.deepEqual(first.checkout, { reclaimed: false, reason: 'waiting' })
-    assert.equal(await stat(worktreePath(repo, first.id)).then(() => true, () => false), true, 'the checkout waits for the answer')
+    assert.deepEqual(first.copy, { reclaimed: false, reason: 'waiting' })
+    assert.equal(await stat(copyPath(repo, first.id)).then(() => true, () => false), true, 'the copy waits for the answer')
     const waiting = await findSession(repo, first.id)
     assert.equal(waiting?.status, 'waiting')
     assert.equal(waiting?.caller?.['codingAgentSessionId'], 's-ask')
@@ -232,11 +232,11 @@ test('a session whose last turn asked ends waiting and keeps its checkout; the a
     assert.deepEqual(before.at(-1), { kind: 'ended', status: 'waiting' })
 
     // A message written to the inbox before the turn ended would have been drained; here nothing waited.
-    assert.equal(await stat(inboxPath(worktreePath(repo, first.id))).then(() => true, () => false), false)
+    assert.equal(await stat(inboxPath(copyPath(repo, first.id))).then(() => true, () => false), false)
 
-    // The agent's own session got the basic skills; a checkout that stayed from an older version lacks them.
-    const question = join(worktreePath(repo, first.id), '.claude', 'skills', 'ask')
-    assert.match(await readFile(join(question, 'SKILL.md'), 'utf8'), /^name: ask$/m, 'a session\'s checkout carries the basic skills')
+    // The agent's own session got the basic skills; a copy that stayed from an older version lacks them.
+    const question = join(copyPath(repo, first.id), '.claude', 'skills', 'ask')
+    assert.match(await readFile(join(question, 'SKILL.md'), 'utf8'), /^name: ask$/m, 'a session\'s copy carries the basic skills')
     await unlink(question)
 
     let resumedWith: string | undefined
@@ -252,9 +252,9 @@ test('a session whose last turn asked ends waiting and keeps its checkout; the a
     const second = await resumeSession(repo, { id: first.id, answer: 'Approve', driver: finishing, host: 'this-box', pid: 4243, now: () => new Date(NOW.getTime() + 3_600_000), ...testSession() })
     assert.equal(resumedWith, 's-ask', 'the session resumes by the id the record carries')
     assert.equal(second.id, first.id, 'the same session')
-    assert.match(questionAtResume, /^name: ask$/m, 'a kept checkout is given the links a new one gets before the agent goes on')
+    assert.match(questionAtResume, /^name: ask$/m, 'a kept copy is given the links a new one gets before the agent goes on')
     assert.equal(second.status, 'done')
-    assert.deepEqual(second.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(second.copy, { reclaimed: false, reason: 'next-message' })
     const done = await findSession(repo, first.id)
     assert.equal(done?.status, 'done')
     assert.equal(done?.startedAt, NOW.toISOString(), 'the start is the original one')
@@ -269,7 +269,7 @@ test('a session whose last turn asked ends waiting and keeps its checkout; the a
   }
 })
 
-test('a resumed session whose coding agent cannot start is recorded failed, not as the end its kept checkout had before', async () => {
+test('a resumed session whose coding agent cannot start is recorded failed, not as the end its kept copy had before', async () => {
   const repo = await testRepo()
   try {
     const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' }), now: () => NOW, ...testSession() })
@@ -316,7 +316,7 @@ test('a session that goes without ask waits on nothing its agent asks: its turn 
     const question = { title: 'Which colour?', options: [{ id: 'opt:0', label: 'Blue' }] }
     const tool = await runCommand(repo, { prompt: '/paint', driver: new FakeDriver({ turns: [{ text: 'One thing first.', question }] }), now: () => NOW, ...testSession(), pluginsWithout: ['ask'] })
     assert.equal(tool.status, 'done')
-    assert.deepEqual(tool.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(tool.copy, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, tool.id)
     assert.deepEqual(diary.find(l => l.kind === 'question'), { kind: 'question', ...question })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
@@ -718,7 +718,7 @@ test('a line written after the last turn took the inbox, while the card still sa
     }
     const outcome = await runCommand(repo, { prompt: '/work-queue', attached: 'Found:\n["one entry"]', model: 'opus', driver: recording, now: () => NOW, ...testSession() })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, outcome.id)
     assert.deepEqual(diary.map(l => l.kind), ['start', 'coding-agent-session', 'said', 'result', 'ended', 'start', 'coding-agent-session', 'said', 'result', 'ended'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'one more thing'])
@@ -799,7 +799,7 @@ test('a signal that comes while the session records and reclaims is ignored: the
     })
     const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession({ gitHost }) })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' })
     assert.equal((await findSession(repo, outcome.id))?.status, 'done')
   } finally {
     await removeRepo(repo)

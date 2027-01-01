@@ -38,7 +38,7 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
 // The frame around the feed is not under test: the bar and composer reach for session state of
 // their own, and the swap decision this file cares about is visible in the feed alone.
 vi.mock('./SessionActionBar.js', () => ({
-  SessionActionBar: ({ live, ready, retainedWorktree, stands, onToggle }: { live?: boolean; ready?: boolean; retainedWorktree?: boolean; stands?: { state: string; word: string }; onToggle?: () => void }) => (
+  SessionActionBar: ({ live, ready, keptFolder, stands, onToggle }: { live?: boolean; ready?: boolean; keptFolder?: boolean; stands?: { state: string; word: string }; onToggle?: () => void }) => (
     <>
       <span data-testid="bar-status">{String(stands?.state)}</span>
       <span data-testid="bar-word">{stands?.word}</span>
@@ -46,7 +46,7 @@ vi.mock('./SessionActionBar.js', () => ({
       <span data-testid="bar-live">{String(live)}</span>
       <button type="button" onClick={onToggle}>details</button>
       <span data-testid="bar-ready">{String(ready)}</span>
-      <span data-testid="bar-kept-checkout">{String(retainedWorktree)}</span>
+      <span data-testid="bar-kept-folder">{String(keptFolder)}</span>
     </>
   ),
 }))
@@ -151,7 +151,7 @@ describe('SessionView event source (#1026/#1383)', () => {
   })
 
   test("a foreign journal's events never beat this session's archive, however long (#1460)", async () => {
-    // The live channel is not guaranteed to be this agent's journal: an ended agent whose worktree is
+    // The live channel is not guaranteed to be this agent's journal: an ended agent whose copy is
     // gone resolves to the project ROOT journal server-side, which holds whatever root run wrote
     // it last. "The channel knows more" must not let that longer foreign feed replace the archive.
     readLog.mockResolvedValue(ARCHIVED)
@@ -166,7 +166,7 @@ describe('SessionView event source (#1026/#1383)', () => {
   })
 
   test('an archive that catches up takes back over, bringing the epilogue events with it (#1460)', async () => {
-    // A line written as the session is recorded only ever lands in the archive — the worktree journal
+    // A line written as the session is recorded only ever lands in the archive — the copy journal
     // dies with the teardown — so once the feed outgrows the copy on screen the archive is re-read,
     // and the re-read is how the PR line reaches the screen without a manual refresh.
     const ahead = [...ARCHIVED, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'end', ok: true }] as SessionEvent[]
@@ -245,16 +245,16 @@ describe("SessionView: the rows of the session's work in its Activity panel", ()
     expect([row().working, row().ended]).toEqual(['false', 'true'])
   })
 
-  test("an ended session that kept its checkout has its menu open that folder", async () => {
+  test("an ended session that kept its copy has its menu open that folder", async () => {
     folder.mockResolvedValue('/w')
     render(view())
-    await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))
+    await waitFor(() => expect(screen.getByTestId('bar-kept-folder').textContent).toBe('true'))
     expect(folder).toHaveBeenCalledWith('p1', { sessionId: 'session-1' })
     cleanup()
     folder.mockResolvedValue(null)
     render(view({ sessionId: 'session-2' }))
     await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { sessionId: 'session-2' }))
-    expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('false')
+    expect(screen.getByTestId('bar-kept-folder').textContent).toBe('false')
   })
 })
 
@@ -315,7 +315,7 @@ describe('the bar shows its facts together (run switch)', () => {
 
 describe('the feed fills in one step (first visit)', () => {
   test("an ended session's feed shows nothing until its archive answers, then the archive", async () => {
-    // The channel of an ended session whose checkout is gone is the project root's: shown first, it
+    // The channel of an ended session whose copy is gone is the project root's: shown first, it
     // was a step of someone else's events before this session's own.
     let answerLog: (v: unknown) => void = () => {}
     readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
@@ -1286,7 +1286,7 @@ describe('SessionView: a message sent to continue an ended session', () => {
         render(view({ events: endedThen, card: legBefore }))
         await act(async () => {})
         fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
-        // Its checkout is being made again: the record is written running only once it is there.
+        // Its copy is being made again: the record is written running only once it is there.
         act(() => void vi.advanceTimersByTime(10_000))
         expect(givenBack).toEqual([])
         expect(screen.getByText('add a logout button')).toBeTruthy()

@@ -43,7 +43,7 @@ import type { FileDiff } from '../src/diff.js'
 import { commitKey, commitsKey, diffKey, projectKey, sessionKey } from './keys.js'
 import { readCommit, readCommits, readDiff, readProject, readRepos, readSession } from './reads.js'
 import { DiffShape, DiffView, isNewFile } from './DiffView.js'
-import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/repo-file'
 import { CONTEXT_LINES } from '../src/context-lines.js'
 import { foldAll, foldDiff, setChangesSetting, showWhole, useChangesSettings, usePageDiffs, wholeKey } from './settings.js'
 
@@ -519,7 +519,7 @@ export function ChangesPanel({ projectId, sessionId, activity, reveal, repo: ope
   // One order for the list and the diffs, so the first row is the first diff.
   const paths = useMemo(() => listOrder(Object.keys(changes).sort((a, b) => a.localeCompare(b)), settings.group), [changes, settings.group])
   // A file asked for from the chat may be named by its whole path on disk, where the page does not
-  // know the session's checkout: the listed file that path ends with is the one meant.
+  // know the session's copy: the listed file that path ends with is the one meant.
   const meant = clicked === null || paths.includes(clicked) ? clicked : (paths.filter(path => clicked.endsWith(`/${path}`)).sort((a, b) => b.length - a.length)[0] ?? null)
   const picked = meant !== null && paths.includes(meant) ? meant : paths[0]
 

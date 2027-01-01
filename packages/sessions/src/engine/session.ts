@@ -27,22 +27,22 @@ import { parkForRestart, pausable } from './restart.js'
 /**
  * One session (#1774): one list of steps (`steps.ts`): the place it works in, the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
- * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
+ * where the work went read back, the record saved and the copy reclaimed. The plugins on for
  * the session have steps of their own in it (`SessionPlugin`): its skills linked, ask's question, the person told at its end. A
  * step that prepares the session and fails ends it failed, recorded with what went wrong; the steps that
  * finish it run whatever its end. This process records the session and reclaims
- * the checkout when the agent stops; a session that dies is caught by the sweep, which a scheduler
+ * the copy when the agent stops; a session that dies is caught by the sweep, which a scheduler
  * runs on every tick.
  *
  * The session keeps the session's live record itself, the card and the diary under `.openagent/`
- * in the checkout, in the session record's shape; this process adds its mark, the pid and the host,
+ * in the copy, in the session record's shape; this process adds its mark, the pid and the host,
  * and copies the two files onto the branch unchanged when the session ends. When the last turn ended
- * on a question and nothing waited in its inbox, the session ends `waiting`, keeps its checkout, and
+ * on a question and nothing waited in its inbox, the session ends `waiting`, keeps its copy, and
  * the answer resumes it (`resumeSession`): the same session, the same record, continued.
  *
  * SIGINT or SIGTERM to this process stops the session: before its agent starts, the steps still to
  * prepare it are skipped; once it has, the agent is asked to end its turn where it is, and its
- * conversation keeps everything up to there. The session is recorded `stopped`, and the checkout is
+ * conversation keeps everything up to there. The session is recorded `stopped`, and the copy is
  * reclaimed when its branch holds all of it. A second signal ends the agent's process tree at once.
  * That is what a dashboard's Stop sends, the pid being on the live card. A message to a stopped session
  * continues it, as one to any ended session does.
@@ -88,7 +88,7 @@ export interface SessionRequest {
   files?: string[]
   /** The branch the session's fresh branch starts from (`run --base`); origin's default branch when absent. */
   base?: string
-  /** The session works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
+  /** The session works in the project's own folder (`run --in-folder`), on the branch it has out; in a copy and on a branch of its own when absent. */
   inFolder?: true
   /** The branch the session's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
   prBase?: string
@@ -139,7 +139,7 @@ export interface RunCommandOptions extends SessionRequest, SessionDeps, OnProfil
   gitAccount?: string
   /** The profile the session is on, by its id (`OPENAGENT_PROFILE`), kept on its mark; Default when absent. */
   profile?: string
-  /** The session's picks, kept on its mark (`profile.ts` SessionPicks): the enabled plugins it goes without, which of the project's own skills stay in its checkout, which installed skills it gets. */
+  /** The session's picks, kept on its mark (`profile.ts` SessionPicks): the enabled plugins it goes without, which of the project's own skills stay in its copy, which installed skills it gets. */
   pluginsWithout?: string[]
   projectSkills?: ProjectSkillsPick
   installedSkills?: InstalledSkillsPick
@@ -154,8 +154,8 @@ export interface SessionResult {
   branch?: string
   pr?: { number: number; url: string }
   cost?: number
-  /** Whether the checkout went once the remote had its branch, or stayed and why. */
-  checkout: { reclaimed: true } | { reclaimed: false; reason: string }
+  /** Whether the copy went once the remote had its branch, or stayed and why. */
+  copy: { reclaimed: true } | { reclaimed: false; reason: string }
   detail?: string
 }
 
@@ -174,9 +174,9 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? sessionIdFrom(startedAt)
   // The context it starts with is kept whatever was picked: a record with none is a session from before sessions were capped.
-  // With no module that makes checkouts, it works in the project's own folder, where nothing goes past a commit.
-  const checkouts = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
-  const lasts = lasting(checkouts ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
+  // With no module that makes copies, it works in the project's own folder, where nothing goes past a commit.
+  const copies = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
+  const lasts = lasting(copies ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
   const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
 
   return withSessionLock(repo, id, here, async () => {
@@ -185,7 +185,7 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
     // the agent's own git is never locked out by it. The session's record waits on it, so it lands after.
     const card = markerCard({ id, startedAt, prompt: opts.prompt, driver: opts.driver.id, ...modelOf(opts.model), mark })
 
-    // The session's short name is asked for first of all, beside the checkout and the agent's start
+    // The session's short name is asked for first of all, beside the copy and the agent's start
     // rather than after them: the name is the first thing a person watching the session waits on, and
     // asking takes seconds of its own (`title.ts`). Earlier still when whoever starts the session asked
     // already (`runProject`, before the git host's account is read), and only for a session that is
@@ -296,8 +296,8 @@ function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
 }
 
 /**
- * Continue an ended session: the same id, the same record, the same branch. The checkout is the one
- * the session kept, or a new one attached to its branch; a branch that went with the checkout, for
+ * Continue an ended session: the same id, the same record, the same branch. The copy is the one
+ * the session kept, or a new one attached to its branch; a branch that went with the copy, for
  * holding nothing, starts again from the base the record names, or origin's default branch. The session resumes by the id the
  * record carries; the diary goes on from where it stopped. A conversation the coding agent no
  * longer has, or a record that names none, is not the end of the session: it goes on in a fresh one,
@@ -328,7 +328,7 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
     let queued: PromptLine[] = []
     if (opts.inbox) {
       const waiting = await waitingLines(repo, opts.id, card.status === 'waiting')
-      if (waiting === undefined) return { id: opts.id, status: card.status as SessionResult['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
+      if (waiting === undefined) return { id: opts.id, status: card.status as SessionResult['status'], copy: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
       opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(byOf(first.by)) }
@@ -526,7 +526,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<Sess
       ...(branch !== undefined ? { branch } : {}),
       ...(pr ? { pr } : {}),
       ...(cost !== undefined ? { cost } : {}),
-      checkout: reclaimed === undefined ? { reclaimed: false, reason: 'no checkout' } : reclaimed.reclaimed ? { reclaimed: true } : { reclaimed: false, reason: reclaimed.reason },
+      copy: reclaimed === undefined ? { reclaimed: false, reason: 'no copy' } : reclaimed.reclaimed ? { reclaimed: true } : { reclaimed: false, reason: reclaimed.reason },
       ...(detail !== undefined ? { detail } : {}),
     }
   } finally {

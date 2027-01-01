@@ -6,7 +6,7 @@ import type { SessionEvent } from '../../../src/log/session-event.js'
 /**
  * A subagent the coding agent started inside its own session, with a tool of its own, folded out
  * of the session's events: one per `subagent` event id, as the newest of them says,
- * with how many calls it made and the last of them. It works in the session's own checkout and has no
+ * with how many calls it made and the last of them. It works in the session's own copy and has no
  * branch of its own.
  */
 export interface CallSubagent {

@@ -241,7 +241,7 @@ function Buttons() {
         </Button>
       </Labelled>
       <p className="text-xs text-muted-foreground">
-        There is no destructive variant, so every irreversible action in the app (remove worktree,
+        There is no destructive variant, so every irreversible action in the app (remove a session's folder,
         delete profile, stop a session) is styled ad hoc at the call site.
       </p>
     </div>

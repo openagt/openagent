@@ -62,7 +62,7 @@ export interface SessionSummary {
   agent?: { id: string; model?: string; effort?: string; account?: string }
   /** Its options, one slice per module, as its record keeps them: what its box's controls say. */
   options?: SessionOptions
-  /** The branch its work is on, as its record last said: the one its checkout was made on, then the one the agent left it on. None for a session on no branch. */
+  /** The branch its work is on, as its record last said: the one its copy was made on, then the one the agent left it on. None for a session on no branch. */
   branch?: string
   /** The branch it was told to start from, by its name, when not the project's main one: a person's own branch (`my/work`), or one of origin's (`origin/develop`). */
   base?: string
@@ -80,11 +80,11 @@ export interface SessionSummary {
   ticket?: string
   /** The folder its agent works or worked in: what the paths of its tool calls are relative to. */
   workspace?: string
-  /** The folder its work is in while that is there, on this computer, an absolute path: its own checkout, or the project's own folder, the person's too, for a session that works there ({@link worksInFolder}). */
-  checkout?: string
+  /** The folder its work is in while that is there, on this computer, an absolute path: its own copy, or the project's own folder, the person's too, for a session that works there ({@link worksInFolder}). */
+  folder?: string
   /** Its coding agent's own session, once it reported one, with the command that picks it back up in a terminal (`CodingAgent.resumeCommand`). */
   codingAgentSession?: { id: string; resume?: string }
-  /** It ended, and the process that ran it is still saving its record and cleaning up its checkout. */
+  /** It ended, and the process that ran it is still saving its record and cleaning up its copy. */
   saving?: true
   /** Its record says it works, and the process that ran it is gone: nothing works on it, and the sweep ends it. */
   gone?: true

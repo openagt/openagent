@@ -21,7 +21,7 @@ test('a module is sent only the sessions it asked for, each in the fields a modu
   )
   assert.deepEqual(moduleSessions(SESSIONS, { ids: ['holder', 'gone'] }), [{ id: 'holder', status: 'waiting', startedAt: '2026-09-01T10:00:00.000Z' }])
   assert.deepEqual(moduleSessions(SESSIONS, { ids: ['recent'] }), [{ id: 'recent', status: 'done', startedAt: '2026-10-20T10:00:00.000Z', person: 'ada@example.com', cost: 1.5 }])
-  // The record's own fields (its checkout, its session, its runner) are no module's.
+  // The record's own fields (its copy, its session, its runner) are no module's.
   assert.deepEqual(moduleSessions(SESSIONS, { ids: ['old'] }), [{ id: 'old', status: 'done', startedAt: '2026-08-01T10:00:00.000Z', name: 'agent-old', ask: 'an old ask' }])
 })
 

@@ -5,7 +5,7 @@ import { gitAccountsOf } from '@openagt/git/plugin'
 import { addressOfRemote, nodeGitRunner, repositoryAddress } from '@openagt/git'
 import { anyOwner } from '@openagt/team'
 import { PROJECTS } from '@openagt/plugins'
-import { checkoutsOf, type Checkouts } from '@openagt/sessions/folder'
+import { copiesSize, type CopiesSize } from '@openagt/sessions/folder'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, typedAddress } from './clone.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
@@ -160,11 +160,11 @@ export const about = read(async (host: RpcComputerHost, { projectIds }: { projec
   return { about: Object.fromEntries(described.filter((one): one is readonly [string, ReadDescription] => one[1] !== undefined)) }
 })
 
-/** How many checkouts each project named has, and the disk they take, by its id (#2608): a project not on the list has none. */
-export const checkouts = read(async (host: RpcComputerHost, { projectIds }: { projectIds: string[] }): Promise<{ checkouts: Record<string, Checkouts> }> => {
+/** How many copies the sessions of each project named have, and the disk they take, by its id (#2608): a project not on the list has none. */
+export const copies = read(async (host: RpcComputerHost, { projectIds }: { projectIds: string[] }): Promise<{ copies: Record<string, CopiesSize> }> => {
   const wanted = new Set(Array.isArray(projectIds) ? projectIds.filter(id => typeof id === 'string') : [])
   const records = (await host.settings.get(PROJECTS)).filter(project => wanted.has(project.id))
-  return { checkouts: Object.fromEntries(await Promise.all(records.map(async project => [project.id, await checkoutsOf(project.path)] as const))) }
+  return { copies: Object.fromEntries(await Promise.all(records.map(async project => [project.id, await copiesSize(project.path)] as const))) }
 })
 
 /** The repos on this computer that are not projects yet. */

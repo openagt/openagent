@@ -15,7 +15,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // projects: the project picker, a project added and removed, a project's settings and
   // Settings › Repos. This computer's: the list of projects is.
   { package: '@openagt/projects' },
-  // git-branches: a session's checkout and branch of its own, and its copies of repos, what they hold, and its next steps: commit, publish,
+  // git-branches: a session's copy and branch of its own, and its copies of repos, what they hold, and its next steps: commit, publish,
   // merge. Without it a session works in the project's own folder.
   { package: '@openagt/git-branches' },
   // github: OpenAgent's GitHub accounts, which git works as; its skill is in every session of a project on GitHub; a

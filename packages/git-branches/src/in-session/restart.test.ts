@@ -1,16 +1,16 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { withCheckouts, testSession } from './support.js'
+import { makingCopies, testSession } from './support.js'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { test } from 'node:test'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import { restartedPrompt, findSession, readDiary, inboxPath, recordSession, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeSession, runCommand, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type CodingAgentSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
 
 // A session paused for an OpenAgent restart (#2452), in this process, on a real repository with the
-// agent faked: recorded paused with its checkout and what it had not read, kept by the sweep, and
+// agent faked: recorded paused with its copy and what it had not read, kept by the sweep, and
 // resumed with the restart said first, still the scheduler's row's it was. The same with real
 // processes is `restart-process.test.ts`.
 
@@ -42,7 +42,7 @@ function patientDriver(prompted: () => void, said: readonly InboxLine[] = [{ kin
   }
 }
 
-test('a pause stops the turn where it is: the session recorded paused, not stopped, its checkout kept, the sweep keeping it, and what reached it waiting behind the restart line; it goes on with both, still the row\'s it was', async () => {
+test('a pause stops the turn where it is: the session recorded paused, not stopped, its copy kept, the sweep keeping it, and what reached it waiting behind the restart line; it goes on with both, still the row\'s it was', async () => {
   const repo = await testRepo()
   try {
     let prompted!: () => void
@@ -53,16 +53,16 @@ test('a pause stops the turn where it is: the session recorded paused, not stopp
     const outcome = await running
     assert.equal(outcome.status, 'paused')
     assert.equal(outcome.detail, PAUSED_DETAIL)
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'paused' })
-    assert.ok(existsSync(worktreePath(repo, outcome.id)))
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'paused' })
+    assert.ok(existsSync(copyPath(repo, outcome.id)))
     const card = (await findSession(repo, outcome.id))!
     assert.equal(card.status, 'paused')
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
-    // The sweep finds it ended and keeps its checkout, as it keeps a waiting session's.
-    const swept = await sweep(repo, { plugins: withCheckouts(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
+    // The sweep finds it ended and keeps its copy, as it keeps a waiting session's.
+    const swept = await sweep(repo, { plugins: makingCopies(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
     assert.deepEqual(swept.kept, [{ id: outcome.id, reason: 'paused' }])
-    assert.ok(existsSync(worktreePath(repo, outcome.id)))
+    assert.ok(existsSync(copyPath(repo, outcome.id)))
 
     // A scheduler's row had resumed it before: it goes on as that row's.
     const row = { by: 'nightly', at: '2026-09-16T14:00:00.000Z' }

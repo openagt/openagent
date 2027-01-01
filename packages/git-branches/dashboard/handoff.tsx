@@ -4,10 +4,10 @@ import type { Handoff } from '../src/handoff.js'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type WorkOn } from './calls.js'
 
 // The next steps of an ended session's work, in the bar above its message box (`chat.handoff`): for
-// the session's own checkout, and for each of its copies of repos (`repo`). Each action says, through
+// the session's own copy, and for each of its copies of repos (`repo`). Each action says, through
 // its offer, whether it is offered now and how, from what the branch holds (`../src/handoff.ts`).
 //
-// Uncommitted work comes before every other step: a push would be refused while the checkout is
+// Uncommitted work comes before every other step: a push would be refused while the copy is
 // unclean, and a merge would leave the newest work behind. The work is named, and the agent is
 // asked to commit it: it knows what it changed and writes the message, and nothing is committed on
 // its behalf. A branch with no remote reaches the project's own folder by a merge on this computer,

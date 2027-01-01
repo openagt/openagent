@@ -8,9 +8,9 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
-import { copiesLine, copyRepos, makeCheckout, projectsToAdd } from './session-steps.js'
+import { copiesLine, copyRepos, makeCopy, projectsToAdd } from './session-steps.js'
 import { makePlace, readBranch, reclaim } from './in-session/support.js'
-import { dropLeftScratches, openScratch, worktreePath, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
+import { dropLeftScratches, openScratch, copyPath, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
 import { PROJECTS_ENV, projectsLine } from './add.js'
 
 // git-branches' part of a session, on a real repository: what one step answers, the next is given, as
@@ -31,67 +31,67 @@ const exists = (path: string): Promise<boolean> => stat(path).then(() => true, (
 
 const settings = memorySettings()
 
-test('a fresh session: a checkout on a branch of its own, the commit it was made at, the branch the agent renamed, and the checkout kept with what git ignores for its next message, though it committed nothing', async () => {
+test('a fresh session: a copy on a branch of its own, the commit it was made at, the branch the agent renamed, and the copy kept with what git ignores for its next message, though it committed nothing', async () => {
   const p = await project()
   try {
-    const { workspace, facts } = await makeCheckout({ id: 'session1', project: p, settings }, git)
-    assert.equal(workspace, worktreePath(p.dir, 'session1'))
+    const { workspace, facts } = await makeCopy({ id: 'session1', project: p, settings }, git)
+    assert.equal(workspace, copyPath(p.dir, 'session1'))
     const main = (await git(['rev-parse', 'main'], p.dir)).trim()
     assert.deepEqual(facts, { branch: 'agent-session1', baseCommit: main })
 
     await git(['branch', '-m', 'agent-fix-it'], workspace)
     assert.equal(await readBranch(workspace, 'agent-session1', git), 'agent-fix-it')
 
-    // What it installed and built: files git ignores, which would go with the checkout.
+    // What it installed and built: files git ignores, which would go with the copy.
     await writeFile(join(p.dir, '.git', 'info', 'exclude'), 'node_modules/\n')
     await mkdir(join(workspace, 'node_modules'))
     await writeFile(join(workspace, 'node_modules', 'dep.js'), '')
     assert.deepEqual(await reclaim({ id: 'session1', project: p, workspace, baseCommit: main }, git), { reclaimed: false, reason: 'next-message' })
-    assert.equal(await exists(join(worktreePath(p.dir, 'session1'), 'node_modules', 'dep.js')), true, 'the next message goes on with what it installed')
+    assert.equal(await exists(join(copyPath(p.dir, 'session1'), 'node_modules', 'dep.js')), true, 'the next message goes on with what it installed')
     assert.equal((await git(['branch', '--format=%(refname:short)', '--list', 'agent-fix-it'], p.dir)).trim(), 'agent-fix-it', 'its branch stays with it')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }
 })
 
-test('a session given a branch works on it and writes down no start of its own; one that ends waiting keeps its checkout', async () => {
+test('a session given a branch works on it and writes down no start of its own; one that ends waiting keeps its copy', async () => {
   const p = await project()
   try {
     await git(['branch', 'their-work'], p.dir)
-    const { workspace, facts } = await makeCheckout({ id: 'session2', project: p, options: { branch: 'their-work' }, settings }, git)
+    const { workspace, facts } = await makeCopy({ id: 'session2', project: p, options: { branch: 'their-work' }, settings }, git)
     assert.deepEqual(facts, { branch: 'their-work' })
     assert.deepEqual(await reclaim({ id: 'session2', project: p, workspace, goesOn: 'waiting' }, git), { reclaimed: false, reason: 'waiting' })
-    assert.equal(await exists(worktreePath(p.dir, 'session2')), true)
+    assert.equal(await exists(copyPath(p.dir, 'session2')), true)
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }
 })
 
-test('a continued session goes on in the checkout it kept, from the facts its record kept; one whose branch is gone everywhere gets it made again', async () => {
+test('a continued session goes on in the copy it kept, from the facts its record kept; one whose branch is gone everywhere gets it made again', async () => {
   const p = await project()
   try {
-    const { workspace } = await makeCheckout({ id: 'session3', project: p, settings }, git)
+    const { workspace } = await makeCopy({ id: 'session3', project: p, settings }, git)
     const resume = { id: 'session3', project: p, resumed: { branch: 'agent-session3' }, settings }
-    assert.deepEqual(await makeCheckout(resume, git), { workspace, facts: { branch: 'agent-session3' } }, 'the kept checkout, whose start its record has')
+    assert.deepEqual(await makeCopy(resume, git), { workspace, facts: { branch: 'agent-session3' } }, 'the kept copy, whose start its record has')
 
     await git(['worktree', 'remove', '--force', workspace], p.dir)
     await git(['branch', '-D', 'agent-session3'], p.dir)
     const main = (await git(['rev-parse', 'main'], p.dir)).trim()
-    assert.deepEqual((await makeCheckout(resume, git)).facts, { branch: 'agent-session3', baseCommit: main, again: true })
+    assert.deepEqual((await makeCopy(resume, git)).facts, { branch: 'agent-session3', baseCommit: main, again: true })
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }
 })
 
-test("a continued session whose checkout went, and whose folder something wrote in since, gets its checkout back: never that folder, where git acts on the project's own branch", async () => {
+test("a continued session whose copy went, and whose folder something wrote in since, gets its copy back: never that folder, where git acts on the project's own branch", async () => {
   const p = await project()
   try {
-    const { workspace } = await makeCheckout({ id: 'session4', project: p, settings }, git)
+    const { workspace } = await makeCopy({ id: 'session4', project: p, settings }, git)
     await git(['worktree', 'remove', '--force', workspace], p.dir)
     // A dev server left running writes its cache there again.
     await mkdir(join(workspace, 'node_modules', '.vite'), { recursive: true })
     await writeFile(join(workspace, 'node_modules', '.vite', 'deps.json'), '{}')
-    const again = await makeCheckout({ id: 'session4', project: p, resumed: { branch: 'agent-session4' }, settings }, git)
+    const again = await makeCopy({ id: 'session4', project: p, resumed: { branch: 'agent-session4' }, settings }, git)
     assert.equal(again.workspace, workspace)
     assert.equal((await git(['rev-parse', '--show-toplevel'], workspace)).trim(), workspace)
     assert.equal(await readBranch(workspace, 'agent-session4', git), 'agent-session4')
@@ -103,7 +103,7 @@ test("a continued session whose checkout went, and whose folder something wrote 
   }
 })
 
-test('a session with no project works in a folder of its own, which stays; a session whose checkout was never made has none to reclaim', async () => {
+test('a session with no project works in a folder of its own, which stays; a session whose copy was never made has none to reclaim', async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-sessions-')))
   const before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = home
@@ -111,7 +111,7 @@ test('a session with no project works in a folder of its own, which stays; a ses
     const workspace = join(home, 'openagent-sessions', 'session4')
     assert.deepEqual(await makePlace({ id: 'session4', settings }, git), { workspace }, 'a folder with no branch')
     assert.deepEqual(await reclaim({ id: 'session4', workspace }, git), { reclaimed: false, reason: SESSION_FOLDER_STAYS })
-    assert.deepEqual(await reclaim({ id: 'session5' }, git), { reclaimed: false, reason: 'no checkout' })
+    assert.deepEqual(await reclaim({ id: 'session5' }, git), { reclaimed: false, reason: 'no copy' })
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
@@ -119,7 +119,7 @@ test('a session with no project works in a folder of its own, which stays; a ses
   }
 })
 
-test("a session's commands get its session's scratch folder as their TMPDIR: an empty one goes at its end, one with a file stays with its checkout, and goes with it once nothing it left running uses it", async () => {
+test("a session's commands get its session's scratch folder as their TMPDIR: an empty one goes at its end, one with a file stays with its copy, and goes with it once nothing it left running uses it", async () => {
   const p = await project()
   const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-scratch-')))
   let server: ChildProcess | undefined
@@ -128,20 +128,20 @@ test("a session's commands get its session's scratch folder as their TMPDIR: an 
   try {
     const folder = join(home, 'openagent-sessions', 'session6')
     const scratch = join(folder, 'tmp')
-    const { workspace, facts } = await makeCheckout({ id: 'session6', project: p, settings }, git)
-    assert.equal(await openScratch(join(home, 'openagent-sessions'), 'session6'), scratch, 'beside its checkout, in its session folder')
+    const { workspace, facts } = await makeCopy({ id: 'session6', project: p, settings }, git)
+    assert.equal(await openScratch(join(home, 'openagent-sessions'), 'session6'), scratch, 'beside its copy, in its session folder')
     assert.equal(await exists(scratch), true)
     const ended = { id: 'session6', project: p, workspace, baseCommit: facts?.baseCommit }
     assert.deepEqual(await reclaim(ended, git), { reclaimed: false, reason: 'next-message' })
     assert.equal(await exists(folder), false, 'an empty scratch folder goes, and the session folder it alone was in')
 
-    // Its next leg has it again; a file in it stays while the checkout does.
+    // Its next leg has it again; a file in it stays while the copy does.
     await openScratch(join(home, 'openagent-sessions'), 'session6')
     await writeFile(join(scratch, 'shot.png'), 'png')
     await reclaim(ended, git)
     assert.equal(await exists(join(scratch, 'shot.png')), true)
 
-    // Its work merged: the checkout goes. A server it left running serves its scratch folder, which stays till the server stops.
+    // Its work merged: the copy goes. A server it left running serves its scratch folder, which stays till the server stops.
     await writeFile(join(workspace, 'work.txt'), 'x\n')
     await git(['add', '-A'], workspace)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], workspace)
@@ -164,7 +164,7 @@ test("a session's commands get its session's scratch folder as their TMPDIR: an 
   }
 })
 
-test('a session in a project with repos: its checkout of the project, a copy of each repo in a session folder, and its facts name the copies made now', async () => {
+test('a session in a project with repos: its copy of the project, a copy of each repo in a session folder, and its facts name the copies made now', async () => {
   const p = await project()
   const other = await project()
   const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-home-')))
@@ -175,8 +175,8 @@ test('a session in a project with repos: its checkout of the project, a copy of 
     await git(['init', '-q', '--bare', join(home, 'other-origin.git')], home)
     await git(['remote', 'add', 'origin', join(home, 'other-origin.git')], other.dir)
     const repos = [{ name: 'other', from: other.dir }]
-    const { workspace } = await makeCheckout({ id: 'session1', project: p, options: { repos }, settings }, git)
-    assert.equal(workspace, worktreePath(p.dir, 'session1'), 'the session works in its checkout of the project')
+    const { workspace } = await makeCopy({ id: 'session1', project: p, options: { repos }, settings }, git)
+    assert.equal(workspace, copyPath(p.dir, 'session1'), 'the session works in its copy of the project')
     const made = await copyRepos('session1', { repos }, git)
     const folder = join(home, 'openagent-sessions', 'session1')
     assert.equal((await git(['branch', '--show-current'], join(folder, 'other'))).trim(), 'agent-session1', 'the copy is on a branch of its own')
@@ -196,7 +196,7 @@ test('a session in a project with repos: its checkout of the project, a copy of 
     await git(['push', '-q', 'origin', 'agent-session1'], join(folder, 'other'))
     await reclaim({ id: 'session1', project: p, workspace }, git)
     assert.equal(await exists(join(folder, 'other')), true, 'a copy whose commit was pushed stays')
-    const untouched = { id: 'session2', project: p, workspace: (await makeCheckout({ id: 'session2', project: p, options: { repos }, settings }, git)).workspace }
+    const untouched = { id: 'session2', project: p, workspace: (await makeCopy({ id: 'session2', project: p, options: { repos }, settings }, git)).workspace }
     await copyRepos('session2', { repos }, git)
     const second = join(home, 'openagent-sessions', 'session2')
     await writeFile(join(second, 'other', 'scratch.txt'), 'x\n')

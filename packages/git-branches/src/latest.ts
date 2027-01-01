@@ -20,7 +20,7 @@ export type LatestOutcome =
 
 /**
  * Merge origin's latest `base` (origin's default branch when none is named) into the branch the
- * clean checkout at `path` is on, fetched first.
+ * clean copy at `path` is on, fetched first.
  */
 export async function mergeLatest(path: string, base?: string, git: GitRunner = nodeGitRunner()): Promise<LatestOutcome> {
   const name = base ?? (await originDefaultBranch(path, git))?.replace(/^origin\//, '')

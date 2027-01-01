@@ -41,7 +41,7 @@ async function takeAccount(ctx: SessionContext, deps?: GithubSessionDeps): Promi
   ctx.facts.github = { ...ctx.facts.github, account: account.login }
 }
 
-/** Its checkout and its copies of repos push to the account's fork where the account cannot write to the project. */
+/** Its copy and its copies of repos push to the account's fork where the account cannot write to the project. */
 async function settlePushes(ctx: SessionContext, deps?: GithubSessionDeps): Promise<void> {
   const settled = await pushToFork({ publish: ctx.options.publish, project: ctx.project, workspace: ctx.workspace, copies: ctx.facts['git-branches']?.copies, env: ctx.env }, deps)
   Object.assign(ctx.env, settled.env)

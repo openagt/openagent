@@ -70,7 +70,7 @@ test('open: the request is opened with the given words on the current branch, an
   }
 })
 
-test("open: from the branch's checkout, the latest of the branch it goes into is merged in and pushed before the request opens, so it is never born conflicting; one that conflicts opens nothing (#2885)", async () => {
+test("open: from the branch's copy, the latest of the branch it goes into is merged in and pushed before the request opens, so it is never born conflicting; one that conflicts opens nothing (#2885)", async () => {
   const dir = await repo()
   try {
     const origin = `${dir}-origin.git`
@@ -121,7 +121,7 @@ test("open: from the branch's checkout, the latest of the branch it goes into is
   }
 })
 
-test("open: from the branch's checkout, a branch origin lacks is pushed before the request opens, though main brought nothing: never pushed, or with a commit not pushed yet (#3093)", async () => {
+test("open: from the branch's copy, a branch origin lacks is pushed before the request opens, though main brought nothing: never pushed, or with a commit not pushed yet (#3093)", async () => {
   const dir = await repo()
   try {
     const origin = `${dir}-origin.git`
@@ -164,7 +164,7 @@ test('open: a named base is the branch the request goes into; with none, gh is t
   }
 })
 
-test("open: a branch on a fork the checkout does not push to, named with --fork, is opened from there, and nothing is pushed to origin (#3121)", async () => {
+test("open: a branch on a fork the copy does not push to, named with --fork, is opened from there, and nothing is pushed to origin (#3121)", async () => {
   const dir = await repo()
   try {
     const origin = `${dir}-origin.git`

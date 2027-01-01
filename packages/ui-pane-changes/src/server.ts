@@ -4,7 +4,7 @@ import { read, type RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { CONTEXT_LINES } from './context-lines.js'
 import { WHOLE_FILE, readFileChanges, readFileDiff, type FileChange, type FileDiff } from './diff.js'
-import { checkoutBranch, defaultBranchName, pendingChanges, readSessionChanges, resolveCopyWork, readSessionCommitChanges, readSessionCommitFileDiff, readSessionCommits, readSessionFileDiff, resolveSessionWork, type ChangesRead, type SessionCommit, type FileMark } from './session.js'
+import { copyBranch, defaultBranchName, pendingChanges, readSessionChanges, resolveCopyWork, readSessionCommitChanges, readSessionCommitFileDiff, readSessionCommits, readSessionFileDiff, resolveSessionWork, type ChangesRead, type SessionCommit, type FileMark } from './session.js'
 
 // The Changes module's server part: the functions its browser part calls (`@openagt/ui/rpc`),
 // all reads. One about a session takes the session's id (`sessionId`) and reads wherever the session's work is
@@ -29,7 +29,7 @@ export const project = read(async (host: RpcHost, _input: object): Promise<Recor
 /**
  * What a session changed, wherever its work is now, and between which branches: the one its record
  * says it started from, else the default branch; and the one its record names, else the one its
- * checkout has out.
+ * copy has out.
  */
 export const session = read(async (host: RpcHost, input: { sessionId: string; repo?: string }): Promise<SessionChanges> => {
   const sessionId = text(input.sessionId)
@@ -40,8 +40,8 @@ export const session = read(async (host: RpcHost, input: { sessionId: string; re
       // A copy of another repository: measured from the commit it was made at, on its own branch.
       const at = await resolveCopyWork(sessionId, repo)
       const changes = await readSessionChanges(host.root, at)
-      if (!('changes' in changes) || at.source !== 'checkout') return changes
-      const [from, to] = await Promise.all([defaultBranchName(at.path), checkoutBranch(at.path)])
+      if (!('changes' in changes) || at.source !== 'copy') return changes
+      const [from, to] = await Promise.all([defaultBranchName(at.path), copyBranch(at.path)])
       return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
     }
     const [found, at] = await Promise.all([projectSessions(host).sessions({ ids: [sessionId] }).then(([session]) => session, () => undefined), resolveSessionWork(host, sessionId)])
@@ -51,7 +51,7 @@ export const session = read(async (host: RpcHost, input: { sessionId: string; re
     if (changes.source === 'folder') return changes
     const [from, to] = await Promise.all([
       found?.base?.replace(/^origin\//, '') ?? defaultBranchName(host.root),
-      found?.branch ?? (at.source === 'checkout' ? checkoutBranch(at.path) : at.source === 'branch' ? at.branch : undefined),
+      found?.branch ?? (at.source === 'copy' ? copyBranch(at.path) : at.source === 'branch' ? at.branch : undefined),
     ])
     return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
   } catch {
@@ -81,15 +81,15 @@ export const diff = read(async (host: RpcHost, input: { path: string; sessionId?
 })
 
 /**
- * What a working session has changed so far: every changed file in its own checkout, with line counts.
- * `[]` for a session with no checkout: its changes are then its branch's, which the handoff shows, and
+ * What a working session has changed so far: every changed file in its own copy, with line counts.
+ * `[]` for a session with no copy: its changes are then its branch's, which the handoff shows, and
  * the project folder's own changes are never passed off as the session's.
  */
 export const counts = read(async (host: RpcHost, input: { sessionId: string }): Promise<FileChange[]> => {
   const sessionId = text(input.sessionId)
-  const checkout = sessionId !== undefined ? (await projectSessions(host).sessions({ ids: [sessionId] }).catch(() => []))[0]?.checkout : undefined
-  if (!checkout) return []
-  return readFileChanges(checkout, await readFileStatuses(checkout)).catch(() => [])
+  const copy = sessionId !== undefined ? (await projectSessions(host).sessions({ ids: [sessionId] }).catch(() => []))[0]?.folder : undefined
+  if (!copy) return []
+  return readFileChanges(copy, await readFileStatuses(copy)).catch(() => [])
 })
 
 /** The commits of a session's work, newest first; none for a call naming no session. */

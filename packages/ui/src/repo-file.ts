@@ -1,4 +1,4 @@
-// Reading one file out of a checkout, for the panes that show one (Files, Changes). The path comes from the
+// Reading one file out of a repository's folder, for the panes that show one (Files, Changes). The path comes from the
 // browser, so the guard and the confined read live here, once, and every caller goes through them.
 
 import { IMAGE_FILE_MAX_BYTES } from './image-file.js'
@@ -16,7 +16,7 @@ const READ_MAX_BYTES = IMAGE_FILE_MAX_BYTES + 1
 /**
  * Whether a client-supplied path may be read: repo-relative, no traversal, no absolute path, no
  * leading `-` (git would read it as a flag), and never into `.git` (config and credentials live
- * there). Rejecting is the whole contract; the caller resolves it against a checkout it chose.
+ * there). Rejecting is the whole contract; the caller resolves it against a folder it chose.
  */
 export function safeRepoPath(path: string): boolean {
   if (!path || path.length > 1024 || path.includes('\0')) return false

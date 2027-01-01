@@ -4,7 +4,7 @@ import { sessionsHomeOf } from './sessions-home.js'
 import { projectScope, SESSIONS, type Scope } from './store.js'
 
 /**
- * The clone's own directory, the same from any of its worktrees; `cwd` itself outside a repository.
+ * The clone's own directory, the same from any of its copies; `cwd` itself outside a repository.
  * Asked again only once the folder's `.git` changed (`keptGit`): every read of a project's data asks it.
  */
 async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
@@ -14,7 +14,7 @@ async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
 
 /**
  * Whose data a folder's is: the project the folder is in, the same from any
- * of the clone's worktrees, else, in the sessions home, the sessions' with no project. A folder in
+ * of the clone's copies, else, in the sessions home, the sessions' with no project. A folder in
  * no repository is a project of its own. Never rejects.
  */
 export async function dataScopeAt(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Scope> {

@@ -5,7 +5,7 @@ import { ShowSidebarButton, TopBar } from '@openagt/ui/module/sessions'
 // session's name (SessionActionBar), and at the end of the row the icons of the page's panes (Panes).
 // The row is laid out as an agent's top bar is, so the name and the icons are in the same place on
 // both pages. The bar names no project, has no menu of the project's (that is the project's name at
-// the head of the sidebar's column), and says nothing of the project's checkout.
+// the head of the sidebar's column), and says nothing of the project's folder.
 export function NewSessionBar() {
   return (
     <TopBar>

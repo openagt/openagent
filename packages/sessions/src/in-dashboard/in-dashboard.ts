@@ -2,7 +2,7 @@ import { rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { dropInFolder } from '../folder/in-folder.js'
 import { BRANCHES_DIR } from '../folder/names.js'
-import { worktreeDirEntries } from '../folder/own-folder.js'
+import { projectCopies } from '../folder/own-folder.js'
 import { folderPart } from '../engine/folder-part.js'
 import { cleanupSessions } from '../engine/cleanup.js'
 import { codingAgents } from '../agents.js'
@@ -90,14 +90,14 @@ async function sessionFolders(settings: Settings): Promise<string[]> {
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanupSessions(project.dir)
   if (!outcome.ok) throw new Error(`a session is still working in this project (${outcome.sessions.join(', ')}): stop it first`)
-  // Where a module makes checkouts, it cleans the folder they are in, the sessions' that have none with them.
+  // Where a module makes copies, it cleans the folder they are in, the sessions' that have none with them.
   if (folderPart(app.plugins) === undefined) await dropOwnFolders(project.dir)
   for (const module of app.plugins.modules as readonly Partial<SessionPlugin>[]) await module.sessions?.projectCleaned?.(project, app.plugins)
   return { removed: outcome.removed, kept: outcome.kept }
 }
 
-/** The own folders of the sessions that worked in the project's folder at `dir`, gone, and the rule that hid them from git once nothing is left there: a checkout stays, whatever it holds. */
+/** The own folders of the sessions that worked in the project's folder at `dir`, gone, and the rule that hid them from git once nothing is left there: a copy stays, whatever it holds. */
 async function dropOwnFolders(dir: string): Promise<void> {
-  for (const { sessionId } of await worktreeDirEntries(dir)) await dropInFolder(dir, sessionId, 'unused')
+  for (const { sessionId } of await projectCopies(dir)) await dropInFolder(dir, sessionId, 'unused')
   if (await rmdir(join(dir, BRANCHES_DIR)).then(() => true, () => false)) await unexcludeFromGit(dir, `/${BRANCHES_DIR}`).catch(() => {})
 }

@@ -8,7 +8,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
+import { createCopy, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
@@ -29,7 +29,7 @@ async function skillPackage(root: string, name: string): Promise<string> {
   return dir
 }
 
-test("a session's skills are linked into its checkout for every coding agent, with the command each teaches, hidden from git; the project's own skill of a name and the ones the session leaves out are its own", async () => {
+test("a session's skills are linked into its copy for every coding agent, with the command each teaches, hidden from git; the project's own skill of a name and the ones the session leaves out are its own", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-module-')))
   const repo = join(base, 'repo')
   try {
@@ -42,25 +42,25 @@ test("a session's skills are linked into its checkout for every coding agent, wi
     await git(['add', '-A'], repo)
     await commit(repo, 'init')
     const [queue, tickets] = await Promise.all([skillPackage(base, 'queue'), skillPackage(base, 'tickets')])
-    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path: copy } = await createCopy(repo, { sessionId: 'a1' })
     const project: ProjectRef = { id: 'shop', name: 'shop', dir: repo }
     const skills = [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }, { name: 'tickets', dir: tickets, command: 'tickets' }]
-    const commands = await linkSkills({ id: 'a1', project, workspace: checkout, options: { project: ['tickets'] }, settings: memorySettings() }, skills)
+    const commands = await linkSkills({ id: 'a1', project, workspace: copy, options: { project: ['tickets'] }, settings: memorySettings() }, skills)
 
-    for (const dir of HARNESS_SKILL_DIRS) assert.match(await readFile(join(checkout, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir} has the module's skill`)
-    // With its command on the agent's PATH, from its package's folder; nothing of it in the checkout.
+    for (const dir of HARNESS_SKILL_DIRS) assert.match(await readFile(join(copy, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir} has the module's skill`)
+    // With its command on the agent's PATH, from its package's folder; nothing of it in the copy.
     const path = commands.split(delimiter)
     assert.deepEqual(path.slice(0, 2), [join(queue, 'bin'), join(tickets, 'bin')])
-    assert.equal(await lstat(join(checkout, 'node_modules')).then(() => true, () => false), false, 'nothing in the checkout a package manager rewrites')
-    assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
-    assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the session leaves out is out of its checkout')
-    assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
+    assert.equal(await lstat(join(copy, 'node_modules')).then(() => true, () => false), false, 'nothing in the copy a package manager rewrites')
+    assert.match(await readFile(join(copy, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
+    assert.equal(await lstat(join(copy, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the session leaves out is out of its copy')
+    assert.equal((await git(['status', '--porcelain'], copy)).trim(), '', 'nothing to commit')
   } finally {
     await rm(base, { recursive: true, force: true })
   }
 })
 
-test("a session's commands still run after the project installs its packages: they are on its agent's PATH, not in the checkout's node_modules", async () => {
+test("a session's commands still run after the project installs its packages: they are on its agent's PATH, not in the copy's node_modules", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-path-')))
   const repo = join(base, 'repo')
   try {
@@ -72,15 +72,15 @@ test("a session's commands still run after the project installs its packages: th
     const tickets = await skillPackage(base, 'tickets')
     await writeFile(join(tickets, 'bin', 'tickets'), '#!/bin/sh\necho "the tickets of $PWD"\n')
     await chmod(join(tickets, 'bin', 'tickets'), 0o755)
-    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path: copy } = await createCopy(repo, { sessionId: 'a1' })
     const skills = [{ name: 'tickets', dir: tickets, command: 'tickets' }]
-    const path = await linkSkills({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, settings: memorySettings() }, skills)
+    const path = await linkSkills({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: copy, settings: memorySettings() }, skills)
     // What `pnpm install` (or npm, yarn, bun) does to the folder: written anew, nothing of ours kept.
-    await rm(join(checkout, 'node_modules'), { recursive: true, force: true })
-    await mkdir(join(checkout, 'node_modules', '.bin'), { recursive: true })
+    await rm(join(copy, 'node_modules'), { recursive: true, force: true })
+    await mkdir(join(copy, 'node_modules', '.bin'), { recursive: true })
     const env = { ...process.env, PATH: path }
-    const ran = await run('sh', ['-c', 'tickets'], { cwd: checkout, env })
-    assert.equal(ran.stdout, `the tickets of ${checkout}\n`)
+    const ran = await run('sh', ['-c', 'tickets'], { cwd: copy, env })
+    assert.equal(ran.stdout, `the tickets of ${copy}\n`)
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -133,7 +133,7 @@ test("the skills installed on the computer are linked beside the modules' as the
       await writeFile(join(installed, name, 'SKILL.md'), `---\nname: ${name}\ndescription: The installed ${name}.\n---\n`)
     }
     const queue = await skillPackage(base, 'queue')
-    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path: copy } = await createCopy(repo, { sessionId: 'a1' })
     const skills = [{ name: 'queue', dir: queue, command: 'queue' }]
     const project = { id: 'shop', name: 'shop', dir: repo }
     const settings = memorySettings()
@@ -142,8 +142,8 @@ test("the skills installed on the computer are linked beside the modules' as the
     await settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('tone', false), skill('plain', true), skill('deploy', true), skill('queue', true), skill('gone', true)])
     // The project's own switches: over each one's default, under the session's picks.
     await settings.set(PROJECT_SWITCHES, { tone: true, plain: false, notes: false }, project)
-    await linkSkills({ id: 'a1', project, workspace: checkout, options: { installed: { notes: true, style: false } }, settings }, skills, git, installed)
-    const text = (dir: string, name: string) => readFile(join(checkout, dir, name, 'SKILL.md'), 'utf8').catch(() => undefined)
+    await linkSkills({ id: 'a1', project, workspace: copy, options: { installed: { notes: true, style: false } }, settings }, skills, git, installed)
+    const text = (dir: string, name: string) => readFile(join(copy, dir, name, 'SKILL.md'), 'utf8').catch(() => undefined)
     for (const dir of HARNESS_SKILL_DIRS) {
       assert.match((await text(dir, 'tone')) ?? '', /The installed tone/, `${dir}: off by default, on in the project`)
       assert.equal(await text(dir, 'plain'), undefined, `${dir}: on by default, off in the project`)
@@ -153,7 +153,7 @@ test("the skills installed on the computer are linked beside the modules' as the
       assert.doesNotMatch((await text(dir, 'queue')) ?? '', /The installed queue/, `${dir}: the module's skill of the name wins`)
     }
     assert.match((await text('.agents/skills', 'deploy')) ?? '', /The project's own/, "the project's own skill of the name wins")
-    assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
+    assert.equal((await git(['status', '--porcelain'], copy)).trim(), '', 'nothing to commit')
   } finally {
     await rm(base, { recursive: true, force: true })
   }

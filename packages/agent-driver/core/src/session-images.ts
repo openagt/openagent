@@ -5,11 +5,11 @@ import type { DriverEvent, KeptImage } from './agent.js'
 import { keepAnyImage, SESSION_IMAGE_MAX_BYTES } from './images.js'
 
 // The images of a session's, kept by its log as they were when the agent saw them, so the chat shows
-// them after their files have gone (a screenshot in a folder the agent deletes, a checkout that is
+// them after their files have gone (a screenshot in a folder the agent deletes, a copy that is
 // reclaimed): the images a call gave back to the agent (a file it read, a screenshot a tool took),
 // the image files a call made (a write, an edit, a command that wrote one), and the image files a
 // message of the agent's names (`![chart](chart.png)`, `<img src="logo.svg">`), by the path the
-// message wrote, the session's checkout's when it is relative. Each is kept in this computer's image
+// message wrote, the session's copy's when it is relative. Each is kept in this computer's image
 // store (`images.ts`), and the diary line names it there.
 
 /** A file's name that says it is an image. */

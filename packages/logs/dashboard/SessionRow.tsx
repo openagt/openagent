@@ -156,7 +156,7 @@ function DrawnRow({
   onNear?: (() => void) | undefined
   /** The row stands in for a session just started, until that session's own row lands. */
   standIn?: boolean
-  /** Ended clean, its process still saving its record and cleaning up its checkout (#1455): the row must
+  /** Ended clean, its process still saving its record and cleaning up its copy (#1455): the row must
    *  not say "done" while the session's own pill says "saving…". */
   saving?: boolean
   /** Running, since when its agent's turn is over and it waits, idle, on commands in the background: "In background", not working. */

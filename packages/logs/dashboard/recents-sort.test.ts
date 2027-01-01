@@ -5,7 +5,7 @@ import type { SessionRow } from './sessions.js'
 
 const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ session: { id, status: 'done', startedAt, promptedAt, updatedAt, title, prs: [] } as SessionRow })
 
-// An old session answered just now (still holding its checkout), a newer one, the newest.
+// An old session answered just now (still holding its copy), a newer one, the newest.
 const ROWS = [
   row('old', '2026-10-18T10:00:00Z', '2026-10-20T09:00:00Z', 'Interactive question'),
   row('mid', '2026-10-19T10:00:00Z', '2026-10-19T10:05:00Z', 'add readme sentence'),

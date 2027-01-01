@@ -40,14 +40,14 @@ const session = ({ pr, baseCommit, landed, ...said }: Said): SessionSummary =>
     facts: { 'git-branches': { ...(baseCommit !== undefined ? { baseCommit } : {}), ...(landed !== undefined ? { landed } : {}) } },
   })
 
-/** The host for a session that has a checkout at `path`, and the record given, when one is. */
-const inCheckout = (path: string, record?: { baseCommit?: string }): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ checkout: path, ...record })] }) })
+/** The host for a session that has a copy at `path`, and the record given, when one is. */
+const inCopy = (path: string, record?: { baseCommit?: string }): RpcHost =>
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ folder: path, ...record })] }) })
 
 /** A pull request on a session's branch, as the git host answers it. */
 type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
-/** The host for a session with no checkout, the given record, and the given pull requests on its branch. */
+/** The host for a session with no copy, the given record, and the given pull requests on its branch. */
 function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
   return rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [session(agent)] }, { git: { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
@@ -58,7 +58,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
     } } }) })
 }
 
-/** Where the session with no checkout that `host` describes has its work. */
+/** Where the session with no copy that `host` describes has its work. */
 const resolve = (host: RpcHost) => resolveSessionWork(host, 'session-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
@@ -80,7 +80,7 @@ before(async () => {
 })
 after(() => rm(dir, { recursive: true, force: true }))
 
-test('a live checkout marks committed and uncommitted changes apart, the uncommitted mark winning', async () => {
+test('a live copy marks committed and uncommitted changes apart, the uncommitted mark winning', async () => {
   const path = join(dir, 'wt-live')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-live', path)
   commit(path, 'work', { 'a.txt': 'a2\n', 'b.txt': 'b\n' }, ['c.txt'])
@@ -88,11 +88,11 @@ test('a live checkout marks committed and uncommitted changes apart, the uncommi
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
   await writeFile(join(path, 'e.txt'), 'new\n')
 
-  const at = await resolveSessionWork(inCheckout(path), 'session-live')
-  assert.equal(at.source, 'checkout')
+  const at = await resolveSessionWork(inCopy(path), 'session-live')
+  assert.equal(at.source, 'copy')
   const read = await readSessionChanges(root, at)
-  assert.equal(read.source, 'checkout')
-  if (read.source !== 'checkout') return
+  assert.equal(read.source, 'copy')
+  if (read.source !== 'copy') return
   assert.deepEqual(read.changes, {
     'a.txt': { status: 'modified', committed: true },
     'b.txt': { status: 'modified', committed: false },
@@ -114,7 +114,7 @@ test("a session in the project's own folder shows what is not committed there, a
   commit(path, 'the person’s commit', { 'a.txt': 'a2\n' })
   await writeFile(join(path, 'b.txt'), 'b\n')
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
-  const host = rpcHost({ settings: SETTINGS, root: path, plugins: pluginsWithSessions({ list: async () => [session({ checkout: path, options: { 'git-branches': { worksIn: 'folder' } } })] }) })
+  const host = rpcHost({ settings: SETTINGS, root: path, plugins: pluginsWithSessions({ list: async () => [session({ folder: path, options: { 'git-branches': { worksIn: 'folder' } } })] }) })
   const at = await resolveSessionWork(host, 'session-folder')
   assert.deepEqual(at, { source: 'folder', path })
   assert.deepEqual(await readSessionChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
@@ -122,7 +122,7 @@ test("a session in the project's own folder shows what is not committed there, a
   assert.equal(await readSessionFileDiff(path, at, 'a.txt'), null)
 })
 
-test('with no checkout, the local branch is read by ref', async () => {
+test('with no copy, the local branch is read by ref', async () => {
   git(root, 'branch', 'agent-local', 'main')
   const path = join(dir, 'wt-local')
   git(root, 'worktree', 'add', '-q', path, 'agent-local')
@@ -193,16 +193,16 @@ test('a branch the default branch already contains (a true merge) reads its merg
 /** A session that finished on this computer. */
 const endedHere: Said = { status: 'done', computer: 'this-computer' }
 
-test('a session that finished here with no checkout, no branch and no pull request changed nothing', async () => {
+test('a session that finished here with no copy, no branch and no pull request changed nothing', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
   assert.deepEqual(at, { source: 'unchanged' })
   assert.deepEqual(await readSessionChanges(root, at), { source: 'unchanged', changes: {} })
   assert.equal(await readSessionFileDiff(root, at, 'a.txt'), null, 'nothing changed, so nothing diffs')
-  // A session that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
+  // A session that failed here was ended by its own tool too: its branch went with its copy only because it held nothing.
   assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-computer', branch: 'agent-failed-before-work' })), at)
 })
 
-test('no checkout, no branch and no merge commit on this computer: gone', async () => {
+test('no copy, no branch and no merge commit on this computer: gone', async () => {
   assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-computer', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a session from another computer: its branch may just not be here')
   for (const status of ['waiting'] as const) {
     assert.deepEqual(await resolve(deps({ status, computer: 'this-computer', branch: 'agent-renamed-away' })), { source: 'gone' }, `a ${status} session: its record may not name its branch's last name`)
@@ -218,7 +218,7 @@ test('no checkout, no branch and no merge commit on this computer: gone', async 
 test('a session starting here has changed nothing yet; one running elsewhere is pending', async () => {
   const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [] }) })
   assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the session wrote its record')
-  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting' }, 'recorded, its checkout not made yet')
+  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting' }, 'recorded, its copy not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-computer', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
   assert.deepEqual(await readSessionChanges(root, { source: 'starting' }), { source: 'starting', changes: {} })
 })
@@ -231,10 +231,10 @@ test('a session whose record names a branch to start from that is not here is pe
   assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'other-computer', base: 'main' })), { source: 'pending' }, 'starting elsewhere: that computer’s branch, not this one’s')
 })
 
-test('a checkout reclaimed since it was listed is no source: its branch is read, else pending, never an empty list or a start', async () => {
+test('a copy reclaimed since it was listed is no source: its branch is read, else pending, never an empty list or a start', async () => {
   const gone = join(dir, 'reclaimed-checkout')
   const withGone = (record: Said): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ checkout: gone, ...record })] }) })
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [session({ folder: gone, ...record })] }) })
   assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-computer' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
   commit(root, 'on main after', { 'after.txt': 'x\n' })
@@ -246,7 +246,7 @@ test('while the pull request is being looked up, the answer is pending', async (
   assert.deepEqual(await resolve(deps({ branch: 'agent-gone', pr: { number: 7 } }, { pending: true })), { source: 'pending' })
 })
 
-test('a session started from another session’s branch is measured from the commit its own work begins at: in its checkout, on its branch, and once it is landed and its branch gone', async () => {
+test('a session started from another session’s branch is measured from the commit its own work begins at: in its copy, on its branch, and once it is landed and its branch gone', async () => {
   git(root, 'checkout', '-q', 'main')
   // A main agent's branch with work of its own, and a subagent's started from it.
   const mainPath = join(dir, 'wt-main-agent')
@@ -257,15 +257,15 @@ test('a session started from another session’s branch is measured from the com
   const tip = commit(subPath, 'the subagent’s part', { 'part.txt': 'part\n' })
   const own = { 'part.txt': { status: 'added', committed: true } }
 
-  // In its checkout: without the commit on its record, the main agent's work reads as its own.
-  const unknown = await readSessionChanges(root, await resolveSessionWork(inCheckout(subPath), 'session-sub'))
-  assert.deepEqual(unknown.source === 'checkout' && Object.keys(unknown.changes).sort(), ['part.txt', 'plan.txt'])
-  const live = await resolveSessionWork(inCheckout(subPath, { baseCommit: start }), 'session-sub')
+  // In its copy: without the commit on its record, the main agent's work reads as its own.
+  const unknown = await readSessionChanges(root, await resolveSessionWork(inCopy(subPath), 'session-sub'))
+  assert.deepEqual(unknown.source === 'copy' && Object.keys(unknown.changes).sort(), ['part.txt', 'plan.txt'])
+  const live = await resolveSessionWork(inCopy(subPath, { baseCommit: start }), 'session-sub')
   const liveRead = await readSessionChanges(root, live)
-  assert.deepEqual(liveRead.source === 'checkout' && liveRead.changes, own)
+  assert.deepEqual(liveRead.source === 'copy' && liveRead.changes, own)
   assert.equal(await readSessionFileDiff(root, live, 'plan.txt'), null, 'the main agent’s file is no change of this session')
 
-  // On its branch, its checkout gone.
+  // On its branch, its copy gone.
   git(root, 'worktree', 'remove', subPath)
   const onBranch = await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-subagent', baseCommit: start }))
   assert.deepEqual(onBranch, { source: 'branch', branch: 'agent-subagent', ref: tip, base: start, merged: false })
@@ -306,8 +306,8 @@ test('a session from the default branch whose record names its start: what it to
   commit(root, 'somebody else', { 'theirs.txt': 'theirs\n' })
   git(path, 'merge', '-q', '--no-ff', '-m', 'take main in', 'main')
   const own = { 'own.txt': { status: 'added', committed: true } }
-  const live = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-started'))
-  assert.deepEqual(live.source === 'checkout' && live.changes, own)
+  const live = await readSessionChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: start }), 'session-started'))
+  assert.deepEqual(live.source === 'copy' && live.changes, own)
 
   // Merged into the default branch, its branch still here: measured from its start.
   git(root, 'worktree', 'remove', path)
@@ -329,12 +329,12 @@ test('whether a session’s work is merged: not while the default branch lacks i
   const session: Said = { status: 'done', computer: 'this-computer', branch: 'agent-waiting', baseCommit: start }
 
   // Nothing changed yet: nothing is merged, whatever the default branch holds.
-  const idle = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
-  assert.equal(idle.source === 'checkout' && idle.merged, false)
+  const idle = await readSessionChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: start }), 'session-waiting'))
+  assert.equal(idle.source === 'copy' && idle.merged, false)
 
   const tip = commit(path, 'own work', { 'kept.txt': 'kept\n' }, ['c.txt'])
-  const waiting = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
-  assert.equal(waiting.source === 'checkout' && waiting.merged, false, 'the default branch does not have it yet')
+  const waiting = await readSessionChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: start }), 'session-waiting'))
+  assert.equal(waiting.source === 'copy' && waiting.merged, false, 'the default branch does not have it yet')
 
   // Squashed by its pull request, the branch still here: merged when the request merged this very commit.
   const squashed = { value: [{ number: 9, url: 'u', state: 'MERGED', title: '', mergeCommit: start, headRefOid: tip }] }
@@ -346,12 +346,12 @@ test('whether a session’s work is merged: not while the default branch lacks i
 
   // The default branch takes it in.
   git(root, 'merge', '-q', '--ff-only', 'agent-waiting')
-  const inCheckoutRead = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
-  assert.deepEqual(inCheckoutRead.source === 'checkout' && [inCheckoutRead.merged, inCheckoutRead.changes], [true, { 'c.txt': { status: 'deleted', committed: true }, 'kept.txt': { status: 'added', committed: true } }])
+  const inCopyRead = await readSessionChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: start }), 'session-waiting'))
+  assert.deepEqual(inCopyRead.source === 'copy' && [inCopyRead.merged, inCopyRead.changes], [true, { 'c.txt': { status: 'deleted', committed: true }, 'kept.txt': { status: 'added', committed: true } }])
   // More work on disk, not committed: that is not merged.
   await writeFile(join(path, 'more.txt'), 'more\n')
-  const dirty = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
-  assert.equal(dirty.source === 'checkout' && dirty.merged, false)
+  const dirty = await readSessionChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: start }), 'session-waiting'))
+  assert.equal(dirty.source === 'copy' && dirty.merged, false)
   await unlink(join(path, 'more.txt'))
 
   git(root, 'worktree', 'remove', path)
@@ -374,7 +374,7 @@ test('a session’s commits are listed newest first, uncommitted work in none; o
   const second = commit(path, 'Change a, drop b', { 'a.txt': 'a3\n' }, ['b.txt'])
   await writeFile(join(path, 'e.txt'), 'not committed\n')
 
-  const at = await resolveSessionWork(inCheckout(path), 'session-commits')
+  const at = await resolveSessionWork(inCopy(path), 'session-commits')
   const commits = await readSessionCommits(root, at)
   assert.deepEqual(commits.map(c => [c.sha, c.subject, c.author]), [[second, 'Change a, drop b', 't'], [first, 'Add b', 't']])
   assert.equal(commits[0]!.short, second.slice(0, commits[0]!.short.length))
@@ -395,7 +395,7 @@ test('a session’s commits are listed newest first, uncommitted work in none; o
   assert.equal(await readSessionCommitFileDiff(root, at, base, 'a.txt'), null)
   assert.equal(await readSessionCommitChanges(root, at, 'main'), null)
 
-  // The same list once the checkout is gone, read from the branch; none for a session with nothing measured.
+  // The same list once the copy is gone, read from the branch; none for a session with nothing measured.
   const onBranch = await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-commits' }))
   assert.deepEqual((await readSessionCommits(root, onBranch)).map(c => c.sha), [second, first])
   assert.deepEqual(await readSessionCommitChanges(root, onBranch, first), { 'b.txt': { status: 'added', committed: true } })
@@ -411,7 +411,7 @@ test('each changed file carries its lines added and removed, committed or on dis
   await writeFile(join(path, 'loose.txt'), 'a\nb\nc\n')
   await writeFile(join(path, 'staged.txt'), 'x\ny\n')
   git(path, 'add', 'staged.txt')
-  const read = await readChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: base }), 'session-counts'))
+  const read = await readChanges(root, await resolveSessionWork(inCopy(path, { baseCommit: base }), 'session-counts'))
   assert.ok('changes' in read)
   assert.deepEqual(read.changes['counted.txt'], { status: 'added', committed: true, added: 2, removed: 0 })
   assert.deepEqual(read.changes['loose.txt'], { status: 'untracked', committed: false, added: 3, removed: 0 })
@@ -433,12 +433,12 @@ test("a session's copy of another repository is read in its own folder, measured
     git(copy, 'add', '-A')
     git(copy, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'add a')
     const at = await resolveCopyWork('2026-11-26T00-00-00-000Z', 'site', undefined, home)
-    assert.deepEqual(at, { source: 'checkout', path: copy, base: start, merged: false })
+    assert.deepEqual(at, { source: 'copy', path: copy, base: start, merged: false })
     const changes = await readChanges(home, at)
     assert.deepEqual('changes' in changes ? Object.keys(changes.changes) : [], ['a.txt'])
     // A copy made before copies named their start is measured from where it left its default branch.
     git(copy, 'config', '--unset', 'openagent.start')
-    assert.deepEqual(await resolveCopyWork('2026-11-26T00-00-00-000Z', 'site', undefined, home), { source: 'checkout', path: copy, base: start, merged: false })
+    assert.deepEqual(await resolveCopyWork('2026-11-26T00-00-00-000Z', 'site', undefined, home), { source: 'copy', path: copy, base: start, merged: false })
     for (const [sessionId, repo] of [['2026-11-26T00-00-00-000Z', '../site'], ['2026-11-26T00-00-00-000Z', '.git'], ['../x', 'site'], ['2026-11-26T00-00-00-000Z', 'gone']])
       assert.deepEqual(await resolveCopyWork(sessionId!, repo!, undefined, home), { source: 'gone' }, `${sessionId} ${repo}`)
   } finally {

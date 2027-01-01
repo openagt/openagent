@@ -2,8 +2,8 @@ import { errorMessage, nodeGitRunner, type GitRunner, currentBranch, isWorktreeR
 import { AGENT_BRANCH_PREFIX, isAgentBranch } from '@openagt/sessions/folder'
 
 /**
- * Naming the session (#1725): the agent renames its checkout's branch to `agent-<name>`, saying
- * what the work is. A rename, not a new branch, so the branch the checkout was born on is the
+ * Naming the session (#1725): the agent renames its copy's branch to `agent-<name>`, saying
+ * what the work is. A rename, not a new branch, so the branch the copy was born on is the
  * branch it ends on and nothing is left behind to clean up.
  */
 
@@ -18,9 +18,9 @@ export type NameBranchRefusal =
   | 'invalid-name'
   /** The directory is not a git worktree root: nothing was run in it. */
   | 'not-a-worktree'
-  /** The checkout is on no branch (detached). */
+  /** The copy is on no branch (detached). */
   | 'no-branch'
-  /** The checkout is on a branch the package did not mint — the user's own. */
+  /** The copy is on a branch the package did not mint — the user's own. */
   | 'not-an-agent-branch'
 
 export type NameBranchOutcome =
@@ -35,14 +35,14 @@ export type NameBranchOutcome =
 const NAME_ATTEMPTS = 3
 
 /**
- * Rename the checkout's branch to `agent-<name>`. Only a branch the package minted is ever
- * renamed: an agent that somehow runs in the user's own checkout must not rename `main`.
+ * Rename the copy's branch to `agent-<name>`. Only a branch the package minted is ever
+ * renamed: an agent that somehow runs in the user's own folder must not rename `main`.
  *
  * A taken name gets a numeric suffix (`agent-<name>-2`, `-3`, …) rather than a refusal: the agent
  * asked for a name, and the caller reads back the one it got. Taken means any local branch or
  * any remote-tracking branch, so the later push does not land on someone else's branch — except
- * the checkout's own branch, pushed or not, which is why asking again for the name the checkout
- * already carries (suffixed or not) changes nothing. Two checkouts naming the same thing at the
+ * the copy's own branch, pushed or not, which is why asking again for the name the copy
+ * already carries (suffixed or not) changes nothing. Two copies naming the same thing at the
  * same moment race on the rename itself; the loser reads the branches again and takes the next
  * free suffix.
  */

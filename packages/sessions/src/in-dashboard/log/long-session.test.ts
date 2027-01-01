@@ -1,6 +1,6 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../../folder/own-folder.js'
+import { copyPath } from '../../folder/own-folder.js'
 import { sessionFolder } from '../../folder/session-folders.js'
 import { agentBranchName } from '../../folder/names.js'
 import { after, before, test } from 'node:test'
@@ -71,8 +71,8 @@ before(async () => {
   configHome = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(dir, 'cfg')
   await mkdir(process.env['XDG_CONFIG_HOME'], { recursive: true })
-  await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), worktreePath(dir, AGENT)], dir)
-  diary = await working(worktreePath(dir, AGENT), DIARY)
+  await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), copyPath(dir, AGENT)], dir)
+  diary = await working(copyPath(dir, AGENT), DIARY)
   assert.ok((await writeSession(dir, CARD, [])).ok, 'the record landed')
   const app = fakeApp({ plugins: pluginsWithSessions(sessions) })
   await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])

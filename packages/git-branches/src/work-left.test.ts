@@ -9,7 +9,7 @@ import type { ProjectRef } from '@openagt/plugins'
 import type { SessionSummary } from '@openagt/sessions'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { inDashboard } from './in-dashboard.js'
 
 // What the sessions left on this computer (`ui.attention`), read again only once the sessions or their
@@ -111,12 +111,12 @@ test("once a minute old with nothing changed, what the sessions left is answered
   }
 })
 
-test("what a finished session's checkout left uncommitted is asked of git once while other branches move, and again once its session went on or its index changed; five minutes old, the checkouts are read again behind the answer, one after the other", async () => {
+test("what a finished session's copy left uncommitted is asked of git once while other branches move, and again once its session went on or its index changed; five minutes old, the copies are read again behind the answer, one after the other", async () => {
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T00:00:00Z') })
   try {
-    const { path } = await createCheckout(project.dir, { sessionId: 'session2' })
-    await createCheckout(project.dir, { sessionId: 'session3' })
+    const { path } = await createCopy(project.dir, { sessionId: 'session2' })
+    await createCopy(project.dir, { sessionId: 'session3' })
     let asked: string[] = []
     let running = 0
     let most = 0
@@ -136,7 +136,7 @@ test("what a finished session's checkout left uncommitted is asked of git once w
     assert.deepEqual(await uncommitted(), [])
     assert.equal(askedSince(), 2)
 
-    // Another branch is written: the sessions' work is read again, neither checkout is.
+    // Another branch is written: the sessions' work is read again, neither copy is.
     await git(['branch', 'elsewhere'], project.dir)
     await uncommitted()
     assert.equal(askedSince(), 0)

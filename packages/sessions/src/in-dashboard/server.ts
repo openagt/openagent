@@ -36,7 +36,7 @@ import type { PublishPick } from './publish-levels.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
 import { keepImage as keepImageHere, type AgentCalls } from '@openagt/agent-driver'
 import { lowDisks, type LowDisk } from './disk.js'
-import { checkoutsOf } from '../folder/checkouts-size.js'
+import { copiesSize } from '../folder/copies-size.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
@@ -207,7 +207,7 @@ export const stopTask = act((host: RpcHost, input: { sessionId: string; task: st
 /** Give a session the name a person calls it by: `rename`. */
 export const rename = act((host: RpcHost, input: { sessionId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
 
-/** Delete a session that is not working, its record and its checkout with it: `remove`. */
+/** Delete a session that is not working, its record and its copy with it: `remove`. */
 export const remove = act((host: RpcHost, input: { sessionId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.sessionId))
 
 /** A session as its page shows it, the same as its row in a list; null for one that is not there: `session`. */
@@ -334,7 +334,7 @@ export const stopLeftRunning = act(async (host: RpcComputerHost, input: { sessio
   }
 })
 
-/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' checkouts take: `lowDisk`. */
+/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' copies take: `lowDisk`. */
 export const lowDisk = read(async (host: RpcComputerHost, _input: object): Promise<LowDisk[]> =>
-  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { checkouts: checkoutsOf }),
+  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { copies: copiesSize }),
 )

@@ -24,7 +24,7 @@ export const PROFILE_ENV = 'OPENAGENT_PROFILE'
 /**
  * The environment variables that change what one session gets, a session's picks beside the message
  * box: {@link PLUGINS_WITHOUT_ENV} names the enabled plugins it goes without, comma-separated, and
- * {@link PROJECT_SKILLS_ENV} says which of the project's own skills stay in its checkout: `all`
+ * {@link PROJECT_SKILLS_ENV} says which of the project's own skills stay in its copy: `all`
  * (unset too), `none`, or their names comma-separated; {@link INSTALLED_SKILLS_ENV} which of the
  * skills installed on the computer it gets or goes without, over each one's default: `name:on` or
  * `name:off`, comma-separated. Set by whoever starts the session; a resumed session goes on with what its

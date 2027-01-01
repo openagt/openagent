@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { worksInFolder, sessionFolder, worktreePath } from '@openagt/sessions/folder'
+import { worksInFolder, sessionFolder, copyPath } from '@openagt/sessions/folder'
 import { gitAccountsOf } from '@openagt/git/plugin'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { START_FROM, followMerge, localBranches, originGit, sessionCopies, workAt } from '@openagt/git-branches'
@@ -357,7 +357,7 @@ async function branchRequest(root: string, branch: string, since: string): Promi
 /**
  * The requests a working session's agent opened since it started from any branch of its copies of other
  * repositories, by its account, each with its copy's name: a copy is the session's alone, and a
- * request from a second checkout made in it (`branches create`) is the session's as much as the one
+ * request from a second copy made in it (`branches create`) is the session's as much as the one
  * from the copy's own branch (vikejs/vike#3858, #2577). Its record names them once it ends.
  */
 async function openedInCopies(sessionId: string, since: string, account: string | undefined): Promise<CopyPullRequest[]> {
@@ -381,8 +381,8 @@ async function openedInCopies(sessionId: string, since: string, account: string 
  * its repository's name, a clone it made outside its session among them (#2664). Its record names
  * them once its turn ends.
  */
-async function notedRequests(root: string, checkout: string, sessionId: string): Promise<{ own: PullRequest[]; elsewhere: CopyPullRequest[] }> {
-  const noted = await readOpened(openedNoteIn(checkout, sessionId))
+async function notedRequests(root: string, copy: string, sessionId: string): Promise<{ own: PullRequest[]; elsewhere: CopyPullRequest[] }> {
+  const noted = await readOpened(openedNoteIn(copy, sessionId))
   if (noted.length === 0) return { own: [], elsewhere: [] }
   const home = await homeUrlFor(root).catch(() => undefined)
   return {
@@ -409,7 +409,7 @@ export interface SessionPr {
 /**
  * The session's pull requests, oldest first: the ones it opened before, the one its record names, then
  * its copies' (`copyPrs`), each with how it stands. A working session's record names none it opened
- * since it started: they are read off its checkout, the one on the branch it is on now and the ones
+ * since it started: they are read off its copy, the one on the branch it is on now and the ones
  * on the branches it left (a session sent one task after another, each on a branch of its own, all
  * in one session), the ones its agent opened from any branch of its copies (`openedInCopies`), and the
  * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
@@ -424,15 +424,15 @@ export const sessionPrs = read(async (host: RpcHost, { sessionId }: { sessionId:
   const copies = (session.copyPrs ?? []).filter(pr => pr.url !== session.pr?.url)
   const since = session.startedAt
   const working = session.status === 'working'
-  // The project's own folder is no checkout of the session's: the branches it was on since are the person's. The session's log, and its notes, are in its own folder.
+  // The project's own folder is no copy of the session's: the branches it was on since are the person's. The session's log, and its notes, are in its own folder.
   const inFolder = worksInFolder(session.options)
-  const checkout = working && !inFolder ? session.checkout : undefined
-  const notesIn = working && inFolder ? worktreePath(host.root, sessionId) : checkout
+  const copy = working && !inFolder ? session.folder : undefined
+  const notesIn = working && inFolder ? copyPath(host.root, sessionId) : copy
   const branch = session.branch
   const account = session.options?.github?.account
   const [left, current, copiesOpened, noted] = await Promise.all([
-    checkout !== undefined ? branchesWorked(checkout, since, sessionId).then(names => names.filter(name => name !== branch)) : [],
-    checkout !== undefined && branch !== undefined && !session.pr ? branchRequest(host.root, branch, since) : undefined,
+    copy !== undefined ? branchesWorked(copy, since, sessionId).then(names => names.filter(name => name !== branch)) : [],
+    copy !== undefined && branch !== undefined && !session.pr ? branchRequest(host.root, branch, since) : undefined,
     working ? openedInCopies(sessionId, since, account) : [],
     notesIn !== undefined ? notedRequests(host.root, notesIn, sessionId) : { own: [], elsewhere: [] },
   ])

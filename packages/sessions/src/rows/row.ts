@@ -58,7 +58,7 @@ export interface SessionMeta {
   workspace?: string
   /** The coding agent it is on, by its id (`CodingAgent.id`). */
   driver?: string
-  /** The branch the agent's work is on: for a session with a checkout, the one it has out now. */
+  /** The branch the agent's work is on: for a session with a copy, the one it has out now. */
   branch?: string
   /** The pull request this session's work is on. */
   pr?: { number: number; url: string }
@@ -66,7 +66,7 @@ export interface SessionMeta {
   resumeCommand?: string
   /** The session was started by another computer (#1648): its {@link host} is not this one. Marked on the way to the dashboard. */
   otherHost?: boolean
-  /** It ended clean and the process that ran it is still saving its record and cleaning up its checkout: the window every surface says "saving…" for. */
+  /** It ended clean and the process that ran it is still saving its record and cleaning up its copy: the window every surface says "saving…" for. */
   saving?: boolean
   /** How the session's pull request stands ({@link pr}), as the git host last said: marked on the way to the dashboard. */
   prState?: 'open' | 'draft' | 'merged' | 'closed'

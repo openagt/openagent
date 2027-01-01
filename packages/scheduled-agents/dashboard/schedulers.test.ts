@@ -381,19 +381,19 @@ describe('in words', () => {
     // The tick's own line for it, which "Run now" answers, reads the same; every folder it names is left out.
     const elsewhere = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
     expect(outcomeWords('not a command of Claude Code: its skill is only under .agents/skills and .cursor/skills, not .claude/skills')).toBe('Cannot start on Claude Code: its skill is not in .claude/skills')
-    // A command that was due and whose skill is not yet where a session's checkout starts: in the remote's words, saying when origin was not reached, or, with no remote, as not committed. Switched off, nothing.
-    const unpublished = "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there"
+    // A command that was due and whose skill is not yet where a session's copy starts: in the remote's words, saying when origin was not reached, or, with no remote, as not committed. Switched off, nothing.
+    const unpublished = "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there"
     expect(said(unpublished)).toBe('Cannot start yet: its skill is not on origin/main')
     expect(said(unpublished, { on: false })).toBeUndefined()
-    expect(said("not on origin/main as this clone last saw it: a session's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main (as of the last fetch)')
-    expect(said("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
+    expect(said("not on origin/main as this clone last saw it: a session's copy starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main (as of the last fetch)')
+    expect(said("not on HEAD: a session's copy starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
     // The same words for what "Run now" answered, which is a decision with no row's switch to read.
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
   })
 
   test('what the last look held a row back by: a skill not where a session starts and an agent not ready hold every start, the usage limit only the scheduler\'s own; one session of a row with each holds that session alone', () => {
     const by = (outcome: string) => heldBy({ decision: { command: 'a', outcome } })
-    expect(by("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there")).toBe('every start')
+    expect(by("not on HEAD: a session's copy starts from HEAD, and the command's skill is not there")).toBe('every start')
     expect(by('not ready: `claude` not found')).toBe('every start')
     expect(by('usage limit: Current week is 99% used')).toBe('usage limit')
     expect(by('no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used')).toBeUndefined()

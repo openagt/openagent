@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
-import { sessionFolder, worktreePath } from '@openagt/sessions/folder'
+import { sessionFolder, copyPath } from '@openagt/sessions/folder'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkillsInFolder, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
+import { HARNESS_SKILL_DIRS, linkSkillsInFolder, OWN_SKILL, pathWithCommands, relinkCopy, sessionCopies, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { SkillsOptions } from '@openagt/sessions'
@@ -31,14 +31,14 @@ export interface LinksFor {
  * skills' part of a session. They are the ones the session's modules give it
  * (`skills`, `skillsOf`): every module's with no switch, and those of the plugins on in the project that the session does
  * not go without. Into a session's folder as they are; for a session in the project's own folder, into
- * the session's own; into a checkout beside the branches skill, hidden from git, with the project's own
- * skills the session leaves out taken out of this checkout alone. A checkout kept
+ * the session's own; into a copy beside the branches skill, hidden from git, with the project's own
+ * skills the session leaves out taken out of this copy alone. A copy kept
  * from an earlier leg was made by whatever version ran then: its links are brought to what a new
  * one gets. A project's own skill of a name takes the place of the module's: an entry already in
- * the checkout is left as it is.
+ * the copy is left as it is.
  *
  * Their commands (a skill's `command`) are on the `PATH` answered, the agent's, from
- * the folders of the packages that ship them: never in the checkout, whose `node_modules/.bin` the
+ * the folders of the packages that ship them: never in the copy, whose `node_modules/.bin` the
  * project's package manager rewrites on every install (`command-link.ts`).
  *
  * The skills installed on the computer (#2847) the session gets, by its profile's and its session's
@@ -55,8 +55,8 @@ export async function linkSkills({ id, project, workspace, inFolder = false, opt
   const links = [...given, ...(await copySkills(id, sessionsHome()))]
   if (!project) await linkSkillsInFolder(workspace, links, git)
   // In the project's own folder nothing of the session's is put: they go in the session's own, which its agent is given beside it (`DriverStartOptions.skillsFolder`).
-  else if (inFolder) await linkSkillsInFolder(worktreePath(project.dir, id), [OWN_SKILL, ...links], git, workspace)
-  else await relinkCheckout(project.dir, workspace, { skills: links, without: leavingOut(options?.project, git) }, git)
+  else if (inFolder) await linkSkillsInFolder(copyPath(project.dir, id), [OWN_SKILL, ...links], git, workspace)
+  else await relinkCopy(project.dir, workspace, { skills: links, without: leavingOut(options?.project, git) }, git)
   return pathWithCommands(commandsOf(given), path)
 }
 

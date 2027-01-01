@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
@@ -128,7 +128,7 @@ test("a session's driver is its coding agent's own, built with the session's id 
   assert.equal(own.built[0]?.accounts, undefined)
 })
 
-test("a session's agent gets none of the picks its process was started with: a dashboard it starts in its checkout runs on its own, and continues its sessions", () => {
+test("a session's agent gets none of the picks its process was started with: a dashboard it starts in its copy runs on its own, and continues its sessions", () => {
   const picks = { [ACCOUNT_ENV]: 'Dani', [GIT_ACCOUNT_ENV]: 'octo-agent', [PROFILE_ENV]: 'p1', [PLUGINS_WITHOUT_ENV]: 'discord', [PROJECT_SKILLS_ENV]: 'all', [INSTALLED_SKILLS_ENV]: 'style:on', [NAME_FILE_ENV]: '/tmp/name.json' }
   const before = Object.fromEntries(Object.keys(picks).map(name => [name, process.env[name]]))
   Object.assign(process.env, picks)
@@ -292,7 +292,7 @@ test("a session goes without the plugins its profile leaves out, where the sessi
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: SessionContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: SessionContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(worktreePath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
+    const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: SessionContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(copyPath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
     const through = testSession({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
@@ -327,7 +327,7 @@ test("a session starts with its profile's context and repos, Default's for what 
   try {
     const from = (folder: string, name: string) => ({ name, from: folder })
     await settings.set(PROFILES, [
-      // A repo this computer has not is no reason not to start: it goes without; the project's own is its checkout.
+      // A repo this computer has not is no reason not to start: it goes without; the project's own is its copy.
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])

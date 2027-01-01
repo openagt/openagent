@@ -208,7 +208,7 @@ export function sessionAccountMissing(named: string | undefined, { accounts }: P
  * The project's open pull requests waiting on the person to merge them: a session's, by the requests its
  * record names (its own, and the ones it opened before), else by the branch a session worked on (the
  * newest session on it: a branch name reused by a later session, or a session continued on it, is that session's
- * now), else by a branch a working session's checkout left since it started, opened by its account (`left`, by session: a
+ * now), else by a branch a working session's copy left since it started, opened by its account (`left`, by session: a
  * session sent one task after another opens a request on each task's branch, and its record names them only once it
  * ends; one that checked out a contributor's request to review it moved through the contributor's), where a press of its row goes to the session; and one of no session that one of
  * OpenAgent's own accounts on this computer that are the person's (`agents`: on a computer shared by
@@ -268,7 +268,7 @@ function openedSince(pr: OpenPr, since: string): boolean {
 }
 
 /**
- * The branches each working session's checkout left since it started, by session, read only when an open
+ * The branches each working session's copy left since it started, by session, read only when an open
  * request its account opened since one started is of no session otherwise: the ones its record will name once it ends.
  */
 async function leftByWorkingSessions(open: readonly OpenPr[], sessions: readonly SessionSummary[], branchesOf: (dir: string, since: string, sessionId: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {

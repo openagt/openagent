@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path'
 import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
 
 /**
- * Which of a project's skills a session gets: a session's checkout starts from a branch, so a skill in the
+ * Which of a project's skills a session gets: a session's copy starts from a branch, so a skill in the
  * project's folder reaches its sessions only once it is on that branch. Until then OpenAgent says it is
  * waiting, and the message box does not offer its command.
  */

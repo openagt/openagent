@@ -49,7 +49,7 @@ test("a session's copies' pull requests are its own too, after the project's: a 
   assert.deepEqual(await sessionPrs(copiesOnly, { sessionId: SESSION }), [{ number: 9, url: copy.url }])
 })
 
-test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; they are kept as its own", async () => {
+test("a working session's requests are read off its copy, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; they are kept as its own", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'session-prs-'))
   try {
     const git = (at: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: at } })
@@ -74,7 +74,7 @@ test("a working session's requests are read off its checkout, as soon as each is
     await cachedPrStates(dir, gitHost)
     await cachedPrsForBranch(dir, 'agent-home-button-opens-home', gitHost)
     const record: Partial<SessionSummary> = { status: 'working', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home', options: { github: { account: 'Me-Agent' } } }
-    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
+    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, folder: dir }) }) })
     assert.deepEqual(await sessionPrs(working, { sessionId: SESSION }), [
       { number: 2508, url: 'https://github.com/o/shop/pull/2508', state: 'open' },
       { number: 2509, url: 'https://github.com/o/shop/pull/2509', state: 'open' },
@@ -86,15 +86,15 @@ test("a working session's requests are read off its checkout, as soon as each is
       [2509, 'agent-session-copies-like-project', SESSION],
       [2510, 'agent-home-button-opens-home', SESSION],
     ])
-    // Ended, its record names them, each once, its own last; nothing is read off its checkout.
-    const ended = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, status: 'done', pr: { number: 2510, url: listed[3]!.url }, earlierPrs: [{ number: 2508, url: listed[1]!.url }, { number: 2509, url: listed[2]!.url }], checkout: dir }) }) })
+    // Ended, its record names them, each once, its own last; nothing is read off its copy.
+    const ended = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, status: 'done', pr: { number: 2510, url: listed[3]!.url }, earlierPrs: [{ number: 2508, url: listed[1]!.url }, { number: 2509, url: listed[2]!.url }], folder: dir }) }) })
     assert.deepEqual((await sessionPrs(ended, { sessionId: SESSION })).map(pr => pr.number), [2508, 2509, 2510])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test("a working session's requests from any branch of its copies are its own as soon as each is opened: one from a second checkout made in the copy too (vikejs/vike#3858, #2577)", async () => {
+test("a working session's requests from any branch of its copies are its own as soon as each is opened: one from a second copy made in it too (vikejs/vike#3858, #2577)", async () => {
   const config = mkdtempSync(join(tmpdir(), 'session-prs-copies-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = config
@@ -146,7 +146,7 @@ test("a working session's requests opened from a clone outside it are its own as
     GH_LISTS['vikejs/vike-react'] = [row(react)]
     await cachedPrStates(dir, async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...row(own), state: 'open' as const, title: 'Bump', draft: false, branch: own.branch, head: '' }] }) }))
     const record: Partial<SessionSummary> = { status: 'working', startedAt: '2026-12-09T15:09:32.276Z', branch: 'agent-assets' }
-    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
+    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, folder: dir }) }) })
     assert.deepEqual((await sessionPrs(working, { sessionId: SESSION })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
     assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")

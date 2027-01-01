@@ -17,19 +17,19 @@ import { NOW, fakeAccounts, testSession } from './session-test-support.js'
 /** An agent that must never start: the session ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a session's steps, in their order: its checkout, the agent's turns, then the record and the reclaim; a plugin's functions run where their names say", () => {
+test("a session's steps, in their order: its copy, the agent's turns, then the record and the reclaim; a plugin's functions run where their names say", () => {
   const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, afterAgent() {}, beforeAgent() {}, beforeFolder() {}, afterFolder() {}, start() {} } } as const
   const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }])
   assert.deepEqual(work.map(step => step.name), [
     "run A plugin's part as the session starts",
     "work in the session's environment",
     "run A plugin's part before its folder is made",
-    'make the checkout',
+    "make the session's folder",
     "run A plugin's part once its folder is made",
     "run A plugin's part before the agent starts",
     'run the agent',
   ])
-  assert.deepEqual(finish.map(step => step.name), ["run A plugin's part after the agent", 'save the record', 'reclaim the checkout', 'record the branch gone', "run A plugin's part at the end of the session"])
+  assert.deepEqual(finish.map(step => step.name), ["run A plugin's part after the agent", 'save the record', "clean up the session's folder", 'record the branch gone', "run A plugin's part at the end of the session"])
   assert.equal(finish.at(-1)?.plugin, '@me/a-plugin', "what it tells the agent is said to be its plugin's")
 })
 
@@ -83,7 +83,7 @@ test('a session whose account cannot be worked as is recorded failed at its firs
     const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testSession({ accounts: fakeAccounts({ 'octo-one': {} }) }) })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^run git-host's part as the session starts: OpenAgent has no account stranger$/)
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'no checkout' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'no copy' })
     assert.equal(started.yes, false)
     assert.equal((await findSession(repo, outcome.id))?.status, 'failed')
   } finally {

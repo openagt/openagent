@@ -11,7 +11,7 @@ import { SESSIONS_ID } from '../project-address.js'
  * The multi-project read side (#392): projects OpenAgent serves come from the list the projects
  * module keeps (`PROJECTS`), and every read resolves a project id to that project's path before running the per-cwd reader
  * underneath. OpenAgent serves them all, running as many agents per project as their own
- * concurrency allows (#736), each in its own checkout.
+ * concurrency allows (#736), each in its own copy.
  */
 
 /** One project's summary for the Projects sidebar (#314). */

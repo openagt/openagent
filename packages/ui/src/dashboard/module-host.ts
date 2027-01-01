@@ -99,7 +99,7 @@ export const MAX_CALL_INPUT = 16 * 1024
 /**
  * How long one call may take before it answers an error instead. One that changes something has
  * longer: a Stop waits half a minute for a session that is just starting, and a Delete removes a
- * whole checkout.
+ * whole copy.
  */
 export const CALL_TIMEOUT_MS: Readonly<Record<RpcKind, number>> = { read: 20_000, act: 60_000 }
 

@@ -35,10 +35,10 @@ test("a session's menu is told what its row in a list is not: its agent session,
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false },
       { kind: 'coding-agent-session', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' },
     ]
-    const sessions = sessionsWith({ summary: { id: HERE, checkout: folder, codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' } }, log })
+    const sessions = sessionsWith({ summary: { id: HERE, folder: folder, codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' } }, log })
     assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
     // Its log not there yet, and its folder gone.
-    assert.deepEqual(await menuFactsOf(sessionsWith({ summary: { id: HERE, checkout: join(folder, 'gone') } }), rpcHost(), HERE), { session: null, ownFolder: false })
+    assert.deepEqual(await menuFactsOf(sessionsWith({ summary: { id: HERE, folder: join(folder, 'gone') } }), rpcHost(), HERE), { session: null, ownFolder: false })
     assert.equal(await menuFactsOf(sessions, rpcHost(), GONE), null)
     assert.equal(await menuFactsOf(sessions, rpcHost(), '../../etc'), null)
   } finally {
@@ -49,8 +49,8 @@ test("a session's menu is told what its row in a list is not: its agent session,
 test("a session's folder is where its work is while that is there; none for one with none left, one being removed, or an id that names no session", async () => {
   const folder = await mkdtemp(join(tmpdir(), 'sessions-reads-'))
   try {
-    assert.equal(await workFolder(sessionsWith({ summary: { id: HERE, checkout: folder } }), rpcHost(), HERE), folder)
-    assert.equal(await workFolder(sessionsWith({ summary: { id: HERE, checkout: join(folder, 'gone') } }), rpcHost(), HERE), undefined)
+    assert.equal(await workFolder(sessionsWith({ summary: { id: HERE, folder: folder } }), rpcHost(), HERE), folder)
+    assert.equal(await workFolder(sessionsWith({ summary: { id: HERE, folder: join(folder, 'gone') } }), rpcHost(), HERE), undefined)
     assert.equal(await workFolder(sessionsWith({ summary: { id: HERE } }), rpcHost(), HERE), undefined)
     assert.equal(await workFolder(sessionsWith(), rpcHost(), GONE), undefined)
     assert.equal(await workFolder(sessionsWith(), rpcHost(), '../../etc'), undefined)

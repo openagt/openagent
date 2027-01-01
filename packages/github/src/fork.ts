@@ -11,12 +11,12 @@ import { homeUrlFromRemote, pushFork } from './home.js'
 // An account that cannot write to the project's repository pushes to its own fork (#1820): a
 // session of vikejs/vike as brillout-agent, say. Its branch goes to the fork, made or brought up to
 // the project's default branch first, and its pull request goes from there into the project. The
-// session's checkout pushes there by itself (its own push address, `git config --worktree`), so
+// session's copy pushes there by itself (its own push address, `git config --worktree`), so
 // `branches push`, Open PR and `github open` need nothing more. A push address in the project's
 // shared config is never written here: every session of the project, as any account, reads it.
 
 /**
- * Where a branch of the checkout is pushed: to origin itself, or to the account's fork, as
+ * Where a branch of the copy is pushed: to origin itself, or to the account's fork, as
  * `owner/repo`; with why the fork could not be brought up to the project, GitHub's line (`behind`),
  * when it could not. Or what could not be done, as a clause: whether the account may write to the
  * project could not be asked (GitHub not reached), its pushes could not be pointed at the project,
@@ -75,15 +75,15 @@ export function needsWorkflowScope(behind: string | undefined): boolean {
 }
 
 /**
- * Where the checkout at `cwd` pushes as the account `gh` works as. Whether the account may write to
+ * Where the copy at `cwd` pushes as the account `gh` works as. Whether the account may write to
  * origin's repository is asked first, every time: one given the right since its last session
- * pushes there, and a session's checkout that pushed to its fork until then is pointed back at the
- * project. Else a push address the checkout already has is kept only where the account may write
+ * pushes there, and a session's copy that pushed to its fork until then is pointed back at the
+ * project. Else a push address the copy already has is kept only where the account may write
  * to it (its own fork, or one it was given): one an agent of another account set in the project's
  * shared config (`remote.origin.pushurl` in its .git/config, which every session of the project
  * reads) would send this account's pushes where they are refused. Else its fork of it, made when it
  * has none (GitHub answers the one it has). A fork of the project is brought up to its default
- * branch (a push carrying commits the fork lacks is refused for less). Where the checkout is a
+ * branch (a push carrying commits the fork lacks is refused for less). Where the copy is a
  * session's own (`point`), never the project's folder, whose pushes are the person's, its own
  * config is made to push there, over a shared value.
  */
@@ -93,7 +93,7 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
   const home = homeUrlFromRemote(await git(['remote', 'get-url', 'origin'], cwd).catch(() => ''))
   if (home === undefined) return { ok: true }
   const slug = home.slice('https://github.com/'.length)
-  const point = opts.point === true && (await isSessionCheckout(cwd, git))
+  const point = opts.point === true && (await isCopy(cwd, git))
   // Unread until GitHub answers: a GitHub not reached says nothing of what the account may do.
   let push: string | undefined
   try {
@@ -132,7 +132,7 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
       }
       return { ok: true }
     }
-    // Its fork as GitHub named it before, where the checkout pushes nowhere else or there already: brought up, GitHub not
+    // Its fork as GitHub named it before, where the copy pushes nowhere else or there already: brought up, GitHub not
     // asked for it. Where it is not brought up, nothing kept holds: GitHub is asked for it, below.
     if (known !== undefined && (already === undefined || already.toLowerCase() === known.toLowerCase())) {
       if ((await bringUp(known)).behind === undefined) {
@@ -161,10 +161,10 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
 }
 
 /**
- * The session checkout at `cwd` pushes to `repo` (`owner/repo`), by its own config (`git config
+ * The session copy at `cwd` pushes to `repo` (`owner/repo`), by its own config (`git config
  * --worktree`), never the project's shared one. A push address there is one more of origin's, all
  * of which git pushes to: one the shared config has is set aside first, by an empty value. A git
- * older than 2.46 reads that value as one more address: there the checkout rewrites the shared
+ * older than 2.46 reads that value as one more address: there the copy rewrites the shared
  * address to `repo`'s instead (`url.<repo>.insteadOf`), which its fetches from that address follow too.
  */
 async function pushTo(cwd: string, git: GitRunner, repo: string): Promise<void> {
@@ -192,11 +192,11 @@ async function pushTo(cwd: string, git: GitRunner, repo: string): Promise<void> 
 const REWRITES = '^url\\.https://github\\.com/[^/]+/[^/]+\\.git\\.insteadof$'
 
 /**
- * Whether `cwd` is a checkout of a session's own, not the project's folder: its checkout of the
+ * Whether `cwd` is a copy of a session's own, not the project's folder: its copy of the
  * project (`git worktree add`), or a copy of a repo in its session's folder, a clone whose config
  * no one else reads (`branches add`, a repo ticked in Context).
  */
-async function isSessionCheckout(cwd: string, git: GitRunner): Promise<boolean> {
+async function isCopy(cwd: string, git: GitRunner): Promise<boolean> {
   const [own, common] = await Promise.all([git(['rev-parse', '--absolute-git-dir'], cwd), git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd)]).catch(() => ['', ''])
   if (own.trim() === '') return false
   if (own.trim() !== common.trim()) return true

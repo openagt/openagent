@@ -10,9 +10,9 @@ const NO_FILES: string[] = []
 /**
  * What a message box points a session at: the files to pick from, and the Context picked of them.
  *
- * The files are the project's (`git ls-files`), or with a session its worktree's (#815), the same
- * checkout the session's branch, Serve and open-folder act on; polled, so a file the agent creates
- * shows up rather than waiting for a reload. None with no project: it has no checkout.
+ * The files are the project's (`git ls-files`), or with a session its copy's (#815), the same
+ * copy the session's branch, Serve and open-folder act on; polled, so a file the agent creates
+ * shows up rather than waiting for a reload. None with no project: it has no copy.
  *
  * The picked Context is one project's, and a session's box sends it with its next message, so
  * another project or session starts fresh, and so does each change of `asked`. Keyed off what is

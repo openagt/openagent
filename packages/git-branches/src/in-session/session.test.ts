@@ -1,22 +1,22 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { withCheckouts, sweptWhenKeptOut, testSession } from './support.js'
+import { makingCopies, sweptWhenKeptOut, testSession } from './support.js'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AgentExitError, FakeDriver, type FakeCodingAgentSession, type Driver } from '@openagt/agent-driver'
 import { findSession, readLiveCard, lockHolder, runCommand, markerCard, writeMarker, sweep, NAME_FILE_ENV, git, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, wrap, QUESTION, committingDriver } from '@openagt/sessions/testing/session'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { ModuleDefinition } from '@openagt/plugins'
 
 
-// One session end to end on a real repository, with the agent faked: the marker, the checkout, the
+// One session end to end on a real repository, with the agent faked: the marker, the copy, the
 // live card the session keeps, the record with what the agent said and cost, the reclaim; a session
 // that ends on a question, kept and resumed with the answer.
 
-test('a session: marker, checkout, the live card, the prompt once, the record, the checkout kept with its work, its branch not pushed', async () => {
+test('a session: marker, copy, the live card, the prompt once, the record, the copy kept with its work, its branch not pushed', async () => {
   const repo = await testRepo()
   try {
     const seen: { cwd: string; card?: unknown } = { cwd: '' }
@@ -42,18 +42,18 @@ test('a session: marker, checkout, the live card, the prompt once, the record, t
     assert.deepEqual(gitHost.calls, [['requests', 'agent-fix-it']], 'the pull request is asked of the git host for the branch the agent named')
     assert.deepEqual(outcome.pr, { number: 12, url: 'https://example.com/x/y/pull/12' })
     assert.equal(outcome.cost, 0.5)
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'holds-work' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'holds-work' })
 
     const card = seen.card as Record<string, unknown>
-    assert.equal(seen.cwd, worktreePath(repo, outcome.id))
+    assert.equal(seen.cwd, copyPath(repo, outcome.id))
     assert.equal(card['status'], 'running')
     assert.equal(card['intent'], '/work-queue')
     assert.equal(card['model'], 'opus', 'before the agent has run, the card holds the model it was given')
     assert.equal(card['branch'], 'agent-2026-09-16T14-01-00-000Z')
     assert.deepEqual(card['caller'], { runner: { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt }, pid: 4242, host: 'this-box', options: { 'agent-driver': { driver: 'fake', model: 'opus' } }, baseCommit: mainAt, kind: 'prompt', workspace: seen.cwd }, 'the agent it runs on is said as the options it was asked, for the control under the message box')
 
-    // The checkout stays while its work is not merged (#2416), for a message sent to the session later: the branch is here, unpushed, and the record says where the work is.
-    assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), true)
+    // The copy stays while its work is not merged (#2416), for a message sent to the session later: the branch is here, unpushed, and the record says where the work is.
+    assert.equal(await stat(copyPath(repo, outcome.id)).then(() => true, () => false), true)
     assert.equal((await git(['rev-parse', '--verify', 'refs/heads/agent-fix-it'], repo)).trim().length, 40)
     await assert.rejects(() => git(['rev-parse', '--verify', 'refs/remotes/origin/agent-fix-it'], repo), 'nothing is pushed for the agent')
     const recorded = await findSession(repo, outcome.id)
@@ -70,7 +70,7 @@ test('a session: marker, checkout, the live card, the prompt once, the record, t
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'Fixed it and committed.' })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
 
-    // The live directory was hidden in the session's checkout alone: the project's own is still
+    // The live directory was hidden in the session's copy alone: the project's own is still
     // one it can track a file in, as a project that shares its profiles does.
     await mkdir(join(repo, '.openagent'))
     await writeFile(join(repo, '.openagent', '.gitignore'), '*\n!.gitignore\n')
@@ -81,17 +81,17 @@ test('a session: marker, checkout, the live card, the prompt once, the record, t
   }
 })
 
-test("an agent that commits nothing: done, no PR, its checkout and empty branch kept for its next message, until the sweep takes both; a driver that throws: failed with the reason", async () => {
+test("an agent that commits nothing: done, no PR, its copy and empty branch kept for its next message, until the sweep takes both; a driver that throws: failed with the reason", async () => {
   const repo = await testRepo()
   try {
     const quiet = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, ...testSession() })
     assert.equal(quiet.status, 'done')
     assert.equal(quiet.pr, undefined)
-    assert.deepEqual(quiet.checkout, { reclaimed: false, reason: 'next-message' })
-    assert.equal((await git(['branch', '--format=%(refname:short)', '--list', `agent-${quiet.id}`], repo)).trim(), `agent-${quiet.id}`, 'its branch stays with its checkout')
+    assert.deepEqual(quiet.copy, { reclaimed: false, reason: 'next-message' })
+    assert.equal((await git(['branch', '--format=%(refname:short)', '--list', `agent-${quiet.id}`], repo)).trim(), `agent-${quiet.id}`, 'its branch stays with its copy')
     assert.equal((await findSession(repo, quiet.id))?.branch, `agent-${quiet.id}`)
     await sweptWhenKeptOut(repo)
-    assert.equal((await git(['branch', '--list', `agent-${quiet.id}`], repo)).trim(), '', 'a branch holding nothing goes with its checkout')
+    assert.equal((await git(['branch', '--list', `agent-${quiet.id}`], repo)).trim(), '', 'a branch holding nothing goes with its copy')
     const quietRecord = await findSession(repo, quiet.id)
     assert.equal(quietRecord?.status, 'done')
     assert.equal(quietRecord?.branch, undefined, 'and the record names no branch that is gone')
@@ -146,7 +146,7 @@ test('a session is named by the agent\'s small model: the name on its record, an
   }
 })
 
-test('a fresh session is named while its checkout is made, not after its agent has started: the name is the first thing a person waits on', async () => {
+test('a fresh session is named while its copy is made, not after its agent has started: the name is the first thing a person waits on', async () => {
   const repo = await testRepo()
   try {
     let askedToName: () => void = () => {}
@@ -160,7 +160,7 @@ test('a fresh session is named while its checkout is made, not after its agent h
         }),
     }
     // The session's first step is a module's, and waits here until the name
-    // was asked for, which only a session that asks first gets to before its checkout is made. A session
+    // was asked for, which only a session that asks first gets to before its copy is made. A session
     // that asked after its agent started would never get there, and the wait gives up.
     let namedFirst = false
     const slow: ModuleDefinition & SessionPlugin = {
@@ -461,7 +461,7 @@ test('a session marked by another tool keeps that tool\'s own fields on its reco
   }
 })
 
-test('the tick\'s run does not mark itself again, and a dirty tree keeps the checkout with the reason', async () => {
+test('the tick\'s run does not mark itself again, and a dirty tree keeps the copy with the reason', async () => {
   const repo = await testRepo()
   try {
     const messy: Driver = {
@@ -476,8 +476,8 @@ test('the tick\'s run does not mark itself again, and a dirty tree keeps the che
     const outcome = await runCommand(repo, { prompt: '/work-queue', id: 'given-id', marked: true, model: 'opus', driver: messy, now: () => NOW, ...testSession() })
     assert.equal(outcome.id, 'given-id')
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'dirty' })
-    assert.equal(await readFile(join(worktreePath(repo, 'given-id'), 'scratch.txt'), 'utf8'), 'uncommitted\n')
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'dirty' })
+    assert.equal(await readFile(join(copyPath(repo, 'given-id'), 'scratch.txt'), 'utf8'), 'uncommitted\n')
     // The record was still written, over no marker, since the tick's marker is the tick's.
     assert.equal((await findSession(repo, 'given-id'))?.status, 'done')
   } finally {
@@ -491,7 +491,7 @@ test("a session holds its lock while the agent works: a sweep of this computer l
   try {
     const id = '2026-09-16T14-01-00-000Z'
     const isAlive = (pid: number) => pid === 4242
-    const seen: { holder?: number | undefined; swept?: Awaited<ReturnType<typeof sweep>>; card?: string | undefined; checkout?: boolean } = {}
+    const seen: { holder?: number | undefined; swept?: Awaited<ReturnType<typeof sweep>>; card?: string | undefined; copy?: boolean } = {}
     const working: Driver = {
       id: 'fake',
       start: async opts => {
@@ -501,9 +501,9 @@ test("a session holds its lock while the agent works: a sweep of this computer l
           // this computer, a scheduler's tick, finds the session held and touches nothing.
           await fake.log?.settled()
           seen.holder = await lockHolder(repo, id, isAlive)
-          seen.swept = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive, now: () => NOW })
+          seen.swept = await sweep(repo, { plugins: makingCopies(), host: 'this-box', isAlive, now: () => NOW })
           seen.card = (await readLiveCard(opts.cwd, id))?.status
-          seen.checkout = await stat(opts.cwd).then(s => s.isDirectory(), () => false)
+          seen.copy = await stat(opts.cwd).then(s => s.isDirectory(), () => false)
         })
       },
     }
@@ -511,16 +511,16 @@ test("a session holds its lock while the agent works: a sweep of this computer l
     assert.equal(seen.holder, 4242, 'the lock is held through the session')
     assert.deepEqual(seen.swept, { recorded: [], reclaimed: [], kept: [] })
     assert.equal(seen.card, 'running')
-    assert.equal(seen.checkout, true, 'the checkout survives the sweep')
+    assert.equal(seen.copy, true, 'the copy survives the sweep')
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' })
     assert.equal(await lockHolder(repo, id, isAlive), undefined, 'let go once the session has answered')
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a checkout whose project tracks its own .gitignore in the live directory keeps it as it is", async () => {
+test("a copy whose project tracks its own .gitignore in the live directory keeps it as it is", async () => {
   const repo = await testRepo()
   try {
     await mkdir(join(repo, '.openagent'))
@@ -530,7 +530,7 @@ test("a checkout whose project tracks its own .gitignore in the live directory k
     await git(['push', '-q', 'origin', 'HEAD'], repo)
     const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, ...testSession() })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' }, 'the checkout stayed clean: its tracked .gitignore unchanged, the live files ignored')
+    assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' }, 'the copy stayed clean: its tracked .gitignore unchanged, the live files ignored')
   } finally {
     await removeRepo(repo)
   }

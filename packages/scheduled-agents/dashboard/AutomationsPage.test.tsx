@@ -316,7 +316,7 @@ describe('the Automations page: its rows', () => {
     }
   })
 
-  test("a shared automation whose file is not yet where a session's checkout starts says so before \"Run now\" is pressed, and its \"Run now\" is held: it would start nothing", async () => {
+  test("a shared automation whose file is not yet where a session's copy starts says so before \"Run now\" is pressed, and its \"Run now\" is held: it would start nothing", async () => {
     const status = { ...MINE, schedule: MINE.schedule.map(c => (c.command === 'answer-comments' ? { ...c, notOn: 'HEAD' } : c)) }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
@@ -460,7 +460,7 @@ describe('the Automations page: its rows', () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: 'not due' },
       { ok: false, error: 'cap reached (1 in flight: 2026-10-09T18-50-37-688Z on this-box)' },
-      { ok: false, error: "not on origin/main: a session's checkout starts from origin/main, and the command's skill is not there" },
+      { ok: false, error: "not on origin/main: a session's copy starts from origin/main, and the command's skill is not there" },
       { ok: false, error: 'check failed: gh: not found' },
       { ok: false, error: 'scheduler took too long' },
       { ok: false, error: 'not ready: `claude` is not signed in. Run `claude /login`, then start again.' },
@@ -685,7 +685,7 @@ describe('the Automations page: its rows', () => {
       return within(row('/post-merge-cleanup')).getByRole('button', { name: 'Run /post-merge-cleanup now', hidden: true })
     }
     expect(disabled(await shown('not ready: `claude` not found'))).toBe(true)
-    expect(disabled(await shown("not on HEAD: a session's checkout starts from HEAD, and the command's skill is not there"))).toBe(true)
+    expect(disabled(await shown("not on HEAD: a session's copy starts from HEAD, and the command's skill is not there"))).toBe(true)
     expect(disabled(await shown('usage limit: Current week is 99% used'))).toBe(false)
     expect(disabled(await shown('not due'))).toBe(false)
     // A stopped scheduler's last look is old: what it said may be fixed since.

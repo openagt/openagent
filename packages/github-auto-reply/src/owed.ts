@@ -16,7 +16,7 @@ import { waitingPath } from '@openagt/sessions'
  * account refused) is no wake, a few times at most. The session's page shows the list.
  *
  * One file per session, beside the lines that wait for its next leg, in the folder its sessions are kept in:
- * the project's, or the sessions home for a session with no project. It outlives the session's checkout.
+ * the project's, or the sessions home for a session with no project. It outlives the session's copy.
  */
 
 /** One comment a session was handed. */

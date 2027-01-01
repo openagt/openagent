@@ -157,10 +157,10 @@ function holdsTicket(dir: string, file: string, fs: DataFiles): Promise<boolean>
   return fs.read(join(dir, TICKETS_DIR, file)).then(() => true, () => false)
 }
 
-/** Who this command claims as; a checkout on no branch has no identity to claim with. */
+/** Who this command claims as; a copy on no branch has no identity to claim with. */
 async function identity(cwd: string, git: GitRunner): Promise<string> {
   const holder = await inRepo(() => holderOf(cwd, git))
-  if (!holder.ok) throw new Refused({ ok: false, reason: holder.reason }, 'this checkout is on no branch, so there is nothing to claim as')
+  if (!holder.ok) throw new Refused({ ok: false, reason: holder.reason }, 'this copy is on no branch, so there is nothing to claim as')
   return holder.holder
 }
 

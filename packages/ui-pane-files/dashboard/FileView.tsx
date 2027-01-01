@@ -9,7 +9,7 @@ import { showSource } from './open-files.js'
 
 // The right side of the Files pane: the file shown, under its path, as Claude Code on the web shows
 // it. A Markdown file is shown rendered, with a button for its source. Read from the selected
-// agent's worktree (#815), and read again every few seconds (an image, sent whole, every half
+// session's copy (#815), and read again every few seconds (an image, sent whole, every half
 // minute): the agent may be editing it. A tab shown again shows what was read last at once.
 
 const isMarkdown = (path: string) => /\.(md|mdx|markdown)$/i.test(path)

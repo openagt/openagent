@@ -48,7 +48,7 @@ export interface SkillChoices {
   always: string[]
   /** The plugins on in the project that give its sessions a skill or a step, in the distribution's order. */
   plugins: PluginChoice[]
-  /** The project's own skills, by name, as a session's checkout has them; none with no project. */
+  /** The project's own skills, by name, as a session's copy has them; none with no project. */
   project: string[]
   /** The skills installed on the computer, each with its default in the project. */
   installed: InstalledChoice[]
@@ -110,7 +110,7 @@ export const installedSkills = read(async (host: RpcHost, _input: object): Promi
 /** The skills installed on the computer as the project the call is in has them: what its Skills tab lists. */
 export const projectInstalled = read(async (host: RpcHost, _input: object): Promise<{ skills: ProjectInstalledSkill[] }> => ({ skills: await installedIn(await host.project(), host.settings) }))
 
-/** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
+/** The names no installed skill takes: every module's skill, on or off, and the branches skill every copy has. */
 async function reservedNames(host: RpcHost): Promise<string[]> {
   return [OWN_SKILL.name, ...(await skillsOf(host.plugins, {}, { every: true })).map(skill => skill.name)]
 }

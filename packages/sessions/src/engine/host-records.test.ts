@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
@@ -17,7 +17,7 @@ import { localHost } from './host.js'
 import { liveDir } from './live-card.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
-// This computer's host deleting a session, its checkout and its record, writing on a session's record what
+// This computer's host deleting a session, its copy and its record, writing on a session's record what
 // a module found out once the session's process was gone, and refusing images it does not keep. Against real git: "was the work
 // actually gone, and the branch kept" is not a question a fake answers.
 
@@ -31,11 +31,11 @@ async function recordSession(repo: string, id: string, status: SessionCard['stat
   return (await sessionFiles(repo, id))!
 }
 
-test('deleting a session whose checkout is already gone still takes its record, and a second delete is fine (#1032)', async () => {
+test('deleting a session whose copy is already gone still takes its record, and a second delete is fine (#1032)', async () => {
   const repo = await testRepo()
   try {
     const { card } = await recordSession(repo, 'session-x')
-    // Its scratch folder outlived its checkout: it goes too.
+    // Its scratch folder outlived its copy: it goes too.
     await mkdir(scratchFolder(sessionsHome(), 'session-x'), { recursive: true })
     await here.delete!({ id: 'session-x', project: projectAt(repo) })
     await assert.rejects(() => stat(card), 'the record is gone')
@@ -46,15 +46,15 @@ test('deleting a session whose checkout is already gone still takes its record, 
   }
 })
 
-test('a checkout is never deleted by a session host with no module that makes them: the delete is refused, and the checkout, its work and the record stay', async () => {
+test('a copy is never deleted by a session host with no module that makes them: the delete is refused, and the copy, its work and the record stay', async () => {
   const repo = await testRepo()
   try {
-    const checkout = worktreePath(repo, 'session1')
-    await git(['worktree', 'add', '-q', '-b', 'agent-session1', checkout, 'main'], repo)
-    await writeFile(join(checkout, 'index.html'), '<h1>Welcome!</h1>\n')
+    const copy = copyPath(repo, 'session1')
+    await git(['worktree', 'add', '-q', '-b', 'agent-session1', copy, 'main'], repo)
+    await writeFile(join(copy, 'index.html'), '<h1>Welcome!</h1>\n')
     const { card } = await recordSession(repo, 'session1')
     await assert.rejects(() => here.delete!({ id: 'session1', project: projectAt(repo) }), /takes the module git-branches/)
-    await stat(join(checkout, 'index.html'))
+    await stat(join(copy, 'index.html'))
     await stat(card)
   } finally {
     await removeRepo(repo)
@@ -65,7 +65,7 @@ test('a session still working is not deleted, nor a name that is no session id',
   const repo = await testRepo()
   const id = 'session-live'
   try {
-    const dir = liveDir(worktreePath(repo, id))
+    const dir = liveDir(copyPath(repo, id))
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, logCardFile(id)), JSON.stringify({ id, startedAt: '2026-01-01T00:00:00.000Z', status: 'running', caller: { pid: 4242, host: 'this-box' } }))
     await assert.rejects(() => here.delete!({ id, project: projectAt(repo) }), /still working\. Stop it before deleting it\./)
@@ -103,7 +103,7 @@ test("deleting a session's folder takes everything in it, and its record stays; 
     return folder
   }
   try {
-    // In a project, its checkout gone already: the folder of its copies of repos goes.
+    // In a project, its copy gone already: the folder of its copies of repos goes.
     const inProject = await folderOf('session-files')
     const { card } = await recordSession(repo, 'session-files')
     await here.deleteFolder({ id: 'session-files', project })
@@ -155,7 +155,7 @@ test('a session renamed while it works goes by that name at once, and still does
   const own = (status: SessionCard['status']): SessionCard => ({ id, startedAt: '2026-01-01T00:00:00.000Z', status, title: 'Turning off a setting', caller: { pid: process.pid, host: 'this-box' } })
   try {
     await writeSession(repo, own('running'), [])
-    const dir = liveDir(worktreePath(repo, id))
+    const dir = liveDir(copyPath(repo, id))
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, logCardFile(id)), JSON.stringify(own('running')))
     assert.equal(await listed(), 'Turning off a setting')

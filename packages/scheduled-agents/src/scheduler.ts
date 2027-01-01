@@ -356,7 +356,7 @@ export async function schedulerStatus(repo: string, { plugins, settings }: Hande
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
   const last = await lastSessions(repo, schedule, hostname()).catch((): Record<string, LastSession> => ({}))
   const shared = (command: Automation): boolean => command.editable === true && command.text === undefined
-  // Where a session's checkout starts is asked once, and only where a shared automation is listed.
+  // Where a session's copy starts is asked once, and only where a shared automation is listed.
   const ref = schedule.commands.some(shared) ? await startRef(repo, git) : undefined
   const commands = await Promise.all(
     schedule.commands.map(async (command): Promise<StatusCommand> => ({

@@ -151,7 +151,7 @@ export function renameSession(sessions: Pick<LocalSessions, 'rename'>, host: Act
 }
 
 /**
- * Delete a session (#1032), its record and its checkout with it: the one press that destroys
+ * Delete a session (#1032), its record and its copy with it: the one press that destroys
  * history, so its menu asks first. Its branch and their commits stay.
  */
 export function deleteSession(sessions: Pick<LocalSessions, 'delete'>, host: ActHost, sessionId: string): Promise<Done> {

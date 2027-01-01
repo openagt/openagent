@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { DiffStat, useModuleHost } from '@openagt/ui/module'
 import { ChatParts, HandoffOffers, WorkRow, type UiChatPartProps } from '@openagt/sessions/parts'
 import type { Handoff } from '../src/handoff.js'
-import { handoffSays, useHandoff, useWorktree } from './calls.js'
+import { handoffSays, useHandoff, useWorkPlace } from './calls.js'
 import { Committing } from './Committing.js'
 import { HandoffSummary } from './HandoffSummary.js'
 
@@ -11,11 +11,11 @@ import { HandoffSummary } from './HandoffSummary.js'
 // requests the session opened before that one each have a row of their own, before it (github's):
 // all the work not in a request yet (files left uncommitted, commits not pushed) is this row's.
 //
-// While the session works the row is read off its checkout (its branch, clean or dirty), and says
+// While the session works the row is read off its copy (its branch, clean or dirty), and says
 // what the modules' summaries say (`chat.part` at `summary`: the Changes pane's count) and "Committing…"
 // while the agent does what the Commit press asked. Once the session has ended its branch is read
 // (#799, #1023): what the branch holds, and its next steps (`chat.handoff`). The branch read is
-// branch-addressed, so it survives the checkout: a clean session's checkout is removed when it ends.
+// branch-addressed, so it survives the copy: a clean session's copy is removed when it ends.
 // A session that worked in the project's own folder has no branch: its row says what is uncommitted
 // there, offers Commit, and goes once nothing is.
 
@@ -28,10 +28,10 @@ import { HandoffSummary } from './HandoffSummary.js'
 export function ProjectRow(session: UiChatPartProps) {
   const { projectId, sessionId, working, ended, saving, projectName, pr, earlierPrs = [] } = session
   const host = useModuleHost()
-  // The session's checkout, read while it works and again the moment a turn starts or ends.
-  const checkout = useWorktree(host, projectId, sessionId, working)
+  // The session's copy, read while it works and again the moment a turn starts or ends.
+  const copy = useWorkPlace(host, projectId, sessionId, working)
   // What the branch holds (#1023), read once the session has ended, and while it works for what it
-  // pushed: that is its work already, though nothing is handed off yet. While the session's clean-up is going, its checkout is
+  // pushed: that is its work already, though nothing is handed off yet. While the session's clean-up is going, its copy is
   // being removed, and an empty branch is deleted with it, so a publish offered then turned into
   // "Branch gone" moments later: the answer is only shown then for a branch with commits of its
   // own, which the clean-up keeps.
@@ -44,7 +44,7 @@ export function ProjectRow(session: UiChatPartProps) {
   // Once the row has something to say for this session it keeps it (`held`): a session makes its own last
   // commit while it cleans up, after its turn ends, and the branch read taken in between answers
   // for a branch that holds nothing, which used to hide the row for the seconds until the next
-  // read. A row that is there stays while the agent works (it committed: its checkout is clean
+  // read. A row that is there stays while the agent works (it committed: its copy is clean
   // again) and while an ended agent's branch is still being read, so it never goes and comes back.
   const last = useRef<{ sessionId: string | null; shows: boolean; branch?: string | undefined }>({ sessionId: null, shows: false })
   const same = last.current.sessionId === sessionId
@@ -54,10 +54,10 @@ export function ProjectRow(session: UiChatPartProps) {
   // moment later. So does a session not known yet to be going or ended.
   // While it works, commits it pushed are its work already: the row says them, before any pull request.
   const pushed = working && handoff?.pushed === true && !handoff.empty ? handoff : null
-  const shows = !over && (ended ? (known ? pr !== undefined || handoffSays(handoff) || held : held) : working ? pr !== undefined || checkout?.checkout?.dirty === true || pushed !== null || held : held)
-  // The branch is the checkout's, and with none the branch read's; with neither, the one the row
-  // last said: the checkout's read answers without one for the moment its folder is being removed.
-  const branch = checkout?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
+  const shows = !over && (ended ? (known ? pr !== undefined || handoffSays(handoff) || held : held) : working ? pr !== undefined || copy?.copy?.dirty === true || pushed !== null || held : held)
+  // The branch is the copy's, and with none the branch read's; with neither, the one the row
+  // last said: the copy's read answers without one for the moment its folder is being removed.
+  const branch = copy?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
   last.current = { sessionId, shows, branch }
   // The request's own count, where the branch's is not it: beside the requests opened before it, the
   // branch's count would be theirs too, and a branch the session changed nothing on says nothing of a
@@ -73,7 +73,7 @@ export function ProjectRow(session: UiChatPartProps) {
       project
       name={projectName || 'This project'}
       branch={branch}
-      path={checkout?.checkout?.path}
+      path={copy?.copy?.path}
       summary={
         ofRequest ? (
           pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />

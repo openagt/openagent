@@ -47,7 +47,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 // out. A commit is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182).
 // The page looks for an update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
 // serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
-// tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
+// tab or automatically. A copy's owner may have it follow another branch of GitHub instead of
 // main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
 // Try again are the owners' alone: a teammate is offered Check again in their place, and the card
 // says who updates (#2859), so an update out with no way to take it does not read as a bug. Last, what
@@ -187,7 +187,7 @@ function BranchName({ branch }: { branch: string }) {
 }
 
 /**
- * Where a checkout's updates come from, as its owner picks it (#2855): main, or another branch of
+ * Where a copy's updates come from, as its owner picks it (#2855): main, or another branch of
  * GitHub by its name, such as a pull request's to try it. Picked, OpenAgent updates to it at once;
  * a branch followed, one press follows main again. None is picked while an update goes.
  */

@@ -234,7 +234,7 @@ export const cliChecks: ChecksSource = async (cwd, repo) => {
   return Array.isArray(said.output) ? (said.output as RequestChecks[]) : []
 }
 
-/** The branches of origin as the remote-tracking refs of the repository at `cwd` say them, by name: what a push to origin from any of its checkouts moves. */
+/** The branches of origin as the remote-tracking refs of the repository at `cwd` say them, by name: what a push to origin from any of its copies moves. */
 export type OriginRefs = (cwd: string) => Promise<Map<string, string>>
 
 /** Read with one `git for-each-ref`: no network. */
@@ -286,7 +286,7 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
   const { read = cliChecks, refs = originRefs, now = Date.now } = options
   const key = await checksKey(cwd, repo)
   if (key === undefined) return
-  // A branch of origin this computer moved since the last ask: a push from one of its checkouts.
+  // A branch of origin this computer moved since the last ask: a push from one of its copies.
   let pushedNow = false
   if (repo === undefined) {
     const heads = await refs(cwd).catch(() => undefined)
@@ -329,7 +329,7 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
 }
 
 /**
- * Whether a request opened on a branch a session's checkout left is the session's: one its account (`account`, a login)
+ * Whether a request opened on a branch a session's copy left is the session's: one its account (`account`, a login)
  * opened. A session that checks out a contributor's request to review it moves through that request's branch, and
  * the request is the contributor's. Any is, for a session whose account is not known.
  */
@@ -340,7 +340,7 @@ export function openedByAccount(author: string | undefined, account: string | un
 /**
  * The requests of the repository at `cwd` read here that were opened from any of `branches` at or
  * after `since`, by `account` when one is given ({@link openedByAccount}), oldest first: what a working session opened on
- * the branches its checkout left, which its record names only once it ends. None for a repository that is not on GitHub.
+ * the branches its copy left, which its record names only once it ends. None for a repository that is not on GitHub.
  */
 export async function requestsReadOn(cwd: string, branches: readonly string[], since: string, account?: string): Promise<{ number: number; url: string; branch: string }[]> {
   if (branches.length === 0) return []
@@ -410,19 +410,19 @@ export interface OpenPr {
 }
 
 /**
- * A best-effort PR lookup, for a named branch or for the checkout's current branch. One type for
+ * A best-effort PR lookup, for a named branch or for the copy's current branch. One type for
  * both: the named-branch form is the general one, and "the current branch" is just omitting it.
  */
 export type PrLookup = (cwd: string, branch?: string) => Promise<LinkedPr | undefined>
 
 /**
  * The branch-addressed form, for a caller that always names one (#799): a finished session's
- * worktree may be gone, so "the current branch" would silently be the project's, not the
+ * copy may be gone, so "the current branch" would silently be the project's, not the
  * session's. Narrower than {@link PrLookup} on purpose, so that invariant is in the type.
  */
 export type BranchPrLookup = (cwd: string, branch: string) => Promise<LinkedPr | undefined>
 
-/** Lists a checkout's open PRs; rejects when the git host could not answer. */
+/** Lists a copy's open PRs; rejects when the git host could not answer. */
 export type PrLister = (cwd: string) => Promise<OpenPr[]>
 
 /** A provider's request as OpenAgent keeps it: the state upper-cased, the head as the request's commit. */
@@ -491,8 +491,8 @@ export async function prView(cwd: string, branch: string, gitHost: GitHostFor = 
  * The cached form of {@link prView} (#1028), and what the dashboard's panels use.
  *
  * A PR lookup costs a process where the git reads beside it cost ten milliseconds, and the answer
- * changes about as often as someone opens a PR. Cached per checkout and branch, shared between
- * the worktree bar and the handoff summary, and refreshed behind whoever asks. `pending` says the
+ * changes about as often as someone opens a PR. Cached per copy and branch, shared between
+ * the copy bar and the handoff summary, and refreshed behind whoever asks. `pending` says the
  * answer is not known yet rather than that there is no PR — the difference matters to a caller
  * deciding whether to offer "Open PR". A read with no branch to ask about answers nothing at once.
  * The request is as the newest read of it says, whichever read that was.
@@ -690,7 +690,7 @@ export async function cachedPrsForBranch(cwd: string, branch: string, gitHost: G
 /** How long a request this computer just acted on is known as it left it, over GitHub's lists: they lag a few seconds behind an open or a close. */
 export const HELD_MS = 30_000
 
-/** The requests this computer just opened, closed or merged, by checkout and branch, until when each is held. */
+/** The requests this computer just opened, closed or merged, by copy and branch, until when each is held. */
 const held = new Map<string, { pr: LinkedPr; until: number }>()
 
 /**

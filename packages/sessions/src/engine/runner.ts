@@ -38,7 +38,7 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
 
 /**
  * Whether a session on the coding agent `driver` of `plugins` (the first when none is named) can
- * start on this computer, asked before it spends a checkout: what the agent says stands in the way
+ * start on this computer, asked before it spends a copy: what the agent says stands in the way
  * (its CLI missing or signed out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's session and a scheduler's
  * tick refuse on. The module that answers for the project's git host is asked whether the account
@@ -173,7 +173,7 @@ export function resumeArgs(session: SpawnedResume): string[] {
 /**
  * The session's process, detached from whoever started it: `agent-runner run <prompt> --id <id>`, its
  * stderr kept. The session's lock is taken here before the process exists and handed to it once it
- * does, so the sweep never finds the session with neither a lock nor a checkout while it boots. A
+ * does, so the sweep never finds the session with neither a lock nor a copy while it boots. A
  * command line the process would refuse is refused here, before it is spawned.
  */
 export async function spawnSession(repo: string, session: SpawnedSession): Promise<void> {
@@ -492,7 +492,7 @@ export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingA
   return profile.options['agent-driver']?.agents?.[agent.id]?.account
 }
 
-/** The repos the session's profile gives a session of `repo`, those this computer has: `repo` itself is the session's checkout, no copy. */
+/** The repos the session's profile gives a session of `repo`, those this computer has: `repo` itself is the session's project, which it has a copy of already. */
 function reposOn(profile: Pick<Profile, 'options'>, repo: string): { name: string; from: string; base?: string }[] {
   return (profile.options['git-branches']?.repos ?? []).filter(({ from }) => from !== repo && existsSync(from))
 }
@@ -511,14 +511,14 @@ function legOptions(profile: Pick<Profile, 'options'>): SessionOptions {
  * What whoever starts a session tells its process in the environment, and the session's process alone
  * reads: the session's picks, its profile, its accounts, the file its name comes in. Its agent
  * never gets them: they are no part of the agent's own work, and an OpenAgent the agent starts in
- * its checkout (a dashboard to try its change) would take them for its own sessions' picks, and
+ * its copy (a dashboard to try its change) would take them for its own sessions' picks, and
  * refuse to continue any of them.
  */
 export const SESSION_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, INSTALLED_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
 
 /**
  * The driver of a session on `agent`, as the agent builds it for a session: unrestricted, as nobody is
- * there to approve what it does in the session's checkout. The session's id is in the agent's
+ * there to approve what it does in the session's copy. The session's id is in the agent's
  * environment, so the claim it makes names the session (the tickets skill reads `OPENAGENT_SESSION_ID`); the
  * picks this process was started with are not ({@link SESSION_PICKS_ENV}).
  *

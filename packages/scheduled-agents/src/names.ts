@@ -8,7 +8,7 @@ export const STATE_FILE = 'state.json'
 
 /**
  * Under the state directory: the automations a person keeps on this computer alone, one file each
- * (`<name>.md`), written like a skill's file. Never tracked, never in a session's checkout.
+ * (`<name>.md`), written like a skill's file. Never tracked, never in a session's copy.
  */
 export const OWN_AUTOMATIONS_DIR = `${STATE_DIR}/automations`
 
@@ -87,7 +87,7 @@ export function isCommandName(text: string): boolean {
   return /^[a-z0-9][a-z0-9-]*$/.test(text) && !text.includes('---')
 }
 
-/** How long a tick waits for origin's default branch to be fetched before it starts a session: the wait a session's own checkout gives the same fetch. */
+/** How long a tick waits for origin's default branch to be fetched before it starts a session: the wait a session's own copy gives the same fetch. */
 export const START_POINT_FETCH_MS = 5_000
 
 /** How often a started scheduler ticks. */

@@ -3,29 +3,29 @@ import { originDefaultBranch, type GitRunner } from '@openagt/git'
 import { START_POINT_FETCH_MS } from './names.js'
 
 /**
- * Where a scheduled session's checkout starts, and whether a command's skill is there. A session works in
- * a fresh checkout made from origin's default branch, fetched first, or from HEAD in a repository
- * with no remote: never from the files a person has in their own checkout. So a skill a person
+ * Where a scheduled session's folder starts, and whether a command's skill is there. A session works in
+ * a fresh folder made from origin's default branch, fetched first, or from HEAD in a repository
+ * with no remote: never from the files a person has in their own folder. So a skill a person
  * wrote and has not yet committed, or, with a remote, not yet brought onto its default branch, is
  * no command there: an agent started for it would be told a command it does not know. The tick
  * asks here once everything else says start, and starts nothing for a skill that is not there.
  */
 
-/** The commit a session's checkout starts from, as the tick reads it. */
+/** The commit a session's folder starts from, as the tick reads it. */
 export interface StartPoint {
-  /** What a checkout starts from, as git names it: `origin/main`, or `HEAD` with no remote. */
+  /** What a folder starts from, as git names it: `origin/main`, or `HEAD` with no remote. */
   ref: string
   /** Whether origin answered the fetch in time; true with no remote, where there is nothing to fetch. Not reached, the commit is the copy this clone last saw. */
   reached: boolean
 }
 
-/** What a session's checkout starts from, as git names it, with nothing fetched: origin's default branch, or `HEAD` in a repository with no remote. */
+/** What a session's folder starts from, as git names it, with nothing fetched: origin's default branch, or `HEAD` in a repository with no remote. */
 export async function startRef(repo: string, git: GitRunner): Promise<string> {
   return (await originDefaultBranch(repo, git).catch(() => undefined)) ?? 'HEAD'
 }
 
 /**
- * The start point, brought up to date the way a session's checkout is: origin's default branch is
+ * The start point, brought up to date the way a session's folder is: origin's default branch is
  * fetched, waited for {@link START_POINT_FETCH_MS} at most. A fetch that fails (offline) or runs
  * longer leaves the copy this clone has, and the start point says origin was not reached.
  */
@@ -47,7 +47,7 @@ export async function readStartPoint(repo: string, git: GitRunner): Promise<Star
 }
 
 /**
- * One tick's question, "is this file where a session's checkout starts": the start point is read, and
+ * One tick's question, "is this file where a session's folder starts": the start point is read, and
  * so fetched, the first time it is asked and once only, however many commands are about to start.
  * A commit that cannot be read says nothing: the file counts as there, the command is not held
  * back, and its session says what is wrong.
@@ -64,7 +64,7 @@ export function atStartOf(repo: string, git: GitRunner): (file: string) => Promi
 const MAX_LINKS = 8
 
 /**
- * Whether a file is on a commit, as a checkout of that commit would have it: a link on the way,
+ * Whether a file is on a commit, as a folder of that commit would have it: a link on the way,
  * to a folder or to the file, is followed like the file system follows it (this repository keeps
  * each skill in one folder and links it from the other; a project may link the whole skills
  * folder). A link that leaves the repository, or whose target is not on the commit, leads nowhere.
@@ -96,7 +96,7 @@ async function followOne(repo: string, ref: string, path: string, git: GitRunner
       return resolved === '..' || resolved.startsWith('../') ? false : resolved
     }
     if (last) return entry.type === 'blob'
-    // A submodule or a file where a folder should be: a checkout has nothing below it.
+    // A submodule or a file where a folder should be: a folder has nothing below it.
     if (entry.type !== 'tree') return false
   }
   return false

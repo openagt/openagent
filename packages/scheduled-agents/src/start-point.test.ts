@@ -8,7 +8,7 @@ import type { GitRunner } from '@openagt/git'
 import { atStartOf, isOnCommit, readStartPoint } from './start-point.js'
 import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './testing.js'
 
-// Where a session's checkout starts and whether a skill's file is there, read off real git: a remote's
+// Where a session's folder starts and whether a skill's file is there, read off real git: a remote's
 // default branch, a repository with no remote, links on the way to the file, a commit that cannot be read.
 
 const WORK_QUEUE = '.claude/skills/work-queue/SKILL.md'
@@ -29,7 +29,7 @@ async function otherClone(repo: string): Promise<string> {
   return other
 }
 
-test("a skill is where a session's checkout starts once it is on origin's default branch: not when only written, not when only committed here", async () => {
+test("a skill is where a session's folder starts once it is on origin's default branch: not when only written, not when only committed here", async () => {
   const repo = await testRepo()
   try {
     const atStart = (file: string) => atStartOf(repo, git)(file)
@@ -48,7 +48,7 @@ test("a skill is where a session's checkout starts once it is on origin's defaul
   }
 })
 
-test('the start point is brought up to date like a session\'s checkout: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
+test('the start point is brought up to date like a session\'s folder: a skill another computer brought onto the default branch is there, and one it took off is not; the fetch is made once for a whole tick', async () => {
   const repo = await testRepo()
   let other = ''
   try {
@@ -85,7 +85,7 @@ test('origin that cannot be reached leaves the copy this clone last saw, and the
   }
 })
 
-test('a link on the way to the file is followed as a checkout follows it: a link to the skill\'s folder, a link for the whole skills folder, a link to the file; a link whose target is not on the commit, leaves the repository or turns in a circle leads nowhere', async () => {
+test('a link on the way to the file is followed as a folder follows it: a link to the skill\'s folder, a link for the whole skills folder, a link to the file; a link whose target is not on the commit, leaves the repository or turns in a circle leads nowhere', async () => {
   const repo = await testRepo()
   try {
     // As this repository keeps its skills: the text in one folder, a link to it from the other.
@@ -128,7 +128,7 @@ test('a link on the way to the file is followed as a checkout follows it: a link
   }
 })
 
-test('a repository with no remote starts a checkout from HEAD: a skill is there once it is committed; with no commit yet nothing can be said, and nothing is held back', async () => {
+test('a repository with no remote starts a folder from HEAD: a skill is there once it is committed; with no commit yet nothing can be said, and nothing is held back', async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-local-')))
   try {
     await git(['init', '-q', '-b', 'main'], repo)

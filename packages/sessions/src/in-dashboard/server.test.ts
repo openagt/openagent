@@ -110,7 +110,7 @@ test("a session's folder is opened in the editor, and the project's once the ses
     await writeFile(editor, `#!/bin/sh\nprintf %s "$1" > "${opened}.part" && mv "${opened}.part" "${opened}"\n`)
     await chmod(editor, 0o755)
     process.env.OPENAGENT_EDITOR = editor
-    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, checkout: own })] }) })
+    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, folder: own })] }) })
     const openedFolder = async (): Promise<string> => {
       assert.deepEqual(await server.open(host, { sessionId: id, target: 'editor' }), { ok: true })
       for (;;) {

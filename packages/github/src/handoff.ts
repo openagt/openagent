@@ -158,7 +158,7 @@ export function earlierPrHandoff(read: EarlierPrRead | undefined): PrHandoff {
 
 /**
  * The request a branch carries on under another name: a pull request checked out with `gh pr
- * checkout` is a branch of a name of its own (`pr-3832`) that pushes to the contributor's branch
+ * copy` is a branch of a name of its own (`pr-3832`) that pushes to the contributor's branch
  * (`codex/literal-hash-fragment-links`) at their fork, by its address, and GitHub knows the
  * request by that one. Whoever opened it, and whenever: it is the branch's when its head is one of
  * the branch's commits. None for a branch that goes to origin, whose name is its name on GitHub.
@@ -208,7 +208,7 @@ async function commitsPast(cwd: string, pr: LinkedPr | undefined, commits: Hando
 
 /**
  * What the bar offers for the session's request, from what was read. Work left uncommitted comes
- * first, git-branches' Commit: a push or a request would be refused while the checkout is unclean.
+ * first, git-branches' Commit: a push or a request would be refused while the copy is unclean.
  * A branch with no diff, gone, already merged, with no remote, or not on GitHub has no request to
  * open; what is said of each is git-branches'. Nor has one whose requests GitHub did not list.
  */

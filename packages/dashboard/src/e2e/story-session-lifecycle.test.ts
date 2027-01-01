@@ -11,14 +11,14 @@ import { makeWorld, waitFor, release, git } from './harness.js'
 // real detached session process with the fake driver in the agent seat.
 
 /** What git-branches' server part answers about a session, as the project's row above its message box calls it. */
-async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc'], projectId: string, name: 'worktree' | 'handoff', sessionId: string): Promise<T> {
+async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc'], projectId: string, name: 'workPlace' | 'handoff', sessionId: string): Promise<T> {
   const said = await rpc.callModule(projectId, '@openagt/git-branches', name, { sessionId })
   assert.ok(said.ok, `${name}: ${said.ok ? '' : said.error}`)
   return said.output as T
 }
 
 /** Where a session works, as git-branches reads it. */
-type Worktree = { checkout?: { path: string; dirty: boolean }; branch?: string } | null
+type WorkPlace = { copy?: { path: string; dirty: boolean }; branch?: string } | null
 
 test("start a session, watch it live, and read the recorded row when it ends", async () => {
   const world = await makeWorld()
@@ -36,7 +36,7 @@ test("start a session, watch it live, and read the recorded row when it ends", a
     assert.deepEqual(call, { call: 'start', id: sessionId, prompt: 'Add a login page and commit it', driver: 'codex', model: 'gpt-5', publish: 'branch', base: 'main' })
 
     // The feed is the session's own diary, tailed from the moment of the Start, before the session's
-    // checkout exists: the agent's reply, then the end.
+    // copy exists: the agent's reply, then the end.
     const end = await waitFor(() => tail.events.find(e => e.kind === 'end'), 'the end event')
     assert.equal(end.kind === 'end' && end.ok, true)
     assert.ok(tail.events.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('Add a login page')), 'the agent\'s reply reached the feed')
@@ -50,21 +50,21 @@ test("start a session, watch it live, and read the recorded row when it ends", a
     assert.equal(meta.driver, 'codex')
     assert.equal(meta.model, 'gpt-5')
 
-    // The session's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
+    // The session's tool kept the copy, its work not merged yet (#2416), and published nothing: a
     // message sent to the session later goes on there, and the branch is on this computer only.
     await world.waitRecorded(project, sessionId)
     const kept = await world.folder(project, sessionId)
-    assert.ok(kept, 'the checkout stays with the work the session committed')
+    assert.ok(kept, 'the copy stays with the work the session committed')
     assert.ok((await git(project.cwd, 'branch', '--list', `agent-${sessionId}`)).includes(`agent-${sessionId}`), 'the session\'s branch is still here')
     assert.equal((await git(project.cwd, 'ls-remote', '--heads', 'origin')).includes(`agent-${sessionId}`), false, 'and not on origin')
-    // Its project's row says what is true of the session: its own checkout, clean, on its branch. Never
-    // the user's own checkout's branch and "clean".
-    assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', sessionId), { checkout: { path: kept, dirty: false }, branch: `agent-${sessionId}` })
-    // Remove worktree, in the session's menu, takes it: then only the branch its record names is left to say.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { sessionId })
+    // Its project's row says what is true of the session: its own copy, clean, on its branch. Never
+    // the branch of the person's own folder and "clean".
+    assert.deepEqual(await branchesRead<WorkPlace>(rpc, project.id, 'workPlace', sessionId), { copy: { path: kept, dirty: false }, branch: `agent-${sessionId}` })
+    // Remove session's folder, in the session's menu, takes it: then only the branch its record names is left to say.
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCopy', { sessionId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, sessionId)
-    assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', sessionId), { branch: `agent-${sessionId}` })
+    assert.deepEqual(await branchesRead<WorkPlace>(rpc, project.id, 'workPlace', sessionId), { branch: `agent-${sessionId}` })
 
     // The recorded session replays the story the live tail told, and the cross-project surfaces list it.
     const replay = await waitFor(async () => {
@@ -91,7 +91,7 @@ test("start a session, watch it live, and read the recorded row when it ends", a
   }
 })
 
-test('two sessions at once, each in its own checkout (#736)', async () => {
+test('two sessions at once, each in its own copy (#736)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -104,12 +104,12 @@ test('two sessions at once, each in its own checkout (#736)', async () => {
     await world.waitSession(project, sessionA, 'running')
     await world.waitSession(project, sessionB, 'running')
 
-    // Both rows are live in the sidebar, and each names its own checkout under the project's
-    // worktrees dir — the user's checkout is neither.
+    // Both rows are live in the sidebar, and each names its own copy under the project's
+    // copies dir — the user's folder is neither.
     const sessions = await world.sessions(project)
     assert.equal(sessions.filter(r => [sessionA, sessionB].includes(r.id) && r.status === 'running').length, 2)
     const [wtA, wtB] = [await world.folder(project, sessionA), await world.folder(project, sessionB)]
-    assert.ok(wtA && wtB, 'each session reports a checkout of its own')
+    assert.ok(wtA && wtB, 'each session reports a copy of its own')
     assert.notEqual(wtA, wtB)
     assert.notEqual(wtA, project.cwd)
 
@@ -123,7 +123,7 @@ test('two sessions at once, each in its own checkout (#736)', async () => {
   }
 })
 
-test("the Changes and Files panes find a session's work: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
+test("the Changes and Files panes find a session's work: in its copy while it works and while it keeps it, on its branch once the copy is removed", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -136,29 +136,29 @@ test("the Changes and Files panes find a session's work: in its checkout while i
     }
     const sessionId = await world.startSession(project, 'hold: commit the work')
     await world.waitSession(project, sessionId, 'running')
-    const checkout = await world.folder(project, sessionId)
-    assert.ok(checkout, 'the session works in a checkout of its own')
+    const copy = await world.folder(project, sessionId)
+    assert.ok(copy, 'the session works in a copy of its own')
 
-    // Working: a file it wrote and has not committed is read where it is, in its checkout.
-    await writeFile(join(checkout, 'draft.txt'), 'a draft\n')
+    // Working: a file it wrote and has not committed is read where it is, in its copy.
+    await writeFile(join(copy, 'draft.txt'), 'a draft\n')
     const working = await pane('@openagt/ui-pane-changes', 'session', sessionId)
-    assert.equal(working['source'], 'checkout')
+    assert.equal(working['source'], 'copy')
     assert.deepEqual(Object.keys(working['changes'] as object), ['draft.txt'])
     assert.equal(working['to'], `agent-${sessionId}`, 'between the branch it started from and its own')
     const tree = await pane('@openagt/ui-pane-files', 'tree', sessionId)
-    assert.equal(tree['source'], 'checkout')
+    assert.equal(tree['source'], 'copy')
     assert.ok((tree['files'] as string[]).includes('draft.txt'))
 
-    // Done: it committed its work, and its checkout stays while that is not merged (#2416): its work is still read there.
-    await rm(join(checkout, 'draft.txt'))
+    // Done: it committed its work, and its copy stays while that is not merged (#2416): its work is still read there.
+    await rm(join(copy, 'draft.txt'))
     await release(project, sessionId)
     await world.waitSession(project, sessionId, 'done')
     await world.waitRecorded(project, sessionId)
     const kept = await pane('@openagt/ui-pane-changes', 'session', sessionId)
-    assert.equal(kept['source'], 'checkout')
+    assert.equal(kept['source'], 'copy')
     assert.deepEqual(Object.keys(kept['changes'] as object), ['work.txt'])
-    // The checkout removed (Remove worktree): its work is read on its branch.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { sessionId })
+    // The copy removed (Remove session's folder): its work is read on its branch.
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCopy', { sessionId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, sessionId)
     const ended = await pane('@openagt/ui-pane-changes', 'session', sessionId)
@@ -172,28 +172,28 @@ test("the Changes and Files panes find a session's work: in its checkout while i
   }
 })
 
-test('a checkout git can no longer read, as one being removed, still answers with the session\'s branch', async () => {
+test('a copy git can no longer read, as one being removed, still answers with the session\'s branch', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
     const project = await world.addProject()
     const sessionId = await world.startSession(project, 'hold: a change')
     await world.waitSession(project, sessionId, 'running')
-    const path = (await branchesRead<Worktree>(rpc, project.id, 'worktree', sessionId))?.checkout?.path
-    assert.ok(path, 'the session has a checkout')
+    const path = (await branchesRead<WorkPlace>(rpc, project.id, 'workPlace', sessionId))?.copy?.path
+    assert.ok(path, 'the session has a copy')
     // What the session's clean-up leaves for a moment: the folder is there, git cannot read it. An
     // answer without the branch put the project's row above the message box away until the next read.
-    // A checkout's `.git` is a file naming where its repository is: pointed nowhere, git fails
-    // there rather than reading the project's own checkout above it.
+    // A copy's `.git` is a file naming where its repository is: pointed nowhere, git fails
+    // there rather than reading the project's own folder above it.
     const gitFile = join(path, '.git')
     const was = await readFile(gitFile, 'utf8')
     await writeFile(gitFile, 'gitdir: /nowhere\n')
-    assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', sessionId), { branch: `agent-${sessionId}` })
+    assert.deepEqual(await branchesRead<WorkPlace>(rpc, project.id, 'workPlace', sessionId), { branch: `agent-${sessionId}` })
     // Gone first, as a removal may take it: never the project's own branch, which git reads then.
     // The sessions no longer find it there, so there is no branch to say: the row keeps the one it said.
     await rm(gitFile)
-    const gone = await branchesRead<Worktree>(rpc, project.id, 'worktree', sessionId)
-    assert.equal(gone?.checkout, undefined)
+    const gone = await branchesRead<WorkPlace>(rpc, project.id, 'workPlace', sessionId)
+    assert.equal(gone?.copy, undefined)
     assert.notEqual(gone?.branch, 'main', "never the project's own branch")
     await writeFile(gitFile, was)
     await release(project, sessionId)

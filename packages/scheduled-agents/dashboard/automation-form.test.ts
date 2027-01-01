@@ -98,7 +98,7 @@ describe('a new automation', () => {
     expect(savedFile({ ok: true, file: 'f', startsFrom: 'HEAD', version: 'abc' })).toEqual({ file: 'f', startsFrom: 'HEAD', onThisComputer: false, version: 'abc' })
     expect(savedFile({ ok: true, file: 'f', startsFrom: 'HEAD', version: 7 })).toEqual({ file: 'f', startsFrom: 'HEAD', onThisComputer: false })
     expect(savedFile({ ok: true, file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisComputer: true })).toEqual({ file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisComputer: true })
-    // What the person has to do with it: a shared one is theirs to commit and bring where a checkout starts; one kept here needs nothing.
+    // What the person has to do with it: a shared one is theirs to commit and bring where a copy starts; one kept here needs nothing.
     expect(savedWords({ startsFrom: 'origin/main', onThisComputer: false })).toBe('It cannot start until the file is committed and on origin/main.')
     expect(savedWords({ startsFrom: 'origin/main', onThisComputer: true })).toBe('Nothing to commit: it is kept on this computer only.')
     expect(whereHint(draft())).toBe('It is saved switched off, as a skill file for you to commit.')
@@ -169,7 +169,7 @@ describe('an automation opened from its row', () => {
     expect(saysTheSame({ ...opened, pace: every('2') }, { ...opened, pace: every('2', 'd', '10:00') })).toBe(true)
   })
 
-  test('what a saved change is: a shared one is a change to commit, and an agent is told the new words only once it is where a checkout starts', () => {
+  test('what a saved change is: a shared one is a change to commit, and an agent is told the new words only once it is where a copy starts', () => {
     expect(editedWords({ startsFrom: 'origin/main' })).toBe(
       'A new schedule applies now. A new prompt applies once the file is committed and on origin/main.',
     )

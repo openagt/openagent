@@ -9,8 +9,8 @@ import { nodeGitRunner, unexcludeOnceGone, type GitRunner } from '@openagt/git'
  *
  * Nothing else goes. A file git tracks stays, and so does anything the tool did not name: a
  * person may have put it there. A link in the directory's place is followed nowhere, since what it
- * points at may lie outside the project. The rule is the repository's, read by every checkout of
- * it, so it goes only when this pass removed the directory and no other checkout holds one.
+ * points at may lie outside the project. The rule is the repository's, read by every copy of
+ * it, so it goes only when this pass removed the directory and no other copy holds one.
  */
 
 /** One thing left where it was, by its path from the project's root, and why. */

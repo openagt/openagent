@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('a working session’s changes (#817)', () => {
-  test('the bar counts the files and lines the session changed, read from its own checkout, and names no file (#1023)', async () => {
+  test('the bar counts the files and lines the session changed, read from its own copy, and names no file (#1023)', async () => {
     render(<ChangesSummary projectId="p1" sessionId="session-1" working />)
     await waitFor(() => expect(readCounts).toHaveBeenCalledWith(expect.anything(), 'p1', 'session-1'))
     // 3 + 10 added, 1 removed, across two files.
@@ -71,7 +71,7 @@ describe('a working session’s changes (#817)', () => {
     expect(screen.getByText('+13')).toBeTruthy()
   })
 
-  test('a session never seen working reads nothing: its checkout may be gone', async () => {
+  test('a session never seen working reads nothing: its copy may be gone', async () => {
     const { container } = render(<ChangesSummary projectId="p1" sessionId="session-1" working={false} />)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(readCounts).not.toHaveBeenCalled()

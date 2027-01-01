@@ -3,7 +3,7 @@ import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/u
 import { server, type Carries, type PrHandoff } from './calls.js'
 
 // The pull request presses of an ended session's work, in the bar above its message box
-// (`chat.handoff`), for the session's own checkout and for each of its copies of repos (`repo`): Open
+// (`chat.handoff`), for the session's own copy and for each of its copies of repos (`repo`): Open
 // PR, with a draft under its arrow, the push that brings an open request the newer commits, and
 // its merge, after its fix while it has a conflict or a failed check that no press asked the
 // agent to fix yet. What the branch holds and the presses that keep the work on this computer or publish

@@ -6,7 +6,7 @@ export interface ProjectRef {
   id: string
   /** Its name, as a person reads it. */
   name: string
-  /** Its folder on this computer: the clone's own, never one of its worktrees. */
+  /** Its folder on this computer: the clone's own, never one of its copies. */
   dir: string
   /**
    * Its repository's address, origin's, as OpenAgent names a repository on every computer:

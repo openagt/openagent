@@ -82,7 +82,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugi
       },
     },
     skills: {
-      // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
+      // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its copy.
       sessionSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
     },
   })

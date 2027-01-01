@@ -10,7 +10,7 @@ import { panesPage } from './panes.js'
 // (`panesPage`), for the page's life; `at` tells one ask from the next for the same thing. The
 // panes act on it (Panes): they know which pane lists changes, which shows files and which a screen.
 
-/** The changed file asked for, by its path in the session's checkout or whole, and which ask it is. */
+/** The changed file asked for, by its path in the session's copy or whole, and which ask it is. */
 export interface RevealedChange {
   path: string
   at: number
@@ -73,7 +73,7 @@ export function useRevealedChange(name: string): RevealedChange | undefined {
   return changes.useLast(name)
 }
 
-/** Ask the page with this name for a file, by its path as the agent named it: whole, or in the session's checkout. */
+/** Ask the page with this name for a file, by its path as the agent named it: whole, or in the session's copy. */
 export function revealFile(name: string, path: string): void {
   files.ask(name, { path })
 }

@@ -7,7 +7,7 @@ import { mergeBranch } from './merge.js'
 import { readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, type CopyRepo, type Handoff } from './handoff.js'
 import { updateFolder } from './folder-behind.js'
 import { bringRefusalLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
-import { checkoutDir, reclaimSession, reclaimRefusalLine } from './session-checkout.js'
+import { realCopyPath, reclaimSession, reclaimRefusalLine } from './remove-copy.js'
 import { isAgentBranch, changedInFolder, worksInFolder } from '@openagt/sessions/folder'
 import { isAbsolute, join } from 'node:path'
 import { bringBranch } from './bring.js'
@@ -19,11 +19,11 @@ import { branchesOnOrigin } from './origin-branches.js'
 import { gitAccountsOf } from '@openagt/git/plugin'
 
 // git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
-// The project's row above a session's message box reads where the session works (`worktree`) while it
+// The project's row above a session's message box reads where the session works (`workPlace`) while it
 // works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the session, which commits its own work), Publish branch,
 // Merge on this computer, a copy's work brought back to its folder, uncommitted work discarded, and
 // work the person does not want set aside, so it waits on them no more.
-// The session's menu offers Remove worktree for a checkout the session kept. The row above the box
+// The session's menu offers Remove session's folder for a copy the session kept. The row above the box
 // says, and in the launcher picks, the branch a session starts from; and a project's folder behind its
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
 // (`gitAccountsOf`), never the person's own login.
@@ -59,38 +59,38 @@ export const handoff = read(async (host: RpcHost, { sessionId, repo }: { session
   return (at && (await readHandoff(at).catch(() => undefined))) ?? null
 })
 
-/** Where a session works, for its project's row: its checkout while it has one, and the branch its work is on. */
-export interface Worktree {
-  /** The folder the session works in while it exists, its own checkout or the project's folder: where it is, and whether it holds uncommitted changes. */
-  checkout?: { path: string; dirty: boolean }
-  /** The branch the session's work is on: its checkout's while it has one, else the one its record names. */
+/** Where a session works, for its project's row: its copy while it has one, and the branch its work is on. */
+export interface WorkPlace {
+  /** The folder the session works in while it exists, its own copy or the project's folder: where it is, and whether it holds uncommitted changes. */
+  copy?: { path: string; dirty: boolean }
+  /** The branch the session's work is on: its copy's while it has one, else the one its record names. */
   branch?: string
 }
 
 /**
- * Where a session is working (#798): the checkout it has, its branch, and whether it is holding
- * uncommitted changes. A session with a checkout of its own has no tree left to be clean or dirty once
+ * Where a session is working (#798): the copy it has, its branch, and whether it is holding
+ * uncommitted changes. A session with a copy of its own has no tree left to be clean or dirty once
  * that is gone: the answer is then only the branch its record names, never the project's own folder
  * (the person's branch, their "clean") as the session's. A session that works in the project's folder is
  * answered with that folder. Nothing for a session its host does not know.
  */
-export const worktree = read(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<Worktree | null> => {
+export const workPlace = read(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<WorkPlace | null> => {
   if (!isSessionId(sessionId)) return null
   const session = await sessionOf(host, sessionId)
-  const path = session?.checkout
-  // Read only while the checkout's own `.git` is there: without it git reads the project's
-  // checkout the session's folder sits in, and answered with the person's branch as the session's.
+  const path = session?.folder
+  // Read only while the copy's own `.git` is there: without it git reads the project's
+  // copy the session's folder sits in, and answered with the person's branch as the session's.
   const linked = path !== undefined && (await stat(join(path, '.git')).then(() => true, () => false))
   const status = linked ? await readGitStatus(path).catch(() => undefined) : undefined
   if (path === undefined || !status) {
-    // With no checkout the record is the only witness. So it is for a checkout git cannot read: the
+    // With no copy the record is the only witness. So it is for a copy git cannot read: the
     // session's clean-up is removing it, and an answer without its branch put the row away until the next read.
     if (!session) return null
     return session.branch !== undefined ? { branch: session.branch } : {}
   }
   // In the project's own folder, what is uncommitted is the person's too: dirty is what the session changed there.
   const dirty = worksInFolder(session?.options) ? (await changedInFolder(host.root, sessionId).catch(() => [])).length > 0 : status.dirty
-  return { checkout: { path, dirty }, branch: status.branch }
+  return { copy: { path, dirty }, branch: status.branch }
 })
 
 /** The names of the session's copies of repos, in its folder: each has a row of its own in the panel above the box. */
@@ -181,7 +181,7 @@ export const merge = act(async (host: RpcHost, { sessionId }: { sessionId: strin
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
   await projectSessions(host).note(sessionId, `Merged into ${merged.into}`)
-  // The session's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
+  // The session's own copy still held its branch: its work is in, so both go, as they would have without the copy.
   if (!merged.deleted && isAgentBranch(branch)) {
     const git = nodeGitRunner()
     const reclaimed = await reclaimSession(host.root, sessionId, git, ended.session?.facts?.['git-branches']?.baseCommit).catch(() => undefined)
@@ -213,7 +213,7 @@ export const bring = act(async (host: RpcHost, { sessionId, repo, merge: andMerg
 })
 
 /**
- * Discard what the session's checkout, or a copy, left uncommitted: its changed files put back as the
+ * Discard what the session's copy of its project, or of another repo, left uncommitted: its changed files put back as the
  * branch has them, the new ones deleted. The branch and its commits stay. A person's call, asked
  * first: nothing of it can be brought back. Never in the project's folder, where a session's changes
  * are among the person's own.
@@ -222,14 +222,14 @@ export const discard = act(async (host: RpcHost, { sessionId, repo }: { sessionI
   const ended = await endedSession(host, sessionId)
   if ('refused' in ended) return ended.refused
   if (repo === undefined && worksInFolder(ended.session?.options)) return { ok: false, error: "This session works in the project's folder, where your own changes are too: discard them there yourself." }
-  const checkout = repo === undefined ? await checkoutDir(host.root, sessionId) : (await workAt(host.root, sessionId, undefined, repo))?.cwd
-  if (checkout === undefined) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
+  const copy = repo === undefined ? await realCopyPath(host.root, sessionId) : (await workAt(host.root, sessionId, undefined, repo))?.cwd
+  if (copy === undefined) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
   const git = nodeGitRunner()
-  // In a folder that is no checkout, git would act on the repository around it: the project's folder.
-  if (!(await isWorktreeRoot(checkout, git))) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
+  // In a folder that is no copy, git would act on the repository around it: the project's folder.
+  if (!(await isWorktreeRoot(copy, git))) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
   try {
-    await git(['reset', '--quiet', '--hard', 'HEAD'], checkout)
-    await git(['clean', '--quiet', '-fd'], checkout)
+    await git(['reset', '--quiet', '--hard', 'HEAD'], copy)
+    await git(['clean', '--quiet', '-fd'], copy)
     return noted(host, sessionId, repo !== undefined ? `${repo}'s uncommitted changes discarded` : 'Uncommitted changes discarded', { ok: true, said: 'Discarded the uncommitted changes.' })
   } catch (err) {
     return { ok: false, error: `Could not discard the changes: ${gitReason(err)}` }
@@ -258,27 +258,27 @@ export const setAside = act(async (host: RpcHost, { sessionId, repo }: { session
   }
 })
 
-/** The checkout a finished session kept, for Remove worktree: whether there is one, and its size on disk. A working session's is in use, and offers none. */
-export const checkout = read(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<{ kept: boolean; sizeBytes?: number }> => {
+/** The copy a finished session kept, for Remove session's folder: whether there is one, and its size on disk. A working session's is in use, and offers none. */
+export const keptCopy = read(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<{ kept: boolean; sizeBytes?: number }> => {
   const ended = await endedSession(host, sessionId)
   if ('refused' in ended) return { kept: false }
-  const dir = await checkoutDir(host.root, sessionId)
+  const dir = await realCopyPath(host.root, sessionId)
   if (dir === undefined || !(await isWorktreeRoot(dir))) return { kept: false }
   const sizeBytes = await worktreeSize(dir).catch(() => undefined)
   return { kept: true, ...(sizeBytes !== undefined ? { sizeBytes } : {}) }
 })
 
 /**
- * Remove the checkout a finished session kept (#752): only what is committed may go, by the rule the
+ * Remove the copy a finished session kept (#752): only what is committed may go, by the rule the
  * session's own clean-up goes by; its branch stays on this computer, nothing pushed, and goes with it
  * only when it holds nothing of its own. Refused while the session works: Stop ends a session.
  */
-export const removeCheckout = act(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<Pressed> => {
+export const removeCopy = act(async (host: RpcHost, { sessionId }: { sessionId: string }): Promise<Pressed> => {
   const ended = await endedSession(host, sessionId)
   if ('refused' in ended) return ended.refused
   const removed = await reclaimSession(host.root, sessionId, nodeGitRunner(), ended.session?.facts?.['git-branches']?.baseCommit).catch((err: unknown) => ({ ok: false as const, reason: 'failed' as const, detail: errorMessage(err) }))
-  if (removed.ok) return noted(host, sessionId, 'Worktree removed', { ok: true, said: 'Removed the worktree.' })
-  return { ok: false, error: `Could not remove the worktree: ${'detail' in removed ? removed.detail : reclaimRefusalLine(sessionId, removed)}` }
+  if (removed.ok) return noted(host, sessionId, 'Folder removed', { ok: true, said: 'Removed the session’s folder.' })
+  return { ok: false, error: `Could not remove the session’s folder: ${'detail' in removed ? removed.detail : reclaimRefusalLine(sessionId, removed)}` }
 })
 
 /** Where the project's sessions can start from: its main branch, the branch its folder is on, and the pick every next session starts from. */

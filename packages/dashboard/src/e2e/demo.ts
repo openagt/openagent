@@ -65,7 +65,7 @@ export interface DemoOptions {
   seed?: boolean
   /** Where the dashboard's own lines go (the CLI's and its server logs). Dropped when not given. */
   log?: (line: string) => void
-  /** OpenAgent as installed from a git checkout or from npm, with updates out (`fake-updates.ts`); unsaid, a checkout that runs main. */
+  /** OpenAgent as installed from a git checkout or from npm, with updates out (`fake-updates.ts`); unsaid, a copy that runs main. */
   install?: 'checkout' | 'npm'
 }
 

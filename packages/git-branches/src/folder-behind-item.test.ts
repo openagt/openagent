@@ -48,7 +48,7 @@ async function project(): Promise<{ folder: string; merge: (n: number) => Promis
   return { folder, merge, cleanup }
 }
 
-test('opening a project fast-forwards a clean checkout with an unrelated untracked file', async () => {
+test('opening a project fast-forwards a clean folder with an unrelated untracked file', async () => {
   const { folder, merge, cleanup } = await project()
   try {
     await writeFile(join(folder, 'scratch.txt'), 'untracked\n')

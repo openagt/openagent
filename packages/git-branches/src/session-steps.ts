@@ -4,21 +4,21 @@ import { START_FROM } from './start-from.js'
 import type { Settings } from '@openagt/plugins'
 import { currentBranch, errorMessage, isBranchName, nodeGitRunner, publishedBase, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
-import { agentBranchName, worktreePath, type GitBranchesFacts, type GitBranchesOptions, type SessionProject } from '@openagt/sessions/folder'
+import { agentBranchName, copyPath, type GitBranchesFacts, type GitBranchesOptions, type SessionProject } from '@openagt/sessions/folder'
 import type { EndedSession, ReleasedFolder } from '@openagt/sessions/plugin'
-import { attachCheckout, createCheckout } from './checkout.js'
+import { attachCopy, createCopy } from './make-copy.js'
 import { syncProjectFolder } from './folder-behind.js'
 import { reclaimWorktree } from './reclaim.js'
 import { dropUntouchedCopies, openSessionFolder, sessionRepos } from './session-folder.js'
 import type { AddedWorktree } from './worktree.js'
 import { PROJECTS_ENV, projectsLine } from './add.js'
 
-// What git-branches does in a session, step by step (`in-session.ts` puts it on the session): its checkout, made before
-// anything is linked into it; the copies of its repos; and the checkout reclaimed once the record says how the
+// What git-branches does in a session, step by step (`in-session.ts` puts it on the session): its copy, made before
+// anything is linked into it; the copies of its repos; and the copy reclaimed once the record says how the
 // session ended.
 
-/** The session {@link makeCheckout} makes a checkout for. */
-export interface CheckoutFor {
+/** The session {@link makeCopy} makes a copy for. */
+export interface CopyFor {
   id: string
   /** The project it is in. */
   project: { id: string; dir: string }
@@ -28,8 +28,8 @@ export interface CheckoutFor {
   settings: Settings
 }
 
-/** A session's checkout, once made. */
-export interface Checkout {
+/** A session's copy, once made. */
+export interface CopyPath {
   /** The folder its agent works in. */
   workspace: string
   /** What was found out making it, over what its record had. */
@@ -37,9 +37,9 @@ export interface Checkout {
 }
 
 /**
- * The session's checkout of the project, the branches package's one
+ * The session's copy of the project, the branches package's one
  * sequence, on a fresh branch or on the one the session was given. A continued session goes on in the
- * checkout it kept, or in a new one attached to its branch.
+ * copy it kept, or in a new one attached to its branch.
  *
  * A session that makes its own branch writes down the commit the branch was made at, kept for its
  * whole life: the session's own work is what came after it, which is how it is still told apart once
@@ -47,31 +47,31 @@ export interface Checkout {
  * a continued session still has holds its own, so neither writes one; a branch that was gone
  * everywhere, made again from where its base is now, writes the new one.
  */
-export async function makeCheckout({ id, project, options = {}, resumed, settings }: CheckoutFor, git: GitRunner = nodeGitRunner()): Promise<Checkout> {
+export async function makeCopy({ id, project, options = {}, resumed, settings }: CopyFor, git: GitRunner = nodeGitRunner()): Promise<CopyPath> {
   const { dir } = project
   // The branch ends up on git's command line: only a branch name goes there. Refused, not dropped:
   // a session started from the main branch instead would be a silent swap.
   for (const named of [options.base, options.branch]) if (named !== undefined && !isBranchName(named.replace(/^refs\/remotes\//, ''))) throw new Error(`not a branch name: ${named}`)
   if (resumed) {
-    const checkout = await keptCheckout(dir, id, resumed.branch, options.base, git)
-    return { workspace: checkout.path, facts: { branch: checkout.branch, ...(checkout.again ? { again: true, ...(await startCommit(checkout.path, git)) } : {}) } }
+    const copy = await keptCopy(dir, id, resumed.branch, options.base, git)
+    return { workspace: copy.path, facts: { branch: copy.branch, ...(copy.again ? { again: true, ...(await startCommit(copy.path, git)) } : {}) } }
   }
   const base = options.base ?? (options.branch === undefined ? await pickedBase(project.id, dir, settings, git) : undefined)
-  const checkout =
+  const copy =
     options.branch !== undefined
-      ? await attachCheckout(dir, { sessionId: id, branch: options.branch }, git)
-      : await createCheckout(dir, { sessionId: id, ...(base !== undefined ? { base } : {}) }, git)
-  // A default checkout just fetched main. An explicitly picked branch may not have.
+      ? await attachCopy(dir, { sessionId: id, branch: options.branch }, git)
+      : await createCopy(dir, { sessionId: id, ...(base !== undefined ? { base } : {}) }, git)
+  // A default copy just fetched main. An explicitly picked branch may not have.
   const origin = base !== undefined || options.branch !== undefined ? git : undefined
   await syncProjectFolder(dir, { git, origin }).catch(() => undefined)
-  return { workspace: checkout.path, facts: { branch: checkout.branch, ...(options.branch === undefined ? await startCommit(checkout.path, git) : {}) } }
+  return { workspace: copy.path, facts: { branch: copy.branch, ...(options.branch === undefined ? await startCommit(copy.path, git) : {}) } }
 }
 
 /**
- * The copies of repos a session in a project has beside its checkout, in its session's folder: of the
+ * The copies of repos a session in a project has beside its copy, in its session's folder: of the
  * ones picked for it (`repos`), and the ones its project adds beside its own (`beside`, their
  * folders), each named beside the ones picked, a repo picked already once. The agent starts in the
- * checkout and would not find them: it is told where each one made now is. Nothing for a session with
+ * copy and would not find them: it is told where each one made now is. Nothing for a session with
  * none of either.
  */
 export async function copyRepos(id: string, { repos = [], beside = [] }: { repos?: GitBranchesOptions['repos']; beside?: readonly string[] | undefined }, git: GitRunner = nodeGitRunner()): Promise<GitBranchesFacts | undefined> {
@@ -139,41 +139,41 @@ export function projectsToAdd({
 }
 
 /**
- * A continued session's checkout: the one it kept, or a new one attached to its branch; a branch that
- * went with the checkout, for holding nothing, starts again from `base`, or origin's default branch.
- * A folder in its place that is no checkout (what a server left running wrote after the removal, or a
+ * A continued session's copy: the one it kept, or a new one attached to its branch; a branch that
+ * went with the copy, for holding nothing, starts again from `base`, or origin's default branch.
+ * A folder in its place that is no copy (what a server left running wrote after the removal, or a
  * removal cut short) is moved aside: git run in it acts on the project's folder, on the person's branch.
  */
-async function keptCheckout(dir: string, id: string, branch: string | undefined, base: string | undefined, git: GitRunner): Promise<AddedWorktree> {
+async function keptCopy(dir: string, id: string, branch: string | undefined, base: string | undefined, git: GitRunner): Promise<AddedWorktree> {
   const on = branch ?? agentBranchName(id)
-  const path = worktreePath(dir, id)
+  const path = copyPath(dir, id)
   if (await stat(join(path, '.git')).then(() => true, () => false)) return { path, branch: on }
   if (await stat(path).then(() => true, () => false)) await rename(path, join(dirname(path), `.left-${basename(path)}-${Date.now()}`))
-  return attachCheckout(dir, { sessionId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
+  return attachCopy(dir, { sessionId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
 }
 
-/** The commit a checkout just made is at: where the session's own work begins. Nothing when git cannot say. */
-async function startCommit(checkout: string, git: GitRunner): Promise<{ baseCommit?: string }> {
-  const commit = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], checkout).catch(() => '')).trim()
+/** The commit a copy just made is at: where the session's own work begins. Nothing when git cannot say. */
+async function startCommit(copy: string, git: GitRunner): Promise<{ baseCommit?: string }> {
+  const commit = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], copy).catch(() => '')).trim()
   return commit ? { baseCommit: commit } : {}
 }
 
 /**
- * The checkout goes once its branch holds everything in it (the branches rule) and all of that is
+ * The copy goes once its branch holds everything in it (the branches rule) and all of that is
  * merged already. The branch stays on this computer: nothing is pushed here, publishing is the
- * agent's when it was asked, the person's otherwise. A dirty tree keeps the checkout, and so does a
+ * agent's when it was asked, the person's otherwise. A dirty tree keeps the copy, and so does a
  * branch holding work not merged yet (#2416): a message sent to the session later goes on there, with
- * what it built, and the sweep takes the checkout once the work is merged. So does a session that
+ * what it built, and the sweep takes the copy once the work is merged. So does a session that
  * committed nothing: its next message goes on there with what it installed and built, the files
- * git ignores, and the sweep takes the checkout once the session has had none for a while (`keepEmpty`).
+ * git ignores, and the sweep takes the copy once the session has had none for a while (`keepEmpty`).
  * As it ends (`copies`), a session keeps, of its copies of repos, the ones that hold work: the ones it never
  * touched go, the ones added while it went on too.
  */
-export async function release({ id, project, checkout, baseCommit, keepEmpty, merged, copies }: EndedSession, git: GitRunner = nodeGitRunner()): Promise<ReleasedFolder> {
+export async function release({ id, project, copy, baseCommit, keepEmpty, merged, copies }: EndedSession, git: GitRunner = nodeGitRunner()): Promise<ReleasedFolder> {
   const reclaimed =
-    checkout === undefined
-      ? ({ ok: false, reason: 'no checkout' } as const)
-      : await reclaimWorktree(project.dir, checkout, { birthBranch: agentBranchName(id), ...(baseCommit !== undefined ? { from: baseCommit } : {}), keepWork: { empty: keepEmpty, ...(merged ? { merged } : {}) }, git }).catch(
+    copy === undefined
+      ? ({ ok: false, reason: 'no copy' } as const)
+      : await reclaimWorktree(project.dir, copy, { birthBranch: agentBranchName(id), ...(baseCommit !== undefined ? { from: baseCommit } : {}), keepWork: { empty: keepEmpty, ...(merged ? { merged } : {}) }, git }).catch(
           (err: unknown) => ({ ok: false, reason: errorMessage(err) }) as const,
         )
   if (copies) await dropUntouchedCopies(sessionsHome(), id, git).catch(() => {})

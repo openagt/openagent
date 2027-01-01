@@ -7,23 +7,23 @@ import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nodeGitRunner } from '@openagt/git'
 import { CLI_BIN_DIR } from './bin-dir.js'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { commandDirs, pathWithCommands } from './command-link.js'
 import { OWN_SKILL } from './skill-links.js'
 
-// A session's commands are on its agent's PATH, never in its checkout, whose node_modules the project's
+// A session's commands are on its agent's PATH, never in its copy, whose node_modules the project's
 // package manager rewrites on every install; and no skill sends the agent to npm for them.
 
 const git = nodeGitRunner()
 
-test("a checkout holds nothing in node_modules: the project's package manager has nothing of the session's to delete", async () => {
+test("a copy holds nothing in node_modules: the project's package manager has nothing of the session's to delete", async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'command-link-')))
   try {
     await git(['init', '-q', '-b', 'main'], repo)
     await writeFile(join(repo, 'README.md'), 'hi\n')
     await git(['add', '-A'], repo)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init'], repo)
-    const { path } = await createCheckout(repo, { sessionId: 'a1' })
+    const { path } = await createCopy(repo, { sessionId: 'a1' })
     assert.equal(await lstat(join(path, 'node_modules')).then(() => true, () => false), false)
     assert.equal((await git(['status', '--porcelain'], path)).trim(), '')
   } finally {

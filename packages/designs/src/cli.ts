@@ -24,7 +24,7 @@ import { completeDesign, designIn, markBuilt, pickBoard, writeDesignFile } from 
 /**
  * The command line over the project's designs: what an agent writes a design with, and reads it
  * back with. The designs are kept in the project's data on this computer, never in the repository:
- * everyone on this OpenAgent sees them as they are written, from whichever checkout of the project.
+ * everyone on this OpenAgent sees them as they are written, from whichever copy of the project.
  */
 
 export const USAGE = `usage: designs <command>

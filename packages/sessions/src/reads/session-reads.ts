@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { worksInFolder, type WorksIn, type GitBranchesFacts } from '../folder/branches-options.js'
-import { worktreeDirEntries, worktreePath } from '../folder/own-folder.js'
+import { projectCopies, copyPath } from '../folder/own-folder.js'
 import { listSessionFolders, sessionFolder } from '../folder/session-folders.js'
 import { publishedBranch, worktreeBranch } from '@openagt/git'
 import { readFile, stat } from 'node:fs/promises'
@@ -23,15 +23,15 @@ import type { SessionFeedEvent } from '../log/stream.js'
 import { partialReader, tailSessionEvents, type TailTarget } from './events-tail.js'
 
 // What this computer's host answers of its sessions (`list`, `events`): read off the
-// files agent-driver writes, the live card and diary in a working session's checkout and the session's
+// files agent-driver writes, the live card and diary in a working session's copy and the session's
 // record in the project's data. A read never writes: a session whose process died is closed by the
 // sweep (`engine/sweep.ts`), not by whoever reads it.
 
-/** A session's own folder while it has one: its checkout of the project, the folder in its place of a session that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
+/** A session's own folder while it has one: its copy of the project, the folder in its place of a session that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
 export interface OwnFolder {
   id: string
   path: string
-  /** The branch it has out now, for a checkout of the project. */
+  /** The branch it has out now, for a copy of the project. */
   branch?: string
 }
 
@@ -50,15 +50,15 @@ export function standing(record: SessionCard | undefined, live: SessionCard | un
 }
 
 /**
- * The folders a project's sessions work in now: each checkout under its `.branches/`, at the branch it
- * has out while git can read it there, or each session's folder in the sessions home. A checkout
+ * The folders a project's sessions work in now: each copy under its `.branches/`, at the branch it
+ * has out while git can read it there, or each session's folder in the sessions home. A copy
  * git cannot read (its clean-up is removing it) is still its session's folder.
  */
 export async function sessionFolders(dir: string): Promise<OwnFolder[]> {
   const home = await sessionsHomeOf(dir)
   if (home !== undefined) return listSessionFolders(home)
   return Promise.all(
-    (await worktreeDirEntries(dir)).map(async entry => {
+    (await projectCopies(dir)).map(async entry => {
       const branch = await worktreeBranch(entry.path).catch(() => undefined)
       return { id: entry.sessionId, path: entry.path, ...(branch !== undefined ? { branch } : {}) }
     }),
@@ -68,7 +68,7 @@ export async function sessionFolders(dir: string): Promise<OwnFolder[]> {
 /** The session's folder while it is there: see {@link sessionFolders}. */
 export async function folderOf(dir: string, id: string): Promise<OwnFolder | undefined> {
   const home = await sessionsHomeOf(dir)
-  const path = home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
+  const path = home !== undefined ? sessionFolder(home, id) : copyPath(dir, id)
   if (!(await stat(path).then(found => found.isDirectory(), () => false))) return undefined
   const branch = home !== undefined ? undefined : await worktreeBranch(path).catch(() => undefined)
   return { id, path, ...(branch !== undefined ? { branch } : {}) }
@@ -82,7 +82,7 @@ export function workedIn(card: Pick<Partial<SessionCard>, 'caller'>): WorksIn {
 
 /**
  * The session's own folder while its work, or its live record, is there: a session's folder, the folder of a
- * session that works in the project's own, or a checkout of the project with a `.git` of its own; without one, git in that folder would read the project's own checkout, and its
+ * session that works in the project's own, or a copy of the project with a `.git` of its own; without one, git in that folder would read the project's own folder, and its
  * branch would pass for the session's.
  */
 export async function ownFolder(dir: string, id: string): Promise<OwnFolder | undefined> {
@@ -97,8 +97,8 @@ async function hasGit(folder: OwnFolder): Promise<boolean> {
 }
 
 /**
- * The folder the work of the session of `card` is in while that is there (`SessionSummary.checkout`), `folder` its own:
- * the project's, `dir`, for a session that works there; else its checkout, or its session's folder in the sessions home (`sessions`).
+ * The folder the work of the session of `card` is in while that is there (`SessionSummary.folder`), `folder` its own:
+ * the project's, `dir`, for a session that works there; else its copy, or its session's folder in the sessions home (`sessions`).
  */
 async function workFolder(dir: string, inSessionsHome: boolean, card: SessionCard, folder: OwnFolder | undefined): Promise<string | undefined> {
   if (!inSessionsHome && workedIn(card) === 'folder') return dir
@@ -150,7 +150,7 @@ export async function listedSessions(dir: string, project: string | undefined, w
 /**
  * The lists being read, by the folder and the project they are of, and the sessions they name. A page asks a
  * project's sessions a dozen times at once (its list, each module's rows of it, what waits on the
- * person), and each of them read every checkout and every card again: the session page's batch
+ * person), and each of them read every copy and every card again: the session page's batch
  * made 7,000 file calls and 2,160 process checks, on OpenAgent's one thread.
  */
 const reading = new WeakMap<SessionReadsDeps, Map<string, Promise<SessionSummary[]>>>()
@@ -191,7 +191,7 @@ async function readSessions(dir: string, project: string | undefined, ids: reado
   const person = sessions.some(({ card }) => unkept(card)) ? await gitUserOf(dir) : undefined
   const inSessionsHome = (await sessionsHomeOf(dir)) !== undefined
   const summaries = await Promise.all(
-    sessions.map(async ({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, branch: folder?.branch, checkout: await workFolder(dir, inSessionsHome, card, folder), agents, deps })),
+    sessions.map(async ({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, branch: folder?.branch, folder: await workFolder(dir, inSessionsHome, card, folder), agents, deps })),
   )
   return summaries.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
@@ -239,7 +239,7 @@ export function copyPullRequests(value: unknown): CopyPullRequest[] | undefined 
 interface SummaryAt {
   project: string | undefined
   branch: string | undefined
-  checkout: string | undefined
+  folder: string | undefined
   agents: readonly CodingAgent[]
   deps: Pick<SessionReadsDeps, 'here' | 'isAlive'>
 }
@@ -287,7 +287,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
   const status: SessionStatus = card.status === 'running' ? 'working' : card.status
   const computer = text(card, 'host')
   const options = card.caller?.['options']
-  // The branch the checkout has out now: the agent renames its branch as it works, and its card learns the name at the end.
+  // The branch the copy has out now: the agent renames its branch as it works, and its card learns the name at the end.
   const branch = at.branch ?? card.branch
   const baseCommit = text(card, 'baseCommit')
   const landed = text(card, 'landed')
@@ -342,10 +342,10 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
     ...(computer !== undefined && /^[A-Za-z0-9._-]{1,253}$/.test(computer) ? { computer } : {}),
     ...(typeof ticket === 'string' ? { ticket } : {}),
     ...(workspace !== undefined ? { workspace } : {}),
-    ...(at.checkout !== undefined ? { checkout: at.checkout } : {}),
+    ...(at.folder !== undefined ? { folder: at.folder } : {}),
     ...(codingAgentSessionId !== undefined ? { codingAgentSession: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
     // Ended clean while the process its card names is alive here: it is saving the session's record and
-    // cleaning up its checkout, and a row that said "done" through that read as finished with nothing coming.
+    // cleaning up its copy, and a row that said "done" through that read as finished with nothing coming.
     ...(card.status === 'done' && typeof pid === 'number' && computer === at.deps.here && at.deps.isAlive(pid) ? { saving: true as const } : {}),
     // Says it works, under a process of this computer's that is gone: read as it is, for the sweep to end.
     ...(card.status === 'running' && typeof pid === 'number' && computer === at.deps.here && !at.deps.isAlive(pid) ? { gone: true as const } : {}),
@@ -358,7 +358,7 @@ const STARTING_MS = 30_000
 /**
  * Where a session's diary is, for the tail that follows it: a file while the session has its folder, the
  * finished session's lines once it has none, or nowhere yet (`pending`: started a moment ago, or
- * resumed with its checkout on its way back, its record saying it is running). Nothing for an id
+ * resumed with its copy on its way back, its record saying it is running). Nothing for an id
  * that is no session's.
  */
 export async function diaryOf(dir: string, id: string): Promise<TailTarget<AnyDiaryLine> | undefined> {
@@ -379,7 +379,7 @@ export async function wholeDiary(dir: string, id: string): Promise<AnyDiaryLine[
 /**
  * A session's events, as its page follows them: the diary's lines from the start, read as events, the
  * end-of-replay marker once they are in, the message being written as it changes, and every line
- * after, across the diary's move from the session's checkout to its record (`events-tail.ts`). A session
+ * after, across the diary's move from the session's copy to its record (`events-tail.ts`). A session
  * with neither a folder nor a record, long after its start, is no session here: nothing comes.
  */
 export async function* sessionEvents(dir: string, id: string, signal: AbortSignal): AsyncGenerator<SessionFeedEvent> {

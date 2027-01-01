@@ -51,7 +51,7 @@ import { folderName } from '../src/repo-names.js'
 // on, as committed on this computer, then what origin has now, read each time the menu opens, with a
 // search for a repository that has hundreds. The button reads the pick itself, so where a Start
 // begins is on screen with the menu shut. The pick holds for every next session of the project on this
-// computer (`START_FROM`), and the session's checkout step reads it. Drawn only where it is obeyed: a
+// computer (`START_FROM`), and the session's copy step reads it. Drawn only where it is obeyed: a
 // project with a remote whose folder is on a branch. A session's menu says the branch it started
 // from, as its record vouches for it, and the one it works on in the hover; a profile's editor,
 // for any project, draws nothing.

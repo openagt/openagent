@@ -48,13 +48,13 @@ test("Merge PR on a request that is green already merges it, and the project's f
     const folder = join(root, 'project')
     await clone(folder)
     const base = (await plain(['rev-parse', 'HEAD'], folder)).trim()
-    // The session's work, on its branch in its checkout; the folder stays on main, clean.
-    const checkout = join(folder, '.branches', `agent-${SESSION}`)
-    await plain(['worktree', 'add', '-q', '-b', 'agent-footer', checkout], folder)
+    // The session's work, on its branch in its copy; the folder stays on main, clean.
+    const copy = join(folder, '.branches', `agent-${SESSION}`)
+    await plain(['worktree', 'add', '-q', '-b', 'agent-footer', copy], folder)
     await excludeFromGit(folder, '/.branches', undefined, plain)
-    await writeFile(join(checkout, 'footer.md'), 'footer\n')
-    await plain(['add', '-A'], checkout)
-    await plain(['commit', '-q', '-m', 'Add a footer'], checkout)
+    await writeFile(join(copy, 'footer.md'), 'footer\n')
+    await plain(['add', '-A'], copy)
+    await plain(['commit', '-q', '-m', 'Add a footer'], copy)
 
     let state = 'OPEN'
     const gh: GhRunner = async args => {

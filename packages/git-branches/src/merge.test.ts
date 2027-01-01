@@ -5,7 +5,7 @@ import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { mergeBranch } from './merge.js'
 import { leaveFolder, openInFolder } from '@openagt/sessions/folder'
 import { reclaimWorktree } from './reclaim.js'
@@ -36,16 +36,16 @@ async function commit(path: string, file: string, text: string, message: string)
 const has = (repo: string, ref: string): Promise<boolean> => git(['rev-parse', '--verify', '--quiet', ref], repo).then(out => out.trim() !== '', () => false)
 const head = async (repo: string): Promise<string> => (await git(['rev-parse', 'HEAD'], repo)).trim()
 
-test("an agent's branch that still has its checkout is merged into the default branch and kept: the checkout is not removed under an agent working in it", async () => {
+test("an agent's branch that still has its copy is merged into the default branch and kept: the copy is not removed under an agent working in it", async () => {
   const repo = await localRepo()
   try {
     const start = await head(repo)
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session1' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session1' }, git)
     await commit(path, 'hello.txt', 'hi\n', 'work')
     const tip = await head(path)
     // The default branch moved on meanwhile, in another file: a real merge, not a fast-forward.
     await commit(repo, 'other.txt', 'other\n', 'mine')
-    // Something the agent keeps in its checkout and never commits (its diary) must survive the merge.
+    // Something the agent keeps in its copy and never commits (its diary) must survive the merge.
     await mkdir(join(path, '.openagent'), { recursive: true })
     await writeFile(join(path, '.openagent', 'session1.jsonl'), '{"kind":"said"}\n')
     await appendFile(join(repo, '.git', 'info', 'exclude'), '.openagent/\n')
@@ -53,10 +53,10 @@ test("an agent's branch that still has its checkout is merged into the default b
     assert.deepEqual(await mergeBranch(repo, branch, git), { ok: true, branch, into: 'main', commit: tip, from: start, deleted: false })
     assert.equal(await readFile(join(repo, 'hello.txt'), 'utf8'), 'hi\n', "the work is in the project's folder")
     assert.equal(await readFile(join(repo, 'other.txt'), 'utf8'), 'other\n')
-    assert.equal(await has(repo, `refs/heads/${branch}`), true, 'the branch stays with its checkout')
-    assert.equal(await readFile(join(path, '.openagent', 'session1.jsonl'), 'utf8'), '{"kind":"said"}\n', 'the checkout and what it holds are untouched')
+    assert.equal(await has(repo, `refs/heads/${branch}`), true, 'the branch stays with its copy')
+    assert.equal(await readFile(join(path, '.openagent', 'session1.jsonl'), 'utf8'), '{"kind":"said"}\n', 'the copy and what it holds are untouched')
     await git(['merge-base', '--is-ancestor', tip, 'HEAD'], repo)
-    // Run by the agent itself, from inside its checkout: the same outcome, and its directory is still there.
+    // Run by the agent itself, from inside its copy: the same outcome, and its directory is still there.
     assert.deepEqual(await mergeBranch(repo, branch, git), { ok: true, branch, into: 'main', commit: tip, from: tip, deleted: false })
     assert.equal(await stat(path).then(s => s.isDirectory(), () => false), true)
   } finally {
@@ -64,11 +64,11 @@ test("an agent's branch that still has its checkout is merged into the default b
   }
 })
 
-test('a branch whose checkout is gone fast-forwards the default branch; a branch already in it is only deleted', async () => {
+test('a branch whose copy is gone fast-forwards the default branch; a branch already in it is only deleted', async () => {
   const repo = await localRepo()
   try {
     const start = await head(repo)
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session2' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session2' }, git)
     await commit(path, 'hello.txt', 'hi\n', 'work')
     const tip = await head(path)
     assert.equal((await reclaimWorktree(repo, path, { git })).ok, true)
@@ -86,7 +86,7 @@ test('a branch whose checkout is gone fast-forwards the default branch; a branch
 test("a branch is merged also for a person whose git merges only what is straight ahead (`merge.ff=only`)", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session4' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session4' }, git)
     await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
     await commit(repo, 'mine.txt', 'mine\n', 'mine')
     await git(['config', 'merge.ff', 'only'], repo)
@@ -100,7 +100,7 @@ test("a branch is merged also for a person whose git merges only what is straigh
 test("a merge the person has going in the project's folder is left as it is, the files they resolved too: nothing else is merged until it is finished", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session5' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session5' }, git)
     await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
     await git(['branch', 'mine'], repo)
     await commit(repo, 'index.html', '<h1>One</h1>\n', 'one')
@@ -122,10 +122,10 @@ test("a merge the person has going in the project's folder is left as it is, the
   }
 })
 
-test('a conflict changes nothing and names the files; uncommitted work in the checkout, another branch in the folder and no such branch are each refused', async () => {
+test('a conflict changes nothing and names the files; uncommitted work in the copy, another branch in the folder and no such branch are each refused', async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session3' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session3' }, git)
     await commit(path, 'index.html', '<h1>Theirs</h1>\n', 'theirs')
     await commit(repo, 'index.html', '<h1>Mine</h1>\n', 'mine')
     const before = await head(repo)
@@ -151,7 +151,7 @@ test('a conflict changes nothing and names the files; uncommitted work in the ch
 test("while a session works in the project's folder nothing is merged there, unless that session asks; once it ended, the merge goes", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { sessionId: 'session4' }, git)
+    const { path, branch } = await createCopy(repo, { sessionId: 'session4' }, git)
     await commit(path, 'feature.txt', 'f\n', 'feature')
     const before = await head(repo)
     await openInFolder(repo, 'session5', git)

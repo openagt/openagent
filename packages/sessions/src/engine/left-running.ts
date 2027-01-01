@@ -7,7 +7,7 @@ import { byGivenName } from '../given-name.js'
 import { parseDiary, type AnyDiaryLine, type CardStatus } from '../record.js'
 import { findSession } from '../record-store.js'
 import { liveDir } from './live-card.js'
-import { cardOf, checkoutOf, processOf } from './host.js'
+import { cardOf, ownFolderOf, processOf } from './host.js'
 
 /**
  * What the sessions of this computer leave running (#2608), by session: the processes its agent
@@ -214,8 +214,8 @@ export interface LeftRead {
 }
 
 /** A working session's diary, or `undefined` when it cannot be read now. */
-async function diaryOf(checkout: string, id: string): Promise<AnyDiaryLine[] | undefined> {
-  const raw = await readFile(join(liveDir(checkout), logDiaryFile(id)), 'utf8').catch(() => undefined)
+async function diaryOf(copy: string, id: string): Promise<AnyDiaryLine[] | undefined> {
+  const raw = await readFile(join(liveDir(copy), logDiaryFile(id)), 'utf8').catch(() => undefined)
   return raw === undefined ? undefined : parseDiary(raw)
 }
 
@@ -239,7 +239,7 @@ export async function leftRunning(places: readonly SessionPlace[], only?: string
         return undefined
       }
       const processes = leftTrees(leftOf(seen, { id: sessionId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
-      const diary = found.status === 'running' ? await diaryOf(await checkoutOf(found.place.dir, sessionId), sessionId) : []
+      const diary = found.status === 'running' ? await diaryOf(await ownFolderOf(found.place.dir, sessionId), sessionId) : []
       if (diary === undefined) {
         unread.push(sessionId)
         return undefined

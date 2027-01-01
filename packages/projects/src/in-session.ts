@@ -9,9 +9,9 @@ import { nodeGitRunner, projectNameOf, repositoryAddress, type GitRunner } from 
 // the projects on this computer's list. The repos the project adds beside its own are `beside.ts`'s.
 
 /**
- * The project's folder holds its repository: a session makes its checkout of it next. A project added
+ * The project's folder holds its repository: a session makes its copy of it next. A project added
  * by its address is cloned when it is added, behind the answer (`server.ts`): until the clone has
- * landed its folder is no repository, and the session says so rather than failing on a checkout.
+ * landed its folder is no repository, and the session says so rather than failing on a copy.
  */
 export async function repositoryHere({ dir, name }: Pick<ProjectRef, 'dir' | 'name'>, settings: Pick<Settings, 'get'>, git: GitRunner = nodeGitRunner()): Promise<void> {
   const top = (await git(['rev-parse', '--show-toplevel'], dir).catch(() => '')).trim()

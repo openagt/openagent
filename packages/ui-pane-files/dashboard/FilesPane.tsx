@@ -37,7 +37,7 @@ import { closeFile, openFile, setFilesSetting, showFile, useFilesSettings, useOp
 // its button then shows the tree in the file's place, until a file is opened from it.
 //
 // The tree is the project's own files (the `project` read) on its page, and a session's (the `tree`
-// read) on the session's page: its checkout, then its branch, then its merge commit, so a finished session
+// read) on the session's page: its copy, then its branch, then its merge commit, so a finished session
 // keeps showing its files; a session that changed nothing shows the project's files, and a session whose
 // files none of those still holds says so in one line. No file is marked changed: what a session
 // changed is another pane's to list. It is a viewer, not an editor. A session's scratch folder, the
@@ -48,7 +48,7 @@ const EMPTY_FILES: string[] = []
 
 /** Where a session's tree was read from, in the words the caption says it. */
 function sourceCaption(tree: SessionTree): string | undefined {
-  if (tree.source === 'checkout') return 'From the session’s folder'
+  if (tree.source === 'copy') return 'From the session’s folder'
   if (tree.source === 'branch') return `From branch ${tree.branch}`
   if (tree.source === 'merge') return `From the merge of #${tree.number}`
   if (tree.source === 'landed') return 'From the session’s last commit'
@@ -262,7 +262,7 @@ export function FilesPane({ projectId, sessionId, activity, show, context, copie
     [projectId, sessionId],
     sessionId ? { remember: treeKey(projectId, sessionId) } : undefined,
   )
-  // A session whose files move (its checkout reclaimed as it ends, its branch not read yet) answers
+  // A session whose files move (its copy reclaimed as it ends, its branch not read yet) answers
   // pending for a moment: the tree it last showed stays until the new place answers, never a blank.
   const lastTree = useRef<{ sessionId: string; tree: SessionTree } | null>(null)
   if (sessionId && answer && 'files' in answer) lastTree.current = { sessionId, tree: answer }
@@ -275,7 +275,7 @@ export function FilesPane({ projectId, sessionId, activity, show, context, copie
     const timer = setTimeout(reloadTree, 300)
     return () => clearTimeout(timer)
   }, [activity, reloadTree])
-  // A session still starting has its checkout within seconds: asked again sooner than the poll.
+  // A session still starting has its copy within seconds: asked again sooner than the poll.
   const pending = answer?.source === 'pending' || answer?.source === 'starting'
   useEffect(() => {
     if (!pending) return
@@ -349,7 +349,7 @@ export function FilesPane({ projectId, sessionId, activity, show, context, copie
     if (files.length === 0) return line('This session has no repo.')
   }
   if (sessionId && !copiesOnly && (treeState === 'unknown' || sessionTree?.source === 'pending')) return waiting
-  // No checkout, no branch and no merge commit on this computer: say so rather than show the
+  // No copy, no branch and no merge commit on this computer: say so rather than show the
   // project's own files, which reads as "these are the session's".
   if (sessionId && !copiesOnly && sessionTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
   if (!sessionId && projectState === 'unknown') return waiting

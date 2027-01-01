@@ -28,7 +28,7 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
 
-/** What a save of an automation's file answered: the file, where a session's checkout starts, and whether it is kept on this computer alone. */
+/** What a save of an automation's file answered: the file, where a session's copy starts, and whether it is kept on this computer alone. */
 type Written = ReturnType<typeof savedFile>
 
 /** The pace this computer holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */

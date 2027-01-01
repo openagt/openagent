@@ -16,7 +16,7 @@ export type Holder = { ok: true; holder: string } | { ok: false; reason: 'no-ide
 export async function holderOf(cwd: string, git: GitRunner = nodeGitRunner(), env: NodeJS.ProcessEnv = process.env): Promise<Holder> {
   const id = env[SESSION_ID_ENV]?.trim()
   if (id) return { ok: true, holder: id }
-  const checkout = await checkoutRoot(cwd, git)
-  const branch = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], checkout).catch(() => '')).trim()
+  const copy = await checkoutRoot(cwd, git)
+  const branch = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], copy).catch(() => '')).trim()
   return branch && branch !== 'HEAD' ? { ok: true, holder: branch } : { ok: false, reason: 'no-identity' }
 }

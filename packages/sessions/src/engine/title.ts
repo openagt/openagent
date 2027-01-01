@@ -26,8 +26,8 @@ import type { Driver, CodingAgentSession, ReadyPrompt } from '@openagt/agent-dri
 // reports counts, never a price. A person who would rather not pay at all turns naming off in
 // Settings, on either agent, and the session keeps their own words.
 //
-// The call is given an empty directory of its own, not the session's checkout. A coding agent in a
-// checkout reads it: asked in the session's own folder, Haiku looked around and answered "The file is
+// The call is given an empty directory of its own, not the session's copy. A coding agent in a
+// copy reads it: asked in the session's own folder, Haiku looked around and answered "The file is
 // `hello.sh` in the branch agent-2026-10-14T06-27…" — a sentence about the work, not a name. With
 // nothing to look at, the prompt is all it has.
 //
@@ -235,7 +235,7 @@ export async function sweepNamingDirs(parent: string = tmpdir(), staleMs: number
 
 /**
  * Start a naming session: the coding agent on its small model, with no tools, in an empty folder of
- * its own (the top of this file says why). Never inside the session's checkout either: an untracked
+ * its own (the top of this file says why). Never inside the session's copy either: an untracked
  * folder there is a dirty tree, and the branches rule never reclaims one. `undefined` for an agent
  * with no small model ({@link Driver.namingModel}); a session that cannot start rejects, its folder already gone.
  */

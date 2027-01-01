@@ -130,7 +130,7 @@ export function planBody(plan: string): string {
 
 /**
  * The agent a claim names, when the lock's holder is one of the project's sessions: a lock names an
- * session id — the same id the session's checkout is named with — so a claim a session made resolves to the
+ * session id — the same id the session's copy is named with — so a claim a session made resolves to the
  * session's page and its session name; any other holder (another computer's, a branch name) is shown
  * as written by the caller.
  */

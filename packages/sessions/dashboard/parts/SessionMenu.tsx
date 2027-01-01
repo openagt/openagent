@@ -37,7 +37,7 @@ export interface SessionMenuOf {
   session: SessionInfo | null
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
-  /** An ended session that kept a checkout of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
+  /** An ended session that kept a copy of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
   ownFolder: boolean | undefined
   /** It works in the project's own folder: it has no branch of its own, and what it changed there stays the person's. */
   inFolder?: boolean | undefined
@@ -50,7 +50,7 @@ export interface SessionMenuOf {
 /**
  * A session's menu, the same wherever it opens: its name in its page's top bar (SessionActionsMenu),
  * its row in the sidebar (SessionRowMenu). Its pin, its rename, the link to its page, its folder, its editor, its
- * session link, the command that resumes it, the modules' items (git-branches' Remove worktree, the git
+ * session link, the command that resumes it, the modules' items (git-branches' Remove session's folder, the git
  * host's Open on the host), and Stop, Delete. `overlay` is drawn beside the menu, not in it: the
  * dialogs its items open stay once the menu is shut.
  *
@@ -61,11 +61,11 @@ export interface SessionMenuOf {
 export function useSessionMenu({ projectId, sessionId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
   const codingAgentSessionLink = describeCodingAgentSessionLink(session)
 
-  // Whether this session still has a checkout of its own. A live agent is working in one; a finished
+  // Whether this session still has a copy of its own. A live agent is working in one; a finished
   // session only keeps one while its work has not reached the remote (#737/E5), since that is what
   // teardown waits for before reclaiming it. Without this the folder item promised the session's
   // folder and silently opened the project root instead, because the server part's `open` falls back
-  // there once the worktree is gone.
+  // there once the copy is gone.
   const hasOwnFolder = live || ownFolder
   const folderGone = hasOwnFolder === false ? 'This session has no folder of its own' : undefined
 
@@ -115,7 +115,7 @@ export function useSessionMenu({ projectId, sessionId, live, name, session, resu
       <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.sessionHref(projectId, sessionId), window.location.origin).href)}>
         {copied === 'link' ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <Link className="h-3.5 w-3.5 shrink-0" />} {copied === 'link' ? 'Copied' : 'Copy link'}
       </DropdownMenuItem>
-      {/* Named for what it actually opens (#1195): once a session's worktree is gone this
+      {/* Named for what it actually opens (#1195): once a session's copy is gone this
           resolves to the project root, and calling that "the session's folder" was a lie the
           user could not see. */}
       <DropdownMenuItem

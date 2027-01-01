@@ -230,7 +230,7 @@ test("the skills the plugins on in the project give its sessions schedule comman
       commandDirs: ['/pkgs/queue/bin', '/pkgs/tickets/bin'],
     })
     const queue = (await readSchedule(repo, fakePlugins(), readSkills)).commands.find(c => c.name === 'work-queue')!
-    assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a session on either agent')
+    assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the copy of a session on either agent')
     // An automation kept on this computer named like a plugin's skill: neither is listed, and the line says whose the name is.
     await mkdir(join(repo, OWN_AUTOMATIONS_DIR), { recursive: true })
     await writeFile(join(repo, OWN_AUTOMATIONS_DIR, 'work-queue.md'), skill('work-queue', 'schedule:\n  every: 1d\n'))

@@ -58,7 +58,7 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
       </ModulesContext.Provider>,
     )
     openMenu()
-    // No retained worktree here, so the folder item names the project root it will actually open.
+    // No retained copy here, so the folder item names the project root it will actually open.
     await waitFor(() => expect(screen.getByText('Open on GitHub')).toBeTruthy())
     expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Rename…', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
   })
@@ -105,15 +105,15 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
     expect(await screen.findByText('Copied')).toBeTruthy()
   })
 
-  test('opening the folder addresses this session, whichever checkout it resolves to', async () => {
+  test('opening the folder addresses this session, whichever copy it resolves to', async () => {
     render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Open project folder'))
     await waitFor(() => expect(openSession).toHaveBeenCalledWith('p1', { sessionId: 'session-1', target: 'files' }))
   })
 
-  test("names the folder item for what it opens once the session's worktree is gone (#1195)", async () => {
-    // A finished, non-retained session has no checkout of its own, so the item resolves to the project
+  test("names the folder item for what it opens once the session's copy is gone (#1195)", async () => {
+    // A finished, non-retained session has no copy of its own, so the item resolves to the project
     // root. Promising "the session's folder" there was a lie the user could not see.
     render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
@@ -124,8 +124,8 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
     expect((await screen.findByRole('menuitem', { name: 'Open the project' })).title).toBe('This session has no folder of its own')
     cleanup()
 
-    // A retained worktree still exists, so the session wording is honest again.
-    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} retainedWorktree onDeleted={vi.fn()} />)
+    // A retained copy still exists, so the session wording is honest again.
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} keptFolder onDeleted={vi.fn()} />)
     openMenu()
     expect(await screen.findByText("Open session's folder")).toBeTruthy()
     fireEvent.click(screen.getByText('Open in editor'))

@@ -79,7 +79,7 @@ declare module '@openagt/ui/module' {
     'chat.menu': { projectId: string; sessionId: string }
     /**
      * The bar above an ended session's message box: its work's next step (Commit, Open PR, Merge…),
-     * for the session's own checkout, or for one of its copies of repos (`repo`, by its name).
+     * for the session's own copy, or for one of its copies of repos (`repo`, by its name).
      */
     'chat.handoff': {
       projectId: string
@@ -151,7 +151,7 @@ export interface UiPaneProps {
   sessionId?: string
   /** How many events the session's feed has shown: it grows each time the agent does something. Absent on the project's own page. */
   activity?: number
-  /** On a pane that lists what a session changed (`changes`): the changed file a click in the chat asked to see, by its path in the checkout or whole. `at` tells one ask from the next. */
+  /** On a pane that lists what a session changed (`changes`): the changed file a click in the chat asked to see, by its path in the copy or whole. `at` tells one ask from the next. */
   reveal?: { path: string; at: number }
   /** On a pane that shows a session's files (`files`): the file a click in the chat asked to see, by its path as the agent named it. `at` tells one ask from the next. */
   show?: { path: string; at: number }
@@ -238,7 +238,7 @@ export interface UiChatPartProps extends UiSessionProps {
   working: boolean
   /** The session has ended: what its work holds is read, and its next steps are offered (`chat.handoff`). */
   ended: boolean
-  /** It ended, and its clean-up is still going: its record being saved, its checkout cleaned up. */
+  /** It ended, and its clean-up is still going: its record being saved, its copy cleaned up. */
   saving: boolean
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string

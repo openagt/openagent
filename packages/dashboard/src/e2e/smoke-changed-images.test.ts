@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync, crc32 } from 'node:zlib'
 import { test } from 'node:test'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 // A changed image in the Changes pane, laid out in a real browser (smoke.ts): its Before and its
@@ -46,11 +46,11 @@ test('a changed SVG with no size of its own and a changed PNG each show their Be
   git(demo().project.cwd, 'add', '-A')
   git(demo().project.cwd, 'commit', '-qm', 'favicon and banner')
   await flow('changed-images', async page => {
-    // On a branch of its own, Commit picked: what this looks at is its checkout.
+    // On a branch of its own, Commit picked: what this looks at is its copy.
     await pickFinish(page, 'Commit')
     await start(page, 'commit the new colours')
     const session = await runIn('commit the new colours', ['done'])
-    put(worktreePath(demo().project.cwd, session.id), 'after')
+    put(copyPath(demo().project.cwd, session.id), 'after')
     await page.reload()
     await page.locator('[aria-label="shop: its changes"] >> visible=true').first().click()
     for (const file of ['favicon.svg', 'banner.png']) {

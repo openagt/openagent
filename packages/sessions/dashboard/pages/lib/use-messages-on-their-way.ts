@@ -268,7 +268,7 @@ export function useMessagesOnTheirWay(
   // The message sent to the ended session, until its prompt line is in.
   const pending = sending && prompts <= sending.prompts ? sending : undefined
   return {
-    // A session just started writes its prompt line only once its record is saved and its checkout made.
+    // A session just started writes its prompt line only once its record is saved and its copy made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
     // later: for that one frame the message was in the chat twice.
     sending: pending?.text ?? (startedWith !== undefined && prompts === 0 ? startedWith : undefined),

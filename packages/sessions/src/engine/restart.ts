@@ -13,7 +13,7 @@ import { detachResume } from './runner.js'
  * their files (#3244, `across-updates.test.ts`). As the app stops, each working session is told to pause (a signal of its own to the
  * session's process): its agent's turn is interrupted where it is, as a Stop does, and its process ends
  * with the agent's, also when the agent only waits on work in the background; the session is recorded
- * `paused`, and keeps its checkout. What was said to it that the agent had not read waits for it,
+ * `paused`, and keeps its copy. What was said to it that the agent had not read waits for it,
  * after one line telling the agent OpenAgent restarted. Once the app is back, each paused session is
  * resumed with what waits for it, as a message to an ended session is: the line first.
  *

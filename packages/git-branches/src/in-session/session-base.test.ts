@@ -11,7 +11,7 @@ import { findSession, resumeSession, runCommand, runnerMark, git, removeRepo, te
 // A session told to start from a branch as origin has it, end to end on a real repository and a real
 // bare origin, with the agent faked. Its own file: `session.test.ts` is at the runner's time limit.
 
-/** A fake agent that notes the commit its checkout is on. */
+/** A fake agent that notes the commit its copy is on. */
 function looking(seen: { head: string }): Driver {
   return {
     id: 'fake',
@@ -46,7 +46,7 @@ test('a session started from a branch only origin has starts on origin\'s copy, 
     assert.equal(ended!.caller?.['baseCommit'], theirs, 'what the Changes pane measures from')
     assert.equal(runnerMark(ended!)?.base, publishedBase('feature-x'), 'what a resume of a branch gone everywhere starts again from')
 
-    // The empty branch went with the checkout: a resume makes it again from the same place, which no local branch of that name can take over.
+    // The empty branch went with the copy: a resume makes it again from the same place, which no local branch of that name can take over.
     await git(['branch', 'feature-x', 'main'], repo)
     seen.head = ''
     const continued = await resumeSession(repo, { id: outcome.id, text: 'Look again.', driver: looking(seen), now: () => new Date(NOW.getTime() + 60_000), ...testSession() })

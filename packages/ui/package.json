@@ -60,9 +60,9 @@
       "types": "./dist/person-info.d.ts",
       "default": "./dist/person-info.js"
     },
-    "./checkout-file": {
-      "types": "./dist/checkout-file.d.ts",
-      "default": "./dist/checkout-file.js"
+    "./repo-file": {
+      "types": "./dist/repo-file.d.ts",
+      "default": "./dist/repo-file.js"
     },
     "./image-file": {
       "types": "./dist/image-file.d.ts",

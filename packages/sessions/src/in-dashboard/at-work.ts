@@ -12,7 +12,7 @@ import { NO_PROJECT } from './module-sessions.js'
 export interface ActiveSession {
   projectId: string
   projectName: string
-  /** Which run this is (#738): a project can have several in flight, one per worktree. */
+  /** Which run this is (#738): a project can have several in flight, one per copy. */
   sessionId: string
   status: SessionMetaStatus
   /** The coding agent it is on, by its id, and the account of that agent's, as its record last said. */
@@ -44,13 +44,13 @@ export interface AtWorkDeps {
 }
 
 /**
- * The sessions at work: every one of each project's, one per worktree since #736, and the ones with
+ * The sessions at work: every one of each project's, one per copy since #736, and the ones with
  * no project, the most recently updated first. Forgiving: a project whose sessions cannot be read
  * contributes none.
  */
 export async function buildAtWork(projects: readonly ProjectRef[], { ofProject, withNoProject, host = hostname() }: AtWorkDeps): Promise<ActiveSession[]> {
   const active: ActiveSession[] = []
-  // One entry per session across projects: two checkouts of one repository share their records, so
+  // One entry per session across projects: two clones of one repository share their records, so
   // the same session is in both projects' lists; the first project to list it keeps it.
   const seen = new Set<string>()
   const add = (project: Pick<ProjectRef, 'id' | 'name'>, meta: SessionMeta): void => {

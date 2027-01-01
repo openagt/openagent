@@ -20,7 +20,7 @@ export interface SessionProject {
   dir: string
 }
 
-/** Where a session of a project works: the project's own folder, or a checkout and a branch of its own. */
+/** Where a session of a project works: the project's own folder, or a copy and a branch of its own. */
 export type WorksIn = 'folder' | 'branch'
 
 /** Whether a session on these options works in the project's own folder ({@link GitBranchesOptions.worksIn}): it has no branch, and publishes nothing. */
@@ -33,7 +33,7 @@ export interface GitBranchesOptions {
   /**
    * Where the session works: `folder`, the project's own folder as it is, on the branch it has out,
    * with the person's uncommitted edits and the files git ignores, no branch made and no commit
-   * asked for; else a checkout of its own, on a branch of its own, which the options below are
+   * asked for; else a copy of its own, on a branch of its own, which the options below are
    * about. Only a session started from the dashboard on a person's own computer is given the folder.
    */
   worksIn?: WorksIn
@@ -43,7 +43,7 @@ export interface GitBranchesOptions {
   branch?: string
   /**
    * The repos copied into the session's folder, each under its name there: where a session with no
-   * project works, beside the checkout of a session in a project. `base` is the branch of its origin a
+   * project works, beside the copy of a session in a project. `base` is the branch of its origin a
    * copy starts from, by its name; origin's default branch when none is named.
    */
   repos?: { name: string; from: string; base?: string }[]
@@ -54,9 +54,9 @@ export interface GitBranchesOptions {
   projects?: { name: string; dir: string }[]
 }
 
-/** git-branches' facts: the session's branch and where its own work begins on it, and how its checkout went. */
+/** git-branches' facts: the session's branch and where its own work begins on it, and how its copy went. */
 export interface GitBranchesFacts {
-  /** The branch the session's work is on: the one its checkout was made on, then the one the agent left it on. None for a folder with no branch. */
+  /** The branch the session's work is on: the one its copy was made on, then the one the agent left it on. None for a folder with no branch. */
   branch?: string
   /** The commit the session's own branch was made at, where its own work begins; none for a branch it was given. */
   baseCommit?: string
@@ -64,11 +64,11 @@ export interface GitBranchesFacts {
   landed?: string
   /** The session's branch was gone everywhere, and was made again for this resume from where its base is now. */
   again?: true
-  /** How the session's checkout went once the session ended: reclaimed, with the branches that went with it, or kept and why. */
+  /** How the session's copy went once the session ended: reclaimed, with the branches that went with it, or kept and why. */
   reclaimed?: { reclaimed: true; deleted?: string[] } | { reclaimed: false; reason: string }
   /**
    * The copies of the session's repos (`GitBranchesOptions.repos`) made for this start of a session in a
-   * project, beside its checkout: the folder they are in, the branch each is on, and the repos
+   * project, beside its copy: the folder they are in, the branch each is on, and the repos
    * copied now. The agent is told where they are before it starts.
    */
   copies?: { folder: string; branch: string; made: { name: string; from: string }[] }

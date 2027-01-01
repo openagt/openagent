@@ -28,7 +28,7 @@ async function fileTail(path: string, bytes: number): Promise<string | undefined
   }
 }
 
-/** The end of the diary of the session `id` of the project at `root`: in the session's checkout while it has one (a dirty one stays), else its record's. `undefined` when it cannot be read. */
+/** The end of the diary of the session `id` of the project at `root`: in the session's copy while it has one (a dirty one stays), else its record's. `undefined` when it cannot be read. */
 export async function diaryEnd(root: string, id: string): Promise<AnyDiaryLine[] | undefined> {
   const folder = await folderOf(root, id).catch(() => undefined)
   const diary = folder ? join(liveDir(folder.path), logDiaryFile(id)) : (await sessionFiles(root, id).catch(() => undefined))?.diary

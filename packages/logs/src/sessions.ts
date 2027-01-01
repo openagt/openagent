@@ -40,7 +40,7 @@ export interface SessionRow {
   base?: string
   /** Working, since when it waits, idle, on commands it runs in the background. */
   backgroundSince?: string
-  /** It works in the project's own folder, with no checkout of its own. */
+  /** It works in the project's own folder, with no copy of its own. */
   inFolder?: true
   /** It ended, and its record is still being saved. */
   saving?: true
@@ -115,7 +115,7 @@ const orNone = (read: Promise<Read[]>): Promise<Read[]> => read.catch(() => [])
 
 const promptedAt = (session: SessionSummary): string => session.promptedAt ?? session.startedAt
 
-/** `read` with the last prompted first. Two checkouts of one repository share their records: the first project to list a session keeps it. */
+/** `read` with the last prompted first. Two clones of one repository share their records: the first project to list a session keeps it. */
 function newestFirst(read: readonly Read[]): Read[] {
   const seen = new Set<string>()
   return read.filter(({ session }) => !seen.has(session.id) && seen.add(session.id)).sort((a, b) => promptedAt(b.session).localeCompare(promptedAt(a.session)))

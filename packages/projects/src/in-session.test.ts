@@ -71,7 +71,7 @@ test('with "Any projects", two projects of one name are offered as the dashboard
     await mkdir(join(dir, 'shop'))
     const settings = memorySettings()
     await settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
-    const { env, tell } = projectsToAdd('session13', { inProject: false, projects: await listedProjects(settings), resumed: false })
+    const { env, tell } = projectsToAdd({ inProject: false, projects: await listedProjects(settings), resumed: false })
     assert.equal(tell, projectsLine(['brillout/skills', 'openagt/skills', 'The shop']))
 
     const handed = projectsOf(env)

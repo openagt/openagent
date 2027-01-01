@@ -122,9 +122,9 @@ export interface CodingAgent {
    * `effort` is the one for a model, by its full id. Absent: it has no settings that are read.
    */
   saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
-  /** What would stop a session on it here, asked before a session spends a checkout: its CLI missing or signed out. */
+  /** What would stop a session on it here, asked before a session spends a copy: its CLI missing or signed out. */
   ready(opts: CodingAgentReadyOptions): Promise<DriverReadiness>
-  /** The driver a session's agent starts on, unrestricted: nobody is there to approve what its agent does in the session's checkout. */
+  /** The driver a session's agent starts on, unrestricted: nobody is there to approve what its agent does in the session's copy. */
   driver(opts: CodingAgentOptions): Driver
   /**
    * The command that picks one of its own sessions back up in a person's terminal (`claude --resume
@@ -224,7 +224,7 @@ export interface DriverStartOptions {
    */
   env?: Readonly<Record<string, string>>
   /**
-   * A folder outside {@link cwd} whose skills the agent has too, laid out as a checkout's are
+   * A folder outside {@link cwd} whose skills the agent has too, laid out as a copy's are
    * (`.claude/skills/<name>`, `.agents/skills/<name>`): the session's own, for a session that works in the
    * project's folder, where nothing of the session's is put. A driver whose agent takes none ignores it.
    */
@@ -758,7 +758,7 @@ export type DriverEvent =
   | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string; held?: true; seen?: SeenImage[]; images?: KeptImage[] }
   /**
    * A **subagent the wrapped CLI started inside its own session**: a second agent in the same
-   * process, on the same checkout, which the parent handed a task of its own. Nothing to do with
+   * process, on the same copy, which the parent handed a task of its own. Nothing to do with
    * this project's own subagents (separate sessions on separate branches) — this is the coding agent's
    * own tool, and a reader shows it as one row that is live and then is over.
    *
@@ -992,7 +992,7 @@ export interface SessionLog {
   settled(): Promise<void>
 }
 
-// Whether a coding agent can start a session here, asked before a session spends a checkout on it.
+// Whether a coding agent can start a session here, asked before a session spends a copy on it.
 
 /** What stands in the way of a session: problems stop it, warnings are said and do not. Each line names its own fix. */
 export interface DriverReadiness {

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { cutToPreview, readConfinedFile, safeRepoPath } from './checkout-file.js'
+import { cutToPreview, readConfinedFile, safeRepoPath } from './repo-file.js'
 import { IMAGE_FILE_MAX_BYTES, imageDataUrl } from './image-file.js'
 
 test('safeRepoPath rejects everything that is not a plain repo-relative path', () => {
@@ -30,7 +30,7 @@ test('safeRepoPath rejects everything that is not a plain repo-relative path', (
 })
 
 test('readConfinedFile reads a file whole, and one longer than anything shown of it only one byte past that', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'checkout-file-'))
+  const dir = await mkdtemp(join(tmpdir(), 'repo-file-'))
   await writeFile(join(dir, 'a.txt'), 'one\ntwo\n')
   await writeFile(join(dir, 'empty.txt'), '')
   await writeFile(join(dir, 'whole.png'), Buffer.alloc(IMAGE_FILE_MAX_BYTES, 1))
@@ -44,8 +44,8 @@ test('readConfinedFile reads a file whole, and one longer than anything shown of
   assert.equal(imageDataUrl('run.png', log), undefined, 'an image cut short is never sent as one')
 })
 
-test('readConfinedFile reads nothing outside the checkout, and nothing that is no file', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'checkout-file-'))
+test('readConfinedFile reads nothing outside the folder, and nothing that is no file', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'repo-file-'))
   const outside = await mkdtemp(join(tmpdir(), 'checkout-out-'))
   await writeFile(join(outside, 'secret.txt'), 'token')
   await symlink(join(outside, 'secret.txt'), join(dir, 'link.txt'))

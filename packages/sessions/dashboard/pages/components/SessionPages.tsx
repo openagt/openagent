@@ -11,7 +11,7 @@ import { BackgroundTasksPane } from './BackgroundTasksPane.js'
 import { PaneLayout, PanesProvider } from './Panes.js'
 import { ProjectHome } from './ProjectHome.js'
 import { SubagentsPanel } from './SubagentsPanel.js'
-import { Checkout, SessionCalls } from './ToolCalls.js'
+import { CopyPath, SessionCalls } from './ToolCalls.js'
 
 /**
  * The pages of sessions, each with its panes beside it (Panes): a project's "New agent session" page
@@ -123,11 +123,11 @@ export function SessionPages({
             subagents={
               subagents.length > 0 ? (
                 <SessionCalls.Provider value={sessionCalls}>
-                  <Checkout.Provider value={session?.workspace}>
+                  <CopyPath.Provider value={session?.workspace}>
                     <CallDetailsOf projectId={projectId} sessionId={sessionId}>
                       <SubagentsPanel projectId={projectId} sessionId={sessionId} events={events} live={session?.status === 'running'} />
                     </CallDetailsOf>
-                  </Checkout.Provider>
+                  </CopyPath.Provider>
                 </SessionCalls.Provider>
               ) : undefined
             }

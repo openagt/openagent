@@ -1860,12 +1860,12 @@ test('a working session of another computer is left to it; one of this computer 
   assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ session: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
 
-test("a pull request from the fork of the account its session worked as is that session's, though this computer's clone pushes to the project itself: the session's checkout pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
+test("a pull request from the fork of the account its session worked as is that session's, though this computer's clone pushes to the project itself: the session's copy pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-account-fork-'))
   try {
     const fromFork = (number: number, owner: string) => pr(number, { isCrossRepository: true, headRefName: 'agent-x', headRepository: { nameWithOwner: `${owner}/ticket-platform` }, comments: { nodes: [comment('suleimansh', 'Queue test comment: please answer this with the single word received.', '2026-12-06T17:24:02Z', 'OWNER', `IC_${number}`)] } })
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([fromFork(17, 'suleimansh-agent'), fromFork(18, 'someone')])) : 'HTTP/2.0 200 OK\n\n[]')
-    // The project's clone reads and pushes the project; only the session's own checkout pushes to the fork.
+    // The project's clone reads and pushes the project; only the session's own copy pushes to the fork.
     const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
     const session = (gitAccount?: string): SessionCard => ({ id: 'r1', startedAt: '2026-12-06T17:23:34.960Z', status: 'running', branch: 'agent-x', caller: { host: 'this-box', ...(gitAccount !== undefined ? { gitAccount } : {}), runner: { host: 'this-box' } } })
     const queued: { session: string; text: string }[] = []
@@ -2002,7 +2002,7 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its session 
   }
 })
 
-test("ticket-platform#19: a working session whose agent renamed its branch and opened its pull request from there is handed the comment mid-turn, its checkout's branches read as its page reads them; a branch it only passed through claims no one else's request; an ended session is its record's requests' too", async () => {
+test("ticket-platform#19: a working session whose agent renamed its branch and opened its pull request from there is handed the comment mid-turn, its copy's branches read as its page reads them; a branch it only passed through claims no one else's request; an ended session is its record's requests' too", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-tp19-'))
   try {
     const repo = 'https://github.com/suleimansh/ticket-platform'
@@ -2013,7 +2013,7 @@ test("ticket-platform#19: a working session whose agent renamed its branch and o
     const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(answer(prs)))
     const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
     const id = '2026-12-06T19-00-57-263Z'
-    // While it works: its record the marker, no branch; its live card the branch it was born on and its checkout.
+    // While it works: its record the marker, no branch; its live card the branch it was born on and its copy.
     const marker: SessionCard = { id, startedAt: '2026-12-06T19:00:57.533Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
     const working = async (_dir: string, card: SessionCard): Promise<SessionCard> => (card.status === 'running' ? { ...card, branch: `agent-${id}`, turnStartedAt: card.startedAt, caller: { ...card.caller, workspace: `/projects/tp/.branches/agent-${id}` } } : card)
     // Its reflog: the agent renamed its branch at 19:01:04, then checked main out a moment.
@@ -2046,7 +2046,7 @@ test("ticket-platform#19: a working session whose agent renamed its branch and o
   }
 })
 
-test("vikejs/vike#3858: a working session with no project, whose agent made a second checkout in its copy and opened a request from there, is handed a comment on it; one its account opened before it started, or another account's, is not; ended, every request its record names as its copy's is its own", async () => {
+test("vikejs/vike#3858: a working session with no project, whose agent made a second copy in its copy and opened a request from there, is handed a comment on it; one its account opened before it started, or another account's, is not; ended, every request its record names as its copy's is its own", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-3858-'))
   try {
     const repo = 'https://github.com/vikejs/vike'
@@ -2057,9 +2057,9 @@ test("vikejs/vike#3858: a working session with no project, whose agent made a se
     const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(answer(prs)))
     const git = async () => 'https://github.com/vikejs/vike.git\n'
     const id = '2026-12-08T06-57-33-642Z'
-    // A session with no project: no checkout of the project, its record the request of its copy's branch.
+    // A session with no project: no copy of the project, its record the request of its copy's branch.
     const session: SessionCard = { id, startedAt: '2026-12-08T06:57:33.642Z', turnStartedAt: '2026-12-08T07:50:00.000Z', status: 'running', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }] } }
-    // Its copy's branches: its own, and the one of the checkout it made in it.
+    // Its copy's branches: its own, and the one of the copy it made in it.
     const asks: string[] = []
     const worked = async (card: SessionCard, folder: string | undefined) => (asks.push(`${card.id} ${folder}`), ['agent-2026-12-08T06-57-33-642Z', 'agent-previous-page-context-hydration', 'main'])
     const handed: string[] = []
@@ -2074,7 +2074,7 @@ test("vikejs/vike#3858: a working session with no project, whose agent made a se
     ]
     assert.deepEqual(await look('a.json', [session], '2026-12-08T08:30:00Z'), [])
     assert.deepEqual(handed, [`New on your pull request #3858 (${repo}/pull/3858):`], '#3858 alone, mid-turn')
-    assert.deepEqual(asks, [`${id} undefined`], 'read with no checkout: its copies are')
+    assert.deepEqual(asks, [`${id} undefined`], 'read with no copy: its copies are')
 
     // Ended, its record names both of its copy's requests: a comment on #3858 wakes it.
     handed.length = 0

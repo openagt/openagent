@@ -28,7 +28,7 @@ import { LAUNCHER_ENV } from './update/launcher.js'
 
 /**
  * The dashboard process (#302). It is a pure projection of files: a session's tool keeps the session's
- * card and diary in the session's checkout, and the dashboard *tails* them, pushing each new line to
+ * card and diary in the session's copy, and the dashboard *tails* them, pushing each new line to
  * connected browsers. No session<->dashboard IPC: the files are the seam. OpenAgent runs no agent:
  * a Start, and what a person says to a session, are `@openagt/sessions`'s, which
  * starts the session's own process, and reaches it through its inbox file, or resumes it once it has ended.

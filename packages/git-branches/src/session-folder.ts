@@ -102,7 +102,7 @@ export async function copiedFrom(repo: string, git: GitRunner = nodeGitRunner())
 /**
  * A session's own folder in the sessions home, made when it is not there yet: where a session with no
  * project works, and where a session in a project keeps the copies of the repos it has as context,
- * its own work being in its checkout of the project. The folder itself has no branch and no git:
+ * its own work being in its copy of the project. The folder itself has no branch and no git:
  * it stays when the session ends, holding what the agent made, and a resumed session goes on in it.
  *
  * Each repo the session has is a copy in it, under its name: a clone of the repo's folder, on a new
@@ -111,7 +111,7 @@ export async function copiedFrom(repo: string, git: GitRunner = nodeGitRunner())
  * it now, as a project's session does, or from origin's branch the repo names (`base`): what the folder is on, and commits it holds that were never
  * pushed, are the person's, and a pull request of the copy carries the session's work alone. A
  * repo with no origin, or one whose origin does not answer, starts from the folder as it is
- * committed. A clone and not a worktree: the repo is not
+ * committed. A clone and not a git worktree: the repo is not
  * the session's project, and the session leaves nothing in it; deleting the session's folder takes
  * it all. A copy already there is kept as it is, with the agent's work; one that is gone is made
  * again. `made` names the copies this call made, for the agent to be told of.

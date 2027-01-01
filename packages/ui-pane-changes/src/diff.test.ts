@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileChanges, readFileDiff } from './diff.js'
 import { readFileStatuses } from './status.js'
-import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/repo-file'
 
 const PATCH = [
   'diff --git a/src/a.ts b/src/a.ts',
@@ -267,7 +267,7 @@ test('readFileChanges drops an unsafe path rather than passing it to git', async
   assert.deepEqual(changes, [])
 })
 
-test('readFileChanges on a clean checkout is empty and asks git nothing', async () => {
+test('readFileChanges on a clean copy is empty and asks git nothing', async () => {
   const changes = await readFileChanges('/repo', {}, async () => {
     throw new Error('git should not run')
   })

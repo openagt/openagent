@@ -10,7 +10,7 @@ import { projectFolders } from '../engine/records.js'
 // The sessions with no project work in the sessions home, each in a folder of its own
 // (`../folder/session-folders.ts`). A project's sessions are swept by its scheduler; no scheduler runs
 // there, so this module sweeps it itself, as its own background work while the app runs. So it
-// takes the scratch folders whose checkout went while something the session left running used
+// takes the scratch folders whose copy went while something the session left running used
 // them, once nothing does: any project's session's, as they are all in the sessions home.
 
 /** How often the sessions home is swept for a session whose process died. */

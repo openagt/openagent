@@ -166,15 +166,15 @@ test('entire sessions stay until a person switches that on; then those that ende
     assert.ok(await there(join(sessionsHome(), '2025-01-02T03-04-05-006Z')))
   }))
 
-test("a session's checkout of its project is cleaned as its folder is, and one failure stops no other", async () => {
+test("a session's copy of its project is cleaned as its folder is, and one failure stops no other", async () => {
   const repo = await testRepo()
   try {
     const project: ProjectRef = { id: 'shop', name: 'shop', dir: repo }
-    const checkout = join(repo, '.branches', 'agent-session-shop')
+    const copy = join(repo, '.branches', 'agent-session-shop')
     await writeFile(join(repo, '.git', 'info', 'exclude'), 'node_modules\n.branches\n')
-    await git(['worktree', 'add', '-q', '-b', 'agent-session-shop', checkout, 'main'], repo)
-    await files(checkout, ['node_modules/a/index.js'], 2048)
-    await aged(checkout, daysAgo(20))
+    await git(['worktree', 'add', '-q', '-b', 'agent-session-shop', copy, 'main'], repo)
+    await files(copy, ['node_modules/a/index.js'], 2048)
+    await aged(copy, daysAgo(20))
     await aged(join(repo, '.git', 'worktrees'), daysAgo(20))
     const at = daysAgo(20).toISOString()
     assert.ok((await writeSession(repo, { id: 'session-shop', startedAt: at, endedAt: at, status: 'done', intent: 'fix the shop' }, [])).ok)
@@ -183,8 +183,8 @@ test("a session's checkout of its project is cleaned as its folder is, and one f
         await settings.set(WHOLE, true)
         await session('session-94', 94)
         await run()
-        assert.equal(await there(join(checkout, 'node_modules')), false)
-        assert.ok(await there(join(checkout, 'README.md')))
+        assert.equal(await there(join(copy, 'node_modules')), false)
+        assert.ok(await there(join(copy, 'README.md')))
         assert.deepEqual((await readHistory(store)).last, { at: NOW.toISOString(), error: 'Could not clean the session session-94: EACCES: not allowed' })
       },
       [project],

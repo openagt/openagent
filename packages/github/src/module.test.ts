@@ -205,7 +205,7 @@ test("the requests of the session's copies of other repositories are read back o
   }
 })
 
-test("a copy keeps every request its agent opened since it started, from any of its branches: one from a second checkout made in it, and the one from the branch it switched away from (vikejs/vike#3857 and #3858, #2577)", async () => {
+test("a copy keeps every request its agent opened since it started, from any of its branches: one from a second copy made in it, and the one from the branch it switched away from (vikejs/vike#3857 and #3858, #2577)", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
@@ -389,7 +389,7 @@ test("on a computer shared by a team, a session started for a call on GitHub wor
   }
 })
 
-test("a session told to publish whose account cannot write to the project has its checkout's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
+test("a session told to publish whose account cannot write to the project has its copy's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
   const asked: string[] = []
   const deps: GithubSessionDeps = { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) }
   const session: PushesFrom = { project: SHOP, workspace: '/projects/shop/.branches/agent-x', env: {} }
@@ -406,7 +406,7 @@ test("a session's copies of repos on GitHub push to the account's fork too: the 
   const copies = { folder: '/home/a/.openagent-sessions/s1', branch: 'agent-s1', made: [{ name: 'vike', from: '/projects/vike' }, { name: 'notes', from: '/projects/notes' }] }
   const session: PushesFrom = { workspace: '/home/a/.openagent-sessions/s1', copies, env: {} }
   const { env, tell } = await pushToFork({ ...session, publish: 'pr' }, deps)
-  assert.deepEqual(asked, ['/home/a/.openagent-sessions/s1/vike'], 'a copy of a repository on GitHub alone; the session folder itself is no checkout')
+  assert.deepEqual(asked, ['/home/a/.openagent-sessions/s1/vike'], 'a copy of a repository on GitHub alone; the session folder itself is no copy')
   assert.match(tell.join('\n'), /Your GitHub account cannot write to vike, your copy of a repo: your pushes from it go to its fork brillout-agent\/vike/)
   const [ready] = JSON.parse(env[COPY_READY_ENV] ?? '[]') as string[][]
   assert.deepEqual(ready?.slice(-1), ['fork'])

@@ -73,14 +73,14 @@ import { calledHere, runsHere } from './accounts-here.js'
  * session's agent with any tool or a person, and whether the session could tell its pull request or not.
  * The request's branch is on the project's repository, on the fork this computer pushes to, or on
  * the fork of the account the session worked as (an account that cannot write to the project pushes
- * to its fork: a session pushes there from its own checkout, its project's clone none the wiser);
+ * to its fork: a session pushes there from its own copy, its project's clone none the wiser);
  * any other fork's is someone else's. A
  * session of elsewhere that worked on a copy of the project, a session with no project or a session of
  * another project's (its record copied into the project's data, #2770), is the session of each request
  * its record names as its copies' (`copyPrs`), every one it opened from any branch of its copy
  * (#2577): its own branch is its copy's, which its record does not keep. It is handed to, owes and
  * is woken where it is: the sessions home, or its own project. While a session works, a request is its own too when its account opened it since it started
- * from a branch it worked on: one its checkout had out, one it made beside it (`branches create`),
+ * from a branch it worked on: one its copy had out, one it made beside it (`branches create`),
  * or any branch of its copies (vikejs/vike#3858), as its page tells them.
  * Only a thread whose session is this computer's: only this computer holds that session's conversation, and
  * a thread another computer's session works on is that session's, for the calls of its account.
@@ -1036,7 +1036,7 @@ const wordOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
 export interface Ran {
   id: string
   branch?: string
-  /** The branches a working session worked on since it started: its checkout's, as its reflog says (the agent may have made its own, or renamed its branch), the ones it made beside it, and every branch of its copies of repos. */
+  /** The branches a working session worked on since it started: its copy's, as its reflog says (the agent may have made its own, or renamed its branch), the ones it made beside it, and every branch of its copies of repos. */
   worked: readonly string[]
   for?: string
   /** The pull requests its record names as its own: the one it opened, the ones before it, its copies'. */
@@ -1091,7 +1091,7 @@ const pushedFrom = (thread: Thread, session: Ran): boolean => thread.head !== un
 
 /**
  * Whether the pull request `thread`, from `branch`, is on a branch of the session's: its own, or one it
- * worked on since it started (`worked`: its checkout's, one it made beside it, a branch of its
+ * worked on since it started (`worked`: its copy's, one it made beside it, a branch of its
  * copies), for a request opened since then by its account (none known: any), as its page tells a
  * working session's requests. A branch it only passed through (`main`, say) is no claim on someone
  * else's request.
@@ -1529,7 +1529,7 @@ export async function changedSince(gh: GhRunner, repo: string, path: string, eta
 /** The caches of the looks, by the command that looks: in the clone's own `.git` folder. */
 const LOOKS = { replies: 'replies.json', issues: 'issues.json' } as const
 
-/** Where the cache of command `of`'s looks is: the clone's own `.git` folder; none for a checkout whose `.git` is no folder. */
+/** Where the cache of command `of`'s looks is: the clone's own `.git` folder; none for a copy whose `.git` is no folder. */
 export async function lookedPath(repo: string, of: keyof typeof LOOKS = 'replies'): Promise<string | undefined> {
   const git = join(repo, '.git')
   return (await stat(git).then(s => s.isDirectory(), () => false)) ? join(git, 'openagent', LOOKS[of]) : undefined
@@ -1850,7 +1850,7 @@ function taken(handed: Handed, cards: readonly SessionCard[]): boolean {
 const sameAccount = (a: unknown, b: unknown): boolean => (typeof a === 'string' ? a.toLowerCase() : undefined) === (typeof b === 'string' ? b.toLowerCase() : undefined)
 
 /**
- * The branches the working session `card` worked on since it started: its checkout's (`folder`, where
+ * The branches the working session `card` worked on since it started: its copy's (`folder`, where
  * its card names one), and the ones it made beside it (`branchesWorked`), and every branch of its
  * copies of repos (`copyBranches`): a session with no project works in its copy alone, and its
  * folder is no repository.
@@ -1911,7 +1911,7 @@ export async function listReplies(
     owedFor?: (thread: string, account?: string) => string
     /** A session's card as it stands while it works, given where its sessions work: its record's, with its live card over it. */
     working?: (dir: string, card: SessionCard) => Promise<SessionCard>
-    /** The branches the working session `card` worked on since it started, its checkout at `folder` where its card names one: its checkout's, the ones it made beside it, and its copies'. */
+    /** The branches the working session `card` worked on since it started, its copy at `folder` where its card names one: its copy's, the ones it made beside it, and its copies'. */
     worked?: (card: SessionCard, folder: string | undefined) => Promise<string[]>
     /** The agents assigned to each issue, as the project's plugins say: their sessions work on it. */
     assignedSessions?: () => Promise<AssignedSessions[]>
@@ -1930,7 +1930,7 @@ export async function listReplies(
   const host = deps.host ?? hostname()
   // A working session's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
   // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19), or
-  // make a second checkout in its copy of the project and open one from there (vikejs/vike#3858): a working session of
+  // make a second copy in its copy of the project and open one from there (vikejs/vike#3858): a working session of
   // this computer is read with every branch it worked on since it started, as its page reads it.
   // A session that works in the project's own folder is none of this: it is started, and goes on, only as the person
   // at the dashboard asks, never woken nor handed to by what comes on GitHub, and the branches that folder was on are theirs.

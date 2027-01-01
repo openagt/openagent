@@ -517,7 +517,7 @@ test('a logged session\'s card names the model Claude Code ran, not the alias it
   }
 })
 
-test("a logged session's card says how hard the model thinks: the effort picked, else the one Claude Code's settings set, the checkout's before the person's, whose own are left out with skills off; none when no file sets one", async () => {
+test("a logged session's card says how hard the model thinks: the effort picked, else the one Claude Code's settings set, the copy's before the person's, whose own are left out with skills off; none when no file sets one", async () => {
   const { mkdtemp, mkdir, readFile, rm, writeFile } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')

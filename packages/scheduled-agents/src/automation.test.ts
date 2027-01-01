@@ -168,7 +168,7 @@ test("a shared automation knows whether a session of it can start: not before it
     await git(['add', '-A'], repo)
     assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'staged: git has it')
     await git(['commit', '-q', '-m', 'answer comments'], repo)
-    assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'committed, not pushed: a checkout from origin/main has no such command')
+    assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), { notOn: 'origin/main' }, 'committed, not pushed: a copy from origin/main has no such command')
     await git(['push', '-q', 'origin', 'main'], repo)
     assert.deepEqual(await sharedInGit(repo, 'answer-comments', await startRef(repo, git), git), {})
     await git(['remote', 'remove', 'origin'], repo)
@@ -179,7 +179,7 @@ test("a shared automation knows whether a session of it can start: not before it
   }
 })
 
-test('a project with no remote and no skills folder yet: the folder is made, and the answer says a checkout starts from HEAD; a write that fails leaves no empty folder to be taken for a skill', async () => {
+test('a project with no remote and no skills folder yet: the folder is made, and the answer says a copy starts from HEAD; a write that fails leaves no empty folder to be taken for a skill', async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-automation-')))
   try {
     await git(['init', '-q', '-b', 'main'], repo)

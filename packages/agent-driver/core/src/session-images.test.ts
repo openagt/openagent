@@ -27,7 +27,7 @@ function memoryStore(): { keep: (bytes: Buffer) => Promise<string | undefined>; 
   }
 }
 
-async function checkout(): Promise<string> {
+async function copy(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'session-images-'))
 }
 
@@ -42,8 +42,8 @@ test('the images a message names that may be files: markdown and HTML, any addre
   assert.deepEqual(namedImages(text), ['logo.svg', '/abs/chart.png', 'file:///tmp/c.png', 'shots/my chart.png', 't.png', './shots/a.png', 'b.png'])
 })
 
-test("a message's image files are kept by the address it wrote, relative to the checkout or whole; one not there, or no image, is not", async () => {
-  const dir = await checkout()
+test("a message's image files are kept by the address it wrote, relative to the copy or whole; one not there, or no image, is not", async () => {
+  const dir = await copy()
   try {
     await writeFile(join(dir, 'logo.svg'), SVG)
     await writeFile(join(dir, 'chart.png'), PNG)
@@ -58,7 +58,7 @@ test("a message's image files are kept by the address it wrote, relative to the 
       { name: 'png-name.png', path: pathToFileURL(join(dir, 'chart.png')).href },
       { name: 'png-name.png', path: 'my chart.png' },
     ])
-    // With no checkout, a relative name names nothing.
+    // With no copy, a relative name names nothing.
     assert.deepEqual(await new SessionImages(undefined, store.keep).of({ type: 'text', text: '![logo](logo.svg)' }), [])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -66,7 +66,7 @@ test("a message's image files are kept by the address it wrote, relative to the 
 })
 
 test('what a call gave back to the agent is kept: the bytes it saw, named by the file the call read; a file it viewed by its path', async () => {
-  const dir = await checkout()
+  const dir = await copy()
   try {
     await writeFile(join(dir, 'chart.png'), PNG)
     const store = memoryStore()
@@ -85,7 +85,7 @@ test('what a call gave back to the agent is kept: the bytes it saw, named by the
 })
 
 test('the image files a call made are kept: one its CLI says it changed, and one a command named that changed since the call began; one it only named is not', async () => {
-  const dir = await checkout()
+  const dir = await copy()
   try {
     await mkdir(join(dir, 'shots'))
     await writeFile(join(dir, 'old.png'), PNG)
@@ -111,7 +111,7 @@ test('the image files a call made are kept: one its CLI says it changed, and one
 })
 
 test("the log names a session's images on the lines they came with, and writes none of the bytes a call gave back", async () => {
-  const dir = await checkout()
+  const dir = await copy()
   try {
     await writeFile(join(dir, 'chart.png'), PNG)
     const store = memoryStore()

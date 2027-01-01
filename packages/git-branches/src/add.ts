@@ -24,7 +24,7 @@ export function projectsOf(env: Readonly<Record<string, string | undefined>>): S
 /**
  * The agent's environment: what makes a copy `add` makes ready, as a JSON list of command lines,
  * each a list of its words: a module's session step adds its own (github points the copy's pushes at
- * the account's fork, as it does a project's checkout). Each runs in the new copy, in the agent's
+ * the account's fork, as it does a project's folder). Each runs in the new copy, in the agent's
  * environment, before `add` answers: the copy is ready before the agent does anything in it.
  */
 export const COPY_READY_ENV = 'OPENAGENT_COPY_READY'

@@ -37,7 +37,7 @@ test('ready: only its CLI is asked; signed out stops a session, unless an accoun
   assert.deepEqual(await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: true }), { problems: [], warnings: [], ownSignedOut: true })
 })
 
-test("a session is picked back up in a terminal in the folder it ran in, made again first, since a session's checkout is usually gone by then (#1195)", () => {
+test("a session is picked back up in a terminal in the folder it ran in, made again first, since a session's copy is usually gone by then (#1195)", () => {
   const agent = claudeCodeAgent()
   // The mkdir is the load-bearing part: the CLI matches a session by the folder it ran in.
   assert.equal(agent.resumeCommand?.({ id: 'sess-1', cwd: '/repo/.branches/agent-session-1' }), "mkdir -p '/repo/.branches/agent-session-1' && cd '/repo/.branches/agent-session-1' && claude --resume sess-1")

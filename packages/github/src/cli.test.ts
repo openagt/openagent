@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import { dataDir, writeFileWhole, dataScopeAt } from '@openagt/local-data'
 import { excludeFromGit, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { projectId } from '@openagt/plugins'
@@ -51,7 +51,7 @@ test('no command: the usage; an unknown command, a bad flag: what was wrong and 
   assert.equal((await run('/r', ['requests', '--state', 'draft'])).code, 2)
 })
 
-test("fork: a session's checkout is pointed at the fork; any other clone is not, and the answer says where to push and how to open (#3121)", async () => {
+test("fork: a session's copy is pointed at the fork; any other clone is not, and the answer says where to push and how to open (#3121)", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-fork-')))
   try {
     const clone = join(root, 'r')
@@ -65,11 +65,11 @@ test("fork: a session's checkout is pointed at the fork; any other clone is not,
     assert.match(left.err, /`git push https:\/\/github\.com\/octo\/r-1\.git <branch>`.*`github open --fork octo\/r-1`/)
     assert.equal(git(clone, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/o/r.git')
 
-    const checkout = join(clone, '.branches', 'agent-x')
-    git(clone, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
-    const pointed = await run(checkout, ['fork'], { gh })
+    const copy = join(clone, '.branches', 'agent-x')
+    git(clone, 'worktree', 'add', '-q', '-b', 'agent-x', copy)
+    const pointed = await run(copy, ['fork'], { gh })
     assert.deepEqual([pointed.out, pointed.err], [{ ok: true, fork: 'octo/r-1' }, ''])
-    assert.equal(git(checkout, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/octo/r-1.git')
+    assert.equal(git(copy, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/octo/r-1.git')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -409,8 +409,8 @@ test("merge: a pull request merged at once brings the project's folder, clean an
     await git(['push', '-q', 'origin', 'HEAD:main'], github)
     const folder = join(root, 'project')
     await clone(folder)
-    const checkout = join(folder, '.branches', 'agent-x')
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
+    const copy = join(folder, '.branches', 'agent-x')
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copy], folder)
     await excludeFromGit(folder, '/.branches', undefined, git)
     const url = 'https://github.com/o/r/pull/5'
     // GitHub merges the request: main has its squashed commit.
@@ -428,10 +428,10 @@ test("merge: a pull request merged at once brings the project's folder, clean an
     // The plugins on in the project are told, Tickets closing the ticket the pull request is for (ticket-platform's PR #11, 2026-12-03).
     const told: PullRequestMergedArgs[] = []
     const merged = async (args: PullRequestMergedArgs) => (told.push(args), ['2026-12-03_clean-event-urls.md'])
-    const landed = await run(checkout, ['merge', '5'], { gh, merged })
+    const landed = await run(copy, ['merge', '5'], { gh, merged })
     assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closed: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    assert.deepEqual(told.map(({ project, pullRequest }) => [project.id, project.dir, pullRequest]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the checkout')
+    assert.deepEqual(told.map(({ project, pullRequest }) => [project.id, project.dir, pullRequest]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the copy')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
@@ -470,13 +470,13 @@ test("merged: a pull request merged otherwise than by merge (GitHub's auto-merge
   }
 })
 
-test("merged tells the plugins whether a session at work opened the pull request: `github open` noted it in the session's checkout, so Tickets closes the ticket that session holds", async () => {
+test("merged tells the plugins whether a session at work opened the pull request: `github open` noted it in the session's copy, so Tickets closes the ticket that session holds", async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-held-')))
   const id = '2026-12-18T14-18-07-017Z'
   try {
     await nodeGitRunner()(['init', '-q', '-b', 'main', folder], folder)
     const merged = async ({ openedBy }: PullRequestMergedArgs) => ((await openedBy(id)) ? ['a.md'] : [])
-    const note = openedNoteIn(worktreePath(folder, id), id)
+    const note = openedNoteIn(copyPath(folder, id), id)
     await mkdir(dirname(note), { recursive: true })
     await noteOpened(note, { number: 7, url: 'https://github.com/o/r/pull/7' }, 'agent-seat-map')
     const gh: GhRunner = async args => JSON.stringify({ state: 'MERGED', url: `https://github.com/o/r/pull/${args[2]}`, body: 'Closes tickets/a.md' })
@@ -771,19 +771,19 @@ test("comment from a session's copy of a repo its project adds: the first line l
   try {
     const git = nodeGitRunner()
     const vike = join(dir, 'vike')
-    const checkout = join(vike, '.branches', 'agent-r9')
+    const vikeCopy = join(vike, '.branches', 'agent-r9')
     const config = join(dir, 'config')
     const sessions = join(config, 'openagent-sessions')
     const copy = join(sessions, 'r9', 'vike-react')
-    for (const repo of [vike, checkout, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
+    for (const repo of [vike, vikeCopy, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
-    // The session's log is kept in its checkout of the project, its record beside it.
-    mkdirSync(join(checkout, '.openagent'))
-    writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
+    // The session's log is kept in its copy of the project, its record beside it.
+    mkdirSync(join(vikeCopy, '.openagent'))
+    writeFileSync(join(vikeCopy, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
+    writeFileSync(join(vikeCopy, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
-    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(checkout, '.openagent', 'r9.jsonl') }
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(vikeCopy, '.openagent', 'r9.jsonl') }
     assert.equal((await run(copy, ['comment', '7', '--body', 'Done'], { gh, env })).code, 0)
     const project = 'https://experiment.tail928322.ts.net/vike'
     assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)

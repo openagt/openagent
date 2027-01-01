@@ -304,7 +304,7 @@ describe('StartSessionForm (#1774)', () => {
 
   test('why no session started is a box above the message box: what is wrong as its title, in the page\'s own text size, then what follows smaller; nothing of the page shows through it', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    startSays.error = 'The session could not start: its worktree could not be made. Git says: fatal: invalid reference: my/work.'
+    startSays.error = 'The session could not start: its copy could not be made. Git says: fatal: invalid reference: my/work.'
     render(<StartSessionForm {...props} />)
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(startSays.error)
@@ -312,7 +312,7 @@ describe('StartSessionForm (#1774)', () => {
     expect(alert.className).toContain('var(--color-danger)_8%,var(--color-background)')
     expect(alert.className).toContain('text-foreground')
     expect(alert.querySelector('svg')!.getAttribute('class')).toContain('text-danger')
-    const title = within(alert).getByText('The session could not start: its worktree could not be made.')
+    const title = within(alert).getByText('The session could not start: its copy could not be made.')
     expect(title.className).toContain('text-sm')
     expect(within(alert).getByText('Git says: fatal: invalid reference: my/work.').className).toContain('text-xs')
     expect(alert.parentElement!.dataset.testid).toBe('notes')

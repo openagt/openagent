@@ -4,12 +4,12 @@ import { delimiter, dirname, isAbsolute } from 'node:path'
 /**
  * The commands of a session's skills, on its agent's PATH: a skill's text runs its command by its name
  * (`tickets list`, `branches rename <name>`), and the agent finds it in the folder of the package
- * that ships it, the very copy that made its checkout, with nothing downloaded.
+ * that ships it, the very one that made its copy, with nothing downloaded.
  *
- * Never in the checkout's `node_modules/.bin`: the project's own package manager (pnpm, npm, yarn,
+ * Never in the copy's `node_modules/.bin`: the project's own package manager (pnpm, npm, yarn,
  * bun) rewrites that folder on every install, and an agent that installed the project's packages
  * lost its tools there, then asked npm for packages that are not on it. Nor anywhere else in the
- * checkout: nothing of the session's tools is in the project's files.
+ * copy: nothing of the session's tools is in the project's files.
  */
 
 /** A package whose commands a session's agent is given: its name, its directory (the one holding its `package.json`), and its commands, each a name and its script. */

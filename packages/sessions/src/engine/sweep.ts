@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
-import { worktreeDirEntries, worktreePath } from '../folder/own-folder.js'
+import { projectCopies, copyPath } from '../folder/own-folder.js'
 import { listSessionFolders, SESSION_FOLDER_STAYS, sessionFolder } from '../folder/session-folders.js'
 import { dropInFolder, isInFolder } from '../folder/in-folder.js'
 import { uptime } from 'node:os'
@@ -20,18 +20,18 @@ import { PAUSED_DETAIL } from './coding-agent-session.js'
  * The belt (#1774): what a session's own process could not do because it died. A scheduler runs it on
  * every tick, before anything is decided, and it acts only for this computer — a pid means nothing on another.
  *
- * A checkout whose live card says `running` under a dead pid is a session that died mid-work: its
- * record is written `failed` from what it left, and the checkout is reclaimed under the branches
+ * A copy whose live card says `running` under a dead pid is a session that died mid-work: its
+ * record is written `failed` from what it left, and the copy is reclaimed under the branches
  * rule (a dirty tree stays). One whose leg began before this computer booted died with the computer,
  * which went down with no stop to pause it: it is recorded `paused`, as a restart leaves a session,
- * and goes on by itself, told what was cut off (`restart.ts`). A checkout whose card says the session
- * ended is one whose process died between the end and the record, or whose checkout held uncommitted work: recorded when its record
- * does not say that end yet, and reclaimed again; a session that ended `waiting` keeps its checkout for the answer, and one
+ * and goes on by itself, told what was cut off (`restart.ts`). A copy whose card says the session
+ * ended is one whose process died between the end and the record, or whose copy held uncommitted work: recorded when its record
+ * does not say that end yet, and reclaimed again; a session that ended `waiting` keeps its copy for the answer, and one
  * whose branch holds work not merged yet keeps it for the message sent to it later (#2416), until
  * its work is merged: in the default branch, or its pull request merged at its git host. One that
  * committed nothing keeps it for its next message, with what it installed and built, until it has
  * had none for {@link EMPTY_KEPT_MS}. A running
- * card on the branch from this computer with no checkout behind it is a session that never started:
+ * card on the branch from this computer with no copy behind it is a session that never started:
  * `failed` with the stderr the spawn left, else `stopped`.
  *
  * A session whose lock a live process holds is that process's: it is booting, working, recording,
@@ -84,9 +84,9 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
 
   const sessions = await sessionsHomeOf(repo)
   const recorded = await listSessions(repo, {}, logs)
-  const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ sessionId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
+  const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ sessionId: id, path })) : await projectCopies(repo).catch(() => [])
 
-  // Checkouts first: the live card is the truth about a session this computer started.
+  // Copies first: the live card is the truth about a session this computer started.
   for (const entry of entries) {
     let card = await readLiveCard(entry.path, entry.sessionId)
     const mark = card && runnerMark(card)
@@ -99,7 +99,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (card.status === 'running') card = wentDown ? await endLiveCard(entry.path, card, 'paused', PAUSED_DETAIL, now().toISOString(), { openagent: 'restart' }) : await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
     const diary = await readLiveDiary(entry.path, card.id)
     // A record that already says this end is not written again: a
-    // session that waits for its answer is here at every tick, as is one whose checkout holds work.
+    // session that waits for its answer is here at every tick, as is one whose copy holds work.
     const ended = card
     if (!recorded.some(session => session.id === ended.id && session.status === ended.status && session.endedAt === ended.endedAt)) {
       const written = await recordSession(repo, card, diary, logs)
@@ -113,12 +113,12 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })
       continue
     }
-    // A session waiting for its answer, or paused while OpenAgent restarted, goes on in its checkout.
+    // A session waiting for its answer, or paused while OpenAgent restarted, goes on in its copy.
     if (card.status === 'waiting' || card.status === 'paused') {
       result.kept.push({ id: card.id, reason: card.status })
       continue
     }
-    // One that worked in the project's folder has no checkout to judge, and what it did there is the person's: its own
+    // One that worked in the project's folder has no copy to judge, and what it did there is the person's: its own
     // folder, with its record saved by now, goes once it has had no message for a while.
     if (await isInFolder(repo, entry.sessionId)) {
       const saved = recorded.some(session => session.id === ended.id && session.status === ended.status && session.endedAt === ended.endedAt)
@@ -130,13 +130,13 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const reclaimed = (await folderPart(deps.plugins)?.release({
       id: entry.sessionId,
       project: { dir: repo },
-      checkout: entry.path,
+      copy: entry.path,
       ...startOf(card),
       keepEmpty: endedLately(card, now()),
-      // The record's request is its branch's: a checkout left on another branch has none to ask about.
+      // The record's request is its branch's: a copy left on another branch has none to ask about.
       merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(deps.plugins, repo, branch, pr.number, tip),
       copies: false,
-    })) ?? { reclaimed: false, reason: 'the module git-branches, which made its checkout, is not here' }
+    })) ?? { reclaimed: false, reason: 'the module git-branches, which made its folder, is not here' }
     if (reclaimed.reclaimed) {
       result.reclaimed.push(card.id)
       await recordBranchGone(repo, card, diary, reclaimed.deleted, logs)
@@ -149,7 +149,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const mark = runnerMark(card)
     if (!mark || mark.host !== deps.host) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
-    if (await checkoutExists(sessions !== undefined ? sessionFolder(sessions, card.id) : worktreePath(repo, card.id))) continue // a checkout with no live card yet: the session is opening it
+    if (await folderExists(sessions !== undefined ? sessionFolder(sessions, card.id) : copyPath(repo, card.id))) continue // a copy with no live card yet: the session is opening it
     // `failed` with the last of the stderr its spawn left, else `stopped`: gone, saying nothing.
     const stderr = (await readFile(sessionStderrPath(repo, card.id), 'utf8').catch(() => '')).trim()
     const status = stderr ? 'failed' : 'stopped'
@@ -163,7 +163,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
 }
 
 /**
- * How long the checkout of a session that committed nothing is kept once its last turn ended: a message
+ * How long the copy of a session that committed nothing is kept once its last turn ended: a message
  * sent to it in that time goes on with what it installed and built, the files git ignores.
  */
 export const EMPTY_KEPT_MS = 7 * 24 * 60 * 60_000
@@ -174,10 +174,10 @@ function endedLately(card: SessionCard, now: Date): boolean {
   return Number.isNaN(ended) || now.getTime() - ended < EMPTY_KEPT_MS
 }
 
-/** How long a kept checkout's request is left alone once its git host was asked whether it merged: the sweep runs every minute, for every kept checkout. */
+/** How long a kept copy's request is left alone once its git host was asked whether it merged: the sweep runs every minute, for every kept copy. */
 const MERGED_ASKED_EVERY_MS = 5 * 60_000
 
-/** When each kept checkout's request was last asked about, in this process, by project and session. */
+/** When each kept copy's request was last asked about, in this process, by project and session. */
 const mergedAsked = new Map<string, number>()
 
 /** Whether the session's request is asked about now: not asked for {@link MERGED_ASKED_EVERY_MS}; noted as asked. */
@@ -203,6 +203,6 @@ function legBegan(card: SessionCard): number {
 /** The detail of a session whose process died mid-work. */
 const DIED_DETAIL = "the session's process ended unexpectedly"
 
-async function checkoutExists(path: string): Promise<boolean> {
+async function folderExists(path: string): Promise<boolean> {
   return stat(path).then(s => s.isDirectory(), () => false)
 }

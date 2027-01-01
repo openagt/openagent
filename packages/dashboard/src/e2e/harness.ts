@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown, projectId } from '@openagt/plugins'
 import { type SessionMeta, type SessionMetaStatus, type SessionEvent, type LogWindow, findSession } from '@openagt/sessions'
 import type { ActivityRead, Done, ModuleSession, SessionStart, SessionStarted } from '@openagt/sessions/server'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-sessions.js'
@@ -27,7 +27,7 @@ process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), 'openagent-e2e-config-'
 export interface StoryProject {
   /** The registry id every dashboard RPC keys by. */
   id: string
-  /** The repo's checkout path on disk. */
+  /** The repo's folder path on disk. */
   cwd: string
 }
 
@@ -71,15 +71,15 @@ export interface StoryWorld {
   /** Poll {@link session} until the agent reports one of `until`, failing after `timeoutMs`. */
   waitSession(project: StoryProject, sessionId: string, until: SessionMetaStatus | SessionMetaStatus[], timeoutMs?: number): Promise<SessionMeta>
   /**
-   * Wait until the session's tool has reclaimed the session's checkout. A session's card says `done` before
-   * its tool records it and reclaims the checkout, and acting on the session in that window races
+   * Wait until the session's tool has reclaimed the session's copy. A session's card says `done` before
+   * its tool records it and reclaims the copy, and acting on the session in that window races
    * the tool's own git commits. The stories that act on a finished session wait here first, which is
    * also the honest reading of "finished".
    */
   waitRetired(project: StoryProject, sessionId: string, timeoutMs?: number): Promise<void>
   /**
    * Wait until the session's tool has recorded the session. A session's card says how it
-   * ended a moment before its record lands there, and for a session that keeps its checkout (one
+   * ended a moment before its record lands there, and for a session that keeps its copy (one
    * waiting on a question) that moment is the only window in which neither copy is readable — so
    * a story that acts on such a session waits here rather than on the card alone.
    */
@@ -110,7 +110,7 @@ export async function waitFor<T>(
 
 /** Let a session whose prompt said "hold" go on to its first turn. */
 export async function release(project: StoryProject, sessionId: string): Promise<void> {
-  await writeFile(join(worktreePath(project.cwd, sessionId), '.openagent', 'go'), '')
+  await writeFile(join(copyPath(project.cwd, sessionId), '.openagent', 'go'), '')
 }
 
 /**
@@ -202,11 +202,11 @@ export async function makeWorld(): Promise<StoryWorld> {
     },
 
     async waitRetired(project, sessionId, timeoutMs = 30_000) {
-      // Through the product's own read of the session's checkout: what a story
+      // Through the product's own read of the session's copy: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
         async () => ((await world.folder(project, sessionId)) === null ? true : undefined),
-        `session ${sessionId}'s worktree to be retired`,
+        `session ${sessionId}'s copy to be retired`,
         timeoutMs,
       )
     },
@@ -222,7 +222,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     async tailSession(project, sessionId) {
       const events: SessionEvent[] = []
       // The stream a session's page follows: across the
-      // session's records and the reclaim of its checkout, so the feed keeps the final lines even when
+      // session's records and the reclaim of its copy, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
       const stop = new AbortController()
       void (async () => {

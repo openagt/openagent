@@ -9,9 +9,9 @@ import { checkoutOn, worktreeClean } from './worktree.js'
  * default branch.
  *
  * Nothing is left half done. A merge that conflicts is undone and the files it conflicted in are
- * named; nothing is committed on the agent's behalf, so a checkout with uncommitted work stops
+ * named; nothing is committed on the agent's behalf, so a copy with uncommitted work stops
  * the merge before it starts. Once the work is in, the agent's branch goes, since the default
- * branch holds everything it held; a branch whose checkout is still there is kept with it.
+ * branch holds everything it held; a branch whose copy is still there is kept with it.
  */
 
 /** Why a branch was not merged. */
@@ -22,7 +22,7 @@ export type MergeRefusal =
   | 'no-default-branch'
   /** The project's folder is on another branch than the default one. */
   | 'not-on-default'
-  /** The agent's checkout holds uncommitted work. */
+  /** The session's copy holds uncommitted work. */
   | 'dirty'
   /** The branch and the default branch changed the same lines; nothing was changed. */
   | 'conflict'
@@ -34,7 +34,7 @@ export type MergeOutcome =
    * `commit` is the branch's last commit and `from` the commit its work began at (where it left
    * the default branch): what the branch changed is read between the two once the branch is
    * gone. `deleted` is false for a branch that is no agent's, which is never deleted, and for one
-   * whose checkout is still there.
+   * whose copy is still there.
    */
   | { ok: true; branch: string; into: string; commit: string; from: string; deleted: boolean }
   | { ok: false; reason: 'no-branch' | 'dirty'; branch: string }
@@ -69,9 +69,9 @@ export async function mergeBranch(repo: string, branch: string, git: GitRunner =
   const sessions = await workingInFolder(repo, but)
   if (sessions.length > 0) return { ok: false, reason: 'folder-busy', branch, into, sessions }
 
-  // The agent's own checkout, when it is still there, holds the branch: what is merged is what is committed.
-  const checkout = await checkoutOn(repo, branch, git)
-  if (checkout && !(await worktreeClean(checkout, git).catch(() => false))) return { ok: false, reason: 'dirty', branch }
+  // The session's own copy, when it is still there, holds the branch: what is merged is what is committed.
+  const copy = await checkoutOn(repo, branch, git)
+  if (copy && !(await worktreeClean(copy, git).catch(() => false))) return { ok: false, reason: 'dirty', branch }
 
   const from = (await git(['merge-base', into, commit], repo)).trim()
   if (from !== commit) {
@@ -90,10 +90,10 @@ export async function mergeBranch(repo: string, branch: string, git: GitRunner =
   }
 
   // Only an agent's branch is ever deleted, and only now that the default branch holds it. A
-  // branch that still has its checkout is left with it: an agent may be working there (one asked
-  // to merge its own work runs this from inside it), and removing the checkout under it would
-  // take its diary with it. The checkout's owner reclaims both, by the reclaim rule.
-  const deleted = isAgentBranch(branch) && checkout === undefined
+  // branch that still has its copy is left with it: an agent may be working there (one asked
+  // to merge its own work runs this from inside it), and removing the copy under it would
+  // take its diary with it. The copy's owner reclaims both, by the reclaim rule.
+  const deleted = isAgentBranch(branch) && copy === undefined
   if (deleted) await git(['branch', '-D', branch], repo)
   return { ok: true, branch, into, commit, from, deleted }
 }

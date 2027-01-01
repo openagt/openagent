@@ -26,7 +26,7 @@ import { givenLine, parseWithTexts, readRunLine } from './run-line.js'
 export const USAGE = `usage: agent-runner <command>
 
 ${helpRows([
-  ['run <prompt> [--model <id>] [--effort <level>] [--driver <agent>] [<option>…]', `one session of <prompt> in its own checkout, now, recorded; on the coding agent --driver names among those of OpenAgent's distribution (claude-code, codex), else its first, on the coding agent's own default model unless --model names one`],
+  ['run <prompt> [--model <id>] [--effort <level>] [--driver <agent>] [<option>…]', `one session of <prompt> in its own copy, now, recorded; on the coding agent --driver names among those of OpenAgent's distribution (claude-code, codex), else its first, on the coding agent's own default model unless --model names one`],
   ['run --detach <prompt>', `the same session in its own process, answered at once with its id`],
   ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended session: the same record, its coding agent session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the session takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
   ['run --resume <id> … --model <id> [--effort <level>]', `the session goes on with that model from here on, in the same conversation, on its coding agent, at the model's own effort unless --effort names one; --effort alone keeps the model; its record keeps them, and a later resume goes on with them`],
@@ -46,7 +46,7 @@ ${helpRows([
   ['--base <ref>', `with --base, the session's branch starts from <ref> instead of origin's default branch; refs/remotes/origin/<branch> is that branch as origin has it, fetched first`],
   ['--pr-base <branch>', `with --pr-base, the --publish sentence names <branch> as the branch its pull request goes into, instead of origin's default branch`],
   ['--branch <name>', `with --branch, the session works on <name>, a branch that exists, such as a person's pull request's, instead of a fresh one`],
-  ['--in-folder', `with --in-folder, the session works in the project's own folder, on the branch it has out and beside what is uncommitted there, instead of a checkout and a branch of its own; nothing of the session is put among the project's files`],
+  ['--in-folder', `with --in-folder, the session works in the project's own folder, on the branch it has out and beside what is uncommitted there, instead of a copy and a branch of its own; nothing of the session is put among the project's files`],
   ['--for <thread>', `with --for, the session's record names what it was started for, a thread's address on the git host, so the next call there finds it`],
   ['--row <name>', `with --row, the session is a scheduler's row's, by its name: its log says the scheduler started it (on a resume, went on with it)`],
   ['--called-by <login>', `with --row, whose words on the git host called for the session, by their username: its log says the scheduler started it (went on with it) for their comment`],
@@ -56,11 +56,11 @@ ${helpRows([
   ['--projects <json>', `with --projects, a JSON list of { "name", "dir" }, the agent may bring each of those projects into the session itself: \`branches add <name>\` copies one into the session's folder`],
 ])}
 
-${helpText(`In the sessions home (~/.openagent-sessions, or $XDG_CONFIG_HOME/openagent-sessions) a session has no project: it works in a folder of its own there, <home>/<id>, with no git, kept when it ends; its record is kept with the other sessions' in the personal folder, and --base, --pr-base and --branch are refused. Each repo given with --repos is a clone in it, <home>/<id>/<repo's folder name>, on a new branch agent-<id>, its origin the repo's own (none when the repo has none); the session's record names them, and a resumed session goes on with the same ones; a resume given --repos with its text adds those, copied as the session goes on, and its prompt is followed by where they are. A session in a project given --repos has the same folder for the copies alone, its own work being in its checkout of the project, and its prompt is followed by where the copies are. The --publish sentence names the copies too: one level holds for the project and for each copy the agent changed.`)}
+${helpText(`In the sessions home (~/.openagent-sessions, or $XDG_CONFIG_HOME/openagent-sessions) a session has no project: it works in a folder of its own there, <home>/<id>, with no git, kept when it ends; its record is kept with the other sessions' in the personal folder, and --base, --pr-base and --branch are refused. Each repo given with --repos is a clone in it, <home>/<id>/<repo's folder name>, on a new branch agent-<id>, its origin the repo's own (none when the repo has none); the session's record names them, and a resumed session goes on with the same ones; a resume given --repos with its text adds those, copied as the session goes on, and its prompt is followed by where they are. A session in a project given --repos has the same folder for the copies alone, its own work being in its copy of the project, and its prompt is followed by where the copies are. The --publish sentence names the copies too: one level holds for the project and for each copy the agent changed.`)}
 
 ${helpText(`A session is on an agent profile (a name and a saved set of session options, kept with the person in their folder), the one OPENAGENT_PROFILE names, else Default; its options are the session's where the session picked none: at the git host its login, unless OPENAGENT_GIT_ACCOUNT names the pick for that session, on Claude and Codex the accounts it ticks, the plugins it goes without and the project's own skills it names. The record keeps the agent profile and the login, and a resumed run goes on with them, on the agent profile as it stands then. An account this computer cannot use at the git host stops the session before it starts, naming it, and so does an agent profile that ticks only accounts this computer does not have.`)}
 
-${helpText(`A session's picks, for that session alone: OPENAGENT_PLUGINS_WITHOUT names enabled plugins it goes without, their names separated by commas, so it gets none of their skills and none of their steps: set to nothing, none of them; unset, its agent profile's; OPENAGENT_PROJECT_SKILLS says which of the project's own skills (.agents/skills/<name>, .claude/skills/<name>) stay in its checkout: all, none, or their names separated by commas, the others left out of that checkout by git's sparse checkout, nothing committed; unset, its agent profile's, and all when that names none. The record keeps the picks, and a resumed session goes on with them.`)}
+${helpText(`A session's picks, for that session alone: OPENAGENT_PLUGINS_WITHOUT names enabled plugins it goes without, their names separated by commas, so it gets none of their skills and none of their steps: set to nothing, none of them; unset, its agent profile's; OPENAGENT_PROJECT_SKILLS says which of the project's own skills (.agents/skills/<name>, .claude/skills/<name>) stay in its copy: all, none, or their names separated by commas, the others left out of that copy by git's sparse checkout, nothing committed; unset, its agent profile's, and all when that names none. The record keeps the picks, and a resumed session goes on with them.`)}
 
 ${helpText(`A session's coding agent loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a session does the same job on every computer. The file is this computer's: keep it out of git (this tool hides .agent-runner/ from git once a session has started here).`)}
 ${helpRows([
@@ -85,7 +85,7 @@ export async function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGit
 /**
  * The plugins this process works with: those of the distribution that started it, which hands itself down to every
  * process it starts ({@link DISTRIBUTION_ENV}). With none handed down, the command is refused before anything is
- * written: without its distribution's modules a session has no checkout to work in.
+ * written: without its distribution's modules a session has no copy to work in.
  */
 async function handedDown(): Promise<Plugins> {
   const plugins = await loadHandedDown()
@@ -144,7 +144,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     }) : undefined
     // Said with no folder, the session has none of the repos its profile gives it.
     const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
-    // A person's session is refused before it spends a checkout when its coding agent cannot start;
+    // A person's session is refused before it spends a copy when its coding agent cannot start;
     // a scheduler asks the same before it marks, and a resumed session's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {
       // The session's account, or its profile's: an account this computer cannot use stops the session here, naming it.
@@ -240,7 +240,7 @@ function fromEnvironment<T>(read: () => T): T {
 }
 
 /**
- * The project the working directory belongs to, even from inside a checkout under `.branches/`;
+ * The project the working directory belongs to, even from inside a copy under `.branches/`;
  * or the sessions home, from it or from a session's folder in it: the sessions with no project.
  */
 async function project(cwd: string, git: GitRunner): Promise<string> {

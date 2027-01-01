@@ -85,7 +85,7 @@ test("a session with no project whose copy of a project holds a commit never pus
   }
 })
 
-test("a project removed with its files loses the agents' checkouts; removed without them, it keeps them", async () => {
+test("a project removed with its files loses the sessions' copies; removed without them, it keeps them", async () => {
   const p = await project()
   try {
     const { projectRemoved } = inDashboard(git).lifecycle!

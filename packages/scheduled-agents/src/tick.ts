@@ -15,7 +15,7 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
 /**
  * One tick (#1774): sweep, read the schedule, and for each command decide in
  * the cheapest order — can the coding agent run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
- * due, is its cap reached, is its skill where a session's checkout starts, can the coding agent start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
+ * due, is its cap reached, is its skill where a session's copy starts, can the coding agent start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A session its check started is handed
  * what the check printed, with its prompt. An automation with `each` has a line for each item its check
  * prints: a session it resumes, or a new one it starts for what the item names.
@@ -34,7 +34,7 @@ export interface TickDeps {
   host: string
   now: () => Date
   sweep: () => Promise<unknown>
-  /** Where a session's checkout starts, brought up to date, and whether a file is there: a skill that is not is no command to the session's agent. */
+  /** Where a session's copy starts, brought up to date, and whether a file is there: a skill that is not is no command to the session's agent. */
   atStart: (file: string) => Promise<StartPoint & { there: boolean }>
   /** Run a check, which reads `lastRun` as `$LAST_RUN` and `switchedOn` as `$SWITCHED_ON`. */
   check: (shell: string, lastRun: string, switchedOn: string) => Promise<CheckResult>
@@ -123,7 +123,7 @@ export type StartedNow = { ok: true; session: LastSession; resumed?: true } | { 
  * Start one session of a command now, because a person asked: whatever its switch on this computer,
  * without waiting for its pace, and however near the usage limit is, as for any session a person starts. The
  * rest holds as on a tick: a command with a check starts only when the check finds work, and its
- * session is handed what the check printed; the cap, where a session's checkout starts and whether the
+ * session is handed what the check printed; the cap, where a session's copy starts and whether the
  * coding agent can start are as on a tick. Nothing is swept: the
  * sweep is the scheduler's, and a second sweeper could take a session the scheduler is starting for
  * one that never began.
@@ -219,7 +219,7 @@ async function ask(deps: TickDeps, command: Automation, byHand?: { late: () => b
 }
 
 /**
- * Start one session of a command that is due: its cap, where a session's checkout starts, its coding agent,
+ * Start one session of a command that is due: its cap, where a session's copy starts, its coding agent,
  * the usage limit, then its marker and its process. For an item of an automation with `each`, the session is handed
  * the item's words, works on its branch when it names one, and its marker names what it is for:
  * `resumed` are the automation's sessions resumed in this tick, in flight with the rest though no record says so yet.
@@ -250,12 +250,12 @@ async function start(deps: TickDeps, command: Automation, { now, found }: Asked,
   const cap = capInForce(deps.state, command)
   const running = [...(await deps.inFlight(command.name)).map(describe), ...(item?.resumed ?? [])]
   if (running.length >= cap) return { outcome: capReached(running) }
-  // A session's checkout starts from the project's published commit, not from the files here: a skill
+  // A session's copy starts from the project's published commit, not from the files here: a skill
   // that is not there is no command to the agent. Asked only now, when a session would start: it fetches.
-  // A plugin's skill is linked into the checkout by the session itself.
+  // A plugin's skill is linked into the copy by the session itself.
   if (command.text === undefined && command.plugin === undefined) {
     const start = await deps.atStart(skillFile(command, AGENT_SKILLS_DIR[agent]))
-    if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a session's checkout starts from ${start.ref}, and the command's skill is not there` }
+    if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a session's copy starts from ${start.ref}, and the command's skill is not there` }
   }
   const may = await mayStart(deps, agent, model, held, byHand, account, caller)
   if ('reason' in may) return { outcome: may.reason }

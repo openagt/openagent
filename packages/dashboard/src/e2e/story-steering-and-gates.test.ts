@@ -5,7 +5,7 @@ import { makeWorld, waitFor, release } from './harness.js'
 
 // The steering stories (README.md): everything the user does TO a session — answer its question (through
 // ask's server part), say something to it, stop it — reaches the session through this computer's sessions, which go
-// through what the session reads: the inbox file in the session's checkout while it works, a resume once
+// through what the session reads: the inbox file in the session's copy while it works, a resume once
 // it has ended, a signal to the pid on its card. The observable answer comes back through the session's
 // own diary.
 
@@ -17,7 +17,7 @@ test('answer a waiting session’s question from Waiting on human; the answer re
     const sessionId = await world.startSession(project, 'ask before wiring up auth')
     const tail = await world.tailSession(project, sessionId)
 
-    // The session's turn ends on a question, so the session ends `waiting`, its checkout kept: the full
+    // The session's turn ends on a question, so the session ends `waiting`, its copy kept: the full
     // question (title, options, recommendation) is on the feed, and "Waiting on human" lists it
     // against this session.
     const gate = await waitFor(() => tail.events.find(e => e.kind === 'choice'), 'the question')
@@ -25,7 +25,7 @@ test('answer a waiting session’s question from Waiting on human; the answer re
     if (gate.kind !== 'choice') return
     assert.deepEqual(gate.options.map(o => o.label), ['Left', 'Right'])
     await world.waitSession(project, sessionId, 'waiting')
-    assert.notEqual(await world.folder(project, sessionId), null, 'a waiting session keeps its checkout')
+    assert.notEqual(await world.folder(project, sessionId), null, 'a waiting session keeps its copy')
     const waiting = await waitFor(
       async () => (await rpc.onWaiting()).items.find(item => item.words === 'Needs answer' && item.session === sessionId),
       'Waiting on human to list the waiting session',
@@ -97,7 +97,7 @@ test('say something to a working session: the message is its next turn; said to 
   }
 })
 
-test('stop a session; its checkout is reclaimed, then the session is deleted (#737/#1032/E5)', async () => {
+test('stop a session; its copy is reclaimed, then the session is deleted (#737/#1032/E5)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -113,9 +113,9 @@ test('stop a session; its checkout is reclaimed, then the session is deleted (#7
     tail.stop()
     await world.waitSession(project, sessionId, 'stopped')
 
-    // One rule (E5): the checkout goes once its work is on the remote, whatever the session did.
+    // One rule (E5): the copy goes once its work is on the remote, whatever the session did.
     await world.waitRetired(project, sessionId)
-    assert.equal(await world.folder(project, sessionId), null, 'no checkout of its own is left')
+    assert.equal(await world.folder(project, sessionId), null, 'no copy of its own is left')
     assert.ok((await world.sessions(project)).some(r => r.id === sessionId && r.status === 'stopped'), 'the session\'s row survives')
 
     // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.
@@ -136,7 +136,7 @@ test('a Stop pressed while the session is still starting stops it once its card 
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    // The sessions answered the session's id; the session is still making its checkout, so no card names its pid yet.
+    // The sessions answered the session's id; the session is still making its copy, so no card names its pid yet.
     const sessionId = await world.startSession(project, 'hold: long experiment')
     assert.deepEqual(await world.callSessions(project.id, 'stop', { sessionId }), { ok: true })
     await world.waitSession(project, sessionId, 'stopped')
@@ -145,24 +145,24 @@ test('a Stop pressed while the session is still starting stops it once its card 
   }
 })
 
-test('a waiting session’s kept checkout can be removed by hand (#737)', async () => {
+test('a waiting session’s kept copy can be removed by hand (#737)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
     const project = await world.addProject()
     const sessionId = await world.startSession(project, 'ask and wait')
     await world.waitSession(project, sessionId, 'waiting')
-    // The record lands a moment after the card says `waiting`; removing the checkout before it
+    // The record lands a moment after the card says `waiting`; removing the copy before it
     // does would take away the only copy there is.
     await world.waitRecorded(project, sessionId)
-    // git-branches' read of the checkout a session kept: what offers Remove worktree.
+    // git-branches' read of the copy a session kept: what offers Remove session's folder.
     const kept = async () => {
-      const read = await rpc.callModule(project.id, '@openagt/git-branches', 'checkout', { sessionId })
+      const read = await rpc.callModule(project.id, '@openagt/git-branches', 'keptCopy', { sessionId })
       return read.ok && (read.output as { kept: boolean }).kept
     }
-    await waitFor(async () => ((await kept()) ? true : undefined), 'the kept checkout to be offered removing')
-    // git-branches' Remove worktree, in the session's menu.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { sessionId })
+    await waitFor(async () => ((await kept()) ? true : undefined), 'the kept copy to be offered removing')
+    // git-branches' Remove session's folder, in the session's menu.
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCopy', { sessionId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     assert.equal(await kept(), false)
     assert.ok((await world.sessions(project)).some(r => r.id === sessionId && r.status === 'waiting'), 'the session\'s row survives, still waiting')

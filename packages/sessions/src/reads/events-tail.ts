@@ -90,19 +90,19 @@ function holdsSomething(path: string): boolean {
  * Tail a session's diary across its relocations: the same read-then-follow as {@link tailEvents},
  * but where the diary is is asked again whenever the tailed file is not there.
  *
- * A session's diary does not sit still. While the session works it is a file in the session's checkout; when
- * the session ends its tool records it and reclaims the checkout, and from then on the diary is the
+ * A session's diary does not sit still. While the session works it is a file in the session's copy; when
+ * the session ends its tool records it and reclaims the copy, and from then on the diary is the
  * finished session's, read whole from the project's records. A fixed-path tail whose file was
  * retired went silent *without the final lines* whenever the last `fs.watch` signal was lost —
  * the 1s poll then found the file gone and had nothing to read, so the feed never learned the session
  * ended. This tail treats a missing file as the question it is: it asks `resolve` where the diary
- * is now (`diaryOf` answers the finished session once the checkout is gone, #1472). A new
+ * is now (`diaryOf` answers the finished session once the copy is gone, #1472). A new
  * file retargets the same tailer and follows it. A finished session's lines are the same lines the
  * file had, in the same order, so the ones past the count already delivered are sent and the tail
  * ends: a finished diary does not grow. The same file, or no answer, means the diary has not
  * moved, and the tail keeps waiting where it is. A diary that is nowhere yet (`pending`: the session
- * was started a moment ago and its tool has not made the checkout, or it is being continued and
- * its checkout is on its way back) is asked for again on the same cadence until it has a home,
+ * was started a moment ago and its tool has not made the copy, or it is being continued and
+ * its copy is on its way back) is asked for again on the same cadence until it has a home,
  * and only then followed; the replay boundary is reported once what that home holds has been
  * delivered, not before: a feed that reconnects swaps what it shows for the replay at the
  * boundary, and a boundary reported with nothing delivered emptied a chat that was full, for as
@@ -192,7 +192,7 @@ export function tailSessionEvents<T = unknown>(
   /**
    * Follow `file` from its start: what is there is the replay, and appends follow. A resumed session's
    * diary starts with the lines the feed already had, so as many lines as were delivered are skipped.
-   * The same holds when the file is rewritten in place: a session continued in the checkout it kept
+   * The same holds when the file is rewritten in place: a session continued in the copy it kept
    * has its diary written again, whole, before the new lines, and the tailer reads a rewritten
    * file from its top. It is one session's diary either way, so what was delivered is skipped again.
    */
@@ -209,7 +209,7 @@ export function tailSessionEvents<T = unknown>(
         skip = delivered
       },
     )
-    // The boundary is reported once the file has been read. A checkout is there a moment before
+    // The boundary is reported once the file has been read. A copy is there a moment before
     // the diary is written into it, and the diary is there a moment before its first lines:
     // reported then, the boundary would say an empty replay. So it is reported only when the
     // file held something before the read, and owed until a later read finds it written.
@@ -226,7 +226,7 @@ export function tailSessionEvents<T = unknown>(
   /**
    * The diary is nowhere yet, or is a finished session's: ask again after a poll, until it has a home.
    * A finished session is asked about for as long as the feed is open, since it may be resumed: its diary
-   * is then a file in a checkout again, or, for a resumed session that already ended again, more
+   * is then a file in a copy again, or, for a resumed session that already ended again, more
    * finished lines. `replayed` is the boundary still owed, when the diary had no home at first:
    * it is reported once the home's lines are delivered.
    */

@@ -1,5 +1,5 @@
 import { appendFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { dropScratch } from '../folder/scratch.js'
 import { dropInFolder } from '../folder/in-folder.js'
@@ -54,7 +54,7 @@ import { stopLeft, type StopLeftDeps } from './left-running.js'
  * This computer's host (#2394), which the dashboard asks for its sessions: a session started here is a process of its own, detached,
  * answered with its id at once (`runner.ts`); what a person says to it goes through its inbox
  * while it works, and resumes it once it has ended; a Stop is a signal to the process its card
- * names. Nothing waits in memory: a session's state is its files, the live card in its checkout and
+ * names. Nothing waits in memory: a session's state is its files, the live card in its copy and
  * its record, so a host made again finds every session where it was.
  */
 
@@ -158,7 +158,7 @@ export function localHost(deps: LocalHostDeps) {
    */
   const reachable = async (project: ProjectRef | undefined, options: SessionOptions): Promise<SessionOptions> => {
     if (project === undefined) return options
-    // With no module that makes checkouts, a session works in the project's own folder, where nothing goes past a commit.
+    // With no module that makes copies, a session works in the project's own folder, where nothing goes past a commit.
     if (folderPart(plugins) === undefined) return { ...options, ...(options.publish !== undefined ? { publish: 'commit' } : {}), 'git-branches': { ...options['git-branches'], worksIn: 'folder' } }
     if (options.publish === undefined) return options
     const level = PUBLISH_LEVELS.indexOf(options.publish)
@@ -251,7 +251,7 @@ export function localHost(deps: LocalHostDeps) {
       // A session whose options name no coding agent is on its profile's.
       const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
-      // A session is refused before it spends a checkout when its coding agent cannot start, the account it works as cannot be used here, or none of the accounts its profile ticks is here.
+      // A session is refused before it spends a copy when its coding agent cannot start, the account it works as cannot be used here, or none of the accounts its profile ticks is here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
       const readiness = await ready(dir, driver, login, !worksInFolder(options), { profile: options.profiles?.profile, caller: callerNow() })
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
@@ -316,7 +316,7 @@ export function localHost(deps: LocalHostDeps) {
     }),
 
     /**
-     * Delete a session that is not working: its checkout, whatever it holds, and its record, so no list
+     * Delete a session that is not working: its copy, whatever it holds, and its record, so no list
      * has it any more. Its branch and their commits stay: they are git's. A second one, pressed
      * while the first is at work, finds what the first left.
      */
@@ -329,7 +329,7 @@ export function localHost(deps: LocalHostDeps) {
         // in its folder would also hold the folder.
         await stopLeft([{ dir, ...(session.project ? { projectId: session.project.id } : {}) }], session.id, undefined, deps.leftovers)
         await dropFolder(plugins, dir, session.id)
-        // Then the record that put the row in the list. A session with none (its checkout was all there
+        // Then the record that put the row in the list. A session with none (its copy was all there
         // was, or a delete stopped half-way) is done once its folder is.
         if (await findSession(dir, session.id).catch(() => undefined)) {
           const removed = await deleteSession(dir, session.id, logs)
@@ -339,7 +339,7 @@ export function localHost(deps: LocalHostDeps) {
     ),
 
     /**
-     * Delete the folder of a session no process works on, whatever it holds: its checkout, as {@link delete} does, and the
+     * Delete the folder of a session no process works on, whatever it holds: its copy, as {@link delete} does, and the
      * folder its copies of repos are in. Its record stays: it is still listed, and a message goes on with it in a
      * folder made anew, its branch checked out again where the project has it.
      */
@@ -393,12 +393,12 @@ export function localHost(deps: LocalHostDeps) {
 
     /**
      * Where a session's live screen answers, on this computer's loopback; none for a session with none: it
-     * opened no screen, closed it, or ended. A screen lives while its session has a checkout: a session with
+     * opened no screen, closed it, or ended. A screen lives while its session has a copy: a session with
      * none left has no log read for it.
      */
     async screen(session: SessionRef): Promise<string | undefined> {
       const [found] = await listedSessions(placeOf(session.project), session.project?.id, { ids: [session.id] }, reads)
-      return found?.checkout === undefined ? undefined : liveScreen(await log(session))
+      return found?.folder === undefined ? undefined : liveScreen(await log(session))
     },
 
     /** The text a session's log names `name` (`GivenItem.kept`), as it was for the session; none when it is not kept here. */
@@ -408,7 +408,7 @@ export function localHost(deps: LocalHostDeps) {
 
 /**
  * Write in a session's log what was done to it from outside its agent (`note`): in the diary of
- * its checkout while it has one, which its process copies onto its record as each leg ends; and on
+ * its copy while it has one, which its process copies onto its record as each leg ends; and on
  * its record too, once it ended, when no process of it will. Never throws: the deed is done.
  */
 async function noteOn(dir: string, id: string, act: Act, logs: RecordDeps): Promise<void> {
@@ -440,7 +440,7 @@ async function goesOn(dir: string, id: string, card: SessionCard, isAlive: (pid:
 
 /** Whether the session's live card says it is working, on `here`, under a process that is alive. */
 async function workingHere(dir: string, id: string, here: string, isAlive: (pid: number) => boolean): Promise<boolean> {
-  const card = await liveCard(await checkoutOf(dir, id), id)
+  const card = await liveCard(await ownFolderOf(dir, id), id)
   const { pid, host } = processOf(card)
   return card?.status === 'running' && pid !== undefined && host === here && isAlive(pid)
 }
@@ -453,7 +453,7 @@ async function workingHere(dir: string, id: string, here: string, isAlive: (pid:
  */
 async function intoInbox(dir: string, id: string, lines: readonly InboxLine[], here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
   if (!(await workingHere(dir, id, here, isAlive))) return 'idle'
-  const inbox = inboxPath(await checkoutOf(dir, id))
+  const inbox = inboxPath(await ownFolderOf(dir, id))
   for (const line of lines) await appendInbox(inbox, line)
   if (await workingHere(dir, id, here, isAlive)) return 'taken'
   return { left: await takeInbox(inbox) }
@@ -496,7 +496,7 @@ export function startedElsewhere(computer: string | undefined, here: string = ho
   return computer !== undefined && computer !== here ? `This session is on ${computer}. Continue it there.` : undefined
 }
 
-/** What is done to one session one at a time is kept apart by: where it is, and its id. Not its checkout, which it may no longer have. */
+/** What is done to one session one at a time is kept apart by: where it is, and its id. Not its copy, which it may no longer have. */
 function keyOf(session: SessionRef): string {
   return `${placeOf(session.project)}\0${session.id}`
 }
@@ -506,16 +506,16 @@ function placeOf(project: Pick<ProjectRef, 'dir'> | undefined): string {
   return project?.dir ?? sessionsHome()
 }
 
-/** The own folder of a session, which holds its live record: its checkout of the project, the folder in its place of a session that works in the project's own, or a session's folder. */
-export async function checkoutOf(dir: string, id: string): Promise<string> {
+/** The own folder of a session, which holds its live record: its copy of the project, the folder in its place of a session that works in the project's own, or a session's folder. */
+export async function ownFolderOf(dir: string, id: string): Promise<string> {
   const home = await sessionsHomeOf(dir)
-  return home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
+  return home !== undefined ? sessionFolder(home, id) : copyPath(dir, id)
 }
 
 /**
  * A deleted session's folder gone, whatever it holds: a session's folder in the sessions home, or the
- * session's checkout of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
- * git-branches' Remove worktree would keep a checkout holding any). Its branch and its commits
+ * session's copy of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
+ * git-branches' Remove session's folder would keep a copy holding any). Its branch and its commits
  * stay: a branch may carry merged work or an open pull request, and that is git's. A folder that is
  * no git worktree is left alone, and the delete refused.
  */
@@ -525,10 +525,10 @@ async function dropFolder(plugins: Plugins, dir: string, id: string): Promise<vo
     await rm(sessionFolder(home, id), { recursive: true, force: true })
     return
   }
-  // One that worked in the project's folder has no checkout: what it did there is the person's now, and stays.
+  // One that worked in the project's folder has no copy: what it did there is the person's now, and stays.
   if (await dropInFolder(dir, id, 'all')) return
-  if (await stat(worktreePath(dir, id)).then(found => found.isDirectory(), () => false)) await folderPartFor(plugins, 'This session has a checkout of its own to remove').remove({ dir }, id)
-  // Its scratch folder, in its session's folder, whatever still uses it, and whether its checkout went now or before.
+  if (await stat(copyPath(dir, id)).then(found => found.isDirectory(), () => false)) await folderPartFor(plugins, 'This session has a folder of its own to remove').remove({ dir }, id)
+  // Its scratch folder, in its session's folder, whatever still uses it, and whether its copy went now or before.
   await dropScratch(sessionsHome(), id, 'all')
 }
 
@@ -547,9 +547,9 @@ function patchOf(facts: SessionFacts): SessionPatch | undefined {
   return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
 }
 
-/** A session's card as it stands: its live one while it has a checkout, its record's once it has none. */
+/** A session's card as it stands: its live one while it has a copy, its record's once it has none. */
 export async function cardOf(dir: string, id: string): Promise<SessionCard | undefined> {
-  return (await liveCard(await checkoutOf(dir, id), id)) ?? (await findSession(dir, id))
+  return (await liveCard(await ownFolderOf(dir, id), id)) ?? (await findSession(dir, id))
 }
 
 /** The process a card names, and the computer it is on: any tool's, as a reader of the card finds them. */

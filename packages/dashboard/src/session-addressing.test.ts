@@ -1,6 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath, agentBranchName } from '@openagt/sessions/folder'
+import { copyPath, agentBranchName } from '@openagt/sessions/folder'
 import { test } from 'node:test'
 import { join } from 'node:path'
 import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs/promises'
@@ -13,7 +13,7 @@ import type { ModuleSession } from '@openagt/sessions/server'
 import { INBOX_FILE, waitingPath, writeSession, type SessionMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
-// #749, #1774: what is addressed at a SESSION has to resolve the session's own checkout, not the project:
+// #749, #1774: what is addressed at a SESSION has to resolve the session's own copy, not the project:
 // the session's card is there, and so is the inbox its tool reads. Addressed at the project root, a
 // message reaches a file nobody reads.
 //
@@ -54,7 +54,7 @@ async function readSession(projectId: string, sessionId: string): Promise<Sessio
 
 const message = (projectId: string, text: string, sessionId?: string): Promise<Done> => press(projectId, '@openagt/sessions', 'message', { sessionId, text })
 
-/** A project with one session in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
+/** A project with one session in a copy of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
 async function projectWithSessionFolder(
   owner: { pid: number; host: string } = { pid: 0, host: 'elsewhere' },
   session: { status?: string; diary?: unknown[]; record?: boolean } = {},
@@ -68,7 +68,7 @@ async function projectWithSessionFolder(
 }> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-addressing-')))
   const sessionId = '2026-07-19T10-00-00-000Z'
-  // A real repository with a real checkout, as the sessions list it.
+  // A real repository with a real copy, as the sessions list it.
   const git = nodeGitRunner()
   await git(['init', '-q'], dir)
   await git(['config', 'user.email', 't@t'], dir)
@@ -77,12 +77,12 @@ async function projectWithSessionFolder(
   await git(['add', '-A'], dir)
   await git(['commit', '-q', '-m', 'init'], dir)
   await addWorktree(dir, { sessionId, branch: agentBranchName(sessionId) }, git)
-  const worktree = worktreePath(dir, sessionId)
-  await mkdir(join(worktree, OPENAGENT_DIR), { recursive: true })
+  const copy = copyPath(dir, sessionId)
+  await mkdir(join(copy, OPENAGENT_DIR), { recursive: true })
   // The session's card is what readLiveMetas discovers, and its id is what the caller addresses.
   const card = { id: sessionId, startedAt: '2026-07-19T10:00:00.000Z', status: session.status ?? 'running', caller: owner }
-  await writeFile(join(worktree, OPENAGENT_DIR, `${sessionId}.json`), JSON.stringify(card))
-  await writeFile(join(worktree, OPENAGENT_DIR, `${sessionId}.jsonl`), (session.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
+  await writeFile(join(copy, OPENAGENT_DIR, `${sessionId}.json`), JSON.stringify(card))
+  await writeFile(join(copy, OPENAGENT_DIR, `${sessionId}.jsonl`), (session.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
 
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -95,7 +95,7 @@ async function projectWithSessionFolder(
     dir,
     projectId: id,
     sessionId,
-    agentInbox: join(worktree, OPENAGENT_DIR, INBOX_FILE),
+    agentInbox: join(copy, OPENAGENT_DIR, INBOX_FILE),
     rootInbox: join(dir, OPENAGENT_DIR, INBOX_FILE),
     restore: () => {
       if (previous === undefined) delete process.env.XDG_CONFIG_HOME
@@ -170,7 +170,7 @@ test('a Stop leaves an agent alone that has ended, whose process is not this com
   }
 })
 
-test('a message and an answer to a working session are lines in the inbox of the session\'s own checkout (#749/#1774)', async () => {
+test('a message and an answer to a working session are lines in the inbox of the session\'s own copy (#749/#1774)', async () => {
   // The card names this test process, so the session reads as working; its diary holds the question.
   const ctx = await projectWithSessionFolder({ pid: process.pid, host: hostname() }, { diary: [QUESTION] })
   try {
@@ -225,7 +225,7 @@ test('a question takes one answer: a second, pressed at once in another tab, is 
     assert.deepEqual(await entries(ctx.agentInbox), [{ kind: 'answer', question: 'Which way?', answer: taken }])
     // The session went on and asked again: the new question is its own, and takes its answer.
     const again = { ...QUESTION, title: 'Which colour?', at: '2026-07-19T10:05:00.000Z' }
-    await writeFile(join(worktreePath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.jsonl`), [asked, { kind: 'said', text: 'Going left.' }, again].map(line => JSON.stringify(line) + '\n').join(''))
+    await writeFile(join(copyPath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.jsonl`), [asked, { kind: 'said', text: 'Going left.' }, again].map(line => JSON.stringify(line) + '\n').join(''))
     assert.deepEqual(await answer(ctx, asked.at, 'b'), { ok: false, error: 'This question is no longer open.' })
     assert.deepEqual(await answer(ctx, again.at, 'b'), { ok: true })
   } finally {
@@ -239,7 +239,7 @@ test('an answer must be to the question the session\'s diary holds open, by its 
   try {
     // The agent went on after the question: it is no longer open.
     assert.deepEqual(await answer(ctx, 'question', 'a'), { ok: false, error: 'This question is no longer open.' })
-    await writeFile(join(worktreePath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.jsonl`), JSON.stringify(QUESTION) + '\n')
+    await writeFile(join(copyPath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.jsonl`), JSON.stringify(QUESTION) + '\n')
     assert.deepEqual(await answer(ctx, 'question', 'zzz'), { ok: false, error: 'every pick must be one of the question\'s options' })
     assert.deepEqual(await answer(ctx, 'question', ['a', 'b']), { ok: false, error: 'pick exactly one option' })
     assert.deepEqual(await entries(ctx.agentInbox), [])
@@ -263,11 +263,11 @@ test('a message with no session, or an unsafe session id, is refused (#749)', as
   }
 })
 
-// #768: a resumed session has a record from its first leg AND is going again in its checkout. The
+// #768: a resumed session has a record from its first leg AND is going again in its copy. The
 // dedup used to keep the record and drop the live copy, so the dashboard showed a running agent as
 // finished.
 test('a resumed session reads as running, not as its recorded first leg (#768)', async () => {
-  const ctx = await projectWithSessionFolder() // its checkout's card says `running`
+  const ctx = await projectWithSessionFolder() // its copy's card says `running`
   try {
     // Its first leg was recorded when it ended.
     const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
@@ -317,13 +317,13 @@ test('a session another computer started is not continued from here: a message a
   }
 })
 
-test("work a session left uncommitted is what waits on the person, as the module that keeps its checkout says it", async () => {
+test("work a session left uncommitted is what waits on the person, as the module that keeps its copy says it", async () => {
   const ctx = await projectWithSessionFolder({ pid: 0, host: hostname() }, { status: 'done' })
   try {
-    // Ended, its branch recorded on its card, a file it never committed left in its checkout.
-    const card = join(worktreePath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.json`)
+    // Ended, its branch recorded on its card, a file it never committed left in its copy.
+    const card = join(copyPath(ctx.dir, ctx.sessionId), OPENAGENT_DIR, `${ctx.sessionId}.json`)
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), branch: agentBranchName(ctx.sessionId) }))
-    await writeFile(join(worktreePath(ctx.dir, ctx.sessionId), 'draft.md'), 'not committed\n')
+    await writeFile(join(copyPath(ctx.dir, ctx.sessionId), 'draft.md'), 'not committed\n')
     const items = (await calls.onWaiting()).items.filter(item => item.session === ctx.sessionId)
     assert.deepEqual(items.map(item => [item.module, item.id, item.words]), [['git-branches', `uncommitted:${ctx.sessionId}`, 'Needs commit']])
   } finally {

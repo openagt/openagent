@@ -5,10 +5,10 @@ import { SESSION_ID_ENV } from './session-id.js'
 import { isSafeSessionId, SCRATCH_DIR } from './names.js'
 import { listSessionFolders, sessionFolder } from './session-folders.js'
 
-// A session's scratch folder: `tmp/` in its session's folder, beside its checkout and its copies
+// A session's scratch folder: `tmp/` in its session's folder, beside its copy and its copies
 // of repos, never in either. Its agent's commands get it as their `TMPDIR`, so what they would
 // have left loose in /tmp, where nobody sees it, is the session's: the Files pane shows it as
-// Scratch, a project's card counts its disk, and it goes with the session's checkout: once nothing
+// Scratch, a project's card counts its disk, and it goes with the session's copy: once nothing
 // the session left running uses it (a server serving files from it), else when that stops, or when
 // the session is deleted.
 
@@ -18,10 +18,10 @@ export function scratchFolder(home: string, id: string): string {
 }
 
 /**
- * The mark a session's folder holds while its scratch folder waits to go: its checkout went while
+ * The mark a session's folder holds while its scratch folder waits to go: its copy went while
  * something the session left running still used it. The sessions' sweep takes it once nothing
  * does ({@link dropLeftScratches}); a dot-entry, which no copy of a repo is named as. It holds the
- * folder of the project the checkout was of, whose card counts the folder's disk till then.
+ * folder of the project the copy was of, whose card counts the folder's disk till then.
  */
 export const SCRATCH_GOES = '.tmp-goes'
 
@@ -39,14 +39,14 @@ export type ScratchUse = (path: string, id: string) => Promise<boolean>
 /**
  * How a session's scratch folder goes:
  * - `empty`: at a session's end, while it holds nothing and nothing uses it, so an empty one does not keep the session's folder;
- * - `unused`: its checkout went: all of it, unless something the session left running uses it, which keeps it, marked to go once nothing does ({@link SCRATCH_GOES});
+ * - `unused`: its copy went: all of it, unless something the session left running uses it, which keeps it, marked to go once nothing does ({@link SCRATCH_GOES});
  * - `all`: the session is deleted: all of it, whatever uses it.
  */
 export type ScratchDrop = 'empty' | 'unused' | 'all'
 
 /**
  * The session's scratch folder gone as `how` says ({@link ScratchDrop}), then the session's folder
- * too, when that left it empty. `repo`: the project whose checkout went, for its mark. Never
+ * too, when that left it empty. `repo`: the project whose copy went, for its mark. Never
  * throws; an id that is no session's (`..`) names no folder.
  */
 export async function dropScratch(home: string, id: string, how: ScratchDrop, opts: { repo?: string; inUse?: ScratchUse } = {}): Promise<void> {
@@ -73,7 +73,7 @@ export async function dropScratch(home: string, id: string, how: ScratchDrop, op
 }
 
 /**
- * The scratch folders whose checkout went while something used them ({@link SCRATCH_GOES}), gone
+ * The scratch folders whose copy went while something used them ({@link SCRATCH_GOES}), gone
  * once nothing does: what the sessions' sweep does every minute. A scratch folder its resumed
  * session took back is no longer marked.
  */
@@ -83,7 +83,7 @@ export async function dropLeftScratches(home: string, inUse: ScratchUse = scratc
   }
 }
 
-/** The scratch folders waiting to go ({@link SCRATCH_GOES}) whose checkout was the project at `repo`'s. */
+/** The scratch folders waiting to go ({@link SCRATCH_GOES}) whose copy was the project at `repo`'s. */
 export async function leftScratches(home: string, repo: string): Promise<string[]> {
   const folders = await listSessionFolders(home)
   const marks = await Promise.all(folders.map(({ path }) => readFile(join(path, SCRATCH_GOES), 'utf8').catch(() => undefined)))

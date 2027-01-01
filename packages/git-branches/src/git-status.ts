@@ -1,10 +1,10 @@
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
-// A checkout's git status (#491, part of #488): the branch it is on, and whether its tree holds
+// A copy's git status (#491, part of #488): the branch it is on, and whether its tree holds
 // uncommitted changes, a local git read. What the project's row above a working session's message box
-// says of the session's checkout.
+// says of the session's copy.
 
-/** A checkout's git status. */
+/** A copy's git status. */
 export interface GitStatus {
   branch: string
   /** Uncommitted changes present. */
@@ -17,7 +17,7 @@ export interface GitStatusDeps {
 }
 
 /**
- * Read a checkout's git status: the branch it is on by its short name (`HEAD` when it is on none)
+ * Read a copy's git status: the branch it is on by its short name (`HEAD` when it is on none)
  * and its dirty flag. Undefined when the path is not a git repo, or git failed. Forgiving: a failed
  * `git status` reads as clean.
  */

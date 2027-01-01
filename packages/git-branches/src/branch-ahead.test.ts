@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import { createCheckout } from './checkout.js'
+import { createCopy } from './make-copy.js'
 import { readBranchesAhead } from './branch-ahead.js'
 import { runCli } from './cli.js'
 
@@ -39,10 +39,10 @@ async function commit(path: string, file: string, content: string, message: stri
 }
 
 for (const [which, runner] of [['git', git], ['a git without the ahead-behind atom', oldGit]] as const) {
-  test(`ahead, with ${which}: each branch's own commits, whether origin has it or had it, whether it is merged, what its checkout left uncommitted, in the order asked`, async () => {
+  test(`ahead, with ${which}: each branch's own commits, whether origin has it or had it, whether it is merged, what its copy left uncommitted, in the order asked`, async () => {
     const repo = await repoWithOrigin()
     try {
-      const { path } = await createCheckout(repo, { sessionId: 'a1' })
+      const { path } = await createCopy(repo, { sessionId: 'a1' })
       await commit(path, 'a.md', 'a\n', 'one')
       await commit(path, 'b.md', 'b\n', 'two')
       const [unpushed, nope, main] = await readBranchesAhead(repo, ['agent-a1', 'nope', 'main'], runner)
@@ -51,7 +51,7 @@ for (const [which, runner] of [['git', git], ['a git without the ahead-behind at
       assert.deepEqual(nope, { branch: 'nope', exists: false, agent: false, ahead: 0, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0 })
       assert.deepEqual(main, { branch: 'main', exists: true, tip: await tip('main'), agent: false, ahead: 0, hasRemote: true, pushed: true, gone: false, merged: true, uncommitted: 0 })
 
-      // What its checkout left uncommitted, a new file and a changed one; the project's own folder is no checkout.
+      // What its copy left uncommitted, a new file and a changed one; the project's own folder is no copy.
       await writeFile(join(path, 'draft.txt'), 'not committed\n')
       await writeFile(join(path, 'a.md'), 'changed\n')
       await writeFile(join(repo, 'stray.txt'), 'in the project folder\n')
@@ -142,7 +142,7 @@ test("ahead: in a clone that does not say which branch is origin's default, a br
     await git(['push', '-q', 'origin', 'theirs:main'], repo)
     await git(['switch', '-q', 'main'], repo)
     await git(['remote', 'set-head', 'origin', '--delete'], repo)
-    const { path } = await createCheckout(repo, { sessionId: 'a2' })
+    const { path } = await createCopy(repo, { sessionId: 'a2' })
     await commit(path, 'a.md', 'a\n', 'one')
     await git(['remote', 'set-head', 'origin', '--delete'], repo).catch(() => '')
     const read = async () => (await readBranchesAhead(repo, ['agent-a2'], git))[0]!

@@ -27,7 +27,7 @@ test('the agent queue is not a document: a TODO_AGENTS.md at the root is never s
   const cwd = await mkdtemp(join(tmpdir(), 'openagent-docs-'))
   try {
     // The queue is a project package's data, read through that package's command and shown on its
-    // own page; a copy at the root is neither the queue nor a document of the checkout.
+    // own page; a copy at the root is neither the queue nor a document of the copy.
     await writeFile(join(cwd, 'TODO_AGENTS.md'), '- [ ] stale checkout copy\n')
     await writeFile(join(cwd, 'PLAN.md'), '# Plan\n')
     assert.deepEqual((await readDocs(cwd)).map(d => d.name), ['PLAN.md'])

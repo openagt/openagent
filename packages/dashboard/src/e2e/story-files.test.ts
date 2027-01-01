@@ -9,7 +9,7 @@ import { makeWorld, waitFor } from './harness.js'
 // A file of any kind dropped into the box (README.md): the page sends its bytes to sessions'
 // route, which keeps it on this computer under its hash and its own name, and a
 // Start or a message names it. The session is handed the names, the agent told each one's path, and its
-// record keeps them with the prompt they went with; the file stays in the store, never in the checkout.
+// record keeps them with the prompt they went with; the file stays in the store, never in the copy.
 
 test('a PDF goes with the start and a Zip with a message to the ended session, and the record names each with its prompt', async () => {
   const world = await makeWorld()

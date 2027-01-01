@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { test } from 'node:test'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -64,7 +64,7 @@ test("a session in the project's folder edits it where the person left it, commi
     const now = ticking()
     const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now, ...testSession() })
     assert.equal(outcome.status, 'done')
-    const own = worktreePath(repo, outcome.id)
+    const own = copyPath(repo, outcome.id)
     assert.deepEqual([driver.starts[0]?.cwd, driver.starts[0]?.skillsFolder], [repo, own])
     assert.equal(await exists(join(own, '.claude', 'skills', 'logs', 'SKILL.md')), true, 'its skills are in its own folder')
     assert.deepEqual(found, ['# t, being rewritten\n', 'KEY=1\n'], "it works on the person's files as they are")
@@ -76,7 +76,7 @@ test("a session in the project's folder edits it where the person left it, commi
     assert.equal((card?.caller?.['runner'] as Record<string, unknown>)['baseCommit'], undefined)
     const host = localHost({ plugins: fakePlugins(), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
     const ref = { id: outcome.id, project: projectAt(repo) }
-    assert.equal((await host.list(ref.project, { ids: [ref.id] }))[0]?.checkout, repo)
+    assert.equal((await host.list(ref.project, { ids: [ref.id] }))[0]?.folder, repo)
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
     assert.match(JSON.stringify(start), /You work in the project's own folder/)
 

@@ -24,7 +24,7 @@ export interface SessionDeps {
   /** Whether a pid is a live process here: what the session's lock asks of its holder. */
   isAlive?: (pid: number) => boolean
   now?: () => Date
-  /** The git the session's project is read with, and its checkout made. */
+  /** The git the session's project is read with, and its copy made. */
   git?: GitRunner
   logs?: RecordDeps
   log?: (line: string) => void
@@ -113,7 +113,7 @@ export interface Leg {
   unread?: InboxLine[]
   /** Paused for a restart: what its agent was still running then, cut off (`DriverTurn.cutOff`), for the line that resumes it to say. */
   cutOff?: string[]
-  /** The session's mark: its lasting fields, this process's host and pid, and the commit its own work begins at once its checkout says. */
+  /** The session's mark: its lasting fields, this process's host and pid, and the commit its own work begins at once its copy says. */
   mark: RunnerMark
   /**
    * The session's card: the marker's for a fresh session, the record's for a continued one, until the

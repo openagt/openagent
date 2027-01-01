@@ -12,7 +12,7 @@ beforeEach(() => void files.mockClear())
 const shown = (first: { projectId: string; sessionId: string | null; asked?: number }) =>
   renderHook(({ projectId, sessionId, asked }: { projectId: string; sessionId: string | null; asked?: number }) => useContextFiles(projectId, sessionId, asked), { initialProps: first })
 
-test('the files are the project’s, a session’s its worktree’s, and with no project none are read', async () => {
+test('the files are the project’s, a session’s its copy’s, and with no project none are read', async () => {
   const { result, rerender } = shown({ projectId: 'app', sessionId: null })
   await waitFor(() => expect(result.current.files).toEqual(['app/checkout.md']))
   rerender({ projectId: 'app', sessionId: 'r1' })

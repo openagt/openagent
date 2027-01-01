@@ -182,7 +182,7 @@ test('a session with no project that waits is in the list too, and in the list o
   assert.deepEqual(items.map(item => [item.session, item.projectId, item.projectName, item.under]), [['s1', 'session', '', ['a']], ['s2', 'session', '', undefined]])
 })
 
-test('two checkouts of one repository list what waits on a session once, and what waits on each project in each (#1554, #2394)', async () => {
+test('two clones of one repository list what waits on a session once, and what waits on each project in each (#1554, #2394)', async () => {
   // They share the records, so a module that reads them finds the same session in both.
   const items = (cwd: string): AttentionItem[] => (cwd === SESSIONS ? [] : [asks('session-web', '2026-11-19T10:00:00Z'), { kind: 'waiting', scope: 'project', id: 'triage', words: 'Needs triage', title: `New tickets in ${cwd}`, since: '2026-11-19T09:00:00Z' }])
   assert.deepEqual(

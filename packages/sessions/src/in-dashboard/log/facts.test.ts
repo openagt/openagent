@@ -15,7 +15,7 @@ test('sessionInfo merges the opening session with the latest coding-agent-sessio
   assert.equal(sessionInfo([{ kind: 'log', message: 'x' }]), null)
 })
 
-test('sessionInfo keeps the workspace the session used, so a removed worktree is still nameable (#1195)', () => {
+test('sessionInfo keeps the workspace the session used, so a removed copy is still nameable (#1195)', () => {
   const events: SessionEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
     { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1' },

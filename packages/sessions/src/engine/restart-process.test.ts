@@ -6,7 +6,7 @@ import { constants, getPriority } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, takeInbox, isPidAlive } from '@openagt/agent-driver'
@@ -171,22 +171,22 @@ async function setUp(): Promise<{ repo: string; dir: string; prompts: () => Prom
 
 const PAUSE = { waitMs: 30_000, everyMs: 50 }
 
-test('a session at work pauses for a restart, keeps its checkout and what its agent had not read, and goes on once resumed: the restart said first, the message after', { timeout: 120_000 }, async () => {
+test('a session at work pauses for a restart, keeps its copy and what its agent had not read, and goes on once resumed: the restart said first, the message after', { timeout: 120_000 }, async () => {
   const { repo, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-00-00-000Z'
     await spawnSession(repo, { id, prompt: '[slow] work on the parser', driver: 'stand-in', mark: true })
     await until('the agent to work', async () => (await prompts()).length === 1)
-    const checkout = worktreePath(repo, id)
+    const copy = copyPath(repo, id)
     // Said while the agent works: the stand-in reads no message mid-turn, so it waits in the inbox.
-    await appendInbox(inboxPath(checkout), { kind: 'message', text: 'Also update the docs.' })
+    await appendInbox(inboxPath(copy), { kind: 'message', text: 'Also update the docs.' })
 
     const told = await pauseSessions([repo], PAUSE)
     assert.equal(told.length, 1, "the session's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
     const paused = await findSession(repo, id)
     assert.equal(paused?.status, 'paused')
-    assert.ok(existsSync(checkout), 'the checkout stays, for the session to go on in')
+    assert.ok(existsSync(copy), 'the copy stays, for the session to go on in')
     const waiting = await readFile(waitingPath(repo, id), 'utf8')
     assert.deepEqual(
       waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text),
@@ -211,7 +211,7 @@ test('a turn that fails loses no message sent while it ran: they go next, in the
     const id = '2026-12-03T21-05-00-000Z'
     await spawnSession(repo, { id, prompt: '[fail] work on the parser', driver: 'stand-in', mark: true })
     await until('the agent to work', async () => (await prompts()).length === 1)
-    const inbox = inboxPath(worktreePath(repo, id))
+    const inbox = inboxPath(copyPath(repo, id))
     await appendInbox(inbox, { kind: 'message', text: 'Also update the docs.', id: 'm1' })
     await appendInbox(inbox, { kind: 'message', text: 'Then the changelog.', id: 'm2', later: true })
     // Taken by the turn: held for its end.

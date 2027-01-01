@@ -6,7 +6,7 @@ import { RUNNER_DIR, SESSIONS_DIR } from './names.js'
 
 /**
  * One process per session at a time (#1774). A session's process holds its session's lock from before it
- * touches the record until it has let the checkout go. A second process for the same session waits
+ * touches the record until it has let the copy go. A second process for the same session waits
  * until the holder is gone: a resume that comes while the session still records and reclaims, or two
  * resumes started together by two messages. The sweep leaves a session alone while its lock is held.
  *
@@ -27,7 +27,7 @@ export function sessionLockPath(repo: string, id: string): string {
 /**
  * Where the lines said to a session while no process of it works wait, in the order they came, for the one resume that
  * sends them all (`run --resume --inbox`) or for the session's process that ends its turn as they come: beside its
- * stderr, as a session that ended may have no checkout to keep an inbox in.
+ * stderr, as a session that ended may have no copy to keep an inbox in.
  */
 export function waitingPath(repo: string, id: string): string {
   return join(repo, RUNNER_DIR, SESSIONS_DIR, `${id}.waiting.jsonl`)

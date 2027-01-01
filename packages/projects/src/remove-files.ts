@@ -20,7 +20,7 @@ import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
  * what could not be done is a line in `failed`.
  */
 export interface RemoveFilesOptions {
-  /** Another project on the list that is a checkout of the same repository, by its folder. */
+  /** Another project on the list that is a clone of the same repository, by its folder. */
   recordsUsedBy?: string | undefined
   git?: GitRunner
 }

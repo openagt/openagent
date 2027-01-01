@@ -59,10 +59,10 @@ export async function doingNow(sessions: Pick<LocalSessions, 'list' | 'log'>, ho
   return Object.fromEntries(doing.flat())
 }
 
-/** The folder a session's work is in while it is there: an absolute path; none for a session with none left (one that ended with nothing to keep has its checkout removed). */
+/** The folder a session's work is in while it is there: an absolute path; none for a session with none left (one that ended with nothing to keep has its copy removed). */
 export async function workFolder(sessions: Pick<LocalSessions, 'list'>, host: ReadHost, sessionId: string): Promise<string | undefined> {
   const ref = await refOf(host, sessionId)
-  return ref && folderThere((await listed(sessions, ref))?.checkout)
+  return ref && folderThere((await listed(sessions, ref))?.folder)
 }
 
 /** `folder` while it is there: one being removed by a session's clean-up is none to open. */
@@ -81,7 +81,7 @@ export interface SessionMenuFacts {
   session: SessionInfo | null
   /** The command that picks that session back up in a terminal, as its coding agent says it. */
   resumeCommand?: string
-  /** It has a checkout of its own, which its menu opens. */
+  /** It has a copy of its own, which its menu opens. */
   ownFolder: boolean
 }
 
@@ -95,5 +95,5 @@ export async function menuFactsOf(sessions: Pick<LocalSessions, 'list' | 'log'>,
   const [session, log] = await Promise.all([listed(sessions, ref), logOf(sessions, host, sessionId, MENU_WAIT_MS)])
   if (!session) return null
   const resumeCommand = session.codingAgentSession?.resume
-  return { session: sessionInfo(log), ...(resumeCommand !== undefined ? { resumeCommand } : {}), ownFolder: (await folderThere(session.checkout)) !== undefined }
+  return { session: sessionInfo(log), ...(resumeCommand !== undefined ? { resumeCommand } : {}), ownFolder: (await folderThere(session.folder)) !== undefined }
 }

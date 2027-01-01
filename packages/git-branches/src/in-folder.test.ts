@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { START_FROM } from './start-from.js'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
-import { cleanupCheckouts } from './cleanup.js'
+import { cleanupCopies } from './cleanup.js'
 import { nodeGitRunner } from '@openagt/git'
 import { runCli } from './index.js'
-import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder, worktreePath } from '@openagt/sessions/folder'
+import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder, copyPath } from '@openagt/sessions/folder'
 import { IN_FOLDER_LINE } from '@openagt/sessions/testing/session'
 import { makePlace, reclaim } from './in-session/support.js'
 import { linkSkillsInFolder } from './skill-links.js'
@@ -96,12 +96,12 @@ test("whatever removes a session removes its own folder alone: the project's fol
 
     await openInFolder(p.dir, ID, git)
     assert.equal(await dropInFolder(p.dir, ID, 'all'), true)
-    assert.equal(await exists(worktreePath(p.dir, ID)), false)
+    assert.equal(await exists(copyPath(p.dir, ID)), false)
     assert.deepEqual(await stateOf(p.dir), before, 'the session deleted')
     assert.equal(await dropInFolder(p.dir, ID, 'all'), false, 'nothing left to drop')
 
     await openInFolder(p.dir, ID, git)
-    const removed = await cleanupCheckouts(p.dir, git)
+    const removed = await cleanupCopies(p.dir, git)
     assert.deepEqual(removed, { removed: [`.branches/agent-${ID}`, '.branches'], kept: [] })
     assert.deepEqual(await stateOf(p.dir), before, 'the project taken off the list with OpenAgent’s files')
   } finally {
@@ -109,15 +109,15 @@ test("whatever removes a session removes its own folder alone: the project's fol
   }
 })
 
-test("a checkout is never taken for a session's own folder: it is not dropped as one, nor does its session work in the project's folder", async () => {
+test("a copy is never taken for a session's own folder: it is not dropped as one, nor does its session work in the project's folder", async () => {
   const p = await busyProject()
   try {
-    const own = worktreePath(p.dir, ID)
+    const own = copyPath(p.dir, ID)
     await git(['worktree', 'add', '-q', '-b', `agent-${ID}`, own], p.dir)
     await writeFile(join(own, 'work.md'), 'work\n')
     assert.equal(await isInFolder(p.dir, ID), false)
     assert.equal(await dropInFolder(p.dir, ID, 'all'), false)
-    await assert.rejects(openInFolder(p.dir, ID, git), /has a checkout of its own/)
+    await assert.rejects(openInFolder(p.dir, ID, git), /has a folder of its own/)
     assert.equal(await readFile(join(own, 'work.md'), 'utf8'), 'work\n')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
@@ -139,7 +139,7 @@ test("the sessions at work in the project's folder are the ones whose process is
   }
 })
 
-test("branches status tells the agent it works in the project's folder; an agent with a checkout of its own is told no such thing", async () => {
+test("branches status tells the agent it works in the project's folder; an agent with a copy of its own is told no such thing", async () => {
   const p = await busyProject()
   const previous = process.env['OPENAGENT_SESSION_ID']
   const status = async (): Promise<Record<string, unknown>> => {

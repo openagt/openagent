@@ -1,8 +1,8 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath, sessionFolder, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
+import { copyPath, sessionFolder, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
 import { findSession, readDiary, inboxPath, readLiveCard, resumeSession, runCommand, addedLine, PUBLISH_LINES, markerCard, runnerMark, writeMarker, sweep, runCli, resumeArgs, runArgs, linking, wrap, git, removeRepo, testRepo } from '@openagt/sessions/testing/session'
-import { withCheckouts, testSession } from './support.js'
+import { makingCopies, testSession } from './support.js'
 import { after, afterEach, test } from 'node:test'
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync, mkdtempSync } from 'node:fs'
@@ -65,7 +65,7 @@ test('a session in the sessions home works in its own folder, keeps it, and is r
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')
   assert.equal(outcome.branch, undefined, 'a session folder has no branch')
-  assert.deepEqual(outcome.checkout, { reclaimed: false, reason: SESSION_FOLDER_STAYS })
+  assert.deepEqual(outcome.copy, { reclaimed: false, reason: SESSION_FOLDER_STAYS })
   assert.equal(await readFile(join(sessionFolder(home, ID), 'notes.md'), 'utf8'), 'what I found\n', 'what the agent made stays')
   assert.ok((await lstat(join(sessionFolder(home, ID), '.claude/skills/a-skill'))).isSymbolicLink(), "what a module puts in the session's folder is there")
 
@@ -95,14 +95,14 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   const card = markerCard({ id: ID, startedAt: NOW.toISOString(), prompt: 'Read the news', driver: 'fake', mark: { host: 'this-box', pid: 999_999 } })
   await writeMarker(home, card)
   await writeFile(join(folder, '.openagent', `${ID}.json`), JSON.stringify({ ...card, status: 'running' }))
-  const swept = await sweep(home, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW })
+  const swept = await sweep(home, { plugins: makingCopies(), host: 'this-box', isAlive: () => false, now: () => NOW })
   assert.deepEqual(swept.recorded, [{ id: ID, status: 'failed' }])
   assert.deepEqual(swept.kept, [{ id: ID, reason: SESSION_FOLDER_STAYS }])
   assert.equal((await findSession(home, ID))?.status, 'failed')
   assert.equal((await readLiveCard(folder, ID))?.status, 'failed')
 
   // Swept again: the session's record says how it ended, so it is left alone.
-  assert.deepEqual(await sweep(home, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
+  assert.deepEqual(await sweep(home, { plugins: makingCopies(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
 test('a session in the sessions home takes no flag about a branch', async () => {
@@ -167,7 +167,7 @@ test('a session with repos has a copy of each in its folder, on its own branch, 
     assert.equal(await originOf(join(folder, 'repo-2')), undefined, 'a repo with no origin gives its copy none: nothing goes back into its folder')
     assert.equal(await branchOf(withOrigin), 'main', "the repo's own folder is left as it was")
     assert.equal((await git(['branch', '--list', `agent-${ID}`], withOrigin)).trim(), '', 'no branch is made in the repo')
-    assert.equal((await git(['worktree', 'list'], withOrigin)).trim().split('\n').length, 1, 'no worktree of the repo')
+    assert.equal((await git(['worktree', 'list'], withOrigin)).trim().split('\n').length, 1, 'no copy of the repo')
     assert.deepEqual((await findSession(home, ID))?.caller?.['repos'], repos, 'the record names the repos')
   } finally {
     await removeRepo(withOrigin)
@@ -196,7 +196,7 @@ test('a resumed session keeps its copies as the agent left them, and makes again
   }
 })
 
-test('a session in a project with repos works in its checkout of the project, has a copy of each repo in a session folder beside it, and its agent is told where they are, once', async () => {
+test('a session in a project with repos works in its copy of the project, has a copy of each repo in a session folder beside it, and its agent is told where they are, once', async () => {
   const home = await freshHome()
   const project = await testRepo()
   const other = await repoWithoutOrigin()
@@ -215,7 +215,7 @@ test('a session in a project with repos works in its checkout of the project, ha
     })
     const first = await runCommand(project, { prompt: 'Compare them', driver: driver(), host: 'this-box', pid: 4242, now: () => NOW, ...testSession(), repos })
     assert.equal(first.status, 'done')
-    assert.equal(cwds[0], worktreePath(project, first.id), 'the agent works in its checkout of the project')
+    assert.equal(cwds[0], copyPath(project, first.id), 'the agent works in its copy of the project')
     const folder = sessionFolder(home, first.id)
     const copy = join(folder, 'repo')
     assert.equal(await readFile(join(copy, 'README.md'), 'utf8'), '# t\n', 'the repo is a copy in the session folder')

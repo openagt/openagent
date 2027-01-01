@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_PREVIEW_CHARS, MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { MAX_PREVIEW_CHARS, MAX_PREVIEW_LINES } from '@openagt/ui/repo-file'
 import { listFiles } from './list.js'
 import { readFileContent } from './read.js'
 
@@ -56,7 +56,7 @@ test('readFileContent refuses a traversing path', async () => {
   assert.equal(await readFileContent(dir, '.git/config'), null)
 })
 
-test('readFileContent refuses a symlink that points out of the checkout', async () => {
+test('readFileContent refuses a symlink that points out of the copy', async () => {
   // The string guard passes here: the path is plain and repo-relative. Only resolving it catches
   // this, which is why the confined read re-checks after resolve.
   const dir = await scratch()
@@ -66,14 +66,14 @@ test('readFileContent refuses a symlink that points out of the checkout', async 
   await symlink(join(outside, 'secret.txt'), join(dir, 'src', 'link.txt'))
   // Where it points is what the repository holds, and is said; what is there is not read.
   assert.deepEqual(await readFileContent(dir, 'src/link.txt'), { path: 'src/link.txt', text: '', truncated: false, binary: false, link: join(outside, 'secret.txt') })
-  // Nor is a link past a folder that is itself a link out of the checkout.
+  // Nor is a link past a folder that is itself a link out of the copy.
   await symlink(outside, join(dir, 'out'))
   await symlink('/etc/hosts', join(outside, 'inner'))
   assert.equal(await readFileContent(dir, 'out/inner'), null)
   assert.equal(await readFileContent(dir, 'out/secret.txt'), null)
 })
 
-test('a link to a folder says where it points, and so does one to nothing; one to a file of the checkout is that file', async () => {
+test('a link to a folder says where it points, and so does one to nothing; one to a file of the copy is that file', async () => {
   const dir = await scratch()
   await mkdir(join(dir, '.agents'))
   await writeFile(join(dir, 'AGENTS.md'), 'Rules')

@@ -20,9 +20,9 @@ export function openedNoteBeside(diary: string): string | undefined {
   return diary.endsWith('.jsonl') ? `${diary.slice(0, -'.jsonl'.length)}${NOTE_ENDING}` : undefined
 }
 
-/** The note of session `id` whose checkout is `checkout`: beside its live log, in the checkout's `.openagent`. */
-export function openedNoteIn(checkout: string, id: string): string {
-  return join(checkout, OPENAGENT_DIR, `${id}${NOTE_ENDING}`)
+/** The note of session `id` whose copy is `copy`: beside its live log, in the copy's `.openagent`. */
+export function openedNoteIn(copy: string, id: string): string {
+  return join(copy, OPENAGENT_DIR, `${id}${NOTE_ENDING}`)
 }
 
 /** A request's repository on GitHub, from its address: `owner/name`, and the name alone, which the session's record keeps it under. */

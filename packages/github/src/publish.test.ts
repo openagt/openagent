@@ -16,8 +16,8 @@ import { pushAsAccount } from './publish.js'
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' })
 
-/** A GitHub of bare repositories, vikejs/vike's two accounts' forks among them; a project's folder of vikejs/vike with a session's checkout on branch agent-x, one commit ahead. */
-async function world(root: string): Promise<{ hub: string; folder: string; checkout: string; heads: (repo: string) => string[] }> {
+/** A GitHub of bare repositories, vikejs/vike's two accounts' forks among them; a project's folder of vikejs/vike with a session's copy on branch agent-x, one commit ahead. */
+async function world(root: string): Promise<{ hub: string; folder: string; copy: string; heads: (repo: string) => string[] }> {
   const hub = join(root, 'hub')
   for (const repo of ['vikejs/vike', 'brillout-agent/vike', 'someone-agent/vike']) {
     await mkdir(join(hub, repo + '.git'), { recursive: true })
@@ -27,11 +27,11 @@ async function world(root: string): Promise<{ hub: string; folder: string; check
   git(root, 'init', '-q', '-b', 'main', folder)
   git(folder, 'commit', '-q', '--allow-empty', '-m', 'first')
   git(folder, 'remote', 'add', 'origin', 'https://github.com/vikejs/vike.git')
-  const checkout = join(folder, '.branches', 'agent-x')
-  git(folder, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
-  git(checkout, 'commit', '-q', '--allow-empty', '-m', 'the work')
+  const copy = join(folder, '.branches', 'agent-x')
+  git(folder, 'worktree', 'add', '-q', '-b', 'agent-x', copy)
+  git(copy, 'commit', '-q', '--allow-empty', '-m', 'the work')
   const heads = (repo: string) => git(join(hub, repo + '.git'), 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean)
-  return { hub, folder, checkout, heads }
+  return { hub, folder, copy, heads }
 }
 
 /** git as the account, every push to GitHub going to `hub` instead. */
@@ -45,15 +45,15 @@ const toFork = async (): Promise<PushTarget> => ({ ok: true, fork: 'brillout-age
 test("an account that cannot write to the project pushes to its fork: from the project's folder whose shared push address is another account's fork, by the fork's address; from one that pushes there itself, as its own push, its clean rule kept", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'publish-')))
   try {
-    const { hub, folder, checkout, heads } = await world(root)
+    const { hub, folder, copy, heads } = await world(root)
     // Another account's agent set the project's shared push address to its own fork.
     git(folder, 'config', 'remote.origin.pushurl', 'https://github.com/someone-agent/vike.git')
     assert.deepEqual(await pushAsAccount(folder, 'agent-x', toHub(hub), toFork), { ok: true, fork: 'brillout-agent/vike' })
     assert.deepEqual([heads('brillout-agent/vike'), heads('someone-agent/vike'), heads('vikejs/vike')], [['agent-x'], [], []])
 
-    // A folder that pushes to the account's fork itself: its own push, which pushes the branch's checkout under its clean rule.
+    // A folder that pushes to the account's fork itself: its own push, which pushes the branch's copy under its clean rule.
     git(folder, 'config', 'remote.origin.pushurl', 'https://github.com/brillout-agent/vike.git')
-    await writeFile(join(checkout, 'left.txt'), 'not committed')
+    await writeFile(join(copy, 'left.txt'), 'not committed')
     assert.deepEqual(await pushAsAccount(folder, 'agent-x', toHub(hub), toFork), { ok: false, error: 'agent-x has uncommitted work; commit or delete it, then push' })
   } finally {
     await rm(root, { recursive: true, force: true })

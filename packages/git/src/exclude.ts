@@ -75,9 +75,9 @@ export async function unexcludeFromGit(
 }
 
 /**
- * Every checkout of the repository `repo` belongs to, by its root: the main one and each linked
- * worktree, an agent's included. They all read the one exclude file, so a tool asks this before
- * it takes a rule out: a rule goes only when no checkout holds what it hides.
+ * Every copy of the repository `repo` belongs to, by its root: the main one and each linked
+ * copy, an agent's included. They all read the one exclude file, so a tool asks this before
+ * it takes a rule out: a rule goes only when no copy holds what it hides.
  */
 export async function repositoryCheckouts(repo: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   const list = await git(['worktree', 'list', '--porcelain'], repo)

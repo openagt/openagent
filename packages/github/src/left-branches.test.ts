@@ -11,7 +11,7 @@ import { branchesWorked, copyBranches } from './left-branches.js'
 const git = (cwd: string, at: string | undefined, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...(at !== undefined ? { GIT_COMMITTER_DATE: at } : {}) } })
 
-test("the branches a checkout moved through since a time: each one switched from and to, a renamed one's both names, never a detached commit or one left before", async () => {
+test("the branches a copy moved through since a time: each one switched from and to, a renamed one's both names, never a detached commit or one left before", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'left-branches-'))
   try {
     git(dir, '2020-01-01T00:00:00Z', 'init', '-q', '-b', 'main')
@@ -26,13 +26,13 @@ test("the branches a checkout moved through since a time: each one switched from
     assert.deepEqual((await branchesWorked(dir, since, 'r1')).sort(), ['agent-home-button-opens-home', 'agent-merged-pr-leaves-queue', 'agent-session-copies-like-project', 'main'])
     assert.deepEqual(await branchesWorked(dir, '2026-12-05T22:06:00Z', 'r1'), ['agent-home-button-opens-home'], 'from its detached commit only')
     assert.deepEqual(await branchesWorked(dir, 'not a time', 'r1'), [])
-    assert.deepEqual(await branchesWorked(join(dir, 'gone'), since, 'r1'), [], 'no checkout: none')
+    assert.deepEqual(await branchesWorked(join(dir, 'gone'), since, 'r1'), [], 'no copy: none')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test("the branches a session made beside its checkout, marked as its own, are among them, never another session's (#2577)", async () => {
+test("the branches a session made beside its copy, marked as its own, are among them, never another session's (#2577)", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'left-branches-'))
   try {
     git(dir, undefined, 'init', '-q', '-b', 'agent-first')
@@ -42,8 +42,8 @@ test("the branches a session made beside its checkout, marked as its own, are am
     git(dir, undefined, 'worktree', 'add', '-q', '-b', 'agent-other', join(dir, '.branches', 'agent-other'))
     git(dir, undefined, 'config', 'branch.agent-second.openagent-run', 'r1')
     git(dir, undefined, 'config', 'branch.agent-other.openagent-run', 'r2')
-    assert.deepEqual(await branchesWorked(dir, since, 'r1'), ['agent-second'], "its checkout never left its branch: the sibling's is said by its mark")
-    assert.deepEqual(await branchesWorked(join(dir, '.branches', 'agent-other'), since, 'r1'), ['agent-second'], 'read from any worktree')
+    assert.deepEqual(await branchesWorked(dir, since, 'r1'), ['agent-second'], "its copy never left its branch: the sibling's is said by its mark")
+    assert.deepEqual(await branchesWorked(join(dir, '.branches', 'agent-other'), since, 'r1'), ['agent-second'], 'read from any copy')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

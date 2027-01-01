@@ -224,7 +224,7 @@ test("every open request's checks, in one read of their repository, go with how 
 /** What a background read of checks did settles: the asks answer at once and read again behind. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
-test('a new head commit never keeps the old green mark: a newer read of the request, a push from a checkout here, or a press that pushed, each says no checks until GitHub says the new head, read again at once', async () => {
+test('a new head commit never keeps the old green mark: a newer read of the request, a push from a copy here, or a press that pushed, each says no checks until GitHub says the new head, read again at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'checks-heads-'))
   const told: PullRequestRead[][] = []
   const stop = onPrMoved(() => told.push(requestsRead()))
@@ -242,7 +242,7 @@ test('a new head commit never keeps the old green mark: a newer read of the requ
       reads++
       return [{ url: pr.url, head: github.head, branch: 'agent-heads', checks: github.checks }]
     }
-    // origin's remote-tracking refs here, as a push from one of the project's checkouts moves them.
+    // origin's remote-tracking refs here, as a push from one of the project's copies moves them.
     let origin = new Map([['agent-heads', 'aaa']])
     let clock = Date.now()
     const options = { read, refs: async () => origin, now: () => clock }
@@ -272,7 +272,7 @@ test('a new head commit never keeps the old green mark: a newer read of the requ
     assert.deepEqual(mark(), ['passed'])
     const settled = reads
 
-    // A push from a checkout here moves origin's ref: GitHub, slower, still says the old head and its green checks.
+    // A push from a copy here moves origin's ref: GitHub, slower, still says the old head and its green checks.
     origin = new Map([['agent-heads', 'ccc']])
     await ask()
     assert.equal(reads, settled + 1, 'read again at the next ask')

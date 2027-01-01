@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { sessionFolder, worktreePath, type GitBranchesFacts } from '@openagt/sessions/folder'
+import { sessionFolder, copyPath, type GitBranchesFacts } from '@openagt/sessions/folder'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -44,20 +44,20 @@ export interface GithubSessionDeps {
   requestNumbered?: (dir: string, number: number) => Promise<(PullRequest & { head?: string }) | undefined>
   /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first, each with its branch; none where GitHub cannot say. */
   requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<(PullRequest & { branch?: string })[]>
-  /** The branches the session `sessionId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
+  /** The branches the session `sessionId` worked on since a time, its copy at `dir` (`left-branches.ts`). */
   branchesWorked?: (dir: string, since: string, sessionId: string) => Promise<string[]>
   /** Whether the repository at `dir` is on GitHub. */
   onGithub?: (dir: string) => Promise<boolean>
   /** OpenAgent's account `user`, else the one sessions use, as a session in the repository at `dir` works as it, its commits made in `commitsIn`; throws when OpenAgent has no such account. */
   workAs?: (dir: string, user: string | undefined, commitsIn: CommitsIn) => Promise<WorkingAs>
-  /** Where the checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`). */
+  /** Where the copy at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`). */
   pushTarget?: (cwd: string, env: Record<string, string>) => Promise<PushTarget>
 }
 
 /** Whether the repository at `dir` is on GitHub. */
 export const isOnGithub = async (dir: string): Promise<boolean> => (await homeUrlFor(dir).catch(() => undefined)) !== undefined
 
-/** Where the checkout at `cwd` pushes as the account in `env`. The account's fork is kept in its folder from one session to the next (`KeptForks`): the person's own login has none. */
+/** Where the copy at `cwd` pushes as the account in `env`. The account's fork is kept in its folder from one session to the next (`KeptForks`): the person's own login has none. */
 export const pushTargetAs = (cwd: string, env: Record<string, string>): Promise<PushTarget> => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true, ...(env['GH_CONFIG_DIR'] ? { kept: keptForksIn(env['GH_CONFIG_DIR']) } : {}) })
 
 /** OpenAgent's account `user`, else the one sessions use, with the token GitHub said is its own, and its name on the commits made in `commitsIn`. */
@@ -69,7 +69,7 @@ async function openagentAccount(dir: string, user: string | undefined, commitsIn
 
 /**
  * The git directories of `commitsIn`, as git's `gitdir:` matches them, by their real path: a
- * project's own (its common directory, its main checkout's) and its worktrees' (in it), the session's
+ * project's own (its common directory, its project's own folder's) and its copies' (in it), the session's
  * among them; and every repository in the session's folder, where its copies of repos are. A repository elsewhere, such as one a
  * test makes in the temporary folder, is not among them, and commits as its own config says.
  */
@@ -96,7 +96,7 @@ export interface PushesFrom {
   publish?: Publish | undefined
   /** The project it is in; none for a session with no project. */
   project?: { dir: string } | undefined
-  /** Its checkout of the project. */
+  /** Its copy of the project. */
   workspace?: string | undefined
   /** Its copies of repos, made as it starts. */
   copies?: GitBranchesFacts['copies'] | undefined
@@ -107,7 +107,7 @@ export interface PushesFrom {
 /**
  * A session told to publish (its Auto level is a branch, a pull request or a merge) whose account cannot write to the project
  * pushes to the account's fork, made ready now: the session of vikejs/vike as brillout-agent pushed to the project, was
- * refused, and ended with no pull request. Its checkout pushes there from here on, and its pull request goes from there.
+ * refused, and ended with no pull request. Its copy pushes there from here on, and its pull request goes from there.
  * Where that could not be settled (GitHub not reached, a fork that cannot be made ready), the session is told what failed; its
  * push then says why. So do its copies of repos on GitHub, the ones made as it starts, and the ones its agent brings in
  * later (`branches add`, made ready with `github fork` as they are copied in): a session started with "Any projects" that
@@ -118,9 +118,9 @@ export async function pushToFork({ publish, project, workspace, copies, env }: P
   // A project its agent brings in later (`branches add`) is made ready the same way, as it is copied in, before the agent works in it.
   const ready = { [COPY_READY_ENV]: JSON.stringify([[process.execPath, GITHUB_BIN, 'fork']]) }
   const tell: string[] = []
-  const settle = async (checkout: string, copy?: string): Promise<void> => void tell.push(...whereTo(await forkFor(checkout, { ...env, ...ready }), env['GH_CONFIG_DIR'], copy))
+  const settle = async (dir: string, copy?: string): Promise<void> => void tell.push(...whereTo(await forkFor(dir, { ...env, ...ready }), env['GH_CONFIG_DIR'], copy))
   if (project && workspace && (await onGithub(project.dir))) await settle(workspace)
-  // Its copies of repos are checkouts of its own as well: a session started with "Any projects" works in them alone.
+  // Its copies of other repos are its own as well: a session started with "Any projects" works in them alone.
   for (const copy of copies?.made ?? []) {
     const dir = join(copies!.folder, copy.name)
     if (await onGithub(dir)) await settle(dir, copy.name)
@@ -128,7 +128,7 @@ export async function pushToFork({ publish, project, workspace, copies, env }: P
   return { env: ready, tell }
 }
 
-/** What the agent is told, with its prompt, of where its branch goes, or why it cannot go to a fork: of the project's checkout, or of its copy `copy`. */
+/** What the agent is told, with its prompt, of where its branch goes, or why it cannot go to a fork: of the project's folder, or of its copy `copy`. */
 function whereTo(target: PushTarget, ghConfigDir: string | undefined, copy?: string): string[] {
   if (!target.ok) return [`Where your pushes ${copy !== undefined ? `from ${copy} ` : ''}go could not be settled: ${target.error}.`]
   if (target.fork === undefined) return []
@@ -231,7 +231,7 @@ export interface RequestsOf {
   id: string
   /** The project it is in; none for a session with no project. */
   project?: { dir: string } | undefined
-  /** The folder it worked in; none when its checkout was never made. */
+  /** The folder it worked in; none when its copy was never made. */
   workspace?: string | undefined
   /** It worked in the project's own folder. */
   inFolder?: boolean
@@ -336,7 +336,7 @@ async function numberedRequest(dir: string, number: number): Promise<(PullReques
 async function readNotedRequests({ id, project, workspace, inFolder = false, known }: RequestsOf): Promise<GitHostFacts | undefined> {
   if (workspace === undefined) return known
   // Beside its log, which a session that works in the project's folder keeps in its own.
-  const noted = await readOpened(openedNoteIn(project && inFolder ? worktreePath(project.dir, id) : workspace, id))
+  const noted = await readOpened(openedNoteIn(project && inFolder ? copyPath(project.dir, id) : workspace, id))
   if (noted.length === 0) return known
   const before = known ?? {}
   const named = new Set([before.pr?.url, ...(before.earlierPrs ?? []).map(pr => pr.url), ...(before.copyPrs ?? []).map(pr => pr.url)])
@@ -360,7 +360,7 @@ type CopyRequest = PullRequest & { branch?: string }
  * opened them (the agent with `gh`, or a press), and kept on the session's record beside the project's,
  * so its row counts them: the one of the branch each copy is on now, and every one its agent opened
  * since it started from any other branch of the copy (`openedInCopy`): a session that made a second
- * checkout in its copy (`branches create`) and opened a request from it, or switched the copy to a
+ * clone in its copy (`branches create`) and opened a request from it, or switched the copy to a
  * new branch, has both (vikejs/vike#3857 and #3858, #2577). The ones recorded before stay, by their
  * address: a request whose branch is gone is still the session's. Each copy's are together, oldest
  * first (`keptByCopy`). The copies are the ones its session's

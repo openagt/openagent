@@ -63,7 +63,7 @@ const NEXT_STEP_CLASS = 'h-6 rounded-md bg-foreground/10 text-xs font-normal hov
 
 /**
  * The next step of an ended session's work, in the bar above its message box (`chat.handoff`): what
- * the modules offer now for the session's checkout, for one of its copies (`repo`), or for one of the
+ * the modules offer now for the session's copy, for one of its copies (`repo`), or for one of the
  * pull requests it opened before its last (`pr`, by its number). The words they
  * say beside it first, then the first press; its arrow lists them all, the first too, as Claude
  * Code's Create PR does, a line above the first that loses something; what the last press did

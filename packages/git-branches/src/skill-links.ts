@@ -9,10 +9,10 @@ import { CLI_BIN_DIR } from './bin-dir.js'
 
 /**
  * The skill, where the agent's harness looks for one (#1739). A harness discovers skills under a
- * directory of its own at the checkout root — `.claude/skills/<name>/SKILL.md` for Claude Code,
- * `.agents/skills/<name>/SKILL.md` for Codex — and a checkout under `.branches/` is its own
+ * directory of its own at the copy root — `.claude/skills/<name>/SKILL.md` for Claude Code,
+ * `.agents/skills/<name>/SKILL.md` for Codex — and a copy under `.branches/` is its own
  * repository root to it, so nothing the project keeps in those directories reaches the agent.
- * Every checkout the package creates therefore gets one symlink per harness, named as the skill
+ * Every copy the package creates therefore gets one symlink per harness, named as the skill
  * and pointing at this package, whose `SKILL.md` is the skill. One mechanism for every harness,
  * and the same text for every agent; a new harness is one more entry in {@link HARNESS_SKILL_DIRS}.
  */
@@ -20,22 +20,22 @@ import { CLI_BIN_DIR } from './bin-dir.js'
 /** The skill's name: the `name` in `SKILL.md`'s front matter, and the directory a harness lists it under. */
 export const SKILL_NAME = 'branches'
 
-/** Where each harness looks for skills, relative to the checkout root. */
+/** Where each harness looks for skills, relative to the copy root. */
 export const HARNESS_SKILL_DIRS = ['.claude/skills', '.agents/skills'] as const
 
 /**
  * This package's directory — the one holding `SKILL.md`. Beside `dist/`, so it is the same path
- * from a workspace checkout and from an installed package.
+ * from a workspace copy and from an installed package.
  */
 export const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
- * A skill to link into a checkout: its name (the directory a harness lists it under) and the
+ * A skill to link into a copy: its name (the directory a harness lists it under) and the
  * directory holding its `SKILL.md`.
  *
- * A caller names the skills it ships itself and wants in every checkout it makes, skills that
+ * A caller names the skills it ships itself and wants in every copy it makes, skills that
  * live with the caller and not in the repository. A skill a project uses
- * is the project's own tracked `.claude/skills/<name>`, in every worktree by itself.
+ * is the project's own tracked `.claude/skills/<name>`, in every copy by itself.
  */
 export interface SkillLink {
   name: string
@@ -72,20 +72,20 @@ async function packageOf(dir: string): Promise<{ name: string; bin: unknown; dir
 export const OWN_SKILL: SkillLink = { name: SKILL_NAME, dir: SKILL_DIR, package: { name: '@openagt/git-branches', dir: SKILL_DIR, bins: { branches: join(CLI_BIN_DIR, 'branches') } } }
 
 /**
- * Link the skill into `checkout` for every harness — this package's own, plus whatever `skills`
+ * Link the skill into `copy` for every harness — this package's own, plus whatever `skills`
  * the caller names (see {@link SkillLink}) — and hide the links from the project's git (see
- * {@link hideLink}): a symlink at the checkout root would otherwise ride any sweeping `git add -A`
+ * {@link hideLink}): a symlink at the copy root would otherwise ride any sweeping `git add -A`
  * onto the agent's branch. Best-effort: an entry already at a link's path is left alone and is not
  * hidden, a link of this package's that points nowhere is made again, and a link that cannot be
  * made is a worse session, not a failed one.
  */
-export async function linkSkill(repo: string, checkout: string, skills: readonly SkillLink[] = [], git: GitRunner = nodeGitRunner()): Promise<void> {
-  await linkSkills(repo, checkout, [OWN_SKILL, ...skills], git, (dir, name) => hideLink(repo, checkout, dir, name, git))
+export async function linkSkill(repo: string, copy: string, skills: readonly SkillLink[] = [], git: GitRunner = nodeGitRunner()): Promise<void> {
+  await linkSkills(repo, copy, [OWN_SKILL, ...skills], git, (dir, name) => hideLink(repo, copy, dir, name, git))
 }
 
 /**
- * Link `skills` into a folder that is no checkout: a session's own folder, which has no project and
- * no git. The same links a checkout gets for each harness and each skill's package, without this
+ * Link `skills` into a folder that is no copy: a session's own folder, which has no project and
+ * no git. The same links a copy gets for each harness and each skill's package, without this
  * package's own skill, which is about branches, and with nothing to hide from a git that is not there.
  * Or the own folder of a session that works in the project's (`in-folder.ts`), `beside` being the
  * project's: a skill it has there itself, for a harness, gets no second one by its name.
@@ -113,7 +113,7 @@ async function linkSkills(repo: string, root: string, skills: readonly SkillLink
   }
 }
 
-/** The paths of a skill's links, relative to a checkout: its text, for every harness. */
+/** The paths of a skill's links, relative to a copy: its text, for every harness. */
 export function skillLinkPaths(skill: SkillLink): string[] {
   return HARNESS_SKILL_DIRS.map(dir => `${dir}/${skill.name}`)
 }
@@ -122,17 +122,17 @@ export function skillLinkPaths(skill: SkillLink): string[] {
 const IGNORE_FILE = '.gitignore'
 
 /**
- * Hide the link `<dir>/<name>` by a line in `<dir>/.gitignore` of the agent's checkout, a file that
- * names itself too, so it is hidden as well. The file is in that checkout only: a person who adds a
- * skill of the same name in their own checkout sees it in git, where a rule in the repository's
- * exclude file, read by every checkout of it, hid it from them too. A project that tracks its own
+ * Hide the link `<dir>/<name>` by a line in `<dir>/.gitignore` of the session's copy, a file that
+ * names itself too, so it is hidden as well. The file is in that copy only: a person who adds a
+ * skill of the same name in their own copy sees it in git, where a rule in the repository's
+ * exclude file, read by every copy of it, hid it from them too. A project that tracks its own
  * `<dir>/.gitignore` gets no line in it, which would be work for the agent to commit: there the
  * link is hidden by the repository's exclude file.
  */
-async function hideLink(repo: string, checkout: string, dir: string, name: string, git: GitRunner): Promise<void> {
-  const tracked = (await git(['ls-files', '--', `${dir}/${IGNORE_FILE}`], checkout)).trim() !== ''
+async function hideLink(repo: string, copy: string, dir: string, name: string, git: GitRunner): Promise<void> {
+  const tracked = (await git(['ls-files', '--', `${dir}/${IGNORE_FILE}`], copy)).trim() !== ''
   if (tracked) return excludeFromGit(repo, `/${dir}/${name}`, undefined, git)
-  const file = join(checkout, dir, IGNORE_FILE)
+  const file = join(copy, dir, IGNORE_FILE)
   const current = await readFile(file, 'utf8').catch(() => `/${IGNORE_FILE}\n`)
   if (current.split('\n').includes(`/${name}`)) return
   await writeFile(file, (current.endsWith('\n') ? current : `${current}\n`) + `/${name}\n`)

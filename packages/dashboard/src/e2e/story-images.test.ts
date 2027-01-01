@@ -10,7 +10,7 @@ import { makeWorld, waitFor } from './harness.js'
 // keeps it on this computer under its hash, and
 // a Start or a message names it. The session
 // is handed the names, its record keeps them with the prompt they went with, and the image itself
-// stays in the image store: never in the session's checkout, never in the project's records.
+// stays in the image store: never in the session's copy, never in the project's records.
 
 /** The smallest PNG there is: one pixel. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -48,7 +48,7 @@ test('a screenshot goes with the start and with a message to the ended session, 
     // Said to the ended session, the message resumes it with its own image.
     assert.deepEqual(await world.callSessions(project.id, 'message', { sessionId, text: 'And in this one?', images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: sessionId, text: 'And in this one?', images: [kept.name] })
-    // One read: the diary moves from the session's checkout to its record as the session ends.
+    // One read: the diary moves from the session's copy to its record as the session ends.
     const resumed = await waitFor(async () => {
       const said = await starts()
       return said.length === 2 ? said : undefined
@@ -109,7 +109,7 @@ test("the images a session's agent made, read and named are kept as they were, a
     ])
     // What a read gave back to the agent, by the file it read.
     assert.deepEqual(named(kept('toolu_look')).map(([path, name]) => [path?.replace(/.*\//, ''), name]), [['page.png', '<hash>.png']])
-    // The reply's image files, by the addresses it wrote: whole, and by its checkout's names.
+    // The reply's image files, by the addresses it wrote: whole, and by its copy's names.
     const reply = events.flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? (e.event.images ?? []) : []))
     assert.deepEqual(named(reply).map(([path, name]) => [path?.replace(/^\/.*\//, '/…/'), name]), [
       ['/…/logo.svg', '<hash>.svg'],

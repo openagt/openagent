@@ -50,11 +50,11 @@ test('a diff without a session is the project folder’s', async () => {
   assert.equal(await read('diff', { path: '../outside' }), null)
 })
 
-test('a working session’s counts are its own checkout’s; a session with none never shows the project folder’s as its own', async () => {
-  const checkout = join(dir, 'wt')
-  git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
-  await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const sessions = { 'session-x': { checkout }, 'session-ended': {} }
+test('a working session’s counts are its own copy’s; a session with none never shows the project folder’s as its own', async () => {
+  const copy = join(dir, 'wt')
+  git(root, 'worktree', 'add', '-q', '-b', 'agent-x', copy)
+  await writeFile(join(copy, 'b.txt'), 'b\n')
+  const sessions = { 'session-x': { folder: copy }, 'session-ended': {} }
   assert.deepEqual(((await read('counts', { sessionId: 'session-x' }, sessions)) as { path: string }[]).map(c => c.path), ['b.txt'])
   assert.deepEqual(await read('counts', { sessionId: 'session-ended' }, sessions), [])
   assert.deepEqual(await read('counts', {}, sessions), [])
@@ -66,21 +66,21 @@ test('a session the host does not know yet is starting, nothing changed; a read 
 })
 
 test('a session’s commits and one commit’s changes and diff are read for the session; with no session, or a commit that is not the session’s, nothing is', async () => {
-  const checkout = join(dir, 'wt-commits')
-  git(root, 'worktree', 'add', '-q', '-b', 'agent-c', checkout, 'main')
-  await writeFile(join(checkout, 'c.txt'), 'c\n')
-  git(checkout, 'add', '-A')
-  git(checkout, 'commit', '-q', '-m', 'Add c')
-  const sha = git(checkout, 'rev-parse', 'HEAD')
-  const sessions = { 'session-c': { checkout } }
+  const copy = join(dir, 'wt-commits')
+  git(root, 'worktree', 'add', '-q', '-b', 'agent-c', copy, 'main')
+  await writeFile(join(copy, 'c.txt'), 'c\n')
+  git(copy, 'add', '-A')
+  git(copy, 'commit', '-q', '-m', 'Add c')
+  const sha = git(copy, 'rev-parse', 'HEAD')
+  const sessions = { 'session-c': { folder: copy } }
   assert.deepEqual(((await read('commits', { sessionId: 'session-c' }, sessions)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
   assert.deepEqual(await read('commits', {}, sessions), [])
   assert.deepEqual(await read('commit', { sessionId: 'session-c', commit: sha }, sessions), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
   assert.equal(await read('commit', { sessionId: 'session-c', commit: git(root, 'rev-parse', 'main') }, sessions), null)
   assert.equal(await read('commit', { commit: sha }, sessions), null)
   // A later commit changes the file again: the first commit's diff is still its own, not the session's whole change.
-  await writeFile(join(checkout, 'c.txt'), 'c\nmore\n')
-  git(checkout, 'commit', '-q', '-am', 'More c')
+  await writeFile(join(copy, 'c.txt'), 'c\nmore\n')
+  git(copy, 'commit', '-q', '-am', 'More c')
   const inCommit = ((await read('diff', { sessionId: 'session-c', path: 'c.txt', commit: sha }, sessions)) as { patch: string }).patch
   assert.match(inCommit, /\+c/)
   assert.doesNotMatch(inCommit, /\+more/)
@@ -89,13 +89,13 @@ test('a session’s commits and one commit’s changes and diff are read for the
 })
 
 test('a session’s read names the branch it is measured from and its own; a diff asked for whole shows every line', async () => {
-  const checkout = join(dir, 'wt-names')
-  git(root, 'worktree', 'add', '-q', '-b', 'agent-names', checkout, 'main')
-  await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n') + '\n')
-  git(checkout, 'add', '-A')
-  git(checkout, 'commit', '-q', '-m', 'Many lines')
-  await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => (i === 10 ? 'changed' : `line ${i}`)).join('\n') + '\n')
-  const sessions = { 'session-n': { checkout, branch: 'agent-names' } }
+  const copy = join(dir, 'wt-names')
+  git(root, 'worktree', 'add', '-q', '-b', 'agent-names', copy, 'main')
+  await writeFile(join(copy, 'many.txt'), Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n') + '\n')
+  git(copy, 'add', '-A')
+  git(copy, 'commit', '-q', '-m', 'Many lines')
+  await writeFile(join(copy, 'many.txt'), Array.from({ length: 20 }, (_, i) => (i === 10 ? 'changed' : `line ${i}`)).join('\n') + '\n')
+  const sessions = { 'session-n': { folder: copy, branch: 'agent-names' } }
   const answer = (await read('session', { sessionId: 'session-n' }, sessions)) as { from?: string; to?: string }
   assert.deepEqual([answer.from, answer.to], ['main', 'agent-names'])
   const near = ((await read('diff', { sessionId: 'session-n', path: 'many.txt' }, sessions)) as { patch: string }).patch
@@ -106,12 +106,12 @@ test('a session’s read names the branch it is measured from and its own; a dif
 })
 
 test('a new folder on disk is listed file by file, with its lines', async () => {
-  const checkout = join(dir, 'wt-folder')
-  git(root, 'worktree', 'add', '-q', '-b', 'agent-folder', checkout, 'main')
-  await mkdir(join(checkout, 'feature'))
-  await writeFile(join(checkout, 'feature', 'a.ts'), 'a\n')
-  await writeFile(join(checkout, 'feature', 'b.ts'), 'b\nb\n')
-  const sessions = { 'session-f': { checkout } }
+  const copy = join(dir, 'wt-folder')
+  git(root, 'worktree', 'add', '-q', '-b', 'agent-folder', copy, 'main')
+  await mkdir(join(copy, 'feature'))
+  await writeFile(join(copy, 'feature', 'a.ts'), 'a\n')
+  await writeFile(join(copy, 'feature', 'b.ts'), 'b\nb\n')
+  const sessions = { 'session-f': { folder: copy } }
   const answer = (await read('session', { sessionId: 'session-f' }, sessions)) as { changes: Record<string, unknown> }
   assert.deepEqual(answer.changes, {
     'feature/a.ts': { status: 'untracked', committed: false, added: 1, removed: 0 },

@@ -38,7 +38,7 @@ describe('pendingChoices', () => {
     expect(pendingChoices([choice('c1', 'One?'), end, choice('c2', 'Two?')]).map(c => c.id)).toEqual(['c2'])
   })
 
-  // A session that asks ENDS on its question (#1774): waiting, its checkout kept for the answer.
+  // A session that asks ENDS on its question (#1774): waiting, its copy kept for the answer.
   test('a question stays open through an end that says waiting', () => {
     const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
     expect(pendingChoices([choice('q', 'Which?'), waiting]).map(c => c.id)).toEqual(['q'])

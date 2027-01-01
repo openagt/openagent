@@ -31,5 +31,5 @@ export const readCommits = (host: ModuleHost, projectId: string, sessionId: stri
 /** What one commit of a session's work changed; null when it is not one of the session's commits. */
 export const readCommit = (host: ModuleHost, projectId: string, sessionId: string, commit: string, repo?: string) => server(host).commit(projectId, { sessionId, commit, ...ofRepo(repo) })
 
-/** What a working session has changed so far in its checkout, with line counts. */
+/** What a working session has changed so far in its copy, with line counts. */
 export const readCounts = (host: ModuleHost, projectId: string, sessionId: string) => server(host).counts(projectId, { sessionId })

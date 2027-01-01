@@ -14,7 +14,7 @@ export type FileGitStatus = 'untracked' | 'added' | 'modified' | 'deleted'
  * Read each changed file's status from `git status --porcelain`, keyed by repo-relative path.
  * `??` is untracked, a `D` in either column is deleted, a new file staged (`A` first) is added,
  * anything else reads as modified. A rename is a file gone and one new, as in what a session committed (`session.ts`).
- * A repository of its own in the checkout is one path. Returns `{}` when the path is not a git repo.
+ * A repository of its own in the copy is one path. Returns `{}` when the path is not a git repo.
  */
 export async function readFileStatuses(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Record<string, FileGitStatus>> {
   // Every new file by itself: without it git names a new folder once (`?? newdir/`), which is no file.

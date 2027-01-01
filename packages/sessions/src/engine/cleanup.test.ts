@@ -128,7 +128,7 @@ test('a link in the directory\'s place is followed nowhere: what it points at is
   }
 })
 
-test('the rule hiding the directory is the repository\'s: it stays while another checkout holds one, and a rule this pass removed nothing for stays', async () => {
+test('the rule hiding the directory is the repository\'s: it stays while another copy holds one, and a rule this pass removed nothing for stays', async () => {
   const repo = await testRepo()
   try {
     // A project the tool never worked in, with the same rule written by hand.
@@ -136,14 +136,14 @@ test('the rule hiding the directory is the repository\'s: it stays while another
     assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: [], kept: [] })
     assert.equal(await excludeOf(repo), '/.agent-runner\n')
 
-    // A second checkout of the same repository, a project of its own, with the person's settings.
+    // A second clone of the same repository, a project of its own, with the person's settings.
     const other = join(repo, '..', 'other')
     await git(['worktree', 'add', '-q', '-b', 'other', other], repo)
     await mkdir(join(other, '.agent-runner'))
     await writeFile(join(other, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
     await ranOnce(repo, 'r1')
     assert.deepEqual(await cleanupSessions(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
-    assert.equal(await excludeOf(repo), '/.agent-runner\n', 'the other checkout\'s directory is still hidden')
+    assert.equal(await excludeOf(repo), '/.agent-runner\n', 'the other copy\'s directory is still hidden')
     assert.equal((await git(['status', '--porcelain'], other)).trim(), '')
   } finally {
     await removeRepo(repo)

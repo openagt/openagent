@@ -21,7 +21,7 @@ export function SessionActionBar({
   sessionId,
   events,
   live = false,
-  retainedWorktree = false,
+  keptFolder = false,
   inFolder = false,
   onDeleted,
   label,
@@ -49,8 +49,8 @@ export function SessionActionBar({
   activity?: ReactNode
   /** The name is still being made: see SessionActionsMenu. */
   naming?: boolean | undefined
-  /** True when this finished agent still has a worktree on disk (#737): its menu opens that folder. */
-  retainedWorktree?: boolean
+  /** True when this finished agent still has a copy on disk (#737): its menu opens that folder. */
+  keptFolder?: boolean
   /** It works in the project's own folder: see `SessionMenuOf.inFolder`. */
   inFolder?: boolean
   /** Told after this session is deleted, so the caller can leave it (#1032). Given only for a
@@ -94,7 +94,7 @@ export function SessionActionBar({
           live={live}
           label={label}
           {...(naming ? { naming } : {})}
-          retainedWorktree={retainedWorktree}
+          keptFolder={keptFolder}
           inFolder={inFolder}
           onDeleted={onDeleted}
           {...(onToggle ? { details: { open: expanded, onToggle } } : {})}

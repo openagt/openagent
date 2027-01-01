@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { forgetRemembered, rpcClient, useAskOn, usePolled, type ModuleHost, type ReadState } from '@openagt/ui/module'
 import type { Handoff } from '../src/handoff.js'
-import type { Worktree } from '../src/server.js'
+import type { WorkPlace } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project the
 // place is drawn in. Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Pressed, StartPlaces, Worktree } from '../src/server.js'
+export type { Pressed, StartPlaces, WorkPlace } from '../src/server.js'
 
 /** The client of the server part, for a host that calls in a project. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
@@ -119,30 +119,30 @@ export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false
   return { handoff: value, state }
 }
 
-/** How often a session's checkout is read at rest. */
-const CHECKOUT_MS = 10_000
+/** How often a session's copy is read at rest. */
+const COPY_MS = 10_000
 
 /**
- * Where the session works (its checkout, its branch, clean or dirty), polled: `null` until its own
+ * Where the session works (its copy, its branch, clean or dirty), polled: `null` until its own
  * answer is in, or what was read last time for the same session. Read again at once when `working`
- * changes: a turn that ends leaves the checkout clean or dirty right then, not at the next poll;
+ * changes: a turn that ends leaves the copy clean or dirty right then, not at the next poll;
  * and every second for a while after, as the branch is: the session's clean-up pushes and removes its
- * checkout then.
+ * copy then.
  */
-export function useWorktree(host: ModuleHost, projectId: string, sessionId: string, working: boolean): Worktree | null {
-  const [everyMs, setEveryMs] = useState(CHECKOUT_MS)
-  const { value, refresh } = usePolled<Worktree | null>(
-    () => server(host).worktree(projectId, { sessionId }),
+export function useWorkPlace(host: ModuleHost, projectId: string, sessionId: string, working: boolean): WorkPlace | null {
+  const [everyMs, setEveryMs] = useState(COPY_MS)
+  const { value, refresh } = usePolled<WorkPlace | null>(
+    () => server(host).workPlace(projectId, { sessionId }),
     null,
     everyMs,
     [projectId, sessionId],
     // A session seen before, by this load or an earlier one, shows what was read last time at once,
     // while it is read again. One never seen shows no facts until its own answer: never the
     // previous session's, which read as this one's for the beat the read took.
-    { remember: `git-branches:worktree:${projectId}:${sessionId}`, stored: true },
+    { remember: `git-branches:work-place:${projectId}:${sessionId}`, stored: true },
   )
   const settling = useSettling(working)
-  useEffect(() => setEveryMs(settling ? SETTLING_EVERY_MS : CHECKOUT_MS), [settling])
+  useEffect(() => setEveryMs(settling ? SETTLING_EVERY_MS : COPY_MS), [settling])
   useAskOn(working, refresh)
   useAskOn(everyMs, refresh)
   return value

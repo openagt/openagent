@@ -6,7 +6,7 @@ import { stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FakeDriver, type Driver } from '@openagt/agent-driver'
 import { findSession, patchSession, readDiary, resumeSession, runCommand, addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, recordSession, runnerMark, git, removeRepo, testRepo, NOW, wrap, QUESTION, ticking } from '@openagt/sessions/testing/session'
-import { worktreePath } from '@openagt/sessions/folder'
+import { copyPath } from '@openagt/sessions/folder'
 
 /** A session started an hour after a test's others: an id of its own. */
 const LATER = new Date(NOW.getTime() + 3_600_000)
@@ -183,7 +183,7 @@ test('a session with an attached text: its agent is handed the text with the pro
   }
 })
 
-test('a session started from a base, continued after its empty branch went with its checkout, starts again from that base', async () => {
+test('a session started from a base, continued after its empty branch went with its copy, starts again from that base', async () => {
   const repo = await testRepo()
   try {
     // Another session's branch, on origin, one commit past main.
@@ -195,10 +195,10 @@ test('a session started from a base, continued after its empty branch went with 
     await git(['checkout', '-q', 'main'], repo)
 
     const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
-    assert.deepEqual(first.checkout, { reclaimed: false, reason: 'next-message' }, 'kept for its next message')
+    assert.deepEqual(first.copy, { reclaimed: false, reason: 'next-message' }, 'kept for its next message')
     await sweptWhenKeptOut(repo)
     const ended = await findSession(repo, first.id)
-    assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the checkout')
+    assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the copy')
     // Where its own work begins is on its record: in the tool's mark, and beside `host` for any reader.
     const planAt = (await git(['rev-parse', 'agent-plan'], repo)).trim()
     assert.equal(runnerMark(ended!)?.baseCommit, planAt)
@@ -233,7 +233,7 @@ test("a session from origin's default branch writes down the commit its branch w
     const first = await runCommand(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...testSession() })
     await sweptWhenKeptOut(repo)
     const ended = await findSession(repo, first.id)
-    assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the checkout')
+    assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the copy')
     assert.equal(runnerMark(ended!)?.baseCommit, mainAt)
     assert.equal(ended!.caller?.['baseCommit'], mainAt)
 
@@ -270,10 +270,10 @@ test('a session whose work was landed, continued: its branch is made again from 
     })
     const first = await runCommand(repo, { prompt: 'Do task one', driver: working('one.txt'), now: () => NOW, ...testSession() })
     const branch = `agent-${first.id}`
-    // A person merges it on this computer: the default branch has the work, the checkout it kept and the branch go, the record keeps its last commit.
+    // A person merges it on this computer: the default branch has the work, the copy it kept and the branch go, the record keeps its last commit.
     const tip = (await git(['rev-parse', branch], repo)).trim()
     await git(['merge', '-q', '--ff-only', branch], repo)
-    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
+    await git(['worktree', 'remove', copyPath(repo, first.id)], repo)
     await git(['branch', '-q', '-D', branch], repo)
     assert.equal(await patchSession(repo, first.id, { landed: { commit: tip, from: (await git(['rev-parse', `${tip}^`], repo)).trim() } }), true)
     const landed = await findSession(repo, first.id)
@@ -291,17 +291,17 @@ test('a session whose work was landed, continued: its branch is made again from 
   }
 })
 
-test('a session in a project with no remote: one that commits nothing loses its empty branch once its checkout goes, one that commits keeps it, measured from the commit it was made at', async () => {
+test('a session in a project with no remote: one that commits nothing loses its empty branch once its copy goes, one that commits keeps it, measured from the commit it was made at', async () => {
   const repo = await testRepo()
   try {
     await git(['remote', 'remove', 'origin'], repo)
     const startAt = (await git(['rev-parse', 'HEAD'], repo)).trim()
     const idle = await runCommand(repo, { prompt: 'Look around', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }] }), now: () => NOW, ...testSession() })
-    assert.deepEqual(idle.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.deepEqual(idle.copy, { reclaimed: false, reason: 'next-message' })
     await sweptWhenKeptOut(repo)
     const idleCard = await findSession(repo, idle.id)
     assert.equal(runnerMark(idleCard!)?.baseCommit, startAt)
-    assert.equal(idleCard?.branch, undefined, 'no commit past the commit it was made at: the branch went with the checkout')
+    assert.equal(idleCard?.branch, undefined, 'no commit past the commit it was made at: the branch went with the copy')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/heads/agent-${idle.id}`], repo))
 
     const working: Driver = {
@@ -314,7 +314,7 @@ test('a session in a project with no remote: one that commits nothing loses its 
         }),
     }
     const worked = await runCommand(repo, { prompt: 'Do the work', driver: working, now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
-    assert.deepEqual(worked.checkout, { reclaimed: false, reason: 'holds-work' }, 'its work is not merged: the checkout stays for a message sent to it later')
+    assert.deepEqual(worked.copy, { reclaimed: false, reason: 'holds-work' }, 'its work is not merged: the copy stays for a message sent to it later')
     const workedCard = await findSession(repo, worked.id)
     assert.equal(workedCard?.branch, `agent-${worked.id}`)
     assert.equal(workedCard!.caller?.['baseCommit'], startAt)
@@ -342,14 +342,14 @@ test("a session whose commit another session's pushed branch holds keeps its bra
         }),
     })
     const main = await runCommand(repo, { prompt: 'Do the plan', driver: pushedElsewhere('main'), now: () => NOW, ...testSession() })
-    assert.deepEqual(main.checkout, { reclaimed: false, reason: 'holds-work' })
+    assert.deepEqual(main.copy, { reclaimed: false, reason: 'holds-work' })
     const branch = (await findSession(repo, main.id))?.branch
     assert.equal(branch, `agent-${main.id}`, 'the branch is still on the record')
     assert.match(await git(['show', `refs/heads/${branch}:main.txt`], repo), /own work/, 'and still here')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'and not pushed: publishing is the person\'s call')
 
     const based = await runCommand(repo, { prompt: 'Do the rest', base: branch!, driver: pushedElsewhere('based'), now: () => new Date(NOW.getTime() + 60_000), ...testSession() })
-    assert.deepEqual(based.checkout, { reclaimed: false, reason: 'holds-work' })
+    assert.deepEqual(based.copy, { reclaimed: false, reason: 'holds-work' })
     const basedBranch = (await findSession(repo, based.id))?.branch
     assert.equal(basedBranch, `agent-${based.id}`)
     assert.match(await git(['show', `refs/heads/${basedBranch}:based.txt`], repo), /own work/)
@@ -380,15 +380,15 @@ test('a session started from a base, continued on the branch its work is on, kee
         }),
     }
     const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: working, now: () => NOW, ...testSession() })
-    assert.deepEqual(first.checkout, { reclaimed: false, reason: 'holds-work' })
+    assert.deepEqual(first.copy, { reclaimed: false, reason: 'holds-work' })
     // A person published the branch; then the record lost its branch's name, and this clone the
-    // checkout and the branch: only origin still has it.
+    // copy and the branch: only origin still has it.
     const ended = (await findSession(repo, first.id))!
     const { branch, ...branchless } = ended
     assert.equal(branch, `agent-${first.id}`)
     await recordSession(repo, branchless, (await readDiary(repo, first.id)) ?? [])
     await git(['push', '-q', 'origin', branch!], repo)
-    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
+    await git(['worktree', 'remove', copyPath(repo, first.id)], repo)
     await git(['branch', '-D', branch!], repo).catch(() => {})
 
     await git(['checkout', '-q', 'agent-plan'], repo)

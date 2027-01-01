@@ -89,7 +89,7 @@ import { pluginSkills } from './plugin-skills.js'
  * The schedule is read from every folder a coding agent reads skills from, so a project's skills
  * are all listed; a command whose skill is not in the folder of the agent that runs scheduled
  * commands is listed and never started, and the tick says so. A plugin's skill is linked into each
- * session's checkout, so any coding agent can run its commands.
+ * session's copy, so any coding agent can run its commands.
  */
 
 /** What a session takes of the list its check prints (`takes`): the first, or all of it. */
@@ -123,7 +123,7 @@ export interface Automation {
   model?: string
   /** What the command does, in the skill's own words: its automation's `description`, else the `description` of the skill's front matter, when either says one. */
   description?: string
-  /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each session's checkout, and no checkout needs to hold them. */
+  /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each session's copy, and no copy needs to hold them. */
   plugin?: string
   /** Whether the automation's check prints one item per session: a session it continues, on that session's own coding agent, model and publish level, or what a new session is for. */
   each?: true
@@ -133,9 +133,9 @@ export interface Automation {
   withPlugin?: string
   /**
    * The text of a command that is no skill: an automation a person keeps on this computer alone.
-   * Its text is in no checkout, so a session of it is handed the text with its prompt, which is the
+   * Its text is in no copy, so a session of it is handed the text with its prompt, which is the
    * automation's name. A skill's command has none: its session is sent the command
-   * (`/update-tickets`), and the coding agent reads the skill's text from the checkout.
+   * (`/update-tickets`), and the coding agent reads the skill's text from the copy.
    */
   text?: string
   /**
@@ -407,7 +407,7 @@ export function homeAgent(command: Pick<Automation, 'agent' | 'dirs' | 'text'>):
 /**
  * The prompt a command runs with: its slash command, which the agent's harness expands, the word
  * after it handed to the skill. An automation kept on this computer is no command in a session's
- * checkout: its prompt is its name alone, with no slash, and its text is handed over with it
+ * copy: its prompt is its name alone, with no slash, and its text is handed over with it
  * (`ownAttached`, in `check.ts`). Either way the prompt names the command, which is what its sessions are
  * counted by, whatever its text says and however the text changes.
  */

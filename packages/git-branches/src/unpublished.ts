@@ -5,7 +5,7 @@ import type { BranchAhead } from './branch-ahead.js'
 
 /**
  * A finished session's work that never left this computer: the branch it is on, the commits it holds
- * that were never pushed, and the files its checkout left uncommitted. Either count may be 0,
+ * that were never pushed, and the files its copy left uncommitted. Either count may be 0,
  * never both.
  */
 export interface Unpublished {
@@ -26,10 +26,10 @@ export type AheadOf = (branches: readonly string[], from?: string) => Promise<Br
  * session continued on it, or a branch made before the history was rewritten, which is thousands of
  * commits past the base.
  *
- * Files its checkout left uncommitted wait on the person whatever else is true of the branch: the
+ * Files its copy left uncommitted wait on the person whatever else is true of the branch: the
  * session's next step is to commit them, a pull request or none. Not for a session waiting on its question,
- * which is that session's next step, and which keeps its checkout as it was. The checkout on a branch is
- * the newest session's: a session continued on the branch of an earlier one works in a checkout of its own,
+ * which is that session's next step, and which keeps its copy as it was. The copy on a branch is
+ * the newest session's: a session continued on the branch of an earlier one works in a copy of its own,
  * and what it leaves there is not the earlier session's.
  *
  * Commits wait when they are the branch's own beyond the base, not in the default branch, never
@@ -62,7 +62,7 @@ export async function unpublishedSessions(sessions: readonly SessionSummary[], a
     if (answered.states.length !== answered.asked.length) throw new Error('the branches were not all read')
     for (const state of answered.states) counts.set(`${answered.from ?? ''}\0${state.branch}`, state)
   }
-  // The newest session on each branch, working or not: the one whose checkout is on it.
+  // The newest session on each branch, working or not: the one whose copy is on it.
   const newest = new Map<string, SessionSummary>()
   for (const session of sessions) {
     const branch = session.branch

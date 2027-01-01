@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
 import type { SeenProcess } from '../leftovers.js'
 import { liveDir } from './live-card.js'
@@ -22,11 +22,11 @@ function seen(pid: number, ppid: number, sessionId: string | undefined, more: Pa
   return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-10T18:00:00.000Z', command: `cmd ${pid}`, ...(sessionId !== undefined ? { sessionId } : {}), ports: [], ownNetwork: false, ...more }
 }
 
-/** A project folder with a session's live card, and its diary, in the session's checkout. */
+/** A project folder with a session's live card, and its diary, in the session's copy. */
 async function projectWith(sessions: { id: string; status: string; pid?: number; title?: string; endedAt?: string; diary?: object[] }[]): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), 'left-'))
   for (const session of sessions) {
-    const dir = liveDir(worktreePath(repo, session.id))
+    const dir = liveDir(copyPath(repo, session.id))
     await mkdir(dir, { recursive: true })
     const card = { id: session.id, startedAt: '2026-12-10T17:54:42.492Z', status: session.status, title: session.title, ...(session.endedAt ? { endedAt: session.endedAt } : {}), caller: { runner: { host: HERE, pid: session.pid }, host: HERE, pid: session.pid } }
     await writeFile(join(dir, logCardFile(session.id)), JSON.stringify(card))
@@ -108,7 +108,7 @@ test('a session whose card or diary cannot be read right now, as its record is w
   try {
     const processes = [seen(100, 1, WORKING), seen(200, 1, WORKING), seen(300, 1, ENDED)]
     // The working session's diary gone for a moment; the ended session's card not there to read.
-    await rm(join(liveDir(worktreePath(repo, WORKING)), logDiaryFile(WORKING)))
+    await rm(join(liveDir(copyPath(repo, WORKING)), logDiaryFile(WORKING)))
     const read = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
     assert.deepEqual(read, { sessions: [], unread: [ENDED, WORKING].sort() })
   } finally {

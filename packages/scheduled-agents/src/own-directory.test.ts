@@ -111,7 +111,7 @@ test('a link in the directory\'s place is followed nowhere; no directory touches
   }
 })
 
-test('the rule is the repository\'s: it stays while another checkout still has the directory', async () => {
+test('the rule is the repository\'s: it stays while another copy still has the directory', async () => {
   const repo = await repository()
   const other = `${repo}-other`
   try {
@@ -121,7 +121,7 @@ test('the rule is the repository\'s: it stays while another checkout still has t
     await writeFile(join(other, DIR, 'state.json'), 'x\n')
     assert.deepEqual(await remove(repo), { removed: [DIR], kept: [] })
     assert.match(await excludeOf(repo), /^\/\.tool$/m)
-    assert.equal((await git(['status', '--porcelain'], other)).trim(), '', 'the other checkout\'s directory is still hidden')
+    assert.equal((await git(['status', '--porcelain'], other)).trim(), '', 'the other copy\'s directory is still hidden')
   } finally {
     await rm(repo, RETRIED_RM)
     await rm(other, RETRIED_RM)

@@ -25,7 +25,7 @@ export interface SessionPlugin {
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
     /**
-     * What gives a session a checkout of its own and copies of repos: git-branches does, and the first module that
+     * What gives a session a copy of its own and copies of repos: git-branches does, and the first module that
      * says it counts. Without one, a session works in the project's own folder.
      */
     folder?: SessionFolder
@@ -49,9 +49,9 @@ export interface SessionPlugin {
     afterFolder?(ctx: SessionContext): void | Promise<void>
     /** The agent starts next. The folder it works in is ready. */
     beforeAgent?(ctx: SessionContext): void | Promise<void>
-    /** The agent is done, however it ended, and the session's checkout is still there: what it finds out about the session (`facts`) goes on its record. */
+    /** The agent is done, however it ended, and the session's copy is still there: what it finds out about the session (`facts`) goes on its record. */
     afterAgent?(ctx: SessionContext): void | Promise<void>
-    /** The session is over, however it ended. Its record is saved, and its checkout reclaimed. */
+    /** The session is over, however it ended. Its record is saved, and its copy reclaimed. */
     end?(ctx: SessionContext): void | Promise<void>
     /**
      * `project` was removed with what OpenAgent left in its folder, and its sessions' folders are gone: what
@@ -68,15 +68,15 @@ export interface SessionCopies {
   repos: readonly SessionRepo[]
 }
 
-/** A session of a project that is over, whose checkout may go ({@link SessionFolder.release}). */
+/** A session of a project that is over, whose copy may go ({@link SessionFolder.release}). */
 export interface EndedSession {
   id: string
   project: Pick<ProjectRef, 'dir'>
-  /** Its checkout; none for one that worked in the project's own folder. */
-  checkout?: string
+  /** Its copy; none for one that worked in the project's own folder. */
+  copy?: string
   /** The commit its own branch was made at; none where it is not known. */
   baseCommit?: string
-  /** A checkout whose branch holds nothing of its own is kept too: its next message goes on there, with what it installed and built. */
+  /** A copy whose branch holds nothing of its own is kept too: its next message goes on there, with what it installed and built. */
   keepEmpty: boolean
   /** Whether the branch was merged at this last commit where git cannot tell: a pull request squashed at its git host. */
   merged?(branch: string, tip: string): Promise<boolean>
@@ -84,15 +84,15 @@ export interface EndedSession {
   copies: boolean
 }
 
-/** What became of a session's checkout: gone, with the branches that went with it, or kept and why. */
+/** What became of a session's copy: gone, with the branches that went with it, or kept and why. */
 export type ReleasedFolder = NonNullable<GitBranchesFacts['reclaimed']>
 
-/** What gives a session a checkout of its own of its project, and copies of other repos ({@link SessionPlugin}'s `folder`). */
+/** What gives a session a copy of its own of its project, and copies of other repos ({@link SessionPlugin}'s `folder`). */
 export interface SessionFolder {
   /**
-   * Make where the session works, and the copies of its repos: its checkout goes in its own folder (`worktreePath`), the copies
+   * Make where the session works, and the copies of its repos: its copy goes in its own folder (`copyPath`), the copies
    * in its session's folder (`sessionFolder`). What it finds out is on the context: `workspace`, as soon as
-   * the checkout is made; the facts. For a session that works in the project's own folder, or has no project, it makes
+   * the copy is made; the facts. For a session that works in the project's own folder, or has no project, it makes
    * the copies alone, and sessions says where it works.
    */
   make(ctx: SessionContext): Promise<void>
@@ -102,15 +102,15 @@ export interface SessionFolder {
   addRepos(session: SessionCopies, folders: readonly string[]): Promise<{ repos: SessionRepo[]; tell?: string }>
   /** The repos the session's agent copied itself since, which `session` does not name yet. */
   foundRepos(session: SessionCopies): Promise<SessionRepo[]>
-  /** The session is over: its checkout goes once everything in it is safe. Never throws: what could not go is kept, with why. */
+  /** The session is over: its copy goes once everything in it is safe. Never throws: what could not go is kept, with why. */
   release(session: EndedSession): Promise<ReleasedFolder>
-  /** The session `id` of `project` is deleted: its checkout goes, whatever it holds. Its branch and commits stay. Throws for a folder that is no checkout, left alone. */
+  /** The session `id` of `project` is deleted: its copy goes, whatever it holds. Its branch and commits stay. Throws for a folder that is no copy, left alone. */
   remove(project: Pick<ProjectRef, 'dir'>, id: string): Promise<void>
 }
 
 /**
  * What a session's steps share, from the first to the last: what one step sets, the next reads (the
- * skills step links into the worktree the workspace step made).
+ * skills step links into the copy the workspace step made).
  */
 export interface SessionContext {
   readonly id: string
@@ -125,7 +125,7 @@ export interface SessionContext {
   readonly agent: { readonly id: string; readonly ownQuestionTool?: boolean }
   /** What a resume brings; none on the session's first start. */
   readonly resume?: SessionInput
-  /** The folder the agent works in, once the session's checkout is made. */
+  /** The folder the agent works in, once the session's copy is made. */
   workspace?: string
   /** Folders of repos copied into the session's folder beside the ones its options pick, such as the ones its project adds: said before the folder is made (`beforeFolder`). */
   readonly repos: string[]
@@ -135,7 +135,7 @@ export interface SessionContext {
   readonly context: ToldPart[]
   /**
    * Variables the session works with, such as those of the account it works as at its git
-   * host. Its agent's environment gets them, and so does the session's own git (its checkout's
+   * host. Its agent's environment gets them, and so does the session's own git (its copy's
    * fetch, its record's push).
    */
   readonly env: Record<string, string>
@@ -171,7 +171,7 @@ export interface SessionAsking {
 /**
  * How a session ended, as its finishing steps read it: one that waits, waits on the question its last
  * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
- * in the checkout it keeps.
+ * in the copy it keeps.
  */
 export type SessionOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
 

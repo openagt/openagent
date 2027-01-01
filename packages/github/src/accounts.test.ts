@@ -195,7 +195,7 @@ test('sessionEnv: the account\u2019s folder for gh; git asks the token of the he
 })
 
 test(
-  'sessionEnv: the account\u2019s name is on the commits of the session\u2019s project and its worktrees, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
+  'sessionEnv: the account\u2019s name is on the commits of the session\u2019s project and its copies, or of its session\u2019s folder, and on no other repository\u2019s: a test\u2019s own commits keep the user it gave them',
   withDir(async dir => {
     // The environment as a session's agent has it, less any author or git settings a session this test runs in was given.
     const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_(AUTHOR|COMMITTER|CONFIG)_/.test(name) && name !== 'GIT_CONFIG_COUNT'))

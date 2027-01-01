@@ -31,7 +31,7 @@ import { screenWatchers } from './watchers.js'
  * another address.
  *
  * It ends, closing Chrome, on the first of: `browser close`; the diary's file going away (the
- * session's checkout reclaimed); nothing using it for `idleMs`; Chrome exiting. The session it belongs to
+ * session's copy reclaimed); nothing using it for `idleMs`; Chrome exiting. The session it belongs to
  * ending does not end it: a browser is a page a person looks at and clicks in, and the session
  * finishing is when they want it most, so it stays {@link AFTER_SESSION_MS} longer, and longer than
  * that while someone still watches. Using it is a command, a person's click, and a person
@@ -483,7 +483,7 @@ export async function runHost(opts: HostOptions): Promise<void> {
       if (Date.now() - lastUse > (sessionEnded ? AFTER_SESSION_MS : opts.idleMs)) return end()
       if (!diary) return
       const lines = await diary()
-      // The session's checkout is reclaimed: there is nowhere left to say what the browser shows.
+      // The session's copy is reclaimed: there is nowhere left to say what the browser shows.
       if (lines === undefined) return end()
       for (const line of lines) {
         // A session that stops on a question ends `waiting`, and its browser is for the answer: it

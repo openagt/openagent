@@ -62,7 +62,7 @@ export interface AutomationStatus {
   withPlugin?: string
   /** A shared automation whose file git never had: removing it takes it from nobody else. */
   untracked?: true
-  /** A shared automation whose file is not where a session's checkout starts, as this computer last saw it: that start point. A session of it would start nothing. */
+  /** A shared automation whose file is not where a session's copy starts, as this computer last saw it: that start point. A session of it would start nothing. */
   notOn?: string
   /** The command's last session, when it has one: which run, when it started, and whether it failed. */
   lastSession?: LastSession
@@ -536,7 +536,7 @@ function waitingWords(command: AutomationStatus, now: Date): string | undefined 
   return nextStart(command, now)
 }
 
-/** That a session of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its sessions are on, or, a shared automation, not yet where a session's checkout starts. Nothing for a row that can run. */
+/** That a session of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its sessions are on, or, a shared automation, not yet where a session's copy starts. Nothing for a row that can run. */
 export function cannotRun(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(command)
   if (!command.able.includes(agent)) return notThere(AGENT_LABELS[agent], AGENT_SKILLS_DIR[agent])
@@ -544,14 +544,14 @@ export function cannotRun(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'a
   return undefined
 }
 
-/** That a skill is not yet where a session's checkout starts: not committed, with no remote; else not on that branch, as this clone or this computer last saw it. */
+/** That a skill is not yet where a session's copy starts: not committed, with no remote; else not on that branch, as this clone or this computer last saw it. */
 const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ' (as of the last fetch)' : ''}`)
 
 const notThere = (agent: string, dir: string): string => `Cannot start on ${agent}: its skill is not in ${dir}`
 
 /**
  * What the scheduler's last look found holds a row back, whatever its pace: its skill is not where
- * a session's checkout starts, or its coding agent is not ready, which hold back "Run now" too; or the
+ * a session's copy starts, or its coding agent is not ready, which hold back "Run now" too; or the
  * usage limit, which holds back only the starts the scheduler makes by itself. Nothing for any other look,
  * nor for one session of a row with each: its own agent and usage limit are asked for it, and hold it alone.
  */

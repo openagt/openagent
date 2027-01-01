@@ -3,7 +3,7 @@ import { FOR_RESTART } from '@openagt/agent-driver'
 
 /** A step of a session: sessions' own, or a plugin's (`SessionPlugin`), with its package. */
 export interface Step {
-  /** What it does, in a few words, for the session's log and its errors: "make the checkout". */
+  /** What it does, in a few words, for the session's log and its errors: "make the session's folder". */
   readonly name: string
   readonly plugin?: string
   run(ctx: SessionContext): void | Promise<void>
@@ -32,7 +32,7 @@ export interface PipelineResult {
  *   ({@link FOR_RESTART}).
  * - The turns set the outcome; one that sets none leaves the session done.
  * - Each step that finishes the session runs, also after another threw, so a failed session still gets its
- *   record saved and its checkout reclaimed. What they throw is in `errors`, and does not change
+ *   record saved and its copy reclaimed. What they throw is in `errors`, and does not change
  *   the outcome.
  */
 export async function runPipeline({ work, finish }: Steps, ctx: SessionContext): Promise<PipelineResult> {

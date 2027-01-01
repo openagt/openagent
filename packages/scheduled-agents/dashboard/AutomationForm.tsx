@@ -10,7 +10,7 @@ import { DEFAULT_AGENT } from '../src/browser.js'
 // line that prints what is new, with "Try it"; and who gets it.
 //
 // Saving (`scheduler add`) is the person's choice of two: shared with the project, a skill
-// file of theirs to commit, whose row cannot start before it is where an agent's checkout starts;
+// file of theirs to commit, whose row cannot start before it is where a session's copy starts;
 // or only on this computer, where nothing is to commit and the row can start at once. A time of day
 // is this computer's, kept with a second command (`pace`). Once saved the form says where the file
 // is and what is left for the person to do.

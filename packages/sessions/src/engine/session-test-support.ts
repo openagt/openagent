@@ -1,6 +1,6 @@
 // What the session tests share: a fixed clock, fake git hosts and the fake agents a session is started with.
 import { rmSync } from 'node:fs'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -113,10 +113,10 @@ export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: 
 }
 
 const noneMade = async (): Promise<never> => {
-  throw new Error('no checkout and no copy is made in this test')
+  throw new Error('no copy is made in this test')
 }
 
-/** What makes checkouts and copies (`sessions.folder`), there for a test that makes none. */
+/** What makes copies (`sessions.folder`), there for a test that makes none. */
 export const noFolder: SessionFolder = { make: noneMade, nameRepos: noneMade, addRepos: noneMade, foundRepos: noneMade, release: noneMade, remove: noneMade }
 
 /** OpenAgent's accounts at a test's git host, by login, each with the environment a session works as it with; the first is the one sessions use. Each account worked as is kept. */
@@ -162,7 +162,7 @@ function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition
  */
 export function linking(name: string, dir: string): (ctx: SessionContext) => Promise<void> {
   return async ({ id, project, workspace }) => {
-    const own = project ? worktreePath(project.dir, id) : workspace!
+    const own = project ? copyPath(project.dir, id) : workspace!
     for (const skills of ['.claude/skills', '.agents/skills']) {
       await mkdir(join(own, skills), { recursive: true })
       await symlink(dir, join(own, skills, name)).catch((err: NodeJS.ErrnoException) => {

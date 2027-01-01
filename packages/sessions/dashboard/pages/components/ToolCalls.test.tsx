@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { CallSession, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, SessionCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallSession, CopyPath, LiveRow, ModuleMessage, OpenChange, OpenFile, SessionCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
@@ -28,19 +28,19 @@ describe('ToolCalls', () => {
     expect(screen.queryByText(/1 file/)).toBeNull()
   })
 
-  test("a read's row says a file of the session's checkout by its path in the project, one outside whole, its folders cut before its name", () => {
+  test("a read's row says a file of the session's copy by its path in the project, one outside whole, its folders cut before its name", () => {
     const outside = '/home/someone/.claude/projects/a-very-long-folder-name/memory/MEMORY-of-the-session.md'
     render(
-      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+      <CopyPath.Provider value="/home/me/shop/.branches/agent-1">
         <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/home/me/shop/.branches/agent-1/src/app.ts' }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     expect(screen.getByRole('button', { name: 'Read app.ts' }).parentElement!.textContent).toBe('Read src/app.ts')
     cleanup()
     render(
-      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+      <CopyPath.Provider value="/home/me/shop/.branches/agent-1">
         <ToolCalls steps={[{ type: 'action', label: 'Read', detail: outside }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     const path = screen.getByTitle(outside)
     const [folders, name] = Array.from(path.children) as HTMLElement[]
@@ -384,14 +384,14 @@ describe('ToolCalls, edits whose files are known', () => {
   const made = { path: '/ws/docs/DESCRIPTION.md', added: 11, removed: 0, created: true as const }
   const write: ToolStep = { type: 'action', label: 'Write', detail: made.path, id: 'w1', output: { text: 'ok', changed: [made] } }
 
-  test("in a session's checkout, an opened edit says its file by its path in the project, and \"Open diff\" asks for that path", () => {
+  test("in a session's copy, an opened edit says its file by its path in the project, and \"Open diff\" asks for that path", () => {
     const openChange = vi.fn()
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <OpenChange.Provider value={openChange}>
           <ToolCalls steps={[write]} />
         </OpenChange.Provider>
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Created DESCRIPTION.md' }))
     expect(screen.getByTitle('docs/DESCRIPTION.md')).toBeTruthy()
@@ -400,12 +400,12 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(openChange.mock.calls).toEqual([['docs/DESCRIPTION.md']])
   })
 
-  test('a file outside the checkout keeps its whole path; a long one gives up its folders first and keeps its name whole', () => {
+  test('a file outside the copy keeps its whole path; a long one gives up its folders first and keeps its name whole', () => {
     const outside = { path: '/home/someone/notes/a-very-long-folder-name/and-another-one/PLAN-for-the-login-page.md', added: 3, removed: 0 }
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <ToolCalls steps={[{ type: 'action', label: 'Write', detail: outside.path, id: 'w3', output: { text: 'ok', changed: [outside] } }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Updated PLAN-for-the-login-page.md' }))
     const line = screen.getByTitle(outside.path)
@@ -417,14 +417,14 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(line.querySelector('[aria-hidden] > .shrink-0')!.textContent).toBe('in-page.md')
   })
 
-  test("a read in the session's checkout says its file by its path in the project, and still opens it by the path the agent named", () => {
+  test("a read in the session's copy says its file by its path in the project, and still opens it by the path the agent named", () => {
     const opened: string[] = []
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <OpenFile.Provider value={path => opened.push(path)}>
           <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/ws/src/app.ts', id: 'r1', output: { text: '1\tconst a = 1' } }]} />
         </OpenFile.Provider>
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Read app.ts' }))
     fireEvent.click(screen.getByTitle('Open src/app.ts'))

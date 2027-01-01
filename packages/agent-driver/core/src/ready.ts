@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import type { DriverFix, DriverReadiness } from './agent.js'
 
 /**
- * Whether a coding agent's CLI can start a session at all, asked before a session spends a checkout
+ * Whether a coding agent's CLI can start a session at all, asked before a session spends a copy
  * on it: the CLI is installed, and it is signed in. Installed is not the same as usable: a CLI
  * that resolves fine and is signed out starts, and every session dies before its first turn.
  *

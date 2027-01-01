@@ -23,7 +23,7 @@ import { fromLine } from './who.js'
  * The coding agent's session: its turns from the first prompt this process sends to the end of the last
  * one it owes the agent. No system prompt and no gates: the command's skill file is the whole
  * instruction, and the agent publishes its own work, when asked to, through the skills in its
- * checkout. How far it takes its work is the session's publish level, said in one sentence after the
+ * copy. How far it takes its work is the session's publish level, said in one sentence after the
  * prompt: commit the work, and from there push the branch, open its pull request, or set it to
  * merge once its checks pass. The sentence goes with the first message of the agent's conversation,
  * and again with a message only once it changed (a new level, a copy more), as every part OpenAgent
@@ -116,7 +116,7 @@ export const NO_LEVEL_LINE = 'The earlier sentence on how far to take your work 
 
 /**
  * The copies of the repos a session has as context: their folders, and whether they are all the session
- * has to publish, as in a session with no project, or stand beside its checkout of a project.
+ * has to publish, as in a session with no project, or stand beside its copy of a project.
  */
 export interface Copies {
   /** Each copy's folder; more are added while the session goes on ({@link sessionRepos}). */
@@ -334,7 +334,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       if (stopped.aborted) end = { status: stopped.reason === FOR_RESTART ? 'paused' : 'stopped' }
       else if (end.status === 'done' && asking) {
         // The last turn asked and nothing waited in the inbox: the session ends here, waiting, and
-        // keeps its checkout for the answer to resume it.
+        // keeps its copy for the answer to resume it.
         const question = (asked ?? asking.questionIn(lastText))?.title
         if (question !== undefined) end = { status: 'waiting', question }
       }
@@ -377,14 +377,14 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
   }
 
   // The name lands on the card before the record is copied: a session named after that copy would be
-  // named only in its checkout, which is removed with the session.
+  // named only in its copy, which is removed with the session.
   await naming.done
   return end
 }
 
 /**
  * The session's short name, asked of a small model beside the first turn (`title.ts`), or as the session
- * began, before its checkout was made, when it was a fresh one no other tool marked (`runCommand`):
+ * began, before its copy was made, when it was a fresh one no other tool marked (`runCommand`):
  * a session that is being continued was named when it began, and one whose agent never started has
  * nothing to name. `OPENAGENT_NAME_SESSION=0` is the person's setting, put in this process's environment by whoever
  * started it: naming costs money for something only a person looks at, so it can be declined.

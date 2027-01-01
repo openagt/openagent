@@ -58,7 +58,7 @@ test('cut at the limit, it says older ones are left; one at work, one that waits
   assert.deepEqual([over.ids.length, over.ids.slice(30)], [33, ['r3', 'works', 'asks']])
 })
 
-test('two checkouts of one repository share their records: a session is listed once, in the first', async () => {
+test('two clones of one repository share their records: a session is listed once, in the first', async () => {
   const shared = [session('a', '2026-01-01T00:00:00Z')]
   const { sessions } = await read({ everywhere: true, limit: 10 }, undefined, deps({ shop: shared, blog: shared }))
   assert.deepEqual(sessions.map(({ projectId, session }) => [projectId, session.id]), [['shop-1', 'a']])

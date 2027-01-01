@@ -4,16 +4,16 @@ import { join } from 'node:path'
 import { imageDataUrl, imageFileType } from '@openagt/ui/image-file'
 import { gitBlob, nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { FileGitStatus } from './status.js'
-import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/checkout-file'
+import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/repo-file'
 import { CONTEXT_LINES } from './context-lines.js'
 
 // One changed file's diff for the Changes pane (#816, #817). The list already says a file is new,
 // modified or deleted; this says what actually changed, without leaving the dashboard for
-// `git diff`. Read against whatever checkout the caller resolved, so a session's diff shows its
-// worktree and not the project root (#815).
+// `git diff`. Read against whatever copy the caller resolved, so a session's diff shows its
+// copy and not the project root (#815).
 //
 // The read takes a caller-supplied path, so the guard is here rather than at the call site:
-// `safeRepoPath` (`@openagt/ui/checkout-file`) is the only way in, and every caller goes through it.
+// `safeRepoPath` (`@openagt/ui/repo-file`) is the only way in, and every caller goes through it.
 
 /** Enough unchanged lines around a change to show the whole file: what "Show more lines" asks for. */
 export const WHOLE_FILE = 100_000
@@ -54,7 +54,7 @@ const TEXT_MAX_BYTES = 512 * 1024 * 1024
 const NEWLINE = 10
 
 /**
- * How many lines a file of the checkout has, as git counts them: none in one that is no text (a NUL in it, or too long a
+ * How many lines a file of the copy has, as git counts them: none in one that is no text (a NUL in it, or too long a
  * file), and one in a link, which is where it points, never what is there. Nothing for one that cannot be read.
  *
  * Read a piece at a time. The Changes list counts every new file, every few seconds: held whole, a log and a database left
@@ -140,14 +140,14 @@ function untilStopped(err: unknown): string {
   throw err
 }
 
-/** How a diff is read: between two commits rather than against the checkout, and with how many unchanged lines around each change. */
+/** How a diff is read: between two commits rather than against the copy, and with how many unchanged lines around each change. */
 export interface DiffOptions {
   range?: { from: string; to: string }
   context?: number
 }
 
 /**
- * The diff for one changed file in the checkout at `cwd`, or, given a `range`, between two
+ * The diff for one changed file in the copy at `cwd`, or, given a `range`, between two
  * commits of the repository at `cwd` (a session's committed change, `session.ts`).
  *
  * Tracked files diff against `HEAD`, not the index, so a change the agent staged still shows;
@@ -167,7 +167,7 @@ export async function readFileDiff(
   if (!safeRepoPath(path)) return null
 
   if (!range && status === 'untracked') {
-    // A link is where it points, as git has it: what is there is another file's, or a folder, or outside the checkout.
+    // A link is where it points, as git has it: what is there is another file's, or a folder, or outside the copy.
     const target = await readlink(join(cwd, path)).catch(() => undefined)
     if (target !== undefined) return { path, status, patch: asAllAdded(target), added: 1, removed: 0, truncated: false, binary: false }
     if (await lstat(join(cwd, path)).then(found => found.isDirectory(), () => false)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: false, repository: true }
@@ -247,7 +247,7 @@ export function parseNumstat(out: string): NumstatEntry[] {
 }
 
 /**
- * Every changed file in the checkout at `cwd`, with its line counts: the session's Changes list
+ * Every changed file in the copy at `cwd`, with its line counts: the session's Changes list
  * (#817). One `git status` plus one `git diff --numstat`, not a diff per file, so a session that
  * touched forty files still costs two git calls.
  *

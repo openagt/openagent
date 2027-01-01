@@ -134,7 +134,7 @@ export async function startPlace(sessions: Pick<LocalSessions, 'list'>, host: St
 }
 
 /**
- * What would stop a session in the call's project before it spends a checkout, said in the launcher
+ * What would stop a session in the call's project before it spends a copy, said in the launcher
  * before the start, given the launcher's picks for it. A missing CLI or a signed-out one is a problem
  * the session itself would refuse on; a warning is said and blocks nothing. A check that fails is said
  * as a warning: it is a broken check, not a reason to stop.

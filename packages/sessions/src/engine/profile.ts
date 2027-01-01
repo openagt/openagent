@@ -43,7 +43,7 @@ export type InstalledSkillsPick = NonNullable<SkillsOptions['installed']>
 /**
  * A session's own picks, made beside the message box for that session alone and kept on its
  * record, over its profile's: the enabled plugins it goes without, so it gets none of their skills
- * nor their steps, which of the project's own skills stay in its checkout, and which of the skills
+ * nor their steps, which of the project's own skills stay in its copy, and which of the skills
  * installed on the computer it gets. Named in the environment with the profile
  * ({@link PLUGINS_WITHOUT_ENV}, {@link PROJECT_SKILLS_ENV}, {@link INSTALLED_SKILLS_ENV}).
  */

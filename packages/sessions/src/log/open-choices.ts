@@ -13,7 +13,7 @@ type ChoiceEvent = { kind: 'choice' } & ChoiceRequest
  * It closes when the agent goes on (any later event of the agent's own: the answer, or the
  * person's text, began a new turn), when a `choice-resolved` names it, and when the session ends
  * for good. An end that says `waiting` closes nothing: the session ended ON the question, its
- * checkout kept, and the answer resumes it. A session that died holding a question ends otherwise,
+ * copy kept, and the answer resumes it. A session that died holding a question ends otherwise,
  * and its question goes with it (#1359): nobody would read the pick.
  */
 export function pendingChoices(events: readonly SessionEvent[]): ChoiceRequest[] {

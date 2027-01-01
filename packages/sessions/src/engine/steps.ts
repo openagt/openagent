@@ -7,10 +7,10 @@ import type { AnyDiaryLine, SessionCard } from '../record.js'
 import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { ModuleDefinition } from '@openagt/plugins'
-import { checkoutOf } from './host.js'
+import { ownFolderOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
 import { folderPart } from './folder-part.js'
-import { makePlace, reclaimCheckout } from './package-steps.js'
+import { makePlace, reclaimCopy } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordSession, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './coding-agent-session.js'
@@ -30,8 +30,8 @@ export interface OnModule {
 }
 
 /**
- * What the leg `leg` of a session goes through, in this order: the account it works as, its checkout, what its agent is told, the agent's turns; then, whatever its end, where the work went
- * read back, the record saved and the checkout reclaimed. `on` is the modules on for the session, whose
+ * What the leg `leg` of a session goes through, in this order: the account it works as, its copy, what its agent is told, the agent's turns; then, whatever its end, where the work went
+ * read back, the record saved and the copy reclaimed. `on` is the modules on for the session, whose
  * functions (`SessionPlugin`) run where their names say.
  */
 export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
@@ -42,11 +42,11 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
     )
   return {
     work: [
-      // First of all, the account it works as, a git host's module's: everything of the session that reaches a remote goes as it, from its checkout's fetch on.
+      // First of all, the account it works as, a git host's module's: everything of the session that reaches a remote goes as it, from its copy's fetch on.
       ...plugins('start'),
       { name: "work in the session's environment", run: ctx => workInEnvironment(ctx, leg) },
       ...plugins('beforeFolder'),
-      { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
+      { name: "make the session's folder", run: ctx => makePlace(ctx, git) },
       ...plugins('afterFolder'),
       ...plugins('beforeAgent'),
       { name: 'run the agent', run: ctx => runAgent(ctx, leg) },
@@ -54,7 +54,7 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
     finish: [
       ...plugins('afterAgent'),
       { name: 'save the record', run: ctx => saveRecord(ctx, leg) },
-      { name: 'reclaim the checkout', run: ctx => reclaimCheckout(ctx, git) },
+      { name: "clean up the session's folder", run: ctx => reclaimCopy(ctx, git) },
       { name: 'record the branch gone', run: ctx => recordGone(ctx, leg) },
       ...plugins('end'),
     ],
@@ -64,9 +64,9 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
 /**
  * This process works in the session's environment from here on, as its agent does: what is there for the
  * account the session works as is this process's until the leg ends, so everything of the session that
- * reaches a remote, its marker and its record, its checkout's fetch, goes as that account. The session's
+ * reaches a remote, its marker and its record, its copy's fetch, goes as that account. The session's
  * mark names the account. A person's session marks itself, and its marker is written now, while its
- * checkout is made and its agent starts: pushing takes seconds, and the person watching the session
+ * copy is made and its agent starts: pushing takes seconds, and the person watching the session
  * waits on the agent.
  */
 function workInEnvironment(ctx: SessionContext, leg: Leg): void {
@@ -104,7 +104,7 @@ function endOf(ctx: SessionContext): SessionOutcome {
 
 /**
  * The session keeps the session's live record itself, the card and the diary under `.openagent/` in
- * the session's own folder ({@link checkoutOf}: the folder it works in, but for a session that works in the
+ * the session's own folder ({@link ownFolderOf}: the folder it works in, but for a session that works in the
  * project's own, which is no session's), in the session record's shape; this process adds its mark, the pid and
  * the host. A continued session's diary is written there before the session opens, and goes on from
  * where it stopped.
@@ -114,20 +114,20 @@ async function runAgent(ctx: SessionContext, leg: Leg): Promise<void> {
   const workspace = ctx.workspace
   if (workspace === undefined) throw new Error('the session has nowhere to work')
   const branches = ctx.facts['git-branches']
-  // Where the session's own work begins, once its checkout says: on its mark for its whole life.
+  // Where the session's own work begins, once its copy says: on its mark for its whole life.
   if (branches?.baseCommit !== undefined) leg.mark = { ...leg.mark, baseCommit: branches.baseCommit }
   // The repos its project added beside the picked ones are the session's as much: on its mark, as one given later is.
   if (branches?.repos !== undefined) leg.mark = { ...leg.mark, repos: branches.repos }
-  const own = await checkoutOf(leg.repo, leg.id)
+  const own = await ownFolderOf(leg.repo, leg.id)
   leg.card = leg.earlier ? await reopenedCard(leg, workspace, own, leg.earlier, branches?.again === true) : await freshCard(leg, workspace, branches?.branch)
   const dir = liveDir(own)
   if (leg.earlier) {
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, logDiaryFile(leg.id)), leg.earlier.diary.map(line => JSON.stringify(line) + '\n').join(''))
   }
-  // A checkout with an untracked directory in it is a dirty tree, which the branches rule never reclaims.
+  // A copy with an untracked directory in it is a dirty tree, which the branches rule never reclaims.
   await hideLiveDir(own).catch(() => {})
-  // The copies of the session's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
+  // The copies of the session's repos, in its session folder: all it has to publish with no project, beside its copy in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
   const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: folderPart(ctx.plugins) !== undefined && (ctx.options['git-branches']?.projects ?? ctx.projects).length > 0 }
   ctx.outcome = await sessionTurns(leg, { workspace, own }, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies, folderPart(ctx.plugins))
@@ -162,7 +162,7 @@ async function freshCard(leg: Leg, workspace: string, branch: string | undefined
  * that marked the session wrote there comes through — the rule a card is read and written by, that a
  * writer keeps the fields it does not know (#2104), applied to a session writing its own record.
  *
- * What this process does know wins: it is running, so its status, its branch, its checkout and its
+ * What this process does know wins: it is running, so its status, its branch, its copy and its
  * pid are the true ones, and a stale marker never speaks over them.
  */
 function carried(marked: SessionCard | undefined, card: SessionCard): SessionCard {
@@ -215,7 +215,7 @@ async function saveRecord(ctx: SessionContext, leg: Leg): Promise<void> {
   if (live && ctx.workspace !== undefined) {
     await live.patch({ ...where, ...(keeps ? { caller: callerFacts } : {}) })
     await live.settled()
-    const own = await checkoutOf(leg.repo, leg.id)
+    const own = await ownFolderOf(leg.repo, leg.id)
     kept = await readLiveCard(own, leg.id)
     diary = await readLiveDiary(own, leg.id)
   }
@@ -232,8 +232,8 @@ async function saveRecord(ctx: SessionContext, leg: Leg): Promise<void> {
 
 /**
  * The record again without its branch when the reclaim deleted that branch: one that held nothing
- * goes with its checkout, and the record must not name a branch that is gone. Written after the
- * reclaim rather than reclaiming first, so the record never says `running` with no checkout behind it.
+ * goes with its copy, and the record must not name a branch that is gone. Written after the
+ * reclaim rather than reclaiming first, so the record never says `running` with no copy behind it.
  */
 async function recordGone(ctx: SessionContext, leg: Leg): Promise<void> {
   const reclaimed = ctx.facts['git-branches']?.reclaimed

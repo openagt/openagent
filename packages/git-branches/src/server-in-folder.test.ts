@@ -9,7 +9,7 @@ import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
-import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
+import { keptCopy, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCopy, workPlace } from './server.js'
 
 // What the dashboard shows and does of a session that works in the project's own folder (#2963), on real
 // repositories. Whatever is done to the session, the folder keeps what it holds.
@@ -47,15 +47,15 @@ async function stateOf(dir: string): Promise<unknown> {
   }
 }
 
-test("discarding a session's changes and removing its checkout leave the project's folder it works in, and all it holds, as they are", async () => {
+test("discarding a session's changes and removing its copy leave the project's folder it works in, and all it holds, as they are", async () => {
   const p = await busyProject()
   try {
     await openInFolder(p.dir, ID, git)
     const before = await stateOf(p.dir)
     const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ options: IN_FOLDER })] }) })
     assert.equal((await discard(host, { sessionId: ID })).ok, false)
-    assert.deepEqual(await checkout(host, { sessionId: ID }), { kept: false }, 'no checkout to remove')
-    await removeCheckout(host, { sessionId: ID })
+    assert.deepEqual(await keptCopy(host, { sessionId: ID }), { kept: false }, 'no copy to remove')
+    await removeCopy(host, { sessionId: ID })
     assert.deepEqual(await stateOf(p.dir), before)
     // A record that does not say where the session worked: git in its own folder would act on the project's.
     const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary()] }) })
@@ -70,12 +70,12 @@ test("what a session in the project's folder leaves to do is what it changed the
   const p = await busyProject()
   try {
     const said: unknown[] = []
-    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ checkout: p.dir, options: IN_FOLDER })], steer: async (_run, line) => void said.push(line) }) })
+    const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ folder: p.dir, options: IN_FOLDER })], steer: async (_run, line) => void said.push(line) }) })
     const pending = async () => (await handoff(host, { sessionId: ID }))?.pendingFiles
 
     // A leg that changed nothing: the person's changes are theirs.
     await openInFolder(p.dir, ID, git)
-    assert.deepEqual([await pending(), (await worktree(host, { sessionId: ID }))?.checkout], [[], { path: p.dir, dirty: false }])
+    assert.deepEqual([await pending(), (await workPlace(host, { sessionId: ID }))?.copy], [[], { path: p.dir, dirty: false }])
     await leaveFolder(p.dir, ID, git)
     assert.deepEqual(await pending(), [])
 
@@ -85,7 +85,7 @@ test("what a session in the project's folder leaves to do is what it changed the
     await writeFile(join(p.dir, 'src', 'new.ts'), 'new\n')
     await writeFile(join(p.dir, 'draft.md'), 'draft, longer now\n')
     assert.deepEqual(await pending(), ['draft.md', 'src/new.ts'])
-    assert.deepEqual((await worktree(host, { sessionId: ID }))?.checkout, { path: p.dir, dirty: true })
+    assert.deepEqual((await workPlace(host, { sessionId: ID }))?.copy, { path: p.dir, dirty: true })
     await leaveFolder(p.dir, ID, git)
     // The person goes on with their own afterwards: it is not the session's.
     await writeFile(join(p.dir, 'later.md'), 'mine\n')

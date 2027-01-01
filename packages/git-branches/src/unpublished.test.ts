@@ -43,7 +43,7 @@ test('a working session is still writing its branch; one waiting on its question
   assert.deepEqual((await itemsOf([session({ status: 'waiting' })], counting(branch => ahead({ branch, ahead: 1, uncommitted: 2 })))).map(item => item.id), ['unpushed:r1'])
 })
 
-test("a checkout's uncommitted files are the newest session's on its branch: a session continued on an earlier one's branch does not charge the earlier one", async () => {
+test("a copy's uncommitted files are the newest session's on its branch: a session continued on an earlier one's branch does not charge the earlier one", async () => {
   const earlier = session({ id: 'r1', startedAt: '2026-07-16T00:00:00Z' })
   const later = (status: SessionSummary['status']) => session({ id: 'r2', startedAt: '2026-07-16T02:00:00Z', status })
   const read = counting(branch => ahead({ branch, ahead: 0, uncommitted: 2 }))

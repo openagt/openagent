@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { worktreePath } from '../folder/own-folder.js'
+import { copyPath } from '../folder/own-folder.js'
 import type { GitPlugin, HostAccounts } from '@openagt/git/plugin'
 import { test } from 'node:test'
 import { spawn } from 'node:child_process'
@@ -64,9 +64,9 @@ function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof loca
 
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir, remote: 'git.example.com/me/shop' })
 
-/** A session's live card in its checkout, as its process keeps it while it works. */
+/** A session's live card in its copy, as its process keeps it while it works. */
 async function liveCard(repo: string, id: string, status: string, caller: Record<string, unknown>): Promise<void> {
-  const dir = liveDir(worktreePath(repo, id))
+  const dir = liveDir(copyPath(repo, id))
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status, intent: 'fix it', caller }))
 }
@@ -284,7 +284,7 @@ test('a start that cannot make a session is refused before anything is spawned: 
   }
 })
 
-test("where no module makes checkouts, a start in a project works in the project's own folder and goes no further than the commit; one that names a branch is refused", async () => {
+test("where no module makes copies, a start in a project works in the project's own folder and goes no further than the commit; one that names a branch is refused", async () => {
   const { host: here, sessions } = host({ plugins: fakePlugins<SessionPlugin>({ sessions: { agents: [] } }) })
   const project = { id: 'shop', name: 'shop', dir: '/projects/shop' }
   await here.start({ project, prompt: 'x', options: { publish: 'pr' } })
@@ -338,7 +338,7 @@ test('a line said to a working session goes to its inbox; one to a session that 
     await writeMarker(repo, markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
     const line: InboxLine = { kind: 'message', text: 'the docs too', id: 'm1', later: true }
     await here.steer({ id: working, project }, line)
-    assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8'), JSON.stringify(line) + '\n')
+    assert.equal(await readFile(inboxPath(copyPath(repo, working)), 'utf8'), JSON.stringify(line) + '\n')
     assert.equal(resumes.length, 0)
     await here.steer({ id: ended, project }, { kind: 'message', text: 'ship it', publish: 'pr' })
     await here.steer({ id: ended, project }, { kind: 'answer', question: 'Which way?', answer: 'Left' })
@@ -379,7 +379,7 @@ test('a line that reaches a session as it ends waits with what is left in its in
     await here.steer({ id, project }, { kind: 'message', text: 'the docs too' })
     assert.deepEqual(resumes, [{ id, inbox: true }])
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [{ kind: 'message', text: 'the docs too' }])
-    assert.equal(await readFile(inboxPath(worktreePath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
+    assert.equal(await readFile(inboxPath(copyPath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
   } finally {
     await removeRepo(repo)
   }
@@ -396,22 +396,22 @@ test("a message handed to a session while it works is in its inbox, for its turn
     const resumes: SpawnedResume[] = []
     const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, session: SpawnedResume) => void resumes.push(session) }
     assert.equal(await handWhileWorking(repo, working, message, deps), true)
-    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message])
+    assert.deepEqual(await takeInbox(inboxPath(copyPath(repo, working))), [message])
     assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true }), true)
-    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message, { kind: 'now' }], 'to be read now: no command the agent waits on holds it')
+    assert.deepEqual(await takeInbox(inboxPath(copyPath(repo, working))), [message, { kind: 'now' }], 'to be read now: no command the agent waits on holds it')
     assert.equal(await handWhileWorking(repo, ended, message, deps), false)
-    assert.equal(await readFile(inboxPath(worktreePath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
+    assert.equal(await readFile(inboxPath(copyPath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
     assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [], 'nor waiting for it')
     assert.equal(await handWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another computer's process is not this one's to hand to")
 
     // Alive at the first look, gone at the second: a person's message that came with it waits for the session's next leg.
     await writeMarker(repo, markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
-    await appendInbox(inboxPath(worktreePath(repo, working)), { kind: 'message', text: 'the docs too' })
+    await appendInbox(inboxPath(copyPath(repo, working)), { kind: 'message', text: 'the docs too' })
     let looks = 0
     assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true, isAlive: () => looks++ === 0 }), false)
     assert.deepEqual(await takeInbox(waitingPath(repo, working)), [{ kind: 'message', text: 'the docs too' }])
     assert.deepEqual(resumes, [{ id: working, inbox: true }])
-    assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
+    assert.equal(await readFile(inboxPath(copyPath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
   } finally {
     await removeRepo(repo)
   }
@@ -496,7 +496,7 @@ test('a message queued behind a question, taken back while no process works, is 
   }
 })
 
-test("who stopped a session, and what a press did to it, are written in its log: its checkout's diary while it works, its record once it ended", async () => {
+test("who stopped a session, and what a press did to it, are written in its log: its copy's diary while it works, its record once it ended", async () => {
   const repo = await testRepo()
   const child = spawn(process.execPath, ['-e', 'process.on("SIGINT", () => process.exit(0)); setInterval(() => {}, 1000)'], { stdio: 'ignore' })
   try {
@@ -504,13 +504,13 @@ test("who stopped a session, and what a press did to it, are written in its log:
     const { host: here } = host()
     const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
     const id = '2026-09-16T14-01-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', worktreePath(repo, id), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copyPath(repo, id), 'main'], repo)
     await liveCard(repo, id, 'running', { pid: child.pid, host: HERE })
     await here.stop({ id, project }, { by: rom })
-    const live = (await readFile(join(liveDir(worktreePath(repo, id)), `${id}.jsonl`), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
+    const live = (await readFile(join(liveDir(copyPath(repo, id)), `${id}.jsonl`), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
     assert.deepEqual(live.map(({ at: _at, ...line }) => line), [{ kind: 'act', act: 'Stopped', by: rom }], 'the signal says nothing of who sent it: the diary does')
 
-    // Ended, its checkout gone: the record's diary has it.
+    // Ended, its copy gone: the record's diary has it.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
     await here.note!({ id: ended, project }, { act: 'Merged into main', by: rom })
@@ -567,9 +567,9 @@ test("the sessions it lists are the project's records and its sessions at work, 
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
-    // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
+    // Resumed in its copy: its live card says it works, on the branch the copy has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
     await patchSession(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
-    await git(['worktree', 'add', '-q', '-b', 'agent-first', worktreePath(repo, first), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-first', copyPath(repo, first), 'main'], repo)
     await liveCard(repo, first, 'running', { pid: 4242, host: HERE, codingAgentSessionId: 's-1', workspace: '/w' })
     const [, again] = await here.list(project)
     assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.codingAgentSession], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
@@ -594,15 +594,15 @@ test("the sessions it lists are the project's records and its sessions at work, 
   }
 })
 
-test("a session's events are its diary's, read as events, from its checkout while it has one, then its record's, with the marker after what is already there", async () => {
+test("a session's events are its diary's, read as events, from its copy while it has one, then its record's, with the marker after what is already there", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', worktreePath(repo, id), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copyPath(repo, id), 'main'], repo)
     await liveCard(repo, id, 'running', { host: HERE })
-    await writeFile(join(liveDir(worktreePath(repo, id)), `${id}.jsonl`), JSON.stringify({ kind: 'said', text: 'hello', at: 't1' }) + '\n')
+    await writeFile(join(liveDir(copyPath(repo, id)), `${id}.jsonl`), JSON.stringify({ kind: 'said', text: 'hello', at: 't1' }) + '\n')
     const stop = new AbortController()
     const seen: unknown[] = []
     for await (const event of here.events!({ id, project }, stop.signal)) {
@@ -611,7 +611,7 @@ test("a session's events are its diary's, read as events, from its checkout whil
     }
     assert.deepEqual(seen, [{ kind: 'driver', event: { type: 'text', text: 'hello' }, at: 't1' }, { kind: 'stream-sync' }])
 
-    // Recorded, its checkout gone: the record's lines.
+    // Recorded, its copy gone: the record's lines.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
     const lines: unknown[] = []
@@ -631,17 +631,17 @@ test("a session's events are its diary's, read as events, from its checkout whil
   }
 })
 
-test("a session's open questions, and where its live screen answers, are read off its log; a session with no checkout left has no screen", async () => {
+test("a session's open questions, and where its live screen answers, are read off its log; a session with no copy left has no screen", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
-    const checkout = worktreePath(repo, id)
+    const copy = copyPath(repo, id)
     const screen = { kind: 'screen', url: 'http://127.0.0.1:5123/?t=a', label: 'browser · http://localhost:3000/' }
     const question = { kind: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }] }
-    const log = (...lines: object[]) => writeFile(join(liveDir(checkout), `${id}.jsonl`), lines.map(line => JSON.stringify(line) + '\n').join(''))
-    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout, 'main'], repo)
+    const log = (...lines: object[]) => writeFile(join(liveDir(copy), `${id}.jsonl`), lines.map(line => JSON.stringify(line) + '\n').join(''))
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', copy, 'main'], repo)
     await liveCard(repo, id, 'running', { host: HERE })
     await log()
     assert.deepEqual([await here.screen({ id, project }), await here.questions({ id, project })], [undefined, []], 'an empty log')
@@ -654,14 +654,14 @@ test("a session's open questions, and where its live screen answers, are read of
 
     const over = '2026-09-16T14-05-00-000Z'
     await recordSession(repo, { ...markerCard({ id: over, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'waiting' }, [screen, question])
-    assert.equal(await here.screen({ id: over, project }), undefined, 'no checkout, no screen')
+    assert.equal(await here.screen({ id: over, project }), undefined, 'no copy, no screen')
     assert.equal((await here.questions({ id: over, project })).length, 1)
   } finally {
     await removeRepo(repo)
   }
 })
 
-test("a session asked for by its id says where its work is: its checkout while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
+test("a session asked for by its id says where its work is: its copy while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
@@ -673,26 +673,26 @@ test("a session asked for by its id says where its work is: its checkout while i
       return listed[0]
     }
 
-    // Working, in its checkout: the agent renamed its branch, which its card learns at the end; a dashboard wrote its pull request on the record.
+    // Working, in its copy: the agent renamed its branch, which its card learns at the end; a dashboard wrote its pull request on the record.
     const working = '2026-09-16T14-01-00-000Z'
-    const checkout = worktreePath(repo, working)
-    await git(['worktree', 'add', '-q', '-b', 'agent-login-fix', checkout, 'main'], repo)
+    const copy = copyPath(repo, working)
+    await git(['worktree', 'add', '-q', '-b', 'agent-login-fix', copy, 'main'], repo)
     await writeMarker(repo, { ...markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE, base: publishedBase('develop'), baseCommit: start, for: 'https://github.com/o/r/issues/3' } }), status: 'waiting', branch: 'agent-old-name' })
     await patchSession(repo, working, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
     // With no live card yet, where it works and its branch are its folder's all the same.
     const starting = await one(working)
-    assert.deepEqual([starting?.checkout, starting?.branch], [checkout, 'agent-login-fix'])
+    assert.deepEqual([starting?.folder, starting?.branch], [copy, 'agent-login-fix'])
     await liveCard(repo, working, 'running', { pid: 4242, host: HERE, baseCommit: start })
     const found = await one(working)
-    assert.deepEqual([found?.status, found?.checkout, found?.branch, found?.computer, found?.pr], ['working', checkout, 'agent-login-fix', HERE, { number: 7, url: 'https://github.com/o/r/pull/7' }])
+    assert.deepEqual([found?.status, found?.folder, found?.branch, found?.computer, found?.pr], ['working', copy, 'agent-login-fix', HERE, { number: 7, url: 'https://github.com/o/r/pull/7' }])
     assert.deepEqual([found?.base, found?.facts?.['git-branches']], ['origin/develop', { baseCommit: start }], "origin's branch, by its short name")
     assert.equal(found?.options?.github?.calledOn, 'https://github.com/o/r/issues/3')
 
-    // Ended here, its checkout gone: its record says the rest, and what was landed once it was.
+    // Ended here, its copy gone: its record says the rest, and what was landed once it was.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString(), branch: 'agent-tidy' })
     const over = await one(ended)
-    assert.deepEqual([over?.status, over?.checkout, over?.branch, over?.prompt, over?.facts], ['done', undefined, 'agent-tidy', 'tidy', undefined])
+    assert.deepEqual([over?.status, over?.folder, over?.branch, over?.prompt, over?.facts], ['done', undefined, 'agent-tidy', 'tidy', undefined])
     await patchSession(repo, ended, { landed: { commit: start, from: start } })
     assert.deepEqual((await one(ended))?.facts?.['git-branches'], { baseCommit: start, landed: start })
 
@@ -701,14 +701,14 @@ test("a session asked for by its id says where its work is: its checkout while i
     assert.deepEqual(all.map(session => session.id), [ended, working])
     assert.deepEqual(await here.list(project, { ids: [working, ended] }), all)
 
-    // A checkout with no card yet is no session known; a folder that is no checkout of its own is no session's work, and a name that is no session's is no session.
+    // A copy with no card yet is no session known; a folder that is no copy of its own is no session's work, and a name that is no session's is no session.
     const unknown = '2026-09-16T14-07-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-starting', worktreePath(repo, unknown), 'main'], repo)
+    await git(['worktree', 'add', '-q', '-b', 'agent-starting', copyPath(repo, unknown), 'main'], repo)
     assert.equal(await one(unknown), undefined)
     const stray = '2026-09-16T14-08-00-000Z'
-    await mkdir(worktreePath(repo, stray), { recursive: true })
+    await mkdir(copyPath(repo, stray), { recursive: true })
     await writeMarker(repo, markerCard({ id: stray, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }))
-    assert.deepEqual([(await one(stray))?.checkout, (await one(stray))?.branch], [undefined, undefined], "git there would read the project's own checkout")
+    assert.deepEqual([(await one(stray))?.folder, (await one(stray))?.branch], [undefined, undefined], "git there would read the project's own folder")
     assert.equal(await one('../escape'), undefined)
     assert.deepEqual(await here.list(project, { ids: [] }), [])
   } finally {
@@ -730,7 +730,7 @@ test("a session with no project works in a folder of its own, with no git of its
     const folder = sessionFolder(sessionsHome(), id)
     await mkdir(liveDir(folder), { recursive: true })
     await writeFile(join(liveDir(folder), logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status: 'running', intent: 'fix it', caller: { host: HERE } }))
-    assert.equal((await here.list(undefined, { ids: [id] }))[0]?.checkout, folder)
+    assert.equal((await here.list(undefined, { ids: [id] }))[0]?.folder, folder)
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before

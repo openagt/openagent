@@ -5,7 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git'
-import { createCheckout } from '@openagt/git-branches'
+import { createCopy } from '@openagt/git-branches'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createPlugins } from '@openagt/plugins'
 import { fakeSession } from '@openagt/sessions/testing'
@@ -36,7 +36,7 @@ test("a session gets the skills of the modules on for it, asked for its agent, l
     )
     const project = { id: 'shop', name: 'shop', dir: repo }
     const linked = async (id: string, agent: { id: string; ownQuestionTool?: boolean }) => {
-      const { path: workspace } = await createCheckout(repo, { sessionId: id })
+      const { path: workspace } = await createCopy(repo, { sessionId: id })
       const ctx = fakeSession({ id, project, workspace, agent, plugins })
       await skills.sessions.afterFolder!(ctx)
       assert.equal(ctx.env['PATH'], process.env['PATH'], 'skills that teach no command add none to its PATH')
