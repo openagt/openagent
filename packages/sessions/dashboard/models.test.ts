@@ -113,6 +113,8 @@ describe("a row's models", () => {
   test('what every name starts with is left out, and nothing where they share no word', () => {
     expect(sharedStart(of('GPT-6.2-Sol', 'GPT-6-Luna'))).toBe('GPT-')
     expect(sharedStart(of('Opus 5.5', 'Fable 5.2'))).toBe('')
+    expect(sharedStart(of('OpenCode / Big Pickle', 'OpenCode / Flint 1.1'))).toBe('OpenCode / ')
+    expect(sharedStart(of('OpenCode / Big Pickle', 'OpenAI / GPT-5.5'))).toBe('')
     expect(sharedStart(of('GPT-5.6'))).toBe('')
   })
 })

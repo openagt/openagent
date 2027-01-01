@@ -915,6 +915,7 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     const record = async (id: string, card: Record<string, unknown>) => (await writeFile(join(dir, `${id}.json`), JSON.stringify({ id, ...card })), join(dir, `${id}.jsonl`))
+    assert.equal(bylineOf(await writerOf(await record('o', { driver: 'opencode', model: 'openai/gpt-5.6' }))), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/opencode-dark.svg"><img src="${ASSETS_URL}/opencode-light.svg" width="16" height="16" align="top" alt="OpenCode"></picture> (openai/gpt-5.6)`)
     assert.equal(bylineOf(await writerOf(await record('c', { driver: 'codex', model: 'gpt-5.6-terra', effort: 'medium' }))), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> (gpt-5.6-terra, medium effort)`)
     assert.match(bylineOf(await writerOf(await record('n', { driver: 'claude-code', model: 'claude-opus-5-5' }))), /alt="Claude Code"> \(opus-5-5\)$/)
     assert.equal(bylineOf(await writerOf(await record('o', { driver: 'other-agent', model: 'x' }))), '🤖 *automated*')
@@ -950,7 +951,7 @@ test("who started the run that writes, as its log's first prompt says: an automa
 })
 
 test('every logo a comment shows is served, as an image', { skip: process.env['OPENAGENT_NETWORK_TESTS'] !== '1' && 'reaches jsDelivr: OPENAGENT_NETWORK_TESTS=1' }, async () => {
-  for (const logo of ['claude.svg', 'codex-dark.svg', 'codex-light.svg']) {
+  for (const logo of ['claude.svg', 'codex-dark.svg', 'codex-light.svg', 'opencode-dark.svg', 'opencode-light.svg']) {
     const answer = await fetch(`${ASSETS_URL}/${logo}`)
     assert.equal(answer.status, 200, logo)
     assert.equal(answer.headers.get('content-type')?.split(';')[0], 'image/svg+xml', logo)

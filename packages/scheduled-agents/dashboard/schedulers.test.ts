@@ -6,7 +6,7 @@ const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
 
 /** What a row carries of who runs it when a test is about something else: made for Claude Code, and either agent can run it. */
-const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
+const MADE = { home: 'claude-code', able: ['claude-code', 'codex', 'opencode'] } as const
 
 describe('a scheduler row, from what status printed', () => {
   test("each scheduled command carries this computer's switch and publish pick, off until switched on here and a pull request until picked here, what its skill says it does, and the last tick's decision for it", () => {
@@ -289,7 +289,7 @@ describe('in words', () => {
     expect(row.commands.map(c => [c.command, c.skillAgents, c.agents])).toEqual([['post-merge-cleanup', 2, 3], ['work-queue', undefined, undefined]])
   })
 
-  test("a row carries the coding agent it is made for, the model its skill names, the agents that can run it, and this computer's picks of either; a row that says none of it reads as made for Claude Code, which either agent can run", () => {
+  test("a row carries the coding agent it is made for, the model its skill names, the agents that can run it, and this computer's picks of either; a row that says none of it reads as made for Claude Code, which every agent can run", () => {
     const schedule = [
       { command: 'update-tickets', every: '15m', agent: 'claude-code', model: 'haiku', modelAgent: 'claude-code', able: ['claude-code'] },
       { command: 'review', every: '1d', agent: 'codex', model: 'gpt-5.5', modelAgent: 'codex', able: ['claude-code', 'codex'] },
@@ -307,7 +307,7 @@ describe('in words', () => {
       ['audit', 'claude-code', undefined, undefined, ['claude-code', 'codex'], undefined, undefined],
       ['codex-only', 'codex', undefined, undefined, ['codex'], undefined, undefined],
       ['odd', 'claude-code', undefined, undefined, ['codex'], undefined, undefined],
-      ['plain', 'claude-code', undefined, undefined, ['claude-code', 'codex'], undefined, undefined],
+      ['plain', 'claude-code', undefined, undefined, ['claude-code', 'codex', 'opencode'], undefined, undefined],
     ])
   })
 
@@ -382,6 +382,7 @@ describe('in words', () => {
     expect([cannotRun(MADE), cannotRun({ ...MADE, runsOn: 'codex' }), cannotRun({ home: 'codex', able: ['claude-code'], runsOn: 'claude-code' })]).toEqual([undefined, undefined, undefined])
     // The tick's own line for it, which "Run now" answers, reads the same; every folder it names is left out.
     const elsewhere = 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills'
+    expect(outcomeWords('not a command of OpenCode: its skill is only under .cursor/skills, not .claude/skills or .agents/skills')).toBe('Cannot start on OpenCode: its skill is not in .claude/skills or .agents/skills')
     expect(outcomeWords('not a command of Claude Code: its skill is only under .agents/skills and .cursor/skills, not .claude/skills')).toBe('Cannot start on Claude Code: its skill is not in .claude/skills')
     // A command that was due and whose skill is not yet where a run's checkout starts: in the remote's words, saying when origin was not reached, or, with no remote, as not committed. Switched off, nothing.
     const unpublished = "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there"

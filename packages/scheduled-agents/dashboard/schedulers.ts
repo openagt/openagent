@@ -1,6 +1,6 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions/parts'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
+import { AGENTS, AGENT_LABELS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, skillsDirsOf, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 
 // What the module shows of each project's scheduler: the server part's `status`, as the command's
@@ -536,10 +536,10 @@ function waitingWords(command: SchedulerCommand, now: Date): string | undefined 
   return nextStart(command, now)
 }
 
-/** That a run of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its runs are on, or, a shared automation, not yet where a run's checkout starts. Nothing for a row that can run. */
+/** That a run of a row would start nothing, for a person: the coding agent its runs are on reads no folder its skill is in, or, a shared automation, not yet where a run's checkout starts. Nothing for a row that can run. */
 export function cannotRun(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(command)
-  if (!command.able.includes(agent)) return notThere(AGENT_LABELS[agent], AGENT_SKILLS_DIR[agent])
+  if (!command.able.includes(agent)) return notThere(AGENT_LABELS[agent], skillsDirsOf(agent))
   if (command.notOn !== undefined) return notYet(command.notOn, true)
   return undefined
 }
@@ -572,7 +572,7 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   // A row with each says why of each run it did not resume or start: the reason is said as any other.
   const notGone = /^(?:run \S+ not resumed|no run for \S+): (.*)$/.exec(outcome)
   if (notGone) return outcomeWords(notGone[1]!)
-  const elsewhere = /^not a command of (.+?): its skill is only under .+, not (\S+)$/.exec(outcome)
+  const elsewhere = /^not a command of (.+?): its skill is only under .+?, not (.+)$/.exec(outcome)
   if (elsewhere) return notThere(elsewhere[1]!, elsewhere[2]!)
   // The latest look's, not the last run's: that run may well have had work.
   if (outcome === 'not due') return 'Nothing waiting now'

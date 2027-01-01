@@ -36,6 +36,19 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/agent-driver/acp:
+    dependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/agent-driver/claude-code:
     dependencies:
       '@openagt/agent-driver':
@@ -381,6 +394,9 @@ importers:
       '@openagt/notifications-command':
         specifier: workspace:*
         version: link:../notifications-command
+      '@openagt/opencode':
+        specifier: workspace:*
+        version: link:../opencode
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
@@ -1111,6 +1127,28 @@ importers:
       vite:
         specifier: ^8.0.0
         version: 8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0)
+
+  packages/opencode:
+    dependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
+      '@openagt/agent-driver-acp':
+        specifier: workspace:*
+        version: link:../agent-driver/acp
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
   packages/plugins:
     dependencies:

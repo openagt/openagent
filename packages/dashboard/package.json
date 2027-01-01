@@ -58,6 +58,7 @@
     "@openagt/logs": "workspace:*",
     "@openagt/notifications-browser": "workspace:*",
     "@openagt/notifications-command": "workspace:*",
+    "@openagt/opencode": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/profiles": "workspace:*",
     "@openagt/projects": "workspace:*",

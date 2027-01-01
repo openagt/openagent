@@ -19,7 +19,7 @@ export const OWN_TEXT_MAX = 32_000
 export const SCHEDULER_LOG = 'scheduler.log'
 
 /** The coding agents a scheduled run can be on, by the names `agent-runner` takes. */
-export const AGENTS = ['claude-code', 'codex'] as const
+export const AGENTS = ['claude-code', 'codex', 'opencode'] as const
 
 /** One of the coding agents a scheduled run can be on. */
 export type AgentName = (typeof AGENTS)[number]
@@ -30,19 +30,24 @@ export function isAgent(value: unknown): value is AgentName {
 }
 
 /** A coding agent's name for a person. */
-export const AGENT_LABELS: Readonly<Record<AgentName, string>> = { 'claude-code': 'Claude Code', codex: 'Codex' }
+export const AGENT_LABELS: Readonly<Record<AgentName, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode' }
 
 /**
- * Where each coding agent reads a project's skills. A skill that is only in another agent's folder
- * is no command to it: sent with a slash, it finds nothing to do.
+ * The folders each coding agent reads a project's skills from. A skill that is only in another
+ * agent's folder is no command to it: sent with a slash, it finds nothing to do.
  */
-export const AGENT_SKILLS_DIR: Readonly<Record<AgentName, string>> = { 'claude-code': '.claude/skills', codex: '.agents/skills' }
+export const AGENT_SKILLS_DIRS: Readonly<Record<AgentName, readonly [string, ...string[]]>> = { 'claude-code': ['.claude/skills'], codex: ['.agents/skills'], opencode: ['.claude/skills', '.agents/skills'] }
+
+/** The folders a coding agent reads a project's skills from, in words: `.claude/skills or .agents/skills`. */
+export function skillsDirsOf(agent: AgentName): string {
+  return AGENT_SKILLS_DIRS[agent].join(' or ')
+}
 
 /** The coding agent a scheduled run is on where neither its skill nor a person names one, when it can read the skill. */
 export const DEFAULT_AGENT: AgentName = 'claude-code'
 
 /** Where a shared automation is saved, and the first folder the schedule is read from: the skills folder of the agent a run is on by default. */
-export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
+export const RUN_SKILLS_DIR = AGENT_SKILLS_DIRS[DEFAULT_AGENT][0]
 
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'

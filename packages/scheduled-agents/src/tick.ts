@@ -4,11 +4,11 @@ import type { Publish } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 import type { DataWrite } from '@openagt/local-data'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
-import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
+import { AGENT_LABELS, DEFAULT_AGENT, NOW_READY_MS, isAgent, skillsDirsOf, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
-import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
+import { ableAgents, commandPrompt, skillFile, skillsDirFor, type Schedule, type ScheduledCommand } from './schedule.js'
 import type { StartPoint } from './start-point.js'
 import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
 
@@ -254,7 +254,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // that is not there is no command to the agent. Asked only now, when a run would start: it fetches.
   // A plugin's skill is linked into the checkout by the run itself.
   if (command.text === undefined && command.plugin === undefined) {
-    const start = await deps.atStart(skillFile(command, AGENT_SKILLS_DIR[agent]))
+    const start = await deps.atStart(skillFile(command, skillsDirFor(command, agent)))
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a run's checkout starts from ${start.ref}, and the command's skill is not there` }
   }
   const may = await mayStart(deps, agent, model, held, byHand, account, caller)
@@ -415,7 +415,7 @@ function usageOf(deps: TickDeps, held: Readings, agent: AgentName, account: Agen
 }
 
 function notACommandOf(command: ScheduledCommand, agent: AgentName): string {
-  return `not a command of ${AGENT_LABELS[agent]}: its skill is only under ${command.dirs.join(' and ')}, not ${AGENT_SKILLS_DIR[agent]}`
+  return `not a command of ${AGENT_LABELS[agent]}: its skill is only under ${command.dirs.join(' and ')}, not ${skillsDirsOf(agent)}`
 }
 
 /** Why a command's cap holds a run back: how many of its runs are in flight, and which. */

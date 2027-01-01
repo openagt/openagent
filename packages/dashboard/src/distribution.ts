@@ -28,6 +28,8 @@ const DISTRIBUTION: DashboardDistribution = [
   // their turns and the run's record, and their accounts with their rotation. This computer's: the
   // accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions' },
+  // opencode, a plugin that starts off, kept per computer: OpenCode as one more coding agent a run can be on.
+  { package: '@openagt/opencode' },
   // scheduled-agents: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
   // the Automations page and card; its skill is in every project's runs.
   { package: '@openagt/scheduled-agents' },

@@ -261,7 +261,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
           <Segmented size="sm" label="Effort" value={lit !== undefined && levels.some(({ id }) => id === lit) ? lit : null} disabled={busy} options={levels.map(({ id, description }) => ({ value: id, label: effortLabel(id), description }))} onChange={picked => onChange(withSlice(options, { ...slice, effort: picked }))} />
         </SetupRow>
       )}
-      <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
+      {!agent.fullWindowOnly && <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />}
       {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017). */}
       {/* A session on an account this computer does not have (it ran elsewhere) says it, as one with no other to go to. */}
       {view !== undefined && runAccounts(view).length > 1 && runAccounts(view).some(one => one.id === (on ?? shown)) ? (
@@ -500,7 +500,7 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
           <AgentRow label="Coding agent" agents={agents} current={current} busy={busy} onAgent={switchAgent} />
           {/* Keep the model in force when explicitly picking its effort. */}
           <ModelRows agent={current} model={on.model} effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }} busy={busy} onModel={model => change({ model, effort: effortOn(agent, model, slice.effort) })} />
-          <ContextRow pick={slice.context ?? DEFAULT_CONTEXT_CAP} window={modelWindow(agent, on.model)} modelName={name} busy={busy} onPick={context => change({ context })} />
+          {!agent?.fullWindowOnly && <ContextRow pick={slice.context ?? DEFAULT_CONTEXT_CAP} window={modelWindow(agent, on.model)} modelName={name} busy={busy} onPick={context => change({ context })} />}
         </>
       ) : (
         <LoadingRows labels={['Coding agent', 'Model', 'Effort', 'Context']} />

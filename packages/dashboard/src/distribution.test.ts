@@ -11,7 +11,7 @@ import { DISTRIBUTION_ENV, distributionItems, loadHandedDown } from '@openagt/pl
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser, discover, cleanup and computer-resources are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex, opencode OpenCode once it is on; ask, logs, notifications-browser, discover, cleanup and computer-resources are the plugins it starts on, opencode, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
   const plugins = (await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }, { store: memoryStore() }))!
   const { modules } = plugins
   assert.deepEqual(modules.map(module => module.name), [
@@ -20,6 +20,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'github',
     'skills',
     'sessions',
+    'opencode',
     'scheduled-agents',
     'ui-pane-changes',
     'ui-pane-files',
@@ -59,6 +60,8 @@ test("the distribution's modules load from its own install, and sessions gives C
   assert.equal(plugins.module('computer-resources')?.plugin?.scope, 'computer', 'so is computer-resources')
   assert.equal(plugins.module('designs')?.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
   assert.deepEqual((plugins.module('sessions') as Partial<SessionPlugin>).sessions?.agents?.map(agent => agent.id), ['claude-code', 'codex'])
+  assert.deepEqual((plugins.module('opencode') as Partial<SessionPlugin>).sessions?.agents?.map(agent => agent.id), ['opencode'])
+  assert.equal(plugins.module('opencode')?.plugin?.scope, 'computer', "opencode is kept per computer: the program and its logins are this computer's")
 })
 
 test('every package the distribution lists is one of its own dependencies, installed beside it', async () => {

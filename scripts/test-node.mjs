@@ -12,8 +12,8 @@
 //   which a person sets to run the tests that reach the network. Nor a git identity in the
 //   environment (`GIT_AUTHOR_NAME`, …), which a person's shell may set: it outranks the name a
 //   test's repository is given, and a test that read its commit's author read the person's.
-// - No coding agent's own CLI: `claude` and `codex` are stand-ins first on PATH that refuse, as on
-//   CI where neither is installed. A test that forgot its own stand-in (a `spawn`, a fake driver, a
+// - No coding agent's own CLI: `claude`, `codex` and `opencode` are stand-ins first on PATH that refuse, as on
+//   CI where none is installed. A test that forgot its own stand-in (a `spawn`, a fake driver, a
 //   quota source) would start the person's real agent, with its MCP servers and its login: one run
 //   of the ui tests started `claude -p /usage` 177 times, 60 at once, on a computer people share. A
 //   test that means the real one says so in the agent's environment, `OPENAGENT_TEST_REAL_AGENT=1`:
@@ -39,7 +39,7 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !d
 env.XDG_CONFIG_HOME = configHome
 const agents = join(scratch, 'agents')
 mkdirSync(agents)
-for (const name of ['claude', 'codex']) {
+for (const name of ['claude', 'codex', 'opencode']) {
   const real = onPath(name, env.PATH)
   const through = real ? `[ "$OPENAGENT_TEST_REAL_AGENT" = 1 ] && exec '${real}' "$@"\n` : ''
   writeFileSync(join(agents, name), `#!/bin/sh\n${through}echo "${name} is not run in a test: give the test a stand-in for it" >&2\nexit 127\n`, { mode: 0o755 })

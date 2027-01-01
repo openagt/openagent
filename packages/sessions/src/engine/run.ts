@@ -173,11 +173,11 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
   const here = runProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
-  // The context it starts with is kept whatever was picked: a record with none is a run from before sessions were capped.
+  // The context it starts with is kept whatever was picked: a record with none is a run from before sessions were capped. An agent that takes no cap holds its model's full window.
   // With no module that makes checkouts, it works in the project's own folder, where nothing goes past a commit.
   const checkouts = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
   const lasts = lasting(checkouts ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
-  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
+  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: opts.driver.fullWindowOnly ? 'full' : startingContext(lasts.context) }
 
   return withRunLock(repo, id, here, async () => {
     // A person's run marks itself once it works as its accounts (`steps.ts`);

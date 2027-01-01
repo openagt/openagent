@@ -9,7 +9,7 @@ import { parseInterval } from './pace.js'
 import { agentsByComputer } from './room.js'
 import { ableAgents, commandPrompt, homeAgent, promptCommand, readSchedule, skillFile, skillSchedule, skillText } from './schedule.js'
 import { FOUND_OPENING_OWN, ownAttached } from './check.js'
-import { AGENTS as AGENT_NAMES, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, OWN_AUTOMATIONS_DIR, RUN_SKILLS_DIR, isAgent } from './names.js'
+import { AGENTS as AGENT_NAMES, AGENT_LABELS, AGENT_SKILLS_DIRS, DEFAULT_AGENT, OWN_AUTOMATIONS_DIR, RUN_SKILLS_DIR, isAgent } from './names.js'
 
 const CLAUDE = '.claude/skills'
 const AGENTS = '.agents/skills'
@@ -71,17 +71,17 @@ test("a row may name the coding agent and the model its skill is made for; which
   const inClaude = { dirs: [CLAUDE] }
   const inCodex = { dirs: [AGENTS] }
   const inBoth = { dirs: [CLAUDE, AGENTS] }
-  assert.deepEqual([ableAgents(inClaude), ableAgents(inCodex), ableAgents(inBoth)], [['claude-code'], ['codex'], ['claude-code', 'codex']])
+  assert.deepEqual([ableAgents(inClaude), ableAgents(inCodex), ableAgents(inBoth)], [['claude-code', 'opencode'], ['codex', 'opencode'], ['claude-code', 'codex', 'opencode']])
   // An automation kept on this machine is no skill: a run is handed its text, so every agent can run it.
-  assert.deepEqual(ableAgents({ dirs: ['.scheduler/automations'], text: 'Tidy up.' }), ['claude-code', 'codex'])
+  assert.deepEqual(ableAgents({ dirs: ['.scheduler/automations'], text: 'Tidy up.' }), ['claude-code', 'codex', 'opencode'])
   assert.deepEqual([homeAgent(inClaude), homeAgent(inCodex), homeAgent(inBoth), homeAgent({ dirs: ['.scheduler/automations'], text: 'Tidy up.' })], ['claude-code', 'codex', 'claude-code', 'claude-code'])
   // The agent its skill names, also where that agent's folder does not hold it: the tick then says so.
   assert.deepEqual([homeAgent({ ...inBoth, agent: 'codex' }), homeAgent({ ...inClaude, agent: 'codex' })], ['codex', 'codex'])
   // A skill's file, in the folder it was read from or in an agent's own.
   assert.equal(skillFile({ name: 'triage quick', dir: CLAUDE }), '.claude/skills/triage/SKILL.md')
-  assert.equal(skillFile({ name: 'triage quick', dir: CLAUDE }, AGENT_SKILLS_DIR.codex), '.agents/skills/triage/SKILL.md')
-  assert.deepEqual([AGENT_SKILLS_DIR['claude-code'], AGENT_SKILLS_DIR.codex, RUN_SKILLS_DIR, DEFAULT_AGENT, AGENT_LABELS['claude-code'], AGENT_LABELS.codex], [CLAUDE, AGENTS, CLAUDE, 'claude-code', 'Claude Code', 'Codex'])
-  assert.deepEqual([isAgent('codex'), isAgent('claude-code'), isAgent('claude'), isAgent(undefined), [...AGENT_NAMES]], [true, true, false, false, ['claude-code', 'codex']])
+  assert.equal(skillFile({ name: 'triage quick', dir: CLAUDE }, AGENT_SKILLS_DIRS.codex[0]), '.agents/skills/triage/SKILL.md')
+  assert.deepEqual([...AGENT_SKILLS_DIRS['claude-code'], ...AGENT_SKILLS_DIRS.codex, RUN_SKILLS_DIR, DEFAULT_AGENT, AGENT_LABELS['claude-code'], AGENT_LABELS.codex], [CLAUDE, AGENTS, CLAUDE, 'claude-code', 'Claude Code', 'Codex'])
+  assert.deepEqual([isAgent('codex'), isAgent('claude-code'), isAgent('claude'), isAgent(undefined), [...AGENT_NAMES]], [true, true, false, false, ['claude-code', 'codex', 'opencode']])
 })
 
 test('a skill with several modes lists one row per mode, each with the word the skill gets: the whole name is the command', () => {
@@ -131,8 +131,8 @@ test('a schedule the reader cannot read gives no command and says why, the row n
   assert.equal(read('a', skill('a', 'schedule:\n  every: 1h\n  agents: 99\n')).commands[0]!.cap, 99)
   assert.equal(read('a', skill('a', 'schedule:\n  every: 1h\n  agents: by-computer\n')).commands[0]!.cap, agentsByComputer())
   assert.deepEqual(why('schedule:\n  every: 1h\n  word: Quick Wins\n'), refused('word is one word of lower-case letters, digits and dashes'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  agent: cursor\n'), refused('agent is one of claude-code, codex'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  agent: [codex]\n'), refused('agent is one of claude-code, codex'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  agent: cursor\n'), refused('agent is one of claude-code, codex, opencode'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  agent: [codex]\n'), refused('agent is one of claude-code, codex, opencode'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: opus 5\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: ""\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: 5\n'), refused('model is one word, the id its coding agent knows the model by'))

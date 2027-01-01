@@ -159,6 +159,16 @@ describe('the control under the message box', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Model' })).toBeNull()
   })
 
+  test('an agent whose sessions always hold the full window is offered no cap', async () => {
+    const uncapped = { id: 'opencode', label: 'OpenCode', fullWindowOnly: true, models: { models: [{ id: 'openai/gpt-5.5', name: 'OpenAI / GPT-5.5' }] } }
+    const { host } = hostFor({ agents: [...OFFERED, uncapped], defaults: { ...DEFAULTS, opencode: { model: 'openai/gpt-5.5', efforts: {} } } })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'opencode' })} />, host)
+    await waitFor(() => expect(pickedIn('Model')).toBe('OpenAI / GPT-5.5'))
+    expect(screen.queryByRole('radiogroup', { name: 'Context' })).toBeNull()
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Context' })).toBeTruthy())
+  })
+
   test("in the launcher, how much conversation the session holds (#2598): its cap, a press whose menu offers the caps, 500k where none is picked, or the model's full window; a pick is this session's option", async () => {
     const { host } = hostFor()
     const seen = vi.fn()

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { writeRun } from '@openagt/sessions'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
-import { checkPath, runHome, runScheduler } from './scheduler.js'
+import { agentAccounts, agentReady, checkPath, runHome, runScheduler } from './scheduler.js'
 import { readState, switcherOf, updateState, withSwitchedOn } from './state.js'
 import { removeRepo, testRepo, writeSkill } from './testing.js'
 
@@ -55,6 +55,14 @@ test("a row's signal has its check run at once, not once its check-every is over
   } finally {
     await removeRepo(repo)
   }
+})
+
+test("an agent with no list of accounts has none: a row on OpenCode is not held back by Claude Code's", () => {
+  assert.deepEqual([agentAccounts('claude-code').length, agentAccounts('codex').length, agentAccounts('opencode').length], [1, 1, 0])
+})
+
+test('an agent whose plugin is off cannot start a run, and says to switch it on', async () => {
+  assert.deepEqual(await agentReady(fakePlugins(), '/repo', 'opencode'), { problems: ['OpenCode is switched off: switch its plugin on in Settings › Plugins.'], warnings: [] })
 })
 
 test("a check runs with the folders of the commands the plugins' skills name first on its PATH, each once: it runs them by name, as their runs' agents do", () => {

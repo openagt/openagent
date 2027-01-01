@@ -35,7 +35,13 @@ export const ASSETS_URL = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/pa
 /** The coding agents' logos, by the id a run record names them by. */
 const LOGOS: Record<string, string> = {
   'claude-code': `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">`,
-  codex: `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture>`,
+  codex: themedLogo('codex', 'Codex'),
+  opencode: themedLogo('opencode', 'OpenCode'),
+}
+
+/** A logo of one colour, which has a picture for each of GitHub's themes. */
+function themedLogo(name: string, label: string): string {
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/${name}-dark.svg"><img src="${ASSETS_URL}/${name}-light.svg" width="16" height="16" align="top" alt="${label}"></picture>`
 }
 
 /** What an agent with no run record, or on a coding agent with no logo, opens with. */

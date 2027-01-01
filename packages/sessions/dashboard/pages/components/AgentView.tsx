@@ -277,7 +277,7 @@ export function AgentView({
   const hasBox = !(live === null && !feedLive) && elsewhere === undefined
   // The meter's size is the Context the next message goes with (#2598), where the session takes one from here: the box's menu picks the same.
   const contextChoice = useMemo<ContextChoice | undefined>(() => {
-    if (!hasBox) return undefined
+    if (!hasBox || ranOn?.fullWindowOnly) return undefined
     const pending = next?.['agent-driver']?.context
     return {
       // A record with none is of a run from before sessions were capped, which holds the full window.
@@ -286,7 +286,7 @@ export function AgentView({
       ...(modelWindow !== undefined ? { window: modelWindow } : {}),
       onPick: (pick: ContextPick) => setNext(withContext(next ?? options ?? {}, pick)),
     }
-  }, [hasBox, next, options, modelWindow, setNext])
+  }, [hasBox, ranOn, next, options, modelWindow, setNext])
   // What the person sent in the session, which ↑ and ↓ bring back into its box.
   const sentByPerson = useMemo(() => sentMessages(window), [window])
   const activity = (

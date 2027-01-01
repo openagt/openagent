@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions/parts'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
+import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIRS, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
 import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
@@ -479,8 +479,9 @@ function withPicked(first: string, offered: readonly { value: string; label: str
 
 /**
  * "Agent", "Model", "Effort" and "Account": the coding agent a row's runs are on, the model they
- * start on, how hard it thinks, and the account of the agent's they start on. An agent whose own
- * skills folder does not hold the row's skill cannot run it, and is offered greyed with why. The
+ * start on, how hard it thinks, and the account of the agent's they start on. An agent
+ * whose plugin is off is offered only where it is picked already. One that reads no folder the row's
+ * skill is in cannot run it, and is offered greyed with why. The
  * models are the picked agent's own list; the first choice is the one that follows when nobody
  * picks: what the skill names, else what the person's Default profile picks for that agent, as
  * their sessions start on. The levels are the model's own, so a level is offered only once the row names a model; the
@@ -510,7 +511,8 @@ export function RunsOnFields({
   const listed = lists?.models ?? []
   const skillsModel = agent === command.skillModelAgent ? command.skillModel : undefined
   const follows = skillsModel !== undefined ? `As the skill says (${modelLabel(agents, agent, skillsModel)})` : AS_DEFAULT
-  const unable = AGENTS.filter(a => !command.able.includes(a))
+  const offered = AGENTS.filter(a => a === agent || agents.some(one => one.value === a))
+  const unable = offered.filter(a => !command.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
   const models = withPicked(follows, listed, model)
   // The model the runs start on, where the row names one: the levels are its own.
@@ -525,12 +527,12 @@ export function RunsOnFields({
         <Label htmlFor="automation-agent" className="w-16">
           Agent
         </Label>
-        <Select items={AGENTS.map(a => ({ value: a, label: AGENT_LABELS[a] }))} value={agent} disabled={disabled} onValueChange={next => onChange({ agent: next as AgentName, model: 'skill', effort: 'skill', account: 'skill' })}>
+        <Select items={offered.map(a => ({ value: a, label: AGENT_LABELS[a] }))} value={agent} disabled={disabled} onValueChange={next => onChange({ agent: next as AgentName, model: 'skill', effort: 'skill', account: 'skill' })}>
           <SelectTrigger id="automation-agent" className={cn('w-44', PHONE_FIELD)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {AGENTS.map(a => (
+            {offered.map(a => (
               <SelectItem key={a} value={a} disabled={!command.able.includes(a) && a !== agent}>
                 {AGENT_LABELS[a]}
               </SelectItem>
@@ -547,10 +549,10 @@ export function RunsOnFields({
       {account !== 'skill' && <p className="text-xs text-muted-foreground">Its runs start on {account}, and a usage limit moves a run on to the next account with room.</p>}
       {unable.map(a => (
         <p key={a} className="text-xs text-muted-foreground">
-          {AGENT_LABELS[a]} cannot run this row: it reads the project's skills from <span className="font-mono">{AGENT_SKILLS_DIR[a]}</span>, and this row's skill is not there.
+          {AGENT_LABELS[a]} cannot run this row: it reads the project's skills from {AGENT_SKILLS_DIRS[a].map((dir, i) => <Fragment key={dir}>{i > 0 && ' or '}<span className="font-mono">{dir}</span></Fragment>)}, and this row's skill is not there.
         </p>
       ))}
-      {agent !== DEFAULT_AGENT && <p className="text-xs text-muted-foreground">How much of {AGENT_LABELS[agent]}'s quota is left cannot be read, so its runs start without that check, and their cost is not recorded.</p>}
+      {agent !== DEFAULT_AGENT && <p className="text-xs text-muted-foreground">How much of {AGENT_LABELS[agent]}'s quota is left cannot be read, so its runs start without that check{agent === 'codex' ? ', and their cost is not recorded' : ''}.</p>}
     </fieldset>
   )
 }

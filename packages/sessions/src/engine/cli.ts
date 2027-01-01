@@ -65,9 +65,9 @@ ${helpText(`A session's picks, for that run alone: OPENAGENT_PLUGINS_WITHOUT nam
 ${helpText(`A run's coding agent loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a run does the same job on every machine. The file is this machine's: keep it out of git (this tool hides .agent-runner/ from git once a run has started here).`)}
 ${helpRows([
   ['personal:', ''],
-  ['  memory: off', `Claude Code's auto-memory; Codex's memories`],
-  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins`],
-  ['  skills: off', `Claude Code: your user settings (effort, model, hooks, a login through apiKeyHelper or env), the skills synced from your claude.ai account, ~/.claude/CLAUDE.md, ~/.claude/skills.\nCodex: ~/.codex/AGENTS.md, ~/.codex/skills, ~/.codex/config.toml (with a model provider or login set there) and its memories, so Codex's memory stays on only with skills on too (\`check\` warns).\nCodex loads skills in ~/.agents/skills either way; with skills off, \`check --driver codex\` warns about them.`],
+  ['  memory: off', `Claude Code's auto-memory; Codex's memories; OpenCode's notes on you`],
+  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins; nothing of OpenCode's, whose MCP servers go with skills (\`check\` warns)`],
+  ['  skills: off', `Claude Code: your user settings (effort, model, hooks, a login through apiKeyHelper or env), the skills synced from your claude.ai account, ~/.claude/CLAUDE.md, ~/.claude/skills.\nCodex: ~/.codex/AGENTS.md, ~/.codex/skills, ~/.codex/config.toml (with a model provider or login set there) and its memories, so Codex's memory stays on only with skills on too (\`check\` warns).\nOpenCode: ~/.config/opencode (its settings, MCP servers, commands and skills; your logins stay), ~/.claude/CLAUDE.md, ~/.claude/skills.\nCodex and OpenCode load skills in ~/.agents/skills either way; with skills off, \`check --driver <agent>\` warns about them.`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
