@@ -249,6 +249,30 @@ test('a fetch that hangs holds a new agent branch back 5 seconds at most, then i
   }
 })
 
+test("a project's `post-checkout` hook that fails takes no checkout away: it is whole, new or continued; where git itself fails, that is said", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'worktree-hook-'))
+  const git = nodeGitRunner()
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    await git(['config', 'user.email', 't@t'], root)
+    await git(['config', 'user.name', 't'], root)
+    await writeFile(join(root, 'a.txt'), 'a\n')
+    await git(['add', '-A'], root)
+    await git(['commit', '-q', '-m', 'init'], root)
+    await mkdir(join(root, '.git', 'hooks'), { recursive: true })
+    await writeFile(join(root, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\necho "git-lfs was not found on your path" >&2\nexit 2\n', { mode: 0o755 })
+    const { path } = await addWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git)
+    assert.ok(await worktreeClean(path, git))
+    assert.equal((await stat(join(path, 'a.txt'))).isFile(), true)
+    await removeWorktree(root, path, git)
+    assert.deepEqual(await attachWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git), { path, branch: 'agent-run1' })
+    await assert.rejects(addWorktree(root, { agentId: 'run2', branch: 'agent-run1' }, git), /already exists/)
+    await assert.rejects(attachWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('a follow-up whose branch is gone gets it back from origin’s default branch, never the branch the user has out', async () => {
   const git = nodeGitRunner()
   const { repo, base, main } = await repoOnUnpushedFeature(git)

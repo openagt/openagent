@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { accountEnv } from './claude-accounts.js'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
@@ -797,6 +798,29 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   assert.ok(!usual.args.includes('--no-session-persistence'))
   assert.ok(usual.args.includes('--mcp-config'))
   assert.equal(usual.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], undefined)
+})
+
+test("a turn on an added account has the MCP servers the person set up for themselves, which Claude Code keeps with their own login; one on that login is handed none", async () => {
+  const home = mkdtempSync(join(tmpdir(), 'claude-own-servers-'))
+  try {
+    const servers = { 'chrome-devtools': { command: 'chrome-devtools-mcp' } }
+    writeFileSync(join(home, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'u' }, mcpServers: servers }))
+    const env = { HOME: home }
+    const given: unknown[] = []
+    const spawn: SpawnLike = (cmd, args, opts) => {
+      const at = args.indexOf('--mcp-config')
+      given.push(at < 0 ? undefined : JSON.parse(readFileSync(args[at + 1]!, 'utf8')))
+      return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(cmd, args, opts)
+    }
+    for (const account of [{ name: 'Work', login: 'acct-000000000000a0b1' }, { name: 'You' }]) {
+      const session = await new ClaudeCodeDriver({ spawn, env: accountEnv(account, env) }).start({ cwd: '/ws' })
+      await session.prompt('go')
+      await session.dispose?.()
+    }
+    assert.deepEqual(given, [{ mcpServers: servers }, undefined])
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 })
 
 test('ClaudeCodeDriver omits --mcp-config when no mcpServers are configured', async () => {

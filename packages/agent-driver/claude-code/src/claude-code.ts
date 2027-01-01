@@ -8,7 +8,7 @@ import { claudeSaved } from './claude-settings.js'
 import { serverInstructions } from './claude-code-instructions.js'
 import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
-import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
+import { accountEnv, CLAUDE_TOKEN_ENV, personalServers } from './claude-accounts.js'
 import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverQuota, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -232,7 +232,7 @@ export class ClaudeCodeSession implements DriverSession {
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'claude',
-        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), sent, resumeId),
+        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), sent, turnEnv, resumeId),
         cwd: this.cwd,
         env: turnEnv,
         prompt: said,
@@ -266,6 +266,7 @@ export class ClaudeCodeSession implements DriverSession {
     return readyPrompt((words, stop) => {
       const env = this.config.env ?? process.env
       const first = this.config.accounts?.first(env)
+      const turnEnv = this.envOf(first ? accountEnv(first, env) : env)
       const parser = new StreamJsonParser(this.config.backgroundWaitMs)
       let answer: (turn: DriverTurn) => void = () => {}
       const answered = new Promise<DriverTurn>(resolve => {
@@ -282,9 +283,9 @@ export class ClaudeCodeSession implements DriverSession {
       }
       const turn = runCliSession({
         bin: this.config.bin ?? 'claude',
-        args: this.buildArgs(combineFraming(this.startOpts.system), opts),
+        args: this.buildArgs(combineFraming(this.startOpts.system), opts, turnEnv),
         cwd: this.cwd,
-        env: this.envOf(first ? accountEnv(first, env) : env),
+        env: turnEnv,
         prompt: '',
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: makeEmit(this.startOpts.onEvent, 'claude-code'),
@@ -325,7 +326,7 @@ export class ClaudeCodeSession implements DriverSession {
   }
 
   /** The `claude` command line of one prompt's process: on the prompt's model and effort, holding its cap of conversation. */
-  private buildArgs(system: string, sent: Pick<DriverPromptOptions, 'model' | 'effort' | 'contextCap'>, resumeId?: string): string[] {
+  private buildArgs(system: string, sent: Pick<DriverPromptOptions, 'model' | 'effort' | 'contextCap'>, env: NodeJS.ProcessEnv, resumeId?: string): string[] {
     // `--include-partial-messages`: the reply also comes in pieces as it is written, before the whole message.
     // `--replay-user-messages`: a message handed over while the turn runs is repeated once the agent read it.
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages']
@@ -357,26 +358,23 @@ export class ClaudeCodeSession implements DriverSession {
     // same switch gives it plan mode's two tools, which no run here has: its plan is its reply. Its
     // tools to wake up later never do: its process ends with its turn. It waits in the background.
     else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate')
-    const mcpConfig = this.startOpts.noTools ? undefined : this.mcpConfigFile()
+    const mcpConfig = this.startOpts.noTools ? undefined : this.mcpConfigFile(env)
     if (mcpConfig) args.push('--mcp-config', mcpConfig)
     if (this.config.extraArgs) args.push(...this.config.extraArgs)
     return args
   }
 
   /**
-   * Lazily materialize the `--mcp-config` file for {@link ClaudeCodeDriverOptions.mcpServers}.
-   * Written once and reused across the session's prompts; `undefined` when no
-   * servers are configured. Not `--strict-mcp-config`, so these merge with the
+   * The `--mcp-config` file of a turn that runs with `env`: {@link ClaudeCodeDriverOptions.mcpServers}, and the
+   * person's own on an added account ({@link personalServers}). Written for each turn, since the next may run on
+   * another account; `undefined` when there are none. Not `--strict-mcp-config`, so these merge with the
    * user's own MCP servers rather than replacing them.
    */
-  private mcpConfigFile(): string | undefined {
-    const servers = this.config.mcpServers
-    if (!servers || Object.keys(servers).length === 0) return undefined
-    if (!this.mcpConfigPath) {
-      const dir = mkdtempSync(join(tmpdir(), 'agent-driver-mcp-'))
-      this.mcpConfigPath = join(dir, 'mcp.json')
-      writeFileSync(this.mcpConfigPath, JSON.stringify({ mcpServers: servers }))
-    }
+  private mcpConfigFile(env: NodeJS.ProcessEnv): string | undefined {
+    const servers = { ...personalServers(env), ...this.config.mcpServers }
+    if (Object.keys(servers).length === 0) return undefined
+    this.mcpConfigPath ??= join(mkdtempSync(join(tmpdir(), 'agent-driver-mcp-')), 'mcp.json')
+    writeFileSync(this.mcpConfigPath, JSON.stringify({ mcpServers: servers }))
     return this.mcpConfigPath
   }
 }
