@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedSessions, listSessions, type SessionCard } from '@openagt/sessions'
-import type { AssignedAgents } from '@openagt/github/plugin'
+import type { AssignedSessions } from '@openagt/github/plugin'
 import { accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import type { Settings } from '@openagt/plugins'
 import { isAgentLogin } from '@openagt/team'
@@ -241,11 +241,11 @@ const issueFor = (card: SessionCard): string | undefined => {
 const over = (card: SessionCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
 
 /**
- * The agents github-auto-reply assigns to issues (`issueAssignedAgents`): each session of `cards` still at work that was started
+ * The agents github-auto-reply assigns to issues (`issueAssignedSessions`): each session of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
  * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */
-export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedAgents[] {
+export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedSessions[] {
   const by = new Map<string, string[]>()
   for (const card of cards) {
     const issue = issueFor(card)
@@ -255,7 +255,7 @@ export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedAgents[
 }
 
 /** {@link sessionsOnIssues} of the sessions of the project at `repo`. */
-export async function listSessionsOnIssues(repo: string, sessions: () => Promise<SessionCard[]> = () => projectSessions(repo)): Promise<AssignedAgents[]> {
+export async function listSessionsOnIssues(repo: string, sessions: () => Promise<SessionCard[]> = () => projectSessions(repo)): Promise<AssignedSessions[]> {
   return sessionsOnIssues(await sessions())
 }
 

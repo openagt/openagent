@@ -73,8 +73,8 @@ export function planPath(file: string): string {
   return `${TICKETS_DIR}/${ticketPlanName(file)}`
 }
 
-/** A session as the dashboard names it to the module: OpenAgent's `ModuleAgent`, by structure. */
-export interface AgentLike {
+/** A session as the dashboard names it to the module: OpenAgent's `ModuleSession`, by structure. */
+export interface SessionLike {
   id: string
   name?: string
   ask?: string
@@ -88,20 +88,20 @@ export interface AgentLike {
  * it. The plan file carries no marker, so the link is made from the dashboard's sessions instead. A
  * plan written by a session whose ask never named it is not attributed.
  */
-export function planAgentFor<A extends AgentLike>(agents: readonly A[], file: string): A | undefined {
+export function planSessionFor<A extends SessionLike>(sessions: readonly A[], file: string): A | undefined {
   const ask = planTicketPrompt(file)
-  return agents.filter(agent => agent.ask?.includes(ask)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  return sessions.filter(session => session.ask?.includes(ask)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
 }
 
 /**
  * The agent that worked a ticket, as far as its sessions say: the newest whose ask names the ticket's
  * file — the start column's ask, or a queued entry linking it, started from the queue's page. A
  * session the scheduler took off the queue was asked `/work-queue`, and is found only while it holds
- * the ticket's claim ({@link holderAgent}).
+ * the ticket's claim ({@link holderSession}).
  */
-export function workAgentFor<A extends AgentLike>(agents: readonly A[], file: string): A | undefined {
+export function workSessionFor<A extends SessionLike>(sessions: readonly A[], file: string): A | undefined {
   const named = `${TICKETS_DIR}/${file}`
-  return agents.filter(agent => agent.ask !== undefined && mentions(agent.ask, named)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  return sessions.filter(session => session.ask !== undefined && mentions(session.ask, named)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
 }
 
 /** Whether `text` names `path` itself, not a longer path it begins (`tickets/a.md` in `tickets/a.md.bak`). */
@@ -130,12 +130,12 @@ export function planBody(plan: string): string {
 
 /**
  * The agent a claim names, when the lock's holder is one of the project's sessions: a lock names an
- * agent id — the same id the session's checkout is named with — so a claim a session made resolves to the
+ * session id — the same id the session's checkout is named with — so a claim a session made resolves to the
  * session's page and its session name; any other holder (another computer's, a branch name) is shown
  * as written by the caller.
  */
-export function holderAgent<A extends AgentLike>(agents: readonly A[], lockedBy: string | undefined): A | undefined {
-  return lockedBy === undefined ? undefined : agents.find(agent => agent.id === lockedBy)
+export function holderSession<A extends SessionLike>(sessions: readonly A[], lockedBy: string | undefined): A | undefined {
+  return lockedBy === undefined ? undefined : sessions.find(session => session.id === lockedBy)
 }
 
 /** The session behind a claim, as a page names it: its id and, once the session has one, its name. */
@@ -144,9 +144,9 @@ export interface HoldingSession {
   name?: string
 }
 
-/** The ticket with the session its claim names ({@link holderAgent}), when that session is one of the project's; else as it is. */
-export function withHolder<T extends object>(ticket: T, session: HoldingSession | undefined): T & { lockedByAgent?: HoldingSession } {
-  return session ? { ...ticket, lockedByAgent: session } : ticket
+/** The ticket with the session its claim names ({@link holderSession}), when that session is one of the project's; else as it is. */
+export function withHolder<T extends object>(ticket: T, session: HoldingSession | undefined): T & { lockedBySession?: HoldingSession } {
+  return session ? { ...ticket, lockedBySession: session } : ticket
 }
 
 /** How a claim stands, told by the session holding it: see {@link claimState}. */

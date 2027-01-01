@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { sessionsAgain, usePolled, type ReadState } from '@openagt/ui/module'
-import type { AgentMeta } from '../../src/rows/row.js'
+import type { SessionMeta } from '../../src/rows/row.js'
 import { readAhead, useSessionsPace } from '@openagt/ui/module/sessions'
 import { STARTING_AT_MOST_MS } from '../../src/browser.js'
-import { readAgentLogAhead } from './agent-log.js'
-import { awaitingName } from './agent-label.js'
+import { readSessionLogAhead } from './session-log.js'
+import { awaitingName } from './session-label.js'
 import { projectSessions } from './server.js'
 import { useNamesSessions } from './agents.js'
 
@@ -17,30 +17,30 @@ import { useNamesSessions } from './agents.js'
 const EVERY_MS = 2000
 const STARTING_EVERY_MS = 400
 
-const keyOf = (projectId: string, agentId: string): string => `session:${projectId}:${agentId}`
+const keyOf = (projectId: string, sessionId: string): string => `session:${projectId}:${sessionId}`
 
 /** Read a session, and an ended one's log, before its page is opened: the page then shows them in its first frame. A working one's page reads no saved log. */
-export function readSessionAhead(projectId: string, agentId: string, ended: boolean): void {
-  readAhead(keyOf(projectId, agentId), () => projectSessions.session(projectId, { agentId }))
-  if (ended) readAgentLogAhead(projectId, agentId)
+export function readSessionAhead(projectId: string, sessionId: string, ended: boolean): void {
+  readAhead(keyOf(projectId, sessionId), () => projectSessions.session(projectId, { sessionId }))
+  if (ended) readSessionLogAhead(projectId, sessionId)
 }
 
 /**
- * The session `agentId` of `projectId`, read whole; none while it is not read, or is not there,
+ * The session `sessionId` of `projectId`, read whole; none while it is not read, or is not there,
  * which `state` tells apart: `fresh` once a read has answered. While OpenAgent tells the page of
  * each change of the sessions it is read at each, and polled only as a safety (`sessions-changed.ts`).
  * `starting`: it was just started from this page.
  */
-export function useSession(projectId: string | null, agentId: string | null, starting = false): { session: AgentMeta | null; reload: () => void; state: ReadState } {
+export function useSession(projectId: string | null, sessionId: string | null, starting = false): { session: SessionMeta | null; reload: () => void; state: ReadState } {
   const naming = useNamesSessions()
   const [settingUp, setSettingUp] = useState(starting)
   const pace = useSessionsPace(EVERY_MS)
-  const { value: session, reload, state } = usePolled<AgentMeta | null>(
-    projectId !== null && agentId !== null ? () => projectSessions.session(projectId, { agentId }) : null,
+  const { value: session, reload, state } = usePolled<SessionMeta | null>(
+    projectId !== null && sessionId !== null ? () => projectSessions.session(projectId, { sessionId }) : null,
     null,
     settingUp ? STARTING_EVERY_MS : pace,
-    [projectId, agentId],
-    projectId !== null && agentId !== null ? { remember: keyOf(projectId, agentId) } : undefined,
+    [projectId, sessionId],
+    projectId !== null && sessionId !== null ? { remember: keyOf(projectId, sessionId) } : undefined,
     sessionsAgain(projectId ?? undefined),
   )
   const waited = starting && (session === null || (session.status === 'running' && session.branch === undefined) || awaitingName(session, naming))
@@ -49,6 +49,6 @@ export function useSession(projectId: string | null, agentId: string | null, sta
     if (!waited) return
     const stop = setTimeout(() => setSettingUp(false), STARTING_AT_MOST_MS)
     return () => clearTimeout(stop)
-  }, [waited, agentId])
+  }, [waited, sessionId])
   return { session, reload, state }
 }

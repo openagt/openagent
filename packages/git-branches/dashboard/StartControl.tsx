@@ -61,7 +61,7 @@ const ROWS_DRAWN = 200
 
 export function StartControl(props: UiComposerControlProps) {
   if (props.in === 'profile') return null
-  if (props.in === 'session') return props.projectId !== undefined ? <StartedFrom projectId={props.projectId} agentId={props.agentId} /> : null
+  if (props.in === 'session') return props.projectId !== undefined ? <StartedFrom projectId={props.projectId} sessionId={props.sessionId} /> : null
   return <LauncherStart {...props} />
 }
 
@@ -193,13 +193,13 @@ function CopyBranches({ projectId, repo, open, onPick }: { projectId: string; re
 }
 
 /** A session's start, said and not offered: a session keeps where it started. A start that cannot be said is left out. */
-function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: string | undefined }) {
+function StartedFrom({ projectId, sessionId }: { projectId: string; sessionId?: string | undefined }) {
   const host = useModuleHost()
   // Read once: where a session started never changes; the branch it works on is the hover's.
-  const read = useLoaded<{ from?: string; on?: string } | null>(agentId !== undefined ? () => server(host).startedFrom(projectId, { agentId }).catch(unlessUnreached({})) : null, null, [projectId, agentId], {
-    remember: `git-branches:started-from:${projectId}:${agentId ?? ''}`,
+  const read = useLoaded<{ from?: string; on?: string } | null>(sessionId !== undefined ? () => server(host).startedFrom(projectId, { sessionId }).catch(unlessUnreached({})) : null, null, [projectId, sessionId], {
+    remember: `git-branches:started-from:${projectId}:${sessionId ?? ''}`,
   })
-  if (read === null && agentId !== undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Started from" />
+  if (read === null && sessionId !== undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Started from" />
   const from = read?.from
   if (from === undefined) return null
   const on = read?.on

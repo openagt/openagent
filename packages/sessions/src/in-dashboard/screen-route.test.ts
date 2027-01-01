@@ -56,7 +56,7 @@ async function fakeScreen(t: TestContext) {
 }
 
 /** OpenAgent's `/_screen` route on a computer with the project `p`, finding a session's screen by `screenOf`. */
-async function openAgent(t: TestContext, screenOf: (session: SessionRef) => Promise<string | undefined>, now?: () => number) {
+async function openSession(t: TestContext, screenOf: (session: SessionRef) => Promise<string | undefined>, now?: () => number) {
   const settings = memorySettings()
   await settings.set(PROJECTS, [{ id: 'p', path: '/work/p', addedAt: '2026-01-01T00:00:00.000Z' }])
   const app = fakeApp({ settings, plugins: pluginsWithSessions({ screen: screenOf }) })
@@ -72,7 +72,7 @@ const until = async (check: () => boolean): Promise<void> => {
 
 test('what a screen shows is passed on as bytes no browser runs, for as long as someone watches', async t => {
   const screen = await fakeScreen(t)
-  const { url } = await openAgent(t, local(screen.screen))
+  const { url } = await openSession(t, local(screen.screen))
   const watching = new AbortController()
   const answer = await fetch(`${url}${SCREEN_ROUTE}/stream?project=p&session=r`, { signal: watching.signal })
   assert.equal(answer.status, 200)
@@ -91,7 +91,7 @@ test('what a screen shows is passed on as bytes no browser runs, for as long as 
 
 test('what the person did is passed on as JSON, and answered with a status and nothing else', async t => {
   const screen = await fakeScreen(t)
-  const { url } = await openAgent(t, local(screen.screen))
+  const { url } = await openSession(t, local(screen.screen))
   const send = (body: string) => fetch(`${url}${SCREEN_ROUTE}/input?project=p&session=r`, { method: 'POST', body })
   const taken = await send(JSON.stringify({ type: 'click', x: 1, y: 2 }))
   assert.equal(taken.status, 204)
@@ -111,7 +111,7 @@ test('what the person did is passed on as JSON, and answered with a status and n
 
 test('only the two calls of a screen are passed on, each by its own method', async t => {
   const screen = await fakeScreen(t)
-  const { url } = await openAgent(t, local(screen.screen))
+  const { url } = await openSession(t, local(screen.screen))
   const at = (path: string) => `${url}${SCREEN_ROUTE}/${path}?project=p&session=r`
   assert.equal((await fetch(at('command'), { method: 'POST', body: '{}' })).status, 404)
   assert.equal((await fetch(at('stream/..%2fcommand'))).status, 404)
@@ -124,13 +124,13 @@ test('only the two calls of a screen are passed on, each by its own method', asy
 })
 
 test('a session with no screen, and a screen that is gone', async t => {
-  const none = await openAgent(t, local(undefined))
+  const none = await openSession(t, local(undefined))
   assert.equal((await fetch(`${none.url}${SCREEN_ROUTE}/stream?project=p&session=r`)).status, 404)
   assert.equal((await fetch(`${none.url}${SCREEN_ROUTE}/input?project=p&session=r`, { method: 'POST', body: '{}' })).status, 404)
 
   const closed = await listen(t, () => {})
   closed.server.close()
-  const gone = await openAgent(t, local(`${closed.url}/?t=view`))
+  const gone = await openSession(t, local(`${closed.url}/?t=view`))
   assert.equal((await fetch(`${gone.url}${SCREEN_ROUTE}/stream?project=p&session=r`)).status, 502)
   assert.equal((await fetch(`${gone.url}${SCREEN_ROUTE}/input?project=p&session=r`, { method: 'POST', body: '{}' })).status, 502)
 })
@@ -159,7 +159,7 @@ test('only a screen on this computer\'s own loopback is called, at its own two p
 test("where a session's screen answers is asked of this computer's sessions, in its project, or in none; a project that is not listed has none", async t => {
   const screen = await fakeScreen(t)
   const asked: SessionRef[] = []
-  const { url } = await openAgent(t, async session => (asked.push(session), screen.screen))
+  const { url } = await openSession(t, async session => (asked.push(session), screen.screen))
   const input = async (project: string, session: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=${project}&session=${session}`, { method: 'POST', body: '{}' })).status
   assert.equal(await input('p', 'r1'), 204)
   assert.equal(await input('session', 'r2'), 204)
@@ -172,7 +172,7 @@ test("where a session's screen answers is asked once in a while, not at every cl
   const asked: string[] = []
   let clock = 0
   let there = true
-  const { url } = await openAgent(t, async ({ id }) => (asked.push(id), there ? screen.screen : undefined), () => clock)
+  const { url } = await openSession(t, async ({ id }) => (asked.push(id), there ? screen.screen : undefined), () => clock)
   const click = async (session: string) => (await fetch(`${url}${SCREEN_ROUTE}/input?project=p&session=${session}`, { method: 'POST', body: '{}' })).status
   assert.deepEqual(await Promise.all([click('r'), click('r')]), [204, 204])
   await click('r')

@@ -115,8 +115,8 @@ test("what a finished session's checkout left uncommitted is asked of git once w
   const { project, origin } = await projectWithOrigin()
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T00:00:00Z') })
   try {
-    const { path } = await createCheckout(project.dir, { agentId: 'session2' })
-    await createCheckout(project.dir, { agentId: 'session3' })
+    const { path } = await createCheckout(project.dir, { sessionId: 'session2' })
+    await createCheckout(project.dir, { sessionId: 'session3' })
     let asked: string[] = []
     let running = 0
     let most = 0

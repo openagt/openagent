@@ -91,19 +91,19 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   // A ticket in review, waiting or claimed is not handed to an agent: its row offers no next step, only what is queued for it.
   const offered = !heldBack(ticket) && !ticket.locked
   const stage = <StageWord ticket={ticket} standing />
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   // Its next step on the queue: said beside a held row's stage, and on a phone, where no row offers its menu, on every row.
   const queued = useQueuedAsk(projectId, ticket)
   const said = claimSaid(ticket)
   // A claim by one of the project's sessions opens that session (#1748), a link to it; any other narrows the list to claimed (#1144).
-  const session = ticket.lockedByAgent
+  const session = ticket.lockedBySession
   const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
   const stagePress = ticket.locked && session ? (
     <a
-      href={host.agentHref(projectId, session.id)}
+      href={host.sessionHref(projectId, session.id)}
       aria-label={claimLabel}
       title={`Claimed by ${holder}: open the session`}
-      onClick={inPlace(() => host.openAgent(projectId, session.id))}
+      onClick={inPlace(() => host.openSession(projectId, session.id))}
       className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}
     >
       {stage}

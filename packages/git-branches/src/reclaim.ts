@@ -2,7 +2,7 @@ import { defaultBranch } from './merge.js'
 import { basename } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot } from '@openagt/git'
-import { AGENT_BRANCH_PREFIX, agentIdFromWorktreeDir, isAgentBranch, dropScratch } from '@openagt/sessions/folder'
+import { AGENT_BRANCH_PREFIX, sessionIdFromFolder, isAgentBranch, dropScratch } from '@openagt/sessions/folder'
 import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './worktree.js'
 
 /**
@@ -153,7 +153,7 @@ export async function discardWorktree(repo: string, path: string, opts: Pick<Rec
 /** The scratch folder of the session whose checkout `path` was, by the checkout's folder's name, gone; none for a folder no session's checkout is named as. */
 async function dropCheckoutScratch(repo: string, path: string): Promise<void> {
   const name = basename(path)
-  if (name.startsWith(AGENT_BRANCH_PREFIX)) await dropScratch(sessionsHome(), agentIdFromWorktreeDir(name), 'unused', { repo })
+  if (name.startsWith(AGENT_BRANCH_PREFIX)) await dropScratch(sessionsHome(), sessionIdFromFolder(name), 'unused', { repo })
 }
 
 /**

@@ -109,7 +109,7 @@ describe('EventList conversation rows', () => {
     const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent: text => text.startsWith('Ana commented on the design'), View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} />
         </CallSession.Provider>
       </ModulesContext.Provider>,
@@ -499,31 +499,31 @@ describe('EventList question and answer', () => {
     [...asked, { kind: 'driver', event: { type: 'start', prompt } }, { kind: 'driver', event: { type: 'text', text: 'Red it is.' } }, { kind: 'end', ok: true }] as SessionEvent[]
 
   test("a question that waits is the card of the module that asks, in the chat, with its choices, answered there", () => {
-    render(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+    render(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     const region = screen.getByRole('region', { name: 'Which color do you prefer?' })
     expect(within(region).getByRole('button', { name: 'Red' })).toBeTruthy()
     expect(within(region).getByRole('button', { name: 'Blue' })).toBeTruthy()
     // The card answers the session, in its project; the keys are the newest question's.
-    expect(card.given.at(-1)).toMatchObject({ projectId: 'p1', agentId: 'r1', active: true, question: { id: 'question', title: 'Which color do you prefer?' } })
+    expect(card.given.at(-1)).toMatchObject({ projectId: 'p1', sessionId: 'r1', active: true, question: { id: 'question', title: 'Which color do you prefer?' } })
   })
 
   test('where no module draws questions, a question that waits is said in words, and the person replies with a message', () => {
-    rendered(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+    rendered(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     const region = screen.getByRole('region', { name: 'Which color do you prefer?' })
     expect(within(region).getByText('Red')).toBeTruthy()
     expect(within(region).queryByRole('button')).toBeNull()
   })
 
   test('under a question the session waits on, the live line says nothing: the card is what waits', () => {
-    const { rerender } = render(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+    const { rerender } = render(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('')
-    rerender(<EventList events={resumed('Red')} projectId="p1" agentId="r1" stick={false} />)
+    rerender(<EventList events={resumed('Red')} projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('')
   })
 
   test('a question a message was sent to instead keeps its card, to read only, over that message (#3223)', () => {
     const { given, modules } = questionCard()
-    render(<ModulesContext.Provider value={modules}><EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as SessionEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    render(<ModulesContext.Provider value={modules}><EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as SessionEvent[]} projectId="p1" sessionId="r1" stick={false} /></ModulesContext.Provider>)
     // It asks nothing any more.
     expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
     const card = screen.getByRole('group', { name: 'Which color do you prefer?' })
@@ -535,7 +535,7 @@ describe('EventList question and answer', () => {
     const { given, modules } = questionCard()
     const several = asked.map(e => (e.kind === 'choice' ? { ...e, next: [{ title: 'Which size?', options: [{ id: 's', label: 'Small' }] }, { title: 'Who for?', options: [{ id: 'a', label: 'Anyone' }] }] } : e))
     const prompt = answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which size?' }, { question: 'Who for?', answer: 'Anyone' }])
-    render(<ModulesContext.Provider value={modules}><EventList events={[...several, { kind: 'driver', event: { type: 'start', prompt } }] as SessionEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    render(<ModulesContext.Provider value={modules}><EventList events={[...several, { kind: 'driver', event: { type: 'start', prompt } }] as SessionEvent[]} projectId="p1" sessionId="r1" stick={false} /></ModulesContext.Provider>)
     expect(given.at(-1)!.answered).toEqual(['Red', undefined, 'Anyone'])
     expect(within(screen.getByRole('group', { name: 'Your answer' })).getByRole('group', { name: 'Which color do you prefer?' })).toBeTruthy()
     // Once, where it stood, and no sentence of OpenAgent's.
@@ -547,9 +547,9 @@ describe('EventList question and answer', () => {
     const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Three tasks, each with its own files.' } }
     const events = [asked[0]!, said, asked[2]!, asked[3]!]
     const card = () => screen.queryByRole('region', { name: 'Which color do you prefer?' })
-    const { rerender } = render(<EventList events={events} working projectId="p1" agentId="r1" stick={false} />)
+    const { rerender } = render(<EventList events={events} working projectId="p1" sessionId="r1" stick={false} />)
     expect(card()).toBeTruthy()
-    rerender(<EventList events={events} working writing="And more" projectId="p1" agentId="r1" stick={false} />)
+    rerender(<EventList events={events} working writing="And more" projectId="p1" sessionId="r1" stick={false} />)
     expect(card()).toBeNull()
   })
 
@@ -557,7 +557,7 @@ describe('EventList question and answer', () => {
     const media = window.matchMedia
     window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
     const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'A reply nobody saw being written.' }, at: new Date().toISOString() }
-    render(<EventList events={[asked[0]!, said, asked[2]!, asked[3]!]} working projectId="p1" agentId="r1" stick={false} />)
+    render(<EventList events={[asked[0]!, said, asked[2]!, asked[3]!]} working projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByText('A reply nobody saw being written.')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Which color do you prefer?' })).toBeTruthy()
     window.matchMedia = media
@@ -567,7 +567,7 @@ describe('EventList question and answer', () => {
     const at = '2026-09-25T10:04:05.000Z'
     const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' }, at }
     const block: SessionEvent = { kind: 'driver', event: { type: 'text', text: '```await-choices\n{ "title": "Which color do you prefer?", "options": [{ "label": "Red" }] }\n```' }, at }
-    render(<EventList events={[asked[0]!, said, block, { ...asked[2]!, at }, asked[3]!]} projectId="p1" agentId="r1" stick={false} />)
+    render(<EventList events={[asked[0]!, said, block, { ...asked[2]!, at }, asked[3]!]} projectId="p1" sessionId="r1" stick={false} />)
     const row = screen.getByRole('region', { name: 'Which color do you prefer?' }).closest('[data-message-id]') as HTMLElement
     const copy = within(row).getByRole('button', { name: 'Copy this message' })
     expect(row.querySelector('time')).toBeTruthy()
@@ -832,7 +832,7 @@ describe('EventList, the session being set up', () => {
       return name === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
     })
     render(
-      <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
+      <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
         <EventList events={[prompt, withFiles, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
       </CallSession.Provider>,
     )
@@ -848,7 +848,7 @@ describe('EventList, the session being set up', () => {
     expect(kept).not.toHaveBeenCalled()
     fireEvent.click(file)
     await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
-    expect(kept.mock.calls).toEqual([['p1', { agentId: 'session-1', name: 'a.md' }]])
+    expect(kept.mock.calls).toEqual([['p1', { sessionId: 'session-1', name: 'a.md' }]])
     press('branches')
     for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
       press(skill)
@@ -1146,7 +1146,7 @@ describe('EventList choice rows', () => {
     const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
     const answered: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Start the next backlog item?', 'Work on it') } }
     const first: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
-    render(<EventList events={[first, said, gate(), answered, { kind: 'driver', event: { type: 'text', text: 'On it.' } }]} stick={false} projectId="p1" agentId="r1" />)
+    render(<EventList events={[first, said, gate(), answered, { kind: 'driver', event: { type: 'text', text: 'On it.' } }]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
     const before = screen.getByText('Here is the plan.').closest('[data-message-id]') as HTMLElement
     expect(within(before).queryByRole('button', { name: 'Copy this message' })).toBeNull()
@@ -1158,21 +1158,21 @@ describe('EventList choice rows', () => {
     const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
     const answer = continuationPrompt('Start the next backlog item?', 'Work on it')
     const order = () => [...document.querySelectorAll('[data-message-id]')].map(row => (row.querySelector('[aria-label="Your answer"]') ? 'answer' : (row.textContent ?? '').slice(0, 9)))
-    const { rerender } = render(<EventList events={[first, said, gate(), waiting]} sending={answer} stick={false} projectId="p1" agentId="r1" />)
+    const { rerender } = render(<EventList events={[first, said, gate(), waiting]} sending={answer} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
     const sent = order()
     expect(sent).toEqual(['Plan the n', 'Here is t', 'answer'].map(t => t.slice(0, 9)))
     const sentRow = screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className
     // The agent's own line of it arrives: the same box, in the same place, with the same room around it.
-    rerender(<EventList events={[first, said, gate(), waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" agentId="r1" />)
+    rerender(<EventList events={[first, said, gate(), waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" sessionId="r1" />)
     expect(order()).toEqual(sent)
     expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className).toBe(sentRow)
   })
 
   test('an open gate is its card in the flow, right under what the agent said', () => {
     const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
-    render(<EventList events={[said, gate()]} stick={false} projectId="p1" agentId="r1" />)
+    render(<EventList events={[said, gate()]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByText('Here is the plan.')).toBeTruthy()
     const rows = document.querySelectorAll('[data-message-id]')
     expect(rows).toHaveLength(2)
@@ -1231,18 +1231,18 @@ describe('EventList choice rows', () => {
 
   test('a session that ended waiting on its question asks it in its card; once the agent went on with no recorded pick, the question is its text (#1774)', () => {
     const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
-    const { rerender } = render(<EventList events={[gate(), waiting]} stick={false} projectId="p1" agentId="r1" />)
+    const { rerender } = render(<EventList events={[gate(), waiting]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByRole('region', { name: 'Start the next backlog item?' })).toBeTruthy()
     expect(screen.queryByText(/\? Start the next backlog item\?/)).toBeNull()
     // The person's own message resumed the session: no pick was recorded, so the question stays as text.
     const next: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'On it.' } }
-    rerender(<EventList events={[gate(), waiting, next]} stick={false} projectId="p1" agentId="r1" />)
+    rerender(<EventList events={[gate(), waiting, next]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
     expect(screen.getByText(/Start the next backlog item\?/)).toBeTruthy()
   })
 
   test('of a re-fired gate only the latest firing is the open question: the earlier one keeps its text', () => {
-    render(<EventList events={[gate(), gate()]} stick={false} projectId="p1" agentId="r1" />)
+    render(<EventList events={[gate(), gate()]} stick={false} projectId="p1" sessionId="r1" />)
     // The earlier firing as text, the latest as the one card.
     expect(screen.getAllByText(/\? Start the next backlog item\?/)).toHaveLength(1)
     expect(screen.getAllByRole('region', { name: 'Start the next backlog item?' })).toHaveLength(1)
@@ -1888,7 +1888,7 @@ describe('EventList finished turns', () => {
     })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} projectId="p1" />
         </CallSession.Provider>
       </ModulesContext.Provider>,
@@ -1925,7 +1925,7 @@ describe('EventList finished turns', () => {
     const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, answered, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} projectId="p1" />
         </CallSession.Provider>
       </ModulesContext.Provider>,
@@ -2029,7 +2029,7 @@ describe('EventList finished turns', () => {
     ]
     const made = [prompt('a landing page', 0), said('Making it.', 5), ...put('designs put 2026-12-12_a/design.json < d.json', 'p1', 10), said('Now its board.', 60), ...put('designs put 2026-12-12_a/a.html < a.html', 'p2', 70), said('Done: one board.', 130)]
     const inSession = (events: SessionEvent[], working: boolean) => (
-      <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working }}>
+      <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working }}>
         <EventList events={events} working={working} stick={false} />
       </CallSession.Provider>
     )

@@ -1,4 +1,4 @@
-import { projectRoot, AGENT_ID_ENV } from '@openagt/sessions/folder'
+import { projectRoot, SESSION_ID_ENV } from '@openagt/sessions/folder'
 import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { callerFromEnv } from '@openagt/team'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
@@ -100,7 +100,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const path = `${named.folder}/${named.file}`
     // Nothing came in: a file that was not found, or no input at all. Written, it would empty the board there is.
     if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', path }, `${path} is read from stdin, and nothing came: it is left as it is`)
-    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    const session = ctx.env[SESSION_ID_ENV]?.trim() || undefined
     // A session's put is noted with its file: its chat draws the design's card by it.
     const put = async (data: string, text: string): Promise<void> => {
       await writeDesignFile(data, named.folder, named.file, text)
@@ -209,7 +209,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const folder = folderArg(positionals[0]!)
     const text = plainText((await ctx.io.stdin()).trim())
     if (text === '') throw new Refused({ ok: false, reason: 'no-text' }, 'the answer is read from stdin: say what you changed')
-    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    const session = ctx.env[SESSION_ID_ENV]?.trim() || undefined
     const comment = await write(ctx, async data => {
       const read = await readDesign(data, folder)
       const answered = await changeComment(data, folder, positionals[1]!, comment => {

@@ -1,5 +1,5 @@
 import { nodeGitRunner, gitFoldersOf, keptGit, originDefaultBranch, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
-import { agentIdFromWorktreeDir } from '@openagt/sessions/folder'
+import { sessionIdFromFolder } from '@openagt/sessions/folder'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { sessionNameOf } from './branch-names.js'
@@ -199,7 +199,7 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   const checkout = reads.checkouts.get(branch)
   if (checkout) reads.read.beyondStamp = true
   const pending = checkout ? await pendingFiles(reads.git, checkout) : {}
-  const name = sessionNameOf(branch, checkout ? agentIdFromWorktreeDir(basename(checkout)) : undefined)
+  const name = sessionNameOf(branch, checkout ? sessionIdFromFolder(basename(checkout)) : undefined)
   const named = name ? { name } : {}
   if (!tip) return { branch, ...named, exists: false, commits: [], files: [], hasRemote, pushed: false, merged: false, ...pending }
   const from = await measuredFrom(ask, tip, reads.from, base)

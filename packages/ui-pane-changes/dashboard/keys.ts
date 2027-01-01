@@ -6,14 +6,14 @@
 export const projectKey = (projectId: string) => `changes:project:${projectId}`
 
 /** What a session changed. */
-export const sessionKey = (projectId: string, agentId: string, repo = '') => `changes:session:${projectId}:${agentId}:${repo}`
+export const sessionKey = (projectId: string, sessionId: string, repo = '') => `changes:session:${projectId}:${sessionId}:${repo}`
 
 /** A session's commits. */
-export const commitsKey = (projectId: string, agentId: string, repo = '') => `changes:commits:${projectId}:${agentId}:${repo}`
+export const commitsKey = (projectId: string, sessionId: string, repo = '') => `changes:commits:${projectId}:${sessionId}:${repo}`
 
 /** What one commit of a session changed. */
-export const commitKey = (projectId: string, agentId: string, commit: string, repo = '') => `changes:commit:${projectId}:${agentId}:${repo}:${commit}`
+export const commitKey = (projectId: string, sessionId: string, commit: string, repo = '') => `changes:commit:${projectId}:${sessionId}:${repo}:${commit}`
 
 /** One file's diff, as last read. */
-export const diffKey = (projectId: string, agentId: string | undefined, path: string, commit: string | undefined, whole: boolean, repo = '') =>
-  `changes:diff:${projectId}:${agentId ?? ''}:${repo}:${commit ?? ''}:${whole ? 'whole' : 'near'}:${path}`
+export const diffKey = (projectId: string, sessionId: string | undefined, path: string, commit: string | undefined, whole: boolean, repo = '') =>
+  `changes:diff:${projectId}:${sessionId ?? ''}:${repo}:${commit ?? ''}:${whole ? 'whole' : 'near'}:${path}`

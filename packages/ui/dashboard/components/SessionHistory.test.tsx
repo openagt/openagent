@@ -7,8 +7,8 @@ import { SidebarProvider } from './ui/sidebar.js'
 import { phoneScreen } from '../test-utils.js'
 import { PagesBar } from './PhoneBar.js'
 
-// AgentHistory pulls in AddProjectPanel, which imports the projects RPC stubs; stub them so
-// nothing fetches an OpenAgent that is not there. Import AgentHistory after the mock is in place.
+// SessionHistory pulls in AddProjectPanel, which imports the projects RPC stubs; stub them so
+// nothing fetches an OpenAgent that is not there. Import SessionHistory after the mock is in place.
 // Resolves to an empty list: AddProjectPanel (reachable from the rail) reads projects on demand.
 const onProjects = vi.hoisted(() => vi.fn(() => Promise.resolve([])))
 const sendAddProject = vi.hoisted(() => vi.fn())
@@ -17,7 +17,7 @@ const sendPickProjectDirectory = vi.hoisted(() => vi.fn())
 const onRepos = vi.hoisted(() => vi.fn(() => Promise.resolve({ repos: [] })))
 vi.mock('../rpc/projects.js', () => ({ sendOpenInApp, onProjects, sendAddProject, sendPickProjectDirectory, onRepos, sendAddRepoFolder: vi.fn(), onCloneTarget: vi.fn(), sendAddProjectFromAddress: vi.fn() }))
 // The rail also carries the person's menu at its foot (#772 follow-up). Its theme row pulls the
-// preferences into jsdom, which this suite deliberately avoids. It is about the agents list, not
+// preferences into jsdom, which this suite deliberately avoids. It is about the list of sessions, not
 // the menu (each has its own suite), so stub it out, and the person is a name.
 vi.mock('./ThemeSubmenu.js', () => ({ ThemeSubmenu: () => null }))
 vi.mock('../rpc/person.js', () => ({ onPerson: async () => ({ name: 'Ada Lovelace' }) }))
@@ -25,7 +25,7 @@ vi.mock('../rpc/person.js', () => ({ onPerson: async () => ({ name: 'Ada Lovelac
 // The project's menu opens its folder and its editor.
 const sendOpenInApp = vi.hoisted(() => vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true })))
 
-const { AgentHistory } = await import('./AgentHistory.js')
+const { SessionHistory } = await import('./SessionHistory.js')
 const { useSessionsAt } = await import('../lib/sessions.js')
 const { useModuleHost } = await import('../module/index.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
@@ -41,7 +41,7 @@ afterEach(() => {
 /** The module's list of sessions, stood in for (the logs module's, tested there): two sessions of p1, and the row of the session just started. */
 function SessionList() {
   const { projectId, open, starting, gone, deleted } = useSessionsAt()
-  const { agentHref, openAgent } = useModuleHost()
+  const { sessionHref, openSession } = useModuleHost()
   return (
     <div data-testid="sessions" data-project={projectId ?? 'every'}>
       {starting && (
@@ -50,7 +50,7 @@ function SessionList() {
         </button>
       )}
       {['session-1', 'session-2'].filter(id => !gone.has(id)).map(id => (
-        <a key={id} href={agentHref('p1', id)} aria-current={open?.agentId === id ? 'page' : undefined} onClick={inPlace(() => openAgent('p1', id))}>
+        <a key={id} href={sessionHref('p1', id)} aria-current={open?.sessionId === id ? 'page' : undefined} onClick={inPlace(() => openSession('p1', id))}>
           {id}
         </a>
       ))}
@@ -63,7 +63,7 @@ function SessionList() {
 /** That module, on in p1 and in no project of p2's. */
 const LISTS = mountedOf({ views: { 'app.sidebar': [{ place: 'app.sidebar', id: 'sessions', View: SessionList, package: '@openagt/logs', projects: ['p1'], sessions: true }] } })
 
-// AgentHistory renders the shadcn <Sidebar>, which reads SidebarProvider context; wrap every render.
+// SessionHistory renders the shadcn <Sidebar>, which reads SidebarProvider context; wrap every render.
 const inShell = (ui: ReactElement, modules = LISTS) => (
   <ModulesContext.Provider value={modules}>
     <SidebarProvider>{ui}</SidebarProvider>
@@ -75,7 +75,7 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   test('is drawn under the pages where the module is on, told where the person is and which sessions were deleted here; a press on a row goes there, a delete is told', () => {
     const onOpenSession = vi.fn()
     const onDeleted = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId="session-2" onOpenSession={onOpenSession} onDeleted={onDeleted} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)
+    renderRail(<SessionHistory projectId="p1" scope="p1" selectedSessionId="session-2" onOpenSession={onOpenSession} onDeleted={onDeleted} hrefOf={route => `/${route.projectId}/${route.sessionId}`} />)
     expect(screen.getByTestId('sessions').dataset['project']).toBe('p1')
     const row = screen.getByRole('link', { name: 'session-2' })
     expect([row.getAttribute('href'), row.getAttribute('aria-current')]).toEqual(['/p1/session-2', 'page'])
@@ -84,21 +84,21 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'delete session-1' }))
     expect(onDeleted).toHaveBeenCalledWith('p1', 'session-1')
     cleanup()
-    renderRail(<AgentHistory projectId="p1" scope="p1" gone={new Set(['session-1'])} selectedAgentId={null} />)
+    renderRail(<SessionHistory projectId="p1" scope="p1" gone={new Set(['session-1'])} selectedSessionId={null} />)
     expect(screen.queryByRole('link', { name: 'session-1' })).toBeNull()
   })
 
   test('in a project where the module is off the sidebar lists no session; with every project shown it lists them, whichever have it', () => {
-    renderRail(<AgentHistory projectId={null} scope="p2" selectedAgentId={null} />)
+    renderRail(<SessionHistory projectId={null} scope="p2" selectedSessionId={null} />)
     expect(screen.getByRole('link', { name: 'Overview' })).toBeTruthy()
     expect(screen.queryByTestId('sessions')).toBeNull()
     cleanup()
-    renderRail(<AgentHistory projectId={null} selectedAgentId={null} />)
+    renderRail(<SessionHistory projectId={null} selectedSessionId={null} />)
     expect(screen.getByTestId('sessions').dataset['project']).toBe('every')
   })
 
   test("while the modules are on their way its room is held, and none of it is left once no module has one", () => {
-    const rail = <AgentHistory projectId={null} selectedAgentId={null} />
+    const rail = <SessionHistory projectId={null} selectedSessionId={null} />
     const { rerender } = renderRail(rail, mountedOf({ loaded: false }))
     expect(screen.getByRole('status').textContent).toBe('Loading…')
     rerender(inShell(rail, mountedOf()))
@@ -107,13 +107,13 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
 
   test('what waits on the person is no part of the sidebar: the Overview row carries its count', () => {
     const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'session', session: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Session ${n}`, mark: 'question' })
-    renderRail(<AgentHistory projectId={null} selectedAgentId={null} waiting={[1, 2, 3].map(asks)} />)
+    renderRail(<SessionHistory projectId={null} selectedSessionId={null} waiting={[1, 2, 3].map(asks)} />)
     expect(screen.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview3')
     expect([screen.queryByText('Waiting on human'), screen.queryByText('Session 1')]).toEqual([null, null])
   })
 
   test("everything under the column's head is one scroll: the pages and the list", () => {
-    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} />)
+    renderRail(<SessionHistory projectId="p1" scope="p1" selectedSessionId={null} />)
     const viewport = document.querySelector<HTMLElement>('[data-slot="sidebar-content"] [data-slot="scroll-area-viewport"]')!
     for (const name of [/^New agent session/, /^Overview/, 'session-1']) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
     // The column's head, with the project's name, and the projects' rail stay out of it.
@@ -122,7 +122,7 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
 
   test('a nav item is a link to its page: a plain click goes there in place, a click of the middle button is the browser\'s, for a new tab', () => {
     const onPage = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} hrefOf={route => `/${route.scope}/${route.page}`} />)
+    renderRail(<SessionHistory projectId="p1" scope="p1" selectedSessionId={null} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} hrefOf={route => `/${route.scope}/${route.page}`} />)
     const logs = screen.getByRole('link', { name: 'Logs' })
     expect(logs.getAttribute('href')).toBe('/p1/logs')
     expect(fireEvent.click(logs, { button: 1 })).toBe(true)
@@ -132,7 +132,7 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   })
 
   test('while the modules\' pages are not known, what stands under them waits, then fades in at its place; known from the start, it is there at once', async () => {
-    const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={pages} />
+    const rail = (pages: { segment: string; label: string }[] | null) => <SessionHistory projectId="p1" scope="p1" selectedSessionId={null} pages={pages} />
     const { rerender, unmount } = renderRail(rail(null))
     expect([screen.queryByTestId('sessions'), screen.queryByRole('link', { name: 'session-1' })]).toEqual([null, null])
     rerender(inShell(rail([{ segment: 'logs', label: 'Logs' }])))
@@ -145,14 +145,14 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
 })
 
 describe('the row of a session just started, which its list draws until it has its own', () => {
-  const rail = (over: Partial<Parameters<typeof AgentHistory>[0]> = {}) => inShell(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} {...over} />)
+  const rail = (over: Partial<Parameters<typeof SessionHistory>[0]> = {}) => inShell(<SessionHistory projectId="p1" scope="p1" selectedSessionId={null} {...over} />)
   const started = { tick: 1, intent: 'add dark mode', id: 'session-9', projectId: 'p1' }
   const standIn = () => document.querySelector('[data-stand-in]')
 
   test('a start has its row at once, marked as the page it opened; "New agent session" is not marked (#784)', () => {
     const { rerender } = render(rail())
     expect(standIn()).toBeNull()
-    rerender(rail({ selectedAgentId: 'session-9', started }))
+    rerender(rail({ selectedSessionId: 'session-9', started }))
     expect([standIn()?.textContent, standIn()?.getAttribute('aria-current')]).toEqual(['add dark mode', 'page'])
     expect(screen.getByRole('link', { name: /^New agent session/ }).getAttribute('aria-current')).toBeNull()
   })
@@ -190,7 +190,7 @@ describe("the project's menu, its name at the column's head", () => {
     const actions = { 'project.menu': [github, remove] }
     renderRail(
       <ModulesContext.Provider value={mountedOf({ actions })}>
-        <AgentHistory projectId="p1" scope="p1" selectedAgentId={null} />
+        <SessionHistory projectId="p1" scope="p1" selectedSessionId={null} />
       </ModulesContext.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: "p1: the project's menu" }))
@@ -209,16 +209,16 @@ describe("the project's menu, its name at the column's head", () => {
 
 const proj = (id: string, name: string): ProjectSummary => ({ id, path: `/${id}`, addedAt: '2026-01-01T00:00:00.000Z', name })
 
-describe('AgentHistory New button (#new-button)', () => {
+describe('SessionHistory New button (#new-button)', () => {
   test('with no project, New starts a session with no project', () => {
     let started: string | null = null
     renderRail(
-      <AgentHistory
+      <SessionHistory
         projectId={null}
        
         projects={[]}
-        onNewAgentInProject={id => (started = id)}
-        selectedAgentId={null}
+        onNewSessionInProject={id => (started = id)}
+        selectedSessionId={null}
        
       />,
     )
@@ -229,12 +229,12 @@ describe('AgentHistory New button (#new-button)', () => {
   test('with projects and none picked, New is one click to a session with no project: where it works is picked on its page', () => {
     let started: string | null = null
     renderRail(
-      <AgentHistory
+      <SessionHistory
         projectId={null}
        
         projects={[proj('p1', 'alpha'), proj('p2', 'beta')]}
-        onNewAgentInProject={id => (started = id)}
-        selectedAgentId={null}
+        onNewSessionInProject={id => (started = id)}
+        selectedSessionId={null}
        
       />,
     )
@@ -247,12 +247,12 @@ describe('AgentHistory New button (#new-button)', () => {
   test('inside a project, New starts another session in that project', () => {
     let started: string | null = null
     renderRail(
-      <AgentHistory
+      <SessionHistory
         projectId="p9" scope="p9"
        
         projects={[proj('p1', 'alpha'), proj('p9', 'nine')]}
-        onNewAgentInProject={id => (started = id)}
-        selectedAgentId={null}
+        onNewSessionInProject={id => (started = id)}
+        selectedSessionId={null}
        
       />,
     )
@@ -262,7 +262,7 @@ describe('AgentHistory New button (#new-button)', () => {
 
   test('with all projects showing, New opens a session with no project even on a project\'s own page', () => {
     let started: string | null = null
-    renderRail(<AgentHistory projectId="p2" selectedAgentId={null} projects={[proj('p1', 'alpha'), proj('p2', 'beta')]} onNewAgentInProject={id => (started = id)} />)
+    renderRail(<SessionHistory projectId="p2" selectedSessionId={null} projects={[proj('p1', 'alpha'), proj('p2', 'beta')]} onNewSessionInProject={id => (started = id)} />)
     fireEvent.click(screen.getByRole('link', { name: 'New agent session' }))
     expect(started).toBe('session')
   })
@@ -278,7 +278,7 @@ describe('the rail marks the page that is open', () => {
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', gear()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 
   test('with no project, no page and no Settings open, the Overview row is the one marked', () => {
-    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} />)
+    renderRail(<SessionHistory projectId={null} selectedSessionId={null} pages={PAGES} />)
     expect(current()).toEqual(['Overview'])
     // Not marked is no attribute at all, on a row as on the gear.
     expect(screen.getByRole('link', { name: 'Logs' }).hasAttribute('aria-current')).toBe(false)
@@ -286,23 +286,23 @@ describe('the rail marks the page that is open', () => {
   })
 
   test('on a module\'s page its row is the one marked, and inside a project none is', () => {
-    const { unmount } = renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} activePage="logs" />)
+    const { unmount } = renderRail(<SessionHistory projectId={null} selectedSessionId={null} pages={PAGES} activePage="logs" />)
     expect(current()).toEqual(['Logs'])
     unmount()
-    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={PAGES} />)
+    renderRail(<SessionHistory projectId="p1" scope="p1" selectedSessionId={null} pages={PAGES} />)
     expect(current()).toEqual([])
   })
 
   test('the gear opens Settings', async () => {
     const onSettings = vi.fn()
-    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
+    renderRail(<SessionHistory projectId={null} selectedSessionId={null} pages={PAGES} onSettings={onSettings} />)
     fireEvent.click(gear())
     expect(onSettings).toHaveBeenCalledTimes(1)
   })
 
   test("a picked project's column links its own settings, last in the nav (#2640); with every project showing there is none", () => {
     const onSettings = vi.fn()
-    const { unmount } = renderRail(<AgentHistory projectId={null} scope="p1" selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
+    const { unmount } = renderRail(<SessionHistory projectId={null} scope="p1" selectedSessionId={null} pages={PAGES} onSettings={onSettings} />)
     const [link] = columnSettings()
     expect(link!.getAttribute('href')).toBe('/settings/project/p1')
     expect(link!.hasAttribute('aria-current')).toBe(false)
@@ -310,13 +310,13 @@ describe('the rail marks the page that is open', () => {
     fireEvent.click(link!)
     expect(onSettings).toHaveBeenCalledWith('project', 'p1')
     unmount()
-    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} />)
+    renderRail(<SessionHistory projectId={null} selectedSessionId={null} pages={PAGES} />)
     expect(columnSettings()).toEqual([])
   })
 })
 
 // A phone has no width for the rail beside the page (#1824): it is a sheet over the page.
-describe('AgentHistory on a phone', () => {
+describe('SessionHistory on a phone', () => {
   test('the rail is closed until the menu\'s button is pressed, and going somewhere from it closes it', async () => {
     const wide = phoneScreen()
     try {
@@ -325,7 +325,7 @@ describe('AgentHistory on a phone', () => {
       const ui = (
         <SidebarProvider>
           <PagesBar pages={[]} activePage={null} overviewActive={false} overviewHref="/" onOverview={() => {}} pageHref={segment => `/${segment}`} onPage={() => {}} newHref="/new" newActive={false} onNew={() => {}} waiting={0} />
-          <AgentHistory projectId={null} scope="p1" selectedAgentId={null} onOpenSession={onOpenSession} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
+          <SessionHistory projectId={null} scope="p1" selectedSessionId={null} onOpenSession={onOpenSession} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
         </SidebarProvider>
       )
       render(<ModulesContext.Provider value={LISTS}>{ui}</ModulesContext.Provider>)
@@ -347,7 +347,7 @@ describe('AgentHistory on a phone', () => {
   })
 
   test('on a wide screen the rail is a column, always there', () => {
-    renderRail(<AgentHistory projectId={null} scope="p1" selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} />)
+    renderRail(<SessionHistory projectId={null} scope="p1" selectedSessionId={null} pages={[{ segment: 'logs', label: 'Logs' }]} />)
     expect(screen.getByRole('link', { name: 'Logs' })).toBeTruthy()
   })
 })

@@ -459,7 +459,7 @@ export function openPrOf(request: GitHostRequest): OpenPr {
  *
  * The newest request for a head *in any state* is what a single view would answer, so a session
  * whose prompt pins its branch name (`openagent/triage-quick`) inherits a predecessor's
- * merged PR as its own. The list form keeps the whole history so {@link pickAgentPr} can decide
+ * merged PR as its own. The list form keeps the whole history so {@link pickSessionPr} can decide
  * which entry, if any, belongs to the agent asking. Resolves `[]` when the project has no git host or
  * the git host could not answer — indistinguishable from "no PRs", which is what every caller would do
  * with a failure anyway.
@@ -765,7 +765,7 @@ function branchPrsCacheKey(cwd: string, branch: string): string {
  * past it" is readable off that PR's `headRefOid`; there the oldest entry would call work that a
  * second PR already landed unlanded.
  */
-export function pickAgentPr(prs: LinkedPr[], since?: string, order: 'first' | 'latest' = 'first'): LinkedPr | undefined {
+export function pickSessionPr(prs: LinkedPr[], since?: string, order: 'first' | 'latest' = 'first'): LinkedPr | undefined {
   const open = prs.find(pr => pr.state === 'OPEN')
   if (open) return open
   if (!since) return undefined

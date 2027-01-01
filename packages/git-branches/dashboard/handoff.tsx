@@ -106,16 +106,16 @@ function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id
 
 /** The bar's steps, the first offered being its press and the others under its arrow. */
 export const handoffActions: UiActionAt<'chat.handoff'>[] = [
-  step('commit', { label: 'Commit', busyLabel: 'Asking…', icon: GitCommitHorizontal, run: async (host, on) => pressed(on, await server(host).commit(on.projectId, { agentId: on.agentId })) }),
+  step('commit', { label: 'Commit', busyLabel: 'Asking…', icon: GitCommitHorizontal, run: async (host, on) => pressed(on, await server(host).commit(on.projectId, { sessionId: on.sessionId })) }),
   step('merge', {
     label: 'Merge',
     busyLabel: 'Merging…',
     icon: GitMerge,
     run: async (host, on) =>
-      pressed(on, on.repo === undefined ? await server(host).merge(on.projectId, { agentId: on.agentId }) : await server(host).bring(on.projectId, { agentId: on.agentId, repo: on.repo, merge: true })),
+      pressed(on, on.repo === undefined ? await server(host).merge(on.projectId, { sessionId: on.sessionId }) : await server(host).bring(on.projectId, { sessionId: on.sessionId, repo: on.repo, merge: true })),
   }),
-  step('only-add', { label: 'Only add the branch', busyLabel: 'Adding…', icon: GitBranchPlus, run: async (host, on) => pressed(on, await server(host).bring(on.projectId, { agentId: on.agentId, repo: on.repo ?? '' })) }),
-  step('push', { label: 'Publish branch', busyLabel: 'Publishing…', icon: Upload, run: async (host, on) => pressed(on, await server(host).push(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
-  step('set-aside', { label: 'Discard', busyLabel: 'Discarding…', icon: Archive, run: async (host, on) => pressed(on, await server(host).setAside(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
-  step('discard', { label: 'Discard changes', busyLabel: 'Discarding…', icon: Undo2, run: async (host, on) => pressed(on, await server(host).discard(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('only-add', { label: 'Only add the branch', busyLabel: 'Adding…', icon: GitBranchPlus, run: async (host, on) => pressed(on, await server(host).bring(on.projectId, { sessionId: on.sessionId, repo: on.repo ?? '' })) }),
+  step('push', { label: 'Publish branch', busyLabel: 'Publishing…', icon: Upload, run: async (host, on) => pressed(on, await server(host).push(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('set-aside', { label: 'Discard', busyLabel: 'Discarding…', icon: Archive, run: async (host, on) => pressed(on, await server(host).setAside(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('discard', { label: 'Discard changes', busyLabel: 'Discarding…', icon: Undo2, run: async (host, on) => pressed(on, await server(host).discard(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
 ]

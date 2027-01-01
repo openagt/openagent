@@ -12,23 +12,23 @@ export type ReadCallDetail = (id: string) => Promise<CallDetail>
 export const CallDetails = createContext<ReadCallDetail | undefined>(undefined)
 
 /** The reads of one session's calls, each made once for the page's stay on the session: a row opened again shows it at once. */
-export function useCallDetails(projectId: string, agentId: string): ReadCallDetail {
+export function useCallDetails(projectId: string, sessionId: string): ReadCallDetail {
   return useMemo(() => {
     const read = new Map<string, Promise<CallDetail>>()
     return id => {
       let detail = read.get(id)
       if (!detail) {
-        detail = projectSessions.callDetail(projectId, { agentId, callId: id })
+        detail = projectSessions.callDetail(projectId, { sessionId, callId: id })
         read.set(id, detail)
         // One that failed is read again when asked again.
         detail.catch(() => read.delete(id))
       }
       return detail
     }
-  }, [projectId, agentId])
+  }, [projectId, sessionId])
 }
 
 /** Gives the rows of the calls of one session, drawn inside it, the reads of what they hold back. */
-export function CallDetailsOf({ projectId, agentId, children }: { projectId: string; agentId: string; children: ReactNode }) {
-  return createElement(CallDetails.Provider, { value: useCallDetails(projectId, agentId) }, children)
+export function CallDetailsOf({ projectId, sessionId, children }: { projectId: string; sessionId: string; children: ReactNode }) {
+  return createElement(CallDetails.Provider, { value: useCallDetails(projectId, sessionId) }, children)
 }

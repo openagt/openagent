@@ -146,7 +146,7 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
 export interface AnsweredIn {
   choice: ChoiceRequest
   projectId: string
-  agentId: string
+  sessionId: string
 }
 
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
@@ -186,7 +186,7 @@ export function Answer({ question, answer, next = [], asked, sent, from }: Quest
   return (
     <AskedQuestion
       projectId={asked.projectId}
-      agentId={asked.agentId}
+      sessionId={asked.sessionId}
       question={asked.choice}
       answered={[answer, ...next.map(each => each.answer)]}
       otherwise={bubble}
@@ -540,17 +540,17 @@ function Given({ item: { name, note, text, kept, items }, how }: { item: GivenIt
 
 /** The text the session's log kept as `kept`, that of the thing `name`, whole, as it was for the session: the page is sent it only now that it is opened. */
 function KeptText({ name, kept }: { name: string; kept: string }) {
-  const { projectId, agentId } = useContext(CallSession) ?? {}
+  const { projectId, sessionId } = useContext(CallSession) ?? {}
   const [read, setRead] = useState<{ text: string | null } | 'failed'>()
   useEffect(() => {
-    if (projectId === undefined || agentId === undefined) return
+    if (projectId === undefined || sessionId === undefined) return
     let gone = false
-    projectSessions.kept(projectId, { agentId, name: kept }).then(
+    projectSessions.kept(projectId, { sessionId, name: kept }).then(
       text => void (gone || setRead({ text })),
       () => void (gone || setRead('failed')),
     )
     return () => void (gone = true)
-  }, [projectId, agentId, kept])
+  }, [projectId, sessionId, kept])
   if (read === undefined) {
     return (
       <div role="status" aria-label={`Loading ${name}`} className="flex h-5 items-center">

@@ -25,7 +25,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
   const addresses = useMemo(() => projectAddresses(projectIds ? projectIds.split('\n') : [], pageWords ? pageWords.split('\n') : []), [projectIds, pageWords])
   const addressesRead = projectsState !== 'unknown' && modulesLoaded
   const { route, go: navigate, adjust } = useRoute(addresses)
-  const { projectId, agentId } = route
+  const { projectId, sessionId } = route
   // A session with no project, or the "New agent session" page with none: in place of a project, the sessions' own id.
   const noProject = projectId === SESSIONS_ID
   // A module's page (#1774): the route names it by its segment, with no project's own page open.
@@ -81,7 +81,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
   /** Where `go` would take the page: a link's address. */
   const hrefOf = (next: Route) => formatRoute(scoped(next), addresses)
   /** A module's page, at a sub-path, in `inProject` or the picked project. */
-  const pageRoute = (segment: string, path?: string[], inProject?: string): Route => ({ projectId: null, agentId: null, page: segment, ...(path && path.length ? { pagePath: path } : {}), ...(inProject ? { scope: inProject } : {}) })
+  const pageRoute = (segment: string, path?: string[], inProject?: string): Route => ({ projectId: null, sessionId: null, page: segment, ...(path && path.length ? { pagePath: path } : {}), ...(inProject ? { scope: inProject } : {}) })
 
   // Pick the one project every page shows, or all of them. The page stays, with what it mirrored
   // into the query (a list's filters), unless it is another project's: its launcher becomes the
@@ -91,13 +91,13 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
   const selectScope = (next: string | null) => {
     // A press on the rail leaves Settings and a page about OpenAgent (Discover), for that project's Overview or Home.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
-    if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
+    if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, sessionId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
-      if (next === null) return navigate(here.agentId === null ? { projectId: SESSIONS_ID, agentId: null } : here, { keepQuery: true })
-      if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })
+      if (next === null) return navigate(here.sessionId === null ? { projectId: SESSIONS_ID, sessionId: null } : here, { keepQuery: true })
+      if (here.projectId !== next) return navigate(here.sessionId === null ? { projectId: next, sessionId: null, scope: next } : { projectId: null, sessionId: null, scope: next })
     }
     const mounted = modulePages.find(page => page.id === here.page)
-    if (next !== null && mounted && !pageIn(mounted, next)) return navigate({ projectId: null, agentId: null, scope: next })
+    if (next !== null && mounted && !pageIn(mounted, next)) return navigate({ projectId: null, sessionId: null, scope: next })
     const { pagePath, ...page } = here
     navigate({ ...page, ...(next !== null ? { scope: next } : {}) }, { keepQuery: !pagePath?.length })
   }
@@ -109,7 +109,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
   listChanged.current = change => {
     reloadProjects()
     if (!('removed' in change)) return
-    if (change.removed === projectId || change.removed === scope || (route.settings !== undefined && route.settingsItem === change.removed)) navigate({ projectId: null, agentId: null })
+    if (change.removed === projectId || change.removed === scope || (route.settings !== undefined && route.settingsItem === change.removed)) navigate({ projectId: null, sessionId: null })
   }
   useEffect(() => onProjectsChanged(change => listChanged.current(change)), [])
 
@@ -136,19 +136,19 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
 
   // The Overview dashboard (#471): no project selected.
   const showDashboard = () => {
-    go({ projectId: null, agentId: null })
+    go({ projectId: null, sessionId: null })
   }
   // A module's page (#1774): its own segment, in the picked project, like the Overview.
   const showPage = (segment: string) => {
-    go({ projectId: null, agentId: null, page: segment })
+    go({ projectId: null, sessionId: null, page: segment })
   }
 
   /** A project's own page, whichever page is on: its Overview. */
-  const openProject = (inProject: string) => go({ projectId: null, agentId: null, scope: inProject })
+  const openProject = (inProject: string) => go({ projectId: null, sessionId: null, scope: inProject })
 
   return {
     // What the address says.
-    route, addresses, addressesRead, projectId, agentId, pageSegment, scope, scopePending,
+    route, addresses, addressesRead, projectId, sessionId, pageSegment, scope, scopePending,
     // What it names, and what it names that is not there.
     addressed, unknownProject, projectPending, scopedProjects, shownPages, modulePages, modulePage, pageMissing, pluginsRead, pluginOff, listedPages, listedPage,
     // A word that is a project's or a page's, until the projects are read.

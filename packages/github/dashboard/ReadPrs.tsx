@@ -10,8 +10,8 @@ const EVERY_MS = 15_000
  * too, with their open ones' checks. It draws nothing: the server keeps what it read, and the lists of
  * sessions mark each request by it, from which the page draws its labels, its Changes rows and its title bar.
  */
-export function ReadPrs({ projectId, agentId }: UiChatPartProps) {
+export function ReadPrs({ projectId, sessionId }: UiChatPartProps) {
   const host = useModuleHost()
-  usePolled(() => server(host).sessionPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId])
+  usePolled(() => server(host).sessionPrs(projectId, { sessionId }), [], EVERY_MS, [projectId, sessionId])
   return null
 }

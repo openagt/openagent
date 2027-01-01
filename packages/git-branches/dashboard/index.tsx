@@ -33,12 +33,12 @@ const removeWorktree: UiActionAt<'chat.menu'> = {
   icon: FolderX,
   order: 80,
   async offer(host, on) {
-    const kept = await server(host).checkout(on.projectId, { agentId: on.agentId })
+    const kept = await server(host).checkout(on.projectId, { sessionId: on.sessionId })
     if (!kept.kept) return undefined
     const size = formatBytes(kept.sizeBytes, '')
     return size ? { note: size, title: `The worktree takes ${size} on disk` } : {}
   },
-  run: (host, on) => server(host).removeCheckout(on.projectId, { agentId: on.agentId }),
+  run: (host, on) => server(host).removeCheckout(on.projectId, { sessionId: on.sessionId }),
 }
 
 /** Pull: bring the project's folder up to its remote's main branch, the fix of the item that says it is behind. "Update folder" did not say what it does. */

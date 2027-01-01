@@ -42,7 +42,7 @@ for (const [which, runner] of [['git', git], ['a git without the ahead-behind at
   test(`ahead, with ${which}: each branch's own commits, whether origin has it or had it, whether it is merged, what its checkout left uncommitted, in the order asked`, async () => {
     const repo = await repoWithOrigin()
     try {
-      const { path } = await createCheckout(repo, { agentId: 'a1' })
+      const { path } = await createCheckout(repo, { sessionId: 'a1' })
       await commit(path, 'a.md', 'a\n', 'one')
       await commit(path, 'b.md', 'b\n', 'two')
       const [unpushed, nope, main] = await readBranchesAhead(repo, ['agent-a1', 'nope', 'main'], runner)
@@ -142,7 +142,7 @@ test("ahead: in a clone that does not say which branch is origin's default, a br
     await git(['push', '-q', 'origin', 'theirs:main'], repo)
     await git(['switch', '-q', 'main'], repo)
     await git(['remote', 'set-head', 'origin', '--delete'], repo)
-    const { path } = await createCheckout(repo, { agentId: 'a2' })
+    const { path } = await createCheckout(repo, { sessionId: 'a2' })
     await commit(path, 'a.md', 'a\n', 'one')
     await git(['remote', 'set-head', 'origin', '--delete'], repo).catch(() => '')
     const read = async () => (await readBranchesAhead(repo, ['agent-a2'], git))[0]!

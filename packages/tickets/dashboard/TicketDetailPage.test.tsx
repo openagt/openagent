@@ -1,4 +1,4 @@
-import type { ModuleAgent } from '@openagt/sessions/parts'
+import type { ModuleSession } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'
@@ -21,7 +21,7 @@ beforeEach(() => {
 // with `tickets release <file> --force` as an act. `shown` is what `show` answers: the ticket, or
 // `null` for a ticket the project does not have.
 let shown: Record<string, unknown> | null = null
-let agents: ModuleAgent[] = []
+let sessions: ModuleSession[] = []
 let released: { ok: true } | { ok: false; error: string } = { ok: true }
 let host: FakeHost
 const onTicket = { mockResolvedValue: (value: Record<string, unknown> | null) => (shown = value) }
@@ -30,7 +30,7 @@ const sendReleaseTicketLock = { mockResolvedValue: (value: { ok: true } | { ok: 
 const addToQueue = queueing.queueLinks
 const render = (ui: ReactElement) => {
   const slug = (ui.props as { slug: string }).slug
-  host = fakeHost(shown ? { p1: { [`show ${slug}`]: { ticket: shown } } } : {}, { p1: agents })
+  host = fakeHost(shown ? { p1: { [`show ${slug}`]: { ticket: shown } } } : {}, { p1: sessions })
   // A ticket the project does not have reads as none.
   if (!shown) host.call.mockImplementation(async () => ({ ok: true, output: null }))
   host.act.mockImplementation(async (_projectId, args) => {
@@ -65,7 +65,7 @@ afterEach(() => {
   forgetRemembered()
   localStorage.clear()
   shown = null
-  agents = []
+  sessions = []
   released = { ok: true }
 })
 
@@ -252,7 +252,7 @@ describe('TicketDetailPage (#1144)', () => {
   })
 
   test('releasing a claim whose session is at work asks first; released, the focus is on the ticket\'s title', async () => {
-    agents = [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'session-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await screen.findAllByRole('link', { name: 'login-page' })
@@ -267,7 +267,7 @@ describe('TicketDetailPage (#1144)', () => {
   })
 
   test('editing a ticket a session is working on says the session may not see the change; one held for nobody says nothing', async () => {
-    agents = [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: 'session-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'session-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await screen.findAllByRole('link', { name: 'login-page' })
@@ -275,7 +275,7 @@ describe('TicketDetailPage (#1144)', () => {
     fireEvent.click(await screen.findByText('Edit ticket'))
     expect(screen.getByText('Session “login-page” is working on this ticket and may not see your change.')).toBeTruthy()
     cleanup()
-    agents = [{ id: 'session-1', name: 'login-page', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: 'session-1', name: 'login-page', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await openMenu(await screen.findByRole('button', { name: 'More' }))
     fireEvent.click(await screen.findByText('Edit ticket'))
@@ -335,7 +335,7 @@ describe('TicketDetailPage (#1144)', () => {
   })
 
   test('a claim naming one of the project\'s sessions reads as its session name and opens the session (#1748)', async () => {
-    agents = [{ id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: '2026-08-30T10-00-00-000Z' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await screen.findAllByRole('link', { name: 'login-page' })
@@ -343,13 +343,13 @@ describe('TicketDetailPage (#1144)', () => {
     // A link to the session: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
     expect(claim.getAttribute('href')).toBe('/p1/2026-08-30T10-00-00-000Z')
     fireEvent.click(claim, { ctrlKey: true })
-    expect(host.openAgent).not.toHaveBeenCalled()
+    expect(host.openSession).not.toHaveBeenCalled()
     fireEvent.click(claim)
-    expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-08-30T10-00-00-000Z')
+    expect(host.openSession).toHaveBeenCalledWith('p1', '2026-08-30T10-00-00-000Z')
   })
 
   test('a claim reads as its session\'s short name once the session has one, as the sidebar names it', async () => {
-    agents = [{ id: 'session-1', name: 'login-page', title: 'Fix the login page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: 'session-1', name: 'login-page', title: 'Fix the login page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'session-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await screen.findAllByRole('link', { name: 'Fix the login page' })
@@ -357,51 +357,51 @@ describe('TicketDetailPage (#1144)', () => {
   })
 
   test('the sessions behind the ticket are one press away: the one that planned it, and the one holding its claim', async () => {
-    agents = [
+    sessions = [
       { id: 'plan-session', ask: 'Create tickets/2026-07-20_do-the-thing.plan.md', title: 'Plan the thing', status: 'done', startedAt: '2026-08-29T10:00:00.000Z' },
       { id: 'session-1', name: 'login-page', title: 'Work the thing', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' },
     ]
     onTicket.mockResolvedValue(ticket({ planned: true, locked: true, lockedBy: 'session-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    const sessions = within((await screen.findByText('Sessions on this ticket')).parentElement!)
-    expect(sessions.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
-    expect(sessions.getByText('Work the thing').getAttribute('title')).toMatch(/^Working on it/)
-    fireEvent.click(sessions.getByRole('link', { name: 'Plan the thing' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'plan-session')
-    fireEvent.click(sessions.getByRole('link', { name: 'Work the thing' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-1')
+    const part = within((await screen.findByText('Sessions on this ticket')).parentElement!)
+    expect(part.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
+    expect(part.getByText('Work the thing').getAttribute('title')).toMatch(/^Working on it/)
+    fireEvent.click(part.getByRole('link', { name: 'Plan the thing' }))
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'plan-session')
+    fireEvent.click(part.getByRole('link', { name: 'Work the thing' }))
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-1')
     // The claim can still be lifted.
     expect(screen.getByRole('button', { name: 'Release the claim' })).toBeTruthy()
     cleanup()
 
     // Its claim released once the work was done, the work's session is still found by what it was asked.
-    agents = [{ id: 'session-2', ask: 'Work on tickets/2026-07-20_do-the-thing.md. Do not start any other ticket.', title: 'Work the thing', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: 'session-2', ask: 'Work on tickets/2026-07-20_do-the-thing.md. Do not start any other ticket.', title: 'Work the thing', status: 'done', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket())
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     const after = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(after.getByText('Work the thing').getAttribute('title')).toMatch(/^Worked on it/)
     fireEvent.click(after.getByRole('link', { name: 'Work the thing' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-2')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-2')
   })
 
   test('a session with no title yet is named as the claim on the line above names it, never by its id', async () => {
-    agents = [{ id: '2026-11-13T20-09-35-236Z', name: 'login-page', ask: 'hold: move the cart to a page of its own', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
+    sessions = [{ id: '2026-11-13T20-09-35-236Z', name: 'login-page', ask: 'hold: move the cart to a page of its own', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: '2026-11-13T20-09-35-236Z' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     // The look sets the claim and the sessions at the side, the claim above the sessions.
-    const sessions = (await screen.findByText('Sessions on this ticket')).parentElement!
-    expect(sessions.textContent).not.toContain('2026-11-13T20-09-35-236Z')
+    const part = (await screen.findByText('Sessions on this ticket')).parentElement!
+    expect(part.textContent).not.toContain('2026-11-13T20-09-35-236Z')
     const claim = within(await fact('Claimed by')).getByRole('link')
-    expect(within(sessions).getByRole('link', { name: claim.textContent! })).toBeTruthy()
+    expect(within(part).getByRole('link', { name: claim.textContent! })).toBeTruthy()
   })
 
   test('a planning session that ended with no plan written is said to have been asked for one, not to have written it', async () => {
-    agents = [{ id: 'plan-session', ask: 'Create tickets/2026-07-20_do-the-thing.plan.md', title: 'Plan the thing', status: 'done', startedAt: '2026-08-29T10:00:00.000Z' }]
+    sessions = [{ id: 'plan-session', ask: 'Create tickets/2026-07-20_do-the-thing.plan.md', title: 'Plan the thing', status: 'done', startedAt: '2026-08-29T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ planned: false }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    const sessions = within((await screen.findByText('Sessions on this ticket')).parentElement!)
-    expect(sessions.getByText('Plan the thing').getAttribute('title')).toMatch(/^Asked for its plan/)
-    expect(sessions.queryByTitle(/^Wrote its plan/)).toBeNull()
+    const part = within((await screen.findByText('Sessions on this ticket')).parentElement!)
+    expect(part.getByText('Plan the thing').getAttribute('title')).toMatch(/^Asked for its plan/)
+    expect(part.queryByTitle(/^Wrote its plan/)).toBeNull()
   })
 
   test('a command that cannot run is named, not shown as a missing ticket', async () => {

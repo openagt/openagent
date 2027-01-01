@@ -62,7 +62,7 @@ export interface ComposerHandle {
 // its right; under it one button (BoxMenu.tsx, his pick A, 2026-11-27) saying the project, the
 // model and its effort, which opens the one menu of everything the session starts with; inside a
 // session, at that row's right, its pull requests or the step that waits, whose card opens on the box.
-// Factored out of the launcher (StartAgentForm) so the session-view chat (AgentComposer) gets the
+// Factored out of the launcher (StartSessionForm) so the session-view chat (SessionComposer) gets the
 // same surface, wired to the same data (files, commands, saved prompts, prefs). The caller owns
 // what happens on submit: the launcher starts a session, the chat says the text to the session. The `@`
 // picker's project list and the `/` list's commands are Composer's own concern, so it loads
@@ -160,7 +160,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
   // An image or a file still being kept holds it too, and one that could not be, until it is taken out.
   const attachHold = attachmentsHold(attachments.attachments)
-  // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`AgentComposer`): a launch waits.
+  // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`SessionComposer`): a launch waits.
   const held = busy || (down && !inAgent) || attachHold !== undefined
 
   useImperativeHandle(ref, () => ({

@@ -83,14 +83,14 @@ export interface SessionSummary {
   /** The folder its work is in while that is there, on this computer, an absolute path: its own checkout, or the project's own folder, the person's too, for a session that works there ({@link worksInFolder}). */
   checkout?: string
   /** Its coding agent's own session, once it reported one, with the command that picks it back up in a terminal (`CodingAgent.resumeCommand`). */
-  session?: { id: string; resume?: string }
+  codingAgentSession?: { id: string; resume?: string }
   /** It ended, and the process that ran it is still saving its record and cleaning up its checkout. */
   saving?: true
   /** Its record says it works, and the process that ran it is gone: nothing works on it, and the sweep ends it. */
   gone?: true
 }
 
-/** Which runs a list asks for, when not all of them; given both, a session must be both. */
+/** Which sessions a list asks for, when not all of them; given both, a session must be both. */
 export interface SessionsWanted {
   /** These sessions only, by id. */
   ids?: string[]

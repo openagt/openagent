@@ -246,11 +246,11 @@ describe("the launcher's start", () => {
 
 describe("a session's start", () => {
   test('the branch it started from, said, with the one it works on in the hover; nothing in a profile, which is for any project', async () => {
-    const props: UiComposerControlProps = { in: 'session', projectId: 'p1', agentId: 'session1', options: {}, onChange: () => {}, busy: false, say: () => {} }
+    const props: UiComposerControlProps = { in: 'session', projectId: 'p1', sessionId: 'session1', options: {}, onChange: () => {}, busy: false, say: () => {} }
     renderWithHost(<StartControl {...props} />, host)
     expect(loadingLines()).toEqual(['Started from'])
     const said = await screen.findByText('main')
-    expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { agentId: 'session1' })
+    expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { sessionId: 'session1' })
     expect(said.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Started from')
     expect((await hoverTooltip(said)).textContent).toBe('Started from main, works on agent-fix-it')
     cleanup()

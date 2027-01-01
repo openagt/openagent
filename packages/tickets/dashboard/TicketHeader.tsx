@@ -69,7 +69,7 @@ export function TicketHeader({
   const down = useOpenAgentDown()
   const [released, setReleased] = useState(false)
   const claimed = Boolean(ticket.locked)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   const offered = !heldBack(ticket) && !claimed
   const working = claimState(holderStatus) === 'working'
   const lifted = () => {
@@ -223,7 +223,7 @@ export function TicketFacts({
 }) {
   const host = useModuleHost()
   const priority = parsePriority(ticket.priority)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   const withStatus = { ...ticket, ...(holderStatus !== undefined ? { holderStatus } : {}) }
   return (
     <aside aria-label="About this ticket" className="text-sm">
@@ -239,11 +239,11 @@ export function TicketFacts({
         </Fact>
         {ticket.locked && holder && (
           <Fact name="Claimed by">
-            {ticket.lockedByAgent ? (
+            {ticket.lockedBySession ? (
               <a
-                href={host.agentHref(projectId, ticket.lockedByAgent.id)}
+                href={host.sessionHref(projectId, ticket.lockedBySession.id)}
                 className="focus-ring min-w-0 truncate rounded-sm text-left pointer-fine:hover:underline"
-                onClick={inPlace(() => host.openAgent(projectId, ticket.lockedByAgent!.id))}
+                onClick={inPlace(() => host.openSession(projectId, ticket.lockedBySession!.id))}
               >
                 {holder}
               </a>
@@ -304,7 +304,7 @@ export function TicketFacts({
       {sessions.length > 0 && (
         <div className="mt-4 border-t border-hairline pt-4">
           <h2 className="mb-2 text-xs font-medium text-faint-foreground">Sessions on this ticket</h2>
-          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={agentId => host.agentHref(projectId, agentId)} onOpen={agentId => host.openAgent(projectId, agentId)} />
+          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={sessionId => host.sessionHref(projectId, sessionId)} onOpen={sessionId => host.openSession(projectId, sessionId)} />
         </div>
       )}
     </aside>

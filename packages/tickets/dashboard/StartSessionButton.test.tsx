@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Play } from 'lucide-react'
 import { OpenAgentDown, hoverTooltip, openMenu } from '@openagt/ui/module/testing'
-import { StartAgentButton } from './StartAgentButton.js'
+import { StartSessionButton } from './StartSessionButton.js'
 import { configureFirst } from './test-host.js'
 
 const MENU = 'Other ways to run this'
@@ -11,9 +11,9 @@ const onStart = vi.fn()
 const onConfigure = vi.fn()
 
 /** The button with every required prop filled in; a test overrides only what it asserts on. */
-const renderButton = (props: Partial<Parameters<typeof StartAgentButton>[0]> = {}) =>
+const renderButton = (props: Partial<Parameters<typeof StartSessionButton>[0]> = {}) =>
   render(
-    <StartAgentButton
+    <StartSessionButton
       icon={<Play className="h-3 w-3" aria-hidden />}
       label="Run now"
       menuAriaLabel={MENU}
@@ -30,7 +30,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('StartAgentButton (#1507)', () => {
+describe('StartSessionButton (#1507)', () => {
   test('the two halves, and a control the start counts on, are one group: one control, not buttons side by side', () => {
     renderButton({ leading: <input aria-label="How many" /> })
     const group = screen.getByRole('group')
@@ -74,7 +74,7 @@ describe('StartAgentButton (#1507)', () => {
   test('while OpenAgent is not answering, the primary half is off and starts nothing, and the chevron still opens the launcher', async () => {
     render(
       <OpenAgentDown>
-        <StartAgentButton
+        <StartSessionButton
           icon={<Play className="h-3 w-3" aria-hidden />}
           label="Run now"
           menuAriaLabel={MENU}
@@ -104,7 +104,7 @@ describe('StartAgentButton (#1507)', () => {
     const { rerender } = renderButton()
     expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy()
     rerender(
-      <StartAgentButton
+      <StartSessionButton
         icon={<Play className="h-3 w-3" aria-hidden />}
         label="Run now"
         menuAriaLabel={MENU}

@@ -12,7 +12,7 @@ export interface ControlBox {
   in: UiComposerIn
   /** The project the box is in: {@link SESSIONS_ID} for a session with no project; none in a profile's editor. */
   projectId?: string | undefined
-  agentId?: string | undefined
+  sessionId?: string | undefined
   codingAccount?: string | undefined
   options: SessionOptions
   /** What holds where `options` says nothing: the profile's the session is on, Default's in a profile's editor. Undefined until read. */
@@ -46,7 +46,7 @@ export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer
         const props: UiComposerControlProps = {
           in: box.in,
           ...(projectId !== undefined ? { projectId } : {}),
-          ...(box.agentId !== undefined ? { agentId: box.agentId } : {}),
+          ...(box.sessionId !== undefined ? { sessionId: box.sessionId } : {}),
           ...(box.codingAccount !== undefined ? { codingAccount: box.codingAccount } : {}),
           options: box.options,
           ...(box.defaults !== undefined ? { defaults: box.defaults } : {}),

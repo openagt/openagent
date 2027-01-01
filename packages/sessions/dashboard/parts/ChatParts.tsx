@@ -29,8 +29,8 @@ function ChecksMarks(props: UiPrChecksProps) {
 
 /** The session whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the session's, after its number, and, `titled`, says its pull request's title (`TitledRows`). */
 export function RowsOfSession({ session, titled = false, children }: { session: UiSessionProps; titled?: boolean; children: ReactNode }) {
-  const { projectId, agentId, working } = session
-  const checksOf = useCallback((pr: WorkRowPr) => <ChecksMarks projectId={projectId} agentId={agentId} working={working} pr={{ ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) }} />, [projectId, agentId, working])
+  const { projectId, sessionId, working } = session
+  const checksOf = useCallback((pr: WorkRowPr) => <ChecksMarks projectId={projectId} sessionId={sessionId} working={working} pr={{ ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) }} />, [projectId, sessionId, working])
   return (
     <TitledRows.Provider value={titled}>
       <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>

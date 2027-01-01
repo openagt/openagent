@@ -116,12 +116,12 @@ test("a session's driver is its coding agent's own, built with the session's id 
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
   driverFor(codex, 'session-1', personal)
-  assert.equal(codex.built[0]?.env['AGENT_ID'], 'session-1')
+  assert.equal(codex.built[0]?.env['OPENAGENT_SESSION_ID'], 'session-1')
   assert.deepEqual(codex.built[0]?.personal, personal)
   assert.ok(codex.built[0]?.accounts, 'its turns go on its list of accounts')
   // A session that only names a session is for no session's agent.
   driverFor(codex, undefined, personal)
-  assert.equal(codex.built[1]?.env['AGENT_ID'], undefined)
+  assert.equal(codex.built[1]?.env['OPENAGENT_SESSION_ID'], undefined)
   // An agent with no list of accounts runs on its own login.
   const own = testAgent('own')
   driverFor(own, 'session-1', personal)
@@ -137,7 +137,7 @@ test("a session's agent gets none of the picks its process was started with: a d
     driverFor(codex, 'session-1', { memory: true, connectors: true, skills: true })
     const env = codex.built[0]!.env
     assert.deepEqual(Object.keys(picks).filter(name => env[name] !== undefined), [])
-    assert.equal(env['AGENT_ID'], 'session-1', 'the session its claims name')
+    assert.equal(env['OPENAGENT_SESSION_ID'], 'session-1', 'the session its claims name')
     assert.equal(env['PATH'], process.env['PATH'], 'the rest of the environment as it is')
   } finally {
     for (const [name, value] of Object.entries(before)) {

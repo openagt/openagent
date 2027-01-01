@@ -108,7 +108,7 @@ export function useRevealedSubagent(name: string): RevealedSubagent | undefined 
  * names and a live screen, each only where a module of the project has a pane that takes it
  * (without one, that row opens nothing); and a subagent, in the pane of the session's subagents.
  */
-export function usePaneOpeners(projectId: string, agentId: string): {
+export function usePaneOpeners(projectId: string, sessionId: string): {
   onOpenChange: ((path: string) => void) | undefined
   onOpenFile: ((path: string) => void) | undefined
   onOpenScreen: (() => void) | undefined
@@ -119,7 +119,7 @@ export function usePaneOpeners(projectId: string, agentId: string): {
   const listsChanges = takes('changes')
   const showsFiles = takes('files')
   const showsScreen = takes('screen')
-  const page = panesPage(projectId, agentId)
+  const page = panesPage(projectId, sessionId)
   const onOpenChange = useMemo(() => (listsChanges ? (path: string) => revealChange(page, path) : undefined), [listsChanges, page])
   const onOpenFile = useMemo(() => (showsFiles ? (path: string) => revealFile(page, path) : undefined), [showsFiles, page])
   const onOpenScreen = useMemo(() => (showsScreen ? () => revealScreen(page) : undefined), [showsScreen, page])

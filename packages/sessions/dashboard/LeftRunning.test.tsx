@@ -27,7 +27,7 @@ function hostWith(sessions: LeftSession[]) {
   const stops: object[] = []
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'leftRunning') {
-      const only = (input as { agentId?: string }).agentId
+      const only = (input as { sessionId?: string }).sessionId
       return { ok: true, output: { sessions: sessions.filter(session => only === undefined || session.sessionId === only), unread: [] } }
     }
     if (name === 'stopLeftRunning') {
@@ -68,20 +68,20 @@ test('something left is old a day after it started, or a day after its session e
 
 test("a session's part lists what it left running, each with its port, Open and Stop; Stop names the process by its pid and start", async () => {
   const { host, stops } = hostWith(SESSIONS)
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   const part = await screen.findByRole('region', { name: 'Left running' })
   expect(within(part).getByText('python3 -m http.server 8765')).toBeTruthy()
   expect(within(part).getByText('port 8765')).toBeTruthy()
   expect(within(part).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(`http://${location.hostname}:8765/`)
   fireEvent.click(within(part).getByRole('button', { name: 'Stop python3 -m http.server 8765' }))
-  await waitFor(() => expect(stops).toEqual([{ agentId: ENDED, pid: 500, startTicks: 5000 }]))
+  await waitFor(() => expect(stops).toEqual([{ sessionId: ENDED, pid: 500, startTicks: 5000 }]))
 })
 
 test('a Stop that is refused says so beside it, not by its colour alone', async () => {
   const { host, callComputer } = hostWith(SESSIONS)
   const answers = callComputer.getMockImplementation()!
   callComputer.mockImplementation(async (name, input) => (name === 'stopLeftRunning' ? { ok: true, output: { ok: false, error: 'operation not permitted' } } : answers(name, input)))
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   fireEvent.click(await screen.findByRole('button', { name: 'Stop python3 -m http.server 8765' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Not stopped')
   expect(screen.getByRole('button', { name: 'Could not stop python3 -m http.server 8765: operation not permitted' })).toBeTruthy()
@@ -89,7 +89,7 @@ test('a Stop that is refused says so beside it, not by its colour alone', async 
 
 test("a process's hover is a card beside its row, not the browser's tooltip: its whole command, then when it started, its folder and its port", async () => {
   const { host } = hostWith(SESSIONS)
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   const part = await screen.findByRole('region', { name: 'Left running' })
   const row = within(part).getByText('python3 -m http.server 8765').closest('div')!
   expect(part.querySelector('[title]')).toBeNull()
@@ -105,7 +105,7 @@ test("a process's hover is a card beside its row, not the browser's tooltip: its
 
 test('a session that left nothing running shows no part', async () => {
   const { host, callComputer } = hostWith(SESSIONS)
-  const { container } = renderWithHost(<LeftPart projectId="shop" agentId={WORKING} working />, host)
+  const { container } = renderWithHost(<LeftPart projectId="shop" sessionId={WORKING} working />, host)
   await waitFor(() => expect(callComputer).toHaveBeenCalled())
   expect(container.textContent).toBe('')
 })

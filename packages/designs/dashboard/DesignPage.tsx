@@ -36,7 +36,7 @@ import { designAsks } from './lib/asks.js'
 import { BoardLinksContext } from './lib/boardlinks.js'
 import { useComments } from './lib/comments.js'
 import { PANEL_ROOM, staysBeside } from './lib/panel.js'
-import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
+import { GONE_SESSION, sessionName, useSession } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
@@ -75,8 +75,8 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   const maker = made?.session
   // Read every couple of seconds while it works, so "writing …" stops soon after it does.
   const [busy, setBusy] = useState(false)
-  const agent = useAgent(host, projectId, maker, busy ? 2_000 : 15_000)
-  const working = agent?.status === 'running'
+  const session = useSession(host, projectId, maker, busy ? 2_000 : 15_000)
+  const working = session?.status === 'running'
   useEffect(() => setBusy(working), [working])
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
@@ -227,17 +227,17 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             {made && <Badge tone={statusTone(made)}>{statusWords(made)}</Badge>}
             <span className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">
               {/* Its session by its name, never its id: nothing until the name is read; one that is gone said so, with no link. */}
-              {maker !== undefined && agent !== undefined && (
+              {maker !== undefined && session !== undefined && (
                 <>
-                  {agent ? (
+                  {session ? (
                     <>
                       from the session{' '}
                       <a
-                        href={host.agentHref(projectId, maker)}
-                        onClick={inPlace(() => host.openAgent(projectId, maker))}
+                        href={host.sessionHref(projectId, maker)}
+                        onClick={inPlace(() => host.openSession(projectId, maker))}
                         className="text-foreground underline underline-offset-2 hover:text-primary"
                       >
-                        {sessionName(agent)}
+                        {sessionName(session)}
                       </a>
                     </>
                   ) : (
@@ -293,7 +293,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               room={room}
               start={boardView}
               goTo={goTo}
-              followed={work ? (work.name === AN_AGENT ? 'the agent' : workerNamed(work.name)) : working && agent ? workerNamed(sessionName(agent)) : undefined}
+              followed={work ? (work.name === AN_AGENT ? 'the agent' : workerNamed(work.name)) : working && session ? workerNamed(sessionName(session)) : undefined}
               onView={onView}
               className="flex-1"
             />

@@ -13,7 +13,7 @@ import { assignedAtWork } from './assigned.js'
 import { USAGE } from './cli.js'
 
 // The update-tickets check leaves an issue to whoever works on it (#2804), as the project's plugins say who that is
-// (`issueAssignedAgents`): Tickets the holders of its ticket, then and before, github-auto-reply a session started for it,
+// (`issueAssignedSessions`): Tickets the holders of its ticket, then and before, github-auto-reply a session started for it,
 // which answers a new issue before any ticket names it (#2610). Only the agents still at work count.
 
 const git = nodeGitRunner()
@@ -39,7 +39,7 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
     await writeFileWhole(join(data, 'agents', 'dani', 'r-done.json'), card('done'))
     await writeFileWhole(join(data, 'sessions', 'dani', 'r-copy.json'), card('paused'))
     let asked: ProjectRef | undefined
-    const issueAssignedAgents = async ({ project: of }: { project: ProjectRef }) => {
+    const issueAssignedSessions = async ({ project: of }: { project: ProjectRef }) => {
       asked = of
       return [
         { issue: 'https://github.com/o/r/issues/1', agents: ['r-running', 'r-done'] },
@@ -47,12 +47,12 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
         { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
       ]
     }
-    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedAgents } }), git), [
+    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedSessions } }), git), [
       { issue: 'https://github.com/o/r/issues/1', agents: ['r-running'] },
       { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
     ])
     assert.equal(asked?.dir, root, 'the project of the clone it runs in')
-    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedAgents: async () => [] } }), git), [])
+    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedSessions: async () => [] } }), git), [])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

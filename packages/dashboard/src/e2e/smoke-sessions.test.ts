@@ -123,7 +123,7 @@ test('a start the project refuses says why, and keeps the prompt for another try
     await start(page, 'refuse this one')
     await page.getByText('the project has no such command').waitFor()
     assert.equal(await page.getByLabel('Prompt').innerText(), 'refuse this one')
-    assert.equal((await sessions()).find(agent => agent.ask === 'refuse this one'), undefined, 'no session began')
+    assert.equal((await sessions()).find(session => session.ask === 'refuse this one'), undefined, 'no session began')
   })
 })
 

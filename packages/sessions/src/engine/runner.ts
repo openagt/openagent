@@ -25,7 +25,7 @@ import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
 import type { Publish } from '../on-git-host.js'
 import { acquireSessionLock, handOverSessionLock, releaseSessionLock, sessionLinePath, sessionStderrPath } from './session-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { AGENT_ID_ENV } from '../folder/agent-id.js'
+import { SESSION_ID_ENV } from '../folder/session-id.js'
 
 /**
  * The tool's process side: a session in this process, the same session detached in its own process and
@@ -264,7 +264,7 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
     cwd: repo,
     detached: true,
     stdio: ['ignore', 'ignore', fd],
-    env: { ...process.env, ...env, [AGENT_ID_ENV]: id, ...(account !== undefined ? { [ACCOUNT_ENV]: account } : {}) },
+    env: { ...process.env, ...env, [SESSION_ID_ENV]: id, ...(account !== undefined ? { [ACCOUNT_ENV]: account } : {}) },
   })
   closeSync(fd)
   child.unref()
@@ -519,7 +519,7 @@ export const SESSION_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_EN
 /**
  * The driver of a session on `agent`, as the agent builds it for a session: unrestricted, as nobody is
  * there to approve what it does in the session's checkout. The session's id is in the agent's
- * environment, so the claim it makes names the session (the tickets skill reads `AGENT_ID`); the
+ * environment, so the claim it makes names the session (the tickets skill reads `OPENAGENT_SESSION_ID`); the
  * picks this process was started with are not ({@link SESSION_PICKS_ENV}).
  *
  * The coding agent starts with the person's own setup, as when started by hand, less the parts
@@ -531,7 +531,7 @@ export const SESSION_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_EN
 export function driverFor(agent: CodingAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
   // Without an id, a driver for no session's agent: a session that only names one.
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !SESSION_PICKS_ENV.includes(name)))
-  if (id !== undefined) env[AGENT_ID_ENV] = id
+  if (id !== undefined) env[SESSION_ID_ENV] = id
   // On the computer's accounts of the agent's list, or the few the session's profile names, the next free one taking over at a limit; the one to start on, when whoever started the session said.
   const prefer = process.env[ACCOUNT_ENV]?.trim() ?? first
   const accounts = agent.accounts ? accountRotation(agent.accounts, { ...(prefer ? { prefer } : {}), ...(only ? { only } : {}), ...(caller ? { caller } : {}) }) : undefined

@@ -84,44 +84,44 @@ describe('the presses', () => {
 
   test('the presses asking at once share one read of the request, for the session or one of its copies; a press reads it anew', async () => {
     read = { open: { pushed: true, branch: 'agent/fix' } }
-    const on = { projectId: 'p1', agentId: 'r1' }
+    const on = { projectId: 'p1', sessionId: 'r1' }
     const offers = await Promise.all(handoffActions.map(one => one.offer!(host, on)))
     expect(offers.map(offer => offer?.rank)).toEqual([30, 40, undefined, undefined, undefined, undefined, undefined])
-    expect(call.mock.calls.filter(([, name]) => name === 'pullRequest')).toEqual([['p1', 'pullRequest', { agentId: 'r1' }]])
+    expect(call.mock.calls.filter(([, name]) => name === 'pullRequest')).toEqual([['p1', 'pullRequest', { sessionId: 'r1' }]])
     await action('draft-pr').offer!(host, { ...on, repo: 'docs' })
-    expect(call).toHaveBeenLastCalledWith('p1', 'pullRequest', { agentId: 'r1', repo: 'docs' })
+    expect(call).toHaveBeenLastCalledWith('p1', 'pullRequest', { sessionId: 'r1', repo: 'docs' })
     expect(await action('draft-pr').run!(host, on)).toEqual({ ok: true, said: 'Opened PR #7.', number: 7 })
-    expect(call).toHaveBeenLastCalledWith('p1', 'openPr', { agentId: 'r1', draft: true })
+    expect(call).toHaveBeenLastCalledWith('p1', 'openPr', { sessionId: 'r1', draft: true })
     call.mockClear()
     await action('open-pr').offer!(host, on)
-    expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { agentId: 'r1' })
+    expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { sessionId: 'r1' })
   })
 
   test("an earlier request's row asks for that request by its number, and its Merge PR and Close act on it alone", async () => {
     read = { pr: { ...PR, number: 2515 }, merge: true }
-    const on = { projectId: 'p1', agentId: 'r1', pr: 2515 }
+    const on = { projectId: 'p1', sessionId: 'r1', pr: 2515 }
     expect(await action('merge-pr').offer!(host, on)).toMatchObject({ rank: 20 })
     expect(await action('open-pr').offer!(host, on)).toBeUndefined()
-    expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { agentId: 'r1', pr: 2515 })
+    expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { sessionId: 'r1', pr: 2515 })
     await action('merge-pr').run!(host, on)
-    expect(call).toHaveBeenLastCalledWith('p1', 'mergePr', { agentId: 'r1', pr: 2515 })
+    expect(call).toHaveBeenLastCalledWith('p1', 'mergePr', { sessionId: 'r1', pr: 2515 })
     await action('close-pr').run!(host, on)
-    expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { agentId: 'r1', pr: 2515 })
+    expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { sessionId: 'r1', pr: 2515 })
   })
 
   test("Fix asks the agent to fix the request the row is of, by its address", async () => {
     read = { pr: { ...PR, number: 2515, url: 'https://github.com/o/r/pull/2515' }, merge: true, fix: { failed: 1 } }
-    const on = { projectId: 'p1', agentId: 'r1', pr: 2515 }
+    const on = { projectId: 'p1', sessionId: 'r1', pr: 2515 }
     expect(await action('fix-pr').offer!(host, on)).toMatchObject({ label: 'Fix checks', rank: 10 })
     expect(await action('fix-pr').run!(host, on)).toEqual({ ok: true })
-    expect(call).toHaveBeenLastCalledWith('p1', 'fixPr', { agentId: 'r1', url: 'https://github.com/o/r/pull/2515' })
+    expect(call).toHaveBeenLastCalledWith('p1', 'fixPr', { sessionId: 'r1', url: 'https://github.com/o/r/pull/2515' })
     read = {}
     expect(await action('fix-pr').run!(host, on)).toEqual({ ok: false, error: 'This session has no pull request to fix.' })
   })
 
   test("an open request's Close closes the session's request, or a copy's", async () => {
-    expect(await action('close-pr').run!(host, { projectId: 'p1', agentId: 'r1', repo: 'docs' })).toEqual({ ok: true, said: 'Closed PR #7.' })
-    expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { agentId: 'r1', repo: 'docs' })
+    expect(await action('close-pr').run!(host, { projectId: 'p1', sessionId: 'r1', repo: 'docs' })).toEqual({ ok: true, said: 'Closed PR #7.' })
+    expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { sessionId: 'r1', repo: 'docs' })
     // Its page is a link, nothing it runs.
     expect(action('pr-page').run).toBeUndefined()
   })

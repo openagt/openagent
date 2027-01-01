@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { appendInbox, promptLines, takeInbox, type DriverModel, type CodingAgent } from '@openagt/agent-driver'
 import { openSessions, waitingPath, type LocalSessions, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
-import { AGENT_ID_ENV } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV } from '@openagt/sessions/folder'
 import type { Plugins } from '@openagt/plugins'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { FAKE_SESSION } from './fixture.js'
@@ -45,7 +45,7 @@ function detach(repo: string, args: string[], env: Record<string, string | undef
   const defined = Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined))
   // Marked with its session's id, as agent-runner's is: what it starts is found as the session's (#2608).
   const id = args[1]
-  spawn(process.execPath, [FAKE_SESSION, ...args], { cwd: repo, env: { ...process.env, ...defined, ...(id !== undefined ? { [AGENT_ID_ENV]: id } : {}) }, detached: true, stdio: 'ignore' }).unref()
+  spawn(process.execPath, [FAKE_SESSION, ...args], { cwd: repo, env: { ...process.env, ...defined, ...(id !== undefined ? { [SESSION_ID_ENV]: id } : {}) }, detached: true, stdio: 'ignore' }).unref()
 }
 
 async function spawnSession(repo: string, session: SpawnedSession): Promise<void> {

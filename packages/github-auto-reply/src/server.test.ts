@@ -19,9 +19,9 @@ test("a session's page reads what the session owes, in the project's folder; an 
     // An id from a page that names no session, whose list would be a file of another name: never read.
     await updateOwed(owedPath(root, '../r1'), () => [line])
     const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids?.includes('r1') ? [sessionSummary({ id: 'r1' })] : []) }) })
-    assert.deepEqual(await owed(host, { agentId: 'r1' }), [line])
-    assert.deepEqual(await owed(host, { agentId: '../r1' }), [])
-    assert.deepEqual(await owed(host, { agentId: 7 as unknown as string }), [])
+    assert.deepEqual(await owed(host, { sessionId: 'r1' }), [line])
+    assert.deepEqual(await owed(host, { sessionId: '../r1' }), [])
+    assert.deepEqual(await owed(host, { sessionId: 7 as unknown as string }), [])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -42,7 +42,7 @@ export function DashboardPage({
   scope,
   start,
 }: {
-  /** The box that starts a session (StartAgentForm), a card the person arranges as any other: in the picked project, else in none. */
+  /** The box that starts a session (StartSessionForm), a card the person arranges as any other: in the picked project, else in none. */
   start: ReactNode
   /** What is known of what waits on the person: until it is read, by this visit or an earlier one, no card is drawn after the card of it. */
   waitingState: ReadState

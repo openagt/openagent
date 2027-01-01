@@ -38,8 +38,8 @@ const listeners = new Set<() => void>()
 const NONE: readonly string[] = []
 
 /** The name the panes of a page are kept under: the agent's, or the "New agent session" page's own. */
-export function panesPage(projectId: string, agentId: string | null | undefined): string {
-  return agentId ? `${projectId}/${agentId}` : 'new'
+export function panesPage(projectId: string, sessionId: string | null | undefined): string {
+  return sessionId ? `${projectId}/${sessionId}` : 'new'
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

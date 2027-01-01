@@ -30,7 +30,7 @@ const kept = new Map<string, { at: number; measure: Promise<Checkouts> }>()
 async function measure(repo: string, use: DiskUse, home: string): Promise<Checkouts> {
   const [entries, left] = await Promise.all([worktreeDirEntries(repo), leftScratches(home, repo)])
   if (entries.length === 0 && left.length === 0) return { count: 0, bytes: 0 }
-  const scratches = entries.map(entry => scratchFolder(home, entry.agentId))
+  const scratches = entries.map(entry => scratchFolder(home, entry.sessionId))
   const there = await Promise.all(scratches.map(path => stat(path).then(found => found.isDirectory(), () => false)))
   const kib = await use([...(entries.length > 0 ? [join(repo, BRANCHES_DIR)] : []), ...scratches.filter((_, i) => there[i]), ...left])
   return { count: entries.length, ...(kib !== undefined ? { bytes: kib * 1024 } : {}) }

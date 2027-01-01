@@ -14,7 +14,7 @@ export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof impor
 /** A session, or one of its copies of repos (`repo`), as a place names it. */
 export interface WorkOn {
   projectId: string
-  agentId: string
+  sessionId: string
   repo?: string
 }
 
@@ -24,10 +24,10 @@ const shared = new Map<string, { at: number; read: Promise<Handoff | null> }>()
 
 /** What the session's branch, or a copy's, holds: one read shared by the places that ask within a second. */
 export function readHandoff(host: Pick<ModuleHost, 'call'>, on: WorkOn): Promise<Handoff | null> {
-  const key = `${on.projectId}\n${on.agentId}\n${on.repo ?? ''}`
+  const key = `${on.projectId}\n${on.sessionId}\n${on.repo ?? ''}`
   const known = shared.get(key)
   if (known && Date.now() - known.at < SHARED_MS) return known.read
-  const read = server(host).handoff(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })
+  const read = server(host).handoff(on.projectId, { sessionId: on.sessionId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })
   shared.set(key, { at: Date.now(), read })
   read.catch(() => shared.delete(key))
   return read
@@ -35,7 +35,7 @@ export function readHandoff(host: Pick<ModuleHost, 'call'>, on: WorkOn): Promise
 
 /** Forget what was read of the session's branch: a press changed it. */
 export function forgetHandoff(on: WorkOn): void {
-  shared.delete(`${on.projectId}\n${on.agentId}\n${on.repo ?? ''}`)
+  shared.delete(`${on.projectId}\n${on.sessionId}\n${on.repo ?? ''}`)
 }
 
 /** How often a branch is read while nothing is moving: a push or a merge from a terminal changes what it says. */
@@ -96,7 +96,7 @@ export interface Standing {
  * while the branch is still settling after a turn ({@link useSettling}), every fifteen at rest.
  */
 export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false, working = false, whileWorking = false }: Standing): { handoff: Handoff | null; state: ReadState } {
-  const key = `git-branches:handoff:${on.projectId}:${on.agentId}${on.repo !== undefined ? `:${on.repo}` : ''}`
+  const key = `git-branches:handoff:${on.projectId}:${on.sessionId}${on.repo !== undefined ? `:${on.repo}` : ''}`
   // A session that works again writes to its branch: the answer remembered from before is not the
   // one shown when the session ends, which would put the last step back for a moment.
   useEffect(() => {
@@ -104,7 +104,7 @@ export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false
   }, [working, key])
   const [everyMs, setEveryMs] = useState(REST_MS)
   const reads = ended || (working && whileWorking)
-  const { value, state, reload, refresh } = usePolled<Handoff | null>(reads ? () => readHandoff(host, on) : null, null, everyMs, [on.projectId, on.agentId, on.repo, reads], { remember: key, stored: true })
+  const { value, state, reload, refresh } = usePolled<Handoff | null>(reads ? () => readHandoff(host, on) : null, null, everyMs, [on.projectId, on.sessionId, on.repo, reads], { remember: key, stored: true })
   // The session's turn has just ended: its branch is read every second until it has something to say,
   // since the session's own last commit lands moments after its turn does.
   const settling = useSettling(working, handoffSays(value))
@@ -129,17 +129,17 @@ const CHECKOUT_MS = 10_000
  * and every second for a while after, as the branch is: the session's clean-up pushes and removes its
  * checkout then.
  */
-export function useWorktree(host: ModuleHost, projectId: string, agentId: string, working: boolean): Worktree | null {
+export function useWorktree(host: ModuleHost, projectId: string, sessionId: string, working: boolean): Worktree | null {
   const [everyMs, setEveryMs] = useState(CHECKOUT_MS)
   const { value, refresh } = usePolled<Worktree | null>(
-    () => server(host).worktree(projectId, { agentId }),
+    () => server(host).worktree(projectId, { sessionId }),
     null,
     everyMs,
-    [projectId, agentId],
+    [projectId, sessionId],
     // A session seen before, by this load or an earlier one, shows what was read last time at once,
     // while it is read again. One never seen shows no facts until its own answer: never the
     // previous session's, which read as this one's for the beat the read took.
-    { remember: `git-branches:worktree:${projectId}:${agentId}`, stored: true },
+    { remember: `git-branches:worktree:${projectId}:${sessionId}`, stored: true },
   )
   const settling = useSettling(working)
   useEffect(() => setEveryMs(settling ? SETTLING_EVERY_MS : CHECKOUT_MS), [settling])

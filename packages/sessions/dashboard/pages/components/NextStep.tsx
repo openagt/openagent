@@ -91,7 +91,7 @@ export function useNextStep(session: UiChatPartProps): {
     return () => observer.disconnect()
   }, [read, rows])
   // What the last press said, while no step waits: once the session's request moves on it is old news.
-  const { said, forget } = usePressSaid(session.projectId, session.agentId)
+  const { said, forget } = usePressSaid(session.projectId, session.sessionId)
   const prState = session.pr?.state
   const prSeen = useRef(prState)
   useEffect(() => {

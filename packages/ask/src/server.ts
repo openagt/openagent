@@ -54,17 +54,17 @@ function answerOf(question: Question, given: unknown): QuestionAnswered | { erro
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value.trim() : undefined)
 
 /**
- * Answer question `question` that session `agentId` waits on (#304, #1774). Answered once, a question
+ * Answer question `question` that session `sessionId` waits on (#304, #1774). Answered once, a question
  * takes no second answer, from any tab, until the session goes on from it: the resumed session
  * writes its first line seconds later, and until then the question is still open.
  */
-export const answer = act(async (host: RpcHost, input: { agentId: string; question: string } & Answers): Promise<Answered> => {
-  const agentId = text(input?.agentId)
+export const answer = act(async (host: RpcHost, input: { sessionId: string; question: string } & Answers): Promise<Answered> => {
+  const sessionId = text(input?.sessionId)
   const id = text(input?.question)
-  if (!agentId || !id) return { ok: false, error: 'which run, and which of its questions?' }
-  const key = `${host.root}\0${agentId}`
+  if (!sessionId || !id) return { ok: false, error: 'which run, and which of its questions?' }
+  const key = `${host.root}\0${sessionId}`
   return inTurn(key, async (): Promise<Answered> => {
-    const open = await projectSessions(host).questions(agentId)
+    const open = await projectSessions(host).questions(sessionId)
     const held = given.get(key)
     for (const asked of held?.keys() ?? []) if (!open.some(question => question.id === asked)) held?.delete(asked)
     if (held?.size === 0) given.delete(key)
@@ -91,7 +91,7 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
     const line: InboxLine = answers.length === 1 && first.answer !== undefined ? { kind: 'answer', question: first.question, answer: first.answer } : { kind: 'message', text: said }
     const answered = first.answer
     try {
-      await projectSessions(host).say(agentId, line)
+      await projectSessions(host).say(sessionId, line)
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }

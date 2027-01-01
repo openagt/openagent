@@ -42,7 +42,7 @@ test("a session's skills are linked into its checkout for every coding agent, wi
     await git(['add', '-A'], repo)
     await commit(repo, 'init')
     const [queue, tickets] = await Promise.all([skillPackage(base, 'queue'), skillPackage(base, 'tickets')])
-    const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
+    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
     const project: ProjectRef = { id: 'shop', name: 'shop', dir: repo }
     const skills = [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }, { name: 'tickets', dir: tickets, command: 'tickets' }]
     const commands = await linkSkills({ id: 'a1', project, workspace: checkout, options: { project: ['tickets'] }, settings: memorySettings() }, skills)
@@ -72,7 +72,7 @@ test("a session's commands still run after the project installs its packages: th
     const tickets = await skillPackage(base, 'tickets')
     await writeFile(join(tickets, 'bin', 'tickets'), '#!/bin/sh\necho "the tickets of $PWD"\n')
     await chmod(join(tickets, 'bin', 'tickets'), 0o755)
-    const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
+    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
     const skills = [{ name: 'tickets', dir: tickets, command: 'tickets' }]
     const path = await linkSkills({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, settings: memorySettings() }, skills)
     // What `pnpm install` (or npm, yarn, bun) does to the folder: written anew, nothing of ours kept.
@@ -133,7 +133,7 @@ test("the skills installed on the computer are linked beside the modules' as the
       await writeFile(join(installed, name, 'SKILL.md'), `---\nname: ${name}\ndescription: The installed ${name}.\n---\n`)
     }
     const queue = await skillPackage(base, 'queue')
-    const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
+    const { path: checkout } = await createCheckout(repo, { sessionId: 'a1' })
     const skills = [{ name: 'queue', dir: queue, command: 'queue' }]
     const project = { id: 'shop', name: 'shop', dir: repo }
     const settings = memorySettings()

@@ -37,8 +37,8 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
 }))
 // The frame around the feed is not under test: the bar and composer reach for session state of
 // their own, and the swap decision this file cares about is visible in the feed alone.
-vi.mock('./AgentActionBar.js', () => ({
-  AgentActionBar: ({ live, ready, retainedWorktree, stands, onToggle }: { live?: boolean; ready?: boolean; retainedWorktree?: boolean; stands?: { state: string; word: string }; onToggle?: () => void }) => (
+vi.mock('./SessionActionBar.js', () => ({
+  SessionActionBar: ({ live, ready, retainedWorktree, stands, onToggle }: { live?: boolean; ready?: boolean; retainedWorktree?: boolean; stands?: { state: string; word: string }; onToggle?: () => void }) => (
     <>
       <span data-testid="bar-status">{String(stands?.state)}</span>
       <span data-testid="bar-word">{stands?.word}</span>
@@ -56,8 +56,8 @@ const edited: string[] = []
 const givenBack: string[] = []
 /** Why each of those was given back, as the box says it. */
 const givenWhy: string[] = []
-vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, step, overBox, publish }: { publish?: string; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean; stopping?: true }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
+vi.mock('./SessionComposer.js', () => ({
+  SessionComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, step, overBox, publish }: { publish?: string; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean; stopping?: true }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack)
       giveBack.current = (text, _attachments, why) => {
@@ -84,18 +84,18 @@ vi.mock('./AgentComposer.js', () => ({
   },
 }))
 
-const { AgentView } = await import('./AgentView.js')
+const { SessionView } = await import('./SessionView.js')
 
 const LIVE_EVENTS = [{ kind: 'log', message: 'the channel delivered this line' }] as SessionEvent[]
 const ARCHIVED = [{ kind: 'log', message: 'the archive delivered this line' }] as SessionEvent[]
 
-const view = (over: Partial<Parameters<typeof AgentView>[0]> = {}) => (
-  <AgentView projectId="p1" agentId="session-1" events={LIVE_EVENTS} live={false} files={[]} {...over} />
+const view = (over: Partial<Parameters<typeof SessionView>[0]> = {}) => (
+  <SessionView projectId="p1" sessionId="session-1" events={LIVE_EVENTS} live={false} files={[]} {...over} />
 )
 
 /** A module's row of the session's work (`chat.part` at `work`), saying what the view told it. */
-const Work = ({ agentId, working, ended, saving, projectName, pr }: UiChatPartProps) => (
-  <div data-testid="work-row" data-agent={agentId} data-working={String(working)} data-ended={String(ended)} data-saving={String(saving)} data-project={projectName ?? ''} data-pr={pr ? `${pr.number} ${pr.state ?? ''} ${pr.title ?? ''}` : ''} />
+const Work = ({ sessionId, working, ended, saving, projectName, pr }: UiChatPartProps) => (
+  <div data-testid="work-row" data-agent={sessionId} data-working={String(working)} data-ended={String(ended)} data-saving={String(saving)} data-project={projectName ?? ''} data-pr={pr ? `${pr.number} ${pr.state ?? ''} ${pr.title ?? ''}` : ''} />
 )
 const WORK: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'project', View: Work, package: '@openagt/git-branches', projects: ['p1'] }
 const withWork = (ui: ReactNode) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [WORK] } })}>{ui}</ModulesContext.Provider>
@@ -110,11 +110,11 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('AgentView event source (#1026/#1383)', () => {
+describe('SessionView event source (#1026/#1383)', () => {
   test('a finished session swaps to its archived log once it has events', async () => {
     readLog.mockResolvedValue(ARCHIVED)
     render(view())
-    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'session-1' }))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { sessionId: 'session-1' }))
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
     expect(screen.queryByText(/the channel delivered this line/)).toBeNull()
   })
@@ -132,7 +132,7 @@ describe('AgentView event source (#1026/#1383)', () => {
   test('a finished session with nothing anywhere still says its log is empty', async () => {
     readLog.mockResolvedValue([])
     render(view({ events: [] }))
-    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'session-1' }))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { sessionId: 'session-1' }))
     await waitFor(() => expect(screen.getByText("This session's log is empty.")).toBeTruthy())
   })
 
@@ -178,7 +178,7 @@ describe('AgentView event source (#1026/#1383)', () => {
   })
 })
 
-describe('AgentView: a continued session reads as going', () => {
+describe('SessionView: a continued session reads as going', () => {
   test('once the feed showed the new turn, the session stays going while the archive catches up and the poll has not said so yet, and ends with the turn', async () => {
     const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'first turn' }, { kind: 'end', ok: true }] as SessionEvent[]
     const going = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'second turn' }] as SessionEvent[]
@@ -211,7 +211,7 @@ describe('AgentView: a continued session reads as going', () => {
   })
 })
 
-describe("AgentView: the rows of the session's work in its Activity panel", () => {
+describe("SessionView: the rows of the session's work in its Activity panel", () => {
   test("the modules' rows sit in the Changes of the Activity panel, beside the chat", () => {
     render(withWork(view()))
     const panel = screen.getByRole('complementary', { name: 'Activity panel' })
@@ -249,17 +249,17 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     folder.mockResolvedValue('/w')
     render(view())
     await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))
-    expect(folder).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
+    expect(folder).toHaveBeenCalledWith('p1', { sessionId: 'session-1' })
     cleanup()
     folder.mockResolvedValue(null)
-    render(view({ agentId: 'session-2' }))
-    await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { agentId: 'session-2' }))
+    render(view({ sessionId: 'session-2' }))
+    await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { sessionId: 'session-2' }))
     expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('false')
   })
 })
 
 // The Resume offer (#1391) moved into the composer's submit slot (#1455): its when-offered rules
-// are AgentComposer's now, tested there — AgentView only hands `outcome` down.
+// are SessionComposer's now, tested there — SessionView only hands `outcome` down.
 
 describe('the bar shows its facts together (run switch)', () => {
   test("an ended session's bar is ready once its log is read, not before", async () => {
@@ -418,7 +418,7 @@ describe('the strip on a session its usage limit stopped', () => {
     limitStop.mockResolvedValue({ window: 'five_hour', resetsAt: Date.now() + 3_600_000, agent: 'Claude' })
     render(view({ live: false, events: [] }))
     expect(await screen.findByText(/Stopped at Claude's five-hour usage limit/)).toBeTruthy()
-    expect(limitStop).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
+    expect(limitStop).toHaveBeenCalledWith('p1', { sessionId: 'session-1' })
     cleanup()
     limitStop.mockClear()
     render(view({ live: true }))
@@ -428,7 +428,7 @@ describe('the strip on a session its usage limit stopped', () => {
   })
 })
 
-describe('AgentView: what the top bar opens to', () => {
+describe('SessionView: what the top bar opens to', () => {
   test('an ended agent: the agent, model and spend strip, and no list of commits or files', async () => {
     readLog.mockResolvedValue(ARCHIVED)
     render(view())
@@ -533,10 +533,10 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     const id = `m${queuedIds}`
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { sessionId: 'session-1' })
     edited.length = 0
     fireEvent.click(screen.getByRole('button', { name: 'Cancel and edit message' }))
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', id })
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', id })
     expect(edited).toEqual(['and then this'])
     expect(queuedBoxes()).toHaveLength(0)
   })
@@ -571,17 +571,17 @@ describe('a message sent while the agent works', () => {
     expect(bar.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Send now: the session hands it to the agent at its next step, and it waits in the chat as the others do.
     fireEvent.click(within(within(bar).getAllByRole('listitem')[0]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: first })
+    expect(sendNow).toHaveBeenCalledWith('p1', { sessionId: 'session-1', id: first })
     await waitFor(() => expect(queuedBoxes().map(box => box.textContent)).toEqual(['after the turn']))
     expect(within(screen.getByRole('region', { name: 'Queued messages' })).getByText('1 message queued')).toBeTruthy()
     // Edit takes it back into the box; remove takes it back, and that is all.
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: second })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', id: second })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     fireEvent.click(screen.getByText('queue-later'))
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Remove' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: `m${queuedIds}` })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', id: `m${queuedIds}` })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
@@ -615,10 +615,10 @@ describe('a message sent while the agent works', () => {
     expect(queuedBoxes()).toHaveLength(0)
     expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go'])
     fireEvent.click(within(within(bar()).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: 'p1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { sessionId: 'session-1', id: 'p1' })
     await waitFor(() => expect(within(bar()).getAllByRole('listitem')).toHaveLength(1))
     fireEvent.click(within(bar()).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', id: 'g1' })
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', id: 'g1' })
     expect(edited).toEqual(["@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?"])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     // Removed on another device: the log says it is no longer queued.
@@ -659,7 +659,7 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
     expect((await screen.findByRole('alert')).textContent).toBe('session A could not be reached')
-    page.rerender(view({ agentId: 'session-2', live: true, events: [start('go'), text] }))
+    page.rerender(view({ sessionId: 'session-2', live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-one'))
     expect(screen.queryByRole('alert')).toBeNull()
     let answer: (outcome: unknown) => void = () => {}
@@ -669,7 +669,7 @@ describe('a message sent while the agent works', () => {
     expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
     await act(async () => answer({ ok: false, error: 'session B refused it late' }))
     expect(screen.getByRole('alert').textContent).toBe('session A could not be reached')
-    page.rerender(view({ agentId: 'session-2', live: true, events: [start('go'), text] }))
+    page.rerender(view({ sessionId: 'session-2', live: true, events: [start('go'), text] }))
     expect(screen.getByRole('alert').textContent).toBe('session B refused it late')
   })
 
@@ -684,9 +684,9 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: before }))
     expect(queuedBoxes().map(n => n.textContent)).toEqual(['and then this', 'and then this'])
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'session-1' })
+    expect(sendNow).toHaveBeenCalledWith('p1', { sessionId: 'session-1' })
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel and edit message' })[0]!)
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', id: first })
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', id: first })
     const read = [...before, { kind: 'driver', event: { type: 'steered', text: 'and then this', id: second } } as SessionEvent]
     rerender(view({ live: true, events: read }))
     expect(queuedBoxes()).toHaveLength(0)
@@ -722,7 +722,7 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-one'))
     expect(queuedBoxes()).toHaveLength(1)
-    rerender(view({ agentId: 'session-2', live: true, events: [start('other'), text] }))
+    rerender(view({ sessionId: 'session-2', live: true, events: [start('other'), text] }))
     expect(queuedBoxes()).toHaveLength(0)
   })
 
@@ -748,11 +748,11 @@ describe('a message sent while the agent works', () => {
       givenBack.length = 0
       const before = [start('go'), text]
       const stopped = [...before, { kind: 'end', ok: false, stopped: true }] as SessionEvent[]
-      /** Send one in `agentId` as it stops, and wait `ms` once it has stopped. */
-      const sendAsItStops = async (agentId: string, ms: number) => {
-        const { rerender } = render(view({ agentId, live: true, events: before }))
+      /** Send one in `sessionId` as it stops, and wait `ms` once it has stopped. */
+      const sendAsItStops = async (sessionId: string, ms: number) => {
+        const { rerender } = render(view({ sessionId, live: true, events: before }))
         fireEvent.click(screen.getByText('queue-stopping'))
-        rerender(view({ agentId, live: false, card: { status: 'stopped' }, events: stopped }))
+        rerender(view({ sessionId, live: false, card: { status: 'stopped' }, events: stopped }))
         await act(async () => {})
         act(() => void vi.advanceTimersByTime(ms))
         return rerender
@@ -1091,7 +1091,7 @@ describe('a session just started', () => {
 
   test('a session long at work, switched to while its replay is out, never shows its prompt alone with the start line: its chat comes when its log does', () => {
     const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 756_000).toISOString() }
-    const { rerender } = render(view({ agentId: 'session-2', live: true, events: [], replayed: false, card }))
+    const { rerender } = render(view({ sessionId: 'session-2', live: true, events: [], replayed: false, card }))
     expect(screen.queryByText(/^Starting/)).toBeNull()
     expect(screen.queryByText('Move the cart')).toBeNull()
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
@@ -1100,7 +1100,7 @@ describe('a session just started', () => {
       { kind: 'coding-agent-session' },
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
     ] as SessionEvent[]
-    rerender(view({ agentId: 'session-2', live: true, events: log, card }))
+    rerender(view({ sessionId: 'session-2', live: true, events: log, card }))
     expect(screen.getByText('Move the cart')).toBeTruthy()
     expect(screen.getByText('The cart is moved.')).toBeTruthy()
     expect(screen.queryByText(/^Starting/)).toBeNull()
@@ -1108,7 +1108,7 @@ describe('a session just started', () => {
 
   test('a working session whose replay is slow says it is loading, once the page stops waiting, and never draws a turn of it before its log is in', async () => {
     const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 1_286_000).toISOString() }
-    const { rerender } = render(view({ agentId: 'session-3', live: true, events: [], replayed: false, card }))
+    const { rerender } = render(view({ sessionId: 'session-3', live: true, events: [], replayed: false, card }))
     expect(await screen.findByText('Loading session…', undefined, { timeout: 3000 })).toBeTruthy()
     expect(screen.queryByText('Move the cart')).toBeNull()
     const log = [
@@ -1116,7 +1116,7 @@ describe('a session just started', () => {
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
       { kind: 'driver', event: { type: 'start', prompt: 'Now the checkout' } },
     ] as SessionEvent[]
-    rerender(view({ agentId: 'session-3', live: true, events: log, card }))
+    rerender(view({ sessionId: 'session-3', live: true, events: log, card }))
     expect(screen.queryByText('Loading session…')).toBeNull()
     expect(screen.getByText('Now the checkout')).toBeTruthy()
   })
@@ -1152,7 +1152,7 @@ describe('a session just started', () => {
     expect(step().getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[data-slot="message-scroller"]')).toBe(scroller)
     // Another agent: its step is folded, and its chat is a scroller of its own, at its own place.
-    rerender(view({ agentId: 'session-2', live: true, events, card: { ...card, workspace: '/repo/.branches/agent-2', branch: 'agent-2' } }))
+    rerender(view({ sessionId: 'session-2', live: true, events, card: { ...card, workspace: '/repo/.branches/agent-2', branch: 'agent-2' } }))
     expect(step().getAttribute('aria-expanded')).toBe('false')
     expect(document.querySelector('[data-slot="message-scroller"]')).not.toBe(scroller)
   })
@@ -1167,7 +1167,7 @@ describe('a session just started', () => {
   })
 })
 
-describe('AgentView: a message sent to continue an ended session', () => {
+describe('SessionView: a message sent to continue an ended session', () => {
   const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as SessionEvent
   const ended = [start('Add a page'), { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as SessionEvent[]
 

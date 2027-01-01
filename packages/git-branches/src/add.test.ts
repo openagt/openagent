@@ -62,7 +62,7 @@ test('the command reads the projects and the session from its environment, print
   const err: string[] = []
   try {
     process.env.OPENAGENT_PROJECTS = JSON.stringify([{ name: 'shop', dir: '/w/shop' }])
-    process.env.OPENAGENT_SESSION = 'session1'
+    process.env.OPENAGENT_SESSION_ID = 'session1'
     assert.equal(await runCli(['add', 'billing'], { cwd: tmpdir(), stdout: line => out.push(line), stderr: line => err.push(line) }, git), 1)
     assert.equal(JSON.parse(out[0]!).reason, 'unknown-project')
     assert.equal(err[0], 'no project named billing; the projects are shop')
@@ -78,7 +78,7 @@ test('a copy the command makes now is made ready as the session was told, in the
   try {
     process.env.XDG_CONFIG_HOME = at.dir
     process.env.OPENAGENT_PROJECTS = JSON.stringify([{ name: 'shop', dir: at.shop }])
-    process.env.OPENAGENT_SESSION = 'session1'
+    process.env.OPENAGENT_SESSION_ID = 'session1'
     process.env[COPY_READY_ENV] = JSON.stringify([
       [process.execPath, '-e', 'console.log(JSON.stringify({ fork: "agent/shop", in: process.cwd() }))'],
       [process.execPath, '-e', 'console.error("GitHub was not reached"); process.exit(1)'],

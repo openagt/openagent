@@ -6,7 +6,7 @@ import type { LocalSessions, SessionRef } from '../../engine/host.js'
 import { NO_WINDOW } from '../../browser.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { refOf } from '../ref-of.js'
-import { doingOf, type AgentDoing } from './doing.js'
+import { doingOf, type SessionDoing } from './doing.js'
 import { sessionInfo, type SessionInfo } from './facts.js'
 
 // What the pages read of a session: the part of its log they show, and what they say of it beside.
@@ -15,15 +15,15 @@ import { sessionInfo, type SessionInfo } from './facts.js'
 /** What is read of the call: the project the session is in. */
 type ReadHost = Pick<RpcHost, 'project'>
 
-/** Every event of the session `agentId`, as they are now, waited for at most `within` ms; none for a session that is not there. */
-async function logOf(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agentId: string, within?: number): Promise<SessionEvent[]> {
-  const ref = await refOf(host, agentId)
+/** Every event of the session `sessionId`, as they are now, waited for at most `within` ms; none for a session that is not there. */
+async function logOf(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, sessionId: string, within?: number): Promise<SessionEvent[]> {
+  const ref = await refOf(host, sessionId)
   return ref ? sessions.log(ref, within).catch(() => []) : []
 }
 
 /** The end of a session's log, as its page opens on it (sessions' `log-window.ts`): its last turn or so, each call without what it printed. */
-export async function logEnd(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agentId: string): Promise<LogWindow> {
-  return windowOf(await logOf(sessions, host, agentId))
+export async function logEnd(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, sessionId: string): Promise<LogWindow> {
+  return windowOf(await logOf(sessions, host, sessionId))
 }
 
 /**
@@ -31,25 +31,25 @@ export async function logEnd(sessions: Pick<LocalSessions, 'log'>, host: ReadHos
  * to the first line it holds: whole turns, up to `upTo` when the lines the page's stream holds start
  * later than `before`.
  */
-export async function logBatch(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, { agentId, before, upTo }: { agentId: string; before: number; upTo?: number }): Promise<LogWindow> {
+export async function logBatch(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, { sessionId, before, upTo }: { sessionId: string; before: number; upTo?: number }): Promise<LogWindow> {
   if (!Number.isInteger(before) || before < 0 || (upTo !== undefined && !Number.isInteger(upTo))) return NO_WINDOW
-  return windowBefore(await logOf(sessions, host, agentId), before, upTo)
+  return windowBefore(await logOf(sessions, host, sessionId), before, upTo)
 }
 
 /** What one call of a session printed: a page is not sent it until the call's row is opened. */
-export async function printedBy(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, { agentId, callId }: { agentId: string; callId: string }): Promise<CallDetail> {
-  return callDetail(await logOf(sessions, host, agentId), String(callId))
+export async function printedBy(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, { sessionId, callId }: { sessionId: string; callId: string }): Promise<CallDetail> {
+  return callDetail(await logOf(sessions, host, sessionId), String(callId))
 }
 
 /** The text a session's log names `name` (`GivenItem.kept`), as it was for the session: a page asks for it as it is opened. Null when it is not kept here. */
-export async function textKept(sessions: Pick<LocalSessions, 'kept'>, host: ReadHost, { agentId, name }: { agentId: string; name: string }): Promise<string | null> {
-  return (await refOf(host, agentId)) ? ((await sessions.kept(String(name))) ?? null) : null
+export async function textKept(sessions: Pick<LocalSessions, 'kept'>, host: ReadHost, { sessionId, name }: { sessionId: string; name: string }): Promise<string | null> {
+  return (await refOf(host, sessionId)) ? ((await sessions.kept(String(name))) ?? null) : null
 }
 
 /** What each of the named sessions of a project is doing now, by id, as its log says; one that is not working has no entry. */
-export async function doingNow(sessions: Pick<LocalSessions, 'list' | 'log'>, host: ReadHost, agentIds: string[]): Promise<Record<string, AgentDoing>> {
+export async function doingNow(sessions: Pick<LocalSessions, 'list' | 'log'>, host: ReadHost, sessionIds: string[]): Promise<Record<string, SessionDoing>> {
   const project = await host.project()
-  const working = (await sessions.list(project, { ids: agentIds }).catch(() => [])).filter(session => session.status === 'working')
+  const working = (await sessions.list(project, { ids: sessionIds }).catch(() => [])).filter(session => session.status === 'working')
   const doing = await Promise.all(
     working.map(async ({ id, agent }) => {
       const said = doingOf(await logOf(sessions, host, id))
@@ -60,8 +60,8 @@ export async function doingNow(sessions: Pick<LocalSessions, 'list' | 'log'>, ho
 }
 
 /** The folder a session's work is in while it is there: an absolute path; none for a session with none left (one that ended with nothing to keep has its checkout removed). */
-export async function workFolder(sessions: Pick<LocalSessions, 'list'>, host: ReadHost, agentId: string): Promise<string | undefined> {
-  const ref = await refOf(host, agentId)
+export async function workFolder(sessions: Pick<LocalSessions, 'list'>, host: ReadHost, sessionId: string): Promise<string | undefined> {
+  const ref = await refOf(host, sessionId)
   return ref && folderThere((await listed(sessions, ref))?.checkout)
 }
 
@@ -89,11 +89,11 @@ export interface SessionMenuFacts {
 const MENU_WAIT_MS = 1_000
 
 /** A session's {@link SessionMenuFacts}, for its menu on its row in the sidebar: a list is sent none of them, and its page has them already. Null for a session that is not there. */
-export async function menuFactsOf(sessions: Pick<LocalSessions, 'list' | 'log'>, host: ReadHost, agentId: string): Promise<SessionMenuFacts | null> {
-  const ref = await refOf(host, agentId)
+export async function menuFactsOf(sessions: Pick<LocalSessions, 'list' | 'log'>, host: ReadHost, sessionId: string): Promise<SessionMenuFacts | null> {
+  const ref = await refOf(host, sessionId)
   if (!ref) return null
-  const [session, log] = await Promise.all([listed(sessions, ref), logOf(sessions, host, agentId, MENU_WAIT_MS)])
+  const [session, log] = await Promise.all([listed(sessions, ref), logOf(sessions, host, sessionId, MENU_WAIT_MS)])
   if (!session) return null
-  const resumeCommand = session.session?.resume
+  const resumeCommand = session.codingAgentSession?.resume
   return { session: sessionInfo(log), ...(resumeCommand !== undefined ? { resumeCommand } : {}), ownFolder: (await folderThere(session.checkout)) !== undefined }
 }

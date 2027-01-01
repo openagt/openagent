@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
@@ -26,8 +26,8 @@ const beta = { id: 'p2', name: 'beta', remote: 'github.com/me/project' }
 const ticket = (file: string, over: Record<string, unknown> = {}) => ({ file, title: file.replace(/\.md$/, ''), summary: '', date: '2026-08-01T00:00:00.000Z', planned: false, ...over })
 
 let host: FakeHost
-const render = (answers: Answers, agents: Parameters<typeof fakeHost>[1] = {}, modules: MountedModules = NO_MODULES) => {
-  host = fakeHost(answers, agents)
+const render = (answers: Answers, sessions: Parameters<typeof fakeHost>[1] = {}, modules: MountedModules = NO_MODULES) => {
+  host = fakeHost(answers, sessions)
   return renderWithHost(<HotTicketsCard projects={[alpha, beta]} />, host, modules)
 }
 
@@ -53,8 +53,8 @@ describe('HotTicketsCard', () => {
     expect(screen.getByText(/beta/)).toBeTruthy()
     expect(host.call).toHaveBeenCalledWith('p1', 'list', {})
     // Only the sessions holding a claim are asked for; a project with none claimed asks for no session.
-    expect(readAgents).toHaveBeenCalledWith('p1', { ids: ['someone'] })
-    expect(readAgents).toHaveBeenCalledTimes(1)
+    expect(readSessions).toHaveBeenCalledWith('p1', { ids: ['someone'] })
+    expect(readSessions).toHaveBeenCalledTimes(1)
   })
 
   test('a high-priority ticket in review stays off the card; a waiting one, of any priority, is in Waiting with what it waits on', async () => {
@@ -90,7 +90,7 @@ describe('HotTicketsCard', () => {
     expect(screen.getByRole('link', { name: 'held' }).getAttribute('href')).toBe('/p1/tickets/held.md')
     // The session at work opens from the mark that says so.
     fireEvent.click(screen.getByRole('link', { name: 'Its session is working, claimed by login-page: open the session' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-1')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-1')
   })
 
   test('a claim is told apart by its session: one at work, or waiting on an answer, is being worked on; one whose session stopped holds the ticket for nobody', async () => {
@@ -131,7 +131,7 @@ describe('HotTicketsCard', () => {
     await screen.findByText('left')
     expect(screen.queryByRole('button', { name: 'Add to queue' })).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'Continue' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-3')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-3')
     const reads = host.call.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
     await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', 'left.md', '--force'], 'tickets'))

@@ -28,7 +28,7 @@ import { useStop } from './use-stop.js'
 /** Which session a menu is of, and what it says of it. */
 export interface SessionMenuOf {
   projectId: string
-  agentId: string
+  sessionId: string
   /** The session works: its menu offers Stop, and no delete. */
   live: boolean
   /** The session's name, as its rename starts from it and the question before a delete says it. */
@@ -48,7 +48,7 @@ export interface SessionMenuOf {
 }
 
 /**
- * A session's menu, the same wherever it opens: its name in its page's top bar (AgentActionsMenu),
+ * A session's menu, the same wherever it opens: its name in its page's top bar (SessionActionsMenu),
  * its row in the sidebar (SessionRowMenu). Its pin, its rename, the link to its page, its folder, its editor, its
  * session link, the command that resumes it, the modules' items (git-branches' Remove worktree, the git
  * host's Open on the host), and Stop, Delete. `overlay` is drawn beside the menu, not in it: the
@@ -58,7 +58,7 @@ export interface SessionMenuOf {
  * the message box. The editor keeps its preferred-editor submenu; Rename and Delete open their dialogs
  * (a menu item cannot also be the dialog's trigger, so each dialog is controlled).
  */
-export function useSessionMenu({ projectId, agentId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
+export function useSessionMenu({ projectId, sessionId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
   const codingAgentSessionLink = describeCodingAgentSessionLink(session)
 
   // Whether this session still has a checkout of its own. A live agent is working in one; a finished
@@ -82,12 +82,12 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
     })
   }
   const host = useModuleHost()
-  const pin = usePin(agentId)
+  const pin = usePin(sessionId)
   // Per session, as in the composer: the page keeps this menu from one session to the next, and an answer is the session's it was pressed in.
-  const { busy, error, run } = useAction(agentId)
+  const { busy, error, run } = useAction(sessionId)
 
   // The message box's Stop and this one are one press (`use-stop.ts`).
-  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
+  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, sessionId, live)
   const failed = error ?? stopError
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
   const down = useOpenAgentDown()
@@ -97,22 +97,22 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // The session being renamed, for the same reason.
   const [renaming, setRenaming] = useState<string | null>(null)
 
-  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Could not open the folder.')
+  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { sessionId, target }), 'Could not open the folder.')
 
   const deletable = !!onDeleted && !live
   // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.
-  const offered = useMenuActions('chat.menu', { projectId, agentId }, projectId, open)
+  const offered = useMenuActions('chat.menu', { projectId, sessionId }, projectId, open)
 
   const items = (
     <>
       <DropdownMenuItem disabled={!pin.toggle} onClick={pin.toggle}>
         {pin.pinned ? <PinOff className="h-3.5 w-3.5 shrink-0" /> : <Pin className="h-3.5 w-3.5 shrink-0" />} {pin.pinned ? 'Unpin' : 'Pin'}
       </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => setRenaming(agentId)}>
+      <DropdownMenuItem onClick={() => setRenaming(sessionId)}>
         <Pencil className="h-3.5 w-3.5 shrink-0" /> Rename…
       </DropdownMenuItem>
       {/* The address of its page. Stays open on click so the confirmation is visible. */}
-      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.agentHref(projectId, agentId), window.location.origin).href)}>
+      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.sessionHref(projectId, sessionId), window.location.origin).href)}>
         {copied === 'link' ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <Link className="h-3.5 w-3.5 shrink-0" />} {copied === 'link' ? 'Copied' : 'Copy link'}
       </DropdownMenuItem>
       {/* Named for what it actually opens (#1195): once a session's worktree is gone this
@@ -185,7 +185,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       )}
 
       {deletable && (
-        <DropdownMenuItem onClick={() => setConfirmDelete(agentId)} className="text-danger">
+        <DropdownMenuItem onClick={() => setConfirmDelete(sessionId)} className="text-danger">
           <Trash2 className="h-3.5 w-3.5 shrink-0" /> Delete session…
         </DropdownMenuItem>
       )}
@@ -196,11 +196,11 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   const overlay = (
     <>
       {offered.overlay}
-      {renaming === agentId && <RenameSession projectId={projectId} agentId={agentId} name={name} onDone={() => setRenaming(null)} />}
+      {renaming === sessionId && <RenameSession projectId={projectId} sessionId={sessionId} name={name} onDone={() => setRenaming(null)} />}
       {onDeleted && (
         <ConfirmDialog
-          open={confirmDelete === agentId}
-          onOpenChange={open => setConfirmDelete(open ? agentId : null)}
+          open={confirmDelete === sessionId}
+          onOpenChange={open => setConfirmDelete(open ? sessionId : null)}
           title="Delete this session?"
           body={
             <>
@@ -216,7 +216,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           fallbackError="Could not delete the session."
-          onConfirm={() => projectSessions.remove(projectId, { agentId })}
+          onConfirm={() => projectSessions.remove(projectId, { sessionId })}
           onSuccess={onDeleted}
         />
       )}
@@ -260,7 +260,7 @@ export function SessionRowMenu({
   /** What takes the keyboard once the menu shuts, but for an item that opened a dialog: the row's ⋯, wherever the row is by then. */
   returnTo: () => HTMLElement | null
 }) {
-  const read = useSessionMenuFacts(of.projectId, of.agentId, of.live, opened)
+  const read = useSessionMenuFacts(of.projectId, of.sessionId, of.live, opened)
   const facts = read.state === 'read' ? read.facts : null
   const menu = useSessionMenu(
     {

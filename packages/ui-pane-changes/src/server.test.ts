@@ -55,13 +55,13 @@ test('a working session’s counts are its own checkout’s; a session with none
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
   const sessions = { 'session-x': { checkout }, 'session-ended': {} }
-  assert.deepEqual(((await read('counts', { agentId: 'session-x' }, sessions)) as { path: string }[]).map(c => c.path), ['b.txt'])
-  assert.deepEqual(await read('counts', { agentId: 'session-ended' }, sessions), [])
+  assert.deepEqual(((await read('counts', { sessionId: 'session-x' }, sessions)) as { path: string }[]).map(c => c.path), ['b.txt'])
+  assert.deepEqual(await read('counts', { sessionId: 'session-ended' }, sessions), [])
   assert.deepEqual(await read('counts', {}, sessions), [])
 })
 
 test('a session the host does not know yet is starting, nothing changed; a read naming no session is gone', async () => {
-  assert.deepEqual(await read('session', { agentId: 'session-unknown' }), { source: 'starting', changes: {}, from: 'main' })
+  assert.deepEqual(await read('session', { sessionId: 'session-unknown' }), { source: 'starting', changes: {}, from: 'main' })
   assert.deepEqual(await read('session', {}), { source: 'gone' })
 })
 
@@ -73,19 +73,19 @@ test('a session’s commits and one commit’s changes and diff are read for the
   git(checkout, 'commit', '-q', '-m', 'Add c')
   const sha = git(checkout, 'rev-parse', 'HEAD')
   const sessions = { 'session-c': { checkout } }
-  assert.deepEqual(((await read('commits', { agentId: 'session-c' }, sessions)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
+  assert.deepEqual(((await read('commits', { sessionId: 'session-c' }, sessions)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
   assert.deepEqual(await read('commits', {}, sessions), [])
-  assert.deepEqual(await read('commit', { agentId: 'session-c', commit: sha }, sessions), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
-  assert.equal(await read('commit', { agentId: 'session-c', commit: git(root, 'rev-parse', 'main') }, sessions), null)
+  assert.deepEqual(await read('commit', { sessionId: 'session-c', commit: sha }, sessions), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
+  assert.equal(await read('commit', { sessionId: 'session-c', commit: git(root, 'rev-parse', 'main') }, sessions), null)
   assert.equal(await read('commit', { commit: sha }, sessions), null)
   // A later commit changes the file again: the first commit's diff is still its own, not the session's whole change.
   await writeFile(join(checkout, 'c.txt'), 'c\nmore\n')
   git(checkout, 'commit', '-q', '-am', 'More c')
-  const inCommit = ((await read('diff', { agentId: 'session-c', path: 'c.txt', commit: sha }, sessions)) as { patch: string }).patch
+  const inCommit = ((await read('diff', { sessionId: 'session-c', path: 'c.txt', commit: sha }, sessions)) as { patch: string }).patch
   assert.match(inCommit, /\+c/)
   assert.doesNotMatch(inCommit, /\+more/)
-  assert.match(((await read('diff', { agentId: 'session-c', path: 'c.txt' }, sessions)) as { patch: string }).patch, /\+more/)
-  assert.equal(await read('diff', { agentId: 'session-c', path: 'a.txt', commit: sha }, sessions), null)
+  assert.match(((await read('diff', { sessionId: 'session-c', path: 'c.txt' }, sessions)) as { patch: string }).patch, /\+more/)
+  assert.equal(await read('diff', { sessionId: 'session-c', path: 'a.txt', commit: sha }, sessions), null)
 })
 
 test('a session’s read names the branch it is measured from and its own; a diff asked for whole shows every line', async () => {
@@ -96,13 +96,13 @@ test('a session’s read names the branch it is measured from and its own; a dif
   git(checkout, 'commit', '-q', '-m', 'Many lines')
   await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => (i === 10 ? 'changed' : `line ${i}`)).join('\n') + '\n')
   const sessions = { 'session-n': { checkout, branch: 'agent-names' } }
-  const answer = (await read('session', { agentId: 'session-n' }, sessions)) as { from?: string; to?: string }
+  const answer = (await read('session', { sessionId: 'session-n' }, sessions)) as { from?: string; to?: string }
   assert.deepEqual([answer.from, answer.to], ['main', 'agent-names'])
-  const near = ((await read('diff', { agentId: 'session-n', path: 'many.txt' }, sessions)) as { patch: string }).patch
-  const whole = ((await read('diff', { agentId: 'session-n', path: 'many.txt', whole: true }, sessions)) as { patch: string }).patch
+  const near = ((await read('diff', { sessionId: 'session-n', path: 'many.txt' }, sessions)) as { patch: string }).patch
+  const whole = ((await read('diff', { sessionId: 'session-n', path: 'many.txt', whole: true }, sessions)) as { patch: string }).patch
   assert.doesNotMatch(near, /line 0\n/)
   assert.match(whole, /line 0\n/)
-  assert.equal(((await read('diff', { agentId: 'session-n', path: 'many.txt' }, sessions)) as { lines?: number }).lines, 20, 'the file’s own length, so the pane knows lines are left under the change')
+  assert.equal(((await read('diff', { sessionId: 'session-n', path: 'many.txt' }, sessions)) as { lines?: number }).lines, 20, 'the file’s own length, so the pane knows lines are left under the change')
 })
 
 test('a new folder on disk is listed file by file, with its lines', async () => {
@@ -112,7 +112,7 @@ test('a new folder on disk is listed file by file, with its lines', async () => 
   await writeFile(join(checkout, 'feature', 'a.ts'), 'a\n')
   await writeFile(join(checkout, 'feature', 'b.ts'), 'b\nb\n')
   const sessions = { 'session-f': { checkout } }
-  const answer = (await read('session', { agentId: 'session-f' }, sessions)) as { changes: Record<string, unknown> }
+  const answer = (await read('session', { sessionId: 'session-f' }, sessions)) as { changes: Record<string, unknown> }
   assert.deepEqual(answer.changes, {
     'feature/a.ts': { status: 'untracked', committed: false, added: 1, removed: 0 },
     'feature/b.ts': { status: 'untracked', committed: false, added: 2, removed: 0 },

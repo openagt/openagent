@@ -13,7 +13,7 @@ const CWD = '/repo'
 const LINKS = join(CWD, BRANCHES_DIR)
 
 /** A checkout at the #1580 location, dir named as the branch it was created on. */
-const current = (agentId: string): WorktreeDirEntry => ({ agentId, path: join(LINKS, `agent-${agentId}`) })
+const current = (sessionId: string): WorktreeDirEntry => ({ sessionId, path: join(LINKS, `agent-${sessionId}`) })
 
 /** An in-memory {@link LinksFs}: `links` maps absolute path -> target; `files` are non-symlinks. */
 function memFs(opts: { links?: Record<string, string>; files?: string[] } = {}) {
@@ -83,7 +83,7 @@ test('a .branches/ directory that is not a worktree gets no link, against real g
     await writeFile(join(repo, 'README.md'), '# t\n')
     await git(['add', '-A'], repo)
     await git(['commit', '-m', 'init'], repo)
-    const { path } = await addWorktree(repo, { agentId: 'r1', branch: 'agent-r1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'r1', branch: 'agent-r1' }, git)
     await git(['checkout', '-q', '-b', 'agent-real-name'], path)
     await mkdir(join(worktreePath(repo, 'r2'), 'leftover'), { recursive: true })
 

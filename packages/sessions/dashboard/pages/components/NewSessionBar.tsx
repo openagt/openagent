@@ -2,7 +2,7 @@ import { PaneToggles } from './Panes.js'
 import { ShowSidebarButton, TopBar } from '@openagt/ui/module/sessions'
 
 // The bar at the top of the "New agent session" page: the page's name, where a session's bar has the
-// session's name (AgentActionBar), and at the end of the row the icons of the page's panes (Panes).
+// session's name (SessionActionBar), and at the end of the row the icons of the page's panes (Panes).
 // The row is laid out as an agent's top bar is, so the name and the icons are in the same place on
 // both pages. The bar names no project, has no menu of the project's (that is the project's name at
 // the head of the sidebar's column), and says nothing of the project's checkout.

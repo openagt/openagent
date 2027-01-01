@@ -8,7 +8,7 @@ import { projectSessions } from './server.js'
  * has now, selected, so typing replaces it. A session with no short name goes by what it was asked: the
  * field then starts from that, cut to a name's length.
  */
-export function RenameSession({ projectId, agentId, name, onDone }: { projectId: string; agentId: string; name: string; onDone: () => void }) {
+export function RenameSession({ projectId, sessionId, name, onDone }: { projectId: string; sessionId: string; name: string; onDone: () => void }) {
   const [typed, setTyped] = useState(() => asSessionName(name))
   const field = useRef<HTMLInputElement>(null)
   const { busy, error, run } = useAction()
@@ -20,7 +20,7 @@ export function RenameSession({ projectId, agentId, name, onDone }: { projectId:
     event.preventDefault()
     if (next === '' || busy || down) return
     if (same) return onDone()
-    void run(() => projectSessions.rename(projectId, { agentId, name: next }), 'Could not rename the session.').then(outcome => {
+    void run(() => projectSessions.rename(projectId, { sessionId, name: next }), 'Could not rename the session.').then(outcome => {
       if (outcome.ok) onDone()
     })
   }

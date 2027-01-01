@@ -3,9 +3,9 @@ import { ChatNote } from '@openagt/ui/module/sessions'
 import { EventList } from './EventList.js'
 
 // One agent's feed: the live/replayed event log, or a waiting placeholder before anything has
-// streamed. Rendered by the agent's own view (AgentView), whose action bar already carries the
+// streamed. Rendered by the agent's own view (SessionView), whose action bar already carries the
 // session link, the session name and the status.
-export function AgentFeed({
+export function SessionFeed({
   emptyLabel = 'Waiting for the session to start…',
   ...log
 }: ComponentProps<typeof EventList> & {
@@ -13,7 +13,7 @@ export function AgentFeed({
    *  one is the question's card, answered in place. Required, so no caller shows an open question
    *  as log text by leaving them out. */
   projectId: string
-  agentId: string | undefined
+  sessionId: string | undefined
   /** What an empty feed says: a live agent is waiting, a finished one has nothing to replay. */
   emptyLabel?: string
 }) {

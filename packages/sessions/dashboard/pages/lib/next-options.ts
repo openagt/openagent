@@ -9,7 +9,7 @@ import type { SessionOptions } from '../../../src/session-options.js'
 const pending = new Map<string, SessionOptions>()
 const listeners = new Set<() => void>()
 
-const keyOf = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
+const keyOf = (projectId: string, sessionId: string): string => `${projectId}/${sessionId}`
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -77,24 +77,24 @@ function notify(): void {
 }
 
 /** Keep the model, the effort and the account a message went with (`sent`, as {@link sentOptions} made it), if it went with any, until the record takes them. */
-export function keepSentPick(projectId: string, agentId: string, id: string | undefined, sent: SessionOptions, recorded: SessionOptions | undefined): void {
+export function keepSentPick(projectId: string, sessionId: string, id: string | undefined, sent: SessionOptions, recorded: SessionOptions | undefined): void {
   const pick = pickOf(sent)
   if (pick.model === undefined && pick.effort === undefined && pick.account === undefined) return
-  sentPicks.set(keyOf(projectId, agentId), { id, pick, was: pickOf(recorded) })
+  sentPicks.set(keyOf(projectId, sessionId), { id, pick, was: pickOf(recorded) })
   notify()
 }
 
 /** A message taken back before the session read it: the model, the effort and the account it picked are not the session's. */
-export function dropSentPick(projectId: string, agentId: string, id: string): void {
-  const key = keyOf(projectId, agentId)
+export function dropSentPick(projectId: string, sessionId: string, id: string): void {
+  const key = keyOf(projectId, sessionId)
   if (sentPicks.get(key)?.id !== id) return
   sentPicks.delete(key)
   notify()
 }
 
 /** Something that changes as a session's sent pick does: to look again at whether its message was read. */
-export function useSentPick(projectId: string, agentId: string): object | undefined {
-  const key = keyOf(projectId, agentId)
+export function useSentPick(projectId: string, sessionId: string): object | undefined {
+  const key = keyOf(projectId, sessionId)
   return useSyncExternalStore(subscribe, () => sentPicks.get(key))
 }
 
@@ -103,8 +103,8 @@ export function useSentPick(projectId: string, agentId: string): object | undefi
  * the pick was seen. The session settles a pick before its agent reads the message: it took it, took less (an effort its model
  * does not take), or did not take it.
  */
-export function sentPickRead(projectId: string, agentId: string, read: (id: string) => boolean, prompts: number): void {
-  const key = keyOf(projectId, agentId)
+export function sentPickRead(projectId: string, sessionId: string, read: (id: string) => boolean, prompts: number): void {
+  const key = keyOf(projectId, sessionId)
   const sent = sentPicks.get(key)
   if (sent === undefined || sent.readAt !== undefined) return
   if (sent.id === undefined && sent.prompts === undefined) {
@@ -126,8 +126,8 @@ function taken(recorded: Pick, sent: SentPick): boolean {
 }
 
 /** A session's options as its box shows its record: the record's, with the model, the effort and the account its last message picked over them until the record took them. */
-export function useRecordedOptions(projectId: string, agentId: string, recorded: SessionOptions | undefined): SessionOptions | undefined {
-  const key = keyOf(projectId, agentId)
+export function useRecordedOptions(projectId: string, sessionId: string, recorded: SessionOptions | undefined): SessionOptions | undefined {
+  const key = keyOf(projectId, sessionId)
   const sent = useSyncExternalStore(subscribe, () => sentPicks.get(key))
   // Taken as it was picked; or, its message read, the record says another model, effort or account (the session took less of it, or passed over the account).
   const now = pickOf(recorded)
@@ -161,8 +161,8 @@ export function useRecordedOptions(projectId: string, agentId: string, recorded:
 }
 
 /** Set, or with `null` drop, what goes with the session's next message. */
-export function setNextOptions(projectId: string, agentId: string, options: SessionOptions | null): void {
-  const key = keyOf(projectId, agentId)
+export function setNextOptions(projectId: string, sessionId: string, options: SessionOptions | null): void {
+  const key = keyOf(projectId, sessionId)
   if (options === null ? !pending.has(key) : pending.get(key) === options) return
   if (options === null) pending.delete(key)
   else pending.set(key, options)
@@ -170,9 +170,9 @@ export function setNextOptions(projectId: string, agentId: string, options: Sess
 }
 
 /** What goes with the session's next message, `null` while nothing was changed; and how to change it. */
-export function useNextOptions(projectId: string, agentId: string): [SessionOptions | null, (options: SessionOptions | null) => void] {
-  const key = keyOf(projectId, agentId)
+export function useNextOptions(projectId: string, sessionId: string): [SessionOptions | null, (options: SessionOptions | null) => void] {
+  const key = keyOf(projectId, sessionId)
   const next = useSyncExternalStore(subscribe, () => pending.get(key) ?? null)
-  const set = useCallback((options: SessionOptions | null) => setNextOptions(projectId, agentId, options), [projectId, agentId])
+  const set = useCallback((options: SessionOptions | null) => setNextOptions(projectId, sessionId, options), [projectId, sessionId])
   return [next, set]
 }

@@ -49,7 +49,7 @@ describe('the Automations card of the Overview', () => {
     const started = row.getByRole('link', { name: /^Started an agent .*: open it$/ })
     expect(started.getAttribute('href')).toBe('/p1/2026-10-03T10-00-00-000Z')
     started.click()
-    expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-03T10-00-00-000Z')
+    expect(host.openSession).toHaveBeenCalledWith('p1', '2026-10-03T10-00-00-000Z')
     // A project whose scheduler is off, with nothing scheduled: its status, its keep-alive mark, no row.
     const other = within(project('other'))
     expect(other.getByText('Scheduler off')).toBeTruthy()
@@ -71,7 +71,7 @@ describe('the Automations card of the Overview', () => {
     await screen.findByText('Started: open it')
     expect(runCommand).toHaveBeenCalledWith('p1', ['now', 'post-merge-cleanup'])
     fireEvent.click(screen.getByText('Started: open it'))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-25T10-00-00-000Z')
+    expect(host.openSession).toHaveBeenCalledWith('p1', '2026-10-25T10-00-00-000Z')
     now = { ok: false, error: 'not due' }
     fireEvent.click(screen.getByRole('button', { name: 'Run /post-merge-cleanup now' }))
     expect(await screen.findByText('Nothing started. There is no work.')).toBeTruthy()

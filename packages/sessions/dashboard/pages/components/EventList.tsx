@@ -112,7 +112,7 @@ function rowBox(e: SessionEvent): string {
 /** What the body of each row of a chat is told of the chat. */
 interface ChatOfRows {
   /** The chat's own session, whose open question a row answers in place; none, and an open question is its log text. */
-  asks?: { projectId: string; agentId: string }
+  asks?: { projectId: string; sessionId: string }
   /** The log's own project: whose queue and tickets its messages name. */
   projectId: string | undefined
   /** The agent is writing its next message: the question it will follow waits for it. */
@@ -183,10 +183,10 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
   if (choiceRow && choiceRow.pick === undefined && chat.asks) {
     // The question the agent waits on, answered here, under what it said; or one the person sent a message to instead.
     if (chat.writing && !choiceRow.passed) return null
-    const { projectId, agentId } = chat.asks
+    const { projectId, sessionId } = chat.asks
     return (
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
-        <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === chat.asking} focused={e === chat.openedOn} onSaid={chat.onSaid} focusNext={chat.focusNext} answered={choiceRow.passed ? 'message' : undefined} />
+        <AskedQuestion key={`${sessionId}:${chatGate(choiceRow.choice)}`} projectId={projectId} sessionId={sessionId} question={choiceRow.choice} active={e === chat.asking} focused={e === chat.openedOn} onSaid={chat.onSaid} focusNext={chat.focusNext} answered={choiceRow.passed ? 'message' : undefined} />
         {footer}
       </div>
     )
@@ -230,7 +230,7 @@ export function EventList({
   startedAt,
   evenEdges = false,
   projectId,
-  agentId,
+  sessionId,
   person,
   onSaid,
   focusNext,
@@ -293,7 +293,7 @@ export function EventList({
    *  formatter's text. */
   projectId?: string | undefined
   /** The log's own agent, which an open question's card answers. */
-  agentId?: string | undefined
+  sessionId?: string | undefined
   /** Whom the session is for, by GitHub username, on a computer shared by a team: a message someone else sent says who.
    *  `null` while the page does not know it yet: no message and no Stop says who until it does, so the
    *  person's own messages are not named for a moment, then moved up. */
@@ -580,7 +580,7 @@ export function EventList({
   const wokenLine = (): ReactNode => (lastPrompt !== undefined && livePart > 0 ? liveItem(`${idOf(lastPrompt)}:${livePart}`) : null)
   // What every row's body is told of the chat.
   const chat: ChatOfRows = {
-    ...(projectId !== undefined && agentId !== undefined ? { asks: { projectId, agentId } } : {}),
+    ...(projectId !== undefined && sessionId !== undefined ? { asks: { projectId, sessionId } } : {}),
     projectId,
     writing: written !== '',
     asking,

@@ -33,12 +33,12 @@ export function forgetLastCounts(): void {
 }
 
 /** How many files the working session has touched, and how many lines, in the bar above the message box (#1023). */
-export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) {
+export function ChangesSummary({ projectId, sessionId, working }: UiSessionProps) {
   const host = useModuleHost()
   // The changes last read, with the session they are of: the page swaps sessions without a remount, and
   // one session's count must never show as the next one's. Until this session's are read, what it was last
   // read to have.
-  const session = `${projectId}\0${agentId}`
+  const session = `${projectId}\0${sessionId}`
   const [read, setRead] = useState<{ session: string; changes: FileChange[] } | null>(null)
   const changes = read?.session === session ? read.changes : (lastCounts.get(session) ?? [])
   // Read every 8 seconds while the session works, and never after: a session with no checkout left has
@@ -52,7 +52,7 @@ export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) 
   useEffect(() => {
     if (!working) return
     let live = true
-    readCounts(host, projectId, agentId).then(
+    readCounts(host, projectId, sessionId).then(
       next => {
         if (!live) return
         keepCounts(session, next)
@@ -63,7 +63,7 @@ export function ChangesSummary({ projectId, agentId, working }: UiSessionProps) 
     return () => void (live = false)
     // `host` is the same services every render; the read is keyed by the session and the tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, agentId, working, tick])
+  }, [projectId, sessionId, working, tick])
 
   if (changes.length === 0) return null
   const added = changes.reduce((sum, c) => sum + c.added, 0)

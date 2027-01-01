@@ -26,11 +26,11 @@ test("the agents assigned to a project's issues are who claimed the tickets that
     const git = nodeGitRunner()
     await git(['init', '-q', '-b', 'main'], root)
     const project = { id: 'shop-1', name: 'shop', dir: root }
-    assert.deepEqual(await plugin.github.issueAssignedAgents!({ project }), [])
+    assert.deepEqual(await plugin.github.issueAssignedSessions!({ project }), [])
     const tickets = join(await dataDir(await dataScopeAt(root)), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-23_fix.md'), 'Issue: [#7](https://github.com/o/r/issues/7)\n\n# Fix\n')
     await writeFileWhole(join(tickets, '2026-12-23_fix.lock.md'), 'CLAIMED: session-1\n')
-    assert.deepEqual(await plugin.github.issueAssignedAgents!({ project }), [{ issue: 'https://github.com/o/r/issues/7', agents: ['session-1'] }])
+    assert.deepEqual(await plugin.github.issueAssignedSessions!({ project }), [{ issue: 'https://github.com/o/r/issues/7', agents: ['session-1'] }])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

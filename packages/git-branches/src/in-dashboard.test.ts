@@ -89,7 +89,7 @@ test("a project removed with its files loses the agents' checkouts; removed with
   const p = await project()
   try {
     const { projectRemoved } = inDashboard(git).lifecycle!
-    const { path } = await addWorktree(p.dir, { branch: 'agent-session1', agentId: 'session1' }, git)
+    const { path } = await addWorktree(p.dir, { branch: 'agent-session1', sessionId: 'session1' }, git)
     assert.equal(await projectRemoved!(p, fakeApp(), { files: false }), undefined)
     assert.equal(await isWorktreeRoot(path, git), true)
     assert.deepEqual(await projectRemoved!(p, fakeApp(), { files: true }), { removed: ['.branches/agent-session1', '.branches'], kept: [] })

@@ -1,4 +1,4 @@
-import type { AgentMeta } from '../../src/rows/row.js'
+import type { SessionMeta } from '../../src/rows/row.js'
 import { sessionName } from './session-name.js'
 import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 
@@ -18,8 +18,8 @@ import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 // describes the agent, the time it started. A date is a poor name but a real one, and it belongs
 // on the line that identifies the row. All but the date are `sessionName`, the rule "Waiting on human"
 // names its sessions by too, so a session goes by one name everywhere.
-export function agentLabel(agent: Pick<AgentMeta, 'id' | 'title' | 'intent' | 'branch' | 'startedAt'>): string {
-  return sessionName(agent) ?? formatDateTimeShort(agent.startedAt)
+export function sessionLabel(session: Pick<SessionMeta, 'id' | 'title' | 'intent' | 'branch' | 'startedAt'>): string {
+  return sessionName(session) ?? formatDateTimeShort(session.startedAt)
 }
 
 /**
@@ -39,14 +39,14 @@ export const NAMING_WAIT_MS = 60_000
  * name from the first frame because it makes one server-side; ours is a model's answer, so the row
  * holds the place instead of filling it with something it is about to throw away.
  *
- * Only while the session's card says its name is being asked for ({@link AgentMeta.naming}) and it is at
+ * Only while the session's card says its name is being asked for ({@link SessionMeta.naming}) and it is at
  * work: naming turned off, a session too old, a session that already has one, a session no name is asked for (a
  * slash command, named from its report at its end) or whose ask ended without one, and a session that
  * ended or waits on the person (which "Waiting on human" already names) are
  * answered right away.
  */
-export function awaitingName(agent: Pick<AgentMeta, 'title' | 'naming' | 'startedAt' | 'status'>, naming: boolean, now = Date.now()): boolean {
-  if (!naming || agent.naming !== true || agent.status !== 'running' || agent.title !== undefined) return false
-  const started = Date.parse(agent.startedAt)
+export function awaitingName(session: Pick<SessionMeta, 'title' | 'naming' | 'startedAt' | 'status'>, naming: boolean, now = Date.now()): boolean {
+  if (!naming || session.naming !== true || session.status !== 'running' || session.title !== undefined) return false
+  const started = Date.parse(session.startedAt)
   return Number.isFinite(started) && now - started < NAMING_WAIT_MS
 }

@@ -20,11 +20,11 @@ export function Notifier() {
   const waiting = useWaiting()
   // Only a fresh read: one stored by an earlier visit, taken as what was already there, would
   // announce everything that came while the page was closed.
-  useNewItemNotifications(useLabelled(waiting.state === 'fresh' ? waiting.all : NOTHING_WAITING), kinds?.waiting === true, WAITING, host.openAgent)
+  useNewItemNotifications(useLabelled(waiting.state === 'fresh' ? waiting.all : NOTHING_WAITING), kinds?.waiting === true, WAITING, host.openSession)
   // Read only while it is told of: nothing else here shows it.
   const activityOn = kinds?.activity === true
   const { value: activity } = usePolled<ProjectionRead<ActivityItem>>(activityOn ? () => readActivity() : null, NO_ACTIVITY, 15_000, [activityOn, host], undefined, sessionsAgain(undefined))
-  useNewItemNotifications(useLabelled(activity), activityOn, ACTIVITY, host.openAgent)
+  useNewItemNotifications(useLabelled(activity), activityOn, ACTIVITY, host.openSession)
   return null
 }
 

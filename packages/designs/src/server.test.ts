@@ -42,20 +42,20 @@ test("the designs are read from the project's data, wherever its sessions wrote 
     ])
     assert.deepEqual(Object.keys(listed[0]!.written), ['a.html'], 'the boards written so far')
 
-    assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
-    assert.deepEqual(await session(host, { agentId: '../x' }), [])
+    assert.deepEqual((await session(host, { sessionId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
+    assert.deepEqual(await session(host, { sessionId: '../x' }), [])
     // What a session put, and when, over every design: the oldest first.
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'a.html', 'working', '2026-12-10T10:00:05.000Z')
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-01_old', 'a.html', 'working', '2026-12-10T10:00:01.000Z')
     await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'design.json', 'another', '2026-12-10T10:00:03.000Z')
-    assert.deepEqual(await puts(host, { agentId: 'working' }), [
+    assert.deepEqual(await puts(host, { sessionId: 'working' }), [
       { folder: '2026-12-01_old', file: 'a.html', at: '2026-12-10T10:00:01.000Z' },
       { folder: '2026-12-10_new', file: 'a.html', at: '2026-12-10T10:00:05.000Z' },
     ])
-    assert.deepEqual(await puts(host, { agentId: '../x' }), [])
+    assert.deepEqual(await puts(host, { sessionId: '../x' }), [])
     // Its tab shows the design of another session it changed too: the card in its chat opens the tab on it.
-    assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new', '2026-12-01_old'])
-    assert.deepEqual((await session(host, { agentId: 'another' })).map(each => each.folder), ['2026-12-10_new'])
+    assert.deepEqual((await session(host, { sessionId: 'working' })).map(each => each.folder), ['2026-12-10_new', '2026-12-01_old'])
+    assert.deepEqual((await session(host, { sessionId: 'another' })).map(each => each.folder), ['2026-12-10_new'])
     assert.equal((await design(host, { folder: '2026-12-01_old' }))?.design?.title, 'Old')
     assert.equal(await design(host, { folder: '2026-12-02_none' }), null)
     assert.deepEqual(await board(host, { folder: '2026-12-01_old', file: 'a.html' }), { html: '<p>old</p>' })
@@ -173,7 +173,7 @@ test('designs of one day come newest first by when each was made, not by their n
     const host = rpcHost({ root, settings: memorySettings() })
     const newest = ['2026-12-12_landing-page-from-scratch', '2026-12-12_landing-page-bolder', '2026-12-12_simple-landing-page', '2026-12-11_yesterday']
     assert.deepEqual((await list(host, {})).map(each => each.folder), newest)
-    assert.deepEqual((await session(host, { agentId: 's1' })).map(each => each.folder), newest)
+    assert.deepEqual((await session(host, { sessionId: 's1' })).map(each => each.folder), newest)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

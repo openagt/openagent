@@ -89,7 +89,7 @@ export function ChecksGlyph({ sum }: { sum: PrSum }) {
  * request, for a conflict, whose page says it) with each one in its hover. Drawn for an open request
  * (a draft too), or one whose state is not read yet: a merged or closed one has nothing to wait on.
  */
-export function ChecksMark({ projectId, agentId, working, pr }: UiPrChecksProps) {
+export function ChecksMark({ projectId, sessionId, working, pr }: UiPrChecksProps) {
   const sum = prSum(pr)
   if (sum === undefined || pr.state === 'merged' || pr.state === 'closed') return null
   const words = checksWords(sum)
@@ -106,7 +106,7 @@ export function ChecksMark({ projectId, agentId, working, pr }: UiPrChecksProps)
         <ChecksGlyph sum={sum} />
       </HoverCardTrigger>
       <HoverCardContent className="w-72 text-sm" align="start">
-        <ChecksCard projectId={projectId} agentId={agentId} working={working} pr={pr} sum={sum} />
+        <ChecksCard projectId={projectId} sessionId={sessionId} working={working} pr={pr} sum={sum} />
       </HoverCardContent>
     </HoverCard>
   )
@@ -116,7 +116,7 @@ export function ChecksMark({ projectId, agentId, working, pr }: UiPrChecksProps)
  * The hover: the conflict, the checks, or the failed ones, who fixes them, and the way to GitHub.
  * Drawn in the mark's card. Under a conflict, checks that all passed are one row.
  */
-export function ChecksCard({ projectId, agentId, working, pr, sum }: UiPrChecksProps & { sum: PrSum }) {
+export function ChecksCard({ projectId, sessionId, working, pr, sum }: UiPrChecksProps & { sum: PrSum }) {
   const conflict = sum.kind === 'conflict' ? sum : undefined
   const checksOf = conflict ? conflict.checks : (sum as ChecksSum)
   const checks = pr.checks ?? []
@@ -156,7 +156,7 @@ export function ChecksCard({ projectId, agentId, working, pr, sum }: UiPrChecksP
         })}
       </ul>
       {failed && (passed > 0 || going > 0) && <p className="text-xs text-muted-foreground">{[...(passed > 0 ? [`${passed} passed`] : []), ...(going > 0 ? [`${going} still running`] : [])].join(' · ')}</p>}
-      {(failed || conflict) && <FixPart projectId={projectId} agentId={agentId} working={working} url={pr.url} />}
+      {(failed || conflict) && <FixPart projectId={projectId} sessionId={sessionId} working={working} url={pr.url} />}
       <a
         href={failed && failedUrl !== undefined ? failedUrl : conflict ? pr.url : `${pr.url}/checks`}
         target="_blank"
@@ -178,9 +178,9 @@ const HELP_MS = 3_000
  * conflict and each failed check with its log; no press while the session works, which
  * says "Fixing…" when the press here is what it works on. Never two fixes at once.
  */
-function FixPart({ projectId, agentId, working, url }: { projectId: string; agentId: string; working: boolean; url: string }) {
+function FixPart({ projectId, sessionId, working, url }: { projectId: string; sessionId: string; working: boolean; url: string }) {
   const host = useModuleHost()
-  const { value: help, reload } = usePolled(() => server(host).checksHelp(projectId, { agentId, url }), undefined, HELP_MS, [projectId, agentId, url])
+  const { value: help, reload } = usePolled(() => server(host).checksHelp(projectId, { sessionId, url }), undefined, HELP_MS, [projectId, sessionId, url])
   const [pressing, setPressing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (help === undefined) return null
@@ -189,7 +189,7 @@ function FixPart({ projectId, agentId, working, url }: { projectId: string; agen
     setPressing(true)
     setError(null)
     const done = await server(host)
-      .fixPr(projectId, { agentId, url })
+      .fixPr(projectId, { sessionId, url })
       .catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     setPressing(false)
     if (!done.ok) setError(done.error)

@@ -9,13 +9,13 @@ export interface SessionsAt {
   /** The one project whose sessions are shown; null for every project's, and those with none. */
   projectId: string | null
   /** The session whose page is shown, with the project it is in; null on any other page. */
-  open: { projectId: string; agentId: string } | null
+  open: { projectId: string; sessionId: string } | null
   /** In the sidebar, the session just started, for a moment: what it was asked, the project it is in by its name, and whether its page is the one shown. A list shows it until its own row is in. */
-  starting: { projectId: string; agentId: string; intent: string; projectName?: string; open: boolean } | null
+  starting: { projectId: string; sessionId: string; intent: string; projectName?: string; open: boolean } | null
   /** The sessions deleted on this page, by id: a list read before still has them. */
   gone: ReadonlySet<string>
   /** Say that a session was deleted, once it is: every list leaves it out at once, and its page is left. */
-  deleted(projectId: string, agentId: string): void
+  deleted(projectId: string, sessionId: string): void
 }
 
 /** Provided by the shell around the page, and around the sidebar's parts, whose project may be another while its column is out over the page. */

@@ -668,7 +668,7 @@ test("a merge since the first look is told until its session takes it, then no m
       return args[1] === '--include' ? 'HTTP/2.0 200 OK\n\n[]' : '[]'
     }
     let sessions = [card('r1', 1), card('r2', 2), card('r3', 3)]
-    const look = async (now: string) => who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'look.json'), since: SINCE, now: () => Date.parse(now), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async () => undefined, assignedAgents: async () => [] }))
+    const look = async (now: string) => who(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'look.json'), since: SINCE, now: () => Date.parse(now), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async () => undefined, assignedSessions: async () => [] }))
     assert.deepEqual(await look('2026-10-19T11:05:00Z'), [], 'merged before the first look')
     merges = [...merges, [2, '2026-10-19T11:06:00Z']]
     assert.deepEqual(await look('2026-10-19T11:07:00Z'), ['r2'])
@@ -918,17 +918,17 @@ test("on an issue, a maintainer's word that calls no session reaches the session
   const url = 'https://github.com/o/r/issues/2861'
   const at = (minute: number) => `2026-12-18T16:${String(minute).padStart(2, '0')}:00Z`
   const said = (login: string, body: string, minute: number, id: string, association = 'OWNER') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
-  const read = (comments: Record<string, unknown>[], over: { assignedAgents?: string[]; state?: 'OPEN' | 'CLOSED'; prs?: Record<string, unknown>[] } = {}) =>
+  const read = (comments: Record<string, unknown>[], over: { assignedSessions?: string[]; state?: 'OPEN' | 'CLOSED'; prs?: Record<string, unknown>[] } = {}) =>
     parseThreads(answer(over.prs ?? [], over.state === 'CLOSED' ? [] : [issue(2861, { comments: { nodes: comments } })], over.state === 'CLOSED' ? { issues: [issue(2861, { state: 'CLOSED', comments: { nodes: comments } })] } : {})).map(thread =>
-      thread.kind === 'issue' && over.assignedAgents !== undefined ? { ...thread, assignedAgents: over.assignedAgents } : thread,
+      thread.kind === 'issue' && over.assignedSessions !== undefined ? { ...thread, assignedSessions: over.assignedSessions } : thread,
     )
   // A session Start work started on the issue's ticket: no thread is what it was started for.
   const session = (id: string, over: Partial<SessionCard> = {}): SessionCard => ({ id, startedAt: at(1), turnStartedAt: at(1), endedAt: at(10), status: 'done', intent: 'Work on tickets/2026-12-18_x.md', branch: `agent-${id}`, caller: { host: 'this-box', runner: { host: 'this-box' } }, ...over })
   const answerRom = said('rom', 'The second one.', 20, 'IC_rom')
   const woken = (id: string) => [{ session: id, text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }]
   // The project's plugins name it as working on the issue (Tickets: it claimed its ticket), by its id, or by its branch outside OpenAgent.
-  assert.deepEqual(told(answersFor(read([answerRom], { assignedAgents: ['w'] }), [session('w')], 'this-box')), woken('w'))
-  assert.deepEqual(told(answersFor(read([answerRom], { assignedAgents: ['agent-w'] }), [session('w')], 'this-box')), woken('w'), 'a claim by its branch')
+  assert.deepEqual(told(answersFor(read([answerRom], { assignedSessions: ['w'] }), [session('w')], 'this-box')), woken('w'))
+  assert.deepEqual(told(answersFor(read([answerRom], { assignedSessions: ['agent-w'] }), [session('w')], 'this-box')), woken('w'), 'a claim by its branch')
   // It commented on the issue: its comment's first line links its session.
   const question = { ...said('octo-agent', '<img alt="Claude Code"> (opus-5-5, high effort) · [Agent session](https://box.ts.net/openagent/w)\n\nWhich one, the first or the second?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' }, authorAssociation: 'MEMBER' }
   const answered = answersFor(read([question, answerRom]), [session('w')], 'this-box')
@@ -940,20 +940,20 @@ test("on an issue, a maintainer's word that calls no session reaches the session
   // Handed while it works.
   const working = session('w', { status: 'running' })
   delete working.endedAt
-  assert.deepEqual(answersFor(read([answerRom], { assignedAgents: ['w'] }), [working], 'this-box').map(a => [who([a])[0], a.hand]), [['w', true]])
+  assert.deepEqual(answersFor(read([answerRom], { assignedSessions: ['w'] }), [working], 'this-box').map(a => [who([a])[0], a.hand]), [['w', true]])
   // Of several, the one that works, else the one that ended last.
-  assert.deepEqual(who(answersFor(read([answerRom], { assignedAgents: ['w', 'v'] }), [session('v', { endedAt: at(15) }), session('w')], 'this-box')), ['v'])
-  assert.deepEqual(who(answersFor(read([answerRom], { assignedAgents: ['w', 'v'] }), [session('v', { endedAt: at(15) }), working], 'this-box')), ['w'])
+  assert.deepEqual(who(answersFor(read([answerRom], { assignedSessions: ['w', 'v'] }), [session('v', { endedAt: at(15) }), session('w')], 'this-box')), ['v'])
+  assert.deepEqual(who(answersFor(read([answerRom], { assignedSessions: ['w', 'v'] }), [session('v', { endedAt: at(15) }), working], 'this-box')), ['w'])
   // A call there goes to it too, rather than to a new session.
-  assert.deepEqual(who(answersFor(read([said('rom', '/agent go on', 20, 'IC_call')], { assignedAgents: ['w'] }), [session('w')], 'this-box', SINCE)), ['w'])
+  assert.deepEqual(who(answersFor(read([said('rom', '/agent go on', 20, 'IC_call')], { assignedSessions: ['w'] }), [session('w')], 'this-box', SINCE)), ['w'])
   // Nothing works on it: nothing. Nor a session that works on another issue, or someone who cannot write to the project.
   assert.deepEqual(answersFor(read([answerRom]), [session('w')], 'this-box'), [])
-  assert.deepEqual(answersFor(read([answerRom], { assignedAgents: ['other'], prs: [pr(9, { closingIssuesReferences: { nodes: [{ url: 'https://github.com/o/r/issues/1' }] } })] }), [session('w', { branch: 'b9' })], 'this-box'), [])
+  assert.deepEqual(answersFor(read([answerRom], { assignedSessions: ['other'], prs: [pr(9, { closingIssuesReferences: { nodes: [{ url: 'https://github.com/o/r/issues/1' }] } })] }), [session('w', { branch: 'b9' })], 'this-box'), [])
   // Closed, the same (#3037): #2925's follow-up, 12 minutes after it was closed, went to nobody.
   assert.deepEqual(told(answersFor(read([question, answerRom], { state: 'CLOSED' }), [session('w')], 'this-box'))[0], { ...woken('w')[0]!, text: woken('w')[0]!.text.replace(`(${url})`, `(${url}), closed`) })
-  assert.deepEqual(answersFor(read([said('passer-by', 'The second one.', 20, 'IC_p', 'NONE')], { assignedAgents: ['w'] }), [session('w')], 'this-box'), [])
+  assert.deepEqual(answersFor(read([said('passer-by', 'The second one.', 20, 'IC_p', 'NONE')], { assignedSessions: ['w'] }), [session('w')], 'this-box'), [])
   // What it had before its last turn began, it has.
-  assert.deepEqual(answersFor(read([said('rom', 'Old words.', 0, 'IC_old')], { assignedAgents: ['w'] }), [session('w')], 'this-box'), [])
+  assert.deepEqual(answersFor(read([said('rom', 'Old words.', 0, 'IC_old')], { assignedSessions: ['w'] }), [session('w')], 'this-box'), [])
 })
 
 test("the text of an issue as a person edited it reaches the session that works on it, while it works and once it ended, once an edit; not an agent's edit, a bot's, an outsider's text, nor an old one (#3049)", () => {
@@ -1026,7 +1026,7 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
   assert.deepEqual(who(answersFor(read(answer([], [], { issues: [{ ...mine, state: 'CLOSED' }] })), [opener], 'this-box')), ['o'], 'closed too')
   assert.deepEqual(who(answersFor(read(answer([], [], {}, [discussion([discussionComment('rom', 'Shorter please', AFTER, 'OWNER', 1)], OPENED)])), [opener], 'this-box')), ['o'], 'a discussion')
   // One session hears a word: the one that works on the issue, when there is one.
-  const worked = read(answer([], [mine])).map(thread => ({ ...thread, assignedAgents: ['w'] }))
+  const worked = read(answer([], [mine])).map(thread => ({ ...thread, assignedSessions: ['w'] }))
   assert.deepEqual(who(answersFor(worked, [opener, card('w', undefined, { branch: 'agent-w' })], 'this-box')), ['w'])
   // Someone else's issue is not its, nor a report the dashboard posted as the account for a person.
   const report = "_Reported by Rom (@rom), from OpenAgent's dashboard._\n\nBroken."
@@ -1067,7 +1067,7 @@ test("a look finds the session that opened an issue by its log, read once, and w
     let read = 0
     const look = (cache: string, log: string, now = '2026-10-19T11:20:00Z') =>
       listReplies(dir, fakePlugins(), {
-        gh, host: 'this-box', since: SINCE, now: () => Date.parse(now), cache: join(dir, cache), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', assignedAgents: async () => [],
+        gh, host: 'this-box', since: SINCE, now: () => Date.parse(now), cache: join(dir, cache), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', assignedSessions: async () => [],
         sessions: async () => [card('o', undefined, { branch: 'agent-o' })], dashboard: async () => 'https://box.example', owed: session => join(dir, `${session}.json`), owedFor: () => join(dir, 'for.json'),
         diary: async () => (read++, [{ kind: 'output', id: 't', text: log, at: '2026-10-19T09:00:03Z' }]),
       })
@@ -1088,7 +1088,7 @@ test("words of a caller go to their call's session, and a maintainer who called 
   const url = 'https://github.com/o/r/issues/2861'
   const at = (minute: number) => `2026-12-18T16:${String(minute).padStart(2, '0')}:00Z`
   const said = (login: string, body: string, minute: number, id: string) => ({ ...comment(login, body, at(minute), 'OWNER', id), url: `${url}#${id}` })
-  const threads = parseThreads(answer([], [issue(2861, { comments: { nodes: [said('brillout', '/agent what is it?', 5, 'IC_call'), said('brillout', 'More.', 20, 'IC_b'), said('rom', 'Mine.', 21, 'IC_r')] } })])).map(thread => ({ ...thread, assignedAgents: ['w'] }))
+  const threads = parseThreads(answer([], [issue(2861, { comments: { nodes: [said('brillout', '/agent what is it?', 5, 'IC_call'), said('brillout', 'More.', 20, 'IC_b'), said('rom', 'Mine.', 21, 'IC_r')] } })])).map(thread => ({ ...thread, assignedSessions: ['w'] }))
   // Brillout's call started r before w claimed the ticket and went on: w works on the issue now.
   const called: SessionCard = { id: 'r', startedAt: at(6), turnStartedAt: at(6), endedAt: at(8), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
   const working: SessionCard = { id: 'w', startedAt: at(9), turnStartedAt: at(9), status: 'running', branch: 'agent-w', caller: { host: 'this-box', runner: { host: 'this-box' } } }
@@ -1113,8 +1113,8 @@ test("a look hands a maintainer's word on an issue to the session the project's 
       return JSON.stringify(answer([], [issue(2861, { comments: { nodes: [rom] } }), issue(1)]))
     }
     const session = card('w', undefined, { branch: 'agent-w', intent: 'Work on tickets/2026-12-18_x.md' })
-    const assignedAgents = async () => [{ issue: url, agents: ['w'] }, { issue: 'https://github.com/o/r/issues/1', agents: ['someone-else'] }]
-    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [session], cache, assignedAgents, agents: () => [], people: async () => [] })
+    const assignedSessions = async () => [{ issue: url, agents: ['w'] }, { issue: 'https://github.com/o/r/issues/1', agents: ['someone-else'] }]
+    const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [session], cache, assignedSessions, agents: () => [], people: async () => [] })
     assert.deepEqual(told, [{ session: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
   } finally {
     await rm(dir, { recursive: true, force: true })

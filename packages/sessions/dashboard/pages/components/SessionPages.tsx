@@ -1,12 +1,12 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { OpenAgentDownContext, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module/sessions'
-import { agentLabel, awaitingName, useNamesSessions, useSession, useSessionCalls } from '@openagt/sessions/parts'
+import { sessionLabel, awaitingName, useNamesSessions, useSession, useSessionCalls } from '@openagt/sessions/parts'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { backgroundWait } from '../lib/session-log.js'
 import { callSubagents } from '../lib/subagents.js'
 import { useContextFiles } from '../lib/use-context-files.js'
 import { useLiveEvents } from '../lib/use-live-events.js'
-import { AgentView } from './AgentView.js'
+import { SessionView } from './SessionView.js'
 import { BackgroundTasksPane } from './BackgroundTasksPane.js'
 import { PaneLayout, PanesProvider } from './Panes.js'
 import { ProjectHome } from './ProjectHome.js'
@@ -15,13 +15,13 @@ import { Checkout, SessionCalls } from './ToolCalls.js'
 
 /**
  * The pages of sessions, each with its panes beside it (Panes): a project's "New agent session" page
- * (ProjectHome), and one session's own (AgentView), live or finished — the same frame either way
+ * (ProjectHome), and one session's own (SessionView), live or finished — the same frame either way
  * (#1026). Everything they show of sessions is read here: the session, its live events, the files
  * its message box points at. The shell says which page, and what was started from this browser tab.
  */
 export function SessionPages({
   projectId,
-  agentId,
+  sessionId,
   project,
   projectName,
   projects,
@@ -36,9 +36,9 @@ export function SessionPages({
   onBack,
 }: UiSessionPagesProps) {
   const namesSessions = useNamesSessions()
-  const { files, contextSet } = useContextFiles(projectId, agentId, asked)
-  const justStarted = agentId !== null && agentId === started.id
-  const { session, reload, state } = useSession(projectId, agentId, justStarted)
+  const { files, contextSet } = useContextFiles(projectId, sessionId, asked)
+  const justStarted = sessionId !== null && sessionId === started.id
+  const { session, reload, state } = useSession(projectId, sessionId, justStarted)
   // Started from this page, or continued: its record says so next, and is read without waiting for a poll.
   const startedAt = useRef(started.at)
   useEffect(() => {
@@ -48,7 +48,7 @@ export function SessionPages({
   }, [started.at, reload])
 
   // The live feed of the session on the page; with none there is no feed.
-  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, thinking, replayed } = useLiveEvents(projectId, agentId)
+  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, thinking, replayed } = useLiveEvents(projectId, sessionId)
   // The session's feed says it ended before the poll of it does: read it now, so its page stops
   // reading as running (and its handoff is read) without waiting up to a poll for it. Only an end
   // that comes after what the feed replays: the page of a session that ended before it was opened read
@@ -68,16 +68,16 @@ export function SessionPages({
 
   // A session with no record once it was read: it was deleted, or never was here. The session
   // just started is exempt only until a read has had it, the beat before its card lands.
-  const gone = agentId !== null && session === null && state === 'fresh' && (!justStarted || started.listed === true)
+  const gone = sessionId !== null && session === null && state === 'fresh' && (!justStarted || started.listed === true)
   // What a listed session's page is called: nothing while its name is on its way.
-  const label = session !== null && !awaitingName(session, namesSessions) ? agentLabel(session) : undefined
+  const label = session !== null && !awaitingName(session, namesSessions) ? sessionLabel(session) : undefined
   const listed = session !== null
   // Before the page is painted: the shell's part around it is drawn with it, never a frame later.
   useLayoutEffect(() => {
-    if (agentId !== null) onShown({ projectId, agentId, label, listed, gone })
+    if (sessionId !== null) onShown({ projectId, sessionId, label, listed, gone })
     // `onShown` is a fresh closure each render; what is said is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, agentId, label, listed, gone])
+  }, [projectId, sessionId, label, listed, gone])
 
   // Whether the session's coding agent started subagents, and what it leaves running in the
   // background now: they have the side panel's Background tasks tab, which says how many session.
@@ -105,27 +105,27 @@ export function SessionPages({
   return (
     <PanesProvider
       projectId={projectId}
-      agentId={agentId}
+      sessionId={sessionId}
       // A session with no project has the files and changes of its copies of repositories beside
       // it, and the "New agent session" page with no project none.
-      enabled={projectId !== SESSIONS_ID || agentId !== null}
+      enabled={projectId !== SESSIONS_ID || sessionId !== null}
       files={files}
       context={contextSet.context}
       toggleContext={contextSet.toggle}
       activity={events.length}
       // What the session leaves running in the background and its subagents, when it has any.
       background={
-        agentId !== null && (subagents.length > 0 || background.length > 0) ? (
+        sessionId !== null && (subagents.length > 0 || background.length > 0) ? (
           <BackgroundTasksPane
             projectId={projectId}
-            agentId={agentId}
+            sessionId={sessionId}
             background={background}
             subagents={
               subagents.length > 0 ? (
                 <SessionCalls.Provider value={sessionCalls}>
                   <Checkout.Provider value={session?.workspace}>
-                    <CallDetailsOf projectId={projectId} agentId={agentId}>
-                      <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={session?.status === 'running'} />
+                    <CallDetailsOf projectId={projectId} sessionId={sessionId}>
+                      <SubagentsPanel projectId={projectId} sessionId={sessionId} events={events} live={session?.status === 'running'} />
                     </CallDetailsOf>
                   </Checkout.Provider>
                 </SessionCalls.Provider>
@@ -138,11 +138,11 @@ export function SessionPages({
     >
       <PaneLayout>
         <PageMain>
-          {agentId === null ? (
+          {sessionId === null ? (
             <ProjectHome
               projectId={projectId}
               projectName={projectName}
-              onAgentStarted={(intent, startedId, picks) => onStarted(projectId, intent, startedId, picks)}
+              onSessionStarted={(intent, startedId, picks) => onStarted(projectId, intent, startedId, picks)}
               files={files}
               context={contextSet.context}
               addContext={contextSet.add}
@@ -155,9 +155,9 @@ export function SessionPages({
           ) : (
             // Live and finished are the same view (#1026): only `live` changes, so an agent ending swaps
             // what the bar, feed and composer say without remounting any of them.
-            <AgentView
+            <SessionView
               projectId={projectId}
-              agentId={agentId}
+              sessionId={sessionId}
               events={events}
               before={eventsWindow}
               onOlder={loadOlder}
@@ -171,7 +171,7 @@ export function SessionPages({
               startedWith={justStarted ? started.intent : undefined}
               picks={justStarted ? started.picks : undefined}
               // Bound to this page's session: a send's answer that lands once another session is shown speaks of this one.
-              onContinued={intent => onContinued(projectId, agentId, intent)}
+              onContinued={intent => onContinued(projectId, sessionId, intent)}
               contextSet={contextSet}
               onBack={onBack}
               {...(session !== null

@@ -17,7 +17,7 @@ let current: Monitor | undefined
 export const monitor = (): Monitor | undefined => current
 
 /** How many agents are at work on this computer: in each project, and in none. */
-async function agentsAtWork(app: Pick<AppContext, 'projects'>): Promise<number> {
+async function sessionsAtWork(app: Pick<AppContext, 'projects'>): Promise<number> {
   const sessions = await Promise.all([...(await app.projects()).map(project => project.dir), sessionsHome()].map(dir => sessionsAlive(dir)))
   // Two projects may be one folder's.
   return new Set(sessions.flat()).size
@@ -52,7 +52,7 @@ async function earlier(app: AppContext, after: number): Promise<void> {
 export function measuring({ earlierAfterMs = EARLIER_AFTER_MS }: { earlierAfterMs?: number } = {}): Pick<AppLifecycle, 'started' | 'stopping'> {
   return {
     started(app) {
-      current = new Monitor({ computer: thisComputer(), uses: processLooks(), atWork: () => agentsAtWork(app) })
+      current = new Monitor({ computer: thisComputer(), uses: processLooks(), atWork: () => sessionsAtWork(app) })
       void measure(current, app.signal)
       void earlier(app, earlierAfterMs).catch((err: unknown) => {
         if (!app.signal.aborted) say('could not count the agents of earlier days')(err)

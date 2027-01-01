@@ -262,7 +262,7 @@ describe('the Automations page: its rows', () => {
     expect(ran.getAttribute('href')).toBe('/p1/r1')
     expect(ran.className).not.toMatch(/text-danger/)
     fireEvent.click(ran)
-    expect(host.openAgent).toHaveBeenLastCalledWith('p1', 'r1')
+    expect(host.openSession).toHaveBeenLastCalledWith('p1', 'r1')
     // A wait that is not over says when the row starts next.
     expect(within(row('/post-merge-cleanup')).getByText('Next start in 22h')).toBeTruthy()
     expect(within(row('/update-tickets')).getByText('Never ran')).toBeTruthy()
@@ -276,7 +276,7 @@ describe('the Automations page: its rows', () => {
     const failed = within(off).getByRole('link', { name: /^Last session failed \d+\w+ ago$/ })
     expect(failed.className).toMatch(/text-danger/)
     fireEvent.click(failed)
-    expect(host.openAgent).toHaveBeenLastCalledWith('p1', '2026-10-03T09-00-00-000Z')
+    expect(host.openSession).toHaveBeenLastCalledWith('p1', '2026-10-03T09-00-00-000Z')
     expect(within(off).getByRole('switch').getAttribute('aria-checked')).toBe('false')
     expect(within(off).queryByText(/switched off/i)).toBeNull()
     expect(within(off).queryByText('Nothing waiting now')).toBeNull()
@@ -407,7 +407,7 @@ describe('the Automations page: its rows', () => {
     const open = within(started).getByRole('link', { name: 'Open it' })
     expect(open.getAttribute('href')).toBe('/p1/2026-10-09T18-50-37-688Z')
     fireEvent.click(open)
-    expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-09T18-50-37-688Z')
+    expect(host.openSession).toHaveBeenCalledWith('p1', '2026-10-09T18-50-37-688Z')
     // Said on its own row alone.
     expect(within(row('/post-merge-cleanup')).queryByRole('status')).toBeNull()
 
@@ -558,7 +558,7 @@ describe('the Automations page: its rows', () => {
     const agent = within(row('/work-queue')).getByRole('link', { name: 'Switched on by rom’s agent' })
     expect(agent.getAttribute('href')).toBe('/p1/session-7')
     fireEvent.click(agent)
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-7')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-7')
     expect(within(row('/tidy')).getByText('Switched on by you')).toBeTruthy()
     expect(within(row('/old')).queryByText(/^Switched on/)).toBeNull()
   })
@@ -2712,7 +2712,7 @@ describe('a row with each', () => {
       const status = await within(row('/reply')).findByRole('status')
       expect(status.textContent).toBe(said)
       fireEvent.click(within(status).getByRole('link', { name: 'Open it' }))
-      expect(host.openAgent).toHaveBeenCalledWith('p1', answer.session)
+      expect(host.openSession).toHaveBeenCalledWith('p1', answer.session)
       expect(saves(runCommand)).toEqual([['now', 'reply']])
       cleanup()
     }

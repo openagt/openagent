@@ -8,7 +8,7 @@ import { shortcut } from '../lib/shortcut.js'
 // hides it, and while it is hidden the same button stands at the start of the page's top row (an
 // agent's bar, the "New agent session" page's, a page's header) to show it. Cmd/Ctrl+B does both. A phone's
 // sidebar is a sheet, opened from the bar of pages (PagesBar): there the button in its top row closes it.
-// Hidden, its column comes out over the page from the rail (AgentHistory): there the same button keeps it open.
+// Hidden, its column comes out over the page from the rail (SessionHistory): there the same button keeps it open.
 
 const SHORTCUT = shortcut('B')
 

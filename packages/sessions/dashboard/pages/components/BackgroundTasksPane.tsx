@@ -17,7 +17,7 @@ export function lasted(ms: number): string {
   return `${Math.floor(m / 60)}h ${m % 60}m`
 }
 
-export function BackgroundTasksPane({ projectId, agentId, background, subagents }: { projectId: string; agentId: string; background: readonly BackgroundTask[]; /** The session's subagents' pane, when it started any. */ subagents?: ReactNode }) {
+export function BackgroundTasksPane({ projectId, sessionId, background, subagents }: { projectId: string; sessionId: string; background: readonly BackgroundTask[]; /** The session's subagents' pane, when it started any. */ subagents?: ReactNode }) {
   const now = useNow(background.length > 0)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -33,7 +33,7 @@ export function BackgroundTasksPane({ projectId, agentId, background, subagents 
                   {task.command && task.description && <span className="block truncate font-mono text-xs text-muted-foreground">{task.command}</span>}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
-                <StopTask projectId={projectId} agentId={agentId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />
+                <StopTask projectId={projectId} sessionId={sessionId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />
               </li>
             ))}
           </ul>

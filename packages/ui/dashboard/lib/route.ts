@@ -1,14 +1,14 @@
 // The dashboard's address (#784), project first: `/` is the Overview of every project, `/logs` a
 // module's page over every project, and a project's own pages start with its address:
 // `/gemstack` its Overview (#2636), `/gemstack/new` its "New agent session" page, `/gemstack/logs` a module's
-// page with that project picked, `/gemstack/<agentId>` one agent. The project in the address is the
-// one every page shows (#1513), the pick of the sidebar's select; a project's agent page shows every
+// page with that project picked, `/gemstack/<sessionId>` one agent. The project in the address is the
+// one every page shows (#1513), the pick of the sidebar's select; a project's session page shows every
 // project instead with `?all`, and its "New agent session" page always its own (#2865): beside "What
 // should we build in <project>?", the sidebar's lists are that project's. The URL is the selection —
 // what used to be three pieces of React state guessing at each other, which is where the
 // #761/#766/#768/#774 bugs came from.
 //
-// A session with no project has the address `/session/<agentId>`, and `/session` is the "New agent
+// A session with no project has the address `/session/<sessionId>`, and `/session` is the "New agent
 // session" page with no project: `session` stands where a project's address would (`SESSIONS_ID`).
 //
 // Settings is `/settings/<entry>`, and a page inside an entry `/settings/<entry>/<item>` (#2638): it
@@ -18,10 +18,10 @@
 // A project's address is its folder's name, or its id where the name cannot be one: the rule is
 // `src/project-address.ts`, shared with the server, which prints it for the project `openagent` opens.
 //
-// `agentId` is the agent id (the id of its record), not the agent's conversation id with its driver:
-// only the agent id is ours, stable, and already the name of its worktree directory. It is its
+// `sessionId` is the session id (the id of its record), not its coding agent's own session id:
+// only the session id is ours, stable, and already the name of its worktree directory. It is its
 // start time, so it starts with a digit, and a page's word with a letter: that is what tells
-// `/gemstack/<agentId>` from `/gemstack/logs`.
+// `/gemstack/<sessionId>` from `/gemstack/logs`.
 //
 // The ids are URL-safe by construction (the registry derives a project id from its path, an agent
 // id from its start time), so the segments are still encoded/decoded — a URL typed by hand is input.
@@ -44,7 +44,7 @@ export interface Route {
   /** The project whose agent or "New agent session" page shows, by id; null for an Overview and a module's page. */
   projectId: string | null
   /** The selected agent, or null for the project's "New agent session" page. */
-  agentId: string | null
+  sessionId: string | null
   /** A module's page (#1774), by its segment; no project's own page shows there. */
   page?: string
   /** The segments after a module page's own, decoded: `/logs/a` carries `['a']`. */
@@ -52,7 +52,7 @@ export interface Route {
   /**
    * The one project every page shows (#1513), by id; absent when every project shows. It is the
    * project the address starts with. On a project's "New agent session" page it is that project
-   * (#2865); on its agent page that project, or absent when `?all` is there: never another one. On
+   * (#2865); on its session page that project, or absent when `?all` is there: never another one. On
    * a session's page, which has no project, it is the one picked when the session was opened from
    * that project's list (`?in=`): a session with no project is listed under each project it has a
    * copy of.
@@ -60,7 +60,7 @@ export interface Route {
   scope?: string
 }
 
-/** The query parameter, with no value, that says every project shows on a project's agent page. */
+/** The query parameter, with no value, that says every project shows on a project's session page. */
 const ALL_PARAM = 'all'
 
 /** The query parameter of a session's page that names the project picked over it. */
@@ -78,30 +78,30 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
   if (first === SETTINGS_SEGMENT) {
     const [entry = '', item] = rest
     // An item that is a project, by its address or its id, is that project's id, as a project's own pages read it.
-    return { projectId: null, agentId: null, settings: entry, ...(entry && item ? { settingsItem: projects.projectOf(item) ?? item } : {}) }
+    return { projectId: null, sessionId: null, settings: entry, ...(entry && item ? { settingsItem: projects.projectOf(item) ?? item } : {}) }
   }
-  if (!first) return { projectId: null, agentId: null }
+  if (!first) return { projectId: null, sessionId: null }
   const named = projects.projectOf(first)
-  if (named === undefined && isPageSegment(first)) return { projectId: null, agentId: null, page: first, pagePath: rest }
+  if (named === undefined && isPageSegment(first)) return { projectId: null, sessionId: null, page: first, pagePath: rest }
   const projectId = named ?? first
   const [second, ...after] = rest
-  if (second !== undefined && isPageSegment(second)) return { projectId: null, agentId: null, page: second, pagePath: after, scope: projectId }
+  if (second !== undefined && isPageSegment(second)) return { projectId: null, sessionId: null, page: second, pagePath: after, scope: projectId }
   // The sessions with no project are no project to show alone: every project shows beside them, or the one picked over them.
   if (projectId === SESSIONS_ID) {
     const over = params.get(IN_PARAM)
     const picked = over ? projects.projectOf(over) : undefined
-    return { projectId, agentId: second ?? null, ...(picked !== undefined ? { scope: picked } : {}) }
+    return { projectId, sessionId: second ?? null, ...(picked !== undefined ? { scope: picked } : {}) }
   }
-  if (second === undefined) return { projectId: null, agentId: null, scope: projectId }
+  if (second === undefined) return { projectId: null, sessionId: null, scope: projectId }
   // A project's "New agent session" page is about that project alone: an old link's `?all` there picks it all the same.
-  if (second === NEW_SEGMENT) return { projectId, agentId: null, scope: projectId }
-  return { projectId, agentId: second, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }) }
+  if (second === NEW_SEGMENT) return { projectId, sessionId: null, scope: projectId }
+  return { projectId, sessionId: second, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }) }
 }
 
 /** The URL for a route, its path and its query — the inverse of {@link parseRoute}. */
 export function formatRoute(route: Route, projects: ProjectAddresses): string {
   if (route.settings !== undefined) return settingsPath(route.settings, route.settingsItem && projects.addressOf(route.settingsItem))
-  const all = !route.page && route.projectId && route.projectId !== SESSIONS_ID && route.agentId && !route.scope ? [ALL_PARAM] : []
+  const all = !route.page && route.projectId && route.projectId !== SESSIONS_ID && route.sessionId && !route.scope ? [ALL_PARAM] : []
   const over = !route.page && route.projectId === SESSIONS_ID && route.scope ? [`${IN_PARAM}=${encodeURIComponent(projects.addressOf(route.scope))}`] : []
   const query = [...all, ...over].join('&')
   return formatPath(route, projects) + (query ? `?${query}` : '')
@@ -124,12 +124,12 @@ export function keepPageQuery(url: string, search: string): string {
   return query ? `${path}?${query}` : path
 }
 
-function formatPath({ projectId, agentId, page, pagePath, scope }: Route, projects: ProjectAddresses): string {
+function formatPath({ projectId, sessionId, page, pagePath, scope }: Route, projects: ProjectAddresses): string {
   // A project's own page starts with its project, any other page with the picked one, if any.
   const project = !page && projectId ? projectId : scope
   const head = project ? [projects.addressOf(project)] : []
   // A project's "New agent session" page is `/<project>/new`; the sessions with no project's is `/session`.
-  const tail = page ? [page, ...(pagePath ?? [])] : !projectId ? [] : agentId ? [agentId] : projectId === SESSIONS_ID ? [] : [NEW_SEGMENT]
+  const tail = page ? [page, ...(pagePath ?? [])] : !projectId ? [] : sessionId ? [sessionId] : projectId === SESSIONS_ID ? [] : [NEW_SEGMENT]
   return '/' + [...head, ...tail].map(encodeURIComponent).join('/')
 }
 

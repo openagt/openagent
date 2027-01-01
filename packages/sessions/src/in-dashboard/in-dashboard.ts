@@ -98,6 +98,6 @@ async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<Pro
 
 /** The own folders of the sessions that worked in the project's folder at `dir`, gone, and the rule that hid them from git once nothing is left there: a checkout stays, whatever it holds. */
 async function dropOwnFolders(dir: string): Promise<void> {
-  for (const { agentId } of await worktreeDirEntries(dir)) await dropInFolder(dir, agentId, 'unused')
+  for (const { sessionId } of await worktreeDirEntries(dir)) await dropInFolder(dir, sessionId, 'unused')
   if (await rmdir(join(dir, BRANCHES_DIR)).then(() => true, () => false)) await unexcludeFromGit(dir, `/${BRANCHES_DIR}`).catch(() => {})
 }

@@ -1,24 +1,24 @@
 import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import type { SessionEvent } from '../../../src/log/session-event.js'
-import { AgentActionsMenu } from './AgentActionsMenu.js'
+import { SessionActionsMenu } from './SessionActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles } from './Panes.js'
 import { Button, capitalized, StatePill } from '@openagt/ui/module'
 import { ShowSidebarButton, TopBar, useNow } from '@openagt/ui/module/sessions'
 import { inBackground, sessionCell } from '@openagt/sessions/parts'
 
-// One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and
+// One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (SessionActionsMenu), and
 // its state in a word on the state's soft fill; and at the end the count of what it could not get
 // past, and the icons of the page's panes (Panes), the icons where the "New agent session" page has
 // them. The project's menu is not here: beside the session's name it read as the session's, and it
 // is the project's name at the head of the sidebar's column. It says nothing of its tree: its project is the button under the message box, and where it runs, its
 // branch, what the branch holds and the next step in its Activity panel (ActivityPanel). One bar for
-// the session whether running or finished (AgentView), so the controls stay put when an agent
+// the session whether running or finished (SessionView), so the controls stay put when an agent
 // reaches Done.
-export function AgentActionBar({
+export function SessionActionBar({
   projectId,
-  agentId,
+  sessionId,
   events,
   live = false,
   retainedWorktree = false,
@@ -37,7 +37,7 @@ export function AgentActionBar({
 }: {
   projectId: string
   /** Which session Stop addresses (#749). */
-  agentId: string
+  sessionId: string
   events: SessionEvent[]
   /** The session works, as its page knows it: its menu offers Stop. */
   live?: boolean
@@ -47,7 +47,7 @@ export function AgentActionBar({
   resumeCommand?: string | undefined
   /** The press that shows the session's Activity panel, before the side panel's icon. */
   activity?: ReactNode
-  /** The name is still being made: see AgentActionsMenu. */
+  /** The name is still being made: see SessionActionsMenu. */
   naming?: boolean | undefined
   /** True when this finished agent still has a worktree on disk (#737): its menu opens that folder. */
   retainedWorktree?: boolean
@@ -87,9 +87,9 @@ export function AgentActionBar({
         <ShowSidebarButton />
         {/* Which session this is: its name, which is the button of its menu and the one part that
             gives up width. */}
-        <AgentActionsMenu
+        <SessionActionsMenu
           projectId={projectId}
-          agentId={agentId}
+          sessionId={sessionId}
           events={events}
           live={live}
           label={label}

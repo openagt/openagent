@@ -22,7 +22,7 @@ afterEach(() => {
 /** The server part answers the call so: what the agent was told, or why nothing was. */
 const answers = (answered: { ok: true; said: string } | { ok: false; error: string }) => host.call.mockResolvedValue({ ok: true, output: answered })
 /** The answer the card sent, as its call of the server part carried it. */
-const sent = (answer: object, question = choice.id) => ['p1', 'answer', { agentId: 'r1', question, ...answer }]
+const sent = (answer: object, question = choice.id) => ['p1', 'answer', { sessionId: 'r1', question, ...answer }]
 const render = (ui: ReactElement) => renderWithHost(ui, host)
 
 const choice = {
@@ -35,7 +35,7 @@ const choice = {
   recommended: 'pg',
 }
 const several = { id: 'q2', title: 'Which checks?', multi: true, options: [{ id: 'lint', label: 'Lint', default: true }, { id: 'tests', label: 'Tests' }] }
-const panel = (over: Partial<Parameters<typeof QuestionCard>[0]> = {}) => <QuestionCard projectId="p1" agentId="r1" question={choice} {...over} />
+const panel = (over: Partial<Parameters<typeof QuestionCard>[0]> = {}) => <QuestionCard projectId="p1" sessionId="r1" question={choice} {...over} />
 const option = (name: RegExp) => screen.getByRole('radio', { name })
 
 describe('QuestionCard', () => {
@@ -145,7 +145,7 @@ describe('QuestionCard', () => {
     first.unmount()
 
     // Another session's question of the same id is its own.
-    const other = render(panel({ question: call, agentId: 'r2' }))
+    const other = render(panel({ question: call, sessionId: 'r2' }))
     expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
     other.unmount()
 

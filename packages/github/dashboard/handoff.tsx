@@ -19,7 +19,7 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 export type PressId = 'open-pr' | 'draft-pr' | 'update-pr' | 'fix-pr' | 'merge-pr' | 'pr-page' | 'close-pr'
 
 /** A session, or one of its copies of repos (`repo`), or one of the requests it opened before its last (`pr`, by its number), as the bar names it. */
-type WorkOn = { projectId: string; agentId: string; repo?: string; pr?: number }
+type WorkOn = { projectId: string; sessionId: string; repo?: string; pr?: number }
 
 /** What each press offers now, for what was read of the session's request; a press left out is not offered. */
 export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
@@ -98,7 +98,7 @@ function readPresses(host: ModuleHost, on: WorkOn): Promise<PrHandoff> {
   const key = keyOf(on)
   const known = shared.get(key)
   if (known) return known
-  const read = server(host).pullRequest(on.projectId, { agentId: on.agentId, ...whichOf(on) })
+  const read = server(host).pullRequest(on.projectId, { sessionId: on.sessionId, ...whichOf(on) })
   shared.set(key, read)
   const done = () => void (shared.get(key) === read && shared.delete(key))
   read.then(done, done)
@@ -111,7 +111,7 @@ function pressed(on: WorkOn, answer: UiActionResult): UiActionResult {
   return answer
 }
 
-const keyOf = (on: WorkOn) => `${on.projectId}\n${on.agentId}\n${on.repo ?? ''}\n${on.pr ?? ''}`
+const keyOf = (on: WorkOn) => `${on.projectId}\n${on.sessionId}\n${on.repo ?? ''}\n${on.pr ?? ''}`
 
 /** One press: offered as {@link prPresses} says, for the session's request as it is read now. */
 function press(id: PressId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id' | 'offer'>): UiActionAt<'chat.handoff'> {
@@ -125,9 +125,9 @@ const whichOf = (on: WorkOn) => ({ ...repoOf(on), ...(on.pr !== undefined ? { pr
 
 /** The bar's pull request presses. */
 export const handoffActions: UiActionAt<'chat.handoff'>[] = [
-  press('open-pr', { label: 'Open PR', busyLabel: 'Opening PR…', icon: GitPullRequest, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
-  press('draft-pr', { label: 'Create draft PR', busyLabel: 'Opening PR…', icon: GitPullRequestDraft, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on), draft: true })) }),
-  press('update-pr', { label: 'Update PR', busyLabel: 'Updating PR…', icon: GitPullRequestArrow, run: async (host, on) => pressed(on, await server(host).updatePr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
+  press('open-pr', { label: 'Open PR', busyLabel: 'Opening PR…', icon: GitPullRequest, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { sessionId: on.sessionId, ...repoOf(on) })) }),
+  press('draft-pr', { label: 'Create draft PR', busyLabel: 'Opening PR…', icon: GitPullRequestDraft, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { sessionId: on.sessionId, ...repoOf(on), draft: true })) }),
+  press('update-pr', { label: 'Update PR', busyLabel: 'Updating PR…', icon: GitPullRequestArrow, run: async (host, on) => pressed(on, await server(host).updatePr(on.projectId, { sessionId: on.sessionId, ...repoOf(on) })) }),
   press('fix-pr', {
     label: 'Fix PR',
     busyLabel: 'Asking…',
@@ -135,10 +135,10 @@ export const handoffActions: UiActionAt<'chat.handoff'>[] = [
     run: async (host, on) => {
       const pr = (await readPresses(host, on)).pr
       if (!pr) return { ok: false, error: 'This session has no pull request to fix.' }
-      return pressed(on, await server(host).fixPr(on.projectId, { agentId: on.agentId, url: pr.url }))
+      return pressed(on, await server(host).fixPr(on.projectId, { sessionId: on.sessionId, url: pr.url }))
     },
   }),
-  press('merge-pr', { label: 'Merge PR', busyLabel: 'Merging…', icon: GitMerge, run: async (host, on) => pressed(on, await server(host).mergePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),
+  press('merge-pr', { label: 'Merge PR', busyLabel: 'Merging…', icon: GitMerge, run: async (host, on) => pressed(on, await server(host).mergePr(on.projectId, { sessionId: on.sessionId, ...whichOf(on) })) }),
   press('pr-page', { label: 'Open on GitHub', icon: ExternalLink }),
-  press('close-pr', { label: 'Close PR', busyLabel: 'Closing PR…', icon: GitPullRequestClosed, run: async (host, on) => pressed(on, await server(host).closePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),
+  press('close-pr', { label: 'Close PR', busyLabel: 'Closing PR…', icon: GitPullRequestClosed, run: async (host, on) => pressed(on, await server(host).closePr(on.projectId, { sessionId: on.sessionId, ...whichOf(on) })) }),
 ]

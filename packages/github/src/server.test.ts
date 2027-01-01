@@ -44,9 +44,9 @@ test("a session's copies' pull requests are its own too, after the project's: a 
   const own = { number: 47, url: 'https://github.com/o/test-project/pull/47' }
   const copy = { repo: 'oa-newuser', number: 9, url: 'https://github.com/o/oa-newuser/pull/9' }
   const both = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found({ pr: own, copyPrs: [copy] }) }) })
-  assert.deepEqual((await sessionPrs(both, { agentId: SESSION })).map(pr => pr.number), [47, 9])
+  assert.deepEqual((await sessionPrs(both, { sessionId: SESSION })).map(pr => pr.number), [47, 9])
   const copiesOnly = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found({ copyPrs: [copy] }) }) })
-  assert.deepEqual(await sessionPrs(copiesOnly, { agentId: SESSION }), [{ number: 9, url: copy.url }])
+  assert.deepEqual(await sessionPrs(copiesOnly, { sessionId: SESSION }), [{ number: 9, url: copy.url }])
 })
 
 test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; they are kept as its own", async () => {
@@ -75,7 +75,7 @@ test("a working session's requests are read off its checkout, as soon as each is
     await cachedPrsForBranch(dir, 'agent-home-button-opens-home', gitHost)
     const record: Partial<SessionSummary> = { status: 'working', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home', options: { github: { account: 'Me-Agent' } } }
     const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
-    assert.deepEqual(await sessionPrs(working, { agentId: SESSION }), [
+    assert.deepEqual(await sessionPrs(working, { sessionId: SESSION }), [
       { number: 2508, url: 'https://github.com/o/shop/pull/2508', state: 'open' },
       { number: 2509, url: 'https://github.com/o/shop/pull/2509', state: 'open' },
       { number: 2510, url: 'https://github.com/o/shop/pull/2510', state: 'open' },
@@ -88,7 +88,7 @@ test("a working session's requests are read off its checkout, as soon as each is
     ])
     // Ended, its record names them, each once, its own last; nothing is read off its checkout.
     const ended = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, status: 'done', pr: { number: 2510, url: listed[3]!.url }, earlierPrs: [{ number: 2508, url: listed[1]!.url }, { number: 2509, url: listed[2]!.url }], checkout: dir }) }) })
-    assert.deepEqual((await sessionPrs(ended, { agentId: SESSION })).map(pr => pr.number), [2508, 2509, 2510])
+    assert.deepEqual((await sessionPrs(ended, { sessionId: SESSION })).map(pr => pr.number), [2508, 2509, 2510])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -117,7 +117,7 @@ test("a working session's requests from any branch of its copies are its own as 
     await cachedPrStates(vike, async () => ({ requests: async () => ({ ok: true as const, requests: listed }) }))
     const record: Partial<SessionSummary> = { status: 'working', startedAt: '2026-12-08T06:57:33.642Z', copyPrs: [{ repo: 'vike', number: 3857, url: listed[0]!.url }], options: { github: { account: 'brillout-agent' } } }
     const working = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found(record) }) })
-    assert.deepEqual((await sessionPrs(working, { agentId: SESSION })).map(pr => [pr.number, pr.state]), [
+    assert.deepEqual((await sessionPrs(working, { sessionId: SESSION })).map(pr => [pr.number, pr.state]), [
       [3857, 'open'],
       [3858, 'open'],
     ])
@@ -147,11 +147,11 @@ test("a working session's requests opened from a clone outside it are its own as
     await cachedPrStates(dir, async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...row(own), state: 'open' as const, title: 'Bump', draft: false, branch: own.branch, head: '' }] }) }))
     const record: Partial<SessionSummary> = { status: 'working', startedAt: '2026-12-09T15:09:32.276Z', branch: 'agent-assets' }
     const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
-    assert.deepEqual((await sessionPrs(working, { agentId: SESSION })).map(pr => pr.number), [3873, 263])
+    assert.deepEqual((await sessionPrs(working, { sessionId: SESSION })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
     assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")
     // Read again, each stands as GitHub said, and both are kept as the session's.
-    assert.deepEqual((await sessionPrs(working, { agentId: SESSION })).map(pr => [pr.number, pr.state]), [
+    assert.deepEqual((await sessionPrs(working, { sessionId: SESSION })).map(pr => [pr.number, pr.state]), [
       [3873, 'open'],
       [263, 'open'],
     ])
@@ -180,14 +180,14 @@ test("a failed check: a press asks the session, with the check's log, never whil
     const host = rpcHost({ root: dir, project: async () => project, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ status, branch: 'agent-fix', pr: { number: 5, url } })], steer: async (_run, line) => void said.push(line) }) })
 
     // The press is offered: whatever else may hand the session its red check, a press while it works is refused (#3003).
-    assert.deepEqual(await checksHelp(host, { agentId: SESSION, url }), { asked: false })
+    assert.deepEqual(await checksHelp(host, { sessionId: SESSION, url }), { asked: false })
 
     // Never while it works.
     status = 'working'
-    assert.deepEqual(await fixPr(host, { agentId: SESSION, url }), { ok: false, error: 'This session is still working: ask again once it has finished.' })
+    assert.deepEqual(await fixPr(host, { sessionId: SESSION, url }), { ok: false, error: 'This session is still working: ask again once it has finished.' })
     status = 'done'
-    assert.equal((await fixPr(host, { agentId: SESSION, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
-    assert.deepEqual(await fixPr(host, { agentId: SESSION, url }), { ok: true })
+    assert.equal((await fixPr(host, { sessionId: SESSION, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
+    assert.deepEqual(await fixPr(host, { sessionId: SESSION, url }), { ok: true })
     assert.equal(said.length, 1)
     const line = said[0]!
     assert.equal(line.kind, 'message')
@@ -195,11 +195,11 @@ test("a failed check: a press asks the session, with the check's log, never whil
       line.kind === 'message' ? line.text : '',
       `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  Its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}\n${FIX_COMMENT_ASK}`,
     )
-    assert.deepEqual(await checksHelp(host, { agentId: SESSION, url }), { asked: true }, 'its hover says it is on it')
+    assert.deepEqual(await checksHelp(host, { sessionId: SESSION, url }), { asked: true }, 'its hover says it is on it')
 
     // A conflict with the branch it goes into is fixed as a red check is.
     const other = { ...host, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ status, branch: 'agent-fix', pr: { number: 7, url: conflicting } })], steer: async (_run, line) => void said.push(line) }) }
-    assert.deepEqual(await fixPr(other, { agentId: SESSION, url: conflicting }), { ok: true })
+    assert.deepEqual(await fixPr(other, { sessionId: SESSION, url: conflicting }), { ok: true })
     const conflict = said[1]!
     assert.equal(
       conflict.kind === 'message' ? conflict.text : '',

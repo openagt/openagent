@@ -17,8 +17,8 @@ afterEach(() => {
 })
 
 test('each copy by the repository it is a copy of, as Claude Code names a repo; one with no remote by its name', async () => {
-  renderWithHost(<CopyRepos projectId="p1" agentId="r1" working={false} />, host)
+  renderWithHost(<CopyRepos projectId="p1" sessionId="r1" working={false} />, host)
   await waitFor(() => expect(screen.getByText('suleimansh/oa-newuser')).toBeTruthy())
   expect(screen.getByText('notes')).toBeTruthy()
-  expect(call).toHaveBeenCalledWith('p1', 'repos', { agentId: 'r1' })
+  expect(call).toHaveBeenCalledWith('p1', 'repos', { sessionId: 'r1' })
 })

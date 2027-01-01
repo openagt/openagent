@@ -18,7 +18,7 @@ export const SETTINGS_SEGMENT = 'settings'
 
 /**
  * The id the sessions with no project go by where a project's id would be, and their address:
- * `/session` is the "New agent session" page with no project, `/session/<agentId>` one of those
+ * `/session` is the "New agent session" page with no project, `/session/<sessionId>` one of those
  * sessions. A project's id always ends in `-<hash>`, so no project has it, and no project's
  * address or module's page takes the word.
  */

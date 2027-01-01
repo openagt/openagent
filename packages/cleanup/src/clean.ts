@@ -86,9 +86,9 @@ async function sessionsHere(projects: readonly ProjectRef[]): Promise<Session[]>
   for (const card of await listSessions(home)) cards.set(card.id, { card })
   for (const project of projects) {
     for (const card of await listSessions(project.dir)) cards.set(card.id, { card, project })
-    for (const { agentId, path } of await worktreeDirEntries(project.dir)) {
-      add(agentId, path)
-      inProject.set(agentId, project)
+    for (const { sessionId, path } of await worktreeDirEntries(project.dir)) {
+      add(sessionId, path)
+      inProject.set(sessionId, project)
     }
   }
   for (const { id, path } of await listSessionFolders(home)) add(id, path)

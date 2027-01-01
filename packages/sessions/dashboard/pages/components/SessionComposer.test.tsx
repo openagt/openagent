@@ -57,15 +57,15 @@ vi.mock('./Composer.js', async () => {
   return { Composer }
 })
 
-const { AgentComposer } = await import('./AgentComposer.js')
-import type { GiveBack } from './AgentComposer.js'
+const { SessionComposer } = await import('./SessionComposer.js')
+import type { GiveBack } from './SessionComposer.js'
 const { keepDraft, keptDraft } = await import('../../../../ui/dashboard/lib/draft-handoff.js')
 const { dropSentPick, keepSentPick, sentOptions, setNextOptions, useRecordedOptions } = await import('../lib/next-options.js')
 const { ConfirmDialog } = await import('../../../../ui/dashboard/components/ui/confirm-dialog.js')
 
-function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {}) {
+function renderComposer(over: Partial<Parameters<typeof SessionComposer>[0]> = {}) {
   const onContinued = vi.fn()
-  render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} onContinued={onContinued} {...over} />)
+  render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} onContinued={onContinued} {...over} />)
   return { onContinued }
 }
 
@@ -84,16 +84,16 @@ afterEach(() => {
 // The empty box's submit slot holds Stop while the agent is live, and nothing (the launcher
 // collapse) once it ended, however it ended: a message continues it.
 // The box sits in the chat's column: centered, at the transcript's width.
-describe('AgentComposer column', () => {
+describe('SessionComposer column', () => {
   test('the box is centered at the transcript\'s column width', () => {
-    const { container } = render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
+    const { container } = render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} />)
     const box = container.firstElementChild!
     expect(box.className).toContain('mx-auto')
     expect(box.className).toContain('max-w-3xl')
   })
 })
 
-describe('AgentComposer: what the session says at its box', () => {
+describe('SessionComposer: what the session says at its box', () => {
   test('its next step goes to the composer: the step\'s label for the right end of the row under the box, its card for the box', () => {
     renderComposer({ step: { label: <span>the step's label</span>, card: <span>the step's card</span> } })
     expect(screen.getByTestId('composer-row-end').textContent).toBe("the step's label")
@@ -101,7 +101,7 @@ describe('AgentComposer: what the session says at its box', () => {
   })
 })
 
-describe('AgentComposer row under the box', () => {
+describe('SessionComposer row under the box', () => {
   test('the launcher\'s gear, line for line in its places, the session\'s own said and not offered: Auto; the files picked are chips in the box, nothing of the caller\'s after the gear', () => {
     const contextSet = { context: new Set(['src/app.ts']), add: vi.fn(), remove: vi.fn(), toggle: vi.fn(), reset: vi.fn() }
     renderComposer({ publish: 'pr', contextSet })
@@ -135,7 +135,7 @@ describe('AgentComposer row under the box', () => {
   })
 })
 
-describe('AgentComposer box', () => {
+describe('SessionComposer box', () => {
   test('a session opened takes what is typed next in its box; on a phone it waits for a tap', () => {
     renderComposer()
     expect(props().autoFocus).toBe(true)
@@ -195,13 +195,13 @@ describe('AgentComposer box', () => {
   })
 })
 
-describe('AgentComposer slot control (#1455)', () => {
+describe('SessionComposer slot control (#1455)', () => {
   test('a live session offers Stop in the slot, and pressing it stops this session', async () => {
     sendStop.mockResolvedValue({ ok: true })
-    renderComposer({ agentId: 'session-stopped' })
+    renderComposer({ sessionId: 'session-stopped' })
     const stop = screen.getByRole('button', { name: 'Stop agent' })
     fireEvent.click(stop)
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-stopped' }))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { sessionId: 'session-stopped' }))
     // A landed Stop must not be re-fireable while the end event is still in flight: the button
     // waits ("Stopping…") until `live` flips, and takes no second press.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
@@ -215,7 +215,7 @@ describe('AgentComposer slot control (#1455)', () => {
     const clock = vi.spyOn(Date, 'now')
     try {
       clock.mockReturnValue(10_000)
-      renderComposer({ agentId: 'session-double' })
+      renderComposer({ sessionId: 'session-double' })
       fireEvent.click(screen.getByRole('button', { name: 'submit' }))
       clock.mockReturnValue(10_200)
       fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
@@ -223,7 +223,7 @@ describe('AgentComposer slot control (#1455)', () => {
       expect(sendStop).not.toHaveBeenCalled()
       clock.mockReturnValue(10_600)
       fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
-      expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-double' })
+      expect(sendStop).toHaveBeenCalledWith('p1', { sessionId: 'session-double' })
     } finally {
       clock.mockRestore()
     }
@@ -231,7 +231,7 @@ describe('AgentComposer slot control (#1455)', () => {
 
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
     sendStop.mockResolvedValue({ ok: false, error: 'The session had already ended.' })
-    renderComposer({ agentId: 'session-refused' })
+    renderComposer({ sessionId: 'session-refused' })
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'The session had already ended.')
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
@@ -241,7 +241,7 @@ describe('AgentComposer slot control (#1455)', () => {
     sendMessage.mockResolvedValue({ ok: true })
     sendStop.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
-    renderComposer({ agentId: 'session-stopping', onQueued })
+    renderComposer({ sessionId: 'session-stopping', onQueued })
     fireEvent.click(screen.getByRole('button', { name: 'submit' }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1))
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -251,10 +251,10 @@ describe('AgentComposer slot control (#1455)', () => {
   })
 
   test('the Stopping… latch releases when the stop lands, so a continued session gets a working Stop again', async () => {
-    // A message continues the SAME agent (#762) — same id — so a latch keyed to the agent id alone
+    // A message continues the SAME agent (#762) — same id — so a latch keyed to the session id alone
     // re-engaged on the resumed session and froze its Stop as a disabled spinner.
     sendStop.mockResolvedValue({ ok: true })
-    const ui = (live: boolean) => <AgentComposer projectId="p1" agentId="session-continued" live={live} files={[]} />
+    const ui = (live: boolean) => <SessionComposer projectId="p1" sessionId="session-continued" live={live} files={[]} />
     const { rerender } = render(ui(true))
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
@@ -277,7 +277,7 @@ describe('AgentComposer slot control (#1455)', () => {
     const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     render(
       <OpenAgentDownContext.Provider value>
-        <AgentComposer projectId="p1" agentId="session-1" live files={[]} />
+        <SessionComposer projectId="p1" sessionId="session-1" live files={[]} />
       </OpenAgentDownContext.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Stop agent' }) as HTMLButtonElement).disabled).toBe(true)
@@ -295,7 +295,7 @@ describe('AgentComposer slot control (#1455)', () => {
     // The clock alone is stood in for: a double press is told by it.
     vi.useFakeTimers({ toFake: ['Date'] })
     sendStop.mockResolvedValue({ ok: true })
-    renderComposer({ agentId: 'session-esc' })
+    renderComposer({ sessionId: 'session-esc' })
     // A question over the session: the key is its Cancel.
     const question = render(<ConfirmDialog open onOpenChange={() => {}} title="Delete this session?" body="It goes for good." confirmLabel="Delete" />)
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
@@ -326,7 +326,7 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).not.toHaveBeenCalled()
     // A press of its own in the box stops the agent, even when the box takes the key.
     fireEvent.keyDown(box, { key: 'Escape' })
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'session-esc' }))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { sessionId: 'session-esc' }))
     box.remove()
     sendStop.mockClear()
     cleanup()
@@ -337,14 +337,14 @@ describe('AgentComposer slot control (#1455)', () => {
   })
 })
 
-describe('AgentComposer, live (#714)', () => {
+describe('SessionComposer, live (#714)', () => {
   test('nothing is said above the box, whatever the agent\'s state: the chat says it', () => {
-    const states: Partial<Parameters<typeof AgentComposer>[0]>[] = [
+    const states: Partial<Parameters<typeof SessionComposer>[0]>[] = [
       {},
       { live: false },
     ]
     for (const state of states) {
-      const { container } = render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} {...state} />)
+      const { container } = render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} {...state} />)
       expect(container.querySelector('p')).toBeNull()
       expect(screen.queryByRole('status')).toBeNull()
       cleanup()
@@ -356,7 +356,7 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     const { onContinued } = renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String) }))
     const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
     // The session was live already: nothing was started, so the shell is told nothing.
@@ -370,10 +370,10 @@ describe('AgentComposer, live (#714)', () => {
     // As the Activity panel's Context meter picks it, for the same session.
     act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'session-1', text: 'hello', id: expect.any(String) })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ sessionId: 'session-1', text: 'hello', id: expect.any(String) })
   })
 
   test('the model and the effort go with a message only once one of them changed: the session goes on with what a message names, and ends a turn for it (#3004)', async () => {
@@ -382,11 +382,11 @@ describe('AgentComposer, live (#714)', () => {
     renderComposer({ options })
     act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 200_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
     act(() => setNextOptions('p1', 'session-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ sessionId: 'session-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
   })
 
   test('a model picked with a message queued behind the turn stays in view until the session takes it, so an effort picked meanwhile goes with it, not with the model before; taken back, it is gone (#3004)', async () => {
@@ -419,7 +419,7 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit later'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String), later: true }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String), later: true }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith(expect.objectContaining({ text: 'hello', later: true })))
   })
 
@@ -432,7 +432,7 @@ describe('AgentComposer, live (#714)', () => {
     fireEvent.click(screen.getByText('submit'))
     expect(box.clear).toHaveBeenCalledTimes(1)
     act(() => answer({ ok: false, error: 'unknown session' }))
-    // What the box held, as it handed it over (AgentComposer.editor.test.tsx: its chips and Context too).
+    // What the box held, as it handed it over (SessionComposer.editor.test.tsx: its chips and Context too).
     await waitFor(() => expect(box.restore).toHaveBeenCalledWith(box.clear.mock.results[0]!.value))
     expect(box.clear).toHaveBeenCalledTimes(1)
   })
@@ -447,8 +447,8 @@ describe('AgentComposer, live (#714)', () => {
   })
 })
 
-describe('AgentComposer, another session picked', () => {
-  const composer = (agentId: string) => <AgentComposer projectId="p1" agentId={agentId} live files={[]} />
+describe('SessionComposer, another session picked', () => {
+  const composer = (sessionId: string) => <SessionComposer projectId="p1" sessionId={sessionId} live files={[]} />
 
   test('a send going and its refusal are its own session’s, the refusal said there however late it comes back', async () => {
     let answer: (outcome: unknown) => void = () => {}
@@ -495,13 +495,13 @@ describe('AgentComposer, another session picked', () => {
     const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
     sendMessage.mockRejectedValueOnce(new Unreachable()).mockResolvedValue({ ok: true })
     const onContinued = vi.fn()
-    const page = render(<AgentComposer projectId="p1" agentId="session-1" live={false} files={[]} onContinued={onContinued} />)
+    const page = render(<SessionComposer projectId="p1" sessionId="session-1" live={false} files={[]} onContinued={onContinued} />)
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
     // Another page opened, a moment after the send.
     page.unmount()
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2), { timeout: 4_000 })
-    expect(sendMessage.mock.calls[1]).toEqual(['p1', { agentId: 'session-1', text: 'hello' }])
+    expect(sendMessage.mock.calls[1]).toEqual(['p1', { sessionId: 'session-1', text: 'hello' }])
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
     expect(keptDraft('p1:session-1')).toBeUndefined()
   })
@@ -510,7 +510,7 @@ describe('AgentComposer, another session picked', () => {
     const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
     let answer: (outcome: unknown) => void = () => {}
     sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
-    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
+    render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} />)
     fireEvent.click(screen.getByText('submit'))
     // On its way, the browser sees it through.
     fireEvent(window, new Event('pagehide'))
@@ -526,7 +526,7 @@ describe('AgentComposer, another session picked', () => {
   test('a late successful Stop for A leaves B stoppable', async () => {
     let finish!: () => void
     sendStop.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
-    const ui = (agentId: string) => <AgentComposer projectId="p1" agentId={agentId} live files={[]} />
+    const ui = (sessionId: string) => <SessionComposer projectId="p1" sessionId={sessionId} live files={[]} />
     const page = render(ui('A'))
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
     page.rerender(ui('B'))
@@ -536,7 +536,7 @@ describe('AgentComposer, another session picked', () => {
   })
 })
 
-describe('AgentComposer, given back what the session never sent', () => {
+describe('SessionComposer, given back what the session never sent', () => {
   test('says the words were not sent and why, until the next message goes', async () => {
     const giveBack: { current: GiveBack | null } = { current: null }
     sendMessage.mockResolvedValue({ ok: true })
@@ -551,7 +551,7 @@ describe('AgentComposer, given back what the session never sent', () => {
   })
 })
 
-describe('AgentComposer, ended (#720, #1774)', () => {
+describe('SessionComposer, ended (#720, #1774)', () => {
   test('the box\'s own words say the session can be continued, rather than leaving it a dead end', () => {
     renderComposer({ live: false })
     expect(props().placeholder).toMatch(/continue it/)
@@ -564,7 +564,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit with image'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'and this?', id: expect.any(String), images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'and this?', id: expect.any(String), images: [shot] }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id: expect.any(String), text: 'and this?', later: false, attachments: [shot] }))
     cleanup()
     sendMessage.mockClear()
@@ -572,7 +572,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     renderComposer({ live: false, onSending })
     fireEvent.click(screen.getByText('submit with image'))
     expect(onSending).toHaveBeenCalledWith('and this?', [shot])
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'and this?', images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'and this?', images: [shot] }))
   })
 
   test('a message sent to an ended session is not queued: it continues the session', async () => {
@@ -588,7 +588,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     sendMessage.mockResolvedValue({ ok: true })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello' }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello' }))
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
   })
 
@@ -602,7 +602,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
 })
 
 // An ended session's continuation takes seconds to write its first line: the message shows at once.
-describe('AgentComposer sending to an ended session', () => {
+describe('SessionComposer sending to an ended session', () => {
   test('the message is handed to the feed before the send resolves', async () => {
     let resolve: (value: unknown) => void = () => {}
     sendMessage.mockReturnValue(new Promise(r => (resolve = r)))
@@ -639,9 +639,9 @@ describe('AgentComposer sending to an ended session', () => {
     renderComposer({ contextSet })
     expect(screen.getByTestId('composer-files').textContent).toBe('src/app.ts')
     fireEvent.click(screen.getByText('submit'))
-    // Cleared of what it went with, which is all of it here (AgentComposer.editor.test.tsx: what was picked meanwhile stays).
+    // Cleared of what it went with, which is all of it here (SessionComposer.editor.test.tsx: what was picked meanwhile stays).
     await waitFor(() => expect(remove).toHaveBeenCalledWith('src/app.ts'))
-    expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'hello\n\nContext: src/app.ts', id: expect.any(String) })
+    expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'hello\n\nContext: src/app.ts', id: expect.any(String) })
   })
 
   test('a refused message keeps the Context picked', async () => {
@@ -655,33 +655,33 @@ describe('AgentComposer sending to an ended session', () => {
 
   test('"Auto" shows the session\'s level; a pick goes with the next message, and shows until the session\'s record says it (his pick)', async () => {
     sendMessage.mockResolvedValue({ ok: true })
-    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} publish="commit" />)
+    render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} publish="commit" />)
     expect(screen.getByText(/Auto: commit/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
     // No pick: no level.
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String) }))
     fireEvent.click(screen.getByText('pick Open PR'))
     expect(screen.getByText(/Auto: pr/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
     expect(screen.getByText(/Auto: pr/), 'still shown while the session has not taken it').toBeTruthy()
     // Picked back to what the record says: nothing to send.
     fireEvent.click(screen.getByText('pick Commit'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'hello', id: expect.any(String) }))
   })
 
   test('sent to an ended session, the menu goes back to what the record says: a resume that never records the level must not read as changed', async () => {
     sendMessage.mockResolvedValue({ ok: true })
-    render(<AgentComposer projectId="p1" agentId="session-1" live={false} files={[]} publish="commit" />)
+    render(<SessionComposer projectId="p1" sessionId="session-1" live={false} files={[]} publish="commit" />)
     fireEvent.click(screen.getByText('pick Open PR'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'hello', publish: 'pr' }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'hello', publish: 'pr' }))
     await waitFor(() => expect(screen.getByText(/Auto: commit/)).toBeTruthy())
   })
 
   test('a session with no level shows Off', () => {
-    render(<AgentComposer projectId="p1" agentId="session-1" live files={[]} />)
+    render(<SessionComposer projectId="p1" sessionId="session-1" live files={[]} />)
     expect(screen.getByText(/Auto: nothing/)).toBeTruthy()
   })
 })

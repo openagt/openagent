@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { isGitTimeout, nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
-import { BRANCHES_DIR, isSafeAgentId, worktreeDirEntries, worktreePath } from '@openagt/sessions/folder'
+import { BRANCHES_DIR, isSafeSessionId, worktreeDirEntries, worktreePath } from '@openagt/sessions/folder'
 
 /**
  * Git-worktree lifecycle for concurrent agents (#453/#735): give each agent its own
@@ -23,7 +23,7 @@ export interface WorktreeInfo {
 
 /** Inputs to {@link addWorktree}. The caller owns branch naming (#736). */
 export interface AddWorktreeOptions {
-  agentId: string
+  sessionId: string
   /** The branch to create for the agent. */
   branch: string
   /** Base ref to branch from; defaults to origin's default branch ({@link freshStart}). A `publishedBase` is fetched first ({@link fetchedBase}). */
@@ -92,7 +92,7 @@ async function fetchedBase(repo: string, base: string, git: GitRunner): Promise<
  * <path> <base>`, the base origin's default branch unless the caller names one. No upstream:
  * tracking writes the repository's shared `.git/config`, whose lock a running agent's own git
  * command in another checkout may hold. Git makes the leaf dir (and any missing parents) itself. The
- * `agentId` is validated as path-safe first so a caller can never traverse out of
+ * `sessionId` is validated as path-safe first so a caller can never traverse out of
  * `.branches/`. Rejects on any git failure (a caller that wants a
  * session needs its checkout, so failure must surface, not be swallowed).
  */
@@ -101,8 +101,8 @@ export async function addWorktree(
   opts: AddWorktreeOptions,
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
-  const path = worktreePath(repo, opts.agentId)
+  if (!isSafeSessionId(opts.sessionId)) throw new Error(`unsafe session id: ${opts.sessionId}`)
+  const path = worktreePath(repo, opts.sessionId)
   const base = opts.base !== undefined ? await fetchedBase(repo, opts.base, git) : await freshStart(repo, git)
   await addCheckout(repo, path, ['--no-track', '-b', opts.branch, path, ...(base ? [base] : [])], git)
   await leaveOut(path, opts.without, git)
@@ -149,11 +149,11 @@ export async function leaveOut(path: string, without: LeaveOut | undefined, git:
  */
 export async function attachWorktree(
   repo: string,
-  opts: { agentId: string; branch: string; base?: string; without?: LeaveOut },
+  opts: { sessionId: string; branch: string; base?: string; without?: LeaveOut },
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
-  const path = worktreePath(repo, opts.agentId)
+  if (!isSafeSessionId(opts.sessionId)) throw new Error(`unsafe session id: ${opts.sessionId}`)
+  const path = worktreePath(repo, opts.sessionId)
   const has = (ref: string) => git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repo).then(out => out.trim() !== '', () => false)
   // A checkout deleted by hand is still registered, and git makes no other in its place: that one alone is forgotten.
   if (!(await stat(path).then(() => true, () => false))) await git(['worktree', 'remove', '--force', path], repo).catch(() => {})

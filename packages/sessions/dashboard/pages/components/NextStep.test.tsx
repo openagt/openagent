@@ -7,7 +7,7 @@ const { useNextStep } = await import('./NextStep.js')
 
 // A session's next step at its message box: its label under the box, its card on it.
 
-const work: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
+const work: UiChatPartProps = { projectId: 'p1', sessionId: 'r1', working: false, ended: true, saving: false }
 type Prs = NonNullable<UiChatPartProps['earlierPrs']>
 
 /** The three places a session's page gives the step: above the box, on it, and at the right of the row under it. */
@@ -40,7 +40,7 @@ const rows: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'ro
 const Reads = () => <span>reading the requests</span>
 const reads: MountedView<'chat.part'> = { place: 'chat.part', at: 'labels', id: 'prs', View: Reads, package: '@openagt/github', projects: ['p1'] }
 /** Each request's checks as the git host's module marks them, after its number: a link of their own. */
-const Checks = ({ agentId, pr }: UiPrChecksProps) => (pr.checks?.length ? <a href={`${pr.url}/checks`} data-checks-mark="">{`checks of ${agentId}'s #${pr.number}`}</a> : null)
+const Checks = ({ sessionId, pr }: UiPrChecksProps) => (pr.checks?.length ? <a href={`${pr.url}/checks`} data-checks-mark="">{`checks of ${sessionId}'s #${pr.number}`}</a> : null)
 const checksMarks: MountedView<'pr.checks'> = { place: 'pr.checks', id: 'checks', View: Checks, package: '@openagt/github', projects: ['p1'] }
 const draw = (props: UiChatPartProps = work, prs: Prs = []) => (
   <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [rows, reads], 'pr.checks': [checksMarks] } })}>
@@ -347,7 +347,7 @@ describe('the card after a press', () => {
       return { ok: true as const, said }
     })
     const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label: pressed, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches', module: 'git-branches', projects: ['p1'] }
-    const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" pr={props.pr} actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.pr?.state} />} />
+    const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" pr={props.pr} actions={<HandoffOffers projectId={props.projectId} sessionId={props.sessionId} again={props.pr?.state} />} />
     const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.part': [row, reads] }, actions: { 'chat.handoff': [merge] } })
     const page = (props: UiChatPartProps = work) => (
@@ -394,7 +394,7 @@ describe('the card after a press', () => {
 
   test("what is now waiting is said on its request's row, until the request moves on: merged, the row says so", async () => {
     const { page } = pressing('Merge PR', 'PR #4 merges when its checks pass.')
-    const open = { ...work, agentId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
+    const open = { ...work, sessionId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
     const { rerender } = render(page(open))
     fireEvent.pointerOver(prLabel('#4'))
     fireEvent.pointerEnter(label())
@@ -418,7 +418,7 @@ describe('after a refused press', () => {
     const run = vi.fn(async () => answer)
     let reads = 0
     const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
-    const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
+    const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} sessionId={props.sessionId} again={props.saving} />} />
     const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.part': [row] }, actions: { 'chat.handoff': [open] } })
     const page = (props: UiChatPartProps) => (
@@ -426,7 +426,7 @@ describe('after a refused press', () => {
         <Step {...props} />
       </ModulesContext.Provider>
     )
-    const session = { ...work, agentId: 'r9' }
+    const session = { ...work, sessionId: 'r9' }
     const { rerender } = render(page(session))
     fireEvent.click(await screen.findByRole('button', { name: 'Open PR' }))
     const alert = await screen.findByRole('alert')

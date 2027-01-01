@@ -109,8 +109,8 @@ export interface WorkAt {
 }
 
 /** The names of a session's copies of repos, by name: every folder in its folder that is a repository's top. None for a session with no folder. */
-export async function sessionCopies(agentId: string, home: string = sessionsHome()): Promise<string[]> {
-  const folder = sessionFolder(home, agentId)
+export async function sessionCopies(sessionId: string, home: string = sessionsHome()): Promise<string[]> {
+  const folder = sessionFolder(home, sessionId)
   const entries = await readdir(folder, { withFileTypes: true }).catch(() => [])
   const names = entries.filter(entry => entry.isDirectory() && isCopyName(entry.name)).map(entry => entry.name)
   const repos = await Promise.all(names.map(async name => ((await isRepository(join(folder, name))) ? name : undefined)))
@@ -124,11 +124,11 @@ export interface CopyRepo {
 }
 
 /** The session's copies of repos, with where each is a copy of, as its `origin` says. */
-export async function reposOfCopies(agentId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
-  const folder = sessionFolder(deps.home ?? sessionsHome(), agentId)
+export async function reposOfCopies(sessionId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
+  const folder = sessionFolder(deps.home ?? sessionsHome(), sessionId)
   const git = deps.git ?? nodeGitRunner()
   return Promise.all(
-    (await sessionCopies(agentId, deps.home)).map(async name => {
+    (await sessionCopies(sessionId, deps.home)).map(async name => {
       const origin = (await git(['remote', 'get-url', 'origin'], join(folder, name)).catch(() => '')).trim()
       const address = origin ? spellingOfRemote(origin) : undefined
       return { name, ...(address !== undefined ? { address } : {}) }
@@ -156,7 +156,7 @@ export function changedNothing(session: WorkedSession, here: string = hostname()
  * the commit the copy was made at. What the session's record says is the project's own. Nothing for a
  * name that is no copy of this session's, or a copy on no branch.
  */
-export async function workAt(root: string, agentId: string, session: WorkedSession | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+export async function workAt(root: string, sessionId: string, session: WorkedSession | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
   const facts = session?.facts?.['git-branches']
   const setAside = facts?.setAside?.length ? { setAside: facts.setAside } : {}
   if (repo === undefined) {
@@ -170,7 +170,7 @@ export async function workAt(root: string, agentId: string, session: WorkedSessi
     }
   }
   if (!isCopyName(repo)) return undefined
-  const cwd = join(sessionFolder(deps.home ?? sessionsHome(), agentId), repo)
+  const cwd = join(sessionFolder(deps.home ?? sessionsHome(), sessionId), repo)
   if (!(await isRepository(cwd))) return undefined
   const git = deps.git ?? nodeGitRunner()
   const [branch, start] = await Promise.all([git(['branch', '--show-current'], cwd).then(out => out.trim(), () => ''), copyStart(cwd, git)])

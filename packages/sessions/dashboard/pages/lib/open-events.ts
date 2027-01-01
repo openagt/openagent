@@ -27,8 +27,8 @@ export interface EventChannel {
  * `from`: the place in the session's log of the first line the page holds; the feed replays the lines
  * from there on. Without it, the log's end: its last turn or so.
  */
-export async function openEvents(projectId: string, agentId: string, from?: number): Promise<EventChannel> {
-  const address = eventsAddress({ ...(projectId !== SESSIONS_ID ? { projectId } : {}), agentId, ...(from !== undefined ? { from } : {}) })
+export async function openEvents(projectId: string, sessionId: string, from?: number): Promise<EventChannel> {
+  const address = eventsAddress({ ...(projectId !== SESSIONS_ID ? { projectId } : {}), sessionId, ...(from !== undefined ? { from } : {}) })
   const controller = new AbortController()
   // Heard nothing for too long: given up as dropped, never as the caller's own close. Before the
   // answer, its request is let go; after, the stream too, closed as one that died.

@@ -7,7 +7,7 @@ import type { SessionRef } from '../engine/host.js'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
 
 /**
- * A session's events as its page follows them (`log/stream.ts`): `GET /_session-events?projectId=<id>&agentId=<id>&from=<line>`,
+ * A session's events as its page follows them (`log/stream.ts`): `GET /_session-events?projectId=<id>&sessionId=<id>&from=<line>`,
  * as Server-Sent Events, one JSON value per `data:` line, until the page goes away. A stream rather
  * than a call of the server part (`server.ts`), which answers once.
  *
@@ -51,7 +51,7 @@ export const eventsRoute: AppRoute = {
 
 /** The session a page asks for: in the project `projectId`, on this computer's list, or in none where it names none. */
 async function sessionAsked(asked: URLSearchParams, settings: Settings): Promise<SessionRef | undefined> {
-  const id = asked.get('agentId')
+  const id = asked.get('sessionId')
   if (id === null || !isSessionId(id)) return undefined
   const projectId = asked.get('projectId')
   if (projectId === null) return { id }

@@ -40,7 +40,7 @@ async function repoWithOrigin(): Promise<{ base: string; repo: string }> {
 test("the same branch asked again a moment later is answered by the first read; once a commit moved it, it is read anew", async () => {
   const { base, repo } = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     const commit = async (message: string): Promise<void> => {
       await writeFile(join(path, `${message}.md`), `${message}\n`)
       await git(['add', '-A'], path)
@@ -71,12 +71,12 @@ test("a branch with no checkout out is answered by its first read while the repo
   const { base, repo } = await repoWithOrigin()
   try {
     // A session that ended: its branch with its commit, no checkout left.
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     await writeFile(join(path, 'notes.md'), 'notes\n')
     await git(['add', '-A'], path)
     await git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'notes'], path)
     await git(['worktree', 'remove', '--force', path], repo)
-    const working = await createCheckout(repo, { agentId: 'a2' })
+    const working = await createCheckout(repo, { sessionId: 'a2' })
     t.mock.timers.enable({ apis: ['Date'] })
     const { run, asked } = counting()
     const [ended] = await readBranchStates(repo, ['agent-a1'], run)

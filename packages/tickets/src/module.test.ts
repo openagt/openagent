@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, linkPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, SESSION_NAME_MAX, ticketLink, ticketSessionName, workAgentFor, workOnTicketPrompt } from './module.js'
+import { unlistedOf, claimState, heldBack, holderSession, hotLane, isHighPriority, linkPriority, namesOf, planSessionFor, planBody, planLink, planPath, planTicketPrompt, routeOf, SESSION_NAME_MAX, ticketLink, ticketSessionName, workSessionFor, workOnTicketPrompt } from './module.js'
 
 const FILE = '2026-08-30_login-page.md'
 
@@ -23,18 +23,18 @@ test("a session on a ticket goes by the ticket's title, cut after its first clau
   assert.ok(cut.length <= SESSION_NAME_MAX)
 })
 
-test('planAgentFor picks the newest session whose ask names the plan; holderAgent the session the lock names', () => {
-  const agents = [
+test('planSessionFor picks the newest session whose ask names the plan; holderSession the session the lock names', () => {
+  const sessions = [
     { id: 'a1', ask: 'Create tickets/2026-08-30_login-page.plan.md', status: 'done', startedAt: '2026-09-01T00:00:00Z' },
     { id: 'a2', ask: 'Plan it: Create tickets/2026-08-30_login-page.plan.md please', status: 'running', startedAt: '2026-09-02T00:00:00Z' },
     { id: 'a3', ask: 'Work on tickets/2026-08-30_login-page.md. Do not start any other ticket.', status: 'done', startedAt: '2026-09-03T00:00:00Z' },
     { id: 'a4', status: 'done', startedAt: '2026-09-04T00:00:00Z' },
   ]
-  assert.equal(planAgentFor(agents, FILE)?.id, 'a2')
-  assert.equal(planAgentFor(agents, '2026-01-01_other.md'), undefined)
-  assert.equal(holderAgent(agents, 'a3')?.id, 'a3')
-  assert.equal(holderAgent(agents, 'feature/x'), undefined)
-  assert.equal(holderAgent(agents, undefined), undefined)
+  assert.equal(planSessionFor(sessions, FILE)?.id, 'a2')
+  assert.equal(planSessionFor(sessions, '2026-01-01_other.md'), undefined)
+  assert.equal(holderSession(sessions, 'a3')?.id, 'a3')
+  assert.equal(holderSession(sessions, 'feature/x'), undefined)
+  assert.equal(holderSession(sessions, undefined), undefined)
 })
 
 test('routeOf reads the list, a new ticket, a ticket, its plan, and nothing else', () => {
@@ -131,9 +131,9 @@ test('the work on a ticket is the newest session asked about its file, never one
     { id: 'other', ask: 'Work on tickets/2026-08-30_login-page.md.bak', startedAt: '2026-09-03T00:00:00.000Z', status: 'done' },
     { id: 'drain', ask: '/work-queue', startedAt: '2026-09-04T00:00:00.000Z', status: 'done' },
   ]
-  assert.equal(workAgentFor(sessions, FILE)?.id, 'queued')
-  assert.equal(workAgentFor(sessions.slice(0, 2), FILE)?.id, 'old', 'the start column\'s ask ends its sentence right after the file')
-  assert.equal(workAgentFor(sessions.slice(0, 1), FILE), undefined, 'the plan\'s session did no work')
+  assert.equal(workSessionFor(sessions, FILE)?.id, 'queued')
+  assert.equal(workSessionFor(sessions.slice(0, 2), FILE)?.id, 'old', 'the start column\'s ask ends its sentence right after the file')
+  assert.equal(workSessionFor(sessions.slice(0, 1), FILE), undefined, 'the plan\'s session did no work')
 })
 
 test('a plan shows under its page\'s heading without its preamble and its title', () => {

@@ -8,5 +8,5 @@ export type { Answer, Answers, Answered }
 
 const server = (host: ModuleHost) => rpcClient<typeof import('../src/server.js')>(host)
 
-/** Send the person's answer to question `question` that session `agentId` waits on: what the agent was told, or why nothing was. */
-export const sendAnswer = (host: ModuleHost, projectId: string, agentId: string, question: string, answer: Answers): Promise<Answered> => server(host).answer(projectId, { agentId, question, ...answer })
+/** Send the person's answer to question `question` that session `sessionId` waits on: what the agent was told, or why nothing was. */
+export const sendAnswer = (host: ModuleHost, projectId: string, sessionId: string, question: string, answer: Answers): Promise<Answered> => server(host).answer(projectId, { sessionId, question, ...answer })

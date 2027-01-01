@@ -9,7 +9,7 @@ import { mkdir } from 'node:fs/promises'
 import { after, before } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import type { ModuleAgent } from '@openagt/sessions/server'
+import type { ModuleSession } from '@openagt/sessions/server'
 import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()
@@ -59,12 +59,12 @@ export interface Smoke {
   /** Start a session from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
   /** The project's sessions, as OpenAgent lists them. */
-  sessions(): Promise<ModuleAgent[]>
+  sessions(): Promise<ModuleSession[]>
   /**
    * Wait until the session whose prompt this was is listed in one of `states`. The page shows a session's
    * first lines from its diary a moment before the list has the session.
    */
-  runIn(prompt: string, states: ModuleAgent['status'][]): Promise<ModuleAgent>
+  runIn(prompt: string, states: ModuleSession['status'][]): Promise<ModuleSession>
 }
 
 /** A demo and a browser for the stories of the file that calls this, stood up before them and taken down after. */
@@ -86,7 +86,7 @@ export function smoke(): Smoke {
     if (!demo) throw new Error('no demo: the stories run only once it is up')
     return demo
   }
-  const sessions = (): Promise<ModuleAgent[]> => theDemo().agentsOf(theDemo().project.id)
+  const sessions = (): Promise<ModuleSession[]> => theDemo().sessionsOf(theDemo().project.id)
 
   return {
     demo: theDemo,
@@ -121,9 +121,9 @@ export function smoke(): Smoke {
 
     async runIn(prompt, states) {
       const deadline = Date.now() + 30_000
-      let last: ModuleAgent | undefined
+      let last: ModuleSession | undefined
       for (;;) {
-        last = (await sessions()).find(agent => agent.ask === prompt)
+        last = (await sessions()).find(session => session.ask === prompt)
         if (last && states.includes(last.status)) return last
         if (Date.now() > deadline) throw new Error(`the session "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
         await new Promise(r => setTimeout(r, 200))

@@ -42,7 +42,7 @@
 //             and answers in the comment's thread, with the real designs command. Asked for
 //             another try at it ("Rethink this"), it does the same in another colour.
 import { existsSync } from 'node:fs'
-import { AGENT_ID_ENV, agentBranchName, isInFolder, leaveFolder, openInFolder, openScratch, worktreePath } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV, agentBranchName, isInFolder, leaveFolder, openInFolder, openScratch, worktreePath } from '@openagt/sessions/folder'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
@@ -143,7 +143,7 @@ setTimeout(() => process.exit(0), 3_600_000)
 async function leaveServer(prompt: string, log: SessionLog, repo: string, id: string, extras: PromptExtras): Promise<string> {
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Bash', detail: 'node mock-server.js &', summary: 'Serve the mock', id: 'toolu_serve' })
-  spawn(process.execPath, ['-e', LEFT_SERVER, repo], { cwd: repo, detached: true, stdio: 'ignore', env: { ...process.env, [AGENT_ID_ENV]: id } }).unref()
+  spawn(process.execPath, ['-e', LEFT_SERVER, repo], { cwd: repo, detached: true, stdio: 'ignore', env: { ...process.env, [SESSION_ID_ENV]: id } }).unref()
   await log.record({ type: 'output', id: 'toolu_serve', text: '' })
   const said = 'The mock is served in the background: open it from Left running.'
   await log.record({ type: 'text', text: said })
@@ -511,7 +511,7 @@ const ASKED = /commented on the design "(.*)" \(([^)]+)\):/
 async function designsCommand(args: string[], cwd: string, id: string, stdin?: string): Promise<unknown> {
   const bin = join(createRequire(import.meta.url).resolve('@openagt/designs/package.json'), '..', 'bin', 'designs')
   return new Promise((resolve, reject) => {
-    const child = execFile(process.execPath, [bin, ...args], { cwd, env: { ...process.env, [AGENT_ID_ENV]: id } }, (err, out, said) => (err ? reject(new Error(`designs ${args.join(' ')}: ${said || err.message}`)) : resolve(JSON.parse(out))))
+    const child = execFile(process.execPath, [bin, ...args], { cwd, env: { ...process.env, [SESSION_ID_ENV]: id } }, (err, out, said) => (err ? reject(new Error(`designs ${args.join(' ')}: ${said || err.message}`)) : resolve(JSON.parse(out))))
     child.stdin?.end(stdin ?? '')
   })
 }
@@ -568,7 +568,7 @@ async function main(): Promise<void> {
     const prompt = process.env['PROMPT'] ?? ''
     const inFolder = process.env['IN_FOLDER'] !== undefined
     if (inFolder) await openInFolder(repo, sessionId, git)
-    const checkout = inFolder ? { path: repo } : await createCheckout(repo, { agentId: sessionId }, git)
+    const checkout = inFolder ? { path: repo } : await createCheckout(repo, { sessionId: sessionId }, git)
     // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused sessions of this computer by it.
     const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
@@ -579,7 +579,7 @@ async function main(): Promise<void> {
     const card = await recorded(sessionId)
     const inFolder = workedIn(card) === 'folder'
     if (inFolder) await openInFolder(repo, sessionId, git)
-    const checkout = inFolder ? repo : (await exists(OWN)) ? OWN : (await attachCheckout(repo, { agentId: sessionId, branch: card.branch ?? agentBranchName(sessionId) }, git)).path
+    const checkout = inFolder ? repo : (await exists(OWN)) ? OWN : (await attachCheckout(repo, { sessionId: sessionId, branch: card.branch ?? agentBranchName(sessionId) }, git)).path
     // A checkout made again holds no diary: the recorded one is put back, so the log continues it.
     if (!(await exists(join(OWN, OPENAGENT_DIR, logDiaryFile(sessionId))))) {
       await mkdir(join(OWN, OPENAGENT_DIR), { recursive: true })

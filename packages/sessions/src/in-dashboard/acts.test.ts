@@ -63,7 +63,7 @@ test('a Stop goes to the sessions with the session and its project, and is said 
 
 test('what a person says goes to the session trimmed, as its next prompt, with how it is sent; a message of nothing is dropped', async () => {
   const { sessions, lines } = told()
-  const say = (message: Omit<SessionMessage, 'agentId'>) => messageSession(sessions, rpcHost(), { agentId: HERE, ...message })
+  const say = (message: Omit<SessionMessage, 'sessionId'>) => messageSession(sessions, rpcHost(), { sessionId: HERE, ...message })
   assert.deepEqual(await say({ text: '  faster ' }), { ok: true })
   assert.deepEqual(await say({ text: 'then the docs', id: 'm1', later: true, files: ['a/notes.txt'] }), { ok: true })
   assert.deepEqual(await say({ text: ' ', images: ['b.png'] }), { ok: true })
@@ -77,7 +77,7 @@ test('what a person says goes to the session trimmed, as its next prompt, with h
 
 test("what the box's controls changed goes with the message, as one slice per module beside the session's level, a word; anything else is refused", async () => {
   const { sessions, lines } = told()
-  const say = (options: unknown) => messageSession(sessions, rpcHost(), { agentId: HERE, text: 'compare', options } as SessionMessage)
+  const say = (options: unknown) => messageSession(sessions, rpcHost(), { sessionId: HERE, text: 'compare', options } as SessionMessage)
   const repo = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
   // The session's options whole, as its box sends them, of one started to open a pull request: its level a word,
   // beside the slices, its Context changed for this message (#2598).
@@ -92,20 +92,20 @@ test('on a computer shared by a team, who pressed Stop, sent a message or change
   const { sessions, lines, stopped, noted } = told()
   const said = await logged(async () => {
     assert.deepEqual(await stopSession(sessions, rpcHost({ caller: CALLER }), HERE), { ok: true })
-    assert.deepEqual(await messageSession(sessions, rpcHost({ caller: CALLER }), { agentId: HERE, text: 'open the PR', publish: 'pr' }), { ok: true })
+    assert.deepEqual(await messageSession(sessions, rpcHost({ caller: CALLER }), { sessionId: HERE, text: 'open the PR', publish: 'pr' }), { ok: true })
   })
   assert.deepEqual(said, [`[openagent] stop: session ${HERE}, pressed in the dashboard by @brillout`])
   assert.deepEqual(stopped, [[REF, { by: BY }]])
   assert.deepEqual(noted, [[REF, { act: '“When it finishes” set to Open PR', by: BY }]])
   assert.deepEqual(lines, [[REF, { kind: 'message', text: 'open the PR', publish: 'pr', by: BY }]])
-  await messageSession(sessions, rpcHost(), { agentId: HERE, text: 'open the PR', publish: 'pr' })
+  await messageSession(sessions, rpcHost(), { sessionId: HERE, text: 'open the PR', publish: 'pr' })
   assert.deepEqual(noted[1], [REF, { act: '“When it finishes” set to Open PR' }])
   assert.deepEqual(lines[1], [REF, { kind: 'message', text: 'open the PR', publish: 'pr' }])
 })
 
 test("a session in the project's folder is set to no level, nor one moved there: every level, Commit on, is for a branch of its own (#2963)", async () => {
   const { sessions, lines, noted } = told({ options: { 'git-branches': { worksIn: 'folder' } } })
-  const say = (publish?: unknown) => messageSession(sessions, rpcHost(), { agentId: HERE, text: 'go on', ...(publish !== undefined ? { publish } : {}) } as SessionMessage)
+  const say = (publish?: unknown) => messageSession(sessions, rpcHost(), { sessionId: HERE, text: 'go on', ...(publish !== undefined ? { publish } : {}) } as SessionMessage)
   const refused = { ok: false, error: 'This session works in the project’s folder, so “When it finishes” can’t be changed. Start a new session to use a branch.' }
   assert.deepEqual([await say('pr'), await say('commit')], [refused, refused])
   for (const publish of ['folder', 'push']) assert.deepEqual(await say(publish), { ok: false, error: 'unknown publish level' })
@@ -116,41 +116,41 @@ test("a session in the project's folder is set to no level, nor one moved there:
 
 test('a pick for a session another computer started is refused before its log says it', async () => {
   const { sessions, lines, noted } = told({ computer: 'another-box' })
-  assert.deepEqual(await messageSession(sessions, rpcHost(), { agentId: HERE, text: 'open it', publish: 'pr' }), { ok: false, error: 'This session is on another-box. Continue it there.' })
+  assert.deepEqual(await messageSession(sessions, rpcHost(), { sessionId: HERE, text: 'open it', publish: 'pr' }), { ok: false, error: 'This session is on another-box. Continue it there.' })
   assert.deepEqual([lines, noted], [[], []])
   const here = told({ computer: hostname() })
-  assert.deepEqual(await messageSession(here.sessions, rpcHost(), { agentId: HERE, text: 'open it', publish: 'pr' }), { ok: true })
+  assert.deepEqual(await messageSession(here.sessions, rpcHost(), { sessionId: HERE, text: 'open it', publish: 'pr' }), { ok: true })
 })
 
 test('a message is taken back or hurried by its id, a task stopped by its own, and with no id every message handed over is hurried', async () => {
   const { sessions, lines } = told()
-  assert.deepEqual(await withdrawMessage(sessions, rpcHost(), { agentId: HERE, id: 'm1' }), { ok: true })
-  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { agentId: HERE, id: 'm2' }), { ok: true })
-  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { agentId: HERE }), { ok: true })
-  assert.deepEqual(await stopSessionTask(sessions, rpcHost(), { agentId: HERE, task: 't1' }), { ok: true })
+  assert.deepEqual(await withdrawMessage(sessions, rpcHost(), { sessionId: HERE, id: 'm1' }), { ok: true })
+  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { sessionId: HERE, id: 'm2' }), { ok: true })
+  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { sessionId: HERE }), { ok: true })
+  assert.deepEqual(await stopSessionTask(sessions, rpcHost(), { sessionId: HERE, task: 't1' }), { ok: true })
   assert.deepEqual(lines.map(([, line]) => line), [{ kind: 'cancel', id: 'm1' }, { kind: 'now', id: 'm2' }, { kind: 'now' }, { kind: 'stop-task', task: 't1' }])
-  assert.deepEqual(await withdrawMessage(sessions, rpcHost(), { agentId: HERE, id: '' }), { ok: false, error: 'unknown message' })
-  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { agentId: HERE, id: '' }), { ok: false, error: 'unknown message' })
-  assert.deepEqual(await stopSessionTask(sessions, rpcHost(), { agentId: HERE, task: '' }), { ok: false, error: 'unknown task' })
+  assert.deepEqual(await withdrawMessage(sessions, rpcHost(), { sessionId: HERE, id: '' }), { ok: false, error: 'unknown message' })
+  assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { sessionId: HERE, id: '' }), { ok: false, error: 'unknown message' })
+  assert.deepEqual(await stopSessionTask(sessions, rpcHost(), { sessionId: HERE, task: '' }), { ok: false, error: 'unknown task' })
   assert.equal(lines.length, 4)
 })
 
 test('a session is renamed on one line, cut to a name\'s length; a name of no word is refused (#3444)', async () => {
   const { sessions, renamed } = told()
-  assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name: '  Settings\n page ' }), { ok: true })
-  assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name: 'a'.repeat(300) }), { ok: true })
+  assert.deepEqual(await renameSession(sessions, rpcHost(), { sessionId: HERE, name: '  Settings\n page ' }), { ok: true })
+  assert.deepEqual(await renameSession(sessions, rpcHost(), { sessionId: HERE, name: 'a'.repeat(300) }), { ok: true })
   assert.deepEqual(renamed, [[REF, 'Settings page'], [REF, 'a'.repeat(100)]])
-  for (const name of [' \n ', undefined as never]) assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name }), { ok: false, error: 'Enter a name for the session.' })
+  for (const name of [' \n ', undefined as never]) assert.deepEqual(await renameSession(sessions, rpcHost(), { sessionId: HERE, name }), { ok: false, error: 'Enter a name for the session.' })
   assert.equal(renamed.length, 2)
 })
 
 test('a string that is no session\'s id is refused before anything is asked (#749), and what the sessions refuse is said in their words', async () => {
   const { sessions, lines, stopped, deleted } = told()
   const unknown = { ok: false, error: 'unknown session' }
-  for (const agentId of ['../escape', undefined as never]) {
-    assert.deepEqual(await messageSession(sessions, rpcHost(), { agentId, text: 'one' }), unknown)
-    assert.deepEqual(await stopSession(sessions, rpcHost(), agentId), unknown)
-    assert.deepEqual(await deleteSession(sessions, rpcHost(), agentId), unknown)
+  for (const sessionId of ['../escape', undefined as never]) {
+    assert.deepEqual(await messageSession(sessions, rpcHost(), { sessionId, text: 'one' }), unknown)
+    assert.deepEqual(await stopSession(sessions, rpcHost(), sessionId), unknown)
+    assert.deepEqual(await deleteSession(sessions, rpcHost(), sessionId), unknown)
   }
   assert.deepEqual([lines, stopped, deleted], [[], [], []])
   const going = { delete: async () => Promise.reject(new Error('The session is still working. Stop it before deleting it.')) }

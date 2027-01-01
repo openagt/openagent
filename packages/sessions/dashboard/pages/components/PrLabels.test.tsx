@@ -7,7 +7,7 @@ import { PrLabels } from './PrLabels.js'
 const askActivity = vi.hoisted(() => vi.fn())
 vi.mock('../lib/panes.js', () => ({ askActivity }))
 
-const SESSION = { projectId: 'p1', agentId: 'a1', working: false }
+const SESSION = { projectId: 'p1', sessionId: 'a1', working: false }
 
 afterEach(cleanup)
 
@@ -42,7 +42,7 @@ describe('the session\'s pull requests above its box', () => {
   })
 
   test("the mark of its checks, as its git host's module draws it (`pr.checks`), is after its number, for a request with checks or a conflict", () => {
-    const Checks = ({ agentId, pr }: UiPrChecksProps) => <a href="#checks">{`${agentId} ${pr.number} ${pr.state} ${pr.conflictsWith ?? ''}`}</a>
+    const Checks = ({ sessionId, pr }: UiPrChecksProps) => <a href="#checks">{`${sessionId} ${pr.number} ${pr.state} ${pr.conflictsWith ?? ''}`}</a>
     render(
       <ModulesContext.Provider value={mountedOf({ views: { 'pr.checks': [{ place: 'pr.checks', id: 'checks', View: Checks, package: '@openagt/github', projects: ['p1'] }] } })}>
         <PrLabels session={SESSION} prs={[{ number: 7, url: 'https://x/pull/7', state: 'OPEN', conflictsWith: 'main' }, { number: 8, url: 'https://x/pull/8', state: 'open', checks: [{ name: 'test', state: 'running' }] }, { number: 9, url: 'https://x/pull/9', state: 'open' }]} />

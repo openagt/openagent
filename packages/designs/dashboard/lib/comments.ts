@@ -32,8 +32,8 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     else if (result.start !== undefined) {
       const started = await host.startSession(projectId, result.start.prompt, { land: false, title: result.start.title })
       if (started.ok) {
-        const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.agentId })
-        sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.agentId }
+        const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.sessionId })
+        sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.sessionId }
       } else sent = { ...sent, warning: `Saved, but could not start a session for it: ${started.error}` }
     }
     await reload()

@@ -141,7 +141,7 @@ test("the sessions at work in the project's folder are the ones whose process is
 
 test("branches status tells the agent it works in the project's folder; an agent with a checkout of its own is told no such thing", async () => {
   const p = await busyProject()
-  const previous = process.env['AGENT_ID']
+  const previous = process.env['OPENAGENT_SESSION_ID']
   const status = async (): Promise<Record<string, unknown>> => {
     const out: string[] = []
     await runCli(['status'], { cwd: p.dir, stdout: line => out.push(line), stderr: () => {} })
@@ -149,14 +149,14 @@ test("branches status tells the agent it works in the project's folder; an agent
   }
   try {
     await openInFolder(p.dir, ID, git)
-    process.env['AGENT_ID'] = ID
+    process.env['OPENAGENT_SESSION_ID'] = ID
     const inFolder = await status()
     assert.deepEqual([inFolder['projectFolder'], inFolder['branch'], inFolder['clean']], [true, 'my/work', false])
-    process.env['AGENT_ID'] = '2026-12-20T11-00-00-000Z'
+    process.env['OPENAGENT_SESSION_ID'] = '2026-12-20T11-00-00-000Z'
     assert.equal('projectFolder' in (await status()), false)
   } finally {
-    if (previous === undefined) delete process.env['AGENT_ID']
-    else process.env['AGENT_ID'] = previous
+    if (previous === undefined) delete process.env['OPENAGENT_SESSION_ID']
+    else process.env['OPENAGENT_SESSION_ID'] = previous
     await rm(p.dir, { recursive: true, force: true })
   }
 })

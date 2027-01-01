@@ -44,7 +44,7 @@ async function commit(path: string, file: string, content: string, message: stri
 test('show: the commits and files beyond the base, whether the remote has the tip, and what the checkout left uncommitted', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     await commit(path, 'index.html', '<h1>Welcome</h1>\nmore\n', 'welcome')
     await commit(path, 'notes.md', 'notes\n', 'notes')
     await writeFile(join(path, 'draft.txt'), 'not committed\n')
@@ -86,7 +86,7 @@ test('show: the commits and files beyond the base, whether the remote has the ti
 test('show: several branches answer in the order asked; a branch that is gone answers exists false with empty lists', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a2' })
+    const { path } = await createCheckout(repo, { sessionId: 'a2' })
     await commit(path, 'index.html', '<h1>Two</h1>\n', 'two')
     const states = await readBranchStates(repo, ['nope', 'agent-a2', 'main'], git)
     assert.deepEqual(
@@ -245,9 +245,9 @@ test('the parsers: a subject with spaces, a binary numstat entry, a renamed and 
 test('show: the name the agent gave its work is the branch minus the prefix; none for a birth branch or a branch the package did not mint', async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     await nameBranch(path, 'fix-login', git)
-    await createCheckout(repo, { agentId: 'a2' })
+    await createCheckout(repo, { sessionId: 'a2' })
     const [named, birth, main, gone] = await readBranchStates(repo, ['agent-fix-login', 'agent-a2', 'main', 'agent-gone'], git)
     assert.equal(named?.name, 'fix-login')
     assert.equal(birth?.name, undefined, 'the branch a checkout was created on names nothing')
@@ -264,7 +264,7 @@ test('show --from: a branch made from the default branch counts only its own wor
   const repo = await repoWithOrigin()
   try {
     const start = (await git(['rev-parse', 'origin/main'], repo)).trim()
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     await commit(path, 'notes.md', 'notes\n', 'notes')
 
     // The default branch moves on, and the branch takes it in: that is not the branch's own work.
@@ -297,10 +297,10 @@ test('show --from: a branch started from another branch is measured from the com
   const repo = await repoWithOrigin()
   try {
     // A main agent's branch with work of its own, and a subagent's branch started from it.
-    const main = await createCheckout(repo, { agentId: 'm1' })
+    const main = await createCheckout(repo, { sessionId: 'm1' })
     await commit(main.path, 'feature.md', 'feature\n', 'the main agent\'s work')
     const start = (await git(['rev-parse', 'HEAD'], main.path)).trim()
-    const sub = await createCheckout(repo, { agentId: 's1', base: 'agent-m1' })
+    const sub = await createCheckout(repo, { sessionId: 's1', base: 'agent-m1' })
     await commit(sub.path, 'part.md', 'part\n', 'the subagent\'s part')
     const tip = (await git(['rev-parse', 'HEAD'], sub.path)).trim()
 
@@ -350,7 +350,7 @@ test('show --from: a branch started from another branch is measured from the com
 test("a checkout's stamp stays while another branch of the repository moves, and changes once something is staged or committed in it", async () => {
   const repo = await repoWithOrigin()
   try {
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     const first = await checkoutStamp(path)
     assert.notEqual(first, undefined)
     await commit(repo, 'elsewhere.md', 'elsewhere\n', 'elsewhere')

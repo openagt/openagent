@@ -1,20 +1,20 @@
 import { readdir } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { checkoutRoot, nodeGitRunner, type GitRunner } from '@openagt/git'
-import { BRANCHES_DIR, agentBranchName, agentIdFromWorktreeDir, isAgentBranch, isSafeAgentId } from './names.js'
+import { BRANCHES_DIR, agentBranchName, sessionIdFromFolder, isAgentBranch, isSafeSessionId } from './names.js'
 
 // Where each session of a project has its own folder, which holds its live record and its inbox: `.branches/agent-<id>/`.
 // It is the session's checkout of the project where git-branches made one, else a plain folder (`in-folder.ts`).
 
 /** The path an agent's worktree gets (#1580): `<repo>/.branches/<agent branch>`. */
-export function worktreePath(repo: string, agentId: string): string {
-  return join(repo, BRANCHES_DIR, agentBranchName(agentId))
+export function worktreePath(repo: string, sessionId: string): string {
+  return join(repo, BRANCHES_DIR, agentBranchName(sessionId))
 }
 
 /** One checkout on disk: where it is, and whose it is. */
 export interface WorktreeDirEntry {
   path: string
-  agentId: string
+  sessionId: string
 }
 
 /**
@@ -37,8 +37,8 @@ export async function worktreeDirEntries(repo: string, readdir: DirReader = node
   const root = join(repo, BRANCHES_DIR)
   const entries: WorktreeDirEntry[] = []
   for (const name of await readdir(root).catch((): string[] => [])) {
-    const agentId = agentIdFromWorktreeDir(name)
-    if (isAgentBranch(name) && isSafeAgentId(agentId)) entries.push({ path: join(root, name), agentId })
+    const sessionId = sessionIdFromFolder(name)
+    if (isAgentBranch(name) && isSafeSessionId(sessionId)) entries.push({ path: join(root, name), sessionId })
   }
   return entries
 }

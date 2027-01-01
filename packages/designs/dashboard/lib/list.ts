@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
+import { readSessions, type ModuleSession } from '@openagt/sessions/parts'
 import { useEffect, useRef, useState } from 'react'
 import { isUnreachable, sessionsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'
@@ -18,8 +18,8 @@ export interface ProjectDesign extends DesignRead {
 export type SessionNames = Readonly<Record<string, string>>
 
 /** A session's name, as a list of sessions says it. */
-export function sessionName(agent: Pick<ModuleAgent, 'title' | 'ask'>): string {
-  return agent.title ?? (agent.ask?.split('\n')[0]?.slice(0, 60) || 'Untitled session')
+export function sessionName(session: Pick<ModuleSession, 'title' | 'ask'>): string {
+  return session.title ?? (session.ask?.split('\n')[0]?.slice(0, 60) || 'Untitled session')
 }
 
 /** What stands where a session's name would, for one no longer on this OpenAgent: never its id, which says nothing to a person. */
@@ -36,10 +36,10 @@ export async function projectDesigns(host: ModuleHost, project: { id: string; na
     return { designs: [], sessions: {}, error: err instanceof Error ? err.message : String(err) }
   }
   const ids = [...new Set(listed.flatMap(design => (design.design?.session !== undefined ? [design.design.session] : [])))]
-  const agents = ids.length === 0 ? [] : await readAgents(project.id, { ids }).catch((): ModuleAgent[] => [])
+  const sessions = ids.length === 0 ? [] : await readSessions(project.id, { ids }).catch((): ModuleSession[] => [])
   return {
     designs: listed.map(design => ({ ...design, projectId: project.id, projectName: project.name })),
-    sessions: Object.fromEntries(agents.map(agent => [agent.id, sessionName(agent)])),
+    sessions: Object.fromEntries(sessions.map(session => [session.id, sessionName(session)])),
   }
 }
 
@@ -66,7 +66,7 @@ export function statusCounts(designs: readonly DesignRead[]): Record<DesignStatu
 }
 
 /** Sessions of a project, by id: what the comments of a design say of the sessions they went to and their answers came from. */
-export type Sessions = Readonly<Record<string, ModuleAgent>>
+export type Sessions = Readonly<Record<string, ModuleSession>>
 
 /** The sessions `ids`, read every little while: the ones a design's comments went to, and their answers came from. */
 export function useSessions(host: ModuleHost, projectId: string, ids: readonly string[]): Sessions {
@@ -75,7 +75,7 @@ export function useSessions(host: ModuleHost, projectId: string, ids: readonly s
   const since = useRef({ key, at: Date.now() })
   if (since.current.key !== key) since.current = { key, at: Date.now() }
   const { value } = usePolled<Sessions>(
-    key === '' ? null : async () => Object.fromEntries((await readAgents(projectId, { ids: key.split(',') })).map(agent => [agent.id, agent])),
+    key === '' ? null : async () => Object.fromEntries((await readSessions(projectId, { ids: key.split(',') })).map(session => [session.id, session])),
     {},
     // A session just started may not be listed yet: asked again soon, until it is.
     missing ? SOON_MS : 30_000,
@@ -93,12 +93,12 @@ const SOON_MS = 4_000
 const SOON_FOR_MS = 60_000
 
 /** A session of the project, read again as sessions change: undefined until read, null when it is not listed (gone, or not yet). */
-export function useAgent(host: ModuleHost, projectId: string, id: string | undefined, everyMs: number): ModuleAgent | null | undefined {
+export function useSession(host: ModuleHost, projectId: string, id: string | undefined, everyMs: number): ModuleSession | null | undefined {
   const [missing, setMissing] = useState(false)
   const since = useRef({ id, at: Date.now() })
   if (since.current.id !== id) since.current = { id, at: Date.now() }
-  const { value } = usePolled<ModuleAgent | null | undefined>(
-    id === undefined ? null : async () => (await readAgents(projectId, { ids: [id] }))[0] ?? null,
+  const { value } = usePolled<ModuleSession | null | undefined>(
+    id === undefined ? null : async () => (await readSessions(projectId, { ids: [id] }))[0] ?? null,
     undefined,
     // One just started may not be listed yet: asked again soon, for a while, until it is; sooner still when the page reads it that often anyway.
     missing ? Math.min(SOON_MS, everyMs) : everyMs,

@@ -92,7 +92,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
                   {on.length > 0 && (
                     <ul className="mt-2">
                       {on.map(command => (
-                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} sessionHref={session => host.agentHref(row.project.id, session)} onOpenSession={session => host.openAgent(row.project.id, session)} reload={reload} />
+                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} sessionHref={session => host.sessionHref(row.project.id, session)} onOpenSession={session => host.openSession(row.project.id, session)} reload={reload} />
                       ))}
                     </ul>
                   )}

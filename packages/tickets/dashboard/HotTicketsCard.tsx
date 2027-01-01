@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
 import { CodeWords, Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
 import { AddToQueue } from './queue/AddToQueue.js'
-import { sessionSaid, readAgents } from '@openagt/sessions/parts'
-import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
+import { sessionSaid, readSessions } from '@openagt/sessions/parts'
+import { claimState, heldBack, holderSession, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
 import { holdingSession } from './lib/holding-session.js'
 import { listTickets } from './lib/list.js'
 import type { WorkspaceTicket } from './lib/types.js'
@@ -59,18 +59,18 @@ export function HotTicketsCard({ projects }: UiCardProps) {
           if ('error' in listed) return { project, hot: [], error: listed.error }
           // Only the sessions holding a claim, the few this card names, and none when nothing is claimed.
           const holders = listed.tickets.flatMap(ticket => (ticket.locked && ticket.lockedBy !== undefined ? [ticket.lockedBy] : []))
-          const agents = holders.length > 0 ? await readAgents(project.id, { ids: holders }).catch(() => []) : []
+          const sessions = holders.length > 0 ? await readSessions(project.id, { ids: holders }).catch(() => []) : []
           const hot: HotTicket[] = []
           for (const ticket of listed.tickets) {
             const hotIn = hotLane(ticket)
             if (!hotIn) continue
-            const agent = holderAgent(agents, ticket.lockedBy)
-            const lane: CardLane = hotIn === 'claimed' ? claimState(agent?.status) : hotIn
+            const session = holderSession(sessions, ticket.lockedBy)
+            const lane: CardLane = hotIn === 'claimed' ? claimState(session?.status) : hotIn
             hot.push({
               project,
               lane,
-              ticket: withHolder(ticket, holdingSession(agent)),
-              ...(agent ? { holder: { id: agent.id, status: agent.status } } : {}),
+              ticket: withHolder(ticket, holdingSession(session)),
+              ...(session ? { holder: { id: session.id, status: session.status } } : {}),
             })
           }
           return { project, hot }
@@ -168,7 +168,7 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
 
 /** A row's mark, in its tone, and what it means, said on its hover. */
 function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string } {
-  const holder = hot.ticket.lockedByAgent?.name ?? hot.ticket.lockedBy
+  const holder = hot.ticket.lockedBySession?.name ?? hot.ticket.lockedBy
   const by = holder ? `, claimed by ${holder}` : ''
   if (hot.lane === 'working') return { Icon: Bot, says: `Its session ${hot.holder?.status === 'waiting' ? sessionSaid('waiting') : `is ${sessionSaid('running')}`}${by}: open the session`, tone: 'text-success' }
   if (hot.lane === 'stale') return { Icon: CirclePause, says: `${hot.holder ? (ENDED[hot.holder.status] ?? 'Session stopped') : 'No session works on it'}${by}`, tone: 'text-warning' }
@@ -200,7 +200,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const actions = lane === 'stale' ? (
     <>
       {holder && (
-        <ButtonLink variant="secondary" size="sm" href={host.agentHref(project.id, holder.id)} onGo={() => host.openAgent(project.id, holder.id)} title="Open the session that claimed it, to continue its work">
+        <ButtonLink variant="secondary" size="sm" href={host.sessionHref(project.id, holder.id)} onGo={() => host.openSession(project.id, holder.id)} title="Open the session that claimed it, to continue its work">
           Continue
         </ButtonLink>
       )}
@@ -220,7 +220,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
     <li className="relative flex flex-wrap items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
       {lane === 'working' && holder ? (
         // Over the title's cover: the mark opens the session, not the ticket.
-        <a href={host.agentHref(project.id, holder.id)} onClick={inPlace(() => host.openAgent(project.id, holder.id))} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
+        <a href={host.sessionHref(project.id, holder.id)} onClick={inPlace(() => host.openSession(project.id, holder.id))} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
           {mark}
         </a>
       ) : (

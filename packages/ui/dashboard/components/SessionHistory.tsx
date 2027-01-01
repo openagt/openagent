@@ -57,7 +57,7 @@ export interface StartedSession {
 
 const NONE_GONE: ReadonlySet<string> = new Set()
 
-export function AgentHistory({
+export function SessionHistory({
   pageScrolls = false,
   projectId,
   scope = null,
@@ -68,11 +68,11 @@ export function AgentHistory({
   homeHref = '/',
   gone = NONE_GONE,
   onDeleted = () => {},
-  selectedAgentId,
+  selectedSessionId,
   notFound = false,
   onOpenSession = () => {},
   projects = [],
-  onNewAgentInProject = () => {},
+  onNewSessionInProject = () => {},
   started = null,
   onDashboard = () => {},
   onSettings = () => {},
@@ -109,12 +109,12 @@ export function AgentHistory({
   /** The sessions deleted on this page, by id, which a list read before still has. */
   gone?: ReadonlySet<string>
   /** A session was deleted from its row. */
-  onDeleted?: (projectId: string, agentId: string) => void
-  selectedAgentId: string | null
+  onDeleted?: (projectId: string, sessionId: string) => void
+  selectedSessionId: string | null
   /** The address names no project, session or page: nothing in the list is the page shown. */
   notFound?: boolean
   /** Go to a session's page, from the list of sessions. */
-  onOpenSession?: (projectId: string, agentId: string) => void
+  onOpenSession?: (projectId: string, sessionId: string) => void
   /** Go to the Overview (no project): the brand mark and the Overview item both call it. Defaults
    *  to a no-op so a focused unit test can mount the rail without wiring the shell's chrome. */
   onDashboard?: () => void
@@ -152,7 +152,7 @@ export function AgentHistory({
   /** Every registered project, so "New" knows whether to add one, start in the only one, or pick. */
   projects?: ProjectSummary[]
   /** Start a new session in a project (its launcher). */
-  onNewAgentInProject?: (projectId: string) => void
+  onNewSessionInProject?: (projectId: string) => void
   /** The session this page started last, its `tick` new at each start: the row standing in for it is up until its own is in the list. */
   started?: StartedSession | null
 }) {
@@ -198,25 +198,25 @@ export function AgentHistory({
     projectId: scope,
     gone,
     deleted: onDeleted,
-    open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null,
+    open: projectId !== null && selectedSessionId !== null ? { projectId, sessionId: selectedSessionId } : null,
     starting:
       optimistic !== null && !gone.has(optimistic.id)
-        ? { projectId: optimistic.projectId, agentId: optimistic.id, intent: optimistic.intent, ...(optimistic.projectName !== undefined ? { projectName: optimistic.projectName } : {}), open: optimistic.id === selectedAgentId }
+        ? { projectId: optimistic.projectId, sessionId: optimistic.id, intent: optimistic.intent, ...(optimistic.projectName !== undefined ? { projectName: optimistic.projectName } : {}), open: optimistic.id === selectedSessionId }
         : null,
   }
   // A session opened from a part opens as any row of the column does: in the column's project, a phone's sheet shut.
   const partServices = useSteadyServices({
     ...(useContext(HostServicesContext) ?? INERT_HOST_SERVICES),
-    openAgent: leave(onOpenSession),
-    agentHref: (inProject, id) => hrefOf({ projectId: inProject, agentId: id }),
+    openSession: leave(onOpenSession),
+    sessionHref: (inProject, id) => hrefOf({ projectId: inProject, sessionId: id }),
   })
 
   // New is the active view when a project is open on its launcher (its "New" / Start-a-session
   // screen: a project selected, no session picked, not following a live one). On the Overview that role
   // belongs to the Overview item instead, so the two are never active at once. A Not found page is none of them.
-  const atProjectLauncher = !notFound && projectId !== null && selectedAgentId === null
+  const atProjectLauncher = !notFound && projectId !== null && selectedSessionId === null
 
-  const pageHref = (segment: string) => hrefOf({ projectId: null, agentId: null, page: segment, ...(scope ? { scope } : {}) })
+  const pageHref = (segment: string) => hrefOf({ projectId: null, sessionId: null, page: segment, ...(scope ? { scope } : {}) })
   // Hidden on a wide screen (SidebarToggle): the column's room is the page's, and the rail stays (his idea, Rom's "nice
   // idea", 12-02). The pointer resting on one of its presses brings that one's column out over the page, a moment
   // later so that crossing the rail brings nothing; from one press to another it follows at once. It goes once the
@@ -286,7 +286,7 @@ export function AgentHistory({
           workingIn={workingIn}
           homeHref={everyHref}
           onHome={leave(onEvery)}
-          projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
+          projectHref={id => hrefOf({ projectId: null, sessionId: null, scope: id })}
           onProject={leave(onScope)}
           onAdded={leave(onProjectAdded)}
           onSettings={leave(onSettings)}
@@ -351,9 +351,9 @@ export function AgentHistory({
                     one project picked at the top, it starts there. */}
                 <NewButton
                   scope={scope}
-                  href={hrefOf({ projectId: scope ?? SESSIONS_ID, agentId: null })}
+                  href={hrefOf({ projectId: scope ?? SESSIONS_ID, sessionId: null })}
                   active={atProjectLauncher}
-                  onNewAgentInProject={leave(onNewAgentInProject)}
+                  onNewSessionInProject={leave(onNewSessionInProject)}
                 />
                 {/* The Overview entry (Rom): the way home, over the lists and more prominent than a
                     menu row. Carries the "Waiting on human" count (#632) so the one cross-project signal stays visible, and
@@ -379,7 +379,7 @@ export function AgentHistory({
                       ))}
                       {/* The picked project's own settings (#2640), last: never lit, as Settings' list then stands in place of this group. */}
                       {scope !== null && (
-                        <NavRow icon={Settings} label="Settings" active={false} href={hrefOf({ projectId: null, agentId: null, settings: PROJECT_SETTINGS, settingsItem: scope })} onClick={leave(() => onSettings(PROJECT_SETTINGS, scope))} />
+                        <NavRow icon={Settings} label="Settings" active={false} href={hrefOf({ projectId: null, sessionId: null, settings: PROJECT_SETTINGS, settingsItem: scope })} onClick={leave(() => onSettings(PROJECT_SETTINGS, scope))} />
                       )}
                     </>
                   )}
@@ -471,7 +471,7 @@ function NewButton({
   scope,
   href,
   active = false,
-  onNewAgentInProject,
+  onNewSessionInProject,
 }: {
   scope: string | null
   /** The "New agent session" page it opens. */
@@ -479,13 +479,13 @@ function NewButton({
   /** On a project's launcher (its "New" screen), so New reads as the current view. Off on the
    *  Overview, where the Overview item is the active one instead — the two are never both active. */
   active?: boolean
-  onNewAgentInProject: (projectId: string) => void
+  onNewSessionInProject: (projectId: string) => void
 }) {
   // The row every destination has, so its icon and label line up; the picked fill only on this
   // project's launcher, since New is an action, not a place.
   const target = scope ?? SESSIONS_ID
   return (
-    <a href={href} aria-current={active ? 'page' : undefined} className={navRowClass(active)} onClick={inPlace(() => onNewAgentInProject(target))}>
+    <a href={href} aria-current={active ? 'page' : undefined} className={navRowClass(active)} onClick={inPlace(() => onNewSessionInProject(target))}>
       <Plus aria-hidden />
       <span className="truncate">New agent session</span>
     </a>

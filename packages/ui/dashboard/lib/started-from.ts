@@ -33,4 +33,4 @@ export interface LastStarted {
 export const NO_SESSION_STARTED: LastStarted = { tick: 0, intent: '', id: null, projectId: null, at: 0 }
 
 /** A session started: in which project, with what prompt, under which id, and with what picks. */
-export type OnStarted = (projectId: string, intent: string, agentId: string, picks?: StartPicks) => void
+export type OnStarted = (projectId: string, intent: string, sessionId: string, picks?: StartPicks) => void

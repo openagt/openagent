@@ -22,7 +22,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
   await mkdir(shop)
   await mkdir(join(home, 'tmp'))
   await makeFixtureRepo(shop, { 'README.md': '# shop\n' }, { origin: join(home, 'origin.git'), folders: foldersOf({ XDG_CONFIG_HOME: config }) })
-  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OPENAGENT_') && name !== 'AGENT_ID'))
+  const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OPENAGENT_') && name !== 'OPENAGENT_SESSION_ID'))
   const cli = spawn(process.execPath, [BIN, '--port', '0'], { cwd: home, env: { ...own, HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') }, stdio: ['ignore', 'pipe', 'pipe'] })
   const exited = once(cli, 'exit')
   try {

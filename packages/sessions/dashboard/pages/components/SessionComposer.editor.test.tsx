@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { Editor } from '@tiptap/core'
 
 // A session's box over the real composer, Tiptap editor and Context: what a message leaves in it as it
-// goes, lands or is refused, which AgentComposer.test.tsx, with its stand-in composer, cannot see. OpenAgent's reads
+// goes, lands or is refused, which SessionComposer.test.tsx, with its stand-in composer, cannot see. OpenAgent's reads
 // and the session's other menus are stubbed as in those two files.
 const sendMessage = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true, profileDefaults: async () => ({}) }, projectSessions: { message: sendMessage, stop: vi.fn() } }))
@@ -20,7 +20,7 @@ vi.mock('../../parts/AutoMenu.js', () => ({ AutoMenu: () => null, autoSaid: () =
 vi.mock('./ProfileMenu.js', () => ({ ProfileOff: () => null }))
 import { keptDraft } from '../../../../ui/dashboard/lib/draft-handoff.js'
 
-const { AgentComposer } = await import('./AgentComposer.js')
+const { SessionComposer } = await import('./SessionComposer.js')
 
 /** The files the box goes with, as its chips name them (each by its path in its title). */
 const filesSaid = () => [...screen.getByRole('list', { name: 'Files' }).querySelectorAll('li')].map(chip => chip.title).join(', ')
@@ -38,7 +38,7 @@ let context: ReturnType<typeof useContextSet>
 function Session({ id = 'session-1', open = true, live = false }: { id?: string; open?: boolean; live?: boolean }) {
   const contextSet = useContextSet()
   context = contextSet
-  return open ? <AgentComposer projectId="p1" agentId={id} live={live} files={['README.md']} contextSet={contextSet} /> : null
+  return open ? <SessionComposer projectId="p1" sessionId={id} live={live} files={['README.md']} contextSet={contextSet} /> : null
 }
 
 test('a refused message comes back as the same draft, its picked file a chip again and in the Context, after what was typed while it went', async () => {
@@ -51,7 +51,7 @@ test('a refused message comes back as the same draft, its picked file a chip aga
   act(() => context.add('README.md'))
   await waitFor(() => expect(filesSaid()).toBe('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Typed while the message went.
   act(() => void box.editor.commands.insertContent('and then'))
   await act(async () => answer({ ok: false, error: 'resume refused' }))
@@ -83,7 +83,7 @@ test('a message refused once another session is shown is sent again from its own
   act(() => void box.editor.commands.insertContent('look at this'))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at this\n\nContext: README.md' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'look at this\n\nContext: README.md' }))
   page.rerender(<Session id="session-2" />)
   await act(async () => answer({ ok: false, error: 'resume refused' }))
   page.rerender(<Session id="session-1" />)
@@ -91,7 +91,7 @@ test('a message refused once another session is shown is sent again from its own
   await waitFor(() => expect(again.editor.storage.markdown.getMarkdown()).not.toBe(''))
   fireEvent.keyDown(again, { key: 'Enter' })
   await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-  expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'look at this\n\nContext: README.md' })
+  expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'look at this\n\nContext: README.md' })
 })
 
 test('a file picked while a message went keeps its Context once that message lands, and goes with the next one', async () => {
@@ -102,14 +102,14 @@ test('a file picked while a message went keeps its Context once that message lan
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'look at ' }, { type: 'token', attrs: { kind: 'file', label: '#README.md', text: '#README.md' } }]))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { sessionId: 'session-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Picked while the message went: a chip in the box, and the file in the Context.
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'then ' }, { type: 'token', attrs: { kind: 'file', label: '#src/b.ts', text: '#src/b.ts' } }]))
   act(() => context.add('src/b.ts'))
   await act(async () => answer({ ok: true }))
   expect(filesSaid()).toBe('src/b.ts')
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'session-1', text: 'then #src/b.ts\n\nContext: src/b.ts' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { sessionId: 'session-1', text: 'then #src/b.ts\n\nContext: src/b.ts' }))
 })
 
 test('repicking the same file while sending keeps its Context', async () => {
@@ -152,7 +152,7 @@ test('a click on Queue sends a working agent the message for after its turn', as
   act(() => void box.editor.commands.insertContent('then the docs'))
   expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', expect.objectContaining({ agentId: 'session-1', text: 'then the docs', later: true })))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', expect.objectContaining({ sessionId: 'session-1', text: 'then the docs', later: true })))
 })
 
 test('a message landing leaves the caret where it was put in the next one', async () => {

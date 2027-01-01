@@ -1,11 +1,11 @@
 import { act, openFolder, read, type OpenResult, type OpenTarget, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
 import { buildActivity, type ActivityRead } from './activity.js'
-import { atWorkHere, type ActiveAgent } from './at-work.js'
-import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
+import { atWorkHere, type ActiveSession } from './at-work.js'
+import { sessionsHere, type ModuleSession, type ModuleSessionsWanted } from './module-sessions.js'
 import { callerEnv } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import { projectSessions, sessionsOf } from '../engine/sessions-of.js'
-import { metaOf, type AgentMeta } from '../rows/row.js'
+import { metaOf, type SessionMeta } from '../rows/row.js'
 import { sessionRow } from '../rows/rows.js'
 import { NAME_SESSIONS } from '../name-sessions.js'
 import { defaultFirst } from '../profile-agent.js'
@@ -28,7 +28,7 @@ import type { AgentDefaults } from '../in-force.js'
 import { ROOM_AGAIN_PROMPT } from '../browser.js'
 import { deleteSession, messageSession, renameSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { readDocs, type WorkspaceDoc } from './docs.js'
-import type { AgentDoing } from './log/doing.js'
+import type { SessionDoing } from './log/doing.js'
 import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder, type SessionMenuFacts } from './log/reads.js'
 import { projectFiles } from './project-files.js'
 import { profileStart, projectRemote, startCheck as startCheckHere, startPlace, startSession, type ProjectRemote, type SessionStart, type SessionStarted, type StartPlace } from './start.js'
@@ -50,7 +50,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // for its message; what sessions left running here, and a disk almost full (#2608).
 
 export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
-export type { AgentDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
+export type { SessionDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
 
 /** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -193,79 +193,79 @@ export const remote = read((host: RpcHost, _input: object): Promise<ProjectRemot
 export const message = act((host: RpcHost, input: SessionMessage): Promise<Done> => messageSession(sessionsOf(host.plugins), host, input), { maxInput: WORDS_CALL_INPUT })
 
 /** Take back a message a session has not read yet: `withdraw`. */
-export const withdraw = act((host: RpcHost, input: { agentId: string; id: string }): Promise<Done> => withdrawMessage(sessionsOf(host.plugins), host, input))
+export const withdraw = act((host: RpcHost, input: { sessionId: string; id: string }): Promise<Done> => withdrawMessage(sessionsOf(host.plugins), host, input))
 
 /** Have a session read a message at its next step, or with no `id` every one it was handed: `sendNow`. */
-export const sendNow = act((host: RpcHost, input: { agentId: string; id?: string }): Promise<Done> => sendMessageNow(sessionsOf(host.plugins), host, input))
+export const sendNow = act((host: RpcHost, input: { sessionId: string; id?: string }): Promise<Done> => sendMessageNow(sessionsOf(host.plugins), host, input))
 
 /** Stop a session where it is; a message goes on with it: `stop`. */
-export const stop = act((host: RpcHost, input: { agentId: string }): Promise<Done> => stopSession(sessionsOf(host.plugins), host, input.agentId))
+export const stop = act((host: RpcHost, input: { sessionId: string }): Promise<Done> => stopSession(sessionsOf(host.plugins), host, input.sessionId))
 
 /** Stop one task of a session, which goes on without it: `stopTask`. */
-export const stopTask = act((host: RpcHost, input: { agentId: string; task: string }): Promise<Done> => stopSessionTask(sessionsOf(host.plugins), host, input))
+export const stopTask = act((host: RpcHost, input: { sessionId: string; task: string }): Promise<Done> => stopSessionTask(sessionsOf(host.plugins), host, input))
 
 /** Give a session the name a person calls it by: `rename`. */
-export const rename = act((host: RpcHost, input: { agentId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
+export const rename = act((host: RpcHost, input: { sessionId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
 
 /** Delete a session that is not working, its record and its checkout with it: `remove`. */
-export const remove = act((host: RpcHost, input: { agentId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.agentId))
+export const remove = act((host: RpcHost, input: { sessionId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.sessionId))
 
 /** A session as its page shows it, the same as its row in a list; null for one that is not there: `session`. */
-export const session = read(async (host: RpcHost, input: { agentId: string }): Promise<AgentMeta | null> => (await sessionRow(host, await host.project(), input.agentId)) ?? null)
+export const session = read(async (host: RpcHost, input: { sessionId: string }): Promise<SessionMeta | null> => (await sessionRow(host, await host.project(), input.sessionId)) ?? null)
 
 export type { ActivityRead } from './activity.js'
-export type { ActiveAgent } from './at-work.js'
-export type { ModuleAgent } from './module-agents.js'
+export type { ActiveSession } from './at-work.js'
+export type { ModuleSession } from './module-sessions.js'
 
 /** The sessions of the project, or the ones with no project, for a module that shows some of them, all or the ones it names: `listed`. */
-export const listed = read((host: RpcHost, input: ModuleAgentsWanted): Promise<ModuleAgent[]> => agentsHere(host, Array.isArray(input.ids) ? { ids: input.ids } : {}))
+export const listed = read((host: RpcHost, input: ModuleSessionsWanted): Promise<ModuleSession[]> => sessionsHere(host, Array.isArray(input.ids) ? { ids: input.ids } : {}))
 
 /** What started or ended lately in every project: `activity`. */
-export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readAgents: async project => (await sessionsOf(host.plugins).list(project)).map(metaOf) }))
+export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readSessions: async project => (await sessionsOf(host.plugins).list(project)).map(metaOf) }))
 
 /** The sessions at work on this computer, in every project and in none, the most recently updated first: `atWork`. */
-export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveAgent[]> => atWorkHere(host))
+export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveSession[]> => atWorkHere(host))
 
 /** The end of a session's log, as its page opens on it: `log`. */
-export const log = read((host: RpcHost, input: { agentId: string }): Promise<LogWindow> => logEnd(sessionsOf(host.plugins), host, input.agentId))
+export const log = read((host: RpcHost, input: { sessionId: string }): Promise<LogWindow> => logEnd(sessionsOf(host.plugins), host, input.sessionId))
 
 /** The batch of a session's log before the place `before` in it, as its page is scrolled up: `logBefore`. */
-export const logBefore = read((host: RpcHost, input: { agentId: string; before: number; upTo?: number }): Promise<LogWindow> => logBatch(sessionsOf(host.plugins), host, input))
+export const logBefore = read((host: RpcHost, input: { sessionId: string; before: number; upTo?: number }): Promise<LogWindow> => logBatch(sessionsOf(host.plugins), host, input))
 
 /** What one call of a session printed, read as its row is opened: `callDetail`. */
-export const callDetail = read((host: RpcHost, input: { agentId: string; callId: string }): Promise<CallDetail> => printedBy(sessionsOf(host.plugins), host, input))
+export const callDetail = read((host: RpcHost, input: { sessionId: string; callId: string }): Promise<CallDetail> => printedBy(sessionsOf(host.plugins), host, input))
 
 /** A text a session's log only names (a skill's SKILL.md), as it was for the session: `kept`. */
-export const kept = read((host: RpcHost, input: { agentId: string; name: string }): Promise<string | null> => textKept(sessionsOf(host.plugins), host, input))
+export const kept = read((host: RpcHost, input: { sessionId: string; name: string }): Promise<string | null> => textKept(sessionsOf(host.plugins), host, input))
 
 /** What each of these sessions is doing now, by id: `doing`. */
-export const doing = read((host: RpcHost, input: { agentIds: string[] }): Promise<Record<string, AgentDoing>> => doingNow(sessionsOf(host.plugins), host, input.agentIds))
+export const doing = read((host: RpcHost, input: { sessionIds: string[] }): Promise<Record<string, SessionDoing>> => doingNow(sessionsOf(host.plugins), host, input.sessionIds))
 
 /** What a session's menu says of it beyond its row in a list: `menuFacts`. */
-export const menuFacts = read((host: RpcHost, input: { agentId: string }): Promise<SessionMenuFacts | null> => menuFactsOf(sessionsOf(host.plugins), host, input.agentId))
+export const menuFacts = read((host: RpcHost, input: { sessionId: string }): Promise<SessionMenuFacts | null> => menuFactsOf(sessionsOf(host.plugins), host, input.sessionId))
 
 /** The folder a session's work is in while it is there, or null: `folder`. */
-export const folder = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => (await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? null)
+export const folder = read(async (host: RpcHost, input: { sessionId: string }): Promise<string | null> => (await workFolder(sessionsOf(host.plugins), host, input.sessionId)) ?? null)
 
 /**
  * Open the folder a session works in, in the file manager or the caller's editor (#798): what the agent is doing is
  * there, not in the project's folder, which is opened once the session's own is gone.
  */
-export const open = act(async (host: RpcHost, input: { agentId: string; target: OpenTarget }): Promise<OpenResult> =>
-  openFolder((await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? host.root, input.target === 'editor' ? 'editor' : 'files'))
+export const open = act(async (host: RpcHost, input: { sessionId: string; target: OpenTarget }): Promise<OpenResult> =>
+  openFolder((await workFolder(sessionsOf(host.plugins), host, input.sessionId)) ?? host.root, input.target === 'editor' ? 'editor' : 'files'))
 
 /** The plan and backlog documents at the root of the project: `docs`. */
 export const docs = read((host: RpcHost, _input: object): Promise<WorkspaceDoc[]> => readDocs(host.root))
 
-/** The files a message box's `#` offers: those git sees where the session `agentId` works, or in the project with none: `files`. */
-export const files = read(async (host: RpcHost, input: { agentId?: string }): Promise<string[]> =>
-  projectFiles((input.agentId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.agentId) : undefined) ?? host.root),
+/** The files a message box's `#` offers: those git sees where the session `sessionId` works, or in the project with none: `files`. */
+export const files = read(async (host: RpcHost, input: { sessionId?: string }): Promise<string[]> =>
+  projectFiles((input.sessionId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.sessionId) : undefined) ?? host.root),
 )
 
-/** Whether the session `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
-export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
-  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return null
-  return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
+/** Whether the session `sessionId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
+export const limitStop = read(async (host: RpcHost, input: { sessionId: string }): Promise<LimitStop | null> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return null
+  return (await limitStopOf(host.plugins, host.root, input.sessionId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
 /** The sessions told here to go on after a limit, by id, with when. */
@@ -275,19 +275,19 @@ const toldToGoOn = new Map<string, number>()
 const GO_ON_STARTING_MS = 30_000
 
 /** Have a session its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
-export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return { ok: false, error: 'No such session.' }
+export const goOn = act(async (host: RpcHost, input: { sessionId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return { ok: false, error: 'No such session.' }
   try {
     // It went on already, pressed in another tab say.
-    if (!(await limitStopOf(host.plugins, host.root, input.agentId))) return { ok: true }
-    const [session] = await projectSessions(host).sessions({ ids: [input.agentId] })
-    const told = toldToGoOn.get(input.agentId)
+    if (!(await limitStopOf(host.plugins, host.root, input.sessionId))) return { ok: true }
+    const [session] = await projectSessions(host).sessions({ ids: [input.sessionId] })
+    const told = toldToGoOn.get(input.sessionId)
     if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(session?.promptedAt ?? '') < told) return { ok: true }
-    toldToGoOn.set(input.agentId, Date.now())
-    await projectSessions(host).say(input.agentId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
+    toldToGoOn.set(input.sessionId, Date.now())
+    await projectSessions(host).say(input.sessionId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
     return { ok: true }
   } catch (err) {
-    toldToGoOn.delete(input.agentId)
+    toldToGoOn.delete(input.sessionId)
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 })
@@ -309,24 +309,24 @@ function recentScan(): Promise<SeenProcess[]> {
 /**
  * What the sessions of this computer left running (#2608): each session's processes that live on
  * outside its session's own, and what its agent waits on in the background while it works, and the
- * sessions it could not read this time; with `agentId`, that session's alone: `leftRunning`.
+ * sessions it could not read this time; with `sessionId`, that session's alone: `leftRunning`.
  */
-export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRead> => {
-  const only = typeof input?.agentId === 'string' ? input.agentId : undefined
+export const leftRunning = read(async (host: RpcComputerHost, input: { sessionId?: string }): Promise<LeftRead> => {
+  const only = typeof input?.sessionId === 'string' ? input.sessionId : undefined
   if (only !== undefined && !isSessionId(only)) return { sessions: [], unread: [] }
   return leftRunningHere(await sessionPlaces(host), only, { scan: recentScan })
 })
 
 /**
- * Stop what the session `agentId` left running: the process named by its pid and start time, or
+ * Stop what the session `sessionId` left running: the process named by its pid and start time, or
  * every one with neither. Only a process the session's mark still names is ever signalled: `stopLeftRunning`.
  */
-export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
-  if (typeof input?.agentId !== 'string' || !isSessionId(input.agentId)) return { ok: false, error: 'No such session.' }
+export const stopLeftRunning = act(async (host: RpcComputerHost, input: { sessionId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
+  if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return { ok: false, error: 'No such session.' }
   const named = Number.isInteger(input.pid) && Number.isInteger(input.startTicks)
   if ((input.pid !== undefined || input.startTicks !== undefined) && !named) return { ok: false, error: 'A process is named by its pid and its start time.' }
   try {
-    const stopped = await stopLeft(await sessionPlaces(host), input.agentId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
+    const stopped = await stopLeft(await sessionPlaces(host), input.sessionId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
     lastScan = undefined
     return stopped > 0 ? { ok: true, stopped } : { ok: false, error: 'It is no longer running.' }
   } catch (err) {

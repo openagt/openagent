@@ -14,11 +14,11 @@ test("a session's driver bypasses Claude Code's permission prompts, in the sessi
   const agent = claudeCodeAgent()
   assert.deepEqual([agent.id, agent.label, agent.accounts?.list, agent.ownQuestionTool], ['claude-code', 'Claude Code', 'claude', true])
   const accounts: AccountRotation = { first: () => undefined, turn: async () => ({ text: '' }) }
-  const driver = agent.driver({ env: { AGENT_ID: 'session-1' }, personal, accounts })
+  const driver = agent.driver({ env: { OPENAGENT_SESSION_ID: 'session-1' }, personal, accounts })
   assert.ok(driver instanceof ClaudeCodeDriver)
   const opts = (driver as unknown as { opts: ClaudeCodeDriverOptions }).opts
   assert.equal(opts.permissionMode, 'bypassPermissions')
-  assert.equal(opts.env?.['AGENT_ID'], 'session-1')
+  assert.equal(opts.env?.['OPENAGENT_SESSION_ID'], 'session-1')
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
   assert.equal(driver.namingModel, 'haiku', 'a session is named on its smallest model')

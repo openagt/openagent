@@ -1,10 +1,10 @@
 import type { ProjectSummary } from '@openagt/ui/module'
 import { LauncherFrame, ProjectErrorLines, ProjectItemsLine, SESSIONS_ID, type ProjectError, type StartPicks } from '@openagt/ui/module/sessions'
-import { StartAgentForm } from './StartAgentForm.js'
+import { StartSessionForm } from './StartSessionForm.js'
 import { NewSessionBar } from './NewSessionBar.js'
 
 // The project home / launcher: the "New agent session" page. It is never consumed by an agent: starting
-// one appends an agent to the rail and adds that agent's own view (AgentView) alongside, and this
+// one appends an agent to the rail and adds that agent's own view (SessionView) alongside, and this
 // page stays put, so you can launch again.
 //
 // The box to start an agent is what the page is for, and the page holds nothing else (his pick): the
@@ -14,12 +14,12 @@ import { NewSessionBar } from './NewSessionBar.js'
 // it (a new user's "Connect GitHub" hid "What should we build…"); on a phone the box is at the
 // bottom, in the thumb's reach, and the question in the middle of the room over it. What waits on
 // the person is not here: it is the Overview's "Waiting on human". Starting a session
-// carries the box to its place on the session's page (StartAgentForm). The project's Docs are not here:
+// carries the box to its place on the session's page (StartSessionForm). The project's Docs are not here:
 // they are the Docs pane (Panes), on this page as on an agent's.
 export function ProjectHome({
   projectId,
   projectName,
-  onAgentStarted,
+  onSessionStarted,
   files,
   context,
   addContext,
@@ -36,8 +36,8 @@ export function ProjectHome({
   onPickProject: (projectId: string) => void
   /** The project's name, for the launcher's chip; absent until the projects are read. */
   projectName?: string | null | undefined
-  /** Carries the started agent's id through to the shell; dropping it is what #1169 was. */
-  onAgentStarted?: ((intent: string, agentId: string, picks?: StartPicks) => void) | undefined
+  /** Carries the started session's id through to the shell; dropping it is what #1169 was. */
+  onSessionStarted?: ((intent: string, sessionId: string, picks?: StartPicks) => void) | undefined
   files: string[]
   /** The Context set and its edits, owned by the page (SessionPages) and shared with the file tree (#492). */
   context: Set<string>
@@ -52,10 +52,10 @@ export function ProjectHome({
     <div className="flex min-h-0 flex-1 flex-col">
       <NewSessionBar />
       <LauncherFrame question={noProject ? 'What should we work on?' : `What should we build in ${projectName ?? projectId}?`}>
-        <StartAgentForm
+        <StartSessionForm
           projectId={projectId}
           projectName={projectName}
-          onAgentStarted={onAgentStarted}
+          onSessionStarted={onSessionStarted}
           files={files}
           context={context}
           addContext={addContext}

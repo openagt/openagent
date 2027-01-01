@@ -19,7 +19,7 @@ import { usePanesShown } from './Panes.js'
 // what it owes on GitHub), and its changes, a row per repo
 // with its next step (the modules' rows, `chat.part` at `work`). It stands beside the chat while the side
 // panel is closed; with the side panel open it is a pop-over from the top bar's list icon, and on a
-// phone a sheet (AgentView).
+// phone a sheet (SessionView).
 
 /** A subagent working now, as the panel lists it. */
 export interface WorkingSubagent {
@@ -129,7 +129,7 @@ export function ActivityPanel({
               end={
                 <>
                   {one.since !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(one.since))}</span>}
-                  {one.task !== undefined && <StopTask projectId={session.projectId} agentId={session.agentId} task={one.task} name={one.name} />}
+                  {one.task !== undefined && <StopTask projectId={session.projectId} sessionId={session.sessionId} task={one.task} name={one.name} />}
                 </>
               }
             >
@@ -148,7 +148,7 @@ export function ActivityPanel({
                 end={
                   <>
                     <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
-                    <StopTask projectId={session.projectId} agentId={session.agentId} task={task.id} name={name} />
+                    <StopTask projectId={session.projectId} sessionId={session.sessionId} task={task.id} name={name} />
                   </>
                 }
               >

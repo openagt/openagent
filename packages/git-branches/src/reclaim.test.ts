@@ -33,7 +33,7 @@ async function repoWithDirtyWorktree(opts: { remote?: boolean } = {}): Promise<{
     await git(['init', '-q', '--bare', join(repo, 'origin.git')], repo)
     await git(['remote', 'add', 'origin', join(repo, 'origin.git')], repo)
   }
-  const { path, branch } = await addWorktree(repo, { agentId: SESSION_ID, branch: agentBranchName(SESSION_ID) }, git)
+  const { path, branch } = await addWorktree(repo, { sessionId: SESSION_ID, branch: agentBranchName(SESSION_ID) }, git)
   await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
   return { repo, path, branch }
 }
@@ -168,7 +168,7 @@ test('a session branch another session was started from, and pushed, still holds
 /** A second agent's checkout, on a branch started from the first agent's tip, as a subagent's is; the commit it started from. */
 async function checkoutStartedFrom(repo: string, base: string): Promise<{ path: string; branch: string; from: string }> {
   const git = nodeGitRunner()
-  const sub = await addWorktree(repo, { agentId: 'session2', branch: agentBranchName('session2'), base }, git)
+  const sub = await addWorktree(repo, { sessionId: 'session2', branch: agentBranchName('session2'), base }, git)
   return { ...sub, from: (await git(['rev-parse', 'HEAD'], sub.path)).trim() }
 }
 
@@ -268,7 +268,7 @@ test('a session branch whose start is named goes once the remote\'s default bran
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
     await commitWork(path)
     // Its work is its own: a commit past its start, which the default branch does not have.
-    const kept = await addWorktree(repo, { agentId: 'session3', branch: agentBranchName('session3'), base: branch }, git)
+    const kept = await addWorktree(repo, { sessionId: 'session3', branch: agentBranchName('session3'), base: branch }, git)
     assert.deepEqual(await reclaimWorktree(repo, kept.path, { birthBranch: agentBranchName('session3'), from }), { ok: true })
     await git(['rev-parse', '--verify', `refs/heads/${kept.branch}`], repo)
     // Merged: the remote's default branch has every commit on it.
@@ -285,10 +285,10 @@ test('with no remote, a session branch with no commit past its start goes with i
   const git = nodeGitRunner()
   try {
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
-    const idle = await addWorktree(repo, { agentId: 'session3', branch: agentBranchName('session3') }, git)
+    const idle = await addWorktree(repo, { sessionId: 'session3', branch: agentBranchName('session3') }, git)
     assert.deepEqual(await reclaimWorktree(repo, idle.path, { birthBranch: agentBranchName('session3'), from }), { ok: true, branchesDeleted: [idle.branch] })
     // Its start not named: nothing says the branch is empty, so it is kept.
-    const unnamed = await addWorktree(repo, { agentId: 'session4', branch: agentBranchName('session4') }, git)
+    const unnamed = await addWorktree(repo, { sessionId: 'session4', branch: agentBranchName('session4') }, git)
     assert.deepEqual(await reclaimWorktree(repo, unnamed.path, { birthBranch: agentBranchName('session4') }), { ok: true })
     await commitWork(path)
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from }), { ok: true })

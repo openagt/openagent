@@ -1,9 +1,9 @@
-import type { AgentMeta } from '../../../src/rows/row.js'
+import type { SessionMeta } from '../../../src/rows/row.js'
 import { agentOf, useAgents } from '@openagt/sessions/parts'
 import { LiveRow } from './ToolCalls.js'
 
 /** What was set up for the agent before it read its prompt, as its card says it. */
-export type SessionSetup = { [K in 'workspace' | 'branch' | 'driver']?: AgentMeta[K] | undefined } & {
+export type SessionSetup = { [K in 'workspace' | 'branch' | 'driver']?: SessionMeta[K] | undefined } & {
   /** True for an agent that runs elsewhere (a CI runner): no checkout is made for it on this computer. */
   elsewhere?: boolean | undefined
 }

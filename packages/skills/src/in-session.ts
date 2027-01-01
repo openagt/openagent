@@ -79,10 +79,10 @@ function commandsOf(skills: readonly SkillLink[]): PackageLink[] {
  * The skills of the session's copies of other repositories, each by its name, the first copy's of a
  * name kept: every folder of a copy's `.claude/skills` or `.agents/skills` that holds a SKILL.md.
  */
-export async function copySkills(agentId: string, home: string): Promise<SkillLink[]> {
-  const folder = sessionFolder(home, agentId)
+export async function copySkills(sessionId: string, home: string): Promise<SkillLink[]> {
+  const folder = sessionFolder(home, sessionId)
   const found = new Map<string, SkillLink>()
-  for (const copy of await sessionCopies(agentId, home).catch(() => [])) {
+  for (const copy of await sessionCopies(sessionId, home).catch(() => [])) {
     for (const dir of HARNESS_SKILL_DIRS) {
       const root = join(folder, copy, dir)
       for (const entry of await readdir(root, { withFileTypes: true }).catch(() => [])) {

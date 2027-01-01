@@ -33,7 +33,7 @@ export { ACCOUNTS_SETTINGS, CARD_ORDER, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM
 export const NO_PROJECT = SESSIONS_ID
 
 /** What starting a session answered: the session's id, or in words why there is none. */
-type StartSessionResult = { ok: true; agentId: string } | { ok: false; error: string }
+type StartSessionResult = { ok: true; sessionId: string } | { ok: false; error: string }
 
 /**
  * What the dashboard gives the module it is rendering. Every service is generic — a project, a
@@ -57,7 +57,7 @@ export interface ModuleHost {
   /**
    * Call one of the functions of the module's own server part (its package's `./server`, each a
    * `read` or an `act` of `@openagt/ui/rpc`) in one project, with `input`, a JSON object;
-   * `input.agentId` names the session the call is about, when it is about one. Answered in the
+   * `input.sessionId` names the session the call is about, when it is about one. Answered in the
    * OpenAgent's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
    * the server file.
    */
@@ -76,9 +76,9 @@ export interface ModuleHost {
    */
   live(projectId: string, name: string, room: string): LiveConnection
   /** Open one agent's page in the dashboard: its live feed while it runs, its record after. */
-  openAgent(projectId: string, agentId: string): void
+  openSession(projectId: string, sessionId: string): void
   /** The address of one agent's page: a link's `href`, for a link that also opens in a new tab. */
-  agentHref(projectId: string, agentId: string): string
+  sessionHref(projectId: string, sessionId: string): string
   /**
    * Open a page a module adds (this one's or another's), at a sub-path, in the project picked in
    * the dashboard, or in `projectId`, which is then the one picked: `openPage('tickets', [file], projectId)`.
@@ -125,7 +125,7 @@ export interface ModuleHost {
    * in, and a message goes on with it. For a module that shows a session working outside its page (a
    * design's canvas, while the agent answers a comment). Answers why where there is nothing to stop.
    */
-  stopSession(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
+  stopSession(projectId: string, sessionId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
   configureSession(projectId: string, prompt: string): void
   /**
@@ -133,7 +133,7 @@ export interface ModuleHost {
    * and shown, the side panel open, kept for the session's page as a person's own pick is. A card in the
    * chat opens its pane by itself when the turn going on made what the pane shows (`live` of `chat.call`).
    */
-  openPane(projectId: string, agentId: string, pane: string): void
+  openPane(projectId: string, sessionId: string, pane: string): void
 }
 
 /** A person of a project, as its git host knows them. */

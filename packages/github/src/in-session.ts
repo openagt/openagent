@@ -51,6 +51,6 @@ async function settlePushes(ctx: SessionContext, deps?: GithubSessionDeps): Prom
 /** The pull requests the session has. */
 async function readRequestBack(ctx: SessionContext, deps?: GithubSessionDeps): Promise<void> {
   const { id, project, workspace, facts, options } = ctx
-  const github = await readRequest({ id, project, workspace, inFolder: worksInFolder(options), calledOn: options.github?.calledOn, work: facts['git-branches'], known: facts.github }, ctx.agentStarted, deps)
+  const github = await readRequest({ id, project, workspace, inFolder: worksInFolder(options), calledOn: options.github?.calledOn, work: facts['git-branches'], known: facts.github }, ctx.sessionStarted, deps)
   if (github !== undefined) facts.github = github
 }

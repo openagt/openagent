@@ -241,8 +241,8 @@ test("it answers who is assigned to an issue with its sessions started for one a
   const dir = await mkdtemp(join(tmpdir(), 'reply-assigned-'))
   try {
     const project: ProjectRef = { id: 'p', name: 'p', dir }
-    assert.deepEqual(await replies.github.issueAssignedAgents!({ project }), [])
-    assert.deepEqual(await replies.github.issueAssignedAgents!({ project: { ...project, dir: join(dir, 'gone') } }), [])
+    assert.deepEqual(await replies.github.issueAssignedSessions!({ project }), [])
+    assert.deepEqual(await replies.github.issueAssignedSessions!({ project: { ...project, dir: join(dir, 'gone') } }), [])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

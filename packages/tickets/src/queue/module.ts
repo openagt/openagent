@@ -198,7 +198,7 @@ export function fanOutLabel(count: number): string {
 }
 
 /** What starting one session answered: OpenAgent's `StartSessionResult`, by structure. */
-export type StartOutcome = { ok: true; agentId: string } | { ok: false; error: string }
+export type StartOutcome = { ok: true; sessionId: string } | { ok: false; error: string }
 
 /**
  * Start one session per entry, in order, each pinned to its own entry: several agents told "the first
@@ -211,7 +211,7 @@ export async function fanOut(start: (prompt: string) => Promise<StartOutcome>, e
   for (const entry of entries) {
     const result = await start(workOnEntryPrompt(entry))
     if (!result.ok) return { started, error: result.error }
-    started.push(result.agentId)
+    started.push(result.sessionId)
   }
   return { started }
 }

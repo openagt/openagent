@@ -58,8 +58,8 @@ describe('a design open', () => {
     // The session's name comes after the design does.
     let named = (_agents: Array<{ id: string; status: 'done'; startedAt: string; title: string }>): void => {}
     const read = new Promise<Array<{ id: string; status: 'done'; startedAt: string; title: string }>>(resolve => (named = resolve))
-    const agents = vi.fn(() => read)
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), agents))
+    const sessions = vi.fn(() => read)
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), sessions))
     const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
     expect(await within(bar).findByText(/2 boards/)).toBeTruthy()
     expect(bar.textContent).not.toContain('2026-12-12T20-05-09-358Z')
@@ -80,8 +80,8 @@ describe('a design open', () => {
   test('a board its session is writing: the bar says so, and stops saying it within a few seconds of the session ending', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' }, { written: { 'today.html': 's1' } })
     let status: 'running' | 'done' = 'running'
-    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), agents))
+    const sessions = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), sessions))
     const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
     expect(await within(bar).findByText(/1 of 2 boards · writing/)).toBeTruthy()
     status = 'done'
@@ -527,9 +527,9 @@ describe("a design's comments", () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'session-1' })
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made: new Date().toISOString() }] : null)
     let status: 'done' | 'running' = 'done'
-    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const sessions = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     const stopSession = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents, { stopSession }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, sessions, { stopSession }))
     const pill = await screen.findByRole('status', { name: '“Cart page design” is working on a request' })
     expect(pill.textContent).toBe('Thinking…')
     // Nothing to stop yet: Stop waits for the session, and says nothing of it.
@@ -558,12 +558,12 @@ describe("a design's comments", () => {
     let made = new Date().toISOString()
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : name === 'reply' ? { ok: true, comment: OWED, sent: 'session-1' } : null)
     let status: 'done' | 'running' = 'done'
-    const agents = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const sessions = vi.fn(async () => [{ id: 'session-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     const asks = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Earlier requests' }))
       return screen.getByRole('region', { name: 'Earlier requests' })
     }
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, sessions))
     const list = await asks()
     await waitFor(() => expect(list.textContent).toContain('Sending…'))
     expect(list.querySelector('.animate-spin')).not.toBeNull()
@@ -577,7 +577,7 @@ describe("a design's comments", () => {
     // Its session never came: once the time an ask is on its way is over, it is not answered, and can be asked again.
     status = 'done'
     made = new Date(Date.now() - WAKING_MS + 1_500).toISOString()
-    const host = designsHost(answer, agents)
+    const host = designsHost(answer, sessions)
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     const late = await asks()
     await waitFor(() => expect(late.textContent).toContain('Sending…'))
@@ -592,14 +592,14 @@ describe("a design's comments", () => {
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['session-1'] }] : null)
     // Not listed for its first second.
     const since = Date.now()
-    const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'session-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
+    const sessions = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'session-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, sessions))
     expect(await screen.findByRole('status', { name: '“Cart page design” is working on a request' }, { timeout: 3_500 })).toBeTruthy()
   })
 
   test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'gone' })
-    const startSession = vi.fn(async () => ({ ok: true as const, agentId: 'session-9' }))
+    const startSession = vi.fn(async () => ({ ok: true as const, sessionId: 'session-9' }))
     const host = designsHost(
       name => {
         if (name === 'design') return design

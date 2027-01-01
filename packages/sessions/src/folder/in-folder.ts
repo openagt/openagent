@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, excludeFromGit, type GitRunner, parsePorcelain } from '@openagt/git'
-import { BRANCHES_DIR, isSafeAgentId } from './names.js'
+import { BRANCHES_DIR, isSafeSessionId } from './names.js'
 import { dropScratch } from './scratch.js'
 import { worktreeDirEntries, worktreePath } from './own-folder.js'
 
@@ -33,7 +33,7 @@ type Stamps = Record<string, string | null>
 
 /** The own folder of the session `id`, made, its process `pid` marked as working in the project's folder, and what the folder holds uncommitted noted. */
 export async function openInFolder(repo: string, id: string, git: GitRunner = nodeGitRunner(), pid: number = process.pid): Promise<string> {
-  if (!isSafeAgentId(id)) throw new Error(`unsafe agent id: ${id}`)
+  if (!isSafeSessionId(id)) throw new Error(`unsafe session id: ${id}`)
   const own = worktreePath(repo, id)
   if (await exists(join(own, '.git'))) throw new Error(`the session ${id} has a checkout of its own: it does not work in the project's folder`)
   await excludeFromGit(repo, `/${BRANCHES_DIR}`, undefined, git).catch(() => {})
@@ -81,16 +81,16 @@ async function readJson<T>(path: string): Promise<T | undefined> {
 
 /** Whether the session `id` works in the project's folder, by its own folder: marked so, and no git worktree. */
 export async function isInFolder(repo: string, id: string): Promise<boolean> {
-  if (!isSafeAgentId(id)) return false
+  if (!isSafeSessionId(id)) return false
   const own = worktreePath(repo, id)
   return (await exists(join(own, MARK))) && !(await exists(join(own, '.git')))
 }
 
 /** The sessions at work in the project's folder now, by id: the ones whose process is alive, `but` aside. */
 export async function workingInFolder(repo: string, but?: string, isAlive: (pid: number) => boolean = pidAlive): Promise<string[]> {
-  const entries = (await worktreeDirEntries(repo)).filter(entry => entry.agentId !== but)
+  const entries = (await worktreeDirEntries(repo)).filter(entry => entry.sessionId !== but)
   const pids = await Promise.all(entries.map(entry => readFile(join(entry.path, MARK), 'utf8').then(Number, () => 0)))
-  return entries.flatMap((entry, at) => (Number.isSafeInteger(pids[at]) && pids[at]! > 0 && isAlive(pids[at]!) ? [entry.agentId] : []))
+  return entries.flatMap((entry, at) => (Number.isSafeInteger(pids[at]) && pids[at]! > 0 && isAlive(pids[at]!) ? [entry.sessionId] : []))
 }
 
 /**

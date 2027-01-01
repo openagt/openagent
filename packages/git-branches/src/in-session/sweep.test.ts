@@ -24,7 +24,7 @@ const KEPT_OUT = new Date(NOW.getTime() + EMPTY_KEPT_MS)
 
 /** A checkout with a live card and diary, as a session leaves them while it works. */
 async function liveSession(repo: string, id: string, host: string, pid: number, status: SessionCard['status'] = 'running', base?: string): Promise<SessionCard> {
-  const checkout = await createCheckout(repo, { agentId: id, ...(base !== undefined ? { base } : {}) })
+  const checkout = await createCheckout(repo, { sessionId: id, ...(base !== undefined ? { base } : {}) })
   const started = base !== undefined ? { base, baseCommit: (await git(['rev-parse', 'HEAD'], checkout.path)).trim() } : {}
   const mark = { host, pid, ...started }
   const card: SessionCard = { id, startedAt: '2026-09-16T14:01:00.000Z', status, intent: '/work-queue', driver: 'fake', model: 'opus', branch: checkout.branch, caller: { runner: mark, pid, host, kind: 'prompt' } }

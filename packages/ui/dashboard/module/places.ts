@@ -535,7 +535,7 @@ export interface UiQuestion {
 export interface UiQuestionProps {
   /** The project the session is in: where the card's answer is called. */
   projectId: string
-  agentId: string
+  sessionId: string
   question: UiQuestion
   /** The one question the keys answer: the number keys pick, ⌘ or Ctrl + Enter submits. */
   active?: boolean

@@ -2,7 +2,7 @@ import { lstat, readdir, readlink, rmdir } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { BRANCHES_DIR, isAgentBranch, dropInFolder, worktreeDirEntries } from '@openagt/sessions/folder'
 import { nodeGitRunner, repositoryCheckouts, unexcludeFromGit, type GitRunner } from '@openagt/git'
-import { reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
+import { reclaimSession, reclaimRefusalLine } from './session-checkout.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { OWN_SKILL, skillLinkPaths, type SkillLink } from './skill-links.js'
 
@@ -33,14 +33,14 @@ export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRun
   const dir = join(repo, BRANCHES_DIR)
   const removed: string[] = []
   const kept: CheckoutsCleanup['kept'] = []
-  for (const { agentId, path } of await worktreeDirEntries(repo)) {
+  for (const { sessionId, path } of await worktreeDirEntries(repo)) {
     // A session that worked in the project's folder has no checkout: its own folder holds none of the project's work.
-    if (await dropInFolder(repo, agentId, 'unused')) {
+    if (await dropInFolder(repo, sessionId, 'unused')) {
       removed.push(`${BRANCHES_DIR}/${basename(path)}`)
       continue
     }
-    const outcome = await reclaimAgent(repo, agentId, git)
-    const stayed = outcome.ok ? undefined : reclaimRefusalLine(agentId, outcome)
+    const outcome = await reclaimSession(repo, sessionId, git)
+    const stayed = outcome.ok ? undefined : reclaimRefusalLine(sessionId, outcome)
     if (stayed === undefined) removed.push(`${BRANCHES_DIR}/${basename(path)}`)
     else kept.push({ path: `${BRANCHES_DIR}/${basename(path)}`, reason: stayed })
   }
@@ -64,7 +64,7 @@ export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRun
     const checkouts = await repositoryCheckouts(repo, git).catch(() => undefined)
     if (checkouts) {
       // A link lives in an agent's checkout: with none left in the repository, the rules hide nothing.
-      if (!kept.some(entry => isAgentBranch(basename(entry.path))) && !checkouts.some(isAgentCheckout)) {
+      if (!kept.some(entry => isAgentBranch(basename(entry.path))) && !checkouts.some(isSessionCheckout)) {
         for (const path of skillLinkPaths(OWN_SKILL)) await unexcludeFromGit(repo, `/${path}`, undefined, git).catch(() => {})
       }
       if (gone && !(await anyHolds(checkouts, BRANCHES_DIR))) await unexcludeFromGit(repo, `/${BRANCHES_DIR}`, undefined, git).catch(() => {})
@@ -82,12 +82,12 @@ export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRun
 export async function liftSkillRules(repo: string, skills: readonly SkillLink[], git: GitRunner = nodeGitRunner()): Promise<void> {
   const checkouts = await repositoryCheckouts(repo, git).catch(() => undefined)
   if (!checkouts) return
-  if ((await worktreeDirEntries(repo)).length > 0 || checkouts.some(isAgentCheckout)) return
+  if ((await worktreeDirEntries(repo)).length > 0 || checkouts.some(isSessionCheckout)) return
   for (const skill of skills) for (const path of skillLinkPaths(skill)) await unexcludeFromGit(repo, `/${path}`, undefined, git).catch(() => {})
 }
 
 /** Whether a checkout of the repository is an agent's: a folder under `.branches/` named as an agent branch. */
-function isAgentCheckout(path: string): boolean {
+function isSessionCheckout(path: string): boolean {
   return basename(dirname(path)) === BRANCHES_DIR && isAgentBranch(basename(path))
 }
 

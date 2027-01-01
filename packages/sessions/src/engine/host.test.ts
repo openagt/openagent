@@ -572,7 +572,7 @@ test("the sessions it lists are the project's records and its sessions at work, 
     await git(['worktree', 'add', '-q', '-b', 'agent-first', worktreePath(repo, first), 'main'], repo)
     await liveCard(repo, first, 'running', { pid: 4242, host: HERE, codingAgentSessionId: 's-1', workspace: '/w' })
     const [, again] = await here.list(project)
-    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.session], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
+    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.codingAgentSession], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
 
     // Asked for some of them: by id, or since a time.
     assert.deepEqual((await here.list(project, { ids: [first] })).map(session => session.id), [first])

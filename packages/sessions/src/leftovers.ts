@@ -1,6 +1,6 @@
 import { readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AGENT_ID_ENV } from './folder/agent-id.js'
+import { SESSION_ID_ENV } from './folder/session-id.js'
 import { isSessionId } from './record.js'
 
 /**
@@ -9,7 +9,7 @@ import { isSessionId } from './record.js'
  * them when a turn ends, since leaving one running is sometimes wanted: they are shown, and stopped
  * when a person asks or when their session is deleted.
  *
- * A session's processes are found by the `AGENT_ID` its session's process is started with
+ * A session's processes are found by the `OPENAGENT_SESSION_ID` its session's process is started with
  * (`runner.ts`): every process the agent starts inherits it, whatever process group or session it
  * moved to. One started with an emptied environment (`env -i`, `systemd-run --user`) loses it and
  * is not seen. Every session works as the dashboard's own user, so `/proc` shows each one's environment;
@@ -36,7 +36,7 @@ export interface SeenProcess {
   startedAt: string
   /** Its command line, its arguments joined by spaces. */
   command: string
-  /** The session whose agent started it, by the id it carries in {@link AGENT_ID_ENV}; none for a process no session started, or one whose environment cannot be read. */
+  /** The session whose agent started it, by the id it carries in {@link SESSION_ID_ENV}; none for a process no session started, or one whose environment cannot be read. */
   sessionId?: string
   /** The folder it works in, when it can be read. */
   cwd?: string
@@ -82,15 +82,15 @@ async function hasProc(proc: ProcRoot): Promise<boolean> {
 /** The session id a process's environment carries, when it can be read and carries one. */
 function markIn(environ: string): string | undefined {
   for (const pair of environ.split('\0')) {
-    if (!pair.startsWith(`${AGENT_ID_ENV}=`)) continue
-    const id = pair.slice(AGENT_ID_ENV.length + 1)
+    if (!pair.startsWith(`${SESSION_ID_ENV}=`)) continue
+    const id = pair.slice(SESSION_ID_ENV.length + 1)
     return isSessionId(id) ? id : undefined
   }
   return undefined
 }
 
 /** The session this process was started from, if any: its own processes are not what a session left. */
-const OWN_MARK = process.env[AGENT_ID_ENV]
+const OWN_MARK = process.env[SESSION_ID_ENV]
 
 /** One IPv4 address as `/proc/net/tcp` writes it: 8 hex digits, the bytes in the computer's order (little-endian). */
 function ipv4(hex: string): string {

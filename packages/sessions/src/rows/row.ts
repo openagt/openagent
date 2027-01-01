@@ -5,17 +5,17 @@ import type { SessionOptions } from '../session-options.js'
 import type { SessionSummary, SessionsWanted } from '../session-summary.js'
 
 /**
- * A session as the dashboard's lists and pages show it, {@link AgentMeta}: made from what this computer's sessions
+ * A session as the dashboard's lists and pages show it, {@link SessionMeta}: made from what this computer's sessions
  * say of it ({@link metaOf}). What a module adds to its row (how its pull request stands) is marked on it
  * beside (`marks.ts`).
  */
 
 /** How a session stands, as the pages say it. */
-export type AgentStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
+export type SessionMetaStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /** A session, as the dashboard's lists and pages show it. */
-export interface AgentMeta {
-  status: AgentStatus
+export interface SessionMeta {
+  status: SessionMetaStatus
   /** Stable, path-safe id for this session (derived from {@link startedAt}). */
   id: string
   /** ISO timestamp the session started. */
@@ -102,7 +102,7 @@ export interface AgentMeta {
 const ON_ORIGIN = 'origin/'
 
 /** A session as the sessions package says it, in the shape of a row. */
-export function metaOf(session: SessionSummary): AgentMeta {
+export function metaOf(session: SessionSummary): SessionMeta {
   const base = session.base
   return {
     id: session.id,
@@ -134,17 +134,17 @@ export function metaOf(session: SessionSummary): AgentMeta {
     ...(session.pr ? { pr: session.pr } : {}),
     ...(session.earlierPrs ? { earlierPrs: session.earlierPrs } : {}),
     ...(session.copyPrs ? { copyPrs: session.copyPrs } : {}),
-    ...(session.session?.resume !== undefined ? { resumeCommand: session.session.resume } : {}),
+    ...(session.codingAgentSession?.resume !== undefined ? { resumeCommand: session.codingAgentSession.resume } : {}),
     ...(session.saving ? { saving: true } : {}),
   }
 }
 
 /** A project's sessions, or the sessions with no project, newest first, one row per session; none where they cannot be read. */
-export async function readRows(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: SessionsWanted = {}): Promise<AgentMeta[]> {
+export async function readRows(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: SessionsWanted = {}): Promise<SessionMeta[]> {
   return (await sessions.list(project, wanted).catch((): SessionSummary[] => [])).map(metaOf)
 }
 
 /** One session; none when it is not there. */
-export async function readRow(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
+export async function readRow(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<SessionMeta | undefined> {
   return (await readRows(sessions, project, { ids: [id] }))[0]
 }

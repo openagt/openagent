@@ -127,7 +127,7 @@ function useOpenOnAsk(page: string, at: number | undefined, paneId: string | und
  */
 export function PanesProvider({
   projectId,
-  agentId,
+  sessionId,
   enabled,
   files,
   context,
@@ -139,7 +139,7 @@ export function PanesProvider({
 }: {
   projectId: string | null
   /** The selected agent: the modules' panes are then about it (#815). */
-  agentId?: string | null | undefined
+  sessionId?: string | null | undefined
   enabled: boolean
   /** The project's files (#492): which of the Context's paths are files, for the modules' panes. */
   files: string[]
@@ -172,7 +172,7 @@ export function PanesProvider({
   // module's pane is empty without rendering it; an empty one says so inside. The dashboard's own
   // Docs pane is earned by content (#1146): one that can only say "nothing yet" is not offered.
   const mounted = useViewsAt('chat.pane', shown ?? undefined)
-  const page = panesPage(shown ?? '', agentId)
+  const page = panesPage(shown ?? '', sessionId)
   const subagentAsked = useRevealedSubagent(page)
   const hasBackground = background !== undefined
   const panes = useMemo<Pane[]>(() => {
@@ -247,8 +247,8 @@ export function PanesProvider({
   const contextFiles = useMemo(() => new Set(files.filter(f => context.has(f))), [files, context])
   const moduleContext = useMemo<UiContext>(() => ({ files: contextFiles, toggle: toggleContext }), [contextFiles, toggleContext])
   const panelProps = useMemo<UiPaneProps | undefined>(
-    () => (shown ? { projectId: shown, ...(agentId ? { agentId, ...(activity !== undefined ? { activity } : {}) } : {}), ...(shown === SESSIONS_ID ? { copiesOnly: true as const } : {}), context: moduleContext } : undefined),
-    [shown, agentId, activity, moduleContext],
+    () => (shown ? { projectId: shown, ...(sessionId ? { sessionId, ...(activity !== undefined ? { activity } : {}) } : {}), ...(shown === SESSIONS_ID ? { copiesOnly: true as const } : {}), context: moduleContext } : undefined),
+    [shown, sessionId, activity, moduleContext],
   )
 
   const value = useMemo<PanesValue>(

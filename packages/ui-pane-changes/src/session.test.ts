@@ -11,17 +11,17 @@ import type { RpcHost } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
-import { readAgentChanges as readChanges, readAgentCommitChanges as readCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, resolveCopyWork, type AgentChanges, type FileMark } from './session.js'
+import { readSessionChanges as readChanges, readSessionCommitChanges as readCommitChanges, readSessionCommitFileDiff, readSessionCommits, readSessionFileDiff, resolveSessionWork, resolveCopyWork, type ChangesRead, type FileMark } from './session.js'
 
 const SETTINGS = memorySettings()
 
 /** Marks without their line counts: what most cases here are about. One case checks the counts. */
 const plain = (marks: Record<string, FileMark>): Record<string, FileMark> => Object.fromEntries(Object.entries(marks).map(([path, { status, committed }]) => [path, { status, committed }]))
-const readAgentChanges = async (...args: Parameters<typeof readChanges>): Promise<AgentChanges> => {
+const readSessionChanges = async (...args: Parameters<typeof readChanges>): Promise<ChangesRead> => {
   const read = await readChanges(...args)
   return 'changes' in read ? { ...read, changes: plain(read.changes) } : read
 }
-const readAgentCommitChanges = async (...args: Parameters<typeof readCommitChanges>) => {
+const readSessionCommitChanges = async (...args: Parameters<typeof readCommitChanges>) => {
   const marks = await readCommitChanges(...args)
   return marks && plain(marks)
 }
@@ -59,7 +59,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
 }
 
 /** Where the session with no checkout that `host` describes has its work. */
-const resolve = (host: RpcHost) => resolveAgentWork(host, 'session-x', undefined, 'this-computer')
+const resolve = (host: RpcHost) => resolveSessionWork(host, 'session-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
 function commit(cwd: string, message: string, write: Record<string, string>, remove: string[] = []): string {
@@ -88,9 +88,9 @@ test('a live checkout marks committed and uncommitted changes apart, the uncommi
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
   await writeFile(join(path, 'e.txt'), 'new\n')
 
-  const at = await resolveAgentWork(inCheckout(path), 'session-live')
+  const at = await resolveSessionWork(inCheckout(path), 'session-live')
   assert.equal(at.source, 'checkout')
-  const read = await readAgentChanges(root, at)
+  const read = await readSessionChanges(root, at)
   assert.equal(read.source, 'checkout')
   if (read.source !== 'checkout') return
   assert.deepEqual(read.changes, {
@@ -101,11 +101,11 @@ test('a live checkout marks committed and uncommitted changes apart, the uncommi
     'src/d.txt': { status: 'modified', committed: false },
   })
 
-  const committed = await readAgentFileDiff(root, at, 'a.txt')
+  const committed = await readSessionFileDiff(root, at, 'a.txt')
   assert.match(committed?.patch ?? '', /-a\n\+a2/, 'a committed file diffs from the fork point')
-  const pending = await readAgentFileDiff(root, at, 'src/d.txt')
+  const pending = await readSessionFileDiff(root, at, 'src/d.txt')
   assert.match(pending?.patch ?? '', /-d\n\+d2/, 'an uncommitted file diffs against its last commit')
-  assert.equal(await readAgentFileDiff(root, at, 'README.md'), null)
+  assert.equal(await readSessionFileDiff(root, at, 'README.md'), null)
 })
 
 test("a session in the project's own folder shows what is not committed there, and none of the commits of the branch it is on", async () => {
@@ -115,11 +115,11 @@ test("a session in the project's own folder shows what is not committed there, a
   await writeFile(join(path, 'b.txt'), 'b\n')
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
   const host = rpcHost({ settings: SETTINGS, root: path, plugins: pluginsWithSessions({ list: async () => [session({ checkout: path, options: { 'git-branches': { worksIn: 'folder' } } })] }) })
-  const at = await resolveAgentWork(host, 'session-folder')
+  const at = await resolveSessionWork(host, 'session-folder')
   assert.deepEqual(at, { source: 'folder', path })
-  assert.deepEqual(await readAgentChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
-  assert.match((await readAgentFileDiff(path, at, 'src/d.txt'))?.patch ?? '', /-d\n\+d2/)
-  assert.equal(await readAgentFileDiff(path, at, 'a.txt'), null)
+  assert.deepEqual(await readSessionChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
+  assert.match((await readSessionFileDiff(path, at, 'src/d.txt'))?.patch ?? '', /-d\n\+d2/)
+  assert.equal(await readSessionFileDiff(path, at, 'a.txt'), null)
 })
 
 test('with no checkout, the local branch is read by ref', async () => {
@@ -131,7 +131,7 @@ test('with no checkout, the local branch is read by ref', async () => {
 
   const at = await resolve(deps({ branch: 'agent-local' }))
   assert.equal(at.source, 'branch')
-  const read = await readAgentChanges(root, at)
+  const read = await readSessionChanges(root, at)
   assert.deepEqual(read, {
     source: 'branch',
     branch: 'agent-local',
@@ -142,8 +142,8 @@ test('with no checkout, the local branch is read by ref', async () => {
     },
     merged: false,
   })
-  assert.match((await readAgentFileDiff(root, at, 'a.txt'))?.patch ?? '', /-a\n\+local/)
-  assert.equal(await readAgentFileDiff(root, at, '../x'), null, 'an unsafe path is refused')
+  assert.match((await readSessionFileDiff(root, at, 'a.txt'))?.patch ?? '', /-a\n\+local/)
+  assert.equal(await readSessionFileDiff(root, at, '../x'), null, 'an unsafe path is refused')
 })
 
 test('a branch only origin holds is read from its remote-tracking ref', async () => {
@@ -155,7 +155,7 @@ test('a branch only origin holds is read from its remote-tracking ref', async ()
   git(root, 'update-ref', 'refs/remotes/origin/agent-remote', tip)
   git(root, 'branch', '-q', '-D', 'agent-remote')
 
-  const read = await readAgentChanges(root, await resolve(deps({ branch: 'agent-remote' })))
+  const read = await readSessionChanges(root, await resolve(deps({ branch: 'agent-remote' })))
   assert.equal(read.source, 'branch')
   if (read.source === 'branch') assert.deepEqual(read.changes, { 'g.txt': { status: 'added', committed: true } })
 })
@@ -166,7 +166,7 @@ test('once the branch is gone, the squash commit its pull request merged as is r
 
   const at = await resolve(deps({ branch: 'agent-squash', pr: { number: 5 } }, { value: [{ number: 5, url: 'u', state: 'MERGED', title: '', mergeCommit: squash }] }))
   assert.deepEqual(at, { source: 'merge', number: 5, ref: squash, base: git(root, 'rev-parse', `${squash}^1`) })
-  const read = await readAgentChanges(root, at)
+  const read = await readSessionChanges(root, at)
   assert.equal(read.source, 'merge')
   if (read.source === 'merge') {
     assert.equal(read.number, 5)
@@ -182,7 +182,7 @@ test('a branch the default branch already contains (a true merge) reads its merg
   const merge = git(root, 'rev-parse', 'HEAD')
 
   const pr = { value: [{ number: 6, url: 'u', state: 'MERGED', title: '', mergeCommit: merge }] }
-  const read = await readAgentChanges(root, await resolve(deps({ branch: 'agent-merged', pr: { number: 6 } }, pr)))
+  const read = await readSessionChanges(root, await resolve(deps({ branch: 'agent-merged', pr: { number: 6 } }, pr)))
   assert.equal(read.source, 'merge')
   if (read.source === 'merge') assert.deepEqual(read.changes, { 'i.txt': { status: 'added', committed: true } })
 
@@ -196,8 +196,8 @@ const endedHere: Said = { status: 'done', computer: 'this-computer' }
 test('a session that finished here with no checkout, no branch and no pull request changed nothing', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
   assert.deepEqual(at, { source: 'unchanged' })
-  assert.deepEqual(await readAgentChanges(root, at), { source: 'unchanged', changes: {} })
-  assert.equal(await readAgentFileDiff(root, at, 'a.txt'), null, 'nothing changed, so nothing diffs')
+  assert.deepEqual(await readSessionChanges(root, at), { source: 'unchanged', changes: {} })
+  assert.equal(await readSessionFileDiff(root, at, 'a.txt'), null, 'nothing changed, so nothing diffs')
   // A session that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
   assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-computer', branch: 'agent-failed-before-work' })), at)
 })
@@ -212,7 +212,7 @@ test('no checkout, no branch and no merge commit on this computer: gone', async 
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, unfetched)), { source: 'gone' }, 'a merge commit this computer has not fetched')
   const other = { value: [{ number: 8, url: 'u', state: 'MERGED', title: '', mergeCommit: git(root, 'rev-parse', 'HEAD') }] }
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, other)), { source: 'gone' }, 'another pull request on the branch is not this session’s')
-  assert.deepEqual(await readAgentChanges(root, { source: 'gone' }), { source: 'gone' })
+  assert.deepEqual(await readSessionChanges(root, { source: 'gone' }), { source: 'gone' })
 })
 
 test('a session starting here has changed nothing yet; one running elsewhere is pending', async () => {
@@ -220,7 +220,7 @@ test('a session starting here has changed nothing yet; one running elsewhere is 
   assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the session wrote its record')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting' }, 'recorded, its checkout not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-computer', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
-  assert.deepEqual(await readAgentChanges(root, { source: 'starting' }), { source: 'starting', changes: {} })
+  assert.deepEqual(await readSessionChanges(root, { source: 'starting' }), { source: 'starting', changes: {} })
 })
 
 test('a session whose record names a branch to start from that is not here is pending: it will fail on it, and a later read says so', async () => {
@@ -258,21 +258,21 @@ test('a session started from another session’s branch is measured from the com
   const own = { 'part.txt': { status: 'added', committed: true } }
 
   // In its checkout: without the commit on its record, the main agent's work reads as its own.
-  const unknown = await readAgentChanges(root, await resolveAgentWork(inCheckout(subPath), 'session-sub'))
+  const unknown = await readSessionChanges(root, await resolveSessionWork(inCheckout(subPath), 'session-sub'))
   assert.deepEqual(unknown.source === 'checkout' && Object.keys(unknown.changes).sort(), ['part.txt', 'plan.txt'])
-  const live = await resolveAgentWork(inCheckout(subPath, { baseCommit: start }), 'session-sub')
-  const liveRead = await readAgentChanges(root, live)
+  const live = await resolveSessionWork(inCheckout(subPath, { baseCommit: start }), 'session-sub')
+  const liveRead = await readSessionChanges(root, live)
   assert.deepEqual(liveRead.source === 'checkout' && liveRead.changes, own)
-  assert.equal(await readAgentFileDiff(root, live, 'plan.txt'), null, 'the main agent’s file is no change of this session')
+  assert.equal(await readSessionFileDiff(root, live, 'plan.txt'), null, 'the main agent’s file is no change of this session')
 
   // On its branch, its checkout gone.
   git(root, 'worktree', 'remove', subPath)
   const onBranch = await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-subagent', baseCommit: start }))
   assert.deepEqual(onBranch, { source: 'branch', branch: 'agent-subagent', ref: tip, base: start, merged: false })
-  const branchRead = await readAgentChanges(root, onBranch)
+  const branchRead = await readSessionChanges(root, onBranch)
   assert.deepEqual(branchRead.source === 'branch' && branchRead.changes, own)
   // A commit this computer does not have is no base: the default branch is.
-  const elsewhere = await readAgentChanges(root, await resolve(deps({ branch: 'agent-subagent', baseCommit: '0'.repeat(40) })))
+  const elsewhere = await readSessionChanges(root, await resolve(deps({ branch: 'agent-subagent', baseCommit: '0'.repeat(40) })))
   assert.deepEqual(elsewhere.source === 'branch' && Object.keys(elsewhere.changes).sort(), ['part.txt', 'plan.txt'])
 
   // Landed: merged into the main agent's branch, its own branch gone, its last commit kept and on its record.
@@ -281,16 +281,16 @@ test('a session started from another session’s branch is measured from the com
   git(root, 'branch', '-q', '-D', 'agent-subagent')
   const landed = await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip }))
   assert.deepEqual(landed, { source: 'landed', ref: tip, base: start })
-  const landedRead = await readAgentChanges(root, landed)
+  const landedRead = await readSessionChanges(root, landed)
   assert.equal(landedRead.source, 'landed')
   if (landedRead.source !== 'landed') return
   assert.deepEqual(landedRead.changes, own)
-  assert.match((await readAgentFileDiff(root, landed, 'part.txt'))?.patch ?? '', /\+part/)
+  assert.match((await readSessionFileDiff(root, landed, 'part.txt'))?.patch ?? '', /\+part/)
 
   // The main agent's branch squashed and deleted later changes nothing: the kept ref holds the commit.
   git(root, 'worktree', 'remove', mainPath)
   git(root, 'branch', '-q', '-D', 'agent-main-agent')
-  assert.deepEqual(await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip }))), landedRead)
+  assert.deepEqual(await readSessionChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip }))), landedRead)
 
   // A landed session whose commit this computer does not have is gone, never "changed nothing".
   assert.deepEqual(await resolve(deps({ status: 'done', computer: 'this-computer', landed: '0'.repeat(40) })), { source: 'gone' })
@@ -306,17 +306,17 @@ test('a session from the default branch whose record names its start: what it to
   commit(root, 'somebody else', { 'theirs.txt': 'theirs\n' })
   git(path, 'merge', '-q', '--no-ff', '-m', 'take main in', 'main')
   const own = { 'own.txt': { status: 'added', committed: true } }
-  const live = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'session-started'))
+  const live = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-started'))
   assert.deepEqual(live.source === 'checkout' && live.changes, own)
 
   // Merged into the default branch, its branch still here: measured from its start.
   git(root, 'worktree', 'remove', path)
   git(root, 'merge', '-q', '--ff-only', 'agent-started')
-  const merged = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-started', baseCommit: start })))
+  const merged = await readSessionChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-started', baseCommit: start })))
   assert.equal(merged.source, 'branch')
   assert.ok(merged.source === 'branch' && merged.changes['own.txt'], 'what it changed is still read')
   // With no start on its record, nothing is left to mark once it is merged.
-  const unnamed = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-started' })))
+  const unnamed = await readSessionChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-started' })))
   assert.deepEqual(unnamed.source === 'branch' && unnamed.changes, {})
   git(root, 'branch', '-q', '-D', 'agent-started')
 })
@@ -329,11 +329,11 @@ test('whether a session’s work is merged: not while the default branch lacks i
   const session: Said = { status: 'done', computer: 'this-computer', branch: 'agent-waiting', baseCommit: start }
 
   // Nothing changed yet: nothing is merged, whatever the default branch holds.
-  const idle = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
+  const idle = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
   assert.equal(idle.source === 'checkout' && idle.merged, false)
 
   const tip = commit(path, 'own work', { 'kept.txt': 'kept\n' }, ['c.txt'])
-  const waiting = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
+  const waiting = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
   assert.equal(waiting.source === 'checkout' && waiting.merged, false, 'the default branch does not have it yet')
 
   // Squashed by its pull request, the branch still here: merged when the request merged this very commit.
@@ -346,23 +346,23 @@ test('whether a session’s work is merged: not while the default branch lacks i
 
   // The default branch takes it in.
   git(root, 'merge', '-q', '--ff-only', 'agent-waiting')
-  const inCheckoutRead = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
+  const inCheckoutRead = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
   assert.deepEqual(inCheckoutRead.source === 'checkout' && [inCheckoutRead.merged, inCheckoutRead.changes], [true, { 'c.txt': { status: 'deleted', committed: true }, 'kept.txt': { status: 'added', committed: true } }])
   // More work on disk, not committed: that is not merged.
   await writeFile(join(path, 'more.txt'), 'more\n')
-  const dirty = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
+  const dirty = await readSessionChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: start }), 'session-waiting'))
   assert.equal(dirty.source === 'checkout' && dirty.merged, false)
   await unlink(join(path, 'more.txt'))
 
   git(root, 'worktree', 'remove', path)
-  const onBranch = await readAgentChanges(root, await resolve(deps(session)))
+  const onBranch = await readSessionChanges(root, await resolve(deps(session)))
   assert.deepEqual(onBranch, { source: 'branch', branch: 'agent-waiting', changes: { 'c.txt': { status: 'deleted', committed: true }, 'kept.txt': { status: 'added', committed: true } }, merged: true })
-  assert.match((await readAgentFileDiff(root, await resolve(deps(session)), 'kept.txt'))?.patch ?? '', /\+kept/, 'its diff is still read')
+  assert.match((await readSessionFileDiff(root, await resolve(deps(session)), 'kept.txt'))?.patch ?? '', /\+kept/, 'its diff is still read')
 
   // Landed, its branch gone: merged by what it is.
   git(root, 'update-ref', 'refs/landed/session-waiting', tip)
   git(root, 'branch', '-q', '-D', 'agent-waiting')
-  const landed = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip })))
+  const landed = await readSessionChanges(root, await resolve(deps({ status: 'done', computer: 'this-computer', baseCommit: start, landed: tip })))
   assert.equal(landed.source === 'landed' && landed.merged, true)
 })
 
@@ -374,33 +374,33 @@ test('a session’s commits are listed newest first, uncommitted work in none; o
   const second = commit(path, 'Change a, drop b', { 'a.txt': 'a3\n' }, ['b.txt'])
   await writeFile(join(path, 'e.txt'), 'not committed\n')
 
-  const at = await resolveAgentWork(inCheckout(path), 'session-commits')
-  const commits = await readAgentCommits(root, at)
+  const at = await resolveSessionWork(inCheckout(path), 'session-commits')
+  const commits = await readSessionCommits(root, at)
   assert.deepEqual(commits.map(c => [c.sha, c.subject, c.author]), [[second, 'Change a, drop b', 't'], [first, 'Add b', 't']])
   assert.equal(commits[0]!.short, second.slice(0, commits[0]!.short.length))
   assert.ok(!Number.isNaN(Date.parse(commits[0]!.date)))
 
   // All changes: b.txt came and went, so it is not marked. One commit: only its own change.
-  const read = await readAgentChanges(root, at)
+  const read = await readSessionChanges(root, at)
   assert.deepEqual(Object.keys('changes' in read ? read.changes : {}).sort(), ['a.txt', 'e.txt'])
-  assert.deepEqual(await readAgentCommitChanges(root, at, first), { 'b.txt': { status: 'added', committed: true } })
-  assert.deepEqual(await readAgentCommitChanges(root, at, second), { 'a.txt': { status: 'modified', committed: true }, 'b.txt': { status: 'deleted', committed: true } })
-  assert.match((await readAgentCommitFileDiff(root, at, first, 'b.txt'))?.patch ?? '', /\+b/)
-  assert.match((await readAgentCommitFileDiff(root, at, second, 'a.txt'))?.patch ?? '', /\+a3/)
-  assert.equal(await readAgentCommitFileDiff(root, at, first, 'a.txt'), null, 'a path the commit did not change')
-  assert.equal(await readAgentCommitFileDiff(root, at, second, '../outside'), null)
+  assert.deepEqual(await readSessionCommitChanges(root, at, first), { 'b.txt': { status: 'added', committed: true } })
+  assert.deepEqual(await readSessionCommitChanges(root, at, second), { 'a.txt': { status: 'modified', committed: true }, 'b.txt': { status: 'deleted', committed: true } })
+  assert.match((await readSessionCommitFileDiff(root, at, first, 'b.txt'))?.patch ?? '', /\+b/)
+  assert.match((await readSessionCommitFileDiff(root, at, second, 'a.txt'))?.patch ?? '', /\+a3/)
+  assert.equal(await readSessionCommitFileDiff(root, at, first, 'a.txt'), null, 'a path the commit did not change')
+  assert.equal(await readSessionCommitFileDiff(root, at, second, '../outside'), null)
 
   // The project's own commit is not one of the session's, and neither is a name that is no commit id.
-  assert.equal(await readAgentCommitChanges(root, at, base), null)
-  assert.equal(await readAgentCommitFileDiff(root, at, base, 'a.txt'), null)
-  assert.equal(await readAgentCommitChanges(root, at, 'main'), null)
+  assert.equal(await readSessionCommitChanges(root, at, base), null)
+  assert.equal(await readSessionCommitFileDiff(root, at, base, 'a.txt'), null)
+  assert.equal(await readSessionCommitChanges(root, at, 'main'), null)
 
   // The same list once the checkout is gone, read from the branch; none for a session with nothing measured.
   const onBranch = await resolve(deps({ status: 'done', computer: 'this-computer', branch: 'agent-commits' }))
-  assert.deepEqual((await readAgentCommits(root, onBranch)).map(c => c.sha), [second, first])
-  assert.deepEqual(await readAgentCommitChanges(root, onBranch, first), { 'b.txt': { status: 'added', committed: true } })
-  assert.deepEqual(await readAgentCommits(root, { source: 'gone' }), [])
-  assert.deepEqual(await readAgentCommits(root, { source: 'unchanged' }), [])
+  assert.deepEqual((await readSessionCommits(root, onBranch)).map(c => c.sha), [second, first])
+  assert.deepEqual(await readSessionCommitChanges(root, onBranch, first), { 'b.txt': { status: 'added', committed: true } })
+  assert.deepEqual(await readSessionCommits(root, { source: 'gone' }), [])
+  assert.deepEqual(await readSessionCommits(root, { source: 'unchanged' }), [])
 })
 
 test('each changed file carries its lines added and removed, committed or on disk', async () => {
@@ -411,7 +411,7 @@ test('each changed file carries its lines added and removed, committed or on dis
   await writeFile(join(path, 'loose.txt'), 'a\nb\nc\n')
   await writeFile(join(path, 'staged.txt'), 'x\ny\n')
   git(path, 'add', 'staged.txt')
-  const read = await readChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: base }), 'session-counts'))
+  const read = await readChanges(root, await resolveSessionWork(inCheckout(path, { baseCommit: base }), 'session-counts'))
   assert.ok('changes' in read)
   assert.deepEqual(read.changes['counted.txt'], { status: 'added', committed: true, added: 2, removed: 0 })
   assert.deepEqual(read.changes['loose.txt'], { status: 'untracked', committed: false, added: 3, removed: 0 })
@@ -439,8 +439,8 @@ test("a session's copy of another repository is read in its own folder, measured
     // A copy made before copies named their start is measured from where it left its default branch.
     git(copy, 'config', '--unset', 'openagent.start')
     assert.deepEqual(await resolveCopyWork('2026-11-26T00-00-00-000Z', 'site', undefined, home), { source: 'checkout', path: copy, base: start, merged: false })
-    for (const [agentId, repo] of [['2026-11-26T00-00-00-000Z', '../site'], ['2026-11-26T00-00-00-000Z', '.git'], ['../x', 'site'], ['2026-11-26T00-00-00-000Z', 'gone']])
-      assert.deepEqual(await resolveCopyWork(agentId!, repo!, undefined, home), { source: 'gone' }, `${agentId} ${repo}`)
+    for (const [sessionId, repo] of [['2026-11-26T00-00-00-000Z', '../site'], ['2026-11-26T00-00-00-000Z', '.git'], ['../x', 'site'], ['2026-11-26T00-00-00-000Z', 'gone']])
+      assert.deepEqual(await resolveCopyWork(sessionId!, repo!, undefined, home), { source: 'gone' }, `${sessionId} ${repo}`)
   } finally {
     await rm(home, { recursive: true, force: true })
   }

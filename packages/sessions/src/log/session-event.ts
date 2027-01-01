@@ -141,7 +141,7 @@ export type SessionEvent = { at?: string } & (
    * The branch the agent's work is on (#1277), observed off the checkout rather than guessed:
    * emitted at start with the branch the agent actually begins on, and again whenever a later
    * read finds it changed — the agent renames its branch itself, through `branches name`
-   * (#1725). Folded to `AgentMeta.branch`, which every surface resolves first — before this event the
+   * (#1725). Folded to `SessionMeta.branch`, which every surface resolves first — before this event the
    * branch was stamped only at teardown (#799), so any read before that guessed between three
    * naming schemes.
    */

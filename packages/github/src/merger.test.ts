@@ -102,22 +102,22 @@ function host() {
 
 test('an account here may merge: the bar names it, and the press merges as it, not as the account sessions use', async () => {
   writers.add('writer')
-  const read = await pullRequest(host(), { agentId: SESSION })
+  const read = await pullRequest(host(), { sessionId: SESSION })
   assert.equal(read.merge, true)
   assert.equal(read.mergeAs, 'writer')
   assert.equal(read.mergeOnGithub, undefined)
-  assert.deepEqual(await mergePr(host(), { agentId: SESSION }), { ok: true, said: 'PR #8 merges when its checks pass.' })
+  assert.deepEqual(await mergePr(host(), { sessionId: SESSION }), { ok: true, said: 'PR #8 merges when its checks pass.' })
   assert.deepEqual(merged, ['writer'])
 })
 
 test('no account here may merge: the bar sends the person to GitHub and says why, and a press says it in the same words, asking GitHub nothing', async () => {
-  const read = await pullRequest(host(), { agentId: SESSION })
+  const read = await pullRequest(host(), { sessionId: SESSION })
   assert.deepEqual(read.mergeOnGithub, {
     note: 'OpenAgent’s accounts can’t merge',
     why: 'None of OpenAgent’s GitHub accounts (@reader, @writer) has write access to o/r, so none can merge PR #8. Merge it on GitHub with an account that can.',
   })
   assert.equal(read.mergeAs, undefined)
-  assert.deepEqual(await mergePr(host(), { agentId: SESSION }), { ok: false, error: read.mergeOnGithub?.why })
+  assert.deepEqual(await mergePr(host(), { sessionId: SESSION }), { ok: false, error: read.mergeOnGithub?.why })
   assert.deepEqual(merged, [])
 })
 
@@ -128,7 +128,7 @@ test("GitHub's refusal of a merge is said to be about access only when it is: gh
 
 test('the one account here may only read: it is named', async () => {
   accountsWiring.read = async () => ({ accounts: [{ login: 'reader', ok: true, forSessions: true }] }) as unknown as GithubAccounts
-  const read = await pullRequest(host(), { agentId: SESSION })
+  const read = await pullRequest(host(), { sessionId: SESSION })
   assert.deepEqual(read.mergeOnGithub, {
     note: '@reader can’t merge',
     why: '@reader, OpenAgent’s GitHub account, has no write access to o/r, so it can’t merge PR #8. Merge it on GitHub with an account that can.',
@@ -138,28 +138,28 @@ test('the one account here may only read: it is named', async () => {
 test('a ruleset lets only some accounts merge into the branch: one it lets is named and merges; where it lets none, the bar says why, by account; a request into another branch is merged (#3225)', async () => {
   writers.add('reader').add('writer')
   allowed = new Set(['writer'])
-  assert.equal((await pullRequest(host(), { agentId: SESSION })).mergeAs, 'writer')
+  assert.equal((await pullRequest(host(), { sessionId: SESSION })).mergeAs, 'writer')
 
   clearCache()
   allowed = new Set()
   writers.delete('reader')
-  const none = await pullRequest(host(), { agentId: SESSION })
+  const none = await pullRequest(host(), { sessionId: SESSION })
   assert.deepEqual(none.mergeOnGithub, {
     note: 'OpenAgent’s accounts can’t merge',
     why: 'None of OpenAgent’s GitHub accounts can merge PR #8: @reader has no write access to o/r; @writer is forbidden to merge by the ruleset “Protect main” of o/r. Merge it on GitHub with an account that can.',
   })
-  assert.deepEqual(await mergePr(host(), { agentId: SESSION }), { ok: false, error: none.mergeOnGithub?.why })
+  assert.deepEqual(await mergePr(host(), { sessionId: SESSION }), { ok: false, error: none.mergeOnGithub?.why })
   assert.deepEqual(merged, [])
 
   clearCache()
   base = 'dev'
-  assert.equal((await pullRequest(host(), { agentId: SESSION })).mergeAs, 'writer')
+  assert.equal((await pullRequest(host(), { sessionId: SESSION })).mergeAs, 'writer')
 })
 
 test('GitHub does not say what an account may do: Merge PR is offered as before, naming no account', async () => {
   const gh = cliWiring.deps.gh!
   cliWiring.deps = { ...cliWiring.deps, gh: async (args, cwd, env, input) => (args[0] === 'api' && args[1] === 'repos/o/r' ? Promise.reject(new Error('HTTP 502')) : gh(args, cwd, env, input)) }
-  const read = await pullRequest(host(), { agentId: SESSION })
+  const read = await pullRequest(host(), { sessionId: SESSION })
   assert.equal(read.merge, true)
   assert.equal(read.mergeAs, undefined)
   assert.equal(read.mergeOnGithub, undefined)
@@ -172,17 +172,17 @@ test("a failed check or a conflict: the bar's first press asks the agent to fix 
     await cachedChecks(folder, 'o/r', { read: async () => read })
   }
   await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }] }])
-  assert.equal((await pullRequest(host(), { agentId: SESSION })).fix, undefined, 'all passed: nothing to fix')
+  assert.equal((await pullRequest(host(), { sessionId: SESSION })).fix, undefined, 'all passed: nothing to fix')
   await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }, { name: 'test', state: 'failed' }] }])
-  const failed = await pullRequest(host(), { agentId: SESSION })
+  const failed = await pullRequest(host(), { sessionId: SESSION })
   assert.deepEqual(failed.fix, { failed: 1 })
   assert.equal(failed.mergeAs, 'writer', 'its merge is still offered, under the arrow')
   await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }], conflictsWith: 'main' }])
-  const conflict = await pullRequest(host(), { agentId: SESSION })
+  const conflict = await pullRequest(host(), { sessionId: SESSION })
   assert.deepEqual([conflict.fix, conflict.conflictsWith], [{ conflictsWith: 'main', failed: 0 }, 'main'])
 
   // A press here asked it: not offered again while the agent starts on it.
   const asking = { ...host(), say: async () => {} }
-  assert.deepEqual(await fixPr(asking, { agentId: SESSION, url: URL }), { ok: true })
-  assert.equal((await pullRequest(asking, { agentId: SESSION })).fix, undefined)
+  assert.deepEqual(await fixPr(asking, { sessionId: SESSION, url: URL }), { ok: true })
+  assert.equal((await pullRequest(asking, { sessionId: SESSION })).fix, undefined)
 })

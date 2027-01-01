@@ -1,5 +1,5 @@
 import { useMemo, type CSSProperties } from 'react'
-import { AgentHistory, type PageEntry } from './components/AgentHistory.js'
+import { SessionHistory, type PageEntry } from './components/SessionHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
 import { useSidebarWidth } from './lib/sidebar-width.js'
 import { PageMain, PhoneBarOf } from './components/PageMain.js'
@@ -49,7 +49,7 @@ function barPage({ id, label, icon }: ListedPage): PageEntry {
 // `POST /_rpc/<name>`. A projection of the files each session's own tool writes: its card and its diary.
 //
 // The selection IS the URL (#784): `/` the Overview, `/{project}` that project's, `/{project}/new` its
-// "New agent session" page, `/{project}/{agentId}` one session. It used to be three pieces of React state — the
+// "New agent session" page, `/{project}/{sessionId}` one session. It used to be three pieces of React state — the
 // selected agent, the just-started agent, and a "follow the live feed" flag — reconciled at render,
 // and each of #761/#766/#768/#774 was a case where they disagreed about which session was in play.
 // A route cannot disagree with itself, and a session becomes a link: paste it, reload it,
@@ -59,7 +59,7 @@ function barPage({ id, label, icon }: ListedPage): PageEntry {
 // The project picked on the sidebar's rail of projects (#1513, ProjectRail) is in the URL too: the one
 // project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
 // rides along on every navigation as the address's first segment (`/{project}`,
-// `/{project}/logs`). A project's own pages pick their project, its agent pages unless `?all` is there.
+// `/{project}/logs`). A project's own pages pick their project, its session pages unless `?all` is there.
 //
 // Each concern is a file of `shell/`, in the order they build on each other: the projects, what the
 // address names, Settings, the sidebar's column, the sessions, what waits on the person, and the
@@ -70,17 +70,17 @@ export function App() {
   // The module that has the pages of sessions, once its code is in.
   const { sessions } = modules
   const address = useAddress(shell)
-  const { route, addresses, projectId, agentId, pageSegment, scope, scopePending, unknownProject, projectPending, shownPages, modulePage, pageMissing, pluginOff, listedPages, listedPage, onProjectWordAlone, waitingFor, navigate, go, hrefOf, selectScope, showDashboard, showPage, openProject } = address
+  const { route, addresses, projectId, sessionId, pageSegment, scope, scopePending, unknownProject, projectPending, shownPages, modulePage, pageMissing, pluginOff, listedPages, listedPage, onProjectWordAlone, waitingFor, navigate, go, hrefOf, selectScope, showDashboard, showPage, openProject } = address
   const settings = useShellSettings(address, projects)
   const { settingsShown, settingsProps, showSettings, closeSettings } = settings
   const { sidebarHidden, peek, setPeek, peeking, peekScope, column, elsewhere, columnGo, columnHref, keepOpen } = useColumn(address, settings)
-  const { session, sessionShown, agentStart, startedSession, newAsked, deletedSessions, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject } = useShellSessions(address, shell)
+  const { session, sessionShown, sessionStart, startedSession, newAsked, deletedSessions, pageSessions, sessionStarted, continued, sessionDeleted, newSessionInProject } = useShellSessions(address, shell)
   const { waiting, waitingShown, columnWaiting, goneOn } = useWaitingShown({ scope, column, deleted: deletedSessions })
   const sessionContinued: typeof continued = (inProject, id, intent) => {
     continued(inProject, id, intent)
     goneOn(id)
   }
-  const hostServices = useShellServices(address, settings, agentStarted, sessions)
+  const hostServices = useShellServices(address, settings, sessionStarted, sessions)
 
   const project = projectId ? projects.find(p => p.id === projectId) : undefined
   const projectName = project ? (labels.get(project.id) ?? project.name) : null
@@ -143,7 +143,7 @@ export function App() {
             ? 'No such session'
             : projectId === null
               ? 'Overview'
-              : agentId === null
+              : sessionId === null
                 ? 'New agent session'
                 : session?.label
   useDocumentTitle(waiting.length, projectName ?? (scope ? (labels.get(scope) ?? null) : null), pageName)
@@ -170,7 +170,7 @@ export function App() {
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
     <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && bannerInView.inView === undefined ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
-          into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
+          into the sidebar (SessionHistory), so the workspace and the panes get the full height. */}
       {healthy ? <ModuleBanners banners={banners} {...bannerInView} pinned={pageScrolls} /> : <OpenAgentBanner health={health} pinned={pageScrolls} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
@@ -181,7 +181,7 @@ export function App() {
           app off-screen. */}
       {/* A page that scrolls as a page is clipped sideways only: a box that clips both ways holds its bar from sticking. */}
       <div className={cn('relative flex min-h-0 flex-1', pageScrolls ? 'overflow-x-clip' : 'overflow-hidden')}>
-        <AgentHistory
+        <SessionHistory
           pageScrolls={pageScrolls}
           // Out for another project than the picked one, nothing in the column is the page shown.
           notFound={notFound || elsewhere}
@@ -191,29 +191,29 @@ export function App() {
           scopePending={scopePending}
           onScope={selectScope}
           onProjectAdded={openProject}
-          homeHref={columnHref({ projectId: null, agentId: null })}
+          homeHref={columnHref({ projectId: null, sessionId: null })}
           gone={deletedSessions}
           onDeleted={sessionDeleted}
-          selectedAgentId={elsewhere ? null : agentId}
+          selectedSessionId={elsewhere ? null : sessionId}
           // A row of the column's list opens in that project, whichever page is showing.
-          onOpenSession={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
+          onOpenSession={(inProject, id) => columnGo({ projectId: inProject, sessionId: id })}
           projects={projects}
-          onNewAgentInProject={newAgentInProject}
+          onNewSessionInProject={newSessionInProject}
           started={startedSession}
-          onDashboard={() => columnGo({ projectId: null, agentId: null })}
+          onDashboard={() => columnGo({ projectId: null, sessionId: null })}
           onSettings={showSettings}
           // Settings' list in the column: Settings shown, and no project's column out over it; or its own out, from the gear.
           settings={!isMobile && ((settingsShown && peekScope === undefined) || (peeking && peek === 'settings')) ? { list: <SettingsList {...settingsProps} closed={!settingsShown} />, onClose: settingsShown ? closeSettings : undefined } : undefined}
           settingsShown={settingsShown && !isMobile}
           pages={columnPages}
           activePage={elsewhere ? null : pageSegment}
-          onPage={segment => columnGo({ projectId: null, agentId: null, page: segment })}
+          onPage={segment => columnGo({ projectId: null, sessionId: null, page: segment })}
           waiting={columnWaiting}
           waitingAll={waitingShown.all.items}
           workingIn={workingIn}
-          everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
+          everyHref={formatRoute({ projectId: null, sessionId: null }, addresses)}
           // Home opens Home, `/`, whatever page is on: the Overview of every project (Rom's #2506). Only the column's own pin keeps the page.
-          onEvery={() => navigate({ projectId: null, agentId: null })}
+          onEvery={() => navigate({ projectId: null, sessionId: null })}
           hrefOf={columnHref}
           peeking={peeking}
           onPeek={setPeek}
@@ -225,42 +225,42 @@ export function App() {
             <ModuleSlot package={sessions.package} label="Session page">
               <sessions.Pages
                 projectId={sessionPage}
-                agentId={agentId}
+                sessionId={sessionId}
                 project={project}
                 projectName={projectName}
                 projects={projects}
-                started={agentStart}
+                started={sessionStart}
                 asked={newAsked}
-                onStarted={agentStarted}
+                onStarted={sessionStarted}
                 onContinued={sessionContinued}
                 onDeleted={sessionDeleted}
                 onShown={sessionShown}
-                onNew={newAgentInProject}
-                newHref={hrefOf({ projectId: sessionPage, agentId: null })}
+                onNew={newSessionInProject}
+                newHref={hrefOf({ projectId: sessionPage, sessionId: null })}
                 onBack={backFromSession}
               />
             </ModuleSlot>
           ) : (
             <PageMain>
-              <MainPane address={address} shell={shell} settings={settings} waitingState={waitingShown.state} agentStarted={agentStarted} />
+              <MainPane address={address} shell={shell} settings={settings} waitingState={waitingShown.state} sessionStarted={sessionStarted} />
             </PageMain>
           )}
         </PhoneBarOf.Provider>
       </div>
       {/* On a phone the sidebar is a sheet, opened from the bar of pages at the foot of every page
           but a session's, whose message box is the page's foot (its top bar's arrow goes back). */}
-      {isMobile && agentId === null && (
+      {isMobile && sessionId === null && (
         <PagesBar
           pages={sidebarPages}
           activePage={pageSegment}
           overviewActive={route.settings === undefined && projectId === null && pageSegment === null}
-          overviewHref={hrefOf({ projectId: null, agentId: null })}
+          overviewHref={hrefOf({ projectId: null, sessionId: null })}
           onOverview={showDashboard}
-          pageHref={segment => hrefOf({ projectId: null, agentId: null, page: segment })}
+          pageHref={segment => hrefOf({ projectId: null, sessionId: null, page: segment })}
           onPage={showPage}
-          newHref={hrefOf({ projectId: scope ?? SESSIONS_ID, agentId: null })}
-          newActive={!notFound && projectId !== null && agentId === null}
-          onNew={() => newAgentInProject(scope ?? SESSIONS_ID)}
+          newHref={hrefOf({ projectId: scope ?? SESSIONS_ID, sessionId: null })}
+          newActive={!notFound && projectId !== null && sessionId === null}
+          onNew={() => newSessionInProject(scope ?? SESSIONS_ID)}
           waiting={waiting.length}
         />
       )}

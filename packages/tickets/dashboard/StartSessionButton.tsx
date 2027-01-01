@@ -24,10 +24,10 @@ import { Button, ButtonGroup, ButtonGroupSeparator, DropdownMenu, DropdownMenuCo
 /**
  * A start's press alone, without the chevron: for a row whose own menu carries "Configure first,
  * then run" with the row's other choices (a queue entry's "⋯"), so the row has one menu. Busy and
- * out as {@link StartAgentButton}'s press is: while a start is in flight and while OpenAgent does
+ * out as {@link StartSessionButton}'s press is: while a start is in flight and while OpenAgent does
  * not answer.
  */
-export function StartAgentPress({
+export function StartSessionPress({
   icon,
   label,
   busyLabel = 'Starting…',
@@ -98,7 +98,7 @@ export interface StartMenuItem {
   disabled?: boolean | undefined
 }
 
-export function StartAgentButton({
+export function StartSessionButton({
   icon,
   label,
   busyLabel = 'Starting…',
@@ -168,7 +168,7 @@ export function StartAgentButton({
     // outline buttons: each half's own ring met the other's and the line in the middle as one thick bar (his report, 2026-11-26).
     <ButtonGroup ref={setPair} className={cn(fill && 'w-full', variant === 'secondary' && 'rounded-md shadow-sm ring-1 ring-hairline [&>*]:shadow-none [&>*]:ring-0')}>
       {leading}
-      <StartAgentPress
+      <StartSessionPress
         icon={icon}
         label={label}
         busyLabel={busyLabel}

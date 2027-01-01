@@ -9,7 +9,7 @@ import { ChecksCard, ChecksMark, checksSum, checkTime, checksWords, prSum } from
 afterEach(cleanup)
 
 const URL = 'https://github.com/o/r/pull/7'
-const SESSION = { projectId: 'p', agentId: 'a1', working: false }
+const SESSION = { projectId: 'p', sessionId: 'a1', working: false }
 const check = (name: string, state: PullRequestCheck['state'], more: Partial<PullRequestCheck> = {}): PullRequestCheck => ({ name, state, ...more })
 const RUNNING = [check('lint', 'passed'), check('types', 'passed'), check('build', 'skipped'), check('test', 'running'), check('e2e', 'running'), check('deploy', 'waiting'), check('docs', 'waiting')]
 const FAILED = [check('test', 'failed', { url: 'https://github.com/o/r/actions/runs/1/job/2' }), ...Array.from({ length: 6 }, (_, i) => check(`ok ${i}`, 'passed'))]
@@ -101,7 +101,7 @@ describe('the hover', () => {
     expect(screen.getByText('6 passed')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open the failed check' }).getAttribute('href')).toBe('https://github.com/o/r/actions/runs/1/job/2')
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
-    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { agentId: 'a1', url: URL }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { sessionId: 'a1', url: URL }))
   })
 
   const PASSED = Array.from({ length: 7 }, (_, i) => check(`ok ${i}`, 'passed'))
@@ -114,7 +114,7 @@ describe('the hover', () => {
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'All 7 checks passed'])
     expect(screen.getByRole('link', { name: 'Open the pull request on GitHub' }).getAttribute('href')).toBe(URL)
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
-    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { agentId: 'a1', url: URL }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { sessionId: 'a1', url: URL }))
     cleanup()
     renderWithHost(<ChecksCard {...SESSION} pr={{ number: 7, url: URL, checks: FAILED, conflictsWith: 'main' }} sum={conflictOf(FAILED)} />, hostSaying({ asked: false }).host)
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'testfailed'])

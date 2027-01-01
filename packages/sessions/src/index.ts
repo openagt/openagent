@@ -42,7 +42,7 @@ export { isPublish, type GitHostFacts, type GitHostOptions, type Publish } from 
 export { requestsOfSessions, requestsReadBy, type SessionPullRequest } from './requests.js'
 export type { CopyPullRequest, OwnedRequest, PullRequest, PullRequestCheck, PullRequestCheckState, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
 export type { SessionQuestion, SessionStatus, SessionSummary, SessionsWanted } from './session-summary.js'
-export { metaOf, type AgentMeta, type AgentStatus } from './rows/row.js'
+export { metaOf, type SessionMeta, type SessionMetaStatus } from './rows/row.js'
 export { sessionName } from './session-name.js'
 // The agent profiles.
 export { DEFAULT_PROFILE, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, type Profile, type ProfileOptions } from './profiles.js'

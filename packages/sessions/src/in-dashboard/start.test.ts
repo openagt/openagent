@@ -28,21 +28,21 @@ const NO_PROJECT: Partial<RpcHost> = { project: async () => undefined }
 /** The options a start with `picks` asks for, in the project of `given`. */
 async function optionsOf(picks: Omit<SessionStart, 'prompt'>, given: Partial<RpcHost> = {}): Promise<SessionOptions> {
   const { sessions, asked } = starts()
-  assert.deepEqual(await startSession(sessions, rpcHost(given), { prompt: 'Fix it', ...picks }), { ok: true, agentId: 'session-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(given), { prompt: 'Fix it', ...picks }), { ok: true, sessionId: 'session-1' })
   return asked[0]!.options
 }
 
 test('a start hands on the trimmed prompt, the picks and the project, and answers the id of the session it began', async () => {
   const { sessions, asked } = starts()
   const agent = { driver: 'codex', model: 'gpt-5', effort: 'high' }
-  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: '  /work-queue now \n', options: { 'agent-driver': agent } }), { ok: true, agentId: 'session-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: '  /work-queue now \n', options: { 'agent-driver': agent } }), { ok: true, sessionId: 'session-1' })
   assert.deepEqual(asked, [{ project: { id: 'project', name: 'project', dir: '/work/project' }, prompt: '/work-queue now', options: { 'agent-driver': agent, 'git-branches': { worksIn: 'folder' } } }])
 })
 
 test('an image or a file alone is enough to start with (#3224); nothing at all is refused, and so are picks that read as none', async () => {
   const { sessions, asked } = starts()
   const image = `${'a'.repeat(64)}.png`
-  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: ' ', images: [image] }), { ok: true, agentId: 'session-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: ' ', images: [image] }), { ok: true, sessionId: 'session-1' })
   assert.deepEqual([asked[0]?.prompt, asked[0]?.images], ['', [image]])
   const refused = async (start: unknown) => {
     const said = await startSession(sessions, rpcHost(), start as SessionStart)

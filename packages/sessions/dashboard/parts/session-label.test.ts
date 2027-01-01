@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { agentLabel, awaitingName, NAMING_WAIT_MS } from './agent-label.js'
+import { sessionLabel, awaitingName, NAMING_WAIT_MS } from './session-label.js'
 
 const NOW = Date.parse('2026-10-14T18:00:00.000Z')
 const session = (over: Partial<Parameters<typeof awaitingName>[0]> = {}) => ({ status: 'running' as const, naming: true as const, startedAt: new Date(NOW - 2_000).toISOString(), ...over })
 
-describe('agentLabel', () => {
+describe('sessionLabel', () => {
   test('the name a session was given comes before the words the person typed', () => {
-    expect(agentLabel({ id: 'r1', title: 'README.md condensing', intent: 'make readme.md shorter', startedAt: '' })).toBe('README.md condensing')
-    expect(agentLabel({ id: 'r1', intent: 'make readme.md shorter', startedAt: '' })).toBe('make readme.md shorter')
-    expect(agentLabel({ id: 'r1', branch: 'agent-x', startedAt: '' })).toBe('agent-x')
+    expect(sessionLabel({ id: 'r1', title: 'README.md condensing', intent: 'make readme.md shorter', startedAt: '' })).toBe('README.md condensing')
+    expect(sessionLabel({ id: 'r1', intent: 'make readme.md shorter', startedAt: '' })).toBe('make readme.md shorter')
+    expect(sessionLabel({ id: 'r1', branch: 'agent-x', startedAt: '' })).toBe('agent-x')
   })
 })
 

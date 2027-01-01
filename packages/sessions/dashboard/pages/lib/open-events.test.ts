@@ -25,5 +25,5 @@ test('the stream is asked for by the session, its project where it has one, and 
   const fetched = vi.fn(async (_address: string) => new Response(new ReadableStream<Uint8Array>()))
   vi.stubGlobal('fetch', fetched)
   for (const channel of [await openEvents('p1', 'a1'), await openEvents('p1', 'a1', 600), await openEvents(SESSIONS_ID, 'a1')]) channel.close()
-  expect(fetched.mock.calls.map(([address]) => address)).toEqual(['/_session-events?projectId=p1&agentId=a1', '/_session-events?projectId=p1&agentId=a1&from=600', '/_session-events?agentId=a1'])
+  expect(fetched.mock.calls.map(([address]) => address)).toEqual(['/_session-events?projectId=p1&sessionId=a1', '/_session-events?projectId=p1&sessionId=a1&from=600', '/_session-events?sessionId=a1'])
 })

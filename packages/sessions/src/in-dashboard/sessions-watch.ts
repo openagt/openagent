@@ -1,8 +1,8 @@
-import { metaOf, type AgentMeta } from '../rows/row.js'
+import { metaOf, type SessionMeta } from '../rows/row.js'
 import { sessionsOf } from '../engine/sessions-of.js'
 import type { ProjectRef } from '@openagt/plugins'
 import type { AppContext, AppWatch } from '@openagt/ui/plugin'
-import { NO_PROJECT } from './module-agents.js'
+import { NO_PROJECT } from './module-sessions.js'
 
 /**
  * The pages are told at once when this computer's sessions change (`ui.watching`). Nothing tells
@@ -30,7 +30,7 @@ const CONTEXT_STEP = 5_000
  * updates after each model call). A session's card is written at every step it takes, with a later time
  * and a higher cost, and none of that is a change a person waits on.
  */
-function shownOf(session: AgentMeta): string {
+function shownOf(session: SessionMeta): string {
   const context = session.contextTokens !== undefined ? Math.floor(session.contextTokens / CONTEXT_STEP) : undefined
   return JSON.stringify([session.id, session.status, session.title, session.naming, session.branch, session.pr?.number, session.promptedAt, session.endedAt, context])
 }

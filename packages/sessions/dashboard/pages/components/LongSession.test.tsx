@@ -18,7 +18,7 @@ vi.mock('../lib/open-events.js', () => ({ openEvents }))
 vi.mock('../../parts/server.js', () => ({ projectSessions: { log, logBefore, callDetail }, sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], naming: async () => true } }))
 
 const { useLiveEvents } = await import('../lib/use-live-events.js')
-const { useAgentFeed } = await import('../lib/use-agent-feed.js')
+const { useSessionFeed } = await import('../lib/use-session-feed.js')
 const { EventList } = await import('./EventList.js')
 const { SessionCalls, ToolCalls } = await import('./ToolCalls.js')
 const { CallDetails } = await import('../lib/call-details.js')
@@ -84,7 +84,7 @@ describe('the feed of a long session', () => {
     const held = result.current.events[0]
 
     act(() => result.current.loadOlder(800))
-    expect(logBefore).toHaveBeenCalledWith('p1', { agentId: 'session-a', before: 800 })
+    expect(logBefore).toHaveBeenCalledWith('p1', { sessionId: 'session-a', before: 800 })
     expect(result.current.loadingOlder).toBe(true)
     // Asked once: the reader is still at the top while it is on its way.
     act(() => result.current.loadOlder(800))
@@ -119,7 +119,7 @@ describe('the feed of a long session', () => {
 
     await act(async () => land(window(797, 8, [said('a word of turn eight'), said('another'), said('and another')])))
     expect(logBefore).toHaveBeenCalledTimes(2)
-    expect(logBefore).toHaveBeenLastCalledWith('p1', { agentId: 'session-a', before: 1, upTo: 797 })
+    expect(logBefore).toHaveBeenLastCalledWith('p1', { sessionId: 'session-a', before: 1, upTo: 797 })
     await waitFor(() => expect(result.current.window.from).toBe(0))
     expect(result.current.events[0]).toEqual(prompt('one'))
     expect(result.current.events.at(-1)).toEqual(prompt('nine'))
@@ -169,7 +169,7 @@ describe('the feed of a long session', () => {
     const last = [prompt('nine'), said('answer nine'), { kind: 'end', ok: true } as SessionEvent]
     log.mockResolvedValue(window(800, 8, last))
     const channel = window(798, 6, [prompt('seven'), prompt('eight'), ...last])
-    const { result, rerender } = renderHook(({ feed }: { feed: LogWindow }) => useAgentFeed('p1', 'session-a', false, feed, true), { initialProps: { feed: channel } })
+    const { result, rerender } = renderHook(({ feed }: { feed: LogWindow }) => useSessionFeed('p1', 'session-a', false, feed, true), { initialProps: { feed: channel } })
     await waitFor(() => expect(result.current.archived).not.toBeNull())
     // The stream holds more lines and ends at the same one: it is not ahead of the record.
     expect(result.current.feedLive).toBe(false)

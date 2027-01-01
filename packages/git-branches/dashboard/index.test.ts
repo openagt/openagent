@@ -13,7 +13,7 @@ describe("the session's menu: Remove worktree", () => {
     const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => ({ ok: true, output: name === 'checkout' ? checkout : { ok: true, said: 'Removed the worktree.' } }))
     return { host: fakeHost('@openagt/git-branches', { call }), call }
   }
-  const on = { projectId: 'p1', agentId: 'r1' }
+  const on = { projectId: 'p1', sessionId: 'r1' }
 
   test('offered only for a session that kept its checkout, its size on disk said beside it and in its hover', async () => {
     expect(await action('chat.menu', 'remove-worktree').offer!(removing({ kept: false }).host, on)).toBeUndefined()
@@ -24,7 +24,7 @@ describe("the session's menu: Remove worktree", () => {
   test('a press asks the server part to remove it', async () => {
     const { host, call } = removing({ kept: true })
     expect(await action('chat.menu', 'remove-worktree').run!(host, on)).toEqual({ ok: true, said: 'Removed the worktree.' })
-    expect(call).toHaveBeenCalledWith('p1', 'removeCheckout', { agentId: 'r1' })
+    expect(call).toHaveBeenCalledWith('p1', 'removeCheckout', { sessionId: 'r1' })
   })
 })
 

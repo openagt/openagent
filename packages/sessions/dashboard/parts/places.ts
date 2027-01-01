@@ -76,14 +76,14 @@ declare module '@openagt/ui/module' {
   }
   interface ActionPlaces {
     /** The menu of a session, under its name. */
-    'chat.menu': { projectId: string; agentId: string }
+    'chat.menu': { projectId: string; sessionId: string }
     /**
      * The bar above an ended session's message box: its work's next step (Commit, Open PR, Merge…),
      * for the session's own checkout, or for one of its copies of repos (`repo`, by its name).
      */
     'chat.handoff': {
       projectId: string
-      agentId: string
+      sessionId: string
       repo?: string
       /** One of the session's earlier pull requests of the project, by its number: the steps of that request alone (its merge), never the branch's. */
       pr?: number
@@ -148,7 +148,7 @@ export interface UiContext {
 export interface UiPaneProps {
   projectId: string
   /** The session whose page this is; absent on the project's own page. */
-  agentId?: string
+  sessionId?: string
   /** How many events the session's feed has shown: it grows each time the agent does something. Absent on the project's own page. */
   activity?: number
   /** On a pane that lists what a session changed (`changes`): the changed file a click in the chat asked to see, by its path in the checkout or whole. `at` tells one ask from the next. */
@@ -165,7 +165,7 @@ export interface UiPaneProps {
 /** What a part of a session's page is given: the session, and whether its agent is working. */
 export interface UiSessionProps {
   projectId: string
-  agentId: string
+  sessionId: string
   /** The session's agent is still working: a session that ended, or stopped on a question, is not. */
   working: boolean
 }
@@ -394,7 +394,7 @@ export interface UiComposerControlProps {
   /** The project the box is in; none for a session with no project, and in a profile's editor, which is for any project. */
   projectId?: string
   /** The session whose box it is, in a session's box. */
-  agentId?: string
+  sessionId?: string
   /** The coding account recorded for that session. */
   codingAccount?: string
   /**

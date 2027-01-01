@@ -10,7 +10,7 @@ test('the environment of the demo has no login and no name of whoever runs it, a
   const kept = { PATH: '/bin', HOME: '/home/ada', LANG: 'C', GIT_EDITOR: 'true', CI: 'true' }
   const somebodys = {
     OPENAGENT_HOME: '/x',
-    AGENT_ID: 'a',
+    OPENAGENT_SESSION_ID: 'a',
     CLAUDE_CONFIG_DIR: '/x',
     CLAUDE_CODE_OAUTH_TOKEN: 't',
     ANTHROPIC_API_KEY: 'k',

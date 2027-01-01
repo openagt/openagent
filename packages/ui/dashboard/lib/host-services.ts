@@ -14,8 +14,8 @@ export type HostServices = Omit<ModuleHostBase, 'package'>
  * navigates, a start answers that there is no dashboard.
  */
 export const INERT_HOST_SERVICES: HostServices = {
-  openAgent() {},
-  agentHref: (projectId, agentId) => `/${projectId}/${agentId}`,
+  openSession() {},
+  sessionHref: (projectId, sessionId) => `/${projectId}/${sessionId}`,
   openPage() {},
   pageHref: (segment, path = [], projectId) => `/${[projectId, segment, ...path].filter(Boolean).join('/')}`,
   openProject() {},

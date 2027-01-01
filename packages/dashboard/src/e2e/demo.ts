@@ -12,8 +12,8 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/plugins'
-import type { AgentMeta, AgentStatus } from '@openagt/sessions'
-import type { ModuleAgent } from '@openagt/sessions/server'
+import type { SessionMeta, SessionMetaStatus } from '@openagt/sessions'
+import type { ModuleSession } from '@openagt/sessions/server'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo, nobodysEnv } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
@@ -43,9 +43,9 @@ export interface Demo {
   /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
   callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }>
   /** The sessions of `project`, as a module lists them. */
-  agentsOf(project: string): Promise<ModuleAgent[]>
+  sessionsOf(project: string): Promise<ModuleSession[]>
   /** Poll the project's sessions until one is in one of `states`. */
-  waitAgent(agentId: string, states: AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
+  waitSession(sessionId: string, states: SessionMetaStatus[], timeoutMs?: number): Promise<SessionMeta>
   /** Settles when the dashboard's process ends, by `stop()` or on its own: its exit code, or the signal that ended it. */
   exited: Promise<number | NodeJS.Signals | null>
   /**
@@ -84,7 +84,7 @@ const SHOP_FILES: Record<string, string> = {
 }
 
 /** The seeded sessions, by what each prompt scripts the fake agent to do (fake-session-bin.ts). */
-const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
+const SEEDED: Array<{ prompt: string; until: SessionMetaStatus[] }> = [
   { prompt: 'commit a login page with session cookies', until: ['done'] },
   { prompt: 'ask which colour the login page should be', until: ['waiting'] },
   { prompt: 'hold: move the cart to a page of its own', until: ['running'] },
@@ -188,21 +188,21 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   const id = projectId(resolve(shop))
   const project: DemoProject = { name: 'shop', cwd: shop, id }
 
-  async function waitAgent(agentId: string, states: AgentStatus[], timeoutMs = 30_000): Promise<AgentMeta> {
+  async function waitSession(sessionId: string, states: SessionMetaStatus[], timeoutMs = 30_000): Promise<SessionMeta> {
     const deadline = Date.now() + timeoutMs
-    let last: AgentMeta | undefined
+    let last: SessionMeta | undefined
     for (;;) {
-      const read = await callPart<AgentMeta | null>('@openagt/sessions', 'session', id, { agentId })
-      if (read && 'error' in read) throw new Error(`session ${agentId} was not read: ${read.error}`)
+      const read = await callPart<SessionMeta | null>('@openagt/sessions', 'session', id, { sessionId })
+      if (read && 'error' in read) throw new Error(`session ${sessionId} was not read: ${read.error}`)
       last = read ?? undefined
       if (last && states.includes(last.status)) return last
-      if (Date.now() > deadline) throw new Error(`session ${agentId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
+      if (Date.now() > deadline) throw new Error(`session ${sessionId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
       await new Promise(r => setTimeout(r, 200))
     }
   }
 
-  async function agentsOf(project: string): Promise<ModuleAgent[]> {
-    const read = await callPart<ModuleAgent[]>('@openagt/sessions', 'listed', project, {})
+  async function sessionsOf(project: string): Promise<ModuleSession[]> {
+    const read = await callPart<ModuleSession[]>('@openagt/sessions', 'listed', project, {})
     if ('error' in read) throw new Error(`the sessions of ${project} were not read: ${read.error}`)
     return read
   }
@@ -213,11 +213,11 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     // the way the Stop button stops it, and waited out, so none writes into the home being removed.
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
-      const working = (await agentsOf(project).catch(() => [])).filter(agent => agent.status === 'running')
-      for (const agent of working) await callPart('@openagt/sessions', 'stop', project, { agentId: agent.id }).catch(() => {})
+      const working = (await sessionsOf(project).catch(() => [])).filter(session => session.status === 'running')
+      for (const session of working) await callPart('@openagt/sessions', 'stop', project, { sessionId: session.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
-        const still = (await agentsOf(project).catch(() => [])).some(agent => agent.status === 'running')
+        const still = (await sessionsOf(project).catch(() => [])).some(session => session.status === 'running')
         if (!still) break
         await new Promise(r => setTimeout(r, 200))
       }
@@ -252,9 +252,9 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
+        const started = await callPart<{ ok: true; sessionId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
-        await waitAgent(started.agentId, until)
+        await waitSession(started.sessionId, until)
       }
     }
   } catch (err) {
@@ -269,8 +269,8 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     toAdd,
     call,
     callPart,
-    agentsOf,
-    waitAgent,
+    sessionsOf,
+    waitSession,
     get exited() {
       return exited
     },

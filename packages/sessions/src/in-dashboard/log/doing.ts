@@ -7,7 +7,7 @@ const DOING_MAX = 140
  * What a working session is doing, as its row of a list of subagents says it: the last thing it did (a
  * tool it used, with what) or said, on one line; the last tool it used; and how many calls it made so far.
  */
-export interface AgentDoing {
+export interface SessionDoing {
   doing?: string
   /**
    * The call it is at, when a call is the last thing it did, in the parts its line in the chat is
@@ -21,9 +21,9 @@ export interface AgentDoing {
 }
 
 /** What a session's events say it is doing; none when they say no step and no word. */
-export function doingOf(events: readonly SessionEvent[]): AgentDoing | undefined {
+export function doingOf(events: readonly SessionEvent[]): SessionDoing | undefined {
   let doing: string | undefined
-  let step: AgentDoing['step']
+  let step: SessionDoing['step']
   let tool: string | undefined
   let calls = 0
   for (const event of events) {

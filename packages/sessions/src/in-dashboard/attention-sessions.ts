@@ -1,4 +1,4 @@
-import { metaOf, type AgentMeta } from '../rows/row.js'
+import { metaOf, type SessionMeta } from '../rows/row.js'
 import { projectsUnder } from '../rows/projects-under.js'
 import { sessionsOf } from '../engine/sessions-of.js'
 import { callerNow, sameLogin, type TeamCaller } from '@openagt/team'
@@ -25,7 +25,7 @@ export async function attentionSessions(project: ProjectRef | undefined, app: Pi
  * is the caller it was started for, on its record; one with none is from before Team mode, every
  * owner's. On a computer of one person (no viewer) every session is theirs.
  */
-function whoseIs(row: AgentMeta, viewer: TeamCaller | undefined): string | undefined {
+function whoseIs(row: SessionMeta, viewer: TeamCaller | undefined): string | undefined {
   if (!viewer) return undefined
   const startedFor = row.options?.caller
   if (startedFor ? sameLogin(startedFor.login, viewer.login) : viewer.owner) return undefined

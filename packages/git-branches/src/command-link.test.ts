@@ -23,7 +23,7 @@ test("a checkout holds nothing in node_modules: the project's package manager ha
     await writeFile(join(repo, 'README.md'), 'hi\n')
     await git(['add', '-A'], repo)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init'], repo)
-    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const { path } = await createCheckout(repo, { sessionId: 'a1' })
     assert.equal(await lstat(join(path, 'node_modules')).then(() => true, () => false), false)
     assert.equal((await git(['status', '--porcelain'], path)).trim(), '')
   } finally {

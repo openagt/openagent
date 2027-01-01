@@ -2,7 +2,7 @@ import { PackageLogo, formatAge, formatDateTime } from '@openagt/ui/module'
 import { useNow } from '@openagt/ui/module/sessions'
 import { agentOf, modelName, useAgents } from '@openagt/sessions/parts'
 import type { SessionEvent } from '../../../src/log/session-event.js'
-import type { AgentMeta } from '../../../src/rows/row.js'
+import type { SessionMeta } from '../../../src/rows/row.js'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the
 // chevron no longer pops in and out with the git/handoff data). It shows the "about this agent"
@@ -25,7 +25,7 @@ function spend(events: SessionEvent[]): { costUsd?: number; turns: number } {
 }
 
 /** What the strip reads off the session's card: the agent that ran it, the model it ran and when it started. */
-export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt' | 'contextCap'>>
+export type SessionDetailsCard = Pick<SessionMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<SessionMeta, 'startedAt' | 'contextCap'>>
 
 /** A fact's label and its value; `logo`, an agent's mark, drawn before the value. */
 function Fact({ label, value, title, logo }: { label: string; value: string; title?: string; logo?: string | undefined }) {
@@ -46,7 +46,7 @@ function Started({ at }: { at: string }) {
   return <Fact label="Started" value={formatAge(at)} title={formatDateTime(at)} />
 }
 
-export function AgentDetails({ events, card, pr }: { events: SessionEvent[]; card?: AgentDetailsCard | undefined; pr?: { number: number; url: string; state?: string | undefined } | undefined }) {
+export function SessionDetails({ events, card, pr }: { events: SessionEvent[]; card?: SessionDetailsCard | undefined; pr?: { number: number; url: string; state?: string | undefined } | undefined }) {
   const ran = agentOf(useAgents(), card?.driver)
   const agent = ran?.label ?? card?.driver
   const model = card?.model && modelName(ran, card.model)

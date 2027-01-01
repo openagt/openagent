@@ -62,7 +62,7 @@ export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
       if (copies && copies.made.length > 0 && (ctx.project || ctx.resume)) tell(ctx, copiesLine(copies))
       const { projects: picked, repos } = ctx.options['git-branches'] ?? {}
       // The person's projects it may bring in (Any projects): the ones its options name, else the ones a module says.
-      const added = projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, projects: picked ?? ctx.projects, repos, resumed: ctx.resume !== undefined })
+      const added = projectsToAdd({ inProject: ctx.project !== undefined, projects: picked ?? ctx.projects, repos, resumed: ctx.resume !== undefined })
       Object.assign(ctx.env, added.env)
       tell(ctx, added.tell)
     },

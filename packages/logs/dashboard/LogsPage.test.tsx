@@ -43,7 +43,7 @@ afterEach(() => {
 /** A session started `ago` ms ago, done unless said otherwise. */
 const session = (id: string, ago: number, over: Partial<SessionRow> = {}): SessionRow => ({ id, status: 'done', startedAt: at(now - ago), promptedAt: at(now - ago), updatedAt: at(now - ago), prs: [], ...over })
 /** Sessions of the project p1. */
-const ofAlpha = (...agents: SessionRow[]): ListedSession[] => agents.map(agent => ({ projectId: 'p1', projectName: 'alpha', agent }))
+const ofAlpha = (...sessions: SessionRow[]): ListedSession[] => sessions.map(session => ({ projectId: 'p1', projectName: 'alpha', session }))
 const needs = (id: string, words: string, detail: string, mark: WaitingItem['mark']) => ({ kind: 'waiting', module: 'some', scope: 'session', session: id, id: `${mark}:${id}`, words, detail, mark, projectId: 'p1', projectName: 'alpha' }) as WaitingItem
 
 /** The page, or what else draws the sessions, inside what the shell gives it: the sessions read, every project's unless `projectId`, and what waits on the person. */
@@ -71,16 +71,16 @@ describe("the sidebar's Log and the page list the same sessions (#2996)", () => 
   const sessions: ListedSession[] = [
     ...ofAlpha(session('r1', 1000, { status: 'waiting', title: 'Asks' }), session('r2', 2000, { status: 'running', title: 'Works' }), session('r3', 40 * 24 * HOUR, { title: 'Old' })),
     // A project without a thing of its own, a session with no project, and one with a copy of a project.
-    { projectId: 'p2', projectName: 'beta', agent: session('r4', 3000, { title: 'Elsewhere' }) },
-    { projectId: 'session', projectName: '', agent: session('s1', 4000, { title: 'Of no project' }) },
-    { projectId: 'session', projectName: '', agent: session('s2', 5000, { title: 'With a copy', under: [{ id: 'p1', name: 'alpha' }] }) },
+    { projectId: 'p2', projectName: 'beta', session: session('r4', 3000, { title: 'Elsewhere' }) },
+    { projectId: 'session', projectName: '', session: session('s1', 4000, { title: 'Of no project' }) },
+    { projectId: 'session', projectName: '', session: session('s2', 5000, { title: 'With a copy', under: [{ id: 'p1', name: 'alpha' }] }) },
   ]
   const sidebar = <SidebarLog />
   const linked = () => new Set(screen.getAllByRole('link').map(link => link.getAttribute('href')))
 
   test.each([
     ['every project', null, sessions],
-    ['one project', 'p1', sessions.filter(({ projectId, agent }) => projectId === 'p1' || agent.under)],
+    ['one project', 'p1', sessions.filter(({ projectId, session }) => projectId === 'p1' || session.under)],
   ])('with %s showing: the ones with no project and the one that waits among them', (_, projectId, listed) => {
     const waiting = [needs('r1', 'Needs answer', 'Which one?', 'question')]
     // The pinned one stands in its place on the page, marked; the sidebar has it over its Log.
@@ -144,7 +144,7 @@ test('the sessions cut by day, each day with what its sessions cost; a session b
   expect(screen.getAllByText('Login page').length).toBeGreaterThan(0)
   // A row opens its session.
   fireEvent.click(screen.getAllByText('Login page')[0]!.closest('a')!)
-  expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
+  expect(host.openSession).toHaveBeenCalledWith('p1', 'r1')
 })
 
 test("a session's name is a link to the session: the keyboard reaches it, it opens the session once, on a phone too, and a Ctrl+click is the browser's", () => {
@@ -152,9 +152,9 @@ test("a session's name is a link to the session: the keyboard reaches it, it ope
   const link = screen.getByRole('link', { name: 'Login page' })
   expect(link.getAttribute('href')).toBe('/p1/r1')
   expect(fireEvent.click(link, { ctrlKey: true })).toBe(true)
-  expect(host.openAgent).not.toHaveBeenCalled()
+  expect(host.openSession).not.toHaveBeenCalled()
   fireEvent.click(link)
-  expect(host.openAgent.mock.calls).toEqual([['p1', 'r1']])
+  expect(host.openSession.mock.calls).toEqual([['p1', 'r1']])
 })
 
 test("each status is the sidebar's mark and word: a waiting session's hexagon is in the waiting colour and it needs an answer, and one that ended is a quiet outline", () => {
@@ -208,7 +208,7 @@ test("a row's press opens the session: Answer where its question waits, Review f
   expect(answer.getAttribute('href')).toBe('/p1/r1')
   fireEvent.click(answer)
   fireEvent.click(screen.getByRole('link', { name: 'Review: Ended' }))
-  expect(host.openAgent.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r2']])
+  expect(host.openSession.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r2']])
 })
 
 test("a session waiting on a question took nothing yet: its end so far is only its last turn's", () => {
@@ -263,14 +263,14 @@ test('a session whose work never left this computer says what it needs as what w
 
 test("a session with no project says so, names the projects it has copies of, and opens on its own page; with every project showing, any other names its project", () => {
   const under = [{ id: 'p1', name: 'alpha' }, { id: 'p2', name: 'beta' }]
-  render(inShell([...ofAlpha(session('r1', 1000, { title: 'In the project' })), { projectId: 'session', projectName: '', agent: session('s1', 2000, { title: 'Edited both READMEs', under }) }, { projectId: 'session', projectName: '', agent: session('s2', 3000, { title: 'Greeting' }) }]))
+  render(inShell([...ofAlpha(session('r1', 1000, { title: 'In the project' })), { projectId: 'session', projectName: '', session: session('s1', 2000, { title: 'Edited both READMEs', under }) }, { projectId: 'session', projectName: '', session: session('s2', 3000, { title: 'Greeting' }) }]))
   expect(within(row('Edited both READMEs')).getByText('No project · alpha, beta')).toBeTruthy()
   expect(within(row('Greeting')).getByText('No project')).toBeTruthy()
   expect(within(row('In the project')).getByText('alpha')).toBeTruthy()
   const link = screen.getByRole('link', { name: 'Edited both READMEs' })
   expect(link.getAttribute('href')).toBe('/session/s1')
   fireEvent.click(link)
-  expect(host.openAgent.mock.calls).toEqual([['session', 's1']])
+  expect(host.openSession.mock.calls).toEqual([['session', 's1']])
 })
 
 describe('scrolled to its end', () => {

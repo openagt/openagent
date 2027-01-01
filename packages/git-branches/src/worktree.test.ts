@@ -30,7 +30,7 @@ test('worktreePath nests the checkout under .branches/, named as its branch (#15
 
 test('addWorktree builds `worktree add --no-track -b <branch> <path>` when the repo has no origin, and returns the path + branch', async () => {
   const git = recordingGit()
-  const added = await addWorktree(REPO, { agentId: 'session1', branch: 'agent-session1' }, git)
+  const added = await addWorktree(REPO, { sessionId: 'session1', branch: 'agent-session1' }, git)
   const path = worktreePath(REPO, 'session1')
   assert.deepEqual(added, { path, branch: 'agent-session1' })
   assert.deepEqual(git.calls.at(-1), { args: ['worktree', 'add', '--no-track', '-b', 'agent-session1', path], cwd: REPO })
@@ -39,13 +39,13 @@ test('addWorktree builds `worktree add --no-track -b <branch> <path>` when the r
 
 test('addWorktree appends the base ref when given, and fetches nothing', async () => {
   const git = recordingGit()
-  await addWorktree(REPO, { agentId: 'session1', branch: 'b', base: 'origin/feature' }, git)
+  await addWorktree(REPO, { sessionId: 'session1', branch: 'b', base: 'origin/feature' }, git)
   assert.deepEqual(git.calls, [{ args: ['worktree', 'add', '--no-track', '-b', 'b', worktreePath(REPO, 'session1'), 'origin/feature'], cwd: REPO }])
 })
 
-test('addWorktree rejects an unsafe agent id before touching git (no traversal out of .branches/)', async () => {
+test('addWorktree rejects an unsafe session id before touching git (no traversal out of .branches/)', async () => {
   const git = recordingGit()
-  await assert.rejects(() => addWorktree(REPO, { agentId: '../evil', branch: 'b' }, git), /unsafe agent id/)
+  await assert.rejects(() => addWorktree(REPO, { sessionId: '../evil', branch: 'b' }, git), /unsafe session id/)
   assert.equal(git.calls.length, 0)
 })
 
@@ -110,7 +110,7 @@ test('add/list/remove round-trips against a real git repo', async () => {
     await git(['add', '-A'], repo)
     await git(['commit', '-m', 'init'], repo)
 
-    const { path, branch } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path, branch } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     assert.equal((await stat(path)).isDirectory(), true, 'worktree checkout dir exists')
     assert.equal((await stat(join(path, 'README.md'))).isFile(), true, 'checkout has the repo content')
 
@@ -140,7 +140,7 @@ test('attachWorktree recreates a branch that is gone, from HEAD in a repo with n
     await git(['add', '-A'], repo)
     await git(['commit', '-m', 'init'], repo)
 
-    const { path } = await attachWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await attachWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     assert.equal(await currentBranch(path, git), 'agent-session1', 'the missing branch was created and checked out')
     await removeWorktree(repo, path, git)
     await deleteBranch(repo, 'agent-session1', git)
@@ -148,7 +148,7 @@ test('attachWorktree recreates a branch that is gone, from HEAD in a repo with n
 
     // A branch that exists but is checked out by the main checkout is git's refusal, not ours.
     const head = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], repo)).trim()
-    await assert.rejects(() => attachWorktree(repo, { agentId: 'session2', branch: head }, git))
+    await assert.rejects(() => attachWorktree(repo, { sessionId: 'session2', branch: head }, git))
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -181,7 +181,7 @@ test('a new agent branch starts from origin’s default branch, never the branch
   const git = nodeGitRunner()
   const { repo, base, main } = await repoOnUnpushedFeature(git)
   try {
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), main, 'on origin/main, without the unpushed commit')
     assert.equal(await git(['config', '--get', 'branch.agent-session1.remote'], repo).catch(() => ''), '', 'no upstream: the shared config is not written')
   } finally {
@@ -201,7 +201,7 @@ test('a new agent branch starts from origin’s latest, fetched: a commit pushed
     await git(['commit', '-q', '--allow-empty', '-m', 'from elsewhere'], other)
     await git(['push', '-q', 'origin', 'main'], other)
     const latest = (await git(['rev-parse', 'HEAD'], other)).trim()
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), latest)
   } finally {
     await rm(base, { recursive: true, force: true })
@@ -222,7 +222,7 @@ for (const pruned of [false, true]) {
       await git(['push', '-q', 'origin', 'HEAD:trunk'], other)
       const latest = (await git(['rev-parse', 'HEAD'], other)).trim()
       if (pruned) await git(['fetch', '-q', '--prune', 'origin'], repo)
-      const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+      const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
       assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), latest)
     } finally {
       await rm(base, { recursive: true, force: true })
@@ -239,7 +239,7 @@ test('a fetch that hangs holds a new agent branch back 5 seconds at most, then i
   const git: GitRunner = (args, cwd) => (args[0] === 'fetch' ? new Promise<string>(resolve => (hung = setTimeout(() => resolve(''), 60_000))) : real(args, cwd))
   try {
     const started = Date.now()
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     const waited = Date.now() - started
     assert.ok(waited >= FRESH_START_FETCH_MS - 100 && waited < FRESH_START_FETCH_MS + 3_000, `waited ${waited}ms`)
     assert.equal((await real(['rev-parse', 'HEAD'], path)).trim(), main)
@@ -261,13 +261,13 @@ test("a project's `post-checkout` hook that fails takes no checkout away: it is 
     await git(['commit', '-q', '-m', 'init'], root)
     await mkdir(join(root, '.git', 'hooks'), { recursive: true })
     await writeFile(join(root, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\necho "git-lfs was not found on your path" >&2\nexit 2\n', { mode: 0o755 })
-    const { path } = await addWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git)
+    const { path } = await addWorktree(root, { sessionId: 'run1', branch: 'agent-run1' }, git)
     assert.ok(await worktreeClean(path, git))
     assert.equal((await stat(join(path, 'a.txt'))).isFile(), true)
     await removeWorktree(root, path, git)
-    assert.deepEqual(await attachWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git), { path, branch: 'agent-run1' })
-    await assert.rejects(addWorktree(root, { agentId: 'run2', branch: 'agent-run1' }, git), /already exists/)
-    await assert.rejects(attachWorktree(root, { agentId: 'run1', branch: 'agent-run1' }, git))
+    assert.deepEqual(await attachWorktree(root, { sessionId: 'run1', branch: 'agent-run1' }, git), { path, branch: 'agent-run1' })
+    await assert.rejects(addWorktree(root, { sessionId: 'run2', branch: 'agent-run1' }, git), /already exists/)
+    await assert.rejects(attachWorktree(root, { sessionId: 'run1', branch: 'agent-run1' }, git))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -277,7 +277,7 @@ test('a follow-up whose branch is gone gets it back from origin’s default bran
   const git = nodeGitRunner()
   const { repo, base, main } = await repoOnUnpushedFeature(git)
   try {
-    const { path } = await attachWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await attachWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     assert.equal(await currentBranch(path, git), 'agent-session1')
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), main, 'on origin/main, without the unpushed commit')
     assert.equal(await git(['config', '--get', 'branch.agent-session1.remote'], repo).catch(() => ''), '', 'no upstream')
@@ -290,13 +290,13 @@ test('a continued agent whose checkout was deleted by hand gets another, on its 
   const git = nodeGitRunner()
   const { repo, base } = await repoOnUnpushedFeature(git)
   try {
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'its work'], path)
     const tip = (await git(['rev-parse', 'HEAD'], path)).trim()
-    const moved = await addWorktree(repo, { agentId: 'session2', branch: 'agent-session2' }, git)
+    const moved = await addWorktree(repo, { sessionId: 'session2', branch: 'agent-session2' }, git)
     await rename(moved.path, join(base, 'moved'))
     await rm(path, { recursive: true })
-    assert.deepEqual(await attachWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git), { path, branch: 'agent-session1' })
+    assert.deepEqual(await attachWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git), { path, branch: 'agent-session1' })
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), tip)
     assert.ok((await listWorktrees(repo, git)).some(tree => tree.path === moved.path))
   } finally {
@@ -308,7 +308,7 @@ test('a continued agent whose branch is gone gets it back from the base named: t
   const git = nodeGitRunner()
   const { repo, base, main, feature } = await repoOnUnpushedFeature(git)
   try {
-    const local = await attachWorktree(repo, { agentId: 'session1', branch: 'agent-session1', base: 'my-feature' }, git)
+    const local = await attachWorktree(repo, { sessionId: 'session1', branch: 'agent-session1', base: 'my-feature' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], local.path)).trim(), feature, 'the base as this clone has it')
     assert.equal(local.again, true, 'made again: the answer says so')
     assert.equal(await git(['config', '--get', 'branch.agent-session1.remote'], repo).catch(() => ''), '', 'no upstream')
@@ -316,18 +316,18 @@ test('a continued agent whose branch is gone gets it back from the base named: t
     // The base is gone here and origin has it.
     await git(['push', '-q', 'origin', 'my-feature:agent-main-run'], repo)
     await git(['fetch', '-q', 'origin'], repo)
-    const remote = await attachWorktree(repo, { agentId: 'session2', branch: 'agent-session2', base: 'agent-main-run' }, git)
+    const remote = await attachWorktree(repo, { sessionId: 'session2', branch: 'agent-session2', base: 'agent-main-run' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], remote.path)).trim(), feature, 'the base as origin has it')
     assert.equal(remote.again, true)
 
-    const gone = await attachWorktree(repo, { agentId: 'session3', branch: 'agent-session3', base: 'agent-no-such' }, git)
+    const gone = await attachWorktree(repo, { sessionId: 'session3', branch: 'agent-session3', base: 'agent-no-such' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], gone.path)).trim(), main, 'a base gone everywhere: origin’s default branch')
     assert.equal(gone.again, true)
 
     // The branch itself, where origin still has it, wins over the base.
     await git(['push', '-q', 'origin', `${main}:refs/heads/agent-pushed`], repo)
     await git(['fetch', '-q', 'origin'], repo)
-    const kept = await attachWorktree(repo, { agentId: 'session4', branch: 'agent-pushed', base: 'my-feature' }, git)
+    const kept = await attachWorktree(repo, { sessionId: 'session4', branch: 'agent-pushed', base: 'my-feature' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], kept.path)).trim(), main, 'origin’s copy of the branch, not the base')
     assert.equal(kept.again, undefined, 'it came back with what it held: not made again')
   } finally {
@@ -341,7 +341,7 @@ test('a follow-up whose branch only origin has gets origin’s copy, with no ups
   try {
     await git(['push', '-q', 'origin', 'my-feature:agent-pushed'], repo)
     await git(['fetch', '-q', 'origin'], repo)
-    const { path } = await attachWorktree(repo, { agentId: 'session2', branch: 'agent-pushed' }, git)
+    const { path } = await attachWorktree(repo, { sessionId: 'session2', branch: 'agent-pushed' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), feature, 'the branch as origin has it')
     assert.equal(await git(['config', '--get', 'branch.agent-pushed.remote'], repo).catch(() => ''), '', 'no upstream')
   } finally {
@@ -356,7 +356,7 @@ test('a branch origin has and this clone never fetched is fetched, not made agai
     // Taken in by origin itself, as if pushed from another computer: a push from this clone, by origin's address too, may leave it a copy.
     await git(['fetch', '-q', repo, 'my-feature:refs/heads/fix/theirs'], join(base, 'origin.git'))
     await assert.rejects(() => git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/fix/theirs'], repo))
-    const attached = await attachWorktree(repo, { agentId: 'session1', branch: 'fix/theirs' }, git)
+    const attached = await attachWorktree(repo, { sessionId: 'session1', branch: 'fix/theirs' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], attached.path)).trim(), feature, 'the branch as origin has it')
     assert.equal(attached.again, undefined, 'not made again')
     assert.equal(await git(['config', '--get', 'branch.fix/theirs.remote'], repo).catch(() => ''), '', 'no upstream')
@@ -375,7 +375,7 @@ test('isWorktreeRoot is true for the main checkout and a linked worktree, false 
     await writeFile(join(repo, 'README.md'), '# t\n')
     await git(['add', '-A'], repo)
     await git(['commit', '-m', 'init'], repo)
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     // The hazard: a `.branches/` directory that is not a worktree. Git still answers in it — with
     // the enclosing repo's toplevel and branch.
     const residue = worktreePath(repo, 'session2')
@@ -403,7 +403,7 @@ test('worktreeBranch reads the branch a checkout has out with no git started, no
       const repo = join(base, name)
       await git(['init', '-q', '-b', 'main', ...format, repo], base)
       await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], repo)
-      return { repo, path: (await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)).path }
+      return { repo, path: (await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)).path }
     }
     const { repo, path } = await made('files')
     assert.equal(await worktreeBranch(path, failingGit), 'agent-session1')
@@ -455,7 +455,7 @@ test('a session worktree reads dirty until the agent commits; the branch then ou
     await git(['add', '-A'], repo)
     await git(['commit', '-m', 'init'], repo)
 
-    const { path, branch } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1' }, git)
+    const { path, branch } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1' }, git)
     // The agent edits and stops without committing, exactly as the system prompt leaves it.
     await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
 
@@ -474,7 +474,7 @@ test('a session worktree reads dirty until the agent commits; the branch then ou
   }
 })
 
-test('agentBranchName names the branch after the agent id (#736)', () => {
+test('agentBranchName names the branch after the session id (#736)', () => {
   assert.equal(agentBranchName('2026-07-19T10-00-00-000Z'), 'agent-2026-07-19T10-00-00-000Z')
 })
 
@@ -491,8 +491,8 @@ test('worktreeDirEntries lists the agent-branch-named dirs under .branches/ and 
   const root = join('/repo', BRANCHES_DIR)
   const readdir = listing({ [root]: ['agent-r1', 'agent-r2', '.tmp', 'data'] })
   assert.deepEqual(await worktreeDirEntries('/repo', readdir), [
-    { path: join(root, 'agent-r1'), agentId: 'r1' },
-    { path: join(root, 'agent-r2'), agentId: 'r2' },
+    { path: join(root, 'agent-r1'), sessionId: 'r1' },
+    { path: join(root, 'agent-r2'), sessionId: 'r2' },
   ])
   assert.deepEqual(await worktreeDirEntries('/never-ran', readdir), [])
 })
@@ -505,7 +505,7 @@ test('worktreeDirEntries never mistakes a rename link for a checkout: a link is 
     await mkdir(join(repo, BRANCHES_DIR, 'agent-r1'), { recursive: true })
     await symlink('agent-r1', join(repo, BRANCHES_DIR, 'agent-cool-name'))
     await writeFile(join(repo, BRANCHES_DIR, 'agent-note'), 'not a checkout either\n')
-    assert.deepEqual(await worktreeDirEntries(repo), [{ path: join(repo, BRANCHES_DIR, 'agent-r1'), agentId: 'r1' }])
+    assert.deepEqual(await worktreeDirEntries(repo), [{ path: join(repo, BRANCHES_DIR, 'agent-r1'), sessionId: 'r1' }])
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -534,24 +534,24 @@ test('a new checkout started from a published base takes origin\'s copy, fetched
     await commit(elsewhere, 'theirs')
     await git(['push', '-q', 'origin', 'feature/x'], elsewhere)
     assert.equal(await git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/feature/x'], repo).then(() => true, () => false), false, 'not fetched yet')
-    const first = await addWorktree(repo, { agentId: 'r1', branch: agentBranchName('r1'), base: publishedBase('feature/x') }, git)
+    const first = await addWorktree(repo, { sessionId: 'r1', branch: agentBranchName('r1'), base: publishedBase('feature/x') }, git)
     assert.equal(await headOf(first.path), await headOf(elsewhere))
 
     // Moved on at origin, and this clone holds a different branch by that name.
     await commit(elsewhere, 'theirs again')
     await git(['push', '-q', 'origin', 'feature/x'], elsewhere)
     await git(['branch', 'feature/x', 'main'], repo)
-    const second = await addWorktree(repo, { agentId: 'r2', branch: agentBranchName('r2'), base: publishedBase('feature/x') }, git)
+    const second = await addWorktree(repo, { sessionId: 'r2', branch: agentBranchName('r2'), base: publishedBase('feature/x') }, git)
     assert.equal(await headOf(second.path), await headOf(elsewhere), 'origin\'s copy as it is now, not the local branch, not the copy fetched a moment ago')
 
     // The same name without the spelling is the local branch, as a subagent's base is.
-    const local = await addWorktree(repo, { agentId: 'r3', branch: agentBranchName('r3'), base: 'feature/x' }, git)
+    const local = await addWorktree(repo, { sessionId: 'r3', branch: agentBranchName('r3'), base: 'feature/x' }, git)
     assert.equal(await headOf(local.path), (await git(['rev-parse', 'refs/heads/main'], repo)).trim())
 
     // Gone from origin, with this clone's stale copy still there: refused, never started from that copy.
     await git(['push', '-q', 'origin', '--delete', 'feature/x'], elsewhere)
     assert.notEqual((await git(['rev-parse', '--verify', 'refs/remotes/origin/feature/x'], repo)).trim(), '')
-    await assert.rejects(() => addWorktree(repo, { agentId: 'r4', branch: agentBranchName('r4'), base: publishedBase('feature/x') }, git), /the branch feature\/x could not be fetched from origin/)
+    await assert.rejects(() => addWorktree(repo, { sessionId: 'r4', branch: agentBranchName('r4'), base: publishedBase('feature/x') }, git), /the branch feature\/x could not be fetched from origin/)
     await assert.rejects(() => stat(worktreePath(repo, 'r4')))
     assert.equal(await git(['rev-parse', '--verify', '--quiet', `refs/heads/${agentBranchName('r4')}`], repo).then(() => true, () => false), false)
   } finally {
@@ -562,11 +562,11 @@ test('a new checkout started from a published base takes origin\'s copy, fetched
 test('paths left out of a checkout: git\'s sparse checkout in the new worktree, everything else in; none given, no such call', async () => {
   const git = recordingGit()
   const asked: string[] = []
-  const { path } = await addWorktree(REPO, { agentId: 'session1', branch: 'agent-session1', without: async checkout => (asked.push(checkout), ['.agents/skills/b', '/.claude/skills/b']) }, git)
+  const { path } = await addWorktree(REPO, { sessionId: 'session1', branch: 'agent-session1', without: async checkout => (asked.push(checkout), ['.agents/skills/b', '/.claude/skills/b']) }, git)
   assert.deepEqual(asked, [path], 'asked of the checkout once it is there')
   assert.deepEqual(git.calls.at(-1), { args: ['sparse-checkout', 'set', '--no-cone', '/*', '!/.agents/skills/b', '!/.claude/skills/b'], cwd: path })
   const full = recordingGit()
-  await addWorktree(REPO, { agentId: 'session1', branch: 'agent-session1', without: async () => [] }, full)
+  await addWorktree(REPO, { sessionId: 'session1', branch: 'agent-session1', without: async () => [] }, full)
   assert.equal(full.calls.some(call => call.args[0] === 'sparse-checkout'), false)
   await leaveOut(path, undefined, full)
   assert.equal(full.calls.some(call => call.args[0] === 'sparse-checkout'), false)
@@ -593,7 +593,7 @@ test('a checkout made without some of the project\'s skills has every other file
     const without = async (checkout: string) => ((await git(['ls-files', '--', '.agents/skills/b'], checkout)).trim() !== '' ? ['.agents/skills/b', '.claude/skills/b'] : [])
     const there = (path: string, file: string) => stat(join(path, file)).then(() => true, () => false)
 
-    const { path } = await addWorktree(repo, { agentId: 'session1', branch: 'agent-session1', without }, git)
+    const { path } = await addWorktree(repo, { sessionId: 'session1', branch: 'agent-session1', without }, git)
     assert.equal(await there(path, 'src/x.ts'), true)
     assert.equal(await there(path, '.agents/skills/a/SKILL.md'), true)
     assert.equal(await there(path, '.claude/skills/a'), true)
@@ -607,11 +607,11 @@ test('a checkout made without some of the project\'s skills has every other file
     await git(['commit', '-m', 'work'], path)
     assert.ok((await git(['ls-tree', '-r', '--name-only', 'HEAD'], path)).includes('.agents/skills/b/SKILL.md'))
     // A second checkout, made in full, has them all.
-    const full = await addWorktree(repo, { agentId: 'session2', branch: 'agent-session2' }, git)
+    const full = await addWorktree(repo, { sessionId: 'session2', branch: 'agent-session2' }, git)
     assert.equal(await there(full.path, '.agents/skills/b/SKILL.md'), true)
     // The same branch attached again, without the same: left out again.
     await removeWorktree(repo, path, git)
-    const back = await attachWorktree(repo, { agentId: 'session1', branch: 'agent-session1', without }, git)
+    const back = await attachWorktree(repo, { sessionId: 'session1', branch: 'agent-session1', without }, git)
     assert.equal(await there(back.path, 'src/y.ts'), true)
     assert.equal(await there(back.path, '.agents/skills/b/SKILL.md'), false)
   } finally {

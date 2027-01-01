@@ -14,7 +14,7 @@ const { sessionsToFind, useSessionList } = await import('./sessions.js')
 
 // The read behind both lists: what each asks its server for, when it asks again, and which rows it leaves out.
 
-const listed = (id: string, over: Partial<SessionRow> = {}): ListedSession => ({ projectId: 'p1', projectName: 'shop', agent: { id, status: 'done', startedAt: '2026-01-01T00:00:00Z', promptedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', title: id, prs: [], ...over } })
+const listed = (id: string, over: Partial<SessionRow> = {}): ListedSession => ({ projectId: 'p1', projectName: 'shop', session: { id, status: 'done', startedAt: '2026-01-01T00:00:00Z', promptedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', title: id, prs: [], ...over } })
 const settle = (ms = 0): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
 /** What the server has, and what it was asked, each with the project it was asked in. */
@@ -26,7 +26,7 @@ const host = fakeHost('@openagt/logs', {
     asked.push([projectId, input as SessionsAsked])
     if (refusedIn.includes(projectId)) return { ok: false, error: 'off here' }
     const { limit, kept = [] } = input as SessionsAsked
-    return { ok: true, output: { sessions: has.filter(({ agent }, at) => at < limit || kept.includes(agent.id)), whole: has.length <= limit } }
+    return { ok: true, output: { sessions: has.filter(({ session }, at) => at < limit || kept.includes(session.id)), whole: has.length <= limit } }
   },
 })
 
@@ -43,7 +43,7 @@ const inShell = ({ children }: { children: ReactNode }) => (
   </ModuleHostContext.Provider>
 )
 const useList = (count = 2) => renderHook(({ count }) => useSessionList('sidebar', count), { wrapper: inShell, initialProps: { count } })
-const ids = (list: ReturnType<typeof useList>) => list.result.current.sessions.map(({ agent }) => agent.id)
+const ids = (list: ReturnType<typeof useList>) => list.result.current.sessions.map(({ session }) => session.id)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -76,7 +76,7 @@ test('the pinned ones, the one that waits on the person and the one on the page 
   preferences.current = { pinnedSessions: ['d'] }
   waiting = [{ kind: 'waiting', scope: 'session', session: 'c', projectId: 'p1' } as WaitingItem]
   has = ['a', 'b', 'x', 'y', 'c', 'd', 'e'].map(id => listed(id))
-  at = { ...at, open: { projectId: 'p1', agentId: 'e' } }
+  at = { ...at, open: { projectId: 'p1', sessionId: 'e' } }
   const list = useList()
   await settle()
   await settle()
@@ -113,13 +113,13 @@ test('a session just started is read for each second until it is in and named; e
     return asked.length - before
   }
   expect(await reads(10_000)).toBe(1)
-  at = { ...at, starting: { projectId: 'p1', agentId: 'n', intent: 'add a footer', open: true } }
+  at = { ...at, starting: { projectId: 'p1', sessionId: 'n', intent: 'add a footer', open: true } }
   list.rerender({ count: 2 })
   await settle()
   expect(await reads(3000)).toBe(3)
   // In, its name still asked for: its row holds the name's place.
-  const { title: _none, ...unnamed } = listed('n', { status: 'running', startedAt: new Date().toISOString(), intent: 'add a footer', naming: true }).agent
-  has = [{ ...listed('n'), agent: unnamed }, ...has]
+  const { title: _none, ...unnamed } = listed('n', { status: 'running', startedAt: new Date().toISOString(), intent: 'add a footer', naming: true }).session
+  has = [{ ...listed('n'), session: unnamed }, ...has]
   await settle(1000)
   expect(ids(list)).toContain('n')
   expect(await reads(3000)).toBe(3)

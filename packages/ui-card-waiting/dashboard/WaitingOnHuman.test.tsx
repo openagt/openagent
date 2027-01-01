@@ -45,7 +45,7 @@ describe('Waiting on human', () => {
     const [asked, opened] = screen.getAllByRole('link') as HTMLAnchorElement[]
     expect(asked!.getAttribute('href')).toBe('/shop/r1')
     act(() => asked!.click())
-    expect(host.openAgent).toHaveBeenCalledWith('shop', 'r1')
+    expect(host.openSession).toHaveBeenCalledWith('shop', 'r1')
     expect([opened!.getAttribute('href'), opened!.getAttribute('target')]).toEqual(['https://github.com/me/blog/pull/7', '_blank'])
   })
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NO_PROJECT, personName, rpcClient, sessionsAgain, useModuleHost, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
 import { personSaid, usePeople } from './use-people.js'
-import { agentLabel, sessionCell, sessionState, useNamesSessions, awaitingName, usePinnedSessions } from '@openagt/sessions/parts'
+import { sessionLabel, sessionCell, sessionState, useNamesSessions, awaitingName, usePinnedSessions } from '@openagt/sessions/parts'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -63,13 +63,13 @@ export function useSessionList(list: string, count: number): { sessions: readonl
     sessionsAgain(projectId ?? undefined),
   )
   // A session just started, or deleted, is read for at once.
-  const changed = `${starting?.agentId ?? ''}:${gone.size}`
+  const changed = `${starting?.sessionId ?? ''}:${gone.size}`
   useEffect(() => void (changed !== ':0' && reload()), [changed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const sessions = useMemo(() => (gone.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !gone.has(agent.id))), [read, gone])
-  const unlisted = open !== null && open.agentId !== starting?.agentId && state === 'fresh' && !sessions.some(({ agent }) => agent.id === open.agentId) ? open.agentId : undefined
+  const sessions = useMemo(() => (gone.size === 0 ? read.sessions : read.sessions.filter(({ session }) => !gone.has(session.id))), [read, gone])
+  const unlisted = open !== null && open.sessionId !== starting?.sessionId && state === 'fresh' && !sessions.some(({ session }) => session.id === open.sessionId) ? open.sessionId : undefined
   useEffect(() => void (unlisted !== undefined && setOpened(unlisted)), [unlisted])
   const naming = useNamesSessions()
-  const due = (starting !== null && !sessions.some(({ agent }) => agent.id === starting.agentId)) || sessions.some(({ agent }) => awaitingName(agent, naming))
+  const due = (starting !== null && !sessions.some(({ session }) => session.id === starting.sessionId)) || sessions.some(({ session }) => awaitingName(session, naming))
   useEffect(() => setWaited(due), [due])
   return { sessions, state, reach: read.whole ? Infinity : read.limit }
 }
@@ -87,7 +87,7 @@ export async function sessionsToFind(host: ModuleHost, projectIds: readonly stri
     const { state, word } = sessionState({ status, backgroundSince, saving, prs: pr ? [pr] : [] })
     const number = pr && `#${pr.number}`
     return {
-      name: agentLabel({ id, startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(branch !== undefined ? { branch } : {}) }),
+      name: sessionLabel({ id, startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(branch !== undefined ? { branch } : {}) }),
       also: [branch, number, pr?.title, prompt].filter(text => text !== undefined),
       projectId,
       ...(under !== undefined ? { under } : {}),
@@ -102,7 +102,7 @@ export async function sessionsToFind(host: ModuleHost, projectIds: readonly stri
 }
 
 /** What a session is known by in a list: a session's id alone may be in two projects. */
-export const sessionKey = (projectId: string, agentId: string): string => `${projectId}:${agentId}`
+export const sessionKey = (projectId: string, sessionId: string): string => `${projectId}:${sessionId}`
 
 /**
  * What waits on the person for each session, by {@link sessionKey}: the Overview's "Waiting on
@@ -121,7 +121,7 @@ export function leftOf(need: WaitingItem | undefined): string | undefined {
 /** The projects a session is of, by the names the dashboard shows: its own, or, for one with no project, those it has a copy of. */
 export function useProjectsOf(): (session: ListedSession) => { id: string; label: string }[] {
   const label = useProjectLabel()
-  return ({ projectId, projectName, agent }) => (projectId === NO_PROJECT ? (agent.under ?? []).map(({ id, name }) => ({ id, label: label(id, name) })) : [{ id: projectId, label: label(projectId, projectName) }])
+  return ({ projectId, projectName, session }) => (projectId === NO_PROJECT ? (session.under ?? []).map(({ id, name }) => ({ id, label: label(id, name) })) : [{ id: projectId, label: label(projectId, projectName) }])
 }
 
 /** Whose session it is, as its mark draws them. */
@@ -150,27 +150,27 @@ export function useSessionPeople(sessions: readonly ListedSession[], remember: s
   const host = useModuleHost()
   const projects = useProjects().map(project => project.id)
   const { person: me } = usePerson()
-  const personOf = ({ agent }: ListedSession) => (agent.scheduled === undefined ? agent.person : undefined)
-  const askedIn = ({ projectId, agent }: ListedSession) => (projectId === NO_PROJECT ? (agent.under ?? []).map(project => project.id) : [projectId])
+  const personOf = ({ session }: ListedSession) => (session.scheduled === undefined ? session.person : undefined)
+  const askedIn = ({ projectId, session }: ListedSession) => (projectId === NO_PROJECT ? (session.under ?? []).map(project => project.id) : [projectId])
   const accountIn = usePeople(
-    sessions.flatMap(session => askedIn(session).map(projectId => ({ projectId, person: personOf(session) }))),
+    sessions.flatMap(listed => askedIn(listed).map(projectId => ({ projectId, person: personOf(listed) }))),
     (project, emails) => askAnywhere([NO_PROJECT, ...projects], place => rpcClient<Server>(host).people(place, { project, emails })),
     remember,
   )
-  const asked = (session: ListedSession, person: string) => askedIn(session).reduce<ModuleHostPerson | undefined>((found, projectId) => found ?? accountIn(projectId, person), undefined)
+  const asked = (listed: ListedSession, person: string) => askedIn(listed).reduce<ModuleHostPerson | undefined>((found, projectId) => found ?? accountIn(projectId, person), undefined)
   const elsewhere = new Map<string, ModuleHostPerson>()
-  for (const session of sessions) {
-    const person = personOf(session)
-    const account = person ? asked(session, person) : undefined
+  for (const listed of sessions) {
+    const person = personOf(listed)
+    const account = person ? asked(listed, person) : undefined
     if (account && !elsewhere.has(person!.toLowerCase())) elsewhere.set(person!.toLowerCase(), account)
   }
-  return session => {
-    const person = personOf(session)
+  return listed => {
+    const person = personOf(listed)
     if (!person) return undefined
-    const account = asked(session, person) ?? (session.projectId === NO_PROJECT ? elsewhere.get(person.toLowerCase()) : undefined)
+    const account = asked(listed, person) ?? (listed.projectId === NO_PROJECT ? elsewhere.get(person.toLowerCase()) : undefined)
     const own = me?.email !== undefined && person.toLowerCase() === me.email ? me : undefined
     const picture = account?.avatar ?? own?.avatar
-    const { startedBy, personName: teamName } = session.agent
+    const { startedBy, personName: teamName } = listed.session
     const name = own?.name ?? teamName
     const said = startedBy !== undefined ? `${personName(person, name)} · started by ${startedBy}` : personSaid(person, account)
     return { said, ...(account ? { account } : {}), ...(name !== undefined ? { name } : {}), ...(picture !== undefined ? { picture } : {}) }

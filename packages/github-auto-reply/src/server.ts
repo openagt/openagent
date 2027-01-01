@@ -7,8 +7,8 @@ import { owedPath, readOwed, type OwedLine } from './owed.js'
 
 export type { OwedLine } from './owed.js'
 
-/** The comments the session `agentId` was handed and whether each is answered, in the order handed; none for an id that names no session of the project. */
-export const owed = read(async (host: RpcHost, input: { agentId: string }): Promise<OwedLine[]> => {
-  if (typeof input.agentId !== 'string' || (await projectSessions(host).sessions({ ids: [input.agentId] })).length === 0) return []
-  return readOwed(owedPath(host.root, input.agentId))
+/** The comments the session `sessionId` was handed and whether each is answered, in the order handed; none for an id that names no session of the project. */
+export const owed = read(async (host: RpcHost, input: { sessionId: string }): Promise<OwedLine[]> => {
+  if (typeof input.sessionId !== 'string' || (await projectSessions(host).sessions({ ids: [input.sessionId] })).length === 0) return []
+  return readOwed(owedPath(host.root, input.sessionId))
 })

@@ -9,10 +9,10 @@ import type { CopyRepo } from '../src/handoff.js'
 // project, as Claude Code on the web lists a session's repos: each by the repository it is a copy
 // of (`me/shop`), or by its name in the session's folder when it has no remote.
 
-export function CopyRepos({ projectId, agentId, working }: UiSessionProps) {
+export function CopyRepos({ projectId, sessionId, working }: UiSessionProps) {
   const host = useModuleHost()
   // A copy is made as the session starts, and its agent may add one while it works (`add`): read while it works, and again as it stops or goes on.
-  const repos = usePolled<CopyRepo[] | null>(() => server(host).repos(projectId, { agentId }).catch(() => []), [], working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:repos:${projectId}:${agentId}` }).value
+  const repos = usePolled<CopyRepo[] | null>(() => server(host).repos(projectId, { sessionId }).catch(() => []), [], working ? COPIES_WORKING_MS : null, [projectId, sessionId, working], { remember: `git-branches:repos:${projectId}:${sessionId}` }).value
   return (
     <>
       {(repos ?? []).map(repo => (

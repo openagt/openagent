@@ -8,10 +8,10 @@ import { ChevronDown, Info } from 'lucide-react'
 // A session's menu, in its page's top bar: the session's name is its button, the name with a small ⌄,
 // opening to the session's details, which only its page has, then what its menu holds everywhere
 // (`useSessionMenu`). The project's own menu is its name at the head of the sidebar's column
-// (AgentHistory), not here: a second one in the bar, beside the session's name, read as the session's.
-export function AgentActionsMenu({
+// (SessionHistory), not here: a second one in the bar, beside the session's name, read as the session's.
+export function SessionActionsMenu({
   projectId,
-  agentId,
+  sessionId,
   events,
   live = false,
   label,
@@ -23,7 +23,7 @@ export function AgentActionsMenu({
   resumeCommand,
 }: {
   projectId: string
-  agentId: string
+  sessionId: string
   events: SessionEvent[]
   /** The session works, as its page knows it: before its feed shows the leg a message continued it with, too. */
   live?: boolean
@@ -42,12 +42,12 @@ export function AgentActionsMenu({
 }) {
   // A name the session was being given comes in letter by letter, as the session's row in the list does.
   // Per session: the next one opened has a name of its own, and was not waited for because this one's was.
-  const waited = useRef<{ agent: string; naming: boolean }>({ agent: agentId, naming: false })
-  if (waited.current.agent !== agentId) waited.current = { agent: agentId, naming: false }
+  const waited = useRef<{ agent: string; naming: boolean }>({ agent: sessionId, naming: false })
+  if (waited.current.agent !== sessionId) waited.current = { agent: sessionId, naming: false }
   if (naming) waited.current.naming = true
-  const name = label?.trim() || agentId
+  const name = label?.trim() || sessionId
   const [open, setOpen] = useState(false)
-  const menu = useSessionMenu({ projectId, agentId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, inFolder, onDeleted }, open)
+  const menu = useSessionMenu({ projectId, sessionId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, inFolder, onDeleted }, open)
 
   return (
     <>

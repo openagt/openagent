@@ -1,4 +1,4 @@
-import type { AgentMeta, AgentStatus } from '../rows/row.js'
+import type { SessionMeta, SessionMetaStatus } from '../rows/row.js'
 import type { ProjectRef } from '@openagt/plugins'
 
 // The "New activity" feed (#627): the cross-project stream of session lifecycle transitions that
@@ -22,13 +22,13 @@ export interface Activity {
   projectId: string
   projectName: string
   /** The agent this is about. */
-  agentId: string
+  sessionId: string
   /** `started` = the agent entered `running`; `finished` = it reached a terminal status. */
   kind: 'started' | 'finished'
   /** What the agent is building (its `intent`), for the notification body; may be absent. */
   title?: string
   /** The finished agent's terminal status (`finished` only), so a stop reads differently from a done. */
-  status?: AgentStatus
+  status?: SessionMetaStatus
   /** When the agent last changed, ISO, for ordering and the baseline diff. */
   updatedAt?: string
 }
@@ -42,20 +42,20 @@ export interface ActivityRead {
 /** Injectable seam so {@link buildActivity} is unit-testable off disk. */
 export interface ActivityDeps {
   /** A project's sessions, live prepended to the archived history, newest-first. */
-  readAgents: (project: ProjectRef) => Promise<AgentMeta[]>
+  readSessions: (project: ProjectRef) => Promise<SessionMeta[]>
 }
 
 /** Map one agent to its current activity item: `started` while running, or paused while OpenAgent restarts, else `finished`. */
-function activityFor(project: ProjectRef, agent: AgentMeta): Activity {
-  const kind = agent.status === 'running' || agent.status === 'paused' ? 'started' : 'finished'
+function activityFor(project: ProjectRef, session: SessionMeta): Activity {
+  const kind = session.status === 'running' || session.status === 'paused' ? 'started' : 'finished'
   return {
     projectId: project.id,
     projectName: project.name,
-    agentId: agent.id,
+    sessionId: session.id,
     kind,
-    ...(agent.intent ? { title: agent.intent } : {}),
-    ...(kind === 'finished' ? { status: agent.status } : {}),
-    ...(agent.updatedAt ? { updatedAt: agent.updatedAt } : {}),
+    ...(session.intent ? { title: session.intent } : {}),
+    ...(kind === 'finished' ? { status: session.status } : {}),
+    ...(session.updatedAt ? { updatedAt: session.updatedAt } : {}),
   }
 }
 
@@ -75,14 +75,14 @@ export async function buildActivity(
   projects: ProjectRef[],
   deps: ActivityDeps,
 ): Promise<ActivityRead> {
-  const readAgents = deps.readAgents
+  const readSessions = deps.readSessions
   const items: Activity[] = []
   const whole: string[] = []
   for (const project of projects) {
-    const read = await readAgents(project).catch(() => undefined)
+    const read = await readSessions(project).catch(() => undefined)
     if (!read) continue
     whole.push(project.id)
-    for (const agent of read.slice(0, RECENT_SESSIONS)) items.push(activityFor(project, agent))
+    for (const session of read.slice(0, RECENT_SESSIONS)) items.push(activityFor(project, session))
   }
   items.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
   return { items, whole }

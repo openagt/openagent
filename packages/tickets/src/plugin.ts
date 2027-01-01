@@ -26,7 +26,7 @@ export default defineModule<GithubPlugin & SkillsPlugin & UiPlugin>({
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, and the queue of what agents work on next. Adds the Tickets and Queue pages.' },
   ui: { attention: ticketsAttention() },
   github: {
-    issueAssignedAgents: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
+    issueAssignedSessions: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
     pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
   },
   skills: {

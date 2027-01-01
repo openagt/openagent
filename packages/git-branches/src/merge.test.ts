@@ -40,7 +40,7 @@ test("an agent's branch that still has its checkout is merged into the default b
   const repo = await localRepo()
   try {
     const start = await head(repo)
-    const { path, branch } = await createCheckout(repo, { agentId: 'session1' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session1' }, git)
     await commit(path, 'hello.txt', 'hi\n', 'work')
     const tip = await head(path)
     // The default branch moved on meanwhile, in another file: a real merge, not a fast-forward.
@@ -68,7 +68,7 @@ test('a branch whose checkout is gone fast-forwards the default branch; a branch
   const repo = await localRepo()
   try {
     const start = await head(repo)
-    const { path, branch } = await createCheckout(repo, { agentId: 'session2' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session2' }, git)
     await commit(path, 'hello.txt', 'hi\n', 'work')
     const tip = await head(path)
     assert.equal((await reclaimWorktree(repo, path, { git })).ok, true)
@@ -86,7 +86,7 @@ test('a branch whose checkout is gone fast-forwards the default branch; a branch
 test("a branch is merged also for a person whose git merges only what is straight ahead (`merge.ff=only`)", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { agentId: 'session4' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session4' }, git)
     await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
     await commit(repo, 'mine.txt', 'mine\n', 'mine')
     await git(['config', 'merge.ff', 'only'], repo)
@@ -100,7 +100,7 @@ test("a branch is merged also for a person whose git merges only what is straigh
 test("a merge the person has going in the project's folder is left as it is, the files they resolved too: nothing else is merged until it is finished", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { agentId: 'session5' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session5' }, git)
     await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
     await git(['branch', 'mine'], repo)
     await commit(repo, 'index.html', '<h1>One</h1>\n', 'one')
@@ -125,7 +125,7 @@ test("a merge the person has going in the project's folder is left as it is, the
 test('a conflict changes nothing and names the files; uncommitted work in the checkout, another branch in the folder and no such branch are each refused', async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { agentId: 'session3' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session3' }, git)
     await commit(path, 'index.html', '<h1>Theirs</h1>\n', 'theirs')
     await commit(repo, 'index.html', '<h1>Mine</h1>\n', 'mine')
     const before = await head(repo)
@@ -151,7 +151,7 @@ test('a conflict changes nothing and names the files; uncommitted work in the ch
 test("while a session works in the project's folder nothing is merged there, unless that session asks; once it ended, the merge goes", async () => {
   const repo = await localRepo()
   try {
-    const { path, branch } = await createCheckout(repo, { agentId: 'session4' }, git)
+    const { path, branch } = await createCheckout(repo, { sessionId: 'session4' }, git)
     await commit(path, 'feature.txt', 'f\n', 'feature')
     const before = await head(repo)
     await openInFolder(repo, 'session5', git)

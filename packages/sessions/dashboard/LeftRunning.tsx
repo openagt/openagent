@@ -39,18 +39,18 @@ const EVERY_MS = 10_000
 const NONE: LeftSession[] = []
 
 /**
- * What the sessions left running, or with `agentId` that session's alone, looked at again every
+ * What the sessions left running, or with `sessionId` that session's alone, looked at again every
  * {@link EVERY_MS}. What was shown stays until a read says it is gone ({@link keptSessions}): a read
  * still under way or failed changes nothing, and one that could not read a session keeps its rows.
  */
-function useLeftRunning(host: ModuleHost, agentId?: string) {
+function useLeftRunning(host: ModuleHost, sessionId?: string) {
   const shown = useRef<LeftSession[]>(NONE)
   const polled = usePolled<LeftSession[]>(
-    async () => keptSessions(shown.current, await server(host).leftRunning(agentId !== undefined ? { agentId } : {})),
+    async () => keptSessions(shown.current, await server(host).leftRunning(sessionId !== undefined ? { sessionId } : {})),
     NONE,
     EVERY_MS,
-    [agentId],
-    { remember: `sessions:left:${agentId ?? ''}` },
+    [sessionId],
+    { remember: `sessions:left:${sessionId ?? ''}` },
   )
   shown.current = polled.value
   return polled
@@ -68,7 +68,7 @@ function OpenLeft({ left }: { left: LeftProcess }) {
 }
 
 /** Its Stop: SIGTERM, then SIGKILL after a few seconds, to that process and what it leads; a spinner until the list no longer has it. */
-function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftProcess; onStopped: () => void }) {
+function StopLeft({ sessionId, left, onStopped }: { sessionId: string; left: LeftProcess; onStopped: () => void }) {
   const host = useModuleHost()
   const [stopping, setStopping] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -76,7 +76,7 @@ function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftPro
     setStopping(true)
     setRefused(null)
     const said = await server(host)
-      .stopLeftRunning({ agentId, pid: left.pid, startTicks: left.startTicks })
+      .stopLeftRunning({ sessionId, pid: left.pid, startTicks: left.startTicks })
       .catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     setStopping(false)
     if (said.ok) onStopped()
@@ -129,10 +129,10 @@ function ProcessDetails({ left }: { left: LeftProcess }) {
 
 
 /** A session's Activity part: the processes it left running, each with Open and Stop. Nothing when it left none. */
-export function LeftPart({ agentId }: UiSessionProps) {
+export function LeftPart({ sessionId }: UiSessionProps) {
   const host = useModuleHost()
-  const { value, reload } = useLeftRunning(host, agentId)
-  const processes = value.find(session => session.sessionId === agentId)?.processes ?? []
+  const { value, reload } = useLeftRunning(host, sessionId)
+  const processes = value.find(session => session.sessionId === sessionId)?.processes ?? []
   if (processes.length === 0) return null
   return (
     <ActivityPart name="Left running">
@@ -147,7 +147,7 @@ export function LeftPart({ agentId }: UiSessionProps) {
               {portsSaid(left) !== undefined && <span aria-hidden>·</span>}
               <span className="tabular-nums">{formatAge(left.startedAt)}</span>
               <OpenLeft left={left} />
-              <StopLeft agentId={agentId} left={left} onStopped={() => void reload()} />
+              <StopLeft sessionId={sessionId} left={left} onStopped={() => void reload()} />
             </span>
           }
         >
@@ -198,8 +198,8 @@ export function LeftRunningCard({ projects }: UiCardProps) {
         {sessions.flatMap(session => {
           const projectId = pageProject(session)
           const name = session.title ?? 'A session'
-          const href = host.agentHref(projectId, session.sessionId)
-          const onClick = () => host.openAgent(projectId, session.sessionId)
+          const href = host.sessionHref(projectId, session.sessionId)
+          const onClick = () => host.openSession(projectId, session.sessionId)
           const ended = session.endedAt !== undefined ? `ended ${formatAge(session.endedAt)}` : session.status === 'running' ? sessionSaid(session.status) : undefined
           return [
             ...session.waiting.map(task => (
@@ -211,7 +211,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                 meta={[name, 'its agent waits on it', `since ${formatAge(task.since)}`]}
                 href={href}
                 onClick={onClick}
-                actions={<StopTask projectId={projectId} agentId={session.sessionId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />}
+                actions={<StopTask projectId={projectId} sessionId={session.sessionId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />}
               />
             )),
             ...session.processes.map(left => {
@@ -230,7 +230,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                   actions={
                     <>
                       <OpenLeft left={left} />
-                      <StopLeft agentId={session.sessionId} left={left} onStopped={() => void reload()} />
+                      <StopLeft sessionId={session.sessionId} left={left} onStopped={() => void reload()} />
                     </>
                   }
                 />

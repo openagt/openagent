@@ -120,11 +120,11 @@ describe('the one button under the box', () => {
   })
 
   test('in a session with no project, the project it has a copy of, by its logo and its name; with none, no project at all', async () => {
-    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, under: ['blog-2'], pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', projectId: SESSIONS_ID, under: ['blog-2'], pickProject: undefined } })
     await waitFor(() => expect(button().textContent).toBe('My blogOpus 5.5 LowAda'))
     expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
     cleanup()
-    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', projectId: SESSIONS_ID, pickProject: undefined } })
     await waitFor(() => expect(button().textContent).toBe('Opus 5.5 LowAda'))
     expect(button().querySelector('[data-project-mark]')).toBeNull()
   })
@@ -218,7 +218,7 @@ describe('the one button under the box', () => {
   })
 
   test('in a session: no project list, the menu the right column alone, and over the box', async () => {
-    renderMenu({ box: { in: 'session', agentId: 'a1', pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', pickProject: undefined } })
     await openMenu(button())
     expect(screen.queryByRole('button', { name: 'pick shop' })).toBeNull()
     expect(popup().className).toContain('w-[28rem]')

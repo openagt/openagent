@@ -56,12 +56,12 @@ test('a session’s tree and files are its own checkout’s', async () => {
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
   const sessions = { 'session-x': { checkout } }
-  assert.deepEqual(await read('tree', { agentId: 'session-x' }, sessions), { source: 'checkout', files: ['a.txt', 'b.txt'] })
-  assert.equal(((await read('content', { agentId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the session’s copy, not the person’s edit in the project folder')
+  assert.deepEqual(await read('tree', { sessionId: 'session-x' }, sessions), { source: 'checkout', files: ['a.txt', 'b.txt'] })
+  assert.equal(((await read('content', { sessionId: 'session-x', path: 'a.txt' }, sessions)) as { text: string }).text, 'a', 'the session’s copy, not the person’s edit in the project folder')
 })
 
 test('a tree read for a session the host does not know yet is starting, from the project HEAD; a read naming no session is gone', async () => {
-  assert.deepEqual(await read('tree', { agentId: 'session-unknown' }), { source: 'starting', files: ['a.txt'] })
+  assert.deepEqual(await read('tree', { sessionId: 'session-unknown' }), { source: 'starting', files: ['a.txt'] })
   assert.deepEqual(await read('tree', {}), { source: 'gone' })
 })
 
@@ -76,17 +76,17 @@ test('a session’s scratch folder is read beside its copies while it holds a fi
   const scratch = scratchFolder(sessionsHome(), id)
   try {
     await mkdir(scratch, { recursive: true })
-    assert.deepEqual(await read('copies', { agentId: id }), { project: 'repo', copies: [] }, 'an empty one is not shown')
+    assert.deepEqual(await read('copies', { sessionId: id }), { project: 'repo', copies: [] }, 'an empty one is not shown')
     await mkdir(join(scratch, 'shots'), { recursive: true })
     await writeFile(join(scratch, 'shots', 'home.png'), 'png')
     await writeFile(join(scratch, 'notes.txt'), 'scratch notes\n')
     await symlink(join(root, 'a.txt'), join(scratch, 'out.txt'))
-    const answer = (await read('copies', { agentId: id })) as { scratch?: { files: string[]; bytes?: number } }
+    const answer = (await read('copies', { sessionId: id })) as { scratch?: { files: string[]; bytes?: number } }
     assert.deepEqual(answer.scratch?.files, ['notes.txt', 'shots/home.png'], 'a link is not followed')
     assert.ok((answer.scratch?.bytes ?? 0) > 0)
-    assert.equal(((await read('content', { agentId: id, repo: 'tmp', path: 'notes.txt' })) as { text: string }).text, 'scratch notes')
-    assert.deepEqual(await read('content', { agentId: id, repo: 'tmp', path: 'out.txt' }), { path: 'out.txt', text: '', truncated: false, binary: false, link: join(root, 'a.txt') }, 'a link out of it says where it points, and nothing of what is there is read')
-    assert.equal(await read('content', { agentId: '..', repo: 'tmp', path: 'notes.txt' }), null)
+    assert.equal(((await read('content', { sessionId: id, repo: 'tmp', path: 'notes.txt' })) as { text: string }).text, 'scratch notes')
+    assert.deepEqual(await read('content', { sessionId: id, repo: 'tmp', path: 'out.txt' }), { path: 'out.txt', text: '', truncated: false, binary: false, link: join(root, 'a.txt') }, 'a link out of it says where it points, and nothing of what is there is read')
+    assert.equal(await read('content', { sessionId: '..', repo: 'tmp', path: 'notes.txt' }), null)
   } finally {
     await rm(join(sessionsHome(), id), { recursive: true, force: true })
   }

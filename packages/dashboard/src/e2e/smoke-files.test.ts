@@ -23,7 +23,7 @@ test('a PDF picked with the + is a tile in the box, goes with the Start, and its
     assert.ok(await box.getByText(`${SPEC.length} B`).isVisible(), 'its size is said')
     await start(page, 'read the spec')
     const session = await runIn('read the spec', ['done'])
-    const log = await demo().callPart<{ events: SessionEvent[] }>('@openagt/sessions', 'log', demo().project.id, { agentId: session.id })
+    const log = await demo().callPart<{ events: SessionEvent[] }>('@openagt/sessions', 'log', demo().project.id, { sessionId: session.id })
     assert.ok('events' in log)
     const files = log.events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? (e.event.files ?? []) : []))
     assert.equal(files.length, 1)

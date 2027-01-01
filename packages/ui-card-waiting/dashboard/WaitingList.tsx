@@ -47,7 +47,7 @@ function useWaitingRows(items: readonly WaitingItem[]) {
     item,
     hint: hoverOf(item),
     since: formatRelative(item.since, ''),
-    href: item.session !== undefined ? host.agentHref(item.projectId, item.session) : pageOf(item),
+    href: item.session !== undefined ? host.sessionHref(item.projectId, item.session) : pageOf(item),
   }))
   return {
     rows,
@@ -138,7 +138,7 @@ export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
             <li key={key} className="@md:col-span-full @md:grid @md:grid-cols-subgrid">
               <Tooltip>
                 <TooltipTrigger
-                  render={<a href={href} {...(session !== undefined ? { onClick: inPlace(() => host.openAgent(projectId, session)) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />}
+                  render={<a href={href} {...(session !== undefined ? { onClick: inPlace(() => host.openSession(projectId, session)) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />}
                 >
                   {row}
                 </TooltipTrigger>

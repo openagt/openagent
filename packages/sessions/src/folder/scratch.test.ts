@@ -113,7 +113,7 @@ test("a process the session left running uses its scratch folder by working in i
   const started: ChildProcess[] = []
   /** A process that waits, carrying the session `id`'s mark and TMPDIR. */
   const left = async (id: string, cwd: string, args: string[] = []): Promise<void> => {
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', ...args], { cwd, env: { ...process.env, AGENT_ID: id, TMPDIR: scratchFolder(home, ID) }, stdio: 'ignore' })
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', ...args], { cwd, env: { ...process.env, OPENAGENT_SESSION_ID: id, TMPDIR: scratchFolder(home, ID) }, stdio: 'ignore' })
     started.push(child)
     await new Promise<void>((done, failed) => child.once('spawn', done).once('error', failed))
   }

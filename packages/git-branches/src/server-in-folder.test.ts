@@ -53,13 +53,13 @@ test("discarding a session's changes and removing its checkout leave the project
     await openInFolder(p.dir, ID, git)
     const before = await stateOf(p.dir)
     const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ options: IN_FOLDER })] }) })
-    assert.equal((await discard(host, { agentId: ID })).ok, false)
-    assert.deepEqual(await checkout(host, { agentId: ID }), { kept: false }, 'no checkout to remove')
-    await removeCheckout(host, { agentId: ID })
+    assert.equal((await discard(host, { sessionId: ID })).ok, false)
+    assert.deepEqual(await checkout(host, { sessionId: ID }), { kept: false }, 'no checkout to remove')
+    await removeCheckout(host, { sessionId: ID })
     assert.deepEqual(await stateOf(p.dir), before)
     // A record that does not say where the session worked: git in its own folder would act on the project's.
     const unsaid = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary()] }) })
-    assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' })
+    assert.deepEqual(await discard(unsaid, { sessionId: ID }), { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' })
     assert.deepEqual(await stateOf(p.dir), before)
   } finally {
     await rm(p.dir, { recursive: true, force: true })
@@ -71,11 +71,11 @@ test("what a session in the project's folder leaves to do is what it changed the
   try {
     const said: unknown[] = []
     const host = rpcHost({ root: p.dir, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ checkout: p.dir, options: IN_FOLDER })], steer: async (_run, line) => void said.push(line) }) })
-    const pending = async () => (await handoff(host, { agentId: ID }))?.pendingFiles
+    const pending = async () => (await handoff(host, { sessionId: ID }))?.pendingFiles
 
     // A leg that changed nothing: the person's changes are theirs.
     await openInFolder(p.dir, ID, git)
-    assert.deepEqual([await pending(), (await worktree(host, { agentId: ID }))?.checkout], [[], { path: p.dir, dirty: false }])
+    assert.deepEqual([await pending(), (await worktree(host, { sessionId: ID }))?.checkout], [[], { path: p.dir, dirty: false }])
     await leaveFolder(p.dir, ID, git)
     assert.deepEqual(await pending(), [])
 
@@ -85,13 +85,13 @@ test("what a session in the project's folder leaves to do is what it changed the
     await writeFile(join(p.dir, 'src', 'new.ts'), 'new\n')
     await writeFile(join(p.dir, 'draft.md'), 'draft, longer now\n')
     assert.deepEqual(await pending(), ['draft.md', 'src/new.ts'])
-    assert.deepEqual((await worktree(host, { agentId: ID }))?.checkout, { path: p.dir, dirty: true })
+    assert.deepEqual((await worktree(host, { sessionId: ID }))?.checkout, { path: p.dir, dirty: true })
     await leaveFolder(p.dir, ID, git)
     // The person goes on with their own afterwards: it is not the session's.
     await writeFile(join(p.dir, 'later.md'), 'mine\n')
-    const left = await handoff(host, { agentId: ID })
+    const left = await handoff(host, { sessionId: ID })
     assert.deepEqual([left?.inFolder, left?.branch, left?.pendingFiles, left?.commits], [true, 'my/work', ['draft.md', 'src/new.ts'], []])
-    assert.deepEqual(await commit(host, { agentId: ID }), { ok: true })
+    assert.deepEqual(await commit(host, { sessionId: ID }), { ok: true })
     assert.deepEqual(said, [{ kind: 'message', text: COMMIT_IN_FOLDER_ASK }])
 
     await git(['add', 'src/new.ts', 'draft.md'], p.dir)

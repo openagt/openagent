@@ -8,7 +8,7 @@ import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 const openSession = vi.fn(async () => ({ ok: true as const }))
 const stopSession = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 const removeSession = vi.fn(async () => ({ ok: true as const }))
-const renameSession = vi.fn(async (_projectId: string, _input: { agentId: string; name: string }): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
+const renameSession = vi.fn(async (_projectId: string, _input: { sessionId: string; name: string }): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 const openSettings = vi.hoisted(() => vi.fn())
 vi.mock('../../../../ui/dashboard/lib/host-services.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../../ui/dashboard/lib/host-services.js')>()
@@ -24,7 +24,7 @@ let detectedEditors: { bin: string; label: string }[] = []
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({ usePreferences: () => prefs, usePreferencesLoaded: () => true, updatePreferences, pinSession }))
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => detectedEditors }))
 
-const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
+const { SessionActionsMenu } = await import('./SessionActionsMenu.js')
 const { ModulesContext, mountedOf } = await import('@openagt/ui/module/testing')
 type MountedAction<P extends import('@openagt/ui/module').ActionPlace> = import('@openagt/ui/module/testing').MountedAction<P>
 const { useStop } = await import('@openagt/sessions/parts')
@@ -49,12 +49,12 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('AgentActionsMenu (#toolbar-menu)', () => {
+describe('SessionActionsMenu (#toolbar-menu)', () => {
   test("the session's menu holds what belongs to the session, and the modules' items after what opens the session's own", async () => {
     const home: MountedAction<'chat.menu'> = { place: 'chat.menu', id: 'open-on-github', label: 'Open on GitHub', offer: () => ({ href: 'https://github.com/o/r' }), package: '@openagt/github', module: 'github', projects: ['p1'] }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.menu': [home] } })}>
-        <AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="my session" onDeleted={vi.fn()} />
+        <SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="my session" onDeleted={vi.fn()} />
       </ModulesContext.Provider>,
     )
     openMenu()
@@ -65,20 +65,20 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
 
   test('Pin pins the session, and Unpin takes its pin off', async () => {
     prefs = { pinnedSessions: ['session-0'] }
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     openMenu()
     fireEvent.click(await screen.findByText('Pin'))
     expect(pinSession).toHaveBeenLastCalledWith('session-1', true)
     cleanup()
     prefs = { pinnedSessions: ['session-0', 'session-1'] }
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     openMenu()
     fireEvent.click(await screen.findByText('Unpin'))
     expect(pinSession).toHaveBeenLastCalledWith('session-1', false)
   })
 
   test('Rename… opens on the name the session has, and saves the one typed; a refusal is said there (#3444)', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="Turning off a setting" />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="Turning off a setting" />)
     openMenu()
     fireEvent.click(await screen.findByText('Rename…'))
     const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Name' })
@@ -92,13 +92,13 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Could not save the name.')
     fireEvent.click(press())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(renameSession.mock.calls).toEqual([['p1', { agentId: 'session-1', name: 'Dark mode' }], ['p1', { agentId: 'session-1', name: 'Dark mode' }]])
+    expect(renameSession.mock.calls).toEqual([['p1', { sessionId: 'session-1', name: 'Dark mode' }], ['p1', { sessionId: 'session-1', name: 'Dark mode' }]])
   })
 
   test("Copy link copies the whole address of the session's page, and says so", async () => {
     const writeText = vi.fn(async () => {})
     Object.assign(navigator, { clipboard: { writeText } })
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     openMenu()
     fireEvent.click(await screen.findByText('Copy link'))
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p1/session-1`)
@@ -106,16 +106,16 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
   })
 
   test('opening the folder addresses this session, whichever checkout it resolves to', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Open project folder'))
-    await waitFor(() => expect(openSession).toHaveBeenCalledWith('p1', { agentId: 'session-1', target: 'files' }))
+    await waitFor(() => expect(openSession).toHaveBeenCalledWith('p1', { sessionId: 'session-1', target: 'files' }))
   })
 
   test("names the folder item for what it opens once the session's worktree is gone (#1195)", async () => {
     // A finished, non-retained session has no checkout of its own, so the item resolves to the project
     // root. Promising "the session's folder" there was a lie the user could not see.
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     expect(await screen.findByText('Open project folder')).toBeTruthy()
     expect(screen.queryByText("Open session's folder")).toBeNull()
@@ -125,7 +125,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     cleanup()
 
     // A retained worktree still exists, so the session wording is honest again.
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} retainedWorktree onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} retainedWorktree onDeleted={vi.fn()} />)
     openMenu()
     expect(await screen.findByText("Open session's folder")).toBeTruthy()
     fireEvent.click(screen.getByText('Open in editor'))
@@ -141,7 +141,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     ] as never
     // The command is the session's coding agent's to say, and comes with the session's read.
     const resume = "mkdir -p '/repo/.openagent/worktrees/session-1' && cd '/repo/.openagent/worktrees/session-1' && claude --resume 45015d11-755b-423c-ae71-8dbfd54f7cce"
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={events} onDeleted={vi.fn()} resumeCommand={resume} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={events} onDeleted={vi.fn()} resumeCommand={resume} />)
     openMenu()
     // The id is visible in its own right: it is the only handle on the conversation off-dashboard.
     expect(await screen.findByText('45015d11')).toBeTruthy()
@@ -154,7 +154,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
   })
 
   test('offers nothing to copy for a session that never reported its coding agent session', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Open in editor')).toBeTruthy())
     expect(screen.queryByText('Copy resume command')).toBeNull()
@@ -163,18 +163,18 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
 
   test('Delete asks to confirm before deleting', async () => {
     const onDeleted = vi.fn()
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="my session" onDeleted={onDeleted} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="my session" onDeleted={onDeleted} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
     // The confirm dialog, not a bare delete: the session and its history go for good.
     await waitFor(() => expect(screen.getByText('Delete this session?')).toBeTruthy())
     expect(removeSession).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(removeSession).toHaveBeenCalledWith('p1', { agentId: 'session-1' }))
+    await waitFor(() => expect(removeSession).toHaveBeenCalledWith('p1', { sessionId: 'session-1' }))
   })
 
   test("the question is the session's it was asked for: with another one shown, it is gone, and nothing is deleted", async () => {
-    const page = (agentId: string) => <AgentActionsMenu projectId="p1" agentId={agentId} events={[]} label={agentId} onDeleted={vi.fn()} />
+    const page = (sessionId: string) => <SessionActionsMenu projectId="p1" sessionId={sessionId} events={[]} label={sessionId} onDeleted={vi.fn()} />
     const { rerender } = render(page('session-1'))
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
@@ -186,13 +186,13 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
   })
 
   test("Delete names what stays and what is lost: a session on a branch keeps its commits; one in the project's folder leaves its changes there; one with no project loses what it did not push", async () => {
-    const { unmount } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    const { unmount } = render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
     expect((await screen.findByText(/and its uncommitted changes forever\. Its commits and pull requests stay\./)).textContent).not.toMatch(/project’s folder/)
     unmount()
 
-    const inFolder = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} inFolder onDeleted={vi.fn()} />)
+    const inFolder = render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} inFolder onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
     await screen.findByText(/Its changes in the project’s folder stay\./)
@@ -200,7 +200,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     inFolder.unmount()
 
     // With no project, its repos are copies in its own folder: what was not pushed goes with it.
-    render(<AgentActionsMenu projectId={SESSIONS_ID} agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId={SESSIONS_ID} sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
     await screen.findByText(/and its folder forever: work that was not pushed is lost\./)
@@ -211,7 +211,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     let done = (_: { ok: true }) => {}
     removeSession.mockImplementationOnce(() => new Promise(resolve => (done = resolve)))
     const onDeleted = vi.fn()
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="my session" onDeleted={onDeleted} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="my session" onDeleted={onDeleted} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
     const confirm = await screen.findByRole('button', { name: 'Delete' })
@@ -229,25 +229,25 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
 
 describe('the live-session action: Stop', () => {
   test('a live session offers Stop, and no Merge while it works', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Stop agent')).toBeTruthy())
     expect(screen.queryByText(/Merge/)).toBeNull()
   })
 
   test('an ended session offers no Stop', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live={false} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live={false} onDeleted={vi.fn()} />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Open in editor')).toBeTruthy())
     expect(screen.queryByText('Stop agent')).toBeNull()
   })
 
   test('a landed Stop reads "Stopping…" until the session is no longer live, and a continued session is stoppable again', async () => {
-    const ui = (live: boolean) => <AgentActionsMenu projectId="p1" agentId="session-menu-stop" events={[]} live={live} onDeleted={vi.fn()} />
+    const ui = (live: boolean) => <SessionActionsMenu projectId="p1" sessionId="session-menu-stop" events={[]} live={live} onDeleted={vi.fn()} />
     const { rerender } = render(ui(true))
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
-    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { agentId: 'session-menu-stop' }))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { sessionId: 'session-menu-stop' }))
     openMenu()
     expect((await screen.findByRole('menuitem', { name: 'Stopping…' })).getAttribute('aria-disabled')).toBe('true')
     rerender(ui(false))
@@ -258,7 +258,7 @@ describe('the live-session action: Stop', () => {
   test('another press of the menu is not a Stop: Stop still reads as Stop while a folder opens', async () => {
     let opened!: (value: { ok: true }) => void
     openSession.mockReturnValueOnce(new Promise(resolve => (opened = resolve)))
-    render(<AgentActionsMenu projectId="p1" agentId="session-menu-open" events={[]} live onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-menu-open" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText("Open session's folder"))
     openMenu()
@@ -268,7 +268,7 @@ describe('the live-session action: Stop', () => {
 
   test('a Stop that reached nothing says why, and holds nothing', async () => {
     stopSession.mockResolvedValueOnce({ ok: false, error: 'This session is on another-box.' })
-    render(<AgentActionsMenu projectId="p1" agentId="session-menu-refused" events={[]} live onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-menu-refused" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
     openMenu()
@@ -283,7 +283,7 @@ describe('the live-session action: Stop', () => {
     }
     render(
       <>
-        <AgentActionsMenu projectId="p1" agentId="session-menu-one" events={[]} live onDeleted={vi.fn()} />
+        <SessionActionsMenu projectId="p1" sessionId="session-menu-one" events={[]} live onDeleted={vi.fn()} />
         <BoxStop />
       </>,
     )
@@ -295,14 +295,14 @@ describe('the live-session action: Stop', () => {
 
   test('a session stopped from the menu and continued later can be stopped again', async () => {
     stopSession.mockClear()
-    const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live onDeleted={vi.fn()} />)
+    const { rerender } = render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
     await waitFor(() => expect(stopSession).toHaveBeenCalledTimes(1))
     openMenu()
     expect(await screen.findByRole('menuitem', { name: 'Stopping…' })).toBeTruthy()
-    rerender(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live={false} onDeleted={vi.fn()} />)
-    rerender(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live onDeleted={vi.fn()} />)
+    rerender(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live={false} onDeleted={vi.fn()} />)
+    rerender(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live onDeleted={vi.fn()} />)
     const stop = await screen.findByRole('menuitem', { name: 'Stop agent' })
     expect(stop.getAttribute('aria-disabled')).toBeNull()
   })
@@ -310,11 +310,11 @@ describe('the live-session action: Stop', () => {
   test('a Stop for A, still out or landed once B is shown, leaves B stoppable', async () => {
     let finish!: () => void
     stopSession.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ ok: true }) }))
-    const ui = (agentId: string) => <AgentActionsMenu projectId="p1" agentId={agentId} events={[]} live onDeleted={vi.fn()} />
+    const ui = (sessionId: string) => <SessionActionsMenu projectId="p1" sessionId={sessionId} events={[]} live onDeleted={vi.fn()} />
     const { rerender } = render(ui('A'))
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
-    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { agentId: 'A' }))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { sessionId: 'A' }))
     rerender(ui('B'))
     openMenu()
     expect((await screen.findByRole('menuitem', { name: 'Stop agent' })).getAttribute('aria-disabled')).toBeNull()
@@ -327,7 +327,7 @@ describe('the live-session action: Stop', () => {
     stopSession.mockClear()
     render(
       <OpenAgentDownContext.Provider value>
-        <AgentActionsMenu projectId="p1" agentId="session-1" events={[]} live onDeleted={vi.fn()} />
+        <SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} live onDeleted={vi.fn()} />
       </OpenAgentDownContext.Provider>,
     )
     openMenu()
@@ -340,7 +340,7 @@ describe('the live-session action: Stop', () => {
 
 describe('the rule above Stop and Delete', () => {
   test('a finished session with something to delete has one rule above it', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} onDeleted={vi.fn()} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     const menu = await screen.findByRole('menu')
     expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(1)
@@ -358,7 +358,7 @@ describe('the editor picker in the menu (#727)', () => {
       { bin: 'code', label: 'VS Code' },
       { bin: 'cursor', label: 'Cursor' },
     ]
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     await openEditorMenu()
     fireEvent.click(await screen.findByText('Cursor'))
     expect(updatePreferences).toHaveBeenCalledWith({ editor: 'cursor' })
@@ -367,7 +367,7 @@ describe('the editor picker in the menu (#727)', () => {
   test('picking Default clears the editor', async () => {
     prefs = { editor: 'cursor' }
     detectedEditors = [{ bin: 'cursor', label: 'Cursor' }]
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     await openEditorMenu()
     // "Default" names the setting a person sets to choose it.
     expect(await screen.findByText('$OPENAGENT_EDITOR, or code')).toBeTruthy()
@@ -383,7 +383,7 @@ describe('the editor picker in the menu (#727)', () => {
   test('shows a stored editor that was not auto-detected as a custom row', async () => {
     prefs = { editor: 'mate' }
     detectedEditors = [{ bin: 'code', label: 'VS Code' }]
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     await openEditorMenu()
     await waitFor(() => expect(screen.getAllByText('mate').length).toBeGreaterThan(0))
   })
@@ -392,7 +392,7 @@ describe('the editor picker in the menu (#727)', () => {
 // An agent's page has one menu, whose button is the session's name.
 describe('the menu of an agent\'s page', () => {
   test('the session\'s menu button is the session\'s name with a small arrow; the whole name on hover', () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="Fix the login page" />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="Fix the login page" />)
     // Named by the name it shows, so a person who says or reads the name finds it.
     const button = screen.getByRole('button', { name: 'Fix the login page, session actions' })
     expect(button.textContent).toBe('Fix the login page')
@@ -402,45 +402,45 @@ describe('the menu of an agent\'s page', () => {
   })
 
   test('a name not known yet is a grey bar in its place, and the menu opens all the same', async () => {
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} />)
     expect(screen.getByTestId('title-placeholder').className).toContain('bg-muted')
     openMenu()
     await waitFor(() => expect(screen.getByText('Open project folder')).toBeTruthy())
   })
 
   test('a name the session was being given comes in letter by letter, as the session\'s row in the list does; one that was only slow to load, or was there from the start, is plain', () => {
-    const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} naming />)
-    rerender(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="Header comes in" />)
+    const { rerender } = render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} naming />)
+    rerender(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="Header comes in" />)
     const button = screen.getByRole('button', { name: /session actions/i })
     expect(button.textContent).toBe('Header comes in')
     expect(button.querySelectorAll('.letter-in').length).toBe('Header comes in'.length)
     cleanup()
-    render(<AgentActionsMenu projectId="p1" agentId="session-2" events={[]} label="Plain from the start" />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-2" events={[]} label="Plain from the start" />)
     expect(screen.getByRole('button', { name: /session actions/i }).querySelectorAll('.letter-in').length).toBe(0)
     cleanup()
     // The bar stays up when the next session is opened: its name was not waited for.
-    const next = render(<AgentActionsMenu projectId="p1" agentId="session-4" events={[]} naming />)
-    next.rerender(<AgentActionsMenu projectId="p1" agentId="session-4" events={[]} label="First name" />)
-    next.rerender(<AgentActionsMenu projectId="p1" agentId="session-5" events={[]} label="Another session" />)
+    const next = render(<SessionActionsMenu projectId="p1" sessionId="session-4" events={[]} naming />)
+    next.rerender(<SessionActionsMenu projectId="p1" sessionId="session-4" events={[]} label="First name" />)
+    next.rerender(<SessionActionsMenu projectId="p1" sessionId="session-5" events={[]} label="Another session" />)
     expect(screen.getByRole('button', { name: /session actions/i }).querySelectorAll('.letter-in').length).toBe(0)
     cleanup()
     // An old session opened: the bar waits for the page's reads, with no name coming.
-    const slow = render(<AgentActionsMenu projectId="p1" agentId="session-3" events={[]} />)
-    slow.rerender(<AgentActionsMenu projectId="p1" agentId="session-3" events={[]} label="Opened later" />)
+    const slow = render(<SessionActionsMenu projectId="p1" sessionId="session-3" events={[]} />)
+    slow.rerender(<SessionActionsMenu projectId="p1" sessionId="session-3" events={[]} label="Opened later" />)
     expect(screen.getByRole('button', { name: /session actions/i }).querySelectorAll('.letter-in').length).toBe(0)
   })
 
   test('the session\'s menu shows and hides the details strip, when the page has one', async () => {
     const onToggle = vi.fn()
-    const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="x" details={{ open: false, onToggle }} />)
+    const { rerender } = render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="x" details={{ open: false, onToggle }} />)
     openMenu()
     fireEvent.click(await screen.findByText('Show details'))
     expect(onToggle).toHaveBeenCalledTimes(1)
-    rerender(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="x" details={{ open: true, onToggle }} />)
+    rerender(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="x" details={{ open: true, onToggle }} />)
     openMenu()
     expect(await screen.findByText('Hide details')).toBeTruthy()
     cleanup()
-    render(<AgentActionsMenu projectId="p1" agentId="session-1" events={[]} label="x" />)
+    render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} label="x" />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Open project folder')).toBeTruthy())
     expect(screen.queryByText(/details/)).toBeNull()

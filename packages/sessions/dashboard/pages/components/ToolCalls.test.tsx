@@ -542,7 +542,7 @@ test('a command that writes a file inline keeps the words the agent gave it: its
 })
 
 describe("a module's card under a row of steps (`chat.call`)", () => {
-  const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.at.slice(17, 19)}-${call.ended.slice(17, 19)}`).join(' | ')}`}</p>
+  const Card = ({ sessionId, working, calls }: UiCallProps) => <p>{`${sessionId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.at.slice(17, 19)}-${call.ended.slice(17, 19)}`).join(' | ')}`}</p>
   const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
   const second = (n: number) => `2026-12-13T10:00:${String(n).padStart(2, '0')}.000Z`
   const steps: ToolStep[] = [
@@ -557,7 +557,7 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
   test('is drawn under the row, given the session and when each step of the row that gave back ran', () => {
     render(
       <ModulesContext.Provider value={modules}>
-        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: true }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: true }}>
           <ToolCalls steps={steps} />
         </CallSession.Provider>
       </ModulesContext.Provider>,
@@ -575,7 +575,7 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
     cleanup()
     render(
       <ModulesContext.Provider value={modules}>
-        <CallSession.Provider value={{ projectId: 'p1', agentId: 'session-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <ToolCalls steps={[bash('ls designs'), bash('designs put x')]} />
         </CallSession.Provider>
       </ModulesContext.Provider>,
@@ -585,7 +585,7 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
 })
 
 describe("a message a module sent for the person, drawn the module's way (`chat.message`)", () => {
-  const Row = ({ agentId, text, at }: UiMessageProps) => <p>{`${agentId} asked in a design: ${text.split('\n')[2]} (${at ?? 'no time'})`}</p>
+  const Row = ({ sessionId, text, at }: UiMessageProps) => <p>{`${sessionId} asked in a design: ${text.split('\n')[2]} (${at ?? 'no time'})`}</p>
   const sent = (text: string) => {
     if (text === 'broken') throw new Error('the module fails to say')
     return text.startsWith('Ana commented on the design')
@@ -593,7 +593,7 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
   const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
   const message = (text: string, projectId = 'p1', at?: string) => (
     <ModulesContext.Provider value={modules}>
-      <CallSession.Provider value={{ projectId, agentId: 'session-1', working: false }}>
+      <CallSession.Provider value={{ projectId, sessionId: 'session-1', working: false }}>
         <ModuleMessage text={text} at={at}>
           <p>as every message: {text}</p>
         </ModuleMessage>

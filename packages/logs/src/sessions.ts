@@ -56,7 +56,7 @@ export interface SessionRow {
 export interface ListedSession {
   projectId: string
   projectName: string
-  agent: SessionRow
+  session: SessionRow
 }
 
 /** Which sessions a list asks for. */
@@ -137,7 +137,7 @@ export async function readSessions({ everywhere = false, limit, kept = [] }: Ses
   const all = newestFirst(read)
   const wanted = new Set(kept)
   const listed = all.filter(({ session }, at) => at < limit || session.status === 'working' || session.status === 'waiting' || wanted.has(session.id))
-  return { sessions: listed.map(({ project, ...one }) => ({ projectId: project?.id ?? NO_PROJECT, projectName: project?.name ?? '', agent: rowOf(one, here) })), whole: all.length <= limit }
+  return { sessions: listed.map(({ project, ...one }) => ({ projectId: project?.id ?? NO_PROJECT, projectName: project?.name ?? '', session: rowOf(one, here) })), whole: all.length <= limit }
 }
 
 /** A session as the search finds it. */

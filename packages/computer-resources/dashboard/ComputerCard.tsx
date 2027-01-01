@@ -108,7 +108,7 @@ function Sessions({ now: { sessions, more } }: { now: Now }) {
         {sessions.map(({ id, projectId = NO_PROJECT, projectName, name, cpu, memory }) => (
           <li key={id} className={row}>
             <span className="flex min-w-0 items-baseline gap-1.5 @max-lg:col-span-2">
-              <a href={host.agentHref(projectId, id)} onClick={inPlace(() => host.openAgent(projectId, id))} className="focus-ring min-w-0 truncate rounded-sm hover:underline">
+              <a href={host.sessionHref(projectId, id)} onClick={inPlace(() => host.openSession(projectId, id))} className="focus-ring min-w-0 truncate rounded-sm hover:underline">
                 {name}
               </a>
               {projectName !== undefined && <span className="shrink-0 text-xs text-faint-foreground">· {projectName}</span>}

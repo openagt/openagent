@@ -652,7 +652,7 @@ html[data-pinned] body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Starting a session (StartAgentForm): the box moves to its place on the session's page, the words in it
+  /* Starting a session (StartSessionForm): the box moves to its place on the session's page, the words in it
      to the chat's first message, the rest of the page changes under them, all on the scale's 180ms.
      The words keep their size on the way: a picture stretched to its new box would warp them. */
   .carrying-box form .ProseMirror,

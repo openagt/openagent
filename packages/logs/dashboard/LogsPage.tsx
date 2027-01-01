@@ -25,14 +25,14 @@ function chipWord(state: string): string {
 type Standing = ReturnType<typeof sessionState>
 
 /** The sessions in order, cut into the days of their last prompts, each day with what its sessions cost together. */
-export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
+export function byDay<R extends { session: SessionRow }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
   const days: { day: string; rows: R[]; cost: number }[] = []
   for (const row of rows) {
-    const day = formatDay(row.agent.promptedAt, now)
+    const day = formatDay(row.session.promptedAt, now)
     const last = days[days.length - 1]
     if (last?.day === day) last.rows.push(row)
     else days.push({ day, rows: [row], cost: 0 })
-    days[days.length - 1]!.cost += row.agent.cost ?? 0
+    days[days.length - 1]!.cost += row.session.cost ?? 0
   }
   return days
 }
@@ -41,8 +41,8 @@ export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: 
 const ENDED = ['done', 'stopped', 'failed']
 
 /** How long a session took, from its start to its end; nothing for one not over, nor for one that waits on the person. */
-function took(agent: SessionRow, standing: Standing): string | undefined {
-  return agent.endedAt && ENDED.includes(chipOf(standing)) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
+function took(session: SessionRow, standing: Standing): string | undefined {
+  return session.endedAt && ENDED.includes(chipOf(standing)) ? formatDuration(Date.parse(session.endedAt) - Date.parse(session.startedAt)) : undefined
 }
 
 /** The time of day a session was last prompted, its day being the heading's. */
@@ -51,24 +51,24 @@ function clock(iso: string): string {
 }
 
 /** Whether the session's question waits on the person. */
-const asks = (agent: SessionRow): boolean => agent.status === 'waiting'
+const asks = (session: SessionRow): boolean => session.status === 'waiting'
 
 /** A session's press: Answer where its question waits, else Review. */
-const pressOf = (agent: SessionRow): string => (asks(agent) ? 'Answer' : 'Review')
+const pressOf = (session: SessionRow): string => (asks(session) ? 'Answer' : 'Review')
 
 /** How a session stands, as its row's line opens: its state's word, with how long it took once it is over ("Done in 11m"). */
-function standingSaid(agent: SessionRow, standing: Standing): string {
+function standingSaid(session: SessionRow, standing: Standing): string {
   const said = standing.word[0]!.toUpperCase() + standing.word.slice(1)
-  const length = took(agent, standing)
+  const length = took(session, standing)
   if (length === undefined) return said
   return chipOf(standing) === 'done' ? `${said} in ${length}` : `${said} after ${length}`
 }
 
 /** The coding agent that ran it and its model, by the names the agent gives them ("Claude Code · Opus 5.5"). */
-function agentSaid(agent: SessionRow, agents: CodingAgent[]): ReactNode {
-  const by = agents.find(option => option.value === agent.driver)
-  const model = agent.model && (by?.models.find(option => option.value === agent.model)?.label ?? agent.model)
-  return <Facts facts={[by?.label ?? agent.driver, model]} />
+function agentSaid(session: SessionRow, agents: CodingAgent[]): ReactNode {
+  const by = agents.find(option => option.value === session.driver)
+  const model = session.model && (by?.models.find(option => option.value === session.model)?.label ?? session.model)
+  return <Facts facts={[by?.label ?? session.driver, model]} />
 }
 
 /** The query's name for the status the list shows. */
@@ -96,9 +96,9 @@ export function LogsPage() {
   const [shown, setShown] = useState(PAGE)
   const { sessions, state, reach } = useSessionList('page', shown)
   const needs = useNeeds()
-  const rows: Row[] = sortSessions(sessions, 'prompted').map(session => {
-    const need = needs.get(sessionKey(session.projectId, session.agent.id))
-    return { ...session, need, standing: sessionState(session.agent, need) }
+  const rows: Row[] = sortSessions(sessions, 'prompted').map(listed => {
+    const need = needs.get(sessionKey(listed.projectId, listed.session.id))
+    return { ...listed, need, standing: sessionState(listed.session, need) }
   })
   const projectsOf = useProjectsOf()
   const personOf = useSessionPeople(sessions, 'logs:people')
@@ -129,10 +129,10 @@ export function LogsPage() {
   const many = scope === null
   // Over every session, not the ones the chip shows, so picking a status moves no column.
   const columns = {
-    who: new Set(rows.map(row => (row.agent.scheduled !== undefined ? 'the scheduler' : row.agent.person)).filter(Boolean)).size > 1,
-    agent: rows.some(row => row.agent.driver !== undefined || row.agent.model !== undefined),
+    who: new Set(rows.map(row => (row.session.scheduled !== undefined ? 'the scheduler' : row.session.person)).filter(Boolean)).size > 1,
+    agent: rows.some(row => row.session.driver !== undefined || row.session.model !== undefined),
     // As wide as the most pull requests a row names: the rows' numbers line up.
-    prs: Math.max(0, ...rows.map(row => row.agent.prs.length)),
+    prs: Math.max(0, ...rows.map(row => row.session.prs.length)),
   }
   const agents = useCodingAgents()
   const phone = useIsMobile()
@@ -166,28 +166,28 @@ export function LogsPage() {
                 {days.map(({ day, rows, cost }) => (
                   <PanelGroup key={day} title={day} {...(cost > 0 ? { count: dollars(cost) } : {})}>
                     {rows.map(row => {
-                      const { projectId, agent, standing, need } = row
+                      const { projectId, session, standing, need } = row
                       const projects = projectsOf(row).map(project => project.label)
-                      const name = sessionName(agent) ?? agent.id
-                      const { prs } = agent
-                      const page = { href: host.agentHref(projectId, agent.id), open: () => host.openAgent(projectId, agent.id) }
+                      const name = sessionName(session) ?? session.id
+                      const { prs } = session
+                      const page = { href: host.sessionHref(projectId, session.id), open: () => host.openSession(projectId, session.id) }
                       return (
                         <PanelRow
-                          key={sessionKey(projectId, agent.id)}
+                          key={sessionKey(projectId, session.id)}
                           state={<SessionMark status={standing.state} />}
                           // As every list names a session; a session with none of its names goes by its id. What it was asked under the pointer.
                           title={name}
-                          titleHint={agent.intent?.trim() || undefined}
+                          titleHint={session.intent?.trim() || undefined}
                           href={page.href}
                           onClick={page.open}
                           meta={[
-                            <span className={sessionLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
+                            <span className={sessionLineTone(standing.state)}>{standingSaid(session, standing)}</span>,
                             // On a phone the time stands in the line, so the name has the row's width and the row keeps its two lines.
-                            phone && <span title={formatDateTime(agent.promptedAt)}>{clock(agent.promptedAt)}</span>,
+                            phone && <span title={formatDateTime(session.promptedAt)}>{clock(session.promptedAt)}</span>,
                             // What its work still needs before it leaves this computer.
                             leftOf(need),
                             // The sidebar lists it under "Pinned"; here it stands in its place.
-                            pins.includes(agent.id) && (
+                            pins.includes(session.id) && (
                               <span className="inline-flex items-center gap-1">
                                 <Pin className="size-3 shrink-0" aria-hidden />
                                 Pinned
@@ -195,13 +195,13 @@ export function LogsPage() {
                             ),
                             // A session with no project names the ones it has copies of.
                             projectId === NO_PROJECT ? ['No project', projects.join(', ')].filter(Boolean).join(' · ') : many && projects[0],
-                            agent.cost !== undefined && dollars(agent.cost),
+                            session.cost !== undefined && dollars(session.cost),
                             // Last, as the part that gives way, and cut in its middle: sessions started the same minute differ only at
                             // their branch's end. A phone, where it has no room, leaves it with its dot to a screen reader.
-                            agent.branch && {
+                            session.branch && {
                               fact: (
-                                <span className="flex min-w-0 font-mono" title={agent.branch}>
-                                  <MiddleCut text={agent.branch} />
+                                <span className="flex min-w-0 font-mono" title={session.branch}>
+                                  <MiddleCut text={session.branch} />
                                 </span>
                               ),
                               className: 'max-md:sr-only',
@@ -209,8 +209,8 @@ export function LogsPage() {
                           ]}
                           columns={
                             <>
-                              {columns.who && <SessionWho agent={agent} person={personOf(row)} />}
-                              {columns.agent && <span className="w-36 truncate max-lg:sr-only">{agentSaid(agent, agents)}</span>}
+                              {columns.who && <SessionWho session={session} person={personOf(row)} />}
+                              {columns.agent && <span className="w-36 truncate max-lg:sr-only">{agentSaid(session, agents)}</span>}
                               {columns.prs > 0 && (
                                 <span className="flex shrink-0 justify-end gap-2 whitespace-nowrap max-md:sr-only" style={{ width: `${columns.prs * 3}rem` }}>
                                   {prs.map(pr => (
@@ -224,8 +224,8 @@ export function LogsPage() {
                           }
                           fact={
                             phone ? undefined : (
-                              <span className="tabular-nums whitespace-nowrap" title={formatDateTime(agent.promptedAt)}>
-                                {clock(agent.promptedAt)}
+                              <span className="tabular-nums whitespace-nowrap" title={formatDateTime(session.promptedAt)}>
+                                {clock(session.promptedAt)}
                               </span>
                             )
                           }
@@ -235,8 +235,8 @@ export function LogsPage() {
                             ? {}
                             : {
                                 actions: (
-                                  <ButtonLink variant={asks(agent) ? 'default' : 'secondary'} size="sm" className="relative" aria-label={`${pressOf(agent)}: ${name}`} href={page.href} onGo={page.open}>
-                                    {pressOf(agent)}
+                                  <ButtonLink variant={asks(session) ? 'default' : 'secondary'} size="sm" className="relative" aria-label={`${pressOf(session)}: ${name}`} href={page.href} onGo={page.open}>
+                                    {pressOf(session)}
                                   </ButtonLink>
                                 ),
                               })}
@@ -256,14 +256,14 @@ export function LogsPage() {
 }
 
 /** Whose session it is, with a small clock where an agent's account started it; the scheduler's clock for one it started on its own. A very old session names nobody: no mark, and the columns after it stay in line with the others. */
-function SessionWho({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
-  if (agent.scheduled !== undefined)
+function SessionWho({ session, person }: { session: SessionRow; person: SessionPerson | undefined }) {
+  if (session.scheduled !== undefined)
     return (
-      <span role="img" aria-label={`Scheduler · /${agent.scheduled}`} title={`Scheduler · /${agent.scheduled}`} className="flex shrink-0">
+      <span role="img" aria-label={`Scheduler · /${session.scheduled}`} title={`Scheduler · /${session.scheduled}`} className="flex shrink-0">
         <SchedulerMark className="size-5" />
       </span>
     )
-  if (!person || !agent.person) return <span aria-hidden className="size-5 shrink-0" />
-  const Mark = agent.startedBy !== undefined ? ClockedPersonMark : PersonMark
-  return <Mark email={agent.person} name={person.name} picture={person.picture} said={person.said} className="size-5" />
+  if (!person || !session.person) return <span aria-hidden className="size-5 shrink-0" />
+  const Mark = session.startedBy !== undefined ? ClockedPersonMark : PersonMark
+  return <Mark email={session.person} name={person.name} picture={person.picture} said={person.said} className="size-5" />
 }

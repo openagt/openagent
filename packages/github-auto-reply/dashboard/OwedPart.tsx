@@ -11,15 +11,15 @@ import type { OwedLine } from '../src/server.js'
 export const WORKING_MS = 5_000
 export const RESTING_MS = 30_000
 
-export function OwedPart({ projectId, agentId, working }: UiSessionProps) {
+export function OwedPart({ projectId, sessionId, working }: UiSessionProps) {
   const host = useModuleHost()
   const lines =
     usePolled<OwedLine[]>(
-      () => rpcClient<typeof import('../src/server.js')>(host).owed(projectId, { agentId }),
+      () => rpcClient<typeof import('../src/server.js')>(host).owed(projectId, { sessionId }),
       [],
       working ? WORKING_MS : RESTING_MS,
-      [projectId, agentId, working],
-      { remember: `github-auto-reply:owed:${projectId}:${agentId}` },
+      [projectId, sessionId, working],
+      { remember: `github-auto-reply:owed:${projectId}:${sessionId}` },
     ).value ?? []
   if (lines.length === 0) return null
   const open = lines.filter(line => line.done === undefined).length

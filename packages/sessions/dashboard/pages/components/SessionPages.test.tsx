@@ -16,10 +16,10 @@ vi.mock('../../../../ui/dashboard/lib/rpc.js', () => ({
   UNREACHABLE_SAID: '',
 }))
 // A session's page, as itself unless a test stands in for it: the stand-in gets what the page is given.
-const agentView = vi.hoisted(() => ({ standIn: null as null | ((props: never) => unknown) }))
-vi.mock('./AgentView.js', async importOriginal => {
-  const real = await importOriginal<typeof import('./AgentView.js')>()
-  return { AgentView: (props: Parameters<typeof real.AgentView>[0]) => (agentView.standIn ? agentView.standIn(props as never) : <real.AgentView {...props} />) }
+const sessionView = vi.hoisted(() => ({ standIn: null as null | ((props: never) => unknown) }))
+vi.mock('./SessionView.js', async importOriginal => {
+  const real = await importOriginal<typeof import('./SessionView.js')>()
+  return { SessionView: (props: Parameters<typeof real.SessionView>[0]) => (sessionView.standIn ? sessionView.standIn(props as never) : <real.SessionView {...props} />) }
 })
 
 const { SessionPages } = await import('./SessionPages.js')
@@ -31,7 +31,7 @@ const SESSION = { id: 'r1', status: 'done', startedAt: '2026-07-19T16:05:44.756Z
 
 const given = (over: Partial<UiSessionPagesProps> = {}): UiSessionPagesProps => ({
   projectId: PROJECT.id,
-  agentId: SESSION.id,
+  sessionId: SESSION.id,
   project: PROJECT,
   projectName: PROJECT.name,
   projects: [PROJECT],
@@ -59,20 +59,20 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
-  agentView.standIn = null
+  sessionView.standIn = null
 })
 
 test('a session just started holds its name’s place in the header, and shows the name once a read has it, which the shell is told', async () => {
   let session: unknown = null
   answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: session }))
-  const props = given({ agentId: 'r2', started: started('r2') })
+  const props = given({ sessionId: 'r2', started: started('r2') })
   show(props)
   expect(await screen.findByTestId('title-placeholder')).toBeTruthy()
-  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', agentId: 'r2', label: undefined, listed: false, gone: false })
+  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', sessionId: 'r2', label: undefined, listed: false, gone: false })
   session = { ...SESSION, id: 'r2', status: 'running', startedAt: new Date().toISOString(), title: 'Fix flaky login test' }
   await waitFor(() => expect(document.querySelector('[title="Fix flaky login test"]')).toBeTruthy(), { timeout: 5000 })
   expect(screen.queryByTestId('title-placeholder')).toBeNull()
-  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', agentId: 'r2', label: 'Fix flaky login test', listed: true, gone: false })
+  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', sessionId: 'r2', label: 'Fix flaky login test', listed: true, gone: false })
 })
 
 test('a session no read has is gone, with the way back to its project; one just started is not, until a read has had it', async () => {
@@ -84,7 +84,7 @@ test('a session no read has is gone, with the way back to its project; one just 
   expect(screen.queryByText('No such session')).toBeNull()
   rerender(<SessionPages {...props} started={{ ...props.started, listed: true }} />)
   expect(await screen.findByText('No such session')).toBeTruthy()
-  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', agentId: SESSION.id, label: undefined, listed: false, gone: true })
+  expect(props.onShown).toHaveBeenLastCalledWith({ projectId: 'app', sessionId: SESSION.id, label: undefined, listed: false, gone: true })
   const back = screen.getByRole('link', { name: 'Back to the project' })
   expect(back.getAttribute('href')).toBe('/app/new')
   fireEvent.click(back)
@@ -93,7 +93,7 @@ test('a session no read has is gone, with the way back to its project; one just 
 
 test('a file picked while an ended session’s continuation went keeps its Context once it lands', async () => {
   answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: SESSION }))
-  agentView.standIn = ({ contextSet, onContinued }: { contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) => (
+  sessionView.standIn = ({ contextSet, onContinued }: { contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) => (
     <div>
       <p>Context: {[...contextSet.context].join(', ')}</p>
       <button onClick={() => contextSet.add('README.md')}>pick README.md</button>

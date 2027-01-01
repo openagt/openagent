@@ -20,7 +20,7 @@ import { askActivity } from '../lib/panes.js'
  * Each label is an item of the row itself (`contents`), so many of them go on in its next lines.
  */
 export function PrLabels({ prs, session }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; session: UiSessionProps }) {
-  const { projectId, agentId, working } = session
+  const { projectId, sessionId, working } = session
   const checksMarks = useViewsAt('pr.checks', projectId)
   const { shown, more } = labelledPrs(prs)
   if (shown.length === 0) return null
@@ -30,7 +30,7 @@ export function PrLabels({ prs, session }: { prs: readonly { number: number; url
         const state = pr.state === undefined ? undefined : prStateOf(pr.state)
         const mark = state ? PR_MARKS[state] : undefined
         const Icon = mark?.Icon ?? GitPullRequest
-        const checks = pr.checks?.length || pr.conflictsWith !== undefined ? <Views views={checksMarks} props={{ projectId, agentId, working, pr: { ...pr, state } }} label="pull request checks" /> : null
+        const checks = pr.checks?.length || pr.conflictsWith !== undefined ? <Views views={checksMarks} props={{ projectId, sessionId, working, pr: { ...pr, state } }} label="pull request checks" /> : null
         return (
           <span
             key={pr.url}

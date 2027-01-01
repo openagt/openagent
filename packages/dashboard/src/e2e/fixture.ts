@@ -23,10 +23,10 @@ const exec = promisify(execFile)
 
 /**
  * The variables that sign a program in as somebody, or name them: what an OpenAgent run hands its
- * agent (`OPENAGENT_*`, `AGENT_ID`, its coding agent's folder, its GitHub token, the git settings
+ * agent (`OPENAGENT_*`, its coding agent's folder, its GitHub token, the git settings
  * that put its account's name on commits), and the logins a person's shell may set.
  */
-const SOMEBODYS = /^(OPENAGENT_|AGENT_ID$|CLAUDE|ANTHROPIC_|CODEX_|OPENAI_|GH_|GITHUB_TOKEN$|GIT_CONFIG_|GIT_AUTHOR_|GIT_COMMITTER_)/
+const SOMEBODYS = /^(OPENAGENT_|CLAUDE|ANTHROPIC_|CODEX_|OPENAI_|GH_|GITHUB_TOKEN$|GIT_CONFIG_|GIT_AUTHOR_|GIT_COMMITTER_)/
 
 /** `env` with no login and no name of whoever runs the demo, an agent or a person: the demo shows none of theirs, and no commit in it is theirs. */
 export function nobodysEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {

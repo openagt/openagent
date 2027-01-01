@@ -3,7 +3,7 @@ import type { SessionEvent } from '../../../src/log/session-event.js'
 import { useAction } from '@openagt/ui/module'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '@openagt/ui/module/sessions'
 import { isPrompt } from '../../../src/browser.js'
-import type { GiveBack, QueuedMessage } from '../components/AgentComposer.js'
+import type { GiveBack, QueuedMessage } from '../components/SessionComposer.js'
 import type { WaitingMessage } from '../components/ChatMessages.js'
 import type { QueuedRow } from '../components/QueuedBar.js'
 import { projectSessions } from '../../parts/server.js'
@@ -35,7 +35,7 @@ function onVisibilityChange(changed: () => void): () => void {
  */
 export function useMessagesOnTheirWay(
   projectId: string,
-  agentId: string,
+  sessionId: string,
   shown: readonly SessionEvent[],
   /** How many prompts the session's log holds before the lines shown. */
   turnsBefore: number,
@@ -69,12 +69,12 @@ export function useMessagesOnTheirWay(
   // The message just sent to an ended session, shown at the end of the feed until its own prompt line
   // arrives: the continuation writes that line only once its coding agent answers, seconds later.
   // Kept per session in this browser, as the waiting ones are, so a reload shows it too.
-  const [sent, setSent] = useState(() => ({ session: agentId, message: keptSending<Sending>(agentId) }))
-  const sending = sent.session === agentId ? sent.message : keptSending<Sending>(agentId)
-  const setSending = useCallback((message: Sending | null) => setSent({ session: agentId, message }), [agentId])
+  const [sent, setSent] = useState(() => ({ session: sessionId, message: keptSending<Sending>(sessionId) }))
+  const sending = sent.session === sessionId ? sent.message : keptSending<Sending>(sessionId)
+  const setSending = useCallback((message: Sending | null) => setSent({ session: sessionId, message }), [sessionId])
   useEffect(() => {
-    if (sent.session === agentId) keepSending(agentId, sent.message)
-  }, [sent, agentId])
+    if (sent.session === sessionId) keepSending(sessionId, sent.message)
+  }, [sent, sessionId])
   // Counted in the whole log: the lines shown are its end, and more of it is shown on a scroll up.
   const prompts = turnsBefore + shown.filter(isPrompt).length
   useEffect(() => {
@@ -92,16 +92,16 @@ export function useMessagesOnTheirWay(
   // to the box: one the person stopped, or one that went on and ended again without it. Kept per session in
   // this browser, so a visit or a reload shows them too, until the session's events say they are read,
   // and each tab open on the session takes the list another tab keeps, so a send there adds to it.
-  const [kept, setKept] = useState(() => ({ session: agentId, messages: keptWaiting<Queued>(agentId) }))
-  const queued = kept.session === agentId ? kept.messages : keptWaiting<Queued>(agentId)
+  const [kept, setKept] = useState(() => ({ session: sessionId, messages: keptWaiting<Queued>(sessionId) }))
+  const queued = kept.session === sessionId ? kept.messages : keptWaiting<Queued>(sessionId)
   const setQueued = useCallback(
-    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ session: agentId, messages: next(was.session === agentId ? was.messages : keptWaiting<Queued>(agentId)) })),
-    [agentId],
+    (next: (was: Queued[]) => Queued[]) => setKept(was => ({ session: sessionId, messages: next(was.session === sessionId ? was.messages : keptWaiting<Queued>(sessionId)) })),
+    [sessionId],
   )
   useEffect(() => {
-    if (kept.session === agentId) keepWaiting(agentId, kept.messages)
-  }, [kept, agentId])
-  useEffect(() => onKeptWaiting<Queued>(agentId, messages => setKept({ session: agentId, messages })), [agentId])
+    if (kept.session === sessionId) keepWaiting(sessionId, kept.messages)
+  }, [kept, sessionId])
+  useEffect(() => onKeptWaiting<Queued>(sessionId, messages => setKept({ session: sessionId, messages })), [sessionId])
   const isRead = useMemo(() => {
     const steered = new Set(shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'steered' && e.event.id !== undefined ? [e.event.id] : [])))
     const starts = shown.filter(isPrompt).map(e => e.event.prompt)
@@ -111,11 +111,11 @@ export function useMessagesOnTheirWay(
   // The model and the effort the last message picked are settled once the session read it: one it did not take is no longer shown.
   // A message this page saw waiting and waits on no longer was read.
   const seenWaiting = useRef(new Set<string>())
-  const sentPick = useSentPick(projectId, agentId)
+  const sentPick = useSentPick(projectId, sessionId)
   useEffect(() => {
     for (const message of queued) seenWaiting.current.add(message.id)
-    sentPickRead(projectId, agentId, id => seenWaiting.current.has(id) && !queued.some(message => message.id === id && !isRead(message)), prompts)
-  }, [projectId, agentId, queued, isRead, prompts, sentPick])
+    sentPickRead(projectId, sessionId, id => seenWaiting.current.has(id) && !queued.some(message => message.id === id && !isRead(message)), prompts)
+  }, [projectId, sessionId, queued, isRead, prompts, sentPick])
   useEffect(() => {
     if (unread.length !== queued.length) setQueued(() => unread)
   }, [unread.length, queued.length]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,13 +184,13 @@ export function useMessagesOnTheirWay(
   const editInBox = useRef<((text: string, attachments?: string[]) => void) | null>(null)
   // The messages sent with Enter are in the chat. Send now has the session read every one it has not yet at
   // once: one press, under the last of them, which says how it went, in that session.
-  const now = useAction(agentId)
-  const queuedNow = useAction(`${agentId}:queued`)
+  const now = useAction(sessionId)
+  const queuedNow = useAction(`${sessionId}:queued`)
   // Taken back, a message's pick of the model and the effort is not the session's. A session that was not told still
   // reads the message: it is shown again (`again`), and why is said where its presses are.
   const withdraw = (id: string, said: typeof now, again: () => void) => {
-    void said.run(() => projectSessions.withdraw(projectId, { agentId, id }), NOT_TAKEN_BACK).then(done => {
-      if (done.ok) dropSentPick(projectId, agentId, id)
+    void said.run(() => projectSessions.withdraw(projectId, { sessionId, id }), NOT_TAKEN_BACK).then(done => {
+      if (done.ok) dropSentPick(projectId, sessionId, id)
       else again()
     })
   }
@@ -211,7 +211,7 @@ export function useMessagesOnTheirWay(
     id: message.id,
     text: message.text,
     ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
-    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => projectSessions.sendNow(projectId, { agentId }), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
+    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => projectSessions.sendNow(projectId, { sessionId }), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
   // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the session's log says
@@ -221,12 +221,12 @@ export function useMessagesOnTheirWay(
   const logged = useMemo(() => queuedInLog(shown), [shown])
   // Taken back or sent from this page: gone from the bar at once, not when the log says so a moment later.
   const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set())
-  useEffect(() => setHandled(new Set()), [agentId])
+  useEffect(() => setHandled(new Set()), [sessionId])
   const handle = (id: string) => setHandled(was => new Set([...was, id]))
   const unhandle = (id: string) => setHandled(was => new Set([...was].filter(other => other !== id)))
   // A send now of one: this page's own (`own`), once the session took it, waits in the chat as the others do.
   const sendQueuedNow = (id: string, own: boolean, sent?: () => void) => () =>
-    void queuedNow.run(() => projectSessions.sendNow(projectId, { agentId, id }), NOT_SENT_NOW).then(done => {
+    void queuedNow.run(() => projectSessions.sendNow(projectId, { sessionId, id }), NOT_SENT_NOW).then(done => {
       if (!done.ok) return
       sent?.()
       if (own) setQueued(was => was.map(other => (other.id === id ? { ...other, later: false } : other)))

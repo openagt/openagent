@@ -4,20 +4,20 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 const startSession = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ projectSessions: { start: startSession } }))
 
-import { useStartAgent } from './use-start-agent.js'
+import { useStartSession } from './use-start-session.js'
 
 afterEach(() => {
   cleanup()
   startSession.mockReset()
 })
 
-describe('useStartAgent', () => {
+describe('useStartSession', () => {
   test('a start that answers a session is one call, with the picks it was given', async () => {
-    startSession.mockResolvedValue({ ok: true, agentId: 'r1' })
-    const { result } = renderHook(() => useStartAgent())
+    startSession.mockResolvedValue({ ok: true, sessionId: 'r1' })
+    const { result } = renderHook(() => useStartSession())
     let started: unknown
     await act(async () => void (started = await result.current.start('p1', 'go', { options: { 'agent-driver': { model: 'opus' } } })))
-    expect(started).toEqual({ ok: true, agentId: 'r1' })
+    expect(started).toEqual({ ok: true, sessionId: 'r1' })
     expect(startSession).toHaveBeenCalledTimes(1)
     expect(startSession).toHaveBeenCalledWith('p1', { prompt: 'go', options: { 'agent-driver': { model: 'opus' } } })
     expect(result.current.error).toBeNull()
@@ -25,7 +25,7 @@ describe('useStartAgent', () => {
 
   test('a refusal is shown as it is, and answers no session', async () => {
     startSession.mockResolvedValue({ ok: false, error: 'Claude Code is not signed in.' })
-    const { result } = renderHook(() => useStartAgent())
+    const { result } = renderHook(() => useStartSession())
     let started: unknown = 'not yet'
     await act(async () => void (started = await result.current.start('p1', 'go')))
     expect(started).toBeUndefined()

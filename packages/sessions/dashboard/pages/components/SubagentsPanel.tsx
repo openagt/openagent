@@ -29,19 +29,19 @@ const CARD_OFFSET = 6 + 1 + 8
 
 export function SubagentsPanel({
   projectId,
-  agentId,
+  sessionId,
   events,
   live,
 }: {
   projectId: string
   /** The main agent. */
-  agentId: string
+  sessionId: string
   /** The main agent's log. */
   events: readonly SessionEvent[]
   /** Whether the main agent's process is working. */
   live: boolean
 }) {
-  const page = panesPage(projectId, agentId)
+  const page = panesPage(projectId, sessionId)
   const asked = useRevealedSubagent(page)
   const rows = useMemo(() => subagentRows(events, live), [events, live])
   const shown = rows.find(row => row.key === asked?.key)
@@ -73,7 +73,7 @@ export function SubagentsPanel({
         ref={list}
         fold={fold}
         page={page}
-        session={{ projectId, agentId }}
+        session={{ projectId, sessionId }}
         rows={rows}
         shown={shown?.key}
         onPick={key => revealSubagent(page, key === shown?.key ? undefined : key)}
@@ -184,7 +184,7 @@ function Span({ row }: { row: SubagentRow }): ReactNode {
 
 
 /** A session, by its project and its id. */
-type Session = { projectId: string; agentId: string }
+type Session = { projectId: string; sessionId: string }
 
 /**
  * One subagent, one line: its state's mark, its name and how long it worked, the compact row of the
@@ -247,7 +247,7 @@ function SubagentItem({ row, session, open, onPick }: { row: SubagentRow; sessio
           </span>
         </TooltipContent>
       </Tooltip>
-      {row.working && row.call.task !== undefined && <StopTask projectId={session.projectId} agentId={session.agentId} task={row.call.task} name={row.name} />}
+      {row.working && row.call.task !== undefined && <StopTask projectId={session.projectId} sessionId={session.sessionId} task={row.call.task} name={row.name} />}
     </li>
   )
 }

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { fakeHost, renderWithHost, SessionsContext } from '@openagt/ui/module/testing'
 import { SAMPLE_CALLS } from './test-utils.js'
-import type { ActiveAgent } from './use-at-work.js'
+import type { ActiveSession } from './use-at-work.js'
 
 const atWork = vi.hoisted(() => vi.fn(async (): Promise<unknown> => []))
 vi.mock('./parts/server.js', () => ({ projectSessions: { doing: async () => ({}) }, sessionsServer: { naming: async () => true, agents: async () => [], atWork } }))
@@ -21,17 +21,17 @@ afterEach(() => {
   forgetRemembered()
 })
 
-const host = fakeHost('@openagt/sessions', { agentHref: (projectId, agentId) => `/${projectId}/${agentId}` })
+const host = fakeHost('@openagt/sessions', { sessionHref: (projectId, sessionId) => `/${projectId}/${sessionId}` })
 const render = (ui: Parameters<typeof renderWithHost>[0]) => renderWithHost(ui, host)
 
-const active = (agentId: string, over: Partial<ActiveAgent> = {}): ActiveAgent => ({
+const active = (sessionId: string, over: Partial<ActiveSession> = {}): ActiveSession => ({
   projectId: 'p1',
   projectName: 'gemstack',
-  agentId: agentId,
+  sessionId: sessionId,
   status: 'running',
   startedAt: '2026-07-25T09:00:00.000Z',
   updatedAt: '2026-07-25T10:00:00.000Z',
-  intent: `working on ${agentId}`,
+  intent: `working on ${sessionId}`,
   ...over,
 })
 
@@ -47,20 +47,20 @@ describe('At work (#1139)', () => {
   })
 
   test('clicking a working agent opens that session', () => {
-    host.openAgent.mockClear()
+    host.openSession.mockClear()
     render(<AtWorkPanel state="fresh" working={[active('r1')]} namesSessions />)
     fireEvent.click(screen.getByText('working on r1'))
     // Project *and* session: a project alone would land on the launcher, which is the regression (#1189).
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'r1')
   })
 
   test("a working agent's row is a link to its session: a Ctrl+click is the browser's, for a new tab", () => {
-    host.openAgent.mockClear()
+    host.openSession.mockClear()
     render(<AtWorkPanel state="fresh" working={[active('r1')]} namesSessions />)
     const row = screen.getByRole('link', { name: /working on r1/ })
     expect(row.getAttribute('href')).toBe('/p1/r1')
     fireEvent.click(row, { ctrlKey: true })
-    expect(host.openAgent).not.toHaveBeenCalled()
+    expect(host.openSession).not.toHaveBeenCalled()
   })
 
   test('a working session with no intent still gets a label', () => {

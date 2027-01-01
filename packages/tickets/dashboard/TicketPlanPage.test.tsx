@@ -1,4 +1,4 @@
-import type { ModuleAgent } from '@openagt/sessions/parts'
+import type { ModuleSession } from '@openagt/sessions/parts'
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
@@ -20,8 +20,8 @@ const TICKET = { file: SLUG, title: 'Do the thing', summary: '', date: '2026-01-
 const PLAN = 'Effort: 2\n\n# [Plan] Do the thing\n\n## The plan\n\nDo it in two steps.'
 
 /** The page over a `show` answer carrying `plan` (or not), and the project's sessions. */
-const render = (plan: string | undefined, agents: ModuleAgent[] = []): FakeHost => {
-  const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: TICKET, ...(plan === undefined ? {} : { plan }) } } }, { p1: agents })
+const render = (plan: string | undefined, sessions: ModuleSession[] = []): FakeHost => {
+  const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: TICKET, ...(plan === undefined ? {} : { plan }) } } }, { p1: sessions })
   renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
   return host
 }
@@ -101,7 +101,7 @@ describe('TicketPlanPage (#685)', () => {
     const sessions = within((await screen.findByText('Sessions on this ticket')).parentElement!)
     expect(sessions.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
     fireEvent.click(sessions.getByRole('link', { name: 'Plan the thing' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-7')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-7')
   })
 
   test('an author still running is said to be writing it, and opened the same way (#1511)', async () => {
@@ -110,7 +110,7 @@ describe('TicketPlanPage (#685)', () => {
     const [press] = sessions.getAllByRole('link')
     expect(press!.querySelector('[title]')?.getAttribute('title')).toMatch(/^Writing its plan/)
     fireEvent.click(press!)
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'session-8')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'session-8')
   })
 
   test('a plan nobody on record wrote shows no resume control (#1511)', async () => {

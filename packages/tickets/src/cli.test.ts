@@ -9,9 +9,9 @@ import { dataScopeAt, dataDir, writeFileWhole } from '@openagt/local-data'
 import { runCli } from './cli.js'
 
 const git = nodeGitRunner()
-// The command reads AGENT_ID from the real environment, and the scheduler sets it for every session it
+// The command reads OPENAGENT_SESSION_ID from the real environment, and the scheduler sets it for every session it
 // starts, this test run included: drop it, so only the one test that sets it on purpose sees it.
-delete process.env['AGENT_ID']
+delete process.env['OPENAGENT_SESSION_ID']
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
 
 /** A project whose data holds two tickets, plus N worktrees of it acting as agents. */
@@ -126,7 +126,7 @@ test('claim writes the lock naming the holder; the second claimer is refused wit
   }
 })
 
-test('the holder is AGENT_ID when the process that started the agent set it, the branch elsewhere, and nobody when detached', async () => {
+test('the holder is OPENAGENT_SESSION_ID when the process that started the agent set it, the branch elsewhere, and nobody when detached', async () => {
   const { root, agents, cleanup } = await rig(1)
   const [a] = agents
   const id = '2026-08-30T10-00-00-000Z'
@@ -135,16 +135,16 @@ test('the holder is AGENT_ID when the process that started the agent set it, the
     // to the command, only the environment and the branch do.
     const wt = join(root, '.branches', `agent-${id}`)
     await git(['worktree', 'add', wt, '-b', `agent-${id}`], root)
-    assert.equal((await run(wt, ['claim', '2026-08-30_a.md'])).json.holder, `agent-${id}`, 'no AGENT_ID: the branch')
+    assert.equal((await run(wt, ['claim', '2026-08-30_a.md'])).json.holder, `agent-${id}`, 'no OPENAGENT_SESSION_ID: the branch')
     assert.equal((await run(wt, ['release', '2026-08-30_a.md'])).code, 0)
-    process.env['AGENT_ID'] = id
+    process.env['OPENAGENT_SESSION_ID'] = id
     try {
       assert.equal((await run(wt, ['claim', '2026-08-30_a.md'])).json.holder, id)
       // The id survives the session's rename: the environment keeps it, the branch does not.
       await git(['branch', '-m', `agent-${id}`, 'agent-named'], wt)
       assert.equal((await run(wt, ['release', '2026-08-30_a.md'])).json.holder, id)
     } finally {
-      delete process.env['AGENT_ID']
+      delete process.env['OPENAGENT_SESSION_ID']
     }
     // Detached, and nobody said who: nothing to claim as.
     await git(['checkout', '--detach'], a!)

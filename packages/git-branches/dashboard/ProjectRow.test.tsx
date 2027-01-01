@@ -39,7 +39,7 @@ const reads = (name: string) => call.mock.calls.filter(([, called]) => called ==
 /** A module's next step for the session's work (`chat.handoff`), offered whenever it is asked. */
 const step: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'step', label: 'Next step', run: async () => ({ ok: true }), package: '@me/steps', module: 'steps', projects: ['p1'] }
 /** Another module's words in the row while the session works (`chat.part` at `summary`). */
-const Summary = ({ agentId, working }: UiSessionProps) => <span>summary {agentId} {String(working)}</span>
+const Summary = ({ sessionId, working }: UiSessionProps) => <span>summary {sessionId} {String(working)}</span>
 const summary = (projects: string[]): MountedView<'chat.part'> => ({ place: 'chat.part', at: 'summary', id: 'changes', View: Summary, package: '@me/changes', projects })
 const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.part': [summary(['p1'])] } })
 
@@ -48,7 +48,7 @@ const WORKING = { working: true, ended: false, saving: false }
 // Each test's own session: what was read of one session's branch answers every place that asks within a second.
 let sessions = 0
 let id = ''
-const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
+const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', sessionId: id, ...ENDED, ...over })
 const draw = (over: Partial<UiChatPartProps> = {}) => renderWithHost(<ProjectRow {...props(over)} />, host, modules)
 const row = () => screen.queryByRole('group', { name: /: its work$/ })
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
@@ -73,13 +73,13 @@ describe('while the agent works', () => {
     expect(row()).toBeNull()
     first.unmount()
     worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: true } }
-    const { rerender } = draw({ ...WORKING, agentId: `${id}-b`, projectName: 'shop' })
+    const { rerender } = draw({ ...WORKING, sessionId: `${id}-b`, projectName: 'shop' })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(row()!.getAttribute('aria-label')).toBe('shop: its work')
     expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-y')
-    expect(call).toHaveBeenCalledWith('p1', 'worktree', { agentId: `${id}-b` })
+    expect(call).toHaveBeenCalledWith('p1', 'worktree', { sessionId: `${id}-b` })
     worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: false } }
-    rerender(<ProjectRow {...props({ ...WORKING, agentId: `${id}-b` })} />)
+    rerender(<ProjectRow {...props({ ...WORKING, sessionId: `${id}-b` })} />)
     await settle()
     expect(row()).toBeTruthy()
   })
@@ -93,7 +93,7 @@ describe('while the agent works', () => {
     expect(row()).toBeNull()
     first.unmount()
     handoff = PUSHED
-    draw({ ...WORKING, agentId: `${id}-b` })
+    draw({ ...WORKING, sessionId: `${id}-b` })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).getByLabelText('1 commit · 1 file · pushed')).toBeTruthy()
     expect(within(row()!).queryByRole('button', { name: 'Next step' })).toBeNull()
@@ -142,7 +142,7 @@ describe('once the agent has ended', () => {
     await settle()
     expect(row()).toBeNull()
     first.unmount()
-    draw({ agentId: `${id}-b`, pr: { number: 3, url: 'https://x/pull/3', state: 'open' } })
+    draw({ sessionId: `${id}-b`, pr: { number: 3, url: 'https://x/pull/3', state: 'open' } })
     await waitFor(() => expect(row()).toBeTruthy())
   })
 
@@ -156,7 +156,7 @@ describe('once the agent has ended', () => {
     worktree = { branch: 'my/work', checkout: { path: '/shop', dirty: false } }
     handoff = { ...inFolder, pendingFiles: [] }
     call.mockClear()
-    draw({ agentId: `${id}-b` })
+    draw({ sessionId: `${id}-b` })
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
     await settle()
     expect(row()).toBeNull()
@@ -168,7 +168,7 @@ describe('once the agent has ended', () => {
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
     expect(within(row()!).getByLabelText('1 commit · 1 file · pushed')).toBeTruthy()
     expect(screen.queryByText(/^summary/)).toBeNull()
-    expect(call).toHaveBeenCalledWith('p1', 'handoff', { agentId: id })
+    expect(call).toHaveBeenCalledWith('p1', 'handoff', { sessionId: id })
   })
 
   test("beside the requests the session opened before, the row says its own request's lines, not the branch's, which would count theirs too; its step is still offered", async () => {
@@ -193,7 +193,7 @@ describe('once the agent has ended', () => {
     expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
     first.unmount()
     // Its lines not read yet: nothing is said in their place.
-    draw({ agentId: `${id}-b`, pr: draft })
+    draw({ sessionId: `${id}-b`, pr: draft })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
   })

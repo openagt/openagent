@@ -11,7 +11,7 @@ import { memorySettings } from '@openagt/plugins/testing'
 import { copiesLine, copyRepos, makeCheckout, projectsToAdd } from './session-steps.js'
 import { makePlace, readBranch, reclaim } from './in-session/support.js'
 import { dropLeftScratches, openScratch, worktreePath, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
-import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
+import { PROJECTS_ENV, projectsLine } from './add.js'
 
 // git-branches' part of a session, on a real repository: what one step answers, the next is given, as
 // sessions does.
@@ -146,7 +146,7 @@ test("a session's commands get its session's scratch folder as their TMPDIR: an 
     await git(['add', '-A'], workspace)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], workspace)
     await git(['merge', '-q', '--ff-only', 'agent-session6'], p.dir)
-    server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: scratch, env: { ...process.env, AGENT_ID: 'session6' }, stdio: 'ignore' })
+    server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: scratch, env: { ...process.env, OPENAGENT_SESSION_ID: 'session6' }, stdio: 'ignore' })
     await new Promise<void>((done, failed) => server!.once('spawn', done).once('error', failed))
     assert.equal((await reclaim(ended, git)).reclaimed, true)
     assert.equal(await exists(join(scratch, 'shot.png')), true, 'served still: kept')
@@ -267,20 +267,20 @@ test('the repos a session is given are checked before anything is made: a name t
 
 test("a session handed the person's projects has them in its agent's environment, with its id, for its `add` command; one handed none has neither", async () => {
   const projectsGiven = [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }]
-  const handed = projectsToAdd('session9', { inProject: false, projects: projectsGiven, resumed: false })
-  assert.deepEqual(handed.env, { [PROJECTS_ENV]: JSON.stringify(projectsGiven), [SESSION_ENV]: 'session9' })
-  assert.deepEqual(projectsToAdd('session10', { inProject: false, projects: [], resumed: false }), { env: {} })
+  const handed = projectsToAdd({ inProject: false, projects: projectsGiven, resumed: false })
+  assert.deepEqual(handed.env, { [PROJECTS_ENV]: JSON.stringify(projectsGiven) })
+  assert.deepEqual(projectsToAdd({ inProject: false, projects: [], resumed: false }), { env: {} })
 })
 
 test("a fresh session with no project is told the names of the projects it may bring in, the rule to ask when it cannot tell, how to add one, and that a repository that is none of them is cloned, not refused; a project it has a copy of is not offered; a resume and a session in a project are told nothing", async () => {
   const options = { projects: [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }], repos: [{ name: 'blog', from: '/w/blog' }] }
-  assert.equal(projectsToAdd('session11', { inProject: false, ...options, resumed: false }).tell, projectsLine(['shop']))
+  assert.equal(projectsToAdd({ inProject: false, ...options, resumed: false }).tell, projectsLine(['shop']))
   assert.equal(
     projectsLine(['shop', 'blog']),
     "Projects you can bring in: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add \"<name>\"`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.",
   )
-  assert.equal(projectsToAdd('session11', { inProject: false, ...options, resumed: true }).tell, undefined)
-  assert.equal(projectsToAdd('session12', { inProject: true, ...options, resumed: false }).tell, undefined)
+  assert.equal(projectsToAdd({ inProject: false, ...options, resumed: true }).tell, undefined)
+  assert.equal(projectsToAdd({ inProject: true, ...options, resumed: false }).tell, undefined)
 })
 
 test('what the agent is told of the copies of its repos: where each is, on which branch, and where it came from', () => {

@@ -36,7 +36,7 @@ test("a session gets the skills of the modules on for it, asked for its agent, l
     )
     const project = { id: 'shop', name: 'shop', dir: repo }
     const linked = async (id: string, agent: { id: string; ownQuestionTool?: boolean }) => {
-      const { path: workspace } = await createCheckout(repo, { agentId: id })
+      const { path: workspace } = await createCheckout(repo, { sessionId: id })
       const ctx = fakeSession({ id, project, workspace, agent, plugins })
       await skills.sessions.afterFolder!(ctx)
       assert.equal(ctx.env['PATH'], process.env['PATH'], 'skills that teach no command add none to its PATH')

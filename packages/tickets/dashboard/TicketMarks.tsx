@@ -29,7 +29,7 @@ export const QUIET_PRESS = 'focus-ring relative z-10 rounded-sm pointer-fine:hov
  */
 export function StageWord({ ticket, standing = false }: { ticket: WorkspaceTicket; standing?: boolean }) {
   const stage: TicketStageId = ticketStage(ticket)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   const title = stage === 'claimed' ? (holder ? `Claimed by ${holder}` : undefined) : stage === 'waiting' ? `Waiting: ${ticket.waiting}` : stage === 'in-review' && ticket.pr ? `In review: ${ticket.pr.label}` : undefined
   return (
     <span className={cn('flex min-w-0 items-center gap-1', stage === 'claimed' && claimWorking(ticket) && 'text-info')} title={title}>
@@ -46,8 +46,8 @@ export function StageWord({ ticket, standing = false }: { ticket: WorkspaceTicke
  * another computer, by its holder's name.
  */
 export function claimSaid(ticket: WorkspaceTicket): string {
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
-  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return holder ?? STAGE_LABEL.claimed
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
+  if (!ticket.lockedBySession || ticket.holderStatus === undefined) return holder ?? STAGE_LABEL.claimed
   const said = claimStanding(ticket.holderStatus)
   return said.charAt(0).toUpperCase() + said.slice(1)
 }
@@ -57,6 +57,6 @@ export function claimSaid(ticket: WorkspaceTicket): string {
  * sessions holds it (pulsing while it works or waits), a still one for any other holder.
  */
 function ClaimMark({ ticket }: { ticket: WorkspaceTicket }) {
-  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="idle" className="size-3" />
+  if (!ticket.lockedBySession || ticket.holderStatus === undefined) return <StateCell state="idle" className="size-3" />
   return <SessionMark status={ticket.holderStatus} className="size-3" />
 }

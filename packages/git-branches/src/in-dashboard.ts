@@ -5,7 +5,7 @@ import { originGit } from './origin-git.js'
 import { syncProjectFolder } from './folder-behind.js'
 import { cleanupCheckouts } from './cleanup.js'
 import { checkoutStamp } from './branch-state.js'
-import { agentIdFromWorktreeDir, worktreeDirEntries, sessionFolder } from '@openagt/sessions/folder'
+import { sessionIdFromFolder, worktreeDirEntries, sessionFolder } from '@openagt/sessions/folder'
 import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
 import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
@@ -117,7 +117,7 @@ async function uncommittedLeft(checkout: string, sessions: readonly SessionSumma
   const read = (): Promise<number> => uncommittedNow(checkout, git)
   const stamp = await checkoutStamp(checkout)
   if (stamp === undefined) return read()
-  const id = agentIdFromWorktreeDir(basename(checkout))
+  const id = sessionIdFromFolder(basename(checkout))
   const session = sessions.find(one => one.id === id)
   return keptRead(uncommittedRead, checkout, `${JSON.stringify([session?.status, session?.promptedAt, session?.endedAt])}\n${stamp}`, CHECKOUT_KEPT_MS, read, () => inTurn(read))
 }
@@ -162,7 +162,7 @@ async function copyWork(root: string, sessionId: string, repo: string, git: GitR
 async function workStamp(project: ProjectRef | undefined, sessions: readonly SessionSummary[]): Promise<string> {
   const said = sessions.map(session => [session.id, session.status, session.branch, session.startedAt, session.endedAt, session.pr, session.copyPrs, session.options?.['git-branches'], session.facts?.['git-branches']?.baseCommit, session.facts?.['git-branches']?.setAside, sessionName(session)])
   const finished = new Set(sessions.flatMap(session => (session.status === 'working' ? [] : [session.id])))
-  const checkouts = project ? (await worktreeDirEntries(project.dir)).filter(entry => finished.has(entry.agentId)).map(entry => entry.path) : []
+  const checkouts = project ? (await worktreeDirEntries(project.dir)).filter(entry => finished.has(entry.sessionId)).map(entry => entry.path) : []
   const copies = await Promise.all(
     sessions.filter(session => finished.has(session.id) && (session.options?.['git-branches']?.repos?.length ?? 0) > 0).map(async session => (await sessionCopies(session.id).catch(() => [])).map(repo => join(sessionFolder(sessionsHome(), session.id), repo))),
   )

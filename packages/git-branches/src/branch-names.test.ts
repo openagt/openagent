@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentBranchName, isAgentBranch, isSafeAgentId } from '@openagt/sessions/folder'
+import { agentBranchName, isAgentBranch, isSafeSessionId } from '@openagt/sessions/folder'
 import { sessionNameOf } from './branch-names.js'
 
 test('sessionNameOf reads the session name off a renamed agent branch (#1725)', () => {
@@ -27,6 +27,6 @@ test('an agent branch is the one a checkout was created on or a renamed one; nev
   assert.equal(isAgentBranch('agent-add-comments'), true)
   assert.equal(isAgentBranch('main'), false)
   assert.equal(isAgentBranch('data'), false)
-  assert.equal(isSafeAgentId('data-2'), true)
-  assert.equal(isSafeAgentId('../data'), false)
+  assert.equal(isSafeSessionId('data-2'), true)
+  assert.equal(isSafeSessionId('../data'), false)
 })

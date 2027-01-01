@@ -9,7 +9,7 @@ import { listCommitFiles, listFiles } from './list.js'
 import { safeRepoPath } from '@openagt/ui/checkout-file'
 import { fileContent, readFileContent, type FileContent } from './read.js'
 
-// A session's files, for the agent page's Files pane, for as long as git still has them. The session's
+// A session's files, for the session page's Files pane, for as long as git still has them. The session's
 // checkout while it exists; once it is reclaimed, the session's branch, local or on origin; once the
 // branch is gone too, the commit its pull request merged as, or, for a session its main agent landed,
 // the last commit its record kept. A session that ended `done`, `failed` or `stopped` on this computer
@@ -21,7 +21,7 @@ import { fileContent, readFileContent, type FileContent } from './read.js'
 // left for is gone, and says so.
 
 /** Where a session's files are read from. */
-export type AgentFilesAt =
+export type SessionFilesAt =
   | { source: 'checkout'; path: string }
   | { source: 'branch'; branch: string; ref: string }
   | { source: 'merge'; number: number; ref: string }
@@ -36,7 +36,7 @@ export type AgentFilesAt =
   | { source: 'gone' }
 
 /** What the pane shows for a session: its files at their last state, and where they were read from. */
-export type AgentTree =
+export type SessionTree =
   | { source: 'checkout' | 'landed' | 'unchanged' | 'starting'; files: string[] }
   | { source: 'branch'; branch: string; files: string[] }
   | { source: 'merge'; number: number; files: string[] }
@@ -62,15 +62,15 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 }
 
 /**
- * Where the session `agentId` of the project the host reads has its files: its checkout, else its
+ * Where the session `sessionId` of the project the host reads has its files: its checkout, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
  * as, else the commit its record kept when it was landed, else, for a session that changed
  * nothing, the default branch, else gone.
  */
-export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
+export async function resolveSessionFiles(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, sessionId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<SessionFilesAt> {
   const root = host.root
   const ask = asker(git, root)
-  const [session] = await projectSessions(host).sessions({ ids: [agentId] }).catch(() => [])
+  const [session] = await projectSessions(host).sessions({ ids: [sessionId] }).catch(() => [])
   // A checkout listed a moment ago may have been reclaimed since, as the session ended: then it is no
   // source, and the session is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = session?.checkout !== undefined && !existsSync(session.checkout)
@@ -114,7 +114,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' |
  * branch, which its checkout is made from (the project's HEAD in a repository with no remote);
  * pending when there is none, or when the branch named is not here.
  */
-async function starting(ask: (args: string[]) => Promise<string>, root: string, git: GitRunner, base: string | undefined): Promise<AgentFilesAt> {
+async function starting(ask: (args: string[]) => Promise<string>, root: string, git: GitRunner, base: string | undefined): Promise<SessionFilesAt> {
   const ref = await commitOf(ask, base ?? (await originDefaultBranch(root, git)) ?? 'HEAD')
   return ref ? { source: 'starting', ref } : { source: 'pending' }
 }
@@ -123,7 +123,7 @@ async function starting(ask: (args: string[]) => Promise<string>, root: string, 
  * The Files pane's answer for a resolved source: every file git sees in a checkout, or the tree of
  * the commit a branch, a merge, a landed session, an unchanged or a starting one is read at.
  */
-export async function readAgentTree(root: string, at: AgentFilesAt, git: GitRunner = nodeGitRunner()): Promise<AgentTree> {
+export async function readSessionTree(root: string, at: SessionFilesAt, git: GitRunner = nodeGitRunner()): Promise<SessionTree> {
   if (at.source === 'pending' || at.source === 'gone') return at
   if (at.source === 'checkout') return { source: 'checkout', files: await listFiles(at.path, git) }
   const files = await listCommitFiles(root, at.ref, git)
@@ -132,7 +132,7 @@ export async function readAgentTree(root: string, at: AgentFilesAt, git: GitRunn
 }
 
 /** One file's contents, from the same source the tree was read from. */
-export async function readAgentFileContent(root: string, at: AgentFilesAt, path: string): Promise<FileContent | null> {
+export async function readSessionFileContent(root: string, at: SessionFilesAt, path: string): Promise<FileContent | null> {
   if (at.source === 'pending' || at.source === 'gone') return null
   if (at.source === 'checkout') return readFileContent(at.path, path)
   if (!safeRepoPath(path)) return null

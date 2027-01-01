@@ -26,16 +26,16 @@ import { HandoffSummary } from './HandoffSummary.js'
  * changed nothing has no row, nor one whose work landed with no request, or whose branch merged.
  */
 export function ProjectRow(session: UiChatPartProps) {
-  const { projectId, agentId, working, ended, saving, projectName, pr, earlierPrs = [] } = session
+  const { projectId, sessionId, working, ended, saving, projectName, pr, earlierPrs = [] } = session
   const host = useModuleHost()
   // The session's checkout, read while it works and again the moment a turn starts or ends.
-  const checkout = useWorktree(host, projectId, agentId, working)
+  const checkout = useWorktree(host, projectId, sessionId, working)
   // What the branch holds (#1023), read once the session has ended, and while it works for what it
   // pushed: that is its work already, though nothing is handed off yet. While the session's clean-up is going, its checkout is
   // being removed, and an empty branch is deleted with it, so a publish offered then turned into
   // "Branch gone" moments later: the answer is only shown then for a branch with commits of its
   // own, which the clean-up keeps.
-  const read = useHandoff(host, { projectId, agentId }, { ended, saving, working, whileWorking: true })
+  const read = useHandoff(host, { projectId, sessionId }, { ended, saving, working, whileWorking: true })
   const kept = read.handoff !== null && read.handoff.exists && !read.handoff.empty
   const { handoff, state } = saving && !kept ? { handoff: null, state: 'unknown' as const } : read
   const known = state !== 'unknown'
@@ -46,8 +46,8 @@ export function ProjectRow(session: UiChatPartProps) {
   // for a branch that holds nothing, which used to hide the row for the seconds until the next
   // read. A row that is there stays while the agent works (it committed: its checkout is clean
   // again) and while an ended agent's branch is still being read, so it never goes and comes back.
-  const last = useRef<{ agentId: string | null; shows: boolean; branch?: string | undefined }>({ agentId: null, shows: false })
-  const same = last.current.agentId === agentId
+  const last = useRef<{ sessionId: string | null; shows: boolean; branch?: string | undefined }>({ sessionId: null, shows: false })
+  const same = last.current.sessionId === sessionId
   const held = same && last.current.shows
   // An ended session's row comes up once its branch is read, all of it at once: shown on the pull
   // request alone, it came up with the request's number and grew the work and the next step a
@@ -58,7 +58,7 @@ export function ProjectRow(session: UiChatPartProps) {
   // The branch is the checkout's, and with none the branch read's; with neither, the one the row
   // last said: the checkout's read answers without one for the moment its folder is being removed.
   const branch = checkout?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
-  last.current = { agentId, shows, branch }
+  last.current = { sessionId, shows, branch }
   // The request's own count, where the branch's is not it: beside the requests opened before it, the
   // branch's count would be theirs too, and a branch the session changed nothing on says nothing of a
   // request whose commits are elsewhere (on GitHub, or on another branch).
@@ -84,7 +84,7 @@ export function ProjectRow(session: UiChatPartProps) {
         )
       }
       pr={pr}
-      actions={ended ? <HandoffOffers projectId={projectId} agentId={agentId} again={again} /> : undefined}
+      actions={ended ? <HandoffOffers projectId={projectId} sessionId={sessionId} again={again} /> : undefined}
       setAside={ended && handoff?.setAside === true}
     />
   )
@@ -99,7 +99,7 @@ function WorkingSummary({ session, pushed }: { session: UiChatPartProps; pushed:
   return (
     <>
       {pushed && <HandoffSummary handoff={pushed} />}
-      <Committing projectId={session.projectId} agentId={session.agentId} working={session.working} />
+      <Committing projectId={session.projectId} sessionId={session.sessionId} working={session.working} />
       <ChatParts at="summary" session={session} />
     </>
   )

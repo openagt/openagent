@@ -47,7 +47,7 @@ export type RpcKind = 'read' | 'act'
 /**
  * One function of a module's server part: called with a JSON object, bounded in size
  * ({@link RpcOptions.maxInput}), its answer JSON. Called in one project (`RpcHost`), the input's
- * `agentId`, when it has one, names the session the call is about. One of a module of the computer's may
+ * `sessionId`, when it has one, names the session the call is about. One of a module of the computer's may
  * be called in none too, and is then handed only what every function is (`RpcComputerHost`).
  */
 export interface RpcFunction<I extends object = object, O = unknown, H extends RpcComputerHost = RpcHost> extends RpcOptions {

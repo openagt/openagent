@@ -2,7 +2,7 @@ import { readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { SessionSummary } from '@openagt/sessions'
 import { homeUrlFor } from './home.js'
-import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickSessionPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended session's work (#799), in the bar above its message box: which of its
 // branch's requests is the session's, and what the bar offers for it. The branch's own facts are
@@ -80,13 +80,13 @@ export interface PrDeps {
  * The session's request and what its branch holds, in the project at `root` or in its copy `repo`.
  * The session's own request first: the one its record names (read live for its state, among its
  * branch's requests, else among the project's: {@link requestElsewhere}), else the first
- * of its branch's requests a session that started when it did opened ({@link pickAgentPr}); whether
+ * of its branch's requests a session that started when it did opened ({@link pickSessionPr}); whether
  * the branch kept going is asked of the latest, the one that last saw it. A branch with none of
  * its own name may carry a request under the name it pushes to ({@link requestCarrying}). None for
  * a session with neither a branch nor a landed commit.
  */
-export async function readSessionPr(root: string, agentId: string, session: SessionSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
-  const at = await workAt(root, agentId, session, repo)
+export async function readSessionPr(root: string, sessionId: string, session: SessionSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
+  const at = await workAt(root, sessionId, session, repo)
   if (!at) return undefined
   const handoff = await (deps.branch ?? readHandoff)(at).catch(() => undefined)
   if (!handoff) return undefined
@@ -98,8 +98,8 @@ export async function readSessionPr(root: string, agentId: string, session: Sess
   const recorded = repo === undefined ? session?.pr : undefined
   const live = recorded ? (listed.find(pr => pr.number === recorded.number) ?? (onGithub ? await requestElsewhere(at.cwd, recorded.url, deps.gitHost ?? projectGitHost) : undefined)) : undefined
   const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, session?.endedAt, deps) : undefined
-  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, session?.startedAt) ?? carried)
-  const latest = pickAgentPr(listed, session?.startedAt, 'latest') ?? pr
+  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickSessionPr(listed, session?.startedAt) ?? carried)
+  const latest = pickSessionPr(listed, session?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
 }
@@ -264,8 +264,8 @@ const TITLE_MAX = 72
  * subjects, oldest first, what one commit's message says past its subject (the `Closes …` lines the
  * agent wrote), and how many files changed by how much. A message git cannot read says nothing more.
  */
-export async function requestText(cwd: string, agentId: string, handoff: Handoff, session: { title?: string | undefined } = {}, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
-  const footer = `Opened from OpenAgent session \`${agentId}\`.`
+export async function requestText(cwd: string, sessionId: string, handoff: Handoff, session: { title?: string | undefined } = {}, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
+  const footer = `Opened from OpenAgent session \`${sessionId}\`.`
   const commits = [...handoff.commits].reverse()
   const only = commits.length === 1 ? commits[0]! : undefined
   // Past the subject, less the co-author lines: the request names its author itself.
@@ -276,7 +276,7 @@ export async function requestText(cwd: string, agentId: string, handoff: Handoff
     .filter(line => !/^co-authored-by:/i.test(line))
     .join('\n')
     .trim()
-  const named = handoff.name !== undefined && handoff.name !== agentId ? handoff.name : undefined
+  const named = handoff.name !== undefined && handoff.name !== sessionId ? handoff.name : undefined
   const title = shortTitle(session.title?.trim() || named || only?.subject || handoff.branch)
   const files = handoff.files.length
   const changed = files > 0 ? `${files} file${files === 1 ? '' : 's'} changed, +${handoff.insertions} −${handoff.deletions}.` : undefined

@@ -7,8 +7,8 @@ import { screenAddress } from '../../src/in-dashboard/screen-address.js'
  * What the session's live screen shows, until `signal` ends it; nothing when the session has no live
  * screen, or it cannot be reached. The bytes are the screen's, to read as data and never to run.
  */
-export async function watchScreen(projectId: string, agentId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | undefined> {
-  const answer = await fetch(screenAddress('stream', projectId, agentId), { signal }).catch(() => undefined)
+export async function watchScreen(projectId: string, sessionId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | undefined> {
+  const answer = await fetch(screenAddress('stream', projectId, sessionId), { signal }).catch(() => undefined)
   return answer?.ok && answer.body ? answer.body : undefined
 }
 
@@ -20,9 +20,9 @@ let before: Promise<unknown> = Promise.resolve()
  * One after another: two letters sent side by side arrive in any order where the connection is
  * slow. Only the pointer's moves and the wheel wait for nothing, as they come faster than answers.
  */
-export function sendToScreen(projectId: string, agentId: string, input: unknown): Promise<boolean> {
+export function sendToScreen(projectId: string, sessionId: string, input: unknown): Promise<boolean> {
   const send = (): Promise<boolean> =>
-    fetch(screenAddress('input', projectId, agentId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }).then(
+    fetch(screenAddress('input', projectId, sessionId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }).then(
       answer => answer.ok,
       () => false,
     )

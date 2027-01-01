@@ -1,9 +1,9 @@
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { CodeWords, Button, Empty, Page, PanelShape, Section, Slot, cn, sessionsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { AddToQueue, useAddToQueue, type ProjectLinks, type QueueStand } from './queue/AddToQueue.js'
-import { heldBack, holderAgent, planLink, ticketLink, withHolder, type TicketAsLink } from '../src/module.js'
+import { heldBack, holderSession, planLink, ticketLink, withHolder, type TicketAsLink } from '../src/module.js'
 import { holdingSession } from './lib/holding-session.js'
 import type { ProjectTickets, WorkspaceTicket } from './lib/types.js'
 import { listTickets } from './lib/list.js'
@@ -46,10 +46,10 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
     () =>
       Promise.all(
         projects.map(async (project): Promise<ProjectRead> => {
-          const [listed, agents] = await Promise.all([listTickets(host, project.id), readAgents(project.id).catch(() => [])])
+          const [listed, sessions] = await Promise.all([listTickets(host, project.id), readSessions(project.id).catch(() => [])])
           if ('error' in listed) return { projectId: project.id, projectName: project.name, tickets: [], error: listed.error }
           const tickets = listed.tickets.map(ticket => {
-            const holder = holderAgent(agents, ticket.lockedBy)
+            const holder = holderSession(sessions, ticket.lockedBy)
             return { ...withHolder(ticket, holdingSession(holder)), ...(holder ? { holderStatus: holder.status } : {}) }
           })
           return { projectId: project.id, projectName: project.name, tickets }

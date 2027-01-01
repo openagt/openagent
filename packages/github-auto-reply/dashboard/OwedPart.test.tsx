@@ -21,9 +21,9 @@ test('each comment the session was handed, open or answered, linked to where it 
     { url: 'https://github.com/o/r/pull/1#discussion_r1', said: "@brillout on #1, src/a.ts line 3: Why? Let's remove?", handed: '2026-12-06T15:18:40.000Z', done: { at: '2026-12-06T15:19:30Z', how: 'https://github.com/o/r/pull/1#discussion_r9' } },
     { url: 'https://github.com/o/r/pull/1#issuecomment-2', said: '@brillout on #1: Apply the review skill.', handed: '2026-12-06T15:19:15.000Z' },
   ])
-  renderWithHost(<OwedPart projectId="p1" agentId="r1" working />, host)
+  renderWithHost(<OwedPart projectId="p1" sessionId="r1" working />, host)
   await waitFor(() => expect(screen.getByRole('region', { name: 'GitHub comments' })).toBeTruthy())
-  expect(call).toHaveBeenCalledWith('p1', 'owed', { agentId: 'r1' })
+  expect(call).toHaveBeenCalledWith('p1', 'owed', { sessionId: 'r1' })
   expect(screen.getByRole('link', { name: '@brillout on #1: Apply the review skill.' }).getAttribute('href')).toBe('https://github.com/o/r/pull/1#issuecomment-2')
   expect(screen.getByText('open')).toBeTruthy()
   expect(screen.getByText('answered')).toBeTruthy()
@@ -32,7 +32,7 @@ test('each comment the session was handed, open or answered, linked to where it 
 
 test('a session handed nothing draws nothing', async () => {
   const { call, host } = hostOf([])
-  const { container } = renderWithHost(<OwedPart projectId="p1" agentId="r1" working={false} />, host)
+  const { container } = renderWithHost(<OwedPart projectId="p1" sessionId="r1" working={false} />, host)
   await waitFor(() => expect(call).toHaveBeenCalled())
   expect(container.textContent).toBe('')
 })

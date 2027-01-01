@@ -82,20 +82,20 @@ test('create: a checkout on agent-<id>, the parent dependencies linked in, .bran
 
 test("create and attach in a session OpenAgent started mark the branch as the session's, and nothing else's (#2577)", async () => {
   const repo = await repoWithOrigin()
-  const before = process.env['AGENT_ID']
+  const before = process.env['OPENAGENT_SESSION_ID']
   try {
-    delete process.env['AGENT_ID']
+    delete process.env['OPENAGENT_SESSION_ID']
     assert.equal((await run(repo, 'create', 'a1')).code, 0)
     assert.deepEqual(await sessionBranches(repo, 'r1'), [], 'no session: no mark')
-    process.env['AGENT_ID'] = 'r1'
+    process.env['OPENAGENT_SESSION_ID'] = 'r1'
     assert.equal((await run(repo, 'create', 'a2')).code, 0)
     await git(['branch', 'later'], repo)
     assert.equal((await run(repo, 'attach', 'a3', 'later')).code, 0)
     assert.deepEqual((await sessionBranches(worktreePath(repo, 'a1'), 'r1')).sort(), ['agent-a2', 'later'], 'read from any worktree of the repository')
     assert.deepEqual(await sessionBranches(repo, 'r2'), [], "another session's are not")
   } finally {
-    if (before === undefined) delete process.env['AGENT_ID']
-    else process.env['AGENT_ID'] = before
+    if (before === undefined) delete process.env['OPENAGENT_SESSION_ID']
+    else process.env['OPENAGENT_SESSION_ID'] = before
     await rm(repo, { recursive: true, force: true })
   }
 })
@@ -118,10 +118,10 @@ test('create and remove refuse an id that is not path-safe, before any git runs'
   try {
     const created = await run(repo, 'create', '../escape')
     assert.equal(created.code, 1)
-    assert.deepEqual(created.out, { ok: false, reason: 'invalid-id', agentId: '../escape' })
-    assert.match(created.err, /not an agent id/)
+    assert.deepEqual(created.out, { ok: false, reason: 'invalid-id', sessionId: '../escape' })
+    assert.match(created.err, /not a session id/)
     assert.equal(await stat(join(repo, '.branches')).then(() => true, () => false), false, 'nothing was created')
-    assert.deepEqual((await run(repo, 'remove', 'a/b')).out, { ok: false, reason: 'invalid-id', agentId: 'a/b' })
+    assert.deepEqual((await run(repo, 'remove', 'a/b')).out, { ok: false, reason: 'invalid-id', sessionId: 'a/b' })
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -208,13 +208,13 @@ test('status: the branch, whether the tree is clean, whether the tip is on the r
     assert.deepEqual(refused.out, { ok: false, reason: 'not-a-worktree', path: leftover })
 
     // In a session OpenAgent started, its folder too: where another repository is cloned to be the session's (#2664).
-    const before = { id: process.env['AGENT_ID'], config: process.env['XDG_CONFIG_HOME'] }
-    process.env['AGENT_ID'] = '2026-12-09T15-09-32-276Z'
+    const before = { id: process.env['OPENAGENT_SESSION_ID'], config: process.env['XDG_CONFIG_HOME'] }
+    process.env['OPENAGENT_SESSION_ID'] = '2026-12-09T15-09-32-276Z'
     process.env['XDG_CONFIG_HOME'] = '/cfg'
     try {
       assert.deepEqual((await run(path, 'status')).out, { ok: true, path, branch: 'agent-a1', clean: true, onRemote: true, sessionFolder: '/cfg/openagent-sessions/2026-12-09T15-09-32-276Z' })
     } finally {
-      for (const [key, value] of [['AGENT_ID', before.id], ['XDG_CONFIG_HOME', before.config]] as const) {
+      for (const [key, value] of [['OPENAGENT_SESSION_ID', before.id], ['XDG_CONFIG_HOME', before.config]] as const) {
         if (value === undefined) delete process.env[key]
         else process.env[key] = value
       }
@@ -231,11 +231,11 @@ test('list: every checkout with the branch it is on now, sized on request', asyn
     await run(repo, 'create', 'a1')
     await run(repo, 'create', 'a2')
     await run(worktreePath(repo, 'a2'), 'name', 'renamed')
-    const rows = (await run(repo, 'list')).out as { agentId: string; path: string; branch?: string; name?: string; sizeBytes?: number }[]
+    const rows = (await run(repo, 'list')).out as { sessionId: string; path: string; branch?: string; name?: string; sizeBytes?: number }[]
     // The name is the branch minus the prefix, and only once the agent named its work: a1 is still on its birth branch.
     assert.deepEqual(rows, [
-      { agentId: 'a1', path: worktreePath(repo, 'a1'), branch: 'agent-a1' },
-      { agentId: 'a2', path: worktreePath(repo, 'a2'), branch: 'agent-renamed', name: 'renamed' },
+      { sessionId: 'a1', path: worktreePath(repo, 'a1'), branch: 'agent-a1' },
+      { sessionId: 'a2', path: worktreePath(repo, 'a2'), branch: 'agent-renamed', name: 'renamed' },
     ])
     const sized = (await run(repo, 'list', '--sizes')).out as { sizeBytes?: number }[]
     assert.equal(sized.length, 2)
@@ -266,7 +266,7 @@ test('remove: a dirty checkout is kept and says so; a committed one is reclaimed
     assert.match(await git(['show', 'agent-add-auth:index.html'], repo), /Welcome/, 'the work stays on its branch')
     await assert.rejects(() => git(['rev-parse', '--verify', 'refs/remotes/origin/agent-add-auth'], repo), 'and nothing reached the remote')
     assert.equal(await isSymlink(join(repo, '.branches', 'agent-add-auth')), false, 'its link went with it')
-    assert.deepEqual((await run(repo, 'remove', 'a1')).out, { ok: false, reason: 'no-checkout', agentId: 'a1' })
+    assert.deepEqual((await run(repo, 'remove', 'a1')).out, { ok: false, reason: 'no-checkout', sessionId: 'a1' })
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -326,7 +326,7 @@ test('prune: removes what the rule allows and reports each checkout it kept, wit
     assert.deepEqual(pruned.out, {
       ok: true,
       removed: ['clean'],
-      skipped: [{ agentId: 'dirty', reason: 'dirty', detail: 'agent-dirty has uncommitted work; the checkout was kept' }],
+      skipped: [{ sessionId: 'dirty', reason: 'dirty', detail: 'agent-dirty has uncommitted work; the checkout was kept' }],
     })
     await assert.rejects(() => stat(worktreePath(repo, 'clean')))
     assert.equal((await stat(worktreePath(repo, 'dirty'))).isDirectory(), true)
@@ -429,7 +429,7 @@ test('name: a name spelled like a checkout directory is a name like any other; i
     assert.deepEqual((await run(path, 'name', 'agent-zz')).out, { ok: true, branch: 'agent-agent-zz' })
     assert.equal((await git(['rev-parse', '--abbrev-ref', 'HEAD'], path)).trim(), 'agent-agent-zz')
     assert.equal(await readlink(join(repo, '.branches', 'agent-agent-zz')), 'agent-a1')
-    assert.deepEqual((await run(repo, 'list')).out, [{ agentId: 'a1', path, branch: 'agent-agent-zz', name: 'agent-zz' }], 'the link beside the checkout is not a checkout')
+    assert.deepEqual((await run(repo, 'list')).out, [{ sessionId: 'a1', path, branch: 'agent-agent-zz', name: 'agent-zz' }], 'the link beside the checkout is not a checkout')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -444,7 +444,7 @@ test('the project is the checkout whose branches/ the command runs under — a p
     const created = await run(project, 'create', 'a1')
     assert.equal(created.code, 0)
     assert.equal((created.out as { path: string }).path, worktreePath(project, 'a1'), 'under the registered project, not the main checkout')
-    assert.deepEqual(((await run(worktreePath(project, 'a1'), 'list')).out as { agentId: string }[]).map(r => r.agentId), ['a1'])
+    assert.deepEqual(((await run(worktreePath(project, 'a1'), 'list')).out as { sessionId: string }[]).map(r => r.sessionId), ['a1'])
     assert.deepEqual((await run(repo, 'list')).out, [], 'the main checkout has none')
     assert.deepEqual((await run(worktreePath(project, 'a1'), 'name', 'nested')).out, { ok: true, branch: 'agent-nested' })
     assert.equal(await readlink(join(project, '.branches', 'agent-nested')), 'agent-a1')
@@ -456,8 +456,8 @@ test('the project is the checkout whose branches/ the command runs under — a p
 test('an id that is not path-safe is refused before the project is even looked for (review)', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'branches-norepo-')))
   try {
-    assert.deepEqual((await run(dir, 'remove', '../x')).out, { ok: false, reason: 'invalid-id', agentId: '../x' })
-    assert.deepEqual((await run(dir, 'create', '../x')).out, { ok: false, reason: 'invalid-id', agentId: '../x' })
+    assert.deepEqual((await run(dir, 'remove', '../x')).out, { ok: false, reason: 'invalid-id', sessionId: '../x' })
+    assert.deepEqual((await run(dir, 'create', '../x')).out, { ok: false, reason: 'invalid-id', sessionId: '../x' })
     // `status <path>` names a directory, and answers about that directory: not a checkout.
     assert.deepEqual((await run(dir, 'status', dir)).out, { ok: false, reason: 'not-a-worktree', path: dir })
     assert.deepEqual((await run(dir, 'attach', 'a1', 'main')).out, { ok: false, reason: 'not-a-repo' })
@@ -516,7 +516,7 @@ test('remove --discard: a dirty checkout goes whatever it holds, nothing is push
     assert.equal((await git(['rev-parse', '--verify', 'refs/heads/agent-d1'], repo)).trim().length, 40, 'the branch and its commit stay')
     assert.equal(await git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/agent-d1'], repo).then(() => true, () => false), false, 'nothing was pushed')
     const missing = await run(repo, 'remove', 'd1', '--discard')
-    assert.deepEqual(missing.out, { ok: false, reason: 'no-checkout', agentId: 'd1' })
+    assert.deepEqual(missing.out, { ok: false, reason: 'no-checkout', sessionId: 'd1' })
     assert.equal(missing.code, 1)
   } finally {
     await rm(repo, { recursive: true, force: true })

@@ -21,10 +21,10 @@ export interface CheckoutSkills {
 /** A new agent's checkout, on a fresh `agent-<id>` branch from `base` or origin's default branch. */
 export async function createCheckout(
   repo: string,
-  opts: { agentId: string; base?: string } & CheckoutSkills,
+  opts: { sessionId: string; base?: string } & CheckoutSkills,
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  const worktree = await addWorktree(repo, { agentId: opts.agentId, branch: agentBranchName(opts.agentId), ...(opts.base ? { base: opts.base } : {}), ...(opts.without ? { without: opts.without } : {}) }, git)
+  const worktree = await addWorktree(repo, { sessionId: opts.sessionId, branch: agentBranchName(opts.sessionId), ...(opts.base ? { base: opts.base } : {}), ...(opts.without ? { without: opts.without } : {}) }, git)
   await settle(repo, worktree.path, git, opts.skills)
   return worktree
 }
@@ -32,10 +32,10 @@ export async function createCheckout(
 /** A continued agent's checkout, back on the branch its work is on; a branch gone everywhere starts again from `base`, or origin's default branch. */
 export async function attachCheckout(
   repo: string,
-  opts: { agentId: string; branch: string; base?: string } & CheckoutSkills,
+  opts: { sessionId: string; branch: string; base?: string } & CheckoutSkills,
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  const worktree = await attachWorktree(repo, { agentId: opts.agentId, branch: opts.branch, ...(opts.base ? { base: opts.base } : {}), ...(opts.without ? { without: opts.without } : {}) }, git)
+  const worktree = await attachWorktree(repo, { sessionId: opts.sessionId, branch: opts.branch, ...(opts.base ? { base: opts.base } : {}), ...(opts.without ? { without: opts.without } : {}) }, git)
   await settle(repo, worktree.path, git, opts.skills)
   return worktree
 }

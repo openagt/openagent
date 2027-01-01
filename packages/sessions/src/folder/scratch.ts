@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, readlink, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { AGENT_ID_ENV } from './agent-id.js'
-import { isSafeAgentId, SCRATCH_DIR } from './names.js'
+import { SESSION_ID_ENV } from './session-id.js'
+import { isSafeSessionId, SCRATCH_DIR } from './names.js'
 import { listSessionFolders, sessionFolder } from './session-folders.js'
 
 // A session's scratch folder: `tmp/` in its session's folder, beside its checkout and its copies
@@ -51,7 +51,7 @@ export type ScratchDrop = 'empty' | 'unused' | 'all'
  */
 export async function dropScratch(home: string, id: string, how: ScratchDrop, opts: { repo?: string; inUse?: ScratchUse } = {}): Promise<void> {
   const inUse = opts.inUse ?? scratchInUse
-  if (!isSafeAgentId(id)) return
+  if (!isSafeSessionId(id)) return
   const folder = sessionFolder(home, id)
   const path = scratchFolder(home, id)
   const mark = join(folder, SCRATCH_GOES)
@@ -92,7 +92,7 @@ export async function leftScratches(home: string, repo: string): Promise<string[
 
 /**
  * Whether a process the session `id` left running uses the folder `path`: one carrying the
- * session's mark (`AGENT_ID`, as Left running finds them), whose working folder, an open file, or
+ * session's mark (`OPENAGENT_SESSION_ID`, as Left running finds them), whose working folder, an open file, or
  * an argument of its command line is in it, as a server serving files from it has. Every process
  * of the session has it as its `TMPDIR`, which alone is no use of it. Read from `/proc`, Linux only:
  * elsewhere nothing is found to use it. This process is never one.
@@ -109,7 +109,7 @@ export async function scratchInUse(path: string, id: string, proc = '/proc'): Pr
       }
       return false
     })
-  const marked = `${AGENT_ID_ENV}=${id}`
+  const marked = `${SESSION_ID_ENV}=${id}`
   const uses = async (pid: string): Promise<boolean> => {
     if (Number(pid) === process.pid) return false
     const dir = join(proc, pid)

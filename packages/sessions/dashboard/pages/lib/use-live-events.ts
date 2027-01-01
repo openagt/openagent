@@ -58,8 +58,8 @@ function retryDelay(attempt: number): number {
  * The key the feed a session last had on this page is remembered under: going back to a session shows its
  * chat at once, while its replay comes, as the chat it was and not its first prompt alone.
  */
-function feedKey(projectId: string | null, agentId: string | null | undefined): string | null {
-  return projectId && agentId ? `live-feed:${projectId}:${agentId}` : null
+function feedKey(projectId: string | null, sessionId: string | null | undefined): string | null {
+  return projectId && sessionId ? `live-feed:${projectId}:${sessionId}` : null
 }
 
 function lastFeed(key: string | null): LogWindow {
@@ -69,8 +69,8 @@ function lastFeed(key: string | null): LogWindow {
 /** How long a batch that could not be read is not asked for again: the reader is still at the top, and would ask at once. */
 const OLDER_RETRY_MS = 2000
 
-export function useLiveEvents(projectId: string | null, agentId?: string | null): LiveEvents {
-  const key = feedKey(projectId, agentId)
+export function useLiveEvents(projectId: string | null, sessionId?: string | null): LiveEvents {
+  const key = feedKey(projectId, sessionId)
   // The events with the session they are of: the page swaps sessions without a remount, and for the frame
   // before the effect below runs, one session's events must not show as the next one's.
   const [feed, setFeed] = useState<{ key: string | null; window: LogWindow }>(() => ({ key, window: lastFeed(key) }))
@@ -93,14 +93,14 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   // Another session, or one just started, is a feed of its own: it starts as that session's feed was last
   // seen here, or empty, and the live tail streams the session in as soon as its diary exists.
   useEffect(() => {
-    const key = feedKey(projectId, agentId)
+    const key = feedKey(projectId, sessionId)
     show(key, lastFeed(key))
     setOlderFor(null)
     setLost(false)
     setWriting('')
     setThinking('')
     setReplayedFor(null)
-    if (!projectId || !agentId) return
+    if (!projectId || !sessionId) return
     let channel: EventChannel | undefined
     let cancelled = false
     let attempt = 0
@@ -139,7 +139,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
       const mine = ++opening
       // From the first line held, so the replay brings at least what is on screen.
       const from = page.current.key === key && page.current.window.events.length > 0 ? page.current.window.from : undefined
-      void openEvents(projectId, agentId, from).then(ch => {
+      void openEvents(projectId, sessionId, from).then(ch => {
         if (cancelled || mine !== opening) {
           void ch.close()
           return
@@ -171,7 +171,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           }
           if (event.kind === 'stream-sync') {
             swap()
-            setReplayedFor(agentId)
+            setReplayedFor(sessionId)
             return
           }
           // A thought being written is the live row's until the whole thought, or anything after it, comes.
@@ -241,8 +241,8 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
       document.removeEventListener('visibilitychange', onVisibility)
       close()
     }
-    // agentId is a dependency: selecting another agent must resubscribe to that agent's log (#749).
-  }, [projectId, agentId])
+    // sessionId is a dependency: selecting another agent must resubscribe to that agent's log (#749).
+  }, [projectId, sessionId])
 
   // An agent's own tail (#749) holds nothing but that agent, so the feed is its own log, whole from its first line held: also the
   // second `session` boundary a resumed session (#762) appends to the SAME journal, where slicing
@@ -258,7 +258,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   const asked = useRef<{ key: string; before: number } | null>(null)
   const loadOlder = useCallback(
     function loadOlder(before: number): void {
-      if (!projectId || !agentId || key === null) return
+      if (!projectId || !sessionId || key === null) return
       if (reading.current === key) {
         if (asked.current?.key !== key || before < asked.current.before) asked.current = { key, before }
         return
@@ -274,7 +274,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         // Still before the lines held: a batch read meanwhile did not reach it.
         if (next?.key === key && page.current.key === key && next.before < page.current.window.from) loadOlder(next.before)
       }
-      void projectSessions.logBefore(projectId, { agentId, before, ...(mine.events.length > 0 && mine.from > before ? { upTo: mine.from } : {}) }).then(
+      void projectSessions.logBefore(projectId, { sessionId, before, ...(mine.events.length > 0 && mine.from > before ? { upTo: mine.from } : {}) }).then(
         batch => {
           if (page.current.key !== key) return done()
           const was = page.current.window
@@ -287,7 +287,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         () => void setTimeout(done, OLDER_RETRY_MS),
       )
     },
-    [projectId, agentId, key, show],
+    [projectId, sessionId, key, show],
   )
-  return { events: window.events, window, loadOlder, loadingOlder: olderFor === key && key !== null, lost, writing, thinking, replayed: replayedFor === agentId }
+  return { events: window.events, window, loadOlder, loadingOlder: olderFor === key && key !== null, lost, writing, thinking, replayed: replayedFor === sessionId }
 }

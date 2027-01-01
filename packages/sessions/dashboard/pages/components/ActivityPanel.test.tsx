@@ -12,7 +12,7 @@ const { ActivityPanel } = await import('./ActivityPanel.js')
 
 afterEach(cleanup)
 
-const session: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
+const session: UiChatPartProps = { projectId: 'p1', sessionId: 'r1', working: false, ended: true, saving: false }
 const base = { runsOn: 'This computer', background: [], subagents: [], session }
 const part = (name: string) => screen.getByRole('region', { name })
 const rows = (name: string) => [...part(name).querySelectorAll('.truncate:not(.truncate .truncate)')].map(row => row.textContent)
@@ -108,11 +108,11 @@ describe("a session's Activity panel", () => {
     expect(within(part('Background tasks')).getAllByRole('button', { name: /^Stop / }).map(button => button.getAttribute('aria-label'))).toEqual(['Stop Count README lines', 'Stop pnpm test'])
     fireEvent.click(within(part('Background tasks')).getByRole('button', { name: 'Stop Count README lines' }))
     fireEvent.click(within(part('Background tasks')).getByRole('button', { name: 'Stop pnpm test' }))
-    expect(stopTask.mock.calls).toEqual([['p1', { agentId: 'r1', task: 'aac4' }], ['p1', { agentId: 'r1', task: 't1' }]])
+    expect(stopTask.mock.calls).toEqual([['p1', { sessionId: 'r1', task: 'aac4' }], ['p1', { sessionId: 'r1', task: 't1' }]])
   })
 
   test("its Changes hold the modules' rows, told the session's work", () => {
-    const Row = (props: UiChatPartProps) => <div data-work-row>{`${props.projectId} ${props.agentId} ${props.ended}`}</div>
+    const Row = (props: UiChatPartProps) => <div data-work-row>{`${props.projectId} ${props.sessionId} ${props.ended}`}</div>
     render(
       <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Row, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
         <ActivityPanel {...base} />

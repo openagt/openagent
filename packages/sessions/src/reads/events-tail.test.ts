@@ -5,7 +5,7 @@ import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionEvent } from '../log/session-event.js'
-import { partialReader, tailEvents, tailAgentEvents, type TailTarget } from './events-tail.js'
+import { partialReader, tailEvents, tailSessionEvents, type TailTarget } from './events-tail.js'
 
 const line = (message: string): string => JSON.stringify({ kind: 'log', message } satisfies SessionEvent) + '\n'
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
@@ -121,7 +121,7 @@ test('tailEvents reports the replay boundary even when the log does not exist ye
 
 // The relocating tail: while a session has its checkout, its diary is a file there; when the session is
 // recorded and the checkout removed, the diary is the finished session's lines, read whole from the
-// project's sessions provider. tailAgentEvents asks again when the tailed file disappears and sends
+// project's sessions provider. tailSessionEvents asks again when the tailed file disappears and sends
 // the finished lines past the count it already delivered — once, with no replay.
 
 /** A finished session's lines, as the sessions provider answers them: the diary file's lines, in order. */
@@ -130,7 +130,7 @@ async function finished(path: string): Promise<{ finished: SessionEvent[] }> {
   return { finished: (await readFile(path, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l) as SessionEvent) }
 }
 
-test('tailAgentEvents follows the diary into the finished session: missed lines arrive exactly once', async () => {
+test('tailSessionEvents follows the diary into the finished session: missed lines arrive exactly once', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'worktree-events.jsonl')
   const archive = join(cwd, 'archived-events.jsonl')
@@ -138,7 +138,7 @@ test('tailAgentEvents follows the diary into the finished session: missed lines 
   const seen: string[] = []
   let sync = 0
   const { rename } = await import('node:fs/promises')
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => ((await import('node:fs')).existsSync(live) ? { file: live } : finished(archive)),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -162,14 +162,14 @@ test('tailAgentEvents follows the diary into the finished session: missed lines 
   }
 })
 
-test('tailAgentEvents does not replay a fully-consumed diary once the session is finished', async () => {
+test('tailSessionEvents does not replay a fully-consumed diary once the session is finished', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'worktree-events.jsonl')
   const archive = join(cwd, 'archived-events.jsonl')
   await writeFile(live, line('one') + line('two'))
   const seen: string[] = []
   const { copyFile, rm: rmFile } = await import('node:fs/promises')
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => ((await import('node:fs')).existsSync(live) ? { file: live } : finished(archive)),
     e => void (e.kind === 'log' && seen.push(e.message)),
   )
@@ -186,7 +186,7 @@ test('tailAgentEvents does not replay a fully-consumed diary once the session is
   }
 })
 
-test('tailAgentEvents still follows a diary that moves to another file, carrying its offset', async () => {
+test('tailSessionEvents still follows a diary that moves to another file, carrying its offset', async () => {
   const cwd = await tmpWorkspace()
   const first = join(cwd, 'first.jsonl')
   const second = join(cwd, 'second.jsonl')
@@ -194,7 +194,7 @@ test('tailAgentEvents still follows a diary that moves to another file, carrying
   const seen: string[] = []
   const { rename } = await import('node:fs/promises')
   const { existsSync } = await import('node:fs')
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => ({ file: existsSync(first) ? first : second }),
     e => void (e.kind === 'log' && seen.push(e.message)),
   )
@@ -212,7 +212,7 @@ test('tailAgentEvents still follows a diary that moves to another file, carrying
   }
 })
 
-test('tailAgentEvents stays put while the resolver has no better answer', async () => {
+test('tailSessionEvents stays put while the resolver has no better answer', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'worktree-events.jsonl')
   const archive = join(cwd, 'archived-events.jsonl')
@@ -220,7 +220,7 @@ test('tailAgentEvents stays put while the resolver has no better answer', async 
   const seen: string[] = []
   const { copyFile, rm: rmFile } = await import('node:fs/promises')
   let archiveVisible = false
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     // The window where the live file is gone but the finished session is not readable yet: the
     // resolver answers undefined (a deleted session resolves like this forever), and the tail
     // must idle rather than hop somewhere wrong — then catch up once the finished session appears.
@@ -243,14 +243,14 @@ test('tailAgentEvents stays put while the resolver has no better answer', async 
   }
 })
 
-test('tailAgentEvents finds a diary it never saw in its checkout: a short session, started and recorded between two polls (#1774)', async () => {
+test('tailSessionEvents finds a diary it never saw in its checkout: a short session, started and recorded between two polls (#1774)', async () => {
   const cwd = await tmpWorkspace()
   const checkout = join(cwd, 'checkout', 'diary.jsonl') // never exists: the session came and went
   const recorded = join(cwd, 'recorded-diary.jsonl')
   const seen: string[] = []
   let sync = 0
   const { existsSync } = await import('node:fs')
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => (existsSync(recorded) ? finished(recorded) : { file: checkout }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -268,13 +268,13 @@ test('tailAgentEvents finds a diary it never saw in its checkout: a short sessio
   }
 })
 
-test('tailAgentEvents on a diary that is nowhere yet: the file once it has a home, and the replay marker only after its lines (#1774)', async () => {
+test('tailSessionEvents on a diary that is nowhere yet: the file once it has a home, and the replay marker only after its lines (#1774)', async () => {
   const cwd = await tmpWorkspace()
   const live = join(cwd, 'diary.jsonl')
   const seen: string[] = []
   let sync = 0
   let home = false
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => (home ? { file: live } : { pending: true }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -300,10 +300,10 @@ test('tailAgentEvents on a diary that is nowhere yet: the file once it has a hom
   }
 })
 
-test('tailAgentEvents on a session already finished: every line, then the replay marker, and nothing follows', async () => {
+test('tailSessionEvents on a session already finished: every line, then the replay marker, and nothing follows', async () => {
   const seen: string[] = []
   let sync = 0
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => ({ finished: [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as SessionEvent[] }),
     e => void (e.kind === 'log' && seen.push(e.message)),
     () => sync++,
@@ -317,13 +317,13 @@ test('tailAgentEvents on a session already finished: every line, then the replay
   }
 })
 
-test('tailAgentEvents reads the message or the thought being written beside the diary: each change once, and empty once it is whole', async () => {
+test('tailSessionEvents reads the message or the thought being written beside the diary: each change once, and empty once it is whole', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const live = join(cwd, 'r1.live')
   await writeFile(diary, line('one'))
   const partials: Array<{ text: string; thought?: true }> = []
-  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), () => {}, undefined, partialReader(partial => partials.push(partial)))
+  const stop = tailSessionEvents<SessionEvent>(async () => ({ file: diary }), () => {}, undefined, partialReader(partial => partials.push(partial)))
   try {
     await sleep(200)
     assert.deepEqual(partials, [])
@@ -346,14 +346,14 @@ test('tailAgentEvents reads the message or the thought being written beside the 
   }
 })
 
-test('tailAgentEvents keeps asking after a session finished: a resume is followed from its first new line, and its end too', async () => {
+test('tailSessionEvents keeps asking after a session finished: a resume is followed from its first new line, and its end too', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const leg1 = [{ kind: 'log', message: 'one' }, { kind: 'log', message: 'two' }] as SessionEvent[]
   let answer: TailTarget<SessionEvent> = { finished: leg1 }
   const asks: (boolean | undefined)[] = []
   const seen: string[] = []
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async opts => {
       asks.push(opts?.cached)
       return answer
@@ -384,12 +384,12 @@ test('tailAgentEvents keeps asking after a session finished: a resume is followe
   }
 })
 
-test('tailAgentEvents on a diary rewritten in place: a session continued in the checkout it kept sends only its new lines', async () => {
+test('tailSessionEvents on a diary rewritten in place: a session continued in the checkout it kept sends only its new lines', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   await writeFile(diary, line('one') + line('two'))
   const seen: string[] = []
-  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && seen.push(e.message)))
+  const stop = tailSessionEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && seen.push(e.message)))
   try {
     await sleep(200)
     assert.deepEqual(seen, ['one', 'two'])
@@ -411,10 +411,10 @@ test('tailAgentEvents on a diary rewritten in place: a session continued in the 
   }
 })
 
-test('tailAgentEvents on a diary that is nowhere yet and turns up finished: its lines, then the replay marker', async () => {
+test('tailSessionEvents on a diary that is nowhere yet and turns up finished: its lines, then the replay marker', async () => {
   const order: string[] = []
   let finished = false
-  const stop = tailAgentEvents<SessionEvent>(
+  const stop = tailSessionEvents<SessionEvent>(
     async () => (finished ? { finished: [{ kind: 'log', message: 'one' }] as SessionEvent[] } : { pending: true }),
     e => void (e.kind === 'log' && order.push(e.message)),
     () => order.push('boundary'),
@@ -432,13 +432,13 @@ test('tailAgentEvents on a diary that is nowhere yet and turns up finished: its 
   }
 })
 
-test('tailAgentEvents on a diary that is there and still empty: the replay marker waits for its first lines', async () => {
+test('tailSessionEvents on a diary that is there and still empty: the replay marker waits for its first lines', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const order: string[] = []
   // The file exists before anything is in it: what a writer leaves between creating it and writing.
   await writeFile(diary, '')
-  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
+  const stop = tailSessionEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
   try {
     await sleep(1400)
     assert.deepEqual(order, [], 'no boundary over a file that holds nothing: it would say an empty replay')
@@ -451,11 +451,11 @@ test('tailAgentEvents on a diary that is there and still empty: the replay marke
   }
 })
 
-test('tailAgentEvents on a checkout whose diary is not written yet: the replay marker waits for the file', async () => {
+test('tailSessionEvents on a checkout whose diary is not written yet: the replay marker waits for the file', async () => {
   const cwd = await tmpWorkspace()
   const diary = join(cwd, 'r1.jsonl')
   const order: string[] = []
-  const stop = tailAgentEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
+  const stop = tailSessionEvents<SessionEvent>(async () => ({ file: diary }), e => void (e.kind === 'log' && order.push(e.message)), () => order.push('boundary'))
   try {
     await sleep(300)
     assert.deepEqual(order, [], 'no boundary over a file that is not there: it would say an empty replay')

@@ -204,7 +204,7 @@ describe('TicketsPage (#1144)', () => {
     renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host)
     // Named as its session, and how that session stands.
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', session.id)
+    expect(host.openSession).toHaveBeenCalledWith('p1', session.id)
   })
 })
 

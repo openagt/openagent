@@ -125,7 +125,7 @@ export function BoxMenu({
     }),
     [phone, text],
   )
-  const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
+  const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.sessionId}`)
   const lines = Object.values(said)
   const entries = lines.flatMap(line => line.short ?? [])
   const tip = [...lines.map(line => line.words), setup.said].filter(Boolean).join(' · ')
@@ -307,7 +307,7 @@ function DesktopMenu({ side, wide, box, over, open, button, back, children }: { 
 /** Between the menu and what it stands by. */
 const MENU_GAP = 6
 
-/** The menu's width on the New session page, where the page has the room: each row's picks on one line. The box's tray takes it too while the menu is open (`StartAgentForm`, #3369). */
+/** The menu's width on the New session page, where the page has the room: each row's picks on one line. The box's tray takes it too while the menu is open (`StartSessionForm`, #3369). */
 const MIDDLE_WIDTH = 896
 
 /**

@@ -21,13 +21,13 @@ export interface PullRequestMergedArgs {
 export type PullRequestMerged = (args: PullRequestMergedArgs) => Promise<readonly string[]>
 
 /** An issue, by its address on its tracker, and the agents assigned to it: each a session's id or a branch, the one working on it now first. */
-export interface AssignedAgents {
+export interface AssignedSessions {
   issue: string
   agents: string[]
 }
 
 /** The agents assigned to the issues of `project`, as the plugin keeps them: an issue with none is left out. */
-export type IssueAssignedAgents = (args: { project: ProjectRef }) => Promise<readonly AssignedAgents[]>
+export type IssueAssignedSessions = (args: { project: ProjectRef }) => Promise<readonly AssignedSessions[]>
 
 /** The functions a plugin gives github (#3220): `defineModule<GithubPlugin>({ ..., github: { pullRequestMerged } })`. */
 export interface GithubPlugin {
@@ -37,27 +37,27 @@ export interface GithubPlugin {
     /**
      * The agents it assigns to issues (#3003): a plugin that keeps work by the issue it is for names the
      * agents that do it, so what a maintainer writes there is handed to the session that works on it
-     * ({@link agentsAssigned}).
+     * ({@link sessionsAssigned}).
      */
-    issueAssignedAgents?: IssueAssignedAgents
+    issueAssignedSessions?: IssueAssignedSessions
   }
 }
 
 /**
- * The agents assigned to each issue of `project`, as every plugin on there (`issueAssignedAgents`) answers:
+ * The agents assigned to each issue of `project`, as every plugin on there (`issueAssignedSessions`) answers:
  * an issue once, by its address in any case, its agents each once, in the distribution's order. One that
  * throws names nobody.
  */
-export async function agentsAssigned(plugins: Plugins, project: ProjectRef): Promise<AssignedAgents[]> {
-  const byIssue = new Map<string, AssignedAgents>()
+export async function sessionsAssigned(plugins: Plugins, project: ProjectRef): Promise<AssignedSessions[]> {
+  const byIssue = new Map<string, AssignedSessions>()
   for (const module of await plugins.on<GithubPlugin>(project)) {
     try {
-      for (const { issue, agents } of (await module.github?.issueAssignedAgents?.({ project })) ?? []) {
+      for (const { issue, agents } of (await module.github?.issueAssignedSessions?.({ project })) ?? []) {
         const kept = byIssue.get(issue.toLowerCase()) ?? { issue, agents: [] }
         byIssue.set(issue.toLowerCase(), { issue: kept.issue, agents: [...new Set([...kept.agents, ...agents])] })
       }
     } catch (error) {
-      plugins.report(module.name, 'github.issueAssignedAgents', error)
+      plugins.report(module.name, 'github.issueAssignedSessions', error)
     }
   }
   return [...byIssue.values()].filter(({ agents }) => agents.length > 0)

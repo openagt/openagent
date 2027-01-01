@@ -232,13 +232,13 @@ describe('the chat\'s rows and the message box over their end', () => {
 
     test('a plan taller than the view opens at its top, its first line read before the card', () => {
       layOutTall('A long plan', 900)
-      render(<EventList events={plan('A long plan')} projectId="p1" agentId="r1" />)
+      render(<EventList events={plan('A long plan')} projectId="p1" sessionId="r1" />)
       expect(reply('A long plan').getBoundingClientRect().top).toBe(0)
     })
 
     test('a plan that fits opens at the end, the card in view', () => {
       layOutTall('A short plan', 100)
-      render(<EventList events={plan('A short plan')} projectId="p1" agentId="r1" />)
+      render(<EventList events={plan('A short plan')} projectId="p1" sessionId="r1" />)
       expect(screen.getByTestId('log-end-room').getBoundingClientRect().bottom).toBe(500)
     })
   })

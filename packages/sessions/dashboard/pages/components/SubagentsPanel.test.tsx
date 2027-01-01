@@ -21,9 +21,9 @@ afterEach(() => {
 })
 
 // The main agent's session is on a coding agent that words its calls.
-const panel = (props: { events?: SessionEvent[]; live?: boolean; agentId?: string }) => (
+const panel = (props: { events?: SessionEvent[]; live?: boolean; sessionId?: string }) => (
   <SessionCalls.Provider value={SAMPLE_CALLS}>
-    <SubagentsPanel projectId="p1" agentId={props.agentId ?? 'main'} events={props.events ?? []} live={props.live ?? true} />
+    <SubagentsPanel projectId="p1" sessionId={props.sessionId ?? 'main'} events={props.events ?? []} live={props.live ?? true} />
   </SessionCalls.Provider>
 )
 
@@ -183,14 +183,14 @@ describe('the list of a session\'s subagents', () => {
     const ended = Array.from({ length: 8 }, (_, at) => call(`toolu_${at}`, `Ended ${at}`, at, 'ended')).flat()
     const events = [...ended, ...call('toolu_w', 'Account page tests', 24)]
     // A page of its own: the person's fold is kept for the page.
-    render(panel({ events, agentId: 'folds' }))
+    render(panel({ events, sessionId: 'folds' }))
     const fold = screen.getByRole('button', { name: 'Ended · 8' })
     expect(fold.getAttribute('aria-expanded')).toBe('false')
     expect(rowNames()).toEqual(['Account page tests · working'])
     fireEvent.click(fold)
     expect(rowNames()).toHaveLength(9)
     cleanup()
-    render(panel({ events, agentId: 'folds' }))
+    render(panel({ events, sessionId: 'folds' }))
     expect(screen.getByRole('button', { name: 'Ended · 8' }).getAttribute('aria-expanded')).toBe('true')
     cleanup()
     // Eight in all stay open.

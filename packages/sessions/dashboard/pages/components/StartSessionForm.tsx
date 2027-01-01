@@ -10,7 +10,7 @@ import { projectSessions } from '../../parts/server.js'
 import { useWorksIn } from '../lib/use-works-in.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
 import { useSessionDefaults } from '../lib/session-defaults.js'
-import { useStartAgent } from '../lib/use-start-agent.js'
+import { useStartSession } from '../lib/use-start-session.js'
 import { useProjectRemote } from '../lib/use-project-remote.js'
 
 import { promptWithContext } from '../lib/use-context-set.js'
@@ -44,10 +44,10 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // With no project (`SESSIONS_ID`), the session starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
-export function StartAgentForm({
+export function StartSessionForm({
   projectId,
   projectName,
-  onAgentStarted,
+  onSessionStarted,
   files,
   context,
   addContext,
@@ -63,7 +63,7 @@ export function StartAgentForm({
   onPickProject: (projectId: string) => void
   /** The project's name, for the row above the box; absent until the projects are read. */
   projectName?: string | null | undefined
-  onAgentStarted?: ((intent: string, agentId: string, picks?: StartPicks) => void) | undefined
+  onSessionStarted?: ((intent: string, sessionId: string, picks?: StartPicks) => void) | undefined
   /** The project's files for the `#` picker (#504), read by the page. */
   files: string[]
   /** The Context set, shared with the Files pane's tree (#492), owned by the page. */
@@ -76,7 +76,7 @@ export function StartAgentForm({
   toggleContext: (path: string) => void
 }) {
   const [note, setNote] = useState<string | null>(null)
-  const { busy, error, reset, start } = useStartAgent()
+  const { busy, error, reset, start } = useStartSession()
   const composerRef = useRef<ComposerHandle>(null)
   const phone = useIsMobile()
   // A refused start gives the prompt the focus once the box is on again, however Start was pressed:
@@ -162,7 +162,7 @@ export function StartAgentForm({
       void carryBox(() => {
         keepDraft(`launcher:${projectId}`, '')
         keepDraftAttachments(`launcher:${projectId}`, [])
-        onAgentStarted?.(text, result.agentId, {
+        onSessionStarted?.(text, result.sessionId, {
           ...(Object.keys(asked).length > 0 ? { options: asked } : {}),
           publish: publishPick,
           ...(attachments.length > 0 ? { attachments } : {}),
@@ -188,7 +188,7 @@ export function StartAgentForm({
   }
 
   return (
-    // The width and the padding of an agent's message box (`AgentComposer.tsx`): the box is in the
+    // The width and the padding of an agent's message box (`SessionComposer.tsx`): the box is in the
     // same place on both pages. On the Overview it is the page's column, as its cards are. While its menu
     // is open, the box's tray is as wide as the menu (896: 57rem, less the padding, and the tray's 8 past the box on each side).
     <form onSubmit={e => e.preventDefault()} className={cn('@container w-full', !onOverview && 'peer/form mx-auto max-w-3xl px-4 pt-2 pb-4 transition-[max-width] duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none has-[[data-session-setup][data-popup-open]]:max-w-[57rem]')}>

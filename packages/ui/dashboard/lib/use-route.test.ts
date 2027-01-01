@@ -21,7 +21,7 @@ describe('useRoute', () => {
 
   it('reads the route from the live URL', () => {
     at('/my-repo/1-run')
-    expect(renderHook(() => useRoute(projects)).result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' })
+    expect(renderHook(() => useRoute(projects)).result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' })
   })
 
   it('tells the keyboard a control was given, as the one that had it went, from one the person moved', async () => {
@@ -44,7 +44,7 @@ describe('useRoute', () => {
     expect(keysUntaken()).toBe(true)
     link.focus()
     expect(keysUntaken()).toBe(false)
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     expect(keysUntaken()).toBe(true)
     other.focus()
     expect(keysUntaken()).toBe(false)
@@ -55,24 +55,24 @@ describe('useRoute', () => {
 
   it('navigates to a route, and the hook re-reads it', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname).toBe('/my-repo/1-run')
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' })
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' })
   })
 
   it('a navigation is a history entry, so Back returns to where you were', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     expect(window.history.length).toBeGreaterThan(1)
     expect(window.location.pathname).toBe('/my-repo/1-run')
   })
 
   it('an adjust replaces the history entry, rather than adding one', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     const entries = window.history.length
-    act(() => result.current.adjust({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
+    act(() => result.current.adjust({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' }))
     expect(window.location.pathname).toBe('/my-repo/new')
     expect(window.history.length).toBe(entries)
   })
@@ -81,19 +81,19 @@ describe('useRoute', () => {
     at('/my-repo/new')
     const { result } = renderHook(() => useRoute(projects))
     const entries = window.history.length
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' }))
     expect(window.history.length).toBe(entries)
   })
 
   it('follows Back and Forward, which the browser drives', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     // jsdom dispatches popstate asynchronously for back(), so drive the event the way it would.
     act(() => {
       window.history.replaceState(null, '', '/my-repo/new')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' })
   })
 
   it('Back to a page that scrolled comes back to its place, once the page is tall enough to have it again', async () => {
@@ -104,7 +104,7 @@ describe('useRoute', () => {
     vi.stubGlobal('ResizeObserver', class { constructor(seen: () => void) { grown = seen } observe() {} disconnect() {} })
     try {
       const { result } = renderHook(() => useRoute(projects))
-      act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+      act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
       // The new page opened at its top.
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
@@ -131,19 +131,19 @@ describe('useRoute', () => {
     try {
       at('/my-repo/logs')
       const { result, rerender } = renderHook(() => useRoute(projects))
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+      act(() => result.current.go({ projectId: null, sessionId: null, page: 'logs' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'accounts' }))
+      act(() => result.current.go({ projectId: null, sessionId: null, page: 'accounts' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
-      act(() => result.current.go({ projectId: null, agentId: null, settings: 'general' }))
+      act(() => result.current.go({ projectId: null, sessionId: null, settings: 'general' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+      act(() => result.current.go({ projectId: null, sessionId: null, page: 'logs' }))
       scrollTo.mockClear()
       at('/logs?q=races')
       rerender()
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+      act(() => result.current.go({ projectId: null, sessionId: null, page: 'logs' }))
       expect(window.location.search).toBe('')
       expect(scrollTo).not.toHaveBeenCalled()
     } finally {
@@ -154,36 +154,36 @@ describe('useRoute', () => {
   it('reads the picked project off the address, and a change of it alone is a navigation (#1513)', () => {
     at('/my-repo/logs')
     const { result } = renderHook(() => useRoute(projects))
-    expect(result.current.route).toEqual({ projectId: null, agentId: null, page: 'logs', pagePath: [], scope: 'my-repo-a1' })
-    act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+    expect(result.current.route).toEqual({ projectId: null, sessionId: null, page: 'logs', pagePath: [], scope: 'my-repo-a1' })
+    act(() => result.current.go({ projectId: null, sessionId: null, page: 'logs' }))
     expect(window.location.pathname + window.location.search).toBe('/logs')
-    expect(result.current.route).toEqual({ projectId: null, agentId: null, page: 'logs', pagePath: [] })
+    expect(result.current.route).toEqual({ projectId: null, sessionId: null, page: 'logs', pagePath: [] })
   })
 
   it('reads the address again when the projects it names change', () => {
     at('/my-repo/new')
     const { result, rerender } = renderHook(({ named }) => useRoute(named), { initialProps: { named: projectAddresses([], []) } })
-    expect(result.current.route).toEqual({ projectId: 'my-repo', agentId: null, scope: 'my-repo' })
+    expect(result.current.route).toEqual({ projectId: 'my-repo', sessionId: null, scope: 'my-repo' })
     rerender({ named: projects })
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' })
   })
 
-  it("on a project's agent page the project is picked, and `?all` is every project", () => {
+  it("on a project's session page the project is picked, and `?all` is every project", () => {
     at('/my-repo/new')
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run' }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run?all')
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run' })
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: '1-run' })
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run')
   })
 
   it("a project's New agent session page picks its project, from every project too (#2865)", () => {
     at('/session')
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: null }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/new')
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' })
   })
 })
 
@@ -199,8 +199,8 @@ describe('a page OpenAgent was updated under (#2637)', () => {
 
   it('moves in the page as any while in sync', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
-    expect(result.current.route.agentId).toBe('1-run')
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
+    expect(result.current.route.sessionId).toBe('1-run')
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -209,32 +209,32 @@ describe('a page OpenAgent was updated under (#2637)', () => {
     act(() => heardBuild('bbbb2222'))
     expect(reload).not.toHaveBeenCalled()
     const entries = window.history.length
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname).toBe('/my-repo/1-run')
     expect(window.history.length).toBe(entries + 1)
     expect(reload).toHaveBeenCalledOnce()
     // Not drawn by the old build: the page loading anew draws it.
-    expect(result.current.route.agentId).toBe(null)
+    expect(result.current.route.sessionId).toBe(null)
   })
 
   it('Back or Forward loads the address reached anew', () => {
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    act(() => result.current.go({ projectId: 'my-repo-a1', sessionId: '1-run', scope: 'my-repo-a1' }))
     heardBuild('bbbb2222')
     act(() => {
       window.history.replaceState(null, '', '/my-repo/new')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(reload).toHaveBeenCalledOnce()
-    expect(result.current.route.agentId).toBe('1-run')
+    expect(result.current.route.sessionId).toBe('1-run')
   })
 
   it("a move that replaces the entry (Settings' entries) loads anew; a correction of the address does not", () => {
     const { result } = renderHook(() => useRoute(projects))
     heardBuild('bbbb2222')
-    act(() => result.current.adjust({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
+    act(() => result.current.adjust({ projectId: 'my-repo-a1', sessionId: null, scope: 'my-repo-a1' }))
     expect(reload).not.toHaveBeenCalled()
-    act(() => result.current.adjust({ projectId: null, agentId: null, settings: 'updates' }, '', { move: true }))
+    act(() => result.current.adjust({ projectId: null, sessionId: null, settings: 'updates' }, '', { move: true }))
     expect(window.location.pathname).toBe('/settings/updates')
     expect(reload).toHaveBeenCalledOnce()
   })

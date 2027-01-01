@@ -20,16 +20,16 @@ import { HandoffSummary } from './HandoffSummary.js'
 export const COPIES_WORKING_MS = 5_000
 
 /** A row per copy that holds work, then one per request of the session's in a repo it has no copy of. */
-export function CopyRows({ projectId, agentId, working, ended, copyPrs }: UiChatPartProps) {
+export function CopyRows({ projectId, sessionId, working, ended, copyPrs }: UiChatPartProps) {
   const host = useModuleHost()
   // A copy is made as the session starts, and its agent may add one while it works: read while it works, and again when it stops or goes on.
-  const names = usePolled<string[] | null>(() => server(host).copies(projectId, { agentId }).catch(() => []), null, working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:copies:${projectId}:${agentId}` }).value
+  const names = usePolled<string[] | null>(() => server(host).copies(projectId, { sessionId }).catch(() => []), null, working ? COPIES_WORKING_MS : null, [projectId, sessionId, working], { remember: `git-branches:copies:${projectId}:${sessionId}` }).value
   // Only once the copies are read: a copy's request drawn alone first would jump into its copy's row.
   const uncopied = names === null ? [] : (copyPrs ?? []).filter(pr => !names.includes(pr.repo))
   return (
     <>
       {(names ?? []).map(repo => (
-        <CopyRow key={repo} projectId={projectId} agentId={agentId} repo={repo} ended={ended} working={working} prs={(copyPrs ?? []).filter(pr => pr.repo === repo)} />
+        <CopyRow key={repo} projectId={projectId} sessionId={sessionId} repo={repo} ended={ended} working={working} prs={(copyPrs ?? []).filter(pr => pr.repo === repo)} />
       ))}
       {uncopied.map(pr => (
         <WorkRow key={pr.url} name={pr.repo} branch={pr.branch} summary={pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />} pr={pr} />
@@ -41,11 +41,11 @@ export function CopyRows({ projectId, agentId, working, ended, copyPrs }: UiChat
 type CopyPr = NonNullable<UiChatPartProps['copyPrs']>[number]
 
 /** The copy's row, then a row for each of its other requests. */
-function CopyRow({ projectId, agentId, repo, ended, working, prs }: { projectId: string; agentId: string; repo: string; ended: boolean; working: boolean; prs: CopyPr[] }) {
+function CopyRow({ projectId, sessionId, repo, ended, working, prs }: { projectId: string; sessionId: string; repo: string; ended: boolean; working: boolean; prs: CopyPr[] }) {
   const host = useModuleHost()
-  const { handoff: left } = useHandoff(host, { projectId, agentId, repo }, { ended, working })
+  const { handoff: left } = useHandoff(host, { projectId, sessionId, repo }, { ended, working })
   // What the copy holds so far, read while the agent works; kept until the ended read is in, so the row never goes and comes back.
-  const sofar = usePolled<Handoff | null>(working ? () => readHandoff(host, { projectId, agentId, repo }) : null, null, COPIES_WORKING_MS, [projectId, agentId, repo, working]).value
+  const sofar = usePolled<Handoff | null>(working ? () => readHandoff(host, { projectId, sessionId, repo }) : null, null, COPIES_WORKING_MS, [projectId, sessionId, repo, working]).value
   const handoff = ended ? (left ?? sofar) : working ? sofar : null
   const shown = handoff !== null && handoffSays(handoff)
   // The copy's row has the request of the branch it is on, else the newest of the ones whose branch is not known; a copy with no row of its work has a row for each.
@@ -62,19 +62,19 @@ function CopyRow({ projectId, agentId, repo, ended, working, prs }: { projectId:
           branch={handoff.branch}
           summary={settled ? <HandoffSummary handoff={handoff} /> : <ChangedSoFar handoff={handoff} />}
           pr={pr}
-          actions={settled ? <HandoffOffers projectId={projectId} agentId={agentId} repo={repo} again={again} /> : undefined}
+          actions={settled ? <HandoffOffers projectId={projectId} sessionId={sessionId} repo={repo} again={again} /> : undefined}
           setAside={settled && handoff.setAside === true}
         />
       )}
       {others.map(other => (
-        <CopyPrRow key={other.url} projectId={projectId} agentId={agentId} repo={repo} ended={ended} pr={other} />
+        <CopyPrRow key={other.url} projectId={projectId} sessionId={sessionId} repo={repo} ended={ended} pr={other} />
       ))}
     </>
   )
 }
 
 /** One of a copy's requests other than its branch's: the copy's name, the request's branch, its mark, and while it is open its own step (`chat.handoff` with the copy and its number). */
-function CopyPrRow({ projectId, agentId, repo, ended, pr }: { projectId: string; agentId: string; repo: string; ended: boolean; pr: CopyPr }) {
+function CopyPrRow({ projectId, sessionId, repo, ended, pr }: { projectId: string; sessionId: string; repo: string; ended: boolean; pr: CopyPr }) {
   // Asked again as the request moves: one just merged offers no merge.
   const again = useMemo(() => ({}), [pr.state, pr.conflictsWith])
   const open = pr.state === 'open' || pr.state === 'draft'
@@ -84,7 +84,7 @@ function CopyPrRow({ projectId, agentId, repo, ended, pr }: { projectId: string;
       branch={pr.branch}
       summary={pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />}
       pr={pr}
-      actions={ended && open ? <HandoffOffers projectId={projectId} agentId={agentId} repo={repo} pr={pr.number} again={again} /> : undefined}
+      actions={ended && open ? <HandoffOffers projectId={projectId} sessionId={sessionId} repo={repo} pr={pr.number} again={again} /> : undefined}
     />
   )
 }

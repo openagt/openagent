@@ -62,7 +62,7 @@ function Jump() {
       pages={[{ segment: 'tickets', label: 'Tickets' }, { segment: 'agents', label: 'Agents' }]}
       projects={['shop', 'blog', 'shop-admin'].map((name, at) => ({ id: name, path: `/${name}`, addedAt: `2026-0${at + 1}-01T00:00:00.000Z`, name }))}
       scope={null}
-      here={{ projectId: null, agentId: null }}
+      here={{ projectId: null, sessionId: null }}
       hrefOf={() => '#'}
       go={() => {}}
     />

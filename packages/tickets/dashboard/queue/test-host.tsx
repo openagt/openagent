@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { answering, answeringCalls, fakeHost as hostFor, type Answers, type FakeHost } from '@openagt/ui/module/testing'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import type { PlacedEntry } from '../../src/queue/queue.js'
@@ -21,7 +21,7 @@ export const placed = (...lines: string[]): PlacedEntry[] => lines.map(entry => 
  */
 export function fakeHost(queues: Record<string, PlacedEntry[]> = {}, taker?: Taker | 'pending', commands: Answers = {}): FakeHost {
   // No session, until the test gives some.
-  vi.mocked(readAgents).mockReset().mockImplementation(async () => [])
+  vi.mocked(readSessions).mockReset().mockImplementation(async () => [])
   const entries = answeringCalls(Object.fromEntries(Object.entries(queues).map(([projectId, placed]) => [projectId, { queueEntries: placed }])))
   const answer = answering('queue', commands)
   let sessions = 0
@@ -30,5 +30,5 @@ export function fakeHost(queues: Record<string, PlacedEntry[]> = {}, taker?: Tak
     if (name !== 'queueTaker' || taker === undefined) return { ok: false, error: `no answer for ${projectId}: ${name}` }
     return taker === 'pending' ? new Promise(() => {}) : { ok: true, output: taker }
   }
-  return hostFor('@openagt/tickets', { act: answer, call, startSession: async () => ({ ok: true as const, agentId: `session-${++sessions}` }) })
+  return hostFor('@openagt/tickets', { act: answer, call, startSession: async () => ({ ok: true as const, sessionId: `session-${++sessions}` }) })
 }

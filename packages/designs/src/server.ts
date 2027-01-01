@@ -33,7 +33,7 @@ import { designIn, pickBoard, writeDesignFile } from './write.js'
 // project's data on this computer. What a caller sends is checked here, whatever its type says: it
 // comes from a page.
 
-const isAgentId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
+const isSessionId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
 
 /** The project's data: its directory in the person's folder. */
 const dataOf = async (host: RpcHost): Promise<string> => dataDir(await dataScopeAt(host.root, nodeGitRunner()))
@@ -44,16 +44,16 @@ export const people = read(async (host, { emails }: { emails: string[] }): Promi
 /** Every design of the project, the newest first. */
 export const list = read(async (host): Promise<DesignRead[]> => readDesigns(await dataOf(host)))
 
-/** The designs session `agentId` made, and those of another session it put a file of: what its Designs tab shows. */
-export const session = read(async (host, input: { agentId: string }): Promise<DesignRead[]> => {
-  if (!isAgentId(input.agentId)) return []
+/** The designs session `sessionId` made, and those of another session it put a file of: what its Designs tab shows. */
+export const session = read(async (host, input: { sessionId: string }): Promise<DesignRead[]> => {
+  if (!isSessionId(input.sessionId)) return []
   const data = await dataOf(host)
-  const put = new Set((await sessionPuts(data, input.agentId)).map(each => each.folder))
-  return (await readDesigns(data)).filter(design => design.design?.session === input.agentId || put.has(design.folder))
+  const put = new Set((await sessionPuts(data, input.sessionId)).map(each => each.folder))
+  return (await readDesigns(data)).filter(design => design.design?.session === input.sessionId || put.has(design.folder))
 })
 
-/** The files of the project's designs session `agentId` put, and when, the oldest first: what its chat draws a design's card by, under the step that ran then. */
-export const puts = read(async (host, input: { agentId: string }): Promise<SessionPut[]> => (isAgentId(input.agentId) ? sessionPuts(await dataOf(host), input.agentId) : []))
+/** The files of the project's designs session `sessionId` put, and when, the oldest first: what its chat draws a design's card by, under the step that ran then. */
+export const puts = read(async (host, input: { sessionId: string }): Promise<SessionPut[]> => (isSessionId(input.sessionId) ? sessionPuts(await dataOf(host), input.sessionId) : []))
 
 /** The file a design's live room is kept in (`room`): what its pages share, beside its boards. */
 export const LIVE_FILE = 'live.yjs'
@@ -420,7 +420,7 @@ async function keptBefore(data: string, folder: string, id: string): Promise<str
 
 /** Note that a comment went to the session the page started for it, the one that made the design being gone. */
 export const started = act(async (host, input: { folder: string; id: string; session: string }): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> => {
-  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isAgentId(input.session)) return { ok: false, error: 'No such comment.' }
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isSessionId(input.session)) return { ok: false, error: 'No such comment.' }
   const written = await change(host, data => changeComment(data, input.folder, input.id, sentTo(input.session)))
   return written.ok ? { ok: true, comment: written.value } : written
 })

@@ -30,7 +30,7 @@ const CHANGES: MountedPanel = { place: 'chat.pane', id: 'changes', label: 'Chang
 const BROWSER: MountedPanel = { place: 'chat.pane', id: 'browser', label: 'Browser', icon: Icon, screen: true, View: () => <div>the browser</div>, package: '@openagt/browser', projects: ['p1'] }
 const mounted = (panes: MountedPanel[]): MountedModules => mountedOf({ views: { 'chat.pane': panes } })
 
-const base = { projectId: 'p1', agentId: 'r1', enabled: true, files: [] as string[], context: new Set<string>(), toggleContext: () => {} }
+const base = { projectId: 'p1', sessionId: 'r1', enabled: true, files: [] as string[], context: new Set<string>(), toggleContext: () => {} }
 
 /** A page as the shell draws one: its top bar with the panes' menu and icons, and the page beside its panes. */
 function Page(props: Partial<ComponentProps<typeof PanesProvider>>) {
@@ -202,9 +202,9 @@ describe('tabs', () => {
   test('each page has its own: what is open on one agent\'s page is not on the next one\'s, nor on the "New agent session" page', () => {
     const { rerender } = render(<Page />)
     openTab('Files')
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     expect(panel()).toBeNull()
-    rerender(<Page agentId={null} />)
+    rerender(<Page sessionId={null} />)
     expect(panel()).toBeNull()
     rerender(<Page />)
     expect(tabs()).toEqual(['Files'])
@@ -244,7 +244,7 @@ describe('what a module\'s pane is given', () => {
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
     expect(props.projectId).toBe('p1')
-    expect(props.agentId).toBe('r1')
+    expect(props.sessionId).toBe('r1')
     expect(props.activity).toBe(7)
     expect(props.repo).toBeUndefined()
     // A project path the launcher put in the Context is no file.
@@ -252,10 +252,10 @@ describe('what a module\'s pane is given', () => {
   })
 
   test('on the "New agent session" page it is given no session', () => {
-    render(<Page agentId={null} activity={7} />)
+    render(<Page sessionId={null} activity={7} />)
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
-    expect(props.agentId).toBeUndefined()
+    expect(props.sessionId).toBeUndefined()
     expect(props.activity).toBeUndefined()
   })
 
@@ -319,7 +319,7 @@ describe('how the room is shared', () => {
     expect(share('panes')).toBe('50%')
     laidOut(groups(container)[0]!, { chat: 40, panes: 60 })
     cleanup()
-    render(<Page agentId="r2" />)
+    render(<Page sessionId="r2" />)
     fireEvent.click(opener())
     // An agent never sized starts with the last share set on any.
     expect(share('panes')).toBe('60%')
@@ -347,7 +347,7 @@ describe('asked for from the chat', () => {
     const { rerender } = render(<Page />)
     act(() => revealFile('p1/r1', 'src/a.ts'))
     fireEvent.click(screen.getByRole('button', { name: 'Close Files' }))
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     rerender(<Page />)
     expect(tabs()).toEqual([])
   })
@@ -414,7 +414,7 @@ describe('on a phone', () => {
   test('leaving the page closes its panel: no page is found covered on coming back', () => {
     const { rerender } = render(<Page />)
     fireEvent.click(opener())
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     rerender(<Page />)
     expect(panel()).toBeNull()
   })

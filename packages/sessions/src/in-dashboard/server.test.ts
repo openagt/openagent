@@ -86,7 +86,7 @@ test('Continue after a usage limit, pressed again before the session is at work,
     await writeSession(root, { ...card, status: 'failed' }, limited)
     const said: unknown[] = []
     const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, status: 'failed', promptedAt: '2026-12-03T02:38:28.716Z' })], steer: async (_run, line) => void said.push(line.kind) }) })
-    const press = () => server.goOn(host, { agentId: id })
+    const press = () => server.goOn(host, { sessionId: id })
     assert.deepEqual(await Promise.all([press(), press()]), [{ ok: true }, { ok: true }])
     assert.deepEqual(await press(), { ok: true })
     assert.deepEqual(said, ['message'])
@@ -112,7 +112,7 @@ test("a session's folder is opened in the editor, and the project's once the ses
     process.env.OPENAGENT_EDITOR = editor
     const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [sessionSummary({ id, checkout: own })] }) })
     const openedFolder = async (): Promise<string> => {
-      assert.deepEqual(await server.open(host, { agentId: id, target: 'editor' }), { ok: true })
+      assert.deepEqual(await server.open(host, { sessionId: id, target: 'editor' }), { ok: true })
       for (;;) {
         const folder = await readFile(opened, 'utf8').catch(() => undefined)
         if (folder !== undefined) return rm(opened).then(() => folder)

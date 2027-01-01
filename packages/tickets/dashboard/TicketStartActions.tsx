@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
 import { CodeWords, Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
 import { useAddToQueue } from './queue/AddToQueue.js'
-import { StartAgentButton, type StartMenuItem } from './StartAgentButton.js'
+import { StartSessionButton, type StartMenuItem } from './StartSessionButton.js'
 import { planLink, planTicketPrompt, ticketLink, ticketSessionName, workOnTicketPrompt } from '../src/module.js'
 
 /**
@@ -88,7 +88,7 @@ export function TicketStartActions({
         </span>
       )}
       {/* The page's one primary press; on a list's row, one of the many rows' own. */}
-      <StartAgentButton
+      <StartSessionButton
         variant={compact ? 'secondary' : 'default'}
         size={compact ? 'sm' : 'default'}
         icon={<step.Icon className="size-4" aria-hidden />}

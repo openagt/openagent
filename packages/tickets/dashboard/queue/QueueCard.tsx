@@ -1,6 +1,6 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
 import { CodeWords, PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
-import { StartAgentButton } from '../StartAgentButton.js'
+import { StartSessionButton } from '../StartSessionButton.js'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { EntryTitle, entryView } from './entry.js'
 import { useQueueStarts, type QueueStarts } from './starts.js'
@@ -101,7 +101,7 @@ export function QueueCard({ projects }: UiCardProps) {
                                 !view.done && (
                                   // Pulled out by its chevron's own padding, so the glyph ends on the row's inset.
                                   <span className="-mr-1.5 flex">
-                                    <StartAgentButton
+                                    <StartSessionButton
                                       variant="ghost"
                                       size="icon-sm"
                                       icon={<Play className="h-3.5 w-3.5" aria-hidden />}
@@ -153,7 +153,7 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
   return (
     <>
       <BatchCount count={count} max={free.length} onChange={next => starts.setCount(project.id, next)} className="h-7" />
-      <StartAgentButton
+      <StartSessionButton
         icon={<FastForward className="h-3.5 w-3.5" aria-hidden />}
         label={fanOutPress(count)}
         menuAriaLabel={`Other ways to start agents on ${project.name}'s queue`}

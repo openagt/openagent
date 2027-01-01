@@ -120,7 +120,7 @@ describe('the rows of what waits on the person', () => {
     ], host)
     fireEvent.click(screen.getByText('Asks'))
     fireEvent.click(screen.getByText('Opened by a session'))
-    expect(host.openAgent.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r6']])
+    expect(host.openSession.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r6']])
     expect(screen.getByText('Opened by hand').closest('a')?.getAttribute('href')).toBe('https://x/pull/8')
   })
 
@@ -131,6 +131,6 @@ describe('the rows of what waits on the person', () => {
     expect(row.getAttribute('href')).toBe('/p1/r1')
     expect(fireEvent.click(row, { ctrlKey: true })).toBe(true)
     expect(fireEvent.click(row, { button: 1 })).toBe(true)
-    expect(host.openAgent).not.toHaveBeenCalled()
+    expect(host.openSession).not.toHaveBeenCalled()
   })
 })

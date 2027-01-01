@@ -22,7 +22,7 @@ export interface NotificationSpec<T> {
   /** How one item reads in the notification body. */
   label: (item: T) => string
   /** Where a click goes: an external URL, opened in a new tab, else the session it is about, opened in this one; `undefined` only brings this tab forward. */
-  opens: (first: T) => { url: string } | { projectId: string; agentId: string } | undefined
+  opens: (first: T) => { url: string } | { projectId: string; sessionId: string } | undefined
   /** An item gone from the feed is over: its notification, if it is still there, closes. A feed of what happened, which only drops its oldest, has none. */
   closes?: true
   /** The key of what an item takes the place of: that is told again when it comes back, and its notification closes. */
@@ -30,7 +30,7 @@ export interface NotificationSpec<T> {
 }
 
 /** Open a session of this dashboard in this tab. */
-type OpenAgent = (projectId: string, agentId: string) => void
+type OpenAgent = (projectId: string, sessionId: string) => void
 
 /**
  * OpenAgent's mark in color (#2792), which the dashboard serves from `@openagt/ui`: a PNG, the
@@ -39,7 +39,7 @@ type OpenAgent = (projectId: string, agentId: string) => void
  */
 export const NOTIFICATION_ICON = '/logo.png'
 
-function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): Notification | undefined {
+function fire<T>(items: T[], spec: NotificationSpec<T>, openSession: OpenAgent): Notification | undefined {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return undefined
   const first = items[0]
   if (!first) return undefined
@@ -56,7 +56,7 @@ function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): N
     if (opens && 'url' in opens) window.open(opens.url, '_blank', 'noopener')
     else {
       window.focus()
-      if (opens) openAgent(opens.projectId, opens.agentId)
+      if (opens) openSession(opens.projectId, opens.sessionId)
     }
     notification.close()
   }
@@ -68,10 +68,10 @@ function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): N
  * switch; the browser's permission is the remaining gate (checked in {@link fire}). Harmless where
  * notifications are unsupported.
  */
-export function useNewItemNotifications<T extends { projectId: string }>(read: ProjectionRead<T>, enabled: boolean, spec: NotificationSpec<T>, openAgent: OpenAgent): void {
+export function useNewItemNotifications<T extends { projectId: string }>(read: ProjectionRead<T>, enabled: boolean, spec: NotificationSpec<T>, openSession: OpenAgent): void {
   // A click comes long after the render that fired: it opens the session as the page navigates by then.
-  const open = useRef(openAgent)
-  open.current = openAgent
+  const open = useRef(openSession)
+  open.current = openSession
   const tracker = useRef<SeenTracker<T> | undefined>(undefined)
   tracker.current ??= new SeenTracker<T>(spec.keyOf, item => item.projectId, spec.ends)
   const lastRead = useRef<ProjectionRead<T> | undefined>(undefined)
@@ -99,7 +99,7 @@ export function useNewItemNotifications<T extends { projectId: string }>(read: P
       })
     }
     if (!enabled || fresh.length === 0) return
-    const notification = fire(fresh, spec, (projectId, agentId) => open.current(projectId, agentId))
+    const notification = fire(fresh, spec, (projectId, sessionId) => open.current(projectId, sessionId))
     if (notification && (spec.closes || spec.ends)) told.current.push({ notification, items: fresh })
     // The spec is a module const (stable identity), so the feed and the switch are the deps.
   }, [read, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -113,15 +113,15 @@ export const WAITING: NotificationSpec<WaitingItem> = {
   // Each by what it is about, as the list's rows: the session's name, what it needs, and what that adds (the question, the request's number, the work left).
   label: item => `${item.title ?? item.projectName} — ${item.detail !== undefined ? `${item.words}: ${item.detail}` : item.words}`,
   // An item about a session opens the session here; one about no session, the page that fixes it (a request OpenAgent's account opened with no session, on the git host).
-  opens: first => (first.session !== undefined ? { projectId: first.projectId, agentId: first.session } : first.fix !== undefined && 'href' in first.fix ? { url: first.fix.href } : undefined),
+  opens: first => (first.session !== undefined ? { projectId: first.projectId, sessionId: first.session } : first.fix !== undefined && 'href' in first.fix ? { url: first.fix.href } : undefined),
 }
 
 /**
  * The stable identity of an activity item: its kind, project and session. The kind is part of the key
  * so a session's `started` and `finished` are two announcements, each made once until the other comes.
  */
-export function activityKey(item: Pick<ActivityItem, 'kind' | 'projectId' | 'agentId'>): string {
-  return `${item.kind}:${item.projectId}:${item.agentId}`
+export function activityKey(item: Pick<ActivityItem, 'kind' | 'projectId' | 'sessionId'>): string {
+  return `${item.kind}:${item.projectId}:${item.sessionId}`
 }
 
 /** How a session ended, in a word: one that failed, was stopped or waits is not said to have finished. */
@@ -134,5 +134,5 @@ export const ACTIVITY: NotificationSpec<ActivityItem> = {
   ends: item => activityKey({ ...item, kind: item.kind === 'started' ? 'finished' : 'started' }),
   title: (first, count) => (count === 1 ? `Agent ${activityWord(first).toLowerCase()} · ${first.projectName}` : `${count} agent updates`),
   label: item => `${activityWord(item)}: ${item.title ?? 'a session'}`,
-  opens: first => ({ projectId: first.projectId, agentId: first.agentId }),
+  opens: first => ({ projectId: first.projectId, sessionId: first.sessionId }),
 }

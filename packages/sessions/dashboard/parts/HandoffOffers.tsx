@@ -36,7 +36,7 @@ const stepShown = new Map<string, Set<() => void>>()
  */
 const pressSaid = new Map<string, { text: string; error: boolean }>()
 const pressSaidHeard = new Set<() => void>()
-const sessionOf = (projectId: string, agentId: string) => `${projectId}\n${agentId}`
+const sessionOf = (projectId: string, sessionId: string) => `${projectId}\n${sessionId}`
 
 function setPressSaid(session: string, said: { text: string; error: boolean } | undefined): void {
   if (said === undefined) {
@@ -46,8 +46,8 @@ function setPressSaid(session: string, said: { text: string; error: boolean } | 
 }
 
 /** What the last press on the session's bar said, until it is taken back (`forget`). */
-export function usePressSaid(projectId: string, agentId: string): { said: { text: string; error: boolean } | undefined; forget: () => void } {
-  const session = sessionOf(projectId, agentId)
+export function usePressSaid(projectId: string, sessionId: string): { said: { text: string; error: boolean } | undefined; forget: () => void } {
+  const session = sessionOf(projectId, sessionId)
   const said = useSyncExternalStore(
     useCallback((heard: () => void) => {
       pressSaidHeard.add(heard)
@@ -70,15 +70,15 @@ const NEXT_STEP_CLASS = 'h-6 rounded-md bg-foreground/10 text-xs font-normal hov
  * is said until the work moves on. In the Activity panel's one-line rows the words beside the press
  * are its hover instead. Asked again when `again` changes (the session's work moved).
  */
-export function HandoffOffers({ projectId, agentId, repo, pr, again }: { projectId: string; agentId: string; repo?: string | undefined; pr?: number | undefined; again?: unknown }) {
-  const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}), ...(pr !== undefined ? { pr } : {}) }), [projectId, agentId, repo, pr])
+export function HandoffOffers({ projectId, sessionId, repo, pr, again }: { projectId: string; sessionId: string; repo?: string | undefined; pr?: number | undefined; again?: unknown }) {
+  const on = useMemo(() => ({ projectId, sessionId, ...(repo !== undefined ? { repo } : {}), ...(pr !== undefined ? { pr } : {}) }), [projectId, sessionId, repo, pr])
   const { offers, reask } = useOffers('chat.handoff', on, projectId, again)
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
-  useEffect(() => setSaid(null), [agentId, repo, pr])
+  useEffect(() => setSaid(null), [sessionId, repo, pr])
   // What a press did is said until the work moves on; why it was refused, until the person dismisses it or presses again.
   useEffect(() => setSaid(was => (was?.error ? was : null)), [again])
   // Every place showing this repo's step, or this request's, asks again after a press in any of them.
-  const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}\n${pr ?? ''}`
+  const shownAs = `${projectId}\n${sessionId}\n${repo ?? ''}\n${pr ?? ''}`
   useEffect(() => {
     const places = stepShown.get(shownAs) ?? new Set<() => void>()
     stepShown.set(shownAs, places)
@@ -101,7 +101,7 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
   shownNow.current = shownAs
   const { press, pending: running, overlay } = useRunOffer<'chat.handoff'>(on, (offered, result) => {
     const said = result.ok ? (result.said !== undefined ? { text: result.said, error: false } : null) : { text: result.error, error: true }
-    setPressSaid(sessionOf(projectId, agentId), said ?? undefined)
+    setPressSaid(sessionOf(projectId, sessionId), said ?? undefined)
     if (shownNow.current === shownAs) {
       setSaid(said)
       setSettling(offered.key)

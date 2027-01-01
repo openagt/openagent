@@ -74,7 +74,7 @@ describe('the notifier', () => {
     waiting('fresh', [question('r1'), question('r2')])
     await waitFor(() => expect(made.map(each => each.title)).toEqual(['Waiting on human · p']))
     made[0]!.click()
-    expect(host.openAgent).toHaveBeenCalledWith('p', 'r2')
+    expect(host.openSession).toHaveBeenCalledWith('p', 'r2')
   })
 
   test('a read stored by an earlier visit is not what already waited: what came since is not told as the page opens', async () => {
@@ -114,7 +114,7 @@ describe('the notifier', () => {
       render()
       await act(async () => vi.advanceTimersByTimeAsync(0))
       expect(activity).toHaveBeenCalledTimes(1)
-      activity.mockResolvedValue({ items: [{ kind: 'started', agentId: 'r3', title: 'Add a cart', projectId: 'p', projectName: 'p' }], whole: ['p'] })
+      activity.mockResolvedValue({ items: [{ kind: 'started', sessionId: 'r3', title: 'Add a cart', projectId: 'p', projectName: 'p' }], whole: ['p'] })
       await act(async () => vi.advanceTimersByTimeAsync(15_000))
       expect(made.map(each => each.title)).toEqual(['Agent started · p'])
     } finally {

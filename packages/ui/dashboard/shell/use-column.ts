@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Peek } from '../components/AgentHistory.js'
+import type { Peek } from '../components/SessionHistory.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { setSidebarHidden, useSidebarHidden } from '../lib/sidebar-width.js'
 import type { Address } from './use-address.js'
@@ -9,7 +9,7 @@ import type { ShellSettings } from './use-shell-settings.js'
 export function useColumn({ scope, scoped, navigate, addresses, selectScope }: Address, { settingsShown, showSettings }: ShellSettings) {
   // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
   const sidebarHidden = useSidebarHidden()
-  // With the sidebar hidden, the rail's press the pointer rests on (AgentHistory), Home's, a project's or Settings',
+  // With the sidebar hidden, the rail's press the pointer rests on (SessionHistory), Home's, a project's or Settings',
   // whose column is out over the page (his idea, 12-02, pick A); undefined while none is.
   const [peek, setPeek] = useState<Peek | undefined>(undefined)
   const peeking = sidebarHidden && peek !== undefined

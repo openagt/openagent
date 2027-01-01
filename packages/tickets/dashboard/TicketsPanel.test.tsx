@@ -162,7 +162,7 @@ describe('the tickets list', () => {
   })
 
   test("a claim says how it stands, beside its session's own mark: working, moving and in colour; waiting on human, pulsing in its own colour; the session ended; any other holder by name, its mark still", async () => {
-    const session = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus })
+    const session = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedBySession: { id: 'r1', name: 'login-page' }, holderStatus })
     render(<Rows tickets={[session('running')]} />)
     const working = (await screen.findByText('Working')).closest('[title]')!
     expect(working.getAttribute('title')).toBe('Claimed by login-page')
@@ -210,10 +210,10 @@ describe('the tickets list', () => {
     expect(onClaimed).toHaveBeenCalled()
     expect(onOpen).not.toHaveBeenCalled()
     cleanup()
-    render(<Rows tickets={[ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus: 'running' })]} onClaimed={onClaimed} />)
+    render(<Rows tickets={[ticket({ locked: true, lockedBy: 'r1', lockedBySession: { id: 'r1', name: 'login-page' }, holderStatus: 'running' })]} onClaimed={onClaimed} />)
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
     expect(screen.getByRole('link', { name: 'Claimed by login-page: working' }).className.split(' ')).toContain('min-w-0')
-    expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
+    expect(host.openSession).toHaveBeenCalledWith('p1', 'r1')
     expect(onClaimed).toHaveBeenCalledTimes(1)
   })
 

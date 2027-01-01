@@ -394,7 +394,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                       <p role="status" className="mt-1 text-xs text-success">
                                         {says.resumed ? 'Resumed a session.' : 'Started a session.'}{' '}
                                         {says.started !== '' && (
-                                          <a href={host.agentHref(row.project.id, says.started)} onClick={inPlace(() => host.openAgent(row.project.id, says.started!))} className="focus-ring rounded-sm text-primary hover:underline">
+                                          <a href={host.sessionHref(row.project.id, says.started)} onClick={inPlace(() => host.openSession(row.project.id, says.started!))} className="focus-ring rounded-sm text-primary hover:underline">
                                             Open it
                                           </a>
                                         )}
@@ -544,7 +544,7 @@ function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; pro
       <TooltipTrigger
         render={
           agent !== undefined ? (
-            <a href={host.agentHref(project.id, agent)} onClick={inPlace(() => host.openAgent(project.id, agent))} className="focus-ring relative rounded-sm underline-offset-2 hover:text-foreground hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0" />
+            <a href={host.sessionHref(project.id, agent)} onClick={inPlace(() => host.openSession(project.id, agent))} className="focus-ring relative rounded-sm underline-offset-2 hover:text-foreground hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0" />
           ) : (
             <span className="cursor-default" />
           )
@@ -585,7 +585,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
           'Never ran'
         ) : (
           <Tooltip>
-            <TooltipTrigger render={<a href={host.agentHref(project.id, last.id)} onClick={inPlace(() => host.openAgent(project.id, last.id))} className={cn('focus-ring relative rounded-sm underline-offset-2 hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0', last.failed ? 'text-danger' : last.running ? 'text-info' : 'hover:text-foreground')} />}>
+            <TooltipTrigger render={<a href={host.sessionHref(project.id, last.id)} onClick={inPlace(() => host.openSession(project.id, last.id))} className={cn('focus-ring relative rounded-sm underline-offset-2 hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0', last.failed ? 'text-danger' : last.running ? 'text-info' : 'hover:text-foreground')} />}>
               {last.failed ? 'Last session failed' : last.running ? 'Running, started' : 'Last ran'} <span className="tabular-nums">{formatAge(last.at)}</span>
             </TooltipTrigger>
             <TooltipContent>{formatDateTime(last.at)}</TooltipContent>

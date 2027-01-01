@@ -11,7 +11,7 @@ import { syncProjectFolder } from './folder-behind.js'
 import { reclaimWorktree } from './reclaim.js'
 import { dropUntouchedCopies, openSessionFolder, sessionRepos } from './session-folder.js'
 import type { AddedWorktree } from './worktree.js'
-import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
+import { PROJECTS_ENV, projectsLine } from './add.js'
 
 // What git-branches does in a session, step by step (`in-session.ts` puts it on the session): its checkout, made before
 // anything is linked into it; the copies of its repos; and the checkout reclaimed once the record says how the
@@ -59,8 +59,8 @@ export async function makeCheckout({ id, project, options = {}, resumed, setting
   const base = options.base ?? (options.branch === undefined ? await pickedBase(project.id, dir, settings, git) : undefined)
   const checkout =
     options.branch !== undefined
-      ? await attachCheckout(dir, { agentId: id, branch: options.branch }, git)
-      : await createCheckout(dir, { agentId: id, ...(base !== undefined ? { base } : {}) }, git)
+      ? await attachCheckout(dir, { sessionId: id, branch: options.branch }, git)
+      : await createCheckout(dir, { sessionId: id, ...(base !== undefined ? { base } : {}) }, git)
   // A default checkout just fetched main. An explicitly picked branch may not have.
   const origin = base !== undefined || options.branch !== undefined ? git : undefined
   await syncProjectFolder(dir, { git, origin }).catch(() => undefined)
@@ -110,8 +110,8 @@ export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFact
 }
 
 /**
- * The person's projects the session may bring in itself (Auto), handed to its agent's environment
- * with the session's id: what its `add` command reads. A fresh session with no project is told
+ * The person's projects the session may bring in itself (Auto), handed to its agent's environment:
+ * what its `add` command reads. A fresh session with no project is told
  * their names with its first prompt, and Rom's rule (11-22): the picked project is not what the
  * agent starts from; it finds the one the work needs, asks when it cannot tell, and brings it in.
  * Injected names, not a command that lists them (Rom, 11-24: cheaper). A project the session has a
@@ -120,12 +120,19 @@ export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFact
  * The command is this package's, `branches`, which every session's agent has on its PATH (`in-session.ts`),
  * a session with no project's too.
  */
-export function projectsToAdd(
-  id: string,
-  { inProject, projects, repos = [], resumed }: { inProject: boolean; projects: readonly SessionProject[]; repos?: GitBranchesOptions['repos']; resumed: boolean },
-): { env: Record<string, string>; tell?: string } {
+export function projectsToAdd({
+  inProject,
+  projects,
+  repos = [],
+  resumed,
+}: {
+  inProject: boolean
+  projects: readonly SessionProject[]
+  repos?: GitBranchesOptions['repos']
+  resumed: boolean
+}): { env: Record<string, string>; tell?: string } {
   if (projects.length === 0) return { env: {} }
-  const env = { [PROJECTS_ENV]: JSON.stringify(projects), [SESSION_ENV]: id }
+  const env = { [PROJECTS_ENV]: JSON.stringify(projects) }
   if (inProject || resumed) return { env }
   const offered = projects.filter(({ dir }) => !repos.some(repo => repo.from === dir))
   return { env, ...(offered.length > 0 ? { tell: projectsLine(offered.map(({ name }) => name)) } : {}) }
@@ -142,7 +149,7 @@ async function keptCheckout(dir: string, id: string, branch: string | undefined,
   const path = worktreePath(dir, id)
   if (await stat(join(path, '.git')).then(() => true, () => false)) return { path, branch: on }
   if (await stat(path).then(() => true, () => false)) await rename(path, join(dirname(path), `.left-${basename(path)}-${Date.now()}`))
-  return attachCheckout(dir, { agentId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
+  return attachCheckout(dir, { sessionId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
 }
 
 /** The commit a checkout just made is at: where the session's own work begins. Nothing when git cannot say. */

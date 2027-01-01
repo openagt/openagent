@@ -48,18 +48,18 @@ export async function patchPreferences(ctx: DashboardContext, patch: Preferences
 }
 
 /** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
-export async function pinSession(ctx: DashboardContext, agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
-  if (!isPinId(agentId)) return { ok: false, error: 'unknown session' }
+export async function pinSession(ctx: DashboardContext, sessionId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
+  if (!isPinId(sessionId)) return { ok: false, error: 'unknown session' }
   try {
-    return { ok: true, preferences: await ctx.preferences.pin(agentId, pinned === true) }
+    return { ok: true, preferences: await ctx.preferences.pin(sessionId, pinned === true) }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
   }
 }
 
 /** Take a deleted session's pin off, whoever pinned it. */
-export async function unpinDeleted(ctx: DashboardContext, agentId: string): Promise<void> {
-  if (isPinId(agentId)) await ctx.preferences.unpinDeleted(agentId)
+export async function unpinDeleted(ctx: DashboardContext, sessionId: string): Promise<void> {
+  if (isPinId(sessionId)) await ctx.preferences.unpinDeleted(sessionId)
 }
 
 /** The editors installed on this server (#727), for the "Preferred editor" picker. */

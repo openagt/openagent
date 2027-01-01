@@ -23,9 +23,9 @@ type ActHost = Pick<RpcHost, 'project' | 'caller'>
 
 const UNKNOWN: Done = { ok: false, error: 'unknown session' }
 
-/** Do `act` to the session `agentId` of the call's project: done, or why not. */
-async function done(host: ActHost, agentId: string, act: (session: SessionRef) => Promise<void>): Promise<Done> {
-  const ref = await refOf(host, agentId)
+/** Do `act` to the session `sessionId` of the call's project: done, or why not. */
+async function done(host: ActHost, sessionId: string, act: (session: SessionRef) => Promise<void>): Promise<Done> {
+  const ref = await refOf(host, sessionId)
   if (!ref) return UNKNOWN
   try {
     await act(ref)
@@ -47,16 +47,16 @@ function by({ caller }: ActHost) {
  * a team, goes in the session's log: a signal to its process says nothing of who sent it. Each Stop
  * sent is said in the server's log too.
  */
-export function stopSession(sessions: Pick<LocalSessions, 'stop'>, host: ActHost, agentId: string): Promise<Done> {
-  return done(host, agentId, async session => {
+export function stopSession(sessions: Pick<LocalSessions, 'stop'>, host: ActHost, sessionId: string): Promise<Done> {
+  return done(host, sessionId, async session => {
     await sessions.stop(session, by(host))
-    console.log(`[openagent] stop: session ${agentId}, pressed in the dashboard${host.caller !== undefined ? ` by @${host.caller.login}` : ''}`)
+    console.log(`[openagent] stop: session ${sessionId}, pressed in the dashboard${host.caller !== undefined ? ` by @${host.caller.login}` : ''}`)
   })
 }
 
 /** What a person says to a session. */
 export interface SessionMessage {
-  agentId: string
+  sessionId: string
   /** Their own words, the next prompt of the same conversation. */
   text: string
   /** Names the message, for {@link withdrawMessage} and for the session's word that it landed. */
@@ -80,7 +80,7 @@ export interface SessionMessage {
  * sent it, and the session's log who changed its "When it finishes".
  */
 export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'note' | 'steer'>, host: ActHost, message: SessionMessage): Promise<Done> {
-  const { agentId, id, later, images = [], files = [], publish, options } = message
+  const { sessionId, id, later, images = [], files = [], publish, options } = message
   const text = typeof message.text === 'string' ? message.text.trim() : ''
   // The images and the files are taken by their names, or refused, by the sessions themselves.
   if (text === '' && images.length + files.length === 0) return { ok: true }
@@ -88,9 +88,9 @@ export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'not
   if (publish !== undefined && (!isPublishPick(publish) || publish === 'folder')) return { ok: false, error: 'unknown publish level' }
   // The session's options whole, as its box holds them: a level it was started with (`publish`) goes too.
   if (options !== undefined && !isSessionOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
-  return done(host, agentId, async session => {
+  return done(host, sessionId, async session => {
     if (publish !== undefined) {
-      const [known] = await sessions.list(session.project, { ids: [agentId] }).catch(() => [])
+      const [known] = await sessions.list(session.project, { ids: [sessionId] }).catch(() => [])
       // Asked before the pick goes in its log: a message refused changes nothing.
       const elsewhere = startedElsewhere(known?.computer, hostname())
       if (elsewhere !== undefined) throw new Error(elsewhere)
@@ -114,46 +114,46 @@ export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'not
 }
 
 /** Say `line`, which is no message, to a session: refused where `named`, what it names, is no word. */
-function sayLine(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, agentId: string, line: InboxLine, named: unknown, refusal: string): Promise<Done> {
+function sayLine(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, sessionId: string, line: InboxLine, named: unknown, refusal: string): Promise<Done> {
   if (typeof named !== 'string' || named === '') return Promise.resolve({ ok: false, error: refusal })
-  return done(host, agentId, session => sessions.steer(session, line))
+  return done(host, sessionId, session => sessions.steer(session, line))
 }
 
 /**
  * Take back a message sent to a working session that its agent has not read yet (Cancel and edit):
  * the person edits it instead. One the agent already read stays read.
  */
-export function withdrawMessage(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { agentId, id }: { agentId: string; id: string }): Promise<Done> {
-  return sayLine(sessions, host, agentId, { kind: 'cancel', id }, id, 'unknown message')
+export function withdrawMessage(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { sessionId, id }: { sessionId: string; id: string }): Promise<Done> {
+  return sayLine(sessions, host, sessionId, { kind: 'cancel', id }, id, 'unknown message')
 }
 
 /**
  * With `id`, send that queued message at the agent's next step. With none, hurry the messages
  * already handed over by letting the agent's current work continue in the background.
  */
-export function sendMessageNow(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { agentId, id }: { agentId: string; id?: string }): Promise<Done> {
-  return id === undefined ? done(host, agentId, session => sessions.steer(session, { kind: 'now' })) : sayLine(sessions, host, agentId, { kind: 'now', id }, id, 'unknown message')
+export function sendMessageNow(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { sessionId, id }: { sessionId: string; id?: string }): Promise<Done> {
+  return id === undefined ? done(host, sessionId, session => sessions.steer(session, { kind: 'now' })) : sayLine(sessions, host, sessionId, { kind: 'now', id }, id, 'unknown message')
 }
 
 /**
  * Stop one task of a working session (its ■): a command its agent left in the background, or a
  * subagent, by the id its driver said it by. The agent is told, and goes on.
  */
-export function stopSessionTask(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { agentId, task }: { agentId: string; task: string }): Promise<Done> {
-  return sayLine(sessions, host, agentId, { kind: 'stop-task', task }, task, 'unknown task')
+export function stopSessionTask(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { sessionId, task }: { sessionId: string; task: string }): Promise<Done> {
+  return sayLine(sessions, host, sessionId, { kind: 'stop-task', task }, task, 'unknown task')
 }
 
 /** Rename a session (#3444): every list and page calls it by this name from then on, one that works too. */
-export function renameSession(sessions: Pick<LocalSessions, 'rename'>, host: ActHost, { agentId, name }: { agentId: string; name: string }): Promise<Done> {
+export function renameSession(sessions: Pick<LocalSessions, 'rename'>, host: ActHost, { sessionId, name }: { sessionId: string; name: string }): Promise<Done> {
   const given = typeof name === 'string' ? asSessionName(name) : ''
   if (given === '') return Promise.resolve({ ok: false, error: 'Enter a name for the session.' })
-  return done(host, agentId, session => sessions.rename(session, given))
+  return done(host, sessionId, session => sessions.rename(session, given))
 }
 
 /**
  * Delete a session (#1032), its record and its checkout with it: the one press that destroys
  * history, so its menu asks first. Its branch and their commits stay.
  */
-export function deleteSession(sessions: Pick<LocalSessions, 'delete'>, host: ActHost, agentId: string): Promise<Done> {
-  return done(host, agentId, session => sessions.delete(session))
+export function deleteSession(sessions: Pick<LocalSessions, 'delete'>, host: ActHost, sessionId: string): Promise<Done> {
+  return done(host, sessionId, session => sessions.delete(session))
 }

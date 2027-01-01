@@ -47,9 +47,9 @@ const SHOT = vi.hoisted(() => `${'a'.repeat(64)}.png`)
 // What the start says of itself beside its answer: why there is no session.
 const startReset = vi.hoisted(() => vi.fn())
 const startSays = vi.hoisted(() => ({ error: null as string | null }))
-vi.mock('../lib/use-start-agent.js', async () => ({
-  ...(await vi.importActual<typeof import('../lib/use-start-agent.js')>('../lib/use-start-agent.js')),
-  useStartAgent: () => ({ busy: false, error: startSays.error, reset: startReset, start }),
+vi.mock('../lib/use-start-session.js', async () => ({
+  ...(await vi.importActual<typeof import('../lib/use-start-session.js')>('../lib/use-start-session.js')),
+  useStartSession: () => ({ busy: false, error: startSays.error, reset: startReset, start }),
 }))
 
 // The Composer is exercised by its own tests; here it hands back a typed submit, shows whether
@@ -98,7 +98,7 @@ const ON_CODEX = { 'agent-driver': { driver: 'codex', model: 'gpt-5' } }
 const startsAt = (): string => screen.getByTestId('starts-at').textContent ?? ''
 
 
-const { StartAgentForm } = await import('./StartAgentForm.js')
+const { StartSessionForm } = await import('./StartSessionForm.js')
 
 // No check hook unless a test gives one: nothing to say.
 beforeEach(() => {
@@ -178,33 +178,33 @@ const AUTO = mountedOf({
 const render = (page: ReactElement) => renderPage(page, { wrapper: ({ children }) => <ModulesContext.Provider value={AUTO}>{children}</ModulesContext.Provider> })
 const props = { projectId: 'p1', files: [], context: new Set<string>(), addContext: noop, removeContext: noop, toggleContext: noop, onPickProject: noop }
 
-describe('StartAgentForm (#1774)', () => {
+describe('StartSessionForm (#1774)', () => {
   test("Start hands what the modules' controls picked to the session, and selects the session it answers", async () => {
     onRemote.mockResolvedValue({ remote: true })
-    start.mockResolvedValue({ agentId: 'r1' })
-    const onAgentStarted = vi.fn()
-    render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    const onSessionStarted = vi.fn()
+    render(<StartSessionForm {...props} onSessionStarted={onSessionStarted} />)
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('do the thing', 'r1', expect.anything()))
+    await waitFor(() => expect(onSessionStarted).toHaveBeenCalledWith('do the thing', 'r1', expect.anything()))
     expect(start).toHaveBeenCalledWith('p1', 'do the thing', { options: ON_CODEX })
   })
 
   test('the images go with the Start and to the session\'s page, and the draft lets them go with the words once the session is started', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    start.mockResolvedValue({ agentId: 'r1' })
+    start.mockResolvedValue({ sessionId: 'r1' })
     keepDraftAttachments('launcher:p1', [SHOT])
-    const onAgentStarted = vi.fn()
-    render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
+    const onSessionStarted = vi.fn()
+    render(<StartSessionForm {...props} onSessionStarted={onSessionStarted} />)
     fireEvent.click(screen.getByText('submit-image'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('what does it say?', 'r1', expect.objectContaining({ attachments: [SHOT] })))
+    await waitFor(() => expect(onSessionStarted).toHaveBeenCalledWith('what does it say?', 'r1', expect.objectContaining({ attachments: [SHOT] })))
     expect(start).toHaveBeenCalledWith('p1', 'what does it say?', { images: [SHOT] })
     expect(keptDraftAttachments('launcher:p1')).toEqual([])
   })
 
   test('a start carries the words: the box keeps them for the move\'s picture, its update drops the draft, and the box is emptied once the move is over, also where the page stayed', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    start.mockResolvedValue({ agentId: 'r1' })
+    start.mockResolvedValue({ sessionId: 'r1' })
     keepDraft('launcher:p1', 'do the thing')
     let update: (() => void) | undefined
     let over = () => {}
@@ -216,14 +216,14 @@ describe('StartAgentForm (#1774)', () => {
       return { finished }
     }) as unknown as typeof document.startViewTransition
     try {
-      const onAgentStarted = vi.fn()
-      render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
+      const onSessionStarted = vi.fn()
+      render(<StartSessionForm {...props} onSessionStarted={onSessionStarted} />)
       fireEvent.click(screen.getByText('submit-typed'))
       await waitFor(() => expect(update).toBeDefined())
       expect(keptDraft('launcher:p1')).toBe('do the thing')
-      expect(onAgentStarted).not.toHaveBeenCalled()
+      expect(onSessionStarted).not.toHaveBeenCalled()
       update!()
-      expect(onAgentStarted).toHaveBeenCalled()
+      expect(onSessionStarted).toHaveBeenCalled()
       expect(keptDraft('launcher:p1')).toBeUndefined()
       expect(composerClear).not.toHaveBeenCalled()
       over()
@@ -236,25 +236,25 @@ describe('StartAgentForm (#1774)', () => {
 
   test('while the start is asked for, the form says nothing of it, no dots and no words: the log\'s own last row says it', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    let answer!: (result: { agentId: string }) => void
+    let answer!: (result: { sessionId: string }) => void
     start.mockReturnValue(new Promise(resolve => (answer = resolve)))
-    const { container } = render(<StartAgentForm {...props} />)
+    const { container } = render(<StartSessionForm {...props} />)
     act(() => (composerProps.current.onLoaded as (label: string, replaced: boolean) => void)('footer', false))
     fireEvent.click(screen.getByText('submit-typed'))
     // Long past the moment a start used to be said in.
     await act(() => new Promise(resolve => setTimeout(resolve, 400)))
     expect(screen.queryByRole('status')).toBeNull()
     expect(container.querySelector('.dot-wave')).toBeNull()
-    await act(async () => answer({ agentId: 'r1' }))
+    await act(async () => answer({ sessionId: 'r1' }))
     expect(screen.queryByRole('status')).toBeNull()
   })
 
   test('on the Overview the notes hang under the box\'s row: the page\'s own line is right above the box, and a note there would be drawn across it', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    const { unmount } = render(<StartAgentForm {...props} onOverview />)
+    const { unmount } = render(<StartSessionForm {...props} onOverview />)
     await waitFor(() => expect(composerProps.current.notesUnder).toBe(true))
     unmount()
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(composerProps.current.notesUnder).toBe(false))
   })
 
@@ -264,20 +264,20 @@ describe('StartAgentForm (#1774)', () => {
     const again = { module: 'github', kind: 'setup', scope: 'session', id: 'session-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
     const other = { module: 'sessions', kind: 'setup', scope: 'session', id: 'agent:codex', words: 'Codex is not signed in.' }
     onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
-    const { unmount } = render(<StartAgentForm {...props} onOverview />)
+    const { unmount } = render(<StartSessionForm {...props} onOverview />)
     await screen.findByRole('region', { name: '1 step to start a session' })
     expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Codex is not signed in.')
     unmount()
     // The card's ✕ took it off: the box says the step.
     prefs.current = { onboardingDismissed: true }
-    render(<StartAgentForm {...props} onOverview />)
+    render(<StartSessionForm {...props} onOverview />)
     await screen.findByRole('region', { name: '2 steps to start a session' })
     expect(screen.getByText('An account of its own.')).toBeTruthy()
   })
 
   test('a loaded prompt is said above the box, over the page, so the box does not move', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     act(() => (composerProps.current.onLoaded as (label: string, replaced: boolean) => void)('footer', false))
     expect(screen.getByRole('status').textContent).toBe('footer loaded — review or edit, then Start')
     expect(screen.getByRole('status').parentElement!.dataset.testid).toBe('notes')
@@ -286,18 +286,18 @@ describe('StartAgentForm (#1774)', () => {
   test('a refused start gives the prompt the focus, however Start was pressed: typing goes on in it', async () => {
     onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue(undefined)
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(composerFocus).toHaveBeenCalledTimes(1))
   })
 
   test('the prompt takes the caret when the launcher opens, except on a phone, where the keyboard would rise over the page', () => {
     onRemote.mockResolvedValue({ remote: true })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     expect(composerProps.current.autoFocus).toBe(true)
     cleanup()
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     expect(composerProps.current.autoFocus).toBe(false)
     vi.unstubAllGlobals()
   })
@@ -305,7 +305,7 @@ describe('StartAgentForm (#1774)', () => {
   test('why no session started is a box above the message box: what is wrong as its title, in the page\'s own text size, then what follows smaller; nothing of the page shows through it', async () => {
     onRemote.mockResolvedValue({ remote: true })
     startSays.error = 'The session could not start: its worktree could not be made. Git says: fatal: invalid reference: my/work.'
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(startSays.error)
     // Said wrong by its tint and its mark; the words in the text's own colour, which reads on the tint.
@@ -320,7 +320,7 @@ describe('StartAgentForm (#1774)', () => {
 
   test("the form's line of the box's menu: \"When it finishes\"; the files picked are chips in the box", async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
-    render(<StartAgentForm {...props} context={new Set(['src/app.ts'])} />)
+    render(<StartSessionForm {...props} context={new Set(['src/app.ts'])} />)
     await waitFor(autoMenu)
     expect(autoPick()).toBe('Commit')
     expect(screen.getByTestId('files').textContent).toBe('src/app.ts')
@@ -329,19 +329,19 @@ describe('StartAgentForm (#1774)', () => {
   test("the menu button's hover says the form's own pick with the menu shut, the level; the modules' lines say theirs", async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { publish: 'merge' } }
-    render(<StartAgentForm {...props} projectName="gemstack" />)
+    render(<StartSessionForm {...props} projectName="gemstack" />)
     await waitFor(() => expect(gearSaid()).toBe('Merge on green'))
     cleanup()
     forgetRemembered()
     defaults.current = { default: { publish: 'nothing' } }
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(gearSaid()).toBe('When it finishes: off'))
   })
 
   test('a session with no project: the menu has "When it finishes", which goes with the Start', async () => {
     onRemote.mockResolvedValue(null)
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} projectId="session" />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} projectId="session" />)
     await waitFor(() => expect(gearSaid()).toBe('Commit'))
     expect(autoPick()).toBe('Commit')
     expect(publishOptions()[0]).toBe('Off')
@@ -354,8 +354,8 @@ describe('StartAgentForm (#1774)', () => {
 
   test('the publish options: the line reads what the profile says, else Commit, and the Start carries no pick, left to OpenAgent; a pick is shown and carried, Off too, for this session alone: the next one starts on the profile\'s again (#3072)', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Commit'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', {}))
@@ -363,7 +363,7 @@ describe('StartAgentForm (#1774)', () => {
     forgetRemembered()
 
     defaults.current = { default: { publish: 'merge' } }
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Merge on green'))
     // Off once it is read that the project's folder is not offered here.
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green']))
@@ -383,8 +383,8 @@ describe('StartAgentForm (#1774)', () => {
   test("where the project's folder is offered it is the first pick, in Off's place, and the one a session starts at with no pick and none in its profile; the check is asked for a session that works there; a level from Commit on takes a branch of its own; a pick goes with the Start (#3072)", async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     worksIn.mockImplementation(async (_project, { publish }) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
     expect(publishOptions()).toEqual(['Project’s folder', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(gearSaid()).toBe('Project’s folder')
@@ -412,7 +412,7 @@ describe('StartAgentForm (#1774)', () => {
     cleanup()
     forgetRemembered()
     defaults.current = { default: { publish: 'nothing' } }
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
   })
 
@@ -420,8 +420,8 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     let answer = (_place: object): void => {}
     worksIn.mockImplementation((_project, { publish }) => (publish !== undefined ? Promise.resolve({ place: 'branch' }) : new Promise(resolve => (answer = resolve))))
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(publishOptions()).toContain('Open PR'))
     expect(autoPick()).toBe('')
     fireEvent.click(screen.getByRole('radio', { name: 'Commit' }))
@@ -436,7 +436,7 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     const why = 'Leaving out some of the project’s skills takes a branch of its own.'
     worksIn.mockResolvedValue({ place: 'branch', why })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoMenu().textContent).toContain(why))
     expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(autoPick()).toBe('Commit')
@@ -445,8 +445,8 @@ describe('StartAgentForm (#1774)', () => {
   test('another session at work in the project’s folder is said above the box, with Commit, on a branch of its own, one press away for this session', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     worksIn.mockResolvedValue({ place: 'folder', others: 1 })
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     expect(await screen.findByText('Another session is working in the project’s folder. Both may edit the same files.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Commit on its own branch' }))
     fireEvent.click(screen.getByText('submit-typed'))
@@ -456,7 +456,7 @@ describe('StartAgentForm (#1774)', () => {
   test("the controls are handed what the session's profile starts it with, another profile's once it is picked; nothing before it is read (#3072)", async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { ...ON_CODEX, publish: 'pr' }, reviewer: { plugins: { without: ['logs'] } } }
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     const handed = () => (composerProps.current.controlBox as { defaults?: object }).defaults
     expect(handed()).toBeUndefined()
     // How far the work goes is the form's own row, no module's.
@@ -469,12 +469,12 @@ describe('StartAgentForm (#1774)', () => {
 
   test("what was picked goes along to another project's launcher, and is let go once its session is started (#3072)", async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
-    start.mockResolvedValue({ agentId: 'r1' })
-    const { unmount } = render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    const { unmount } = render(<StartSessionForm {...props} />)
     pickOptions(ON_CODEX)
     fireEvent.click(await screen.findByRole('radio', { name: 'Off' }))
     unmount()
-    render(<StartAgentForm {...props} projectId="p2" />)
+    render(<StartSessionForm {...props} projectId="p2" />)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p2', 'do the thing', { options: ON_CODEX, publish: 'nothing' }))
     await waitFor(() => expect((composerProps.current.controlBox as { options: object }).options).toEqual({}))
@@ -483,7 +483,7 @@ describe('StartAgentForm (#1774)', () => {
   test('a refused start keeps what was picked, for the next try', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue(undefined)
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(composerFocus).toHaveBeenCalled())
@@ -493,8 +493,8 @@ describe('StartAgentForm (#1774)', () => {
   test('a project not on GitHub is offered Off, Commit and Publish branch only, and a pull request the profile asks for reads as the branch, which is where OpenAgent holds it', async () => {
     onRemote.mockResolvedValue({ remote: true })
     defaults.current = { default: { publish: 'merge' } }
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Publish branch'))
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch']))
     fireEvent.click(screen.getByText('submit-typed'))
@@ -503,13 +503,13 @@ describe('StartAgentForm (#1774)', () => {
 
   test('a project with no remote is offered Off and Commit; its line reads Commit until the person picks, and with a profile that publishes too', async () => {
     onRemote.mockResolvedValue({ remote: false })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Commit'))
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
     cleanup()
     forgetRemembered()
     defaults.current = { default: { publish: 'merge' } }
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect((composerProps.current.controlBox as { defaults?: object }).defaults).toBeDefined())
     expect(autoPick()).toBe('Commit')
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
@@ -518,27 +518,27 @@ describe('StartAgentForm (#1774)', () => {
   test('what this page says goes with the Start, for the session\'s page until its record says it: the level, the controls\' picks', async () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { publish: 'pr' } }
-    start.mockResolvedValue({ agentId: 'r1' })
-    const onAgentStarted = vi.fn()
-    render(<StartAgentForm {...props} projectName="gemstack" onAgentStarted={onAgentStarted} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    const onSessionStarted = vi.fn()
+    render(<StartSessionForm {...props} projectName="gemstack" onSessionStarted={onSessionStarted} />)
     await waitFor(() => expect(autoPick()).toBe('Open PR'))
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalled())
-    expect(onAgentStarted.mock.lastCall![2]).toEqual({ publish: 'pr', options: ON_CODEX })
+    await waitFor(() => expect(onSessionStarted).toHaveBeenCalled())
+    expect(onSessionStarted.mock.lastCall![2]).toEqual({ publish: 'pr', options: ON_CODEX })
   })
 
   test("no pick made: neither is sent, so the session's own default holds", async () => {
     onRemote.mockResolvedValue({ remote: true })
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} />)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
   })
 
   test('before the project is read, and once it is, nothing is said and the submit is on', async () => {
     onRemote.mockResolvedValue({ remote: true })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     expect(screen.queryByRole('alert')).toBeNull()
     await waitFor(() => expect(onRemote).toHaveBeenCalledWith('p1', {}))
     expect(screen.queryByRole('alert')).toBeNull()
@@ -550,7 +550,7 @@ describe('StartAgentForm (#1774)', () => {
     startCheck.mockResolvedValue({ problems: ['`codex` is not signed in. Run `codex login`, then start again.'], warnings: ['`gh` is not signed in.'] })
     render(
       <ModulesContext.Provider value={mountedOf({ renders: [MARKDOWN_RENDER] })}>
-        <StartAgentForm {...props} />
+        <StartSessionForm {...props} />
       </ModulesContext.Provider>,
     )
     pickOptions(ON_CODEX)
@@ -574,7 +574,7 @@ describe('StartAgentForm (#1774)', () => {
     startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'sign-in', command: 'claude auth login', problem: line } })
     const item = { module: '@openagt/sessions', kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Claude Code is not signed in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     const press = await screen.findByRole('link', { name: 'Add account' })
     await waitFor(() => expect(startCheck).toHaveBeenCalled())
     await act(() => new Promise(resolve => setTimeout(resolve, 50)))
@@ -585,7 +585,7 @@ describe('StartAgentForm (#1774)', () => {
     cleanup()
     forgetRemembered()
     onAttention.mockResolvedValue({ items: [], whole: true })
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('then start again'))
   })
 
@@ -599,7 +599,7 @@ describe('StartAgentForm (#1774)', () => {
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(
       <ModulesContext.Provider value={{ ...AUTO, actions: { ...AUTO.actions, 'attention.fix': [connect] } }}>
-        <StartAgentForm {...props} />
+        <StartSessionForm {...props} />
       </ModulesContext.Provider>,
     )
     const press = await screen.findByRole('button', { name: 'Connect GitHub' })
@@ -617,7 +617,7 @@ describe('StartAgentForm (#1774)', () => {
   test("where the session works is `projects`'s control, before the row's own: the launcher's box lets it move the launcher to another project, or to none, the typed prompt taken along", () => {
     onRemote.mockResolvedValue({ remote: true })
     const onPickProject = vi.fn()
-    render(<StartAgentForm {...props} projectName="gemstack" onPickProject={onPickProject} />)
+    render(<StartSessionForm {...props} projectName="gemstack" onPickProject={onPickProject} />)
     // No project word of the shell's, nor a branch: the row above the box is the modules' controls alone.
     expect(startsAt()).toBe('')
     const box = composerProps.current.controlBox as { in: string; projectId: string; pickProject: (id: string | undefined) => void }
@@ -636,7 +636,7 @@ describe('StartAgentForm (#1774)', () => {
   test('why a start failed is a sentence of its own, also when it is worded to go on after "could not start:"', () => {
     onRemote.mockResolvedValue({ remote: true })
     startSays.error = "the session's process ended before the session started"
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     expect(screen.getByRole('alert').textContent).toBe("The session's process ended before the session started")
     startSays.error = null
   })
@@ -645,7 +645,7 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue({ remote: true })
     startReset.mockClear()
     startSays.error = 'Could not start: the prompt is empty.'
-    render(<StartAgentForm {...props} />)
+    render(<StartSessionForm {...props} />)
     act(() => (composerProps.current.onPromptChange as (value: string) => void)('a'))
     expect(startReset).toHaveBeenCalledTimes(1)
     startSays.error = null
@@ -656,11 +656,11 @@ describe('StartAgentForm (#1774)', () => {
     startReset.mockClear()
     worksIn.mockImplementation(async (_project, { publish }) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
     defaults.current = { default: { publish: 'pr' } }
-    const { rerender } = render(<StartAgentForm {...props} />)
+    const { rerender } = render(<StartSessionForm {...props} />)
     await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('branch'))
     // The Start, refused.
     startSays.error = 'OpenAgent has no GitHub account.'
-    rerender(<StartAgentForm {...props} />)
+    rerender(<StartSessionForm {...props} />)
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(startReset).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('radio', { name: 'Project’s folder' }))
@@ -670,8 +670,8 @@ describe('StartAgentForm (#1774)', () => {
 
   test("the picked files ride the prompt as one line at its end, after the command's own words", async () => {
     onRemote.mockResolvedValue({ remote: true })
-    start.mockResolvedValue({ agentId: 'r1' })
-    render(<StartAgentForm {...props} context={new Set(['src/app.ts'])} />)
+    start.mockResolvedValue({ sessionId: 'r1' })
+    render(<StartSessionForm {...props} context={new Set(['src/app.ts'])} />)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing\n\nContext: src/app.ts', {}))
   })

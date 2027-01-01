@@ -6,7 +6,7 @@
 //   computers. A test that read or wrote the real one would see their projects as its own, and
 //   change them. Each test file has its own inside it (`test-file-home.mjs`): files run at once,
 //   and two sessions of theirs with the same id shared a session's folder.
-// - None of the variables an OpenAgent run hands its agent (`OPENAGENT_*`, `AGENT_ID`). An agent
+// - None of the variables an OpenAgent run hands its agent (`OPENAGENT_*`, `OPENAGENT_SESSION_ID`). An agent
 //   that ran a project's tests passed its own skills on, so a test's empty project held tickets and
 //   a queue, and seven tests failed in every agent's checkout alone. Kept: `OPENAGENT_NETWORK_TESTS`,
 //   which a person sets to run the tests that reach the network. Nor a git identity in the
@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 
 const KEPT = new Set(['OPENAGENT_NETWORK_TESTS'])
 const GIT_IDENTITY = new Set(['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'])
-const dropped = name => ((name.startsWith('OPENAGENT_') || name === 'AGENT_ID') && !KEPT.has(name)) || GIT_IDENTITY.has(name) || /^GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)$/.test(name)
+const dropped = name => ((name.startsWith('OPENAGENT_') || name === 'OPENAGENT_SESSION_ID') && !KEPT.has(name)) || GIT_IDENTITY.has(name) || /^GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)$/.test(name)
 
 const scratch = mkdtempSync(join(tmpdir(), 'openagent-test-'))
 const configHome = join(scratch, 'config')

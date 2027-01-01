@@ -20,7 +20,7 @@ import { findSession, findSessions, keptSessions, readDiary } from '../record-st
 import { liveDir, readLiveDiary } from '../engine/live-card.js'
 import { lasting } from '../engine/records.js'
 import type { SessionFeedEvent } from '../log/stream.js'
-import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.js'
+import { partialReader, tailSessionEvents, type TailTarget } from './events-tail.js'
 
 // What this computer's host answers of its sessions (`list`, `events`): read off the
 // files agent-driver writes, the live card and diary in a working session's checkout and the session's
@@ -60,7 +60,7 @@ export async function sessionFolders(dir: string): Promise<OwnFolder[]> {
   return Promise.all(
     (await worktreeDirEntries(dir)).map(async entry => {
       const branch = await worktreeBranch(entry.path).catch(() => undefined)
-      return { id: entry.agentId, path: entry.path, ...(branch !== undefined ? { branch } : {}) }
+      return { id: entry.sessionId, path: entry.path, ...(branch !== undefined ? { branch } : {}) }
     }),
   )
 }
@@ -343,7 +343,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
     ...(typeof ticket === 'string' ? { ticket } : {}),
     ...(workspace !== undefined ? { workspace } : {}),
     ...(at.checkout !== undefined ? { checkout: at.checkout } : {}),
-    ...(codingAgentSessionId !== undefined ? { session: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
+    ...(codingAgentSessionId !== undefined ? { codingAgentSession: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
     // Ended clean while the process its card names is alive here: it is saving the session's record and
     // cleaning up its checkout, and a row that said "done" through that read as finished with nothing coming.
     ...(card.status === 'done' && typeof pid === 'number' && computer === at.deps.here && at.deps.isAlive(pid) ? { saving: true as const } : {}),
@@ -392,7 +392,7 @@ export async function* sessionEvents(dir: string, id: string, signal: AbortSigna
     queue.push(event)
     wake?.()
   }
-  const stop = tailAgentEvents<AnyDiaryLine>(
+  const stop = tailSessionEvents<AnyDiaryLine>(
     () => diaryOf(dir, id),
     line => {
       const event = fromDiaryLine(line)

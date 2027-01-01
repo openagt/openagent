@@ -13,6 +13,6 @@ export function moduleHost(base: ModuleHostBase): ModuleHost {
     act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, input),
     ...serverPart(base.package),
     live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
-    openPane: (projectId, agentId, pane) => base.openPane(projectId, agentId, `${base.package}/${pane}`),
+    openPane: (projectId, sessionId, pane) => base.openPane(projectId, sessionId, `${base.package}/${pane}`),
   }
 }

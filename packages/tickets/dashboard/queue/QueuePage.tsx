@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
+import { readSessions, type ModuleSession } from '@openagt/sessions/parts'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, FastForward, Play } from 'lucide-react'
 import { CodeWords,
@@ -38,11 +38,11 @@ import { CodeWords,
   type UiProject
 } from '@openagt/ui/module'
 import { ComposedField, ComposedFieldInput } from '../ui/composed-field.js'
-import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
+import { StartSessionButton, StartSessionPress } from '../StartSessionButton.js'
 import { AUTOMATIONS_PAGE } from '@openagt/scheduled-agents/browser'
 import type { PlacedEntry } from '../../src/queue/queue.js'
 import { DEFAULT_PRIORITY, PRIORITIES, addTextArgs, paceWords, doneArgs, entryTarget, fanOutLabel, fanOutPress, entryHeadline, isWorkingOn, priorityMeaning, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
-import { AgentOnEntry, entryView } from './entry.js'
+import { SessionOnEntry, entryView } from './entry.js'
 import { useQueueStarts, type QueueStarts } from './starts.js'
 import { BatchCount } from './batch-count.js'
 import { useTakers, type Takers } from './takers.js'
@@ -52,7 +52,7 @@ interface ProjectRead {
   project: UiProject
   entries?: PlacedEntry[]
   /** The project's agents that are working now or waiting on the person: an entry one of them was asked is being worked on. */
-  working: ModuleAgent[]
+  working: ModuleSession[]
   error?: string
 }
 
@@ -61,7 +61,7 @@ const NOTHING_READ: ProjectRead[] = []
 /** An entry with its place in the order of work, counted from 1 across the sections, and the agent on it. */
 interface Numbered extends PlacedEntry {
   place: number
-  agent: ModuleAgent | undefined
+  session: ModuleSession | undefined
 }
 
 /**
@@ -69,11 +69,11 @@ interface Numbered extends PlacedEntry {
  * order is the order agents take them, so an entry above the first section shows first. Numbered
  * in that order, across the sections.
  */
-function sections(entries: PlacedEntry[], working: ModuleAgent[]): { priority: number | undefined; entries: Numbered[] }[] {
+function sections(entries: PlacedEntry[], working: ModuleSession[]): { priority: number | undefined; entries: Numbered[] }[] {
   const runs: { priority: number | undefined; entries: Numbered[] }[] = []
   entries.forEach((placed, index) => {
     const last = runs[runs.length - 1]
-    const numbered = { ...placed, place: index + 1, agent: working.find(agent => isWorkingOn(agent.ask, placed.entry)) }
+    const numbered = { ...placed, place: index + 1, session: working.find(session => isWorkingOn(session.ask, placed.entry)) }
     if (last && last.priority === placed.priority) last.entries.push(numbered)
     else runs.push({ priority: placed.priority, entries: [numbered] })
   })
@@ -102,7 +102,7 @@ export function QueuePage({ projects }: UiPageProps) {
     () =>
       Promise.all(
         projects.map(async (project): Promise<ProjectRead> => {
-          const [read, agents] = await Promise.all([
+          const [read, sessions] = await Promise.all([
             server.queueEntries(project.id, {}).then(
               entries => ({ entries }),
               (err: unknown) => {
@@ -110,9 +110,9 @@ export function QueuePage({ projects }: UiPageProps) {
                 return { error: err instanceof Error ? err.message : String(err) }
               },
             ),
-            readAgents(project.id).catch(() => []),
+            readSessions(project.id).catch(() => []),
           ])
-          const working = agents.filter(agent => agent.status === 'running' || agent.status === 'waiting')
+          const working = sessions.filter(session => session.status === 'running' || session.status === 'waiting')
           return 'error' in read ? { project, working, error: read.error } : { project, working, entries: read.entries }
         }),
       ),
@@ -215,7 +215,7 @@ function BatchStart({ read, primary, fill = false, names, starts }: { read: Proj
   if (free.length === 0) return null
   const count = starts.batchOf(project.id, free)
   const press = (
-    <StartAgentButton
+    <StartSessionButton
       variant={primary ? 'default' : 'secondary'}
       size="default"
       leading={<BatchCount count={count} max={free.length} onChange={next => starts.setCount(project.id, next)} />}
@@ -356,7 +356,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
   const phone = useIsMobile()
   const down = useOpenAgentDown()
   const [removing, setRemoving] = useState(false)
-  const { entry, place, agent } = placed
+  const { entry, place, session } = placed
   const view = entryView(project.id, entry, names)
   const from = origin(entry)
   const headline = from === undefined && !view.renamed ? entryHeadline(view.title) : undefined
@@ -369,7 +369,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
     onRemoved()
   }
   // Nobody is on it and it is not done already: it can be started, from its press beside its menu, or on a phone from its menu.
-  const free = agent === undefined && !view.done
+  const free = session === undefined && !view.done
   const start = (): void => void starts.startEntry(project.id, entry)
   return (
     <>
@@ -381,10 +381,10 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
         external={view.url !== undefined}
         onClick={view.open}
         meta={[
-          agent !== undefined && (
+          session !== undefined && (
             <span className="inline-flex h-4 items-center gap-1.5 align-top">
-              <StateCell state={agent.status === 'waiting' ? 'waiting' : 'working'} />
-              <AgentOnEntry projectId={project.id} agent={agent} />
+              <StateCell state={session.status === 'waiting' ? 'waiting' : 'working'} />
+              <SessionOnEntry projectId={project.id} session={session} />
             </span>
           ),
           from ?? (headline?.rest !== undefined ? capitalised(headline.rest) : undefined),
@@ -394,7 +394,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
         actions={
           <>
             {free && !phone && (
-              <StartAgentPress
+              <StartSessionPress
                 variant="secondary"
                 size="sm"
                 icon={<Play className="size-3.5" aria-hidden />}

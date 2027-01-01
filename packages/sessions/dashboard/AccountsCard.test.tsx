@@ -132,7 +132,7 @@ describe('AccountsCard', () => {
   })
 
   test('In use is on each account a session is running on now, one signed in alone too, and on none when nothing runs; which one the next session starts on is behind the row (#3418)', async () => {
-    const session = (driver: string, codingAccount?: string) => ({ projectId: 'p', projectName: 'p', agentId: `${driver} ${codingAccount}`, status: 'running', startedAt: '2026-12-31T12:00:00Z', driver, codingAccount })
+    const session = (driver: string, codingAccount?: string) => ({ projectId: 'p', projectName: 'p', sessionId: `${driver} ${codingAccount}`, status: 'running', startedAt: '2026-12-31T12:00:00Z', driver, codingAccount })
     const accounts = listed([{ name: 'Dani', own: false }, { name: 'Suleiman', own: false }, { name: 'This computer', who: 'Rom', own: true }], [{ name: 'Suleiman', own: false }])
     const inUse = () => screen.queryAllByText('In use').map(badge => [badge.closest('section')!.getAttribute('aria-label'), badge.closest('button')!.getAttribute('aria-label')])
     atWork.mockResolvedValue([session('claude-code', 'Suleiman'), session('claude-code', 'Suleiman'), session('claude-code', 'This computer'), session('codex'), session('codex', 'Dani')])

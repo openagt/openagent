@@ -23,7 +23,7 @@ import {
   Waiting,
 } from '@openagt/ui/module'
 import type { UiPaneProps } from '@openagt/sessions/parts'
-import type { AgentTree } from '../src/tree.js'
+import type { SessionTree } from '../src/tree.js'
 import { projectKey, treeKey } from './keys.js'
 import { readCopies, readProject, readTree } from './reads.js'
 import { FileTree } from './FileTree.js'
@@ -47,7 +47,7 @@ import { closeFile, openFile, setFilesSetting, showFile, useFilesSettings, useOp
 const EMPTY_FILES: string[] = []
 
 /** Where a session's tree was read from, in the words the caption says it. */
-function sourceCaption(tree: AgentTree): string | undefined {
+function sourceCaption(tree: SessionTree): string | undefined {
   if (tree.source === 'checkout') return 'From the session’s folder'
   if (tree.source === 'branch') return `From branch ${tree.branch}`
   if (tree.source === 'merge') return `From the merge of #${tree.number}`
@@ -75,8 +75,8 @@ export function fileAt(files: readonly string[], path: string): string | undefin
 }
 
 /** The tree's file of the scratch folder `name` a whole path names, `…/<session>/tmp/<file>`; none for a path elsewhere. */
-export function scratchFileAt(name: string, files: readonly string[], agentId: string, path: string): string | undefined {
-  const marker = `/${agentId}/${SCRATCH_REPO}/`
+export function scratchFileAt(name: string, files: readonly string[], sessionId: string, path: string): string | undefined {
+  const marker = `/${sessionId}/${SCRATCH_REPO}/`
   const at = path.lastIndexOf(marker)
   if (at < 0) return undefined
   const file = `${name}/${path.slice(at + marker.length)}`
@@ -227,9 +227,9 @@ export function whereIs(repos: Repos, path: string): { repo?: string; path: stri
   return repos.copies.some(copy => copy.name === top) ? { repo: top, path: rest } : { path }
 }
 
-export function FilesPane({ projectId, agentId, activity, show, context, copiesOnly }: UiPaneProps) {
+export function FilesPane({ projectId, sessionId, activity, show, context, copiesOnly }: UiPaneProps) {
   const host = useModuleHost()
-  const page = `${projectId}/${agentId ?? ''}`
+  const page = `${projectId}/${sessionId ?? ''}`
   const { tabs, active, source } = useOpenFiles(page)
   const settings = useFilesSettings()
   const [body, setBody] = useState<HTMLElement | null>(null)
@@ -254,20 +254,20 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
 
   // The project's files (#492), polled so they track edits; with a session selected, the session's own
   // tree instead (#815), polled so they track an agent editing.
-  const { value: projectFiles, state: projectState } = usePolled<string[]>(agentId ? null : () => readProject(host, projectId), EMPTY_FILES, 8_000, [projectId, agentId], { remember: projectKey(projectId) })
-  const { value: answer, state: treeState, reload: reloadTree } = usePolled<AgentTree | null>(
-    agentId && !copiesOnly ? () => readTree(host, projectId, agentId) : null,
+  const { value: projectFiles, state: projectState } = usePolled<string[]>(sessionId ? null : () => readProject(host, projectId), EMPTY_FILES, 8_000, [projectId, sessionId], { remember: projectKey(projectId) })
+  const { value: answer, state: treeState, reload: reloadTree } = usePolled<SessionTree | null>(
+    sessionId && !copiesOnly ? () => readTree(host, projectId, sessionId) : null,
     null,
     8_000,
-    [projectId, agentId],
-    agentId ? { remember: treeKey(projectId, agentId) } : undefined,
+    [projectId, sessionId],
+    sessionId ? { remember: treeKey(projectId, sessionId) } : undefined,
   )
   // A session whose files move (its checkout reclaimed as it ends, its branch not read yet) answers
   // pending for a moment: the tree it last showed stays until the new place answers, never a blank.
-  const lastTree = useRef<{ agentId: string; tree: AgentTree } | null>(null)
-  if (agentId && answer && 'files' in answer) lastTree.current = { agentId, tree: answer }
+  const lastTree = useRef<{ sessionId: string; tree: SessionTree } | null>(null)
+  if (sessionId && answer && 'files' in answer) lastTree.current = { sessionId, tree: answer }
   const last = lastTree.current
-  const sessionTree = answer?.source === 'pending' && last !== null && last.agentId === agentId ? last.tree : answer
+  const sessionTree = answer?.source === 'pending' && last !== null && last.sessionId === sessionId ? last.tree : answer
   // The agent did something: its files may have changed, so they are read again now rather than on
   // the next poll. A burst of events is one read, a moment after the last.
   useEffect(() => {
@@ -282,10 +282,10 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     const timer = setInterval(reloadTree, 2_000)
     return () => clearInterval(timer)
   }, [pending, reloadTree])
-  const own = agentId ? (sessionTree && 'files' in sessionTree ? sessionTree.files : EMPTY_FILES) : projectFiles
+  const own = sessionId ? (sessionTree && 'files' in sessionTree ? sessionTree.files : EMPTY_FILES) : projectFiles
   // The session's copies of other repositories: with any, the tree has a folder per repo, the project's
   // first, named as its folder is, then the copies by name, as Claude Code's tree has a top folder per repo.
-  const { value: copiesRead } = usePolled<CopiesRead | null>(agentId ? () => readCopies(host, projectId, agentId) : null, null, 15_000, [projectId, agentId], agentId ? { remember: `files:copies:${projectId}:${agentId}` } : undefined)
+  const { value: copiesRead } = usePolled<CopiesRead | null>(sessionId ? () => readCopies(host, projectId, sessionId) : null, null, 15_000, [projectId, sessionId], sessionId ? { remember: `files:copies:${projectId}:${sessionId}` } : undefined)
   const repos = useMemo(() => reposOf(copiesRead, copiesOnly === true), [copiesRead, copiesOnly])
   // A session with no project has its copies' folders alone. The scratch folder is under them.
   const files = useMemo(
@@ -310,7 +310,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   // session's folder, `…/<session>/tmp/shot.png`, and is the tree's `Scratch/shot.png`.
   useEffect(() => {
     if (show === undefined || show.at <= showTaken || files.length === 0) return
-    const path = fileAt(files, show.path) ?? (agentId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, agentId, show.path) : undefined)
+    const path = fileAt(files, show.path) ?? (sessionId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, sessionId, show.path) : undefined)
     // Not in the tree: it may be older than the file, one the agent just made. The ask waits for the next read of it.
     if (path === undefined) return
     showTaken = show.at
@@ -348,11 +348,11 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
     if (copiesRead === null) return waiting
     if (files.length === 0) return line('This session has no repo.')
   }
-  if (agentId && !copiesOnly && (treeState === 'unknown' || sessionTree?.source === 'pending')) return waiting
+  if (sessionId && !copiesOnly && (treeState === 'unknown' || sessionTree?.source === 'pending')) return waiting
   // No checkout, no branch and no merge commit on this computer: say so rather than show the
   // project's own files, which reads as "these are the session's".
-  if (agentId && !copiesOnly && sessionTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
-  if (!agentId && projectState === 'unknown') return waiting
+  if (sessionId && !copiesOnly && sessionTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
+  if (!sessionId && projectState === 'unknown') return waiting
   if (files.length === 0) return line('No files here.')
 
   return (
@@ -370,7 +370,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
           </div>
         )}
         {narrow && tree ? null : active !== undefined ? (
-          <FileView key={active} page={page} projectId={projectId} agentId={agentId} path={active} {...(repos ? { at: whereIs(repos, active) } : {})} wrap={settings.wrap} source={source?.has(active) ?? false} files={files} onOpen={open} />
+          <FileView key={active} page={page} projectId={projectId} sessionId={sessionId} path={active} {...(repos ? { at: whereIs(repos, active) } : {})} wrap={settings.wrap} source={source?.has(active) ?? false} files={files} onOpen={open} />
         ) : (
           <NoFileOpen />
         )}

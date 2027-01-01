@@ -14,7 +14,7 @@ import { LAST_RUN_ENV, OWN_TEXT_MAX, WRITE_LINE_TIMEOUT_MS } from './names.js'
 // take far longer than the 30 seconds a dashboard waits for a command, for a one-line answer. With
 // no tools the agent cannot look anything up, so the prompt hands it what it would have: how the
 // line is run, where the project is hosted, and whether `gh` is on this computer. It cannot run the
-// line either: nothing sessions that the person has not read; "Try it" is how they check it.
+// line either: nothing runs that the person has not read; "Try it" is how they check it.
 
 /** What the session is for, so the agent writes a line rather than doing what the words say. */
 export const WRITE_LINE_SYSTEM = [

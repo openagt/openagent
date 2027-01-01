@@ -309,7 +309,7 @@ describe('in words', () => {
     ])
   })
 
-  test("what a row's sessions are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else none named (the person's own pick); said by the names the agents list", () => {
+  test("what a row's sessions are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else none named (the person's own pick); said by the names the list of sessions", () => {
     const agents = [
       { value: 'claude-code', label: 'Claude Code', models: [{ value: 'opus', label: 'Opus 5.5' }, { value: 'haiku', label: 'Haiku 5.5' }] },
       { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5.5', label: 'GPT-5.5' }] },

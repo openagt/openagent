@@ -1,6 +1,6 @@
 import { isPrompt } from '../../../src/browser.js'
 import type { SessionEvent } from '../../../src/log/session-event.js'
-import type { AgentMeta } from '../../../src/rows/row.js'
+import type { SessionMeta } from '../../../src/rows/row.js'
 
 // Live-session state derived from the event stream — kept pure so it can be driven and
 // tested on its own, away from React. The dashboard is a projection of the diary the
@@ -51,7 +51,7 @@ export function agentOutcome(events: readonly SessionEvent[]): AgentOutcome | un
  * {@link agentOutcome} until the agent's events are read, and for a session whose process died
  * before writing its ending.
  */
-export function cardOutcome(status: AgentMeta['status']): AgentOutcome | undefined {
+export function cardOutcome(status: SessionMeta['status']): AgentOutcome | undefined {
   if (status === 'running') return undefined
   return { ok: status === 'done', stopped: status === 'stopped', ...(status === 'waiting' ? { waiting: true } : {}), ...(status === 'paused' ? { paused: true } : {}) }
 }

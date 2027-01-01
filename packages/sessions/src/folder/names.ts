@@ -10,8 +10,8 @@
  */
 export const BRANCHES_DIR = '.branches'
 
-/** An agent id is path-safe: no separators or traversal, only our own charset. */
-export function isSafeAgentId(id: string): boolean {
+/** A session id is path-safe: no separators or traversal, only our own charset. */
+export function isSafeSessionId(id: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(id)
 }
 
@@ -23,16 +23,16 @@ export function isSafeAgentId(id: string): boolean {
 export const AGENT_BRANCH_PREFIX = 'agent-'
 
 /**
- * The branch a checkout is created on: `agent-<agent id>`. The agent id exists before the session
+ * The branch a checkout is created on: `agent-<session id>`. The session id exists before the session
  * name does, so the branch is created from the id and renamed once the agent picks a name. It is
  * also the checkout directory's name under `.branches/`, so the listing reads as branch names.
  */
-export function agentBranchName(agentId: string): string {
-  return `${AGENT_BRANCH_PREFIX}${agentId}`
+export function agentBranchName(sessionId: string): string {
+  return `${AGENT_BRANCH_PREFIX}${sessionId}`
 }
 
-/** The inverse of {@link agentBranchName}: the agent id a checkout directory's name carries. */
-export function agentIdFromWorktreeDir(name: string): string {
+/** The inverse of {@link agentBranchName}: the session id a checkout directory's name carries. */
+export function sessionIdFromFolder(name: string): string {
   return name.slice(AGENT_BRANCH_PREFIX.length)
 }
 

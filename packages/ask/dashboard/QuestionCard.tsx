@@ -57,7 +57,7 @@ function pickIn(question: Asked, draft: Draft, value: RowValue): Draft {
 }
 
 /** What the answer being given to a session's question is kept under in this browser. */
-const draftKey = (agentId: string, question: string): string => `question:${agentId}:${question}`
+const draftKey = (sessionId: string, question: string): string => `question:${sessionId}:${question}`
 
 /** What a question's draft answers it, where it is answered. */
 function answerOf(question: Asked, draft: Draft): Answer {
@@ -224,16 +224,16 @@ const CARD = 'flex w-full max-w-140 flex-col overflow-clip rounded-lg font-sans 
 
 /** A question's card, or once it is answered, the same card to read only. */
 export function QuestionCard({ answered, ...props }: UiQuestionProps) {
-  return answered === undefined ? <OpenCard {...props} /> : <AnsweredCard agentId={props.agentId} question={props.question} answered={answered} />
+  return answered === undefined ? <OpenCard {...props} /> : <AnsweredCard sessionId={props.sessionId} question={props.question} answered={answered} />
 }
 
 // The card once its questions are answered: as it was, in the grey of controls that are off (#3223),
 // what was picked still marked and nothing to press but the links. A message sent instead takes
 // nothing that was picked in the card, so nothing is marked then: the message under it is the answer.
-function AnsweredCard({ agentId, question: choice, answered }: { agentId: string; question: UiQuestion; answered: NonNullable<UiQuestionProps['answered']> }) {
+function AnsweredCard({ sessionId, question: choice, answered }: { sessionId: string; question: UiQuestion; answered: NonNullable<UiQuestionProps['answered']> }) {
   const asked: Asked[] = [choice, ...(choice.next ?? [])]
   // Answered by a message, or on another device: what this browser kept of an answer goes.
-  const [, , forget] = useKeptDraft(draftKey(agentId, choice.id), {})
+  const [, , forget] = useKeptDraft(draftKey(sessionId, choice.id), {})
   useEffect(forget, [forget])
   return (
     <section role="group" aria-label={choice.title} className={CARD}>
@@ -256,7 +256,7 @@ function AnsweredCard({ agentId, question: choice, answered }: { agentId: string
 // The questions the agent asked with it (`next`) are asked in the same card, one under the other,
 // so all are read at once (#3223), and one Submit sends every answer. One left alone is sent as
 // unanswered; to answer none, the person sends a message instead, as the message box says.
-function OpenCard({ projectId, agentId, question: choice, active = false, focused = false, onSaid, focusNext, send }: Omit<UiQuestionProps, 'answered'>) {
+function OpenCard({ projectId, sessionId, question: choice, active = false, focused = false, onSaid, focusNext, send }: Omit<UiQuestionProps, 'answered'>) {
   const host = useModuleHost()
   const { busy, error, run } = useAction()
   // OpenAgent is not answering: no answer can be sent, and what is picked and typed stays.
@@ -268,7 +268,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   const several = asked.length > 1
   // Kept in this browser until it is sent, as the message box keeps its words: a look at another session, or a page
   // that loads itself anew after an update, loses nothing picked or typed.
-  const [{ drafts }, setKept, forget] = useKeptDraft(draftKey(agentId, choice.id), { drafts: asked.map(draftOf) })
+  const [{ drafts }, setKept, forget] = useKeptDraft(draftKey(sessionId, choice.id), { drafts: asked.map(draftOf) })
   // The question the number keys pick in: the one the person was in last, the first until then.
   const [at, setAt] = useState(0)
   const card = useRef<HTMLElement>(null)
@@ -305,7 +305,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   /** Say every question's answer, in one go. */
   const say = ([first, ...next]: Answer[]) => {
     const answers: Answers = several ? { ...first!, next } : first!
-    deliver(() => sendAnswer(host, projectId, agentId, choice.id, answers))
+    deliver(() => sendAnswer(host, projectId, sessionId, choice.id, answers))
   }
 
   const wordless = asked.findIndex((question, i) => lacksWords(question, drafts[i]!))

@@ -58,9 +58,9 @@ async function fakeProc(processes: FakeProcess[]): Promise<string> {
 
 test("a session's processes are found by its mark, with their command, folder, start and the ports they listen on; another's are not its", async () => {
   const root = await fakeProc([
-    { pid: 500, ppid: 1, startTicks: 1000, env: { AGENT_ID: SESSION, HOME: '/home/me' }, cmd: ['python3', '-m', 'http.server', '8765'], cwd: '/work/shop', sockets: ['777', '778'], tcp: tcpRow('00000000:223D', '0A', '777') + tcpRow('0100007F:1F90', '01', '778') },
+    { pid: 500, ppid: 1, startTicks: 1000, env: { OPENAGENT_SESSION_ID: SESSION, HOME: '/home/me' }, cmd: ['python3', '-m', 'http.server', '8765'], cwd: '/work/shop', sockets: ['777', '778'], tcp: tcpRow('00000000:223D', '0A', '777') + tcpRow('0100007F:1F90', '01', '778') },
     { pid: 600, ppid: 1, startTicks: 2000, env: { HOME: '/home/me' } },
-    { pid: 700, ppid: 1, startTicks: 3000, env: { AGENT_ID: 'not an id' } },
+    { pid: 700, ppid: 1, startTicks: 3000, env: { OPENAGENT_SESSION_ID: 'not an id' } },
   ])
   try {
     const seen = await scanProcesses({ root, ticksPerSecond: 100 })
@@ -80,7 +80,7 @@ test("a session's processes are found by its mark, with their command, folder, s
 })
 
 test('a process in a network of its own (netns-run) says so, its ports read from its own table', async () => {
-  const root = await fakeProc([{ pid: 500, ppid: 1, startTicks: 10, env: { AGENT_ID: SESSION }, sockets: ['9'], tcp: tcpRow('00000000:0BB8', '0A', '9'), net: 'net:[4026532000]' }])
+  const root = await fakeProc([{ pid: 500, ppid: 1, startTicks: 10, env: { OPENAGENT_SESSION_ID: SESSION }, sockets: ['9'], tcp: tcpRow('00000000:0BB8', '0A', '9'), net: 'net:[4026532000]' }])
   try {
     const [one] = await scanProcesses({ root, ticksPerSecond: 100 })
     assert.equal(one!.ownNetwork, true)
@@ -148,7 +148,7 @@ test('a stop never signals init, nor a group by a pid of 1 or below', async () =
 test('a real process carrying a session mark is found, and a stop ends it', async () => {
   // An id no session has: only this sleep carries it.
   const id = '2099-01-01T00-00-00-000Z'
-  const sleep = spawn('sleep', ['60'], { env: { ...process.env, AGENT_ID: id }, stdio: 'ignore' })
+  const sleep = spawn('sleep', ['60'], { env: { ...process.env, OPENAGENT_SESSION_ID: id }, stdio: 'ignore' })
   const ended = new Promise<void>(done => sleep.on('exit', () => done()))
   try {
     await new Promise(done => sleep.on('spawn', done))

@@ -44,7 +44,7 @@ export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => voi
 
 /**
  * Reads the message or the thought a session is writing, from the live file beside its diary, for
- * {@link tailAgentEvents}' `afterPull`: the file changes in the diary's directory, so the diary's
+ * {@link tailSessionEvents}' `afterPull`: the file changes in the diary's directory, so the diary's
  * watch reads it too. `send` gets the text, with `thought` for a thought, when it changed, and
  * `''` once the file is gone. A file read while it is being written, not yet whole JSON, says
  * nothing: it is read again at its next change.
@@ -116,7 +116,7 @@ function holdsSomething(path: string): boolean {
  * `afterPull` is told the diary's path after each read of it: the files beside the diary change
  * with it, and a caller reads them there, on the same watch.
  */
-export function tailAgentEvents<T = unknown>(
+export function tailSessionEvents<T = unknown>(
   resolve: (opts?: { cached?: boolean }) => Promise<TailTarget<T> | undefined>,
   onEvent: (event: T) => void,
   onReplayed?: () => void,

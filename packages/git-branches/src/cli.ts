@@ -1,10 +1,10 @@
 import { basename, resolve } from 'node:path'
 import { realpath, stat } from 'node:fs/promises'
-import { AGENT_ID_ENV, agentBranchName, agentIdFromWorktreeDir, isSafeAgentId, projectRoot, worktreeDirEntries, worktreePath, sessionFolder, isInFolder } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV, agentBranchName, sessionIdFromFolder, isSafeSessionId, projectRoot, worktreeDirEntries, worktreePath, sessionFolder, isInFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
 import { checkoutRoot, nodeGitRunner, type GitRunner, currentBranch, isWorktreeRoot, worktreeBranch } from '@openagt/git'
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, GIT_FAILED, type Command } from '@openagt/command'
-import { addProject, addRefusalLine, copyReadyCommands, projectsOf, readyCopy, SESSION_ENV } from './add.js'
+import { addProject, addRefusalLine, copyReadyCommands, projectsOf, readyCopy } from './add.js'
 import { sessionNameOf } from './branch-names.js'
 import { branchPushed, worktreeClean, worktreeSize } from './worktree.js'
 import { nameBranch, type NameBranchRefusal } from './name.js'
@@ -17,7 +17,7 @@ import { mergeBranch, type MergeOutcome } from './merge.js'
 import { bringBranch, type BringOutcome } from './bring.js'
 import { readBranchStates } from './branch-state.js'
 import { readBranchesAhead } from './branch-ahead.js'
-import { discardAgent, reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
+import { discardSession, reclaimSession, reclaimRefusalLine } from './session-checkout.js'
 
 /**
  * The command line over the package (#1725): the same functions a caller's code calls, for an agent
@@ -69,46 +69,46 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
 }
 
 /**
- * A checkout an agent made for itself, in a session OpenAgent started (`AGENT_ID`), is that session's:
+ * A checkout an agent made for itself, in a session OpenAgent started (`OPENAGENT_SESSION_ID`), is that session's:
  * its branch is marked so (`session-branch.ts`), and the pull request opened from it is read back as the
  * session's, as the one from its own checkout is (#2577). The runner's own checkout is the session's
  * anyway, and is made with no command.
  */
 async function markedForSession<T extends { branch: string }>(repo: string, made: T, git: GitRunner): Promise<T> {
-  const id = process.env[AGENT_ID_ENV]?.trim()
+  const id = process.env[SESSION_ID_ENV]?.trim()
   if (id) await markSessionBranch(repo, made.branch, id, git)
   return made
 }
 
 /**
- * The folder of the session OpenAgent started this agent in (`AGENT_ID`), where its copies of other
+ * The folder of the session OpenAgent started this agent in (`OPENAGENT_SESSION_ID`), where its copies of other
  * repositories are: one cloned there is the session's, its work and its pull requests read and shown
  * with the session's, where a clone in `/tmp` is no one's (#2664). None outside a session.
  */
 function sessionFolderOf(env: NodeJS.ProcessEnv): { sessionFolder?: string } {
-  const id = env[AGENT_ID_ENV]?.trim()
-  return id && isSafeAgentId(id) ? { sessionFolder: sessionFolder(sessionsHome(), id) } : {}
+  const id = env[SESSION_ID_ENV]?.trim()
+  return id && isSafeSessionId(id) ? { sessionFolder: sessionFolder(sessionsHome(), id) } : {}
 }
 
-/** Whether `path` is the project's own folder and the session OpenAgent started this agent in (`AGENT_ID`) works there, in place of a checkout of its own. */
+/** Whether `path` is the project's own folder and the session OpenAgent started this agent in (`OPENAGENT_SESSION_ID`) works there, in place of a checkout of its own. */
 async function inProjectFolder(path: string, env: NodeJS.ProcessEnv): Promise<{ projectFolder?: true }> {
-  const id = env[AGENT_ID_ENV]?.trim()
+  const id = env[SESSION_ID_ENV]?.trim()
   return id && (await isInFolder(path, id)) ? { projectFolder: true } : {}
 }
 
 const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async create(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 1)
-    const agentId = agentIdArg(positionals[0]!)
+    const sessionId = sessionIdArg(positionals[0]!)
     const repo = await project(cwd, git)
-    return { ok: true, ...(await markedForSession(repo, await createCheckout(repo, { agentId, ...(values.base ? { base: values.base } : {}) }, git), git)) }
+    return { ok: true, ...(await markedForSession(repo, await createCheckout(repo, { sessionId, ...(values.base ? { base: values.base } : {}) }, git), git)) }
   },
 
   async attach(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 2)
-    const [agentId, branch] = [agentIdArg(positionals[0]!), positionals[1]!]
+    const [sessionId, branch] = [sessionIdArg(positionals[0]!), positionals[1]!]
     const repo = await project(cwd, git)
-    return { ok: true, ...(await markedForSession(repo, await attachCheckout(repo, { agentId, branch, ...(values.base ? { base: values.base } : {}) }, git), git)) }
+    return { ok: true, ...(await markedForSession(repo, await attachCheckout(repo, { sessionId, branch, ...(values.base ? { base: values.base } : {}) }, git), git)) }
   },
 
   async name(args, cwd, git) {
@@ -165,7 +165,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async merge(args, cwd, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(cwd, git)
-    const outcome = await mergeBranch(repo, positionals[0]!, git, process.env[AGENT_ID_ENV]?.trim())
+    const outcome = await mergeBranch(repo, positionals[0]!, git, process.env[SESSION_ID_ENV]?.trim())
     if (!outcome.ok) throw new Refused(outcome, mergeRefusalLine(outcome))
     // A link named after a branch that just went is stale from this moment.
     if (outcome.deleted) await reconcileBranchLinks(repo, { git })
@@ -174,7 +174,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
 
   async add(args, _cwd, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
-    const outcome = await addProject(sessionsHome(), process.env[SESSION_ENV], projectsOf(process.env), positionals[0]!, git)
+    const outcome = await addProject(sessionsHome(), process.env[SESSION_ID_ENV], projectsOf(process.env), positionals[0]!, git)
     if (!outcome.ok) throw new Refused(outcome, addRefusalLine(outcome))
     // A copy made now is made ready as the session was told to (its pushes pointed at the account's fork): before the agent works in it.
     const commands = outcome.existing ? [] : copyReadyCommands(process.env)
@@ -195,7 +195,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     for (const entry of await worktreeDirEntries(repo)) {
       const branch = await worktreeBranch(entry.path, git)
       const sizeBytes = values.sizes ? await worktreeSize(entry.path) : undefined
-      const name = sessionNameOf(branch, entry.agentId)
+      const name = sessionNameOf(branch, entry.sessionId)
       rows.push({ ...entry, ...(branch ? { branch } : {}), ...(name ? { name } : {}), ...(sizeBytes === undefined ? {} : { sizeBytes }) })
     }
     return rows
@@ -204,10 +204,10 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async remove(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { discard: { type: 'boolean' }, from: { type: 'string' } }, 1)
     const from = commitArg(values.from)
-    const agentId = agentIdArg(positionals[0]!)
+    const sessionId = sessionIdArg(positionals[0]!)
     const repo = await project(cwd, git)
-    const outcome = values.discard ? await discardAgent(repo, agentId, git) : await reclaimAgent(repo, agentId, git, from)
-    if (!outcome.ok) throw new Refused(outcome, reclaimRefusalLine(agentId, outcome))
+    const outcome = values.discard ? await discardSession(repo, sessionId, git) : await reclaimSession(repo, sessionId, git, from)
+    if (!outcome.ok) throw new Refused(outcome, reclaimRefusalLine(sessionId, outcome))
     // A link named after a branch that just went with its checkout is stale from this moment.
     await reconcileBranchLinks(repo, { git })
     return outcome
@@ -217,11 +217,11 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     parseCommandArgs(args, {}, 0)
     const repo = await project(cwd, git)
     const removed: string[] = []
-    const skipped: { agentId: string; reason: string; detail: string }[] = []
-    for (const { agentId } of await worktreeDirEntries(repo)) {
-      const outcome = await reclaimAgent(repo, agentId, git)
-      if (outcome.ok) removed.push(agentId)
-      else skipped.push({ agentId, reason: outcome.reason, detail: reclaimRefusalLine(agentId, outcome) })
+    const skipped: { sessionId: string; reason: string; detail: string }[] = []
+    for (const { sessionId } of await worktreeDirEntries(repo)) {
+      const outcome = await reclaimSession(repo, sessionId, git)
+      if (outcome.ok) removed.push(sessionId)
+      else skipped.push({ sessionId, reason: outcome.reason, detail: reclaimRefusalLine(sessionId, outcome) })
     }
     // Once for the whole pass: a reconcile reads every checkout that is left.
     if (removed.length) await reconcileBranchLinks(repo, { git })
@@ -329,10 +329,10 @@ function commitArg(from: string | undefined): string | undefined {
   return from
 }
 
-/** An agent id is path-safe, or the command has nothing to name a checkout with. */
-function agentIdArg(agentId: string): string {
-  if (!isSafeAgentId(agentId)) throw new Refused({ ok: false, reason: 'invalid-id', agentId }, `${agentId} is not an agent id`)
-  return agentId
+/** A session id is path-safe, or the command has nothing to name a checkout with. */
+function sessionIdArg(sessionId: string): string {
+  if (!isSafeSessionId(sessionId)) throw new Refused({ ok: false, reason: 'invalid-id', sessionId }, `${sessionId} is not a session id`)
+  return sessionId
 }
 
 /** The project the working directory belongs to. */

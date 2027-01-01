@@ -56,9 +56,9 @@ export interface QueuedMessage {
 // The empty box's submit slot is Stop while the agent is live, Esc its key, as in Claude Code: the
 // agent ends its turn where it is, and a message continues it. Typing swaps the slot back to the
 // send ↑.
-export function AgentComposer({
+export function SessionComposer({
   projectId,
-  agentId,
+  sessionId,
   live,
   asked = false,
   files,
@@ -80,7 +80,7 @@ export function AgentComposer({
 }: {
   projectId: string
   /** Which run this addresses (#749). */
-  agentId: string
+  sessionId: string
   /** Whether the agent is still running: what a send does is the same call, the note differs. */
   live: boolean
   /** It ended on a question its card asks: a message is the answer, in the person's own words. */
@@ -130,7 +130,7 @@ export function AgentComposer({
   }, [editInBox])
   // Messages handed back unsent: said above the box, with why, until the next send, or another session.
   const [notSent, setNotSent] = useState<NotSent | false>(false)
-  useEffect(() => setNotSent(false), [agentId])
+  useEffect(() => setNotSent(false), [sessionId])
   useEffect(() => {
     if (!giveBack) return
     giveBack.current = (text, attachments = [], why) => {
@@ -152,10 +152,10 @@ export function AgentComposer({
   const phone = useIsMobile()
   // A touch screen has no keys to name: its pointer is a finger. A phone's box has no room for them either.
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  const { busy, error, run } = useAction(agentId)
+  const { busy, error, run } = useAction(sessionId)
   // The slot's Stop (#1455), its own press so a message send's busy beat cannot read as
   // "stopping", and the session menu's Stop the same press: one per session (`use-stop.ts`).
-  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
+  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, sessionId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, by the button or by Esc.
   const down = useContext(OpenAgentDownContext)
   const isDown = useRef(down)
@@ -175,20 +175,20 @@ export function AgentComposer({
   const levels = inFolder ? IN_FOLDER : allLevels
   const recorded: PublishPick = inFolder ? 'folder' : isPublishPick(publish) ? publish : 'nothing'
   const [picked, setPicked] = useState<PublishPick | null>(null)
-  useEffect(() => setPicked(null), [agentId])
+  useEffect(() => setPicked(null), [sessionId])
   // The session's controls: their options as its record keeps them, and what a control changed for the next message
   // (a repo to copy in, its Context, also from its Context meter), which goes with it and is dropped once it went.
-  const [next, setNext] = useNextOptions(projectId, agentId)
+  const [next, setNext] = useNextOptions(projectId, sessionId)
   // The record as the box shows it: with the model and the effort a message sent picked, until the record takes them.
-  const kept = useRecordedOptions(projectId, agentId, options)
+  const kept = useRecordedOptions(projectId, sessionId, options)
   const defaults = useSessionDefaults(options?.profiles?.profile)
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? kept ?? {}, defaults: defaults?.options, recorded: kept ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
+  const controlBox: ControlBox = { in: 'session', projectId, sessionId, codingAccount, options: next ?? kept ?? {}, defaults: defaults?.options, recorded: kept ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])
   // The session shown now: a send's answer, back after another was picked, leaves that one's box and menus alone.
-  const shown = useRef(agentId)
-  shown.current = agentId
+  const shown = useRef(sessionId)
+  shown.current = sessionId
   /** Say `text` to the session with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
   const say = async (text: string, later: boolean, attachments: string[], unreached: () => void): Promise<boolean> => {
     const wasLive = live
@@ -201,7 +201,7 @@ export function AgentComposer({
     const id = crypto.randomUUID()
     const went = next !== null ? sentOptions(next, kept) : undefined
     const extras = { ...splitAttachments(attachments), ...(went !== undefined ? { options: went } : {}) }
-    const send = () => projectSessions.message(projectId, { agentId, text, ...(picked !== null ? { publish: picked } : {}), ...(wasLive ? { id } : {}), ...(wasLive && later ? { later } : {}), ...extras })
+    const send = () => projectSessions.message(projectId, { sessionId, text, ...(picked !== null ? { publish: picked } : {}), ...(wasLive ? { id } : {}), ...(wasLive && later ? { later } : {}), ...extras })
     // Sent is sent: one that meets OpenAgent restarting goes once it is back, also after the page was left.
     const outcome = await run(
       () => untilReached(() => send().catch((err: unknown) => (unreached(), Promise.reject(err)))),
@@ -211,9 +211,9 @@ export function AgentComposer({
       if (!wasLive) onSending?.(null)
       return false
     }
-    if (shown.current === agentId && !wasLive) setPicked(null)
+    if (shown.current === sessionId && !wasLive) setPicked(null)
     // What the controls changed went with it: the record says it from here on, the model and the effort once the session took them.
-    if (went !== undefined) keepSentPick(projectId, agentId, wasLive ? id : undefined, went, options)
+    if (went !== undefined) keepSentPick(projectId, sessionId, wasLive ? id : undefined, went, options)
     setNext(null)
     if (wasLive) onQueued?.({ id, text, later, ...(wasStopping ? { stopping: true as const } : {}), ...(attachments.length > 0 ? { attachments } : {}) })
     // An ended session goes live again under the same id: tell the shell, which keeps its feed (#762).
@@ -243,7 +243,7 @@ export function AgentComposer({
     // The message goes back as it went, its Context line included, to the draft of the session it was written in, after
     // what that holds, as its append puts them.
     const toDraft = () => {
-      const draftKey = `${projectId}:${agentId}`
+      const draftKey = `${projectId}:${sessionId}`
       const kept = keptDraft(draftKey)
       keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
       keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
@@ -253,12 +253,12 @@ export function AgentComposer({
     const leaving = () => {
       if (!waits && !isDown.current) return
       toDraft()
-      keepSending(agentId, null)
+      keepSending(sessionId, null)
     }
     window.addEventListener('pagehide', leaving)
     const went = await say(message, later, attachments, () => (waits = true))
     window.removeEventListener('pagehide', leaving)
-    const box = shown.current === agentId ? composerRef.current : null
+    const box = shown.current === sessionId ? composerRef.current : null
     if (box) {
       if (went) setNotSent(false)
       else {
@@ -336,9 +336,9 @@ export function AgentComposer({
     <div className="@container mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
       <Composer
         // A box of its own per session, with the draft it was left with.
-        key={agentId}
+        key={sessionId}
         ref={composerRef}
-        draftKey={`${projectId}:${agentId}`}
+        draftKey={`${projectId}:${sessionId}`}
         // A session opened takes what is typed next, as the launcher does; not on a phone, where the keyboard would rise over the chat.
         autoFocus={!phone}
         files={files}

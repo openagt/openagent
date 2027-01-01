@@ -84,11 +84,11 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
 
   const sessions = await sessionsHomeOf(repo)
   const recorded = await listSessions(repo, {}, logs)
-  const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ agentId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
+  const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ sessionId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
 
   // Checkouts first: the live card is the truth about a session this computer started.
   for (const entry of entries) {
-    let card = await readLiveCard(entry.path, entry.agentId)
+    let card = await readLiveCard(entry.path, entry.sessionId)
     const mark = card && runnerMark(card)
     if (!card || !mark || mark.host !== deps.host) continue
     seen.add(card.id)
@@ -120,15 +120,15 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     }
     // One that worked in the project's folder has no checkout to judge, and what it did there is the person's: its own
     // folder, with its record saved by now, goes once it has had no message for a while.
-    if (await isInFolder(repo, entry.agentId)) {
+    if (await isInFolder(repo, entry.sessionId)) {
       const saved = recorded.some(session => session.id === ended.id && session.status === ended.status && session.endedAt === ended.endedAt)
-      if (saved && !endedLately(card, now()) && (await dropInFolder(repo, entry.agentId, 'unused'))) result.reclaimed.push(card.id)
+      if (saved && !endedLately(card, now()) && (await dropInFolder(repo, entry.sessionId, 'unused'))) result.reclaimed.push(card.id)
       else result.kept.push({ id: card.id, reason: 'next-message' })
       continue
     }
     const pr = card.pr
     const reclaimed = (await folderPart(deps.plugins)?.release({
-      id: entry.agentId,
+      id: entry.sessionId,
       project: { dir: repo },
       checkout: entry.path,
       ...startOf(card),

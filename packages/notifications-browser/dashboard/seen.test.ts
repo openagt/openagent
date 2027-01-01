@@ -18,8 +18,8 @@ const pr = (n: number, url: string, project = 'p'): WaitingItem => ({
 
 const projectOf = (item: { projectId: string }): string => item.projectId
 
-const started = (agentId: string): ActivityItem => ({ projectId: 'p', projectName: 'p', kind: 'started', agentId })
-const finished = (agentId: string): ActivityItem => ({ projectId: 'p', projectName: 'p', kind: 'finished', agentId, status: 'done' })
+const started = (sessionId: string): ActivityItem => ({ projectId: 'p', projectName: 'p', kind: 'started', sessionId })
+const finished = (sessionId: string): ActivityItem => ({ projectId: 'p', projectName: 'p', kind: 'finished', sessionId, status: 'done' })
 
 test('the first read is a baseline; after it, only the new items', () => {
   const tracker = new SeenTracker<WaitingItem>(waitingKey, projectOf)

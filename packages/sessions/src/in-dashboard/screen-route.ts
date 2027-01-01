@@ -4,7 +4,7 @@ import { PROJECTS } from '@openagt/plugins'
 import { isSessionId } from '../record.js'
 import { sessionsOf } from '../engine/sessions-of.js'
 import type { AppContext, AppRoute } from '@openagt/ui/plugin'
-import { NO_PROJECT } from './module-agents.js'
+import { NO_PROJECT } from './module-sessions.js'
 import { SCREEN_ROUTE, type ScreenCall } from './screen-address.js'
 
 /**
@@ -32,19 +32,19 @@ export function screenRoute(now: () => number = Date.now): AppRoute {
       const call = screenCallOf(pathname)
       if (!call) return end(res, 404, 'not found')
       const projectId = searchParams.get('project')
-      const agentId = searchParams.get('session')
-      if (!projectId || !agentId) return end(res, 400, 'missing project or session')
-      if (!isSessionId(agentId)) return end(res, 400, 'not a session')
-      return passToScreen(req, res, call, await known(`${projectId}\n${agentId}`, () => screenOf(app, projectId, agentId)).catch(() => undefined))
+      const sessionId = searchParams.get('session')
+      if (!projectId || !sessionId) return end(res, 400, 'missing project or session')
+      if (!isSessionId(sessionId)) return end(res, 400, 'not a session')
+      return passToScreen(req, res, call, await known(`${projectId}\n${sessionId}`, () => screenOf(app, projectId, sessionId)).catch(() => undefined))
     },
   }
 }
 
 /** Where the live screen of a session on this computer answers; nothing when it has none, or its project is not on the list. */
-async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'settings'>, projectId: string, agentId: string): Promise<string | undefined> {
-  if (projectId === NO_PROJECT) return sessionsOf(plugins).screen({ id: agentId })
+async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'settings'>, projectId: string, sessionId: string): Promise<string | undefined> {
+  if (projectId === NO_PROJECT) return sessionsOf(plugins).screen({ id: sessionId })
   const project = (await settings.get(PROJECTS)).find(record => record.id === projectId)
-  return project && sessionsOf(plugins).screen({ id: agentId, project: { id: project.id, dir: project.path } })
+  return project && sessionsOf(plugins).screen({ id: sessionId, project: { id: project.id, dir: project.path } })
 }
 
 /** The most an input may be: a text the person pasted, which their browser cuts at 32,768 characters, however many bytes each takes. */

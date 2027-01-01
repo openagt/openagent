@@ -1,7 +1,7 @@
-import { readAgents } from '@openagt/sessions/parts'
+import { readSessions } from '@openagt/sessions/parts'
 import { useState } from 'react'
 import { isUnreachable, rpcClient, sessionsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
-import { holderAgent, withHolder } from '../../src/module.js'
+import { holderSession, withHolder } from '../../src/module.js'
 import { sessionsOf, type TicketSession } from '../TicketSessions.js'
 import { holdingSession } from './holding-session.js'
 import type { WorkspaceTicketDetail } from './types.js'
@@ -22,7 +22,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
   const server = rpcClient<typeof import('../../src/server.js')>(host)
   const { value: polled, state, reload } = usePolled<TicketRead | null>(
     async () => {
-      const [shown, agents] = await Promise.all([
+      const [shown, sessions] = await Promise.all([
         server.show(projectId, { file: slug }).then(
           shown => ({ shown }),
           (err: unknown) => {
@@ -31,16 +31,16 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
             return { error: err instanceof Error ? err.message : String(err) }
           },
         ),
-        readAgents(projectId).catch(() => []),
+        readSessions(projectId).catch(() => []),
       ])
       if ('error' in shown) return shown
       if (!shown.shown) return { ticket: null, plan: null, sessions: [] }
-      const holder = holderAgent(agents, shown.shown.ticket.lockedBy)
+      const holder = holderSession(sessions, shown.shown.ticket.lockedBy)
       return {
         ticket: withHolder(shown.shown.ticket, holdingSession(holder)),
         plan: shown.shown.plan ?? null,
         ...(holder ? { holderStatus: holder.status } : {}),
-        sessions: sessionsOf(agents, shown.shown.ticket),
+        sessions: sessionsOf(sessions, shown.shown.ticket),
       }
     },
     null,
@@ -53,7 +53,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
   const ticket = polled && 'ticket' in polled ? polled.ticket : null
   let read = polled
   if (polled && 'ticket' in polled && ticket?.locked && ticket.lockedBy === releasedFrom) {
-    const { lockedBy: _by, lockedByAgent: _agent, ...free } = ticket
+    const { lockedBy: _by, lockedBySession: _agent, ...free } = ticket
     const { holderStatus: _status, ...rest } = polled
     read = { ...rest, ticket: { ...free, locked: false } }
   }

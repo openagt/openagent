@@ -11,7 +11,7 @@ import type { RpcHost } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
-import { readAgentFileContent, readAgentTree, resolveAgentFiles } from './tree.js'
+import { readSessionFileContent, readSessionTree, resolveSessionFiles } from './tree.js'
 
 const SETTINGS = memorySettings()
 
@@ -48,7 +48,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
 }
 
 /** Where the session with no checkout that `host` describes has its files. */
-const resolve = (host: RpcHost) => resolveAgentFiles(host, 'session-x', undefined, 'this-computer')
+const resolve = (host: RpcHost) => resolveSessionFiles(host, 'session-x', undefined, 'this-computer')
 
 /** Commit a change on the current branch of `cwd`: files written, files removed. */
 function commit(cwd: string, message: string, write: Record<string, string>, remove: string[] = []): string {
@@ -76,11 +76,11 @@ test('a live checkout lists every file that is there on disk, committed or not, 
   await writeFile(join(path, 'e.txt'), 'new\n')
   await unlink(join(path, 'src/d.txt'))
 
-  const at = await resolveAgentFiles(inCheckout(path), 'session-live')
+  const at = await resolveSessionFiles(inCheckout(path), 'session-live')
   assert.deepEqual(at, { source: 'checkout', path })
-  assert.deepEqual(await readAgentTree(root, at), { source: 'checkout', files: ['a.txt', 'b.txt', 'e.txt'] })
-  assert.equal((await readAgentFileContent(root, at, 'a.txt'))?.text, 'a2', 'the checkout’s copy, not the project’s')
-  assert.equal(await readAgentFileContent(root, at, 'src/d.txt'), null, 'a file deleted on disk is not read')
+  assert.deepEqual(await readSessionTree(root, at), { source: 'checkout', files: ['a.txt', 'b.txt', 'e.txt'] })
+  assert.equal((await readSessionFileContent(root, at, 'a.txt'))?.text, 'a2', 'the checkout’s copy, not the project’s')
+  assert.equal(await readSessionFileContent(root, at, 'src/d.txt'), null, 'a file deleted on disk is not read')
 })
 
 test('with no checkout, the local branch is read by ref', async () => {
@@ -92,9 +92,9 @@ test('with no checkout, the local branch is read by ref', async () => {
 
   const at = await resolve(deps({ branch: 'agent-local' }))
   assert.deepEqual(at, { source: 'branch', branch: 'agent-local', ref: tip })
-  assert.deepEqual(await readAgentTree(root, at), { source: 'branch', branch: 'agent-local', files: ['a.txt', 'c.txt', 'f.txt'] })
-  assert.deepEqual(await readAgentFileContent(root, at, 'f.txt'), { path: 'f.txt', text: 'f', truncated: false, binary: false })
-  assert.equal(await readAgentFileContent(root, at, '../x'), null, 'an unsafe path is refused')
+  assert.deepEqual(await readSessionTree(root, at), { source: 'branch', branch: 'agent-local', files: ['a.txt', 'c.txt', 'f.txt'] })
+  assert.deepEqual(await readSessionFileContent(root, at, 'f.txt'), { path: 'f.txt', text: 'f', truncated: false, binary: false })
+  assert.equal(await readSessionFileContent(root, at, '../x'), null, 'an unsafe path is refused')
 })
 
 test('an image in a commit is read as its bytes, whole', async () => {
@@ -108,7 +108,7 @@ test('an image in a commit is read as its bytes, whole', async () => {
   const tip = git(path, 'rev-parse', 'HEAD')
   git(root, 'worktree', 'remove', path)
 
-  const content = await readAgentFileContent(root, { source: 'branch', branch: 'agent-picture', ref: tip }, 'shot.png')
+  const content = await readSessionFileContent(root, { source: 'branch', branch: 'agent-picture', ref: tip }, 'shot.png')
   assert.equal(content?.image, `data:image/png;base64,${png.toString('base64')}`)
 })
 
@@ -121,7 +121,7 @@ test('a branch only origin holds is read from its remote-tracking ref', async ()
   git(root, 'update-ref', 'refs/remotes/origin/agent-remote', tip)
   git(root, 'branch', '-q', '-D', 'agent-remote')
 
-  const tree = await readAgentTree(root, await resolve(deps({ branch: 'agent-remote' })))
+  const tree = await readSessionTree(root, await resolve(deps({ branch: 'agent-remote' })))
   assert.ok(tree.source === 'branch' && tree.files.includes('g.txt'))
 })
 
@@ -132,9 +132,9 @@ test('once the branch is gone, the commit its pull request merged as is read; a 
 
   const at = await resolve(deps({ branch: 'agent-squash', pr: { number: 5 } }, pr))
   assert.deepEqual(at, { source: 'merge', number: 5, ref: squash })
-  const tree = await readAgentTree(root, at)
+  const tree = await readSessionTree(root, at)
   assert.ok(tree.source === 'merge' && tree.number === 5 && tree.files.includes('h.txt'))
-  assert.deepEqual(await readAgentFileContent(root, at, 'h.txt'), { path: 'h.txt', text: 'h', truncated: false, binary: false })
+  assert.deepEqual(await readSessionFileContent(root, at, 'h.txt'), { path: 'h.txt', text: 'h', truncated: false, binary: false })
   assert.equal((await resolve(deps({ branch: 'agent-local', pr: { number: 5 } }, pr))).source, 'branch')
 })
 
@@ -144,8 +144,8 @@ const endedHere: Said = { status: 'done', computer: 'this-computer' }
 test('a session that finished here with no checkout, no branch and no pull request changed nothing, and the project reads as its default branch has it', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
   assert.deepEqual(at, { source: 'unchanged', ref: git(root, 'rev-parse', 'main') })
-  assert.deepEqual(await readAgentTree(root, at), { source: 'unchanged', files: git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n') })
-  assert.equal((await readAgentFileContent(root, at, 'a.txt'))?.text, git(root, 'show', 'main:a.txt'), 'a file reads as the default branch has it')
+  assert.deepEqual(await readSessionTree(root, at), { source: 'unchanged', files: git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n') })
+  assert.equal((await readSessionFileContent(root, at, 'a.txt'))?.text, git(root, 'show', 'main:a.txt'), 'a file reads as the default branch has it')
   // A session that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
   assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-computer', branch: 'agent-failed-before-work' })), at)
 })
@@ -160,7 +160,7 @@ test('a landed session, its branch gone, is read at the last commit its record k
 
   const at = await resolve(deps({ ...endedHere, landed: tip }))
   assert.deepEqual(at, { source: 'landed', ref: tip })
-  const tree = await readAgentTree(root, at)
+  const tree = await readSessionTree(root, at)
   assert.ok(tree.source === 'landed' && tree.files.includes('part.txt'))
   assert.deepEqual(await resolve(deps({ ...endedHere, landed: '0'.repeat(40) })), { source: 'gone' }, 'a commit this computer does not have is gone, never "changed nothing"')
 })
@@ -173,7 +173,7 @@ test('no checkout, no branch and no merge commit on this computer: gone', async 
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, unfetched)), { source: 'gone' }, 'a merge commit this computer has not fetched')
   const other = { value: [{ number: 8, url: 'u', state: 'MERGED', title: '', mergeCommit: git(root, 'rev-parse', 'HEAD') }] }
   assert.deepEqual(await resolve(deps({ ...endedHere, branch: 'agent-gone', pr: { number: 7 } }, other)), { source: 'gone' }, 'another pull request on the branch is not this session’s')
-  assert.deepEqual(await readAgentTree(root, { source: 'gone' }), { source: 'gone' })
+  assert.deepEqual(await readSessionTree(root, { source: 'gone' }), { source: 'gone' })
 })
 
 test('a session starting here, in a project with no remote, reads the project HEAD its checkout is made from; one running elsewhere is pending', async () => {
@@ -182,7 +182,7 @@ test('a session starting here, in a project with no remote, reads the project HE
   assert.deepEqual(await resolve(unknown), { source: 'starting', ref: head }, 'the page opened before the session wrote its record')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-computer' })), { source: 'starting', ref: head }, 'recorded, its checkout not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-computer', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
-  const tree = await readAgentTree(root, { source: 'starting', ref: head })
+  const tree = await readSessionTree(root, { source: 'starting', ref: head })
   assert.deepEqual(tree, { source: 'starting', files: git(root, 'ls-tree', '-r', '--name-only', head).split('\n') })
 })
 
@@ -198,7 +198,7 @@ test('a session starting here, in a project with a remote, reads origin’s defa
   git(project, 'checkout', '-q', '-b', 'my-feature')
   commit(project, 'unpushed', { 'secret.txt': 's\n' })
   const host: RpcHost = rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [] }) })
-  assert.deepEqual(await resolveAgentFiles(host, 'session-x', undefined, 'this-computer'), { source: 'starting', ref: shared })
+  assert.deepEqual(await resolveSessionFiles(host, 'session-x', undefined, 'this-computer'), { source: 'starting', ref: shared })
 })
 
 test('a session starting here whose record names the branch it starts from reads that branch, commits that are not pushed included; a branch that is not here is pending', async () => {
@@ -214,9 +214,9 @@ test('a session starting here whose record names the branch it starts from reads
   const unpushed = commit(project, 'unpushed', { 'mine.txt': 'm\n' })
   const recorded = (record: Said): RpcHost =>
   rpcHost({ settings: SETTINGS, root: project, plugins: pluginsWithSessions({ list: async () => [session(record)] }) })
-  const from = (host: RpcHost) => resolveAgentFiles(host, 'session-x', undefined, 'this-computer')
+  const from = (host: RpcHost) => resolveSessionFiles(host, 'session-x', undefined, 'this-computer')
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer', base: 'my-feature' })), { source: 'starting', ref: unpushed })
-  assert.deepEqual((await readAgentTree(project, { source: 'starting', ref: unpushed })), { source: 'starting', files: ['a.txt', 'mine.txt'] })
+  assert.deepEqual((await readSessionTree(project, { source: 'starting', ref: unpushed })), { source: 'starting', files: ['a.txt', 'mine.txt'] })
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer' })), { source: 'starting', ref: shared }, 'no branch named: origin’s default branch, as before')
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-computer', base: 'deleted-branch' })), { source: 'pending' }, 'the session will fail on it: a later read says so')
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'other-computer', base: 'my-feature' })), { source: 'pending' }, 'starting elsewhere: that computer’s branch, not this one’s')

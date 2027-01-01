@@ -19,7 +19,7 @@ vi.mock('./Composer.js', async () => {
   return { Composer: forwardRef(() => null) }
 })
 
-const { StartAgentForm } = await import('./StartAgentForm.js')
+const { StartSessionForm } = await import('./StartSessionForm.js')
 
 afterEach(() => {
   cleanup()
@@ -34,7 +34,7 @@ test('the check is asked once as the launcher opens, though the modules then say
   onAttention.mockResolvedValue({ items: [signedOut], whole: true })
   let read = () => {}
   profileDefaults.mockImplementation(() => new Promise(resolve => (read = () => resolve({ 'agent-driver': { driver: 'codex' } }))))
-  render(<StartAgentForm {...props} />)
+  render(<StartSessionForm {...props} />)
   await waitFor(() => expect(onAttention).toHaveBeenCalledWith('p1', {}))
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
   expect(startCheck).not.toHaveBeenCalled()

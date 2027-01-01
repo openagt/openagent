@@ -3,7 +3,7 @@ import type { WaitingItem } from '@openagt/ui/module'
 import { firstRows, groupSessions, sortSessions } from './recents-sort.js'
 import type { SessionRow } from './sessions.js'
 
-const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ agent: { id, status: 'done', startedAt, promptedAt, updatedAt, title, prs: [] } as SessionRow })
+const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ session: { id, status: 'done', startedAt, promptedAt, updatedAt, title, prs: [] } as SessionRow })
 
 // An old session answered just now (still holding its checkout), a newer one, the newest.
 const ROWS = [
@@ -15,20 +15,20 @@ const ROWS = [
 describe('the sidebar\'s order', () => {
   test('by the last prompt, the session last prompted first: an old one prompted again goes first, one that ended since does not move', () => {
     const rows = [...ROWS, row('again', '2026-10-10T10:00:00Z', '2026-10-20T08:40:00Z', 'Prompted again', '2026-10-20T08:30:00Z')]
-    expect(sortSessions(rows, 'prompted').map(r => r.agent.id)).toEqual(['again', 'new', 'mid', 'old'])
+    expect(sortSessions(rows, 'prompted').map(r => r.session.id)).toEqual(['again', 'new', 'mid', 'old'])
     expect(groupSessions(sortSessions(rows, 'prompted').slice(0, 1), 'day', 'prompted', new Date('2026-10-20T12:00:00Z'))[0]!.label).toBe('Today')
   })
 
   test('by creation, newest first, whatever order the server listed them in: an answered session keeps its place', () => {
-    expect(sortSessions(ROWS, 'created').map(r => r.agent.id)).toEqual(['new', 'mid', 'old'])
+    expect(sortSessions(ROWS, 'created').map(r => r.session.id)).toEqual(['new', 'mid', 'old'])
   })
 
   test('by the last update, the session that did something last first', () => {
-    expect(sortSessions(ROWS, 'updated').map(r => r.agent.id)).toEqual(['old', 'new', 'mid'])
+    expect(sortSessions(ROWS, 'updated').map(r => r.session.id)).toEqual(['old', 'new', 'mid'])
   })
 
   test('by name, as the rows say it, whatever its case', () => {
-    expect(sortSessions(ROWS, 'name').map(r => r.agent.id)).toEqual(['mid', 'new', 'old'])
+    expect(sortSessions(ROWS, 'name').map(r => r.session.id)).toEqual(['mid', 'new', 'old'])
   })
 })
 
@@ -36,14 +36,14 @@ describe('what the sidebar\'s list is cut by', () => {
   const now = new Date('2026-10-20T12:00:00')
   const of = (project: string | undefined, id: string, startedAt: string, updatedAt = startedAt) => ({ ...row(id, startedAt, updatedAt, id), ...(project ? { project } : {}) })
   const rows = [of('shop', 'a', '2026-10-20T08:00:00'), of(undefined, 'b', '2026-10-20T07:00:00'), of('shop', 'c', '2026-10-19T08:00:00', '2026-10-20T11:00:00')]
-  const cut = (groups: { label?: string; rows: { agent: SessionRow }[] }[]) => groups.map(group => [group.label, group.rows.map(r => r.agent.id)])
+  const cut = (groups: { label?: string; rows: { session: SessionRow }[] }[]) => groups.map(group => [group.label, group.rows.map(r => r.session.id)])
 
   test('by nothing it is one list, with no line', () => {
     expect(cut(groupSessions(rows, 'none', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
 
   test('by state, what waits on the person stands over what works, and that over what is done, each in the order; sessions all alike are one list', () => {
-    const standing = (id: string, status: SessionRow['status']) => ({ agent: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).agent, status } })
+    const standing = (id: string, status: SessionRow['status']) => ({ session: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).session, status } })
     const mixed = [standing('a', 'done'), standing('b', 'running'), standing('c', 'failed'), standing('d', 'waiting'), standing('e', 'running'), { ...standing('f', 'done'), need: { words: 'Needs merge' } as WaitingItem }]
     expect(cut(groupSessions(mixed, 'state', 'name', now))).toEqual([['Waiting', ['d', 'f']], ['Working', ['b', 'e']], ['Done', ['a', 'c']]])
     expect(cut(groupSessions(rows, 'state', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])

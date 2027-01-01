@@ -38,7 +38,7 @@ export interface SessionStart {
 }
 
 /** What a start came to: the id of the session it began, or why there is none. */
-export type SessionStarted = { ok: true; agentId: string } | { ok: false; error: string }
+export type SessionStarted = { ok: true; sessionId: string } | { ok: false; error: string }
 
 /** What is read of the call that starts a session: its project, the settings, and whose it is on a computer shared by a team. */
 type StartHost = Pick<RpcHost, 'project' | 'settings' | 'caller'>
@@ -70,7 +70,7 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
       ...(title !== undefined ? { title: Promise.resolve(title.trim()) } : {}),
       options: startOptions(options ?? {}, pickWhere(picked, place), place, host),
     })
-    return { ok: true, agentId: id }
+    return { ok: true, sessionId: id }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }

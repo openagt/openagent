@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AGENT_ID_ENV } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV } from '@openagt/sessions/folder'
 import type { Settings } from '@openagt/plugins'
 import type { SwitchedOnBy } from './automation-picks.js'
 import { callerFromEnv } from '@openagt/team'
@@ -307,12 +307,12 @@ export function withSwitchedOn(state: State, command: string, now: Date, by: Swi
 
 /**
  * Who switches a command on from a process with the environment `env`: the teammate it runs for on a
- * computer shared by a team (`OPENAGENT_CALLER`), and the session whose agent runs it (`AGENT_ID`). On a
+ * computer shared by a team (`OPENAGENT_CALLER`), and the session whose agent runs it (`OPENAGENT_SESSION_ID`). On a
  * computer of one person, the person's own switch names nobody: it is theirs.
  */
 export function switcherOf(env: NodeJS.ProcessEnv = process.env): SwitchedOnBy {
   const caller = callerFromEnv(env)
-  const agent = env[AGENT_ID_ENV]
+  const agent = env[SESSION_ID_ENV]
   return { ...(caller ? { login: caller.login, ...(caller.name !== undefined ? { name: caller.name } : {}) } : {}), ...(agent ? { agent } : {}) }
 }
 

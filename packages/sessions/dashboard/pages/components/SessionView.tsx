@@ -5,23 +5,23 @@ import { isPrompt, NO_WINDOW, pendingChoices } from '../../../src/browser.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { ContextPick, SessionOptions } from '../../../src/session-options.js'
-import type { AgentMeta } from '../../../src/rows/row.js'
+import type { SessionMeta } from '../../../src/rows/row.js'
 import { agentOf, cappedWindow, modelContextWindow, sessionState, useAgents, sessionPrs, OpenChanges } from '@openagt/sessions/parts'
 import { inFilesPane } from '../lib/file-edits.js'
 import { worksInFolder } from '@openagt/sessions/browser'
 import type { AgentCalls } from '@openagt/agent-driver/browser'
 import { agentOutcome, cardOutcome, isAgentActive, shownStatus } from '../lib/live-state.js'
-import { useAgentFeed } from '../lib/use-agent-feed.js'
-import { AgentActionBar } from './AgentActionBar.js'
+import { useSessionFeed } from '../lib/use-session-feed.js'
+import { SessionActionBar } from './SessionActionBar.js'
 import type { ContextSet } from '../lib/use-context-set.js'
-import { AgentComposer } from './AgentComposer.js'
+import { SessionComposer } from './SessionComposer.js'
 import { QueuedBar } from './QueuedBar.js'
 import { backgroundFinished, backgroundSince, backgroundWait, usageLimitNow } from '../lib/session-log.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
-import { AgentFeed } from './AgentFeed.js'
+import { SessionFeed } from './SessionFeed.js'
 import { CallSession, Checkout, OpenChange, OpenFile, SessionCalls } from './ToolCalls.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
-import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
+import { SessionDetails, type SessionDetailsCard } from './SessionDetails.js'
 import { usePaneOpeners } from '../lib/reveal.js'
 import { useNextOptions } from '../lib/next-options.js'
 import type { ContextChoice } from './ContextCaps.js'
@@ -37,7 +37,7 @@ import { LimitNotice } from '../../LimitNotice.js'
 
 // One session's view, whether it is running or finished (#1026).
 //
-// This used to be two components — AgentLive and AgentReplay — and the page swapped one for the other
+// This used to be two components — SessionLive and SessionReplay — and the page swapped one for the other
 // the instant an agent's status flipped. Everything remounted at once: the action bar blanked while
 // its git read went out again, the output was replaced by "Loading session…" while the archived
 // log was fetched, the agent overview disappeared, and the composer was rebuilt. A session ending is
@@ -50,9 +50,9 @@ import { LimitNotice } from '../../LimitNotice.js'
 /** How long the bar waits for the session's own reads before it shows the facts that are in. */
 const READY_WAIT_MS = 1_000
 
-export function AgentView({
+export function SessionView({
   projectId,
-  agentId,
+  sessionId,
   events,
   before = NO_WINDOW,
   onOlder,
@@ -76,7 +76,7 @@ export function AgentView({
 }: {
   projectId: string
   /** Which run this is (#749). */
-  agentId: string
+  sessionId: string
   /** The live channel's events for this agent — all there is while it runs. */
   events: SessionEvent[]
   /** Those events are the end of the session's log (`src/log/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
@@ -85,10 +85,10 @@ export function AgentView({
   onOlder?: ((before: number) => void) | undefined
   /** That batch is being read. */
   loadingOlder?: boolean
-  /** Whether the agent is still running; `null` while OpenAgent's list of agents has not been read, so it is not known yet. */
+  /** Whether the agent is still running; `null` while OpenAgent's list of sessions has not been read, so it is not known yet. */
   live: boolean | null
   /** What the session's card says, off the sessions poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
-  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under' | 'backgroundSince'>>) | undefined
+  card?: (SessionDetailsCard & Pick<SessionMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<SessionMeta, 'endedAt' | 'updatedAt' | 'under' | 'backgroundSince'>>) | undefined
   /** What the launcher said about this session as it started it: shown until the session's record says it. */
   picks?: StartPicks | undefined
   /** The session's own name — the same label the rail shows (#1030). It leads the action bar as
@@ -121,7 +121,7 @@ export function AgentView({
 }) {
   // The log on screen: the live channel's while the agent works, its archive once it has ended.
   const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, sent: before.sent, events }), [before.from, before.turns, before.earlier, before.sent, events])
-  const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
+  const { archived, shown, window, feedLive } = useSessionFeed(projectId, sessionId, live, channel, replayed)
   // What is read off the whole session and not off its rows (what it spent, its errors, its session):
   // the lines shown, after what the page was sent of the lines before them.
   const linesRead = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
@@ -153,14 +153,14 @@ export function AgentView({
   const [open, setOpen] = useState(false)
   // What a row of the chat opens in a pane beside it: a changed file, a file a step names
   // ("Read index.html"), a live screen, a subagent.
-  const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
+  const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, sessionId)
   const toggle = useCallback(() => setOpen(o => !o), [])
   // What the file of an image a reply shows opens: a file of the session's checkout, in the pane of its files.
   const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inFilesPane(path, workspace) ? () => onOpenFile(path) : undefined) : undefined), [onOpenFile, workspace])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the session with is on its way only until the session has ended.
-  const { sending: shownSending, sendingAttachments, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.attachments)
+  const { sending: shownSending, sendingAttachments, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, sessionId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.attachments)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
   // A session writes its prompt line once its coding agent begins. Until then its prompt, off its card,
@@ -183,7 +183,7 @@ export function AgentView({
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the session
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
   // ended session's is shown (a read then was asked again the moment the sessions came in).
-  const ownCheckout = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { agentId }), null, [projectId, agentId, live, card?.saving === true])
+  const ownCheckout = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { sessionId }), null, [projectId, sessionId, live, card?.saving === true])
   const hasWorktree = live === false && ownCheckout !== null
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so
@@ -201,12 +201,12 @@ export function AgentView({
   // Which run the second has passed for: a flag would still be the last session's for a frame.
   const [waitedFor, setWaitedFor] = useState<string | null>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setWaitedFor(agentId), READY_WAIT_MS)
+    const timer = setTimeout(() => setWaitedFor(sessionId), READY_WAIT_MS)
     return () => clearTimeout(timer)
-  }, [agentId])
-  const ready = working || waitedFor === agentId || archived !== null
+  }, [sessionId])
+  const ready = working || waitedFor === sessionId || archived !== null
   // Whether the feed shows this agent yet. On a first visit it would otherwise pass through what
-  // each read still out has to say: "Waiting for the session to start…" while the list of agents
+  // each read still out has to say: "Waiting for the session to start…" while the list of sessions
   // is unread, the live channel's events, "Loading session…" while the archive is out, and only then
   // the archived log. It stays blank instead until the agent is known to run and its replay has
   // something to show, its archive has answered, or the second has passed, so it fills in one step.
@@ -216,11 +216,11 @@ export function AgentView({
   // Nor before the plugins are in, which draw its texts: on a page just loaded the feed came up
   // with its frame and no words (an empty message), then filled. Held back
   // the same second at most.
-  const pluginsIn = useMountedModules().loaded || waitedFor === agentId
-  const feedSettled = pluginsIn && (settledFor === agentId || (working && (!replaying || chat.length > 0 || shownSending !== undefined)) || archived !== null || waitedFor === agentId)
+  const pluginsIn = useMountedModules().loaded || waitedFor === sessionId
+  const feedSettled = pluginsIn && (settledFor === sessionId || (working && (!replaying || chat.length > 0 || shownSending !== undefined)) || archived !== null || waitedFor === sessionId)
   useEffect(() => {
-    if (feedSettled) setSettledFor(agentId)
-  }, [feedSettled, agentId])
+    if (feedSettled) setSettledFor(sessionId)
+  }, [feedSettled, sessionId])
 
   // The session's pull request, the one its record names, as the list of sessions marks it.
   const pr = useMemo(
@@ -241,7 +241,7 @@ export function AgentView({
   const idleSince = useMemo(() => (feedLive ? (backgroundSince(shown) ?? (backgroundWait(shown) !== undefined ? card?.backgroundSince : undefined)) : undefined), [feedLive, shown, card?.backgroundSince])
   const since = shownSending === undefined ? idleSince : undefined
   // What its work waits on the person for, as every list says it. A question is the chat's own to say, which knows of an answer first.
-  const need = useWaiting().all.items.find(item => item.scope === 'session' && item.session === agentId && item.projectId === projectId && needState(item) === 'unlanded')
+  const need = useWaiting().all.items.find(item => item.scope === 'session' && item.session === sessionId && item.projectId === projectId && needState(item) === 'unlanded')
   // The rest by the one rule for how a session stands, so the bar never says other than its row.
   const stands = standing !== undefined ? sessionState({ status: standing, saving: card?.saving, backgroundSince: since, prs: card && sessionPrs(card) }, need) : undefined
   // What the modules' parts of the page are told: whether the session works, as its feed shows it (a
@@ -251,9 +251,9 @@ export function AgentView({
     () => {
       // The ones it opened before the one its record names now, each once and each a row of its own, oldest first.
       const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
-      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
+      return { projectId, sessionId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
     },
-    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
+    [projectId, sessionId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
   )
   // The session's Activity panel: where it runs and with what, its context, what it does in the
   // background, and its changes, a row per repo with its next step.
@@ -272,7 +272,7 @@ export function AgentView({
   const openChanges = useOpenChanges()
   // The session's options as the record keeps them, the launcher's until it is there; and what its next message goes with.
   const options: SessionOptions | undefined = card ? card.options : picks?.options
-  const [next, setNext] = useNextOptions(projectId, agentId)
+  const [next, setNext] = useNextOptions(projectId, sessionId)
   // A message box under the chat: until the session's record or its feed says whether it works there is none, nor for a session another computer started.
   const hasBox = !(live === null && !feedLive) && elsewhere === undefined
   // The meter's size is the Context the next message goes with (#2598), where the session takes one from here: the box's menu picks the same.
@@ -315,9 +315,9 @@ export function AgentView({
       {...(column ? { side: activity } : {})}
       top={
         <>
-          <AgentActionBar
+          <SessionActionBar
             projectId={projectId}
-            agentId={agentId}
+            sessionId={sessionId}
             events={linesRead}
             live={feedLive}
             label={label}
@@ -336,7 +336,7 @@ export function AgentView({
           />
           {/* The always-available session-details strip: agent + spend (#322). What the session changed is
               in the Changes pane, not here. */}
-          {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
+          {open && <SessionDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
           <LimitNotice {...session} />
           {lost && <LostStreamNotice />}
         </>
@@ -356,9 +356,9 @@ export function AgentView({
               </p>
             </div>
           ) : (
-          <AgentComposer
+          <SessionComposer
             projectId={projectId}
-            agentId={agentId}
+            sessionId={sessionId}
             // Working from the moment a message continues it, before its feed or the list of sessions says so: a ⌘Enter
             // then queues, as it does while it works, and is never sent as a message that answers its question.
             live={going}
@@ -409,16 +409,16 @@ export function AgentView({
         // Keyed by the session, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
-        <SessionChat projectId={projectId} agentId={agentId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
-        <AgentFeed
-          key={agentId}
+        <SessionChat projectId={projectId} sessionId={sessionId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
+        <SessionFeed
+          key={sessionId}
           events={chat}
           before={window}
           onOlder={older}
           onReadBack={readBack}
           loadingOlder={loadingOlder}
           projectId={projectId}
-          agentId={agentId}
+          sessionId={sessionId}
           // Not known until the session's card is listed.
           person={card === undefined ? null : card.options?.caller?.login}
           // A question's answer goes on with the session as a message does: on its way in the chat, and the shell is told.
@@ -451,9 +451,9 @@ export function AgentView({
  * What the rows of a session's chat are given of the session: where `#12` leads (`issueLinks`), what opens a file a step or an
  * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
  */
-function SessionChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
+function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
   projectId: string
-  agentId: string
+  sessionId: string
   working: boolean
   issueLinks: ((number: number) => string | undefined) | undefined
   onOpenFile: ((path: string) => void) | undefined
@@ -470,8 +470,8 @@ function SessionChat({ projectId, agentId, working, issueLinks, onOpenFile, imag
           <OpenChange.Provider value={onOpenChange}>
             <Checkout.Provider value={checkout}>
               <SessionCalls.Provider value={calls}>
-                <CallSession.Provider value={useMemo(() => ({ projectId, agentId, working }), [projectId, agentId, working])}>
-                  <CallDetailsOf projectId={projectId} agentId={agentId}>
+                <CallSession.Provider value={useMemo(() => ({ projectId, sessionId, working }), [projectId, sessionId, working])}>
+                  <CallDetailsOf projectId={projectId} sessionId={sessionId}>
                     {children}
                   </CallDetailsOf>
                 </CallSession.Provider>

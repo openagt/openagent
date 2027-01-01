@@ -3,7 +3,7 @@ import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { useLoaded } from '@openagt/ui/module'
 import { reachingBack } from '../../../src/browser.js'
-import { agentLogKey, readAgentLogAhead } from '@openagt/sessions/parts'
+import { sessionLogKey, readSessionLogAhead } from '@openagt/sessions/parts'
 import { agentOutcome, isAgentActive } from './live-state.js'
 import { projectSessions } from '../../parts/server.js'
 
@@ -19,11 +19,11 @@ import { projectSessions } from '../../parts/server.js'
 /**
  * The log to show for one agent, given its live channel's lines (`channel`), whether the channel's replay of
  * the lines already written is in (`replayed`), and whether it is still running (`live`; `null`
- * while the list of agents has not been read).
+ * while the list of sessions has not been read).
  */
-export function useAgentFeed(
+export function useSessionFeed(
   projectId: string,
-  agentId: string,
+  sessionId: string,
   live: boolean | null,
   channel: LogWindow,
   replayed: boolean,
@@ -36,7 +36,7 @@ export function useAgentFeed(
   window: LogWindow
   /** The shown log's current leg has not ended. */
   active: boolean
-  /** Live as the feed knows it, which can be before the list of agents does. */
+  /** Live as the feed knows it, which can be before the list of sessions does. */
   feedLive: boolean
 } {
   const working = live === true
@@ -48,25 +48,25 @@ export function useAgentFeed(
   const [archiveBehind, setArchiveBehind] = useState(0)
   const events = channel.events
   const record = useLoaded<LogWindow | null>(
-    live === false ? () => projectSessions.log(projectId, { agentId }) : null,
+    live === false ? () => projectSessions.log(projectId, { sessionId }) : null,
     null,
-    [projectId, agentId, live, archiveBehind],
+    [projectId, sessionId, live, archiveBehind],
     // Going back to an ended session shows its log at once, as last read, while it is read again.
-    { remember: agentLogKey(projectId, agentId) },
+    { remember: sessionLogKey(projectId, sessionId) },
   )
   // Whether the session works is not known before the list of sessions is read: its saved log is read
   // beside that list rather than after it, and an ended session's page has it as the list says it ended
   // (the session page's reads went one after another: the projects, the sessions, then the log).
   useEffect(() => {
-    if (live === null) readAgentLogAhead(projectId, agentId)
-  }, [projectId, agentId, live])
+    if (live === null) readSessionLogAhead(projectId, sessionId)
+  }, [projectId, sessionId, live])
   const archived = record?.events ?? null
   // Where each ends in the session's log: the two start where they were cut, not at the same line.
   const channelEnd = channel.from + events.length
   const recordEnd = record ? record.from + record.events.length : 0
   // The page is mounted un-keyed, so switching agents only swaps props: a stale `archiveBehind`
   // can swallow the catch-up re-read on an equal-length collision.
-  useEffect(() => setArchiveBehind(0), [agentId])
+  useEffect(() => setArchiveBehind(0), [sessionId])
 
   // The events already on screen keep their place while the archived copy is read, so an agent
   // ending swaps the source without blanking the output. An EMPTY archive never replaces them
@@ -116,16 +116,16 @@ export function useAgentFeed(
   // an end among the lines the feed had when this page saw the list of sessions say it works, its replay
   // in, is the leg before's. Told by the lines' order, never their times: those are OpenAgent's
   // clock, and this browser's may be another device's.
-  const [workingFrom, setWorkingFrom] = useState<{ agentId: string; lines: number } | null>(null)
+  const [workingFrom, setWorkingFrom] = useState<{ sessionId: string; lines: number } | null>(null)
   if (!working && workingFrom !== null) setWorkingFrom(null)
-  else if (working && replayed && workingFrom?.agentId !== agentId) setWorkingFrom({ agentId, lines: window.from + shown.length })
-  const endedSince = workingFrom?.agentId === agentId && shown.slice(Math.max(0, workingFrom.lines - window.from)).some(event => event.kind === 'end')
+  else if (working && replayed && workingFrom?.sessionId !== sessionId) setWorkingFrom({ sessionId, lines: window.from + shown.length })
+  const endedSince = workingFrom?.sessionId === sessionId && shown.slice(Math.max(0, workingFrom.lines - window.from)).some(event => event.kind === 'end')
   // The feed's own end line ends it at once, with the "Stopped" it draws: the list of sessions says so up to a poll later.
-  const feedLive = (working && (agentOutcome(shown) === undefined || !endedSince)) || (active && (feedAhead || resumedFor === agentId))
+  const feedLive = (working && (agentOutcome(shown) === undefined || !endedSince)) || (active && (feedAhead || resumedFor === sessionId))
   useEffect(() => {
-    if (active && feedAhead && archived !== null) setResumedFor(agentId)
+    if (active && feedAhead && archived !== null) setResumedFor(sessionId)
     else if (!active) setResumedFor(null)
-  }, [active, feedAhead, archived, agentId])
+  }, [active, feedAhead, archived, sessionId])
 
   return { archived, shown, window, active, feedLive }
 }

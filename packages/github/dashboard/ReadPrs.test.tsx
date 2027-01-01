@@ -11,7 +11,7 @@ afterEach(() => {
 
 test("a session's page has its pull requests read at GitHub while it shows, also with none known yet, and nothing is drawn of it", async () => {
   const call = vi.fn(async (): Promise<ModuleCallResult> => ({ ok: true, output: [{ number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'open' }] }))
-  const { container } = renderWithHost(<ReadPrs projectId="p1" agentId="2026-12-03T17-05-46-182Z" working ended={false} saving={false} />, fakeHost('@openagt/github', { call }))
-  await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'sessionPrs', { agentId: '2026-12-03T17-05-46-182Z' }))
+  const { container } = renderWithHost(<ReadPrs projectId="p1" sessionId="2026-12-03T17-05-46-182Z" working ended={false} saving={false} />, fakeHost('@openagt/github', { call }))
+  await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'sessionPrs', { sessionId: '2026-12-03T17-05-46-182Z' }))
   expect(container.querySelector('a, button, span')).toBeNull()
 })

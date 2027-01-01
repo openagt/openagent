@@ -8,7 +8,7 @@ import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, t
 import type { Plugins } from '@openagt/plugins'
 import { isAgentLogin, sameLogin } from '@openagt/team'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
-import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
+import { sessionsAssigned, type AssignedSessions } from '@openagt/github/plugin'
 import { dashboardUrl } from '@openagt/local-data/secure-address'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
@@ -162,7 +162,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's session (#3037), told it may be left when it is not for the session. On an issue it goes to the
  *   last session that works on it, whatever started it (a plugin's Start work, the work queue, a call):
- *   one started for it, one the project's plugins name as an agent assigned to it (`issueAssignedAgents`),
+ *   one started for it, one the project's plugins name as an agent assigned to it (`issueAssignedSessions`),
  *   one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
@@ -610,8 +610,8 @@ export interface Thread {
   replies: Reply[]
   /** The issues a pull request closes, by their addresses: its sessions work on them. */
   closes?: string[]
-  /** The agents assigned to an issue, as the project's plugins say (`issueAssignedAgents`): each a session's id or a branch, the one working on it now first. Its sessions work on the issue. */
-  assignedAgents?: readonly string[]
+  /** The agents assigned to an issue, as the project's plugins say (`issueAssignedSessions`): each a session's id or a branch, the one working on it now first. Its sessions work on the issue. */
+  assignedSessions?: readonly string[]
   /** A thread one of OpenAgent's accounts opened itself: which, when, its addresses, and its text. */
   own?: { account: string; at: string; addresses: string[]; text: string }
   /** The session that opened it, by its id, when its log says so. */
@@ -1118,7 +1118,7 @@ const ownerOf = (thread: Thread, its: readonly Ran[]): Ran | undefined => (threa
 /**
  * The sessions of `sessions` that work on a thread: one started for it, and one whose pull request it is. On an issue, also
  * those that work on it, whatever started them (a plugin's Start work, the work queue): one the project's plugins name
- * ({@link Thread.assignedAgents}), one that commented on it, and one whose pull request among `threads` closes it.
+ * ({@link Thread.assignedSessions}), one that commented on it, and one whose pull request among `threads` closes it.
  */
 function workersOn(thread: Thread, threads: readonly Thread[], sessions: readonly Ran[]): Ran[] {
   const url = thread.url.toLowerCase()
@@ -1127,7 +1127,7 @@ function workersOn(thread: Thread, threads: readonly Thread[], sessions: readonl
     r =>
       r.for === thread.url ||
       madeBy(thread, r) ||
-      (thread.kind === 'issue' && (thread.assignedAgents?.some(agent => agent === r.id || agent === r.branch) || thread.replies.some(reply => reply.session === r.id) || closing.some(pr => madeBy(pr, r)))),
+      (thread.kind === 'issue' && (thread.assignedSessions?.some(agent => agent === r.id || agent === r.branch) || thread.replies.some(reply => reply.session === r.id) || closing.some(pr => madeBy(pr, r)))),
   )
 }
 
@@ -1861,12 +1861,12 @@ async function workedOn(card: SessionCard, folder: string | undefined): Promise<
 }
 
 /**
- * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issueAssignedAgents`):
+ * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issueAssignedSessions`):
  * nobody in the sessions home.
  */
-async function assignedAgentsOf(plugins: Plugins, repo: string, git: GitRunner): Promise<AssignedAgents[]> {
+async function assignedSessionsOf(plugins: Plugins, repo: string, git: GitRunner): Promise<AssignedSessions[]> {
   const project = await projectOf(repo, git)
-  return project !== undefined ? agentsAssigned(plugins, project) : []
+  return project !== undefined ? sessionsAssigned(plugins, project) : []
 }
 
 /**
@@ -1914,7 +1914,7 @@ export async function listReplies(
     /** The branches the working session `card` worked on since it started, its checkout at `folder` where its card names one: its checkout's, the ones it made beside it, and its copies'. */
     worked?: (card: SessionCard, folder: string | undefined) => Promise<string[]>
     /** The agents assigned to each issue, as the project's plugins say: their sessions work on it. */
-    assignedAgents?: () => Promise<AssignedAgents[]>
+    assignedSessions?: () => Promise<AssignedSessions[]>
     /** A session's log as it stands, every line. */
     diary?: (session: SessionCard) => Promise<readonly AnyDiaryLine[]>
     /** Where this computer's dashboard is, as a link to one of its sessions opens. */
@@ -2015,12 +2015,12 @@ export async function listReplies(
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
   // The agents assigned to an issue, as the project's plugins say: a session from Start work or the work queue hears its maintainers' words.
-  const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(plugins, repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
+  const assigned = await (deps.assignedSessions ?? (() => assignedSessionsOf(plugins, repo, deps.git ?? nodeGitRunner())))().catch((): AssignedSessions[] => [])
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
   const parsing = { ...(fork !== undefined ? { fork } : {}), agents, people }
-  const withAssignedAgents = (thread: Thread): Thread => {
+  const withAssignedSessions = (thread: Thread): Thread => {
     const agents = thread.kind === 'issue' ? assigned.find(one => one.issue.toLowerCase() === thread.url.toLowerCase())?.agents : undefined
-    return agents !== undefined ? { ...thread, assignedAgents: agents } : thread
+    return agents !== undefined ? { ...thread, assignedSessions: agents } : thread
   }
   const whole = withDiscussions(read, discussions)
   // What GitHub lists as changed since the last read, and what is still to be settled, is read whatever the read left out: a thread
@@ -2045,7 +2045,7 @@ export async function listReplies(
     if (place !== undefined) wanted.set(place.number, place)
   }
   const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
-  const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedAgents)
+  const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedSessions)
   // The account sessions use: a session whose record names none worked as it.
   const runsAs = await (deps.runsAs ?? (() => runsHere(plugins.settings)))()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))

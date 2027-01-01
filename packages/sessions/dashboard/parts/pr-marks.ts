@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { AgentMeta } from '../../src/rows/row.js'
+import type { SessionMeta } from '../../src/rows/row.js'
 import type { PullRequestCheck } from '../../src/pull-request.js'
 import type { UiChatPartProps } from './places.js'
 
 /** How a session's pull request stands, as the git host last said. */
-export type PrState = NonNullable<AgentMeta['prState']>
+export type PrState = NonNullable<SessionMeta['prState']>
 
 /**
  * A session's pull request, one glyph per state in the git host's own colours, wherever the session's
@@ -45,11 +45,11 @@ export interface SessionPr {
  * list of sessions marks it. Every mark of a session's requests reads them here (its row in the sidebar,
  * the labels under its message box), so a merge turns them all at once.
  */
-export function sessionPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'prConflictsWith' | 'earlierPrs' | 'copyPrs'>): SessionPr[] {
-  const own = agent.pr
+export function sessionPrs(session: Pick<SessionMeta, 'pr' | 'prState' | 'prChecks' | 'prConflictsWith' | 'earlierPrs' | 'copyPrs'>): SessionPr[] {
+  const own = session.pr
   const marked = ({ number, url, repo, state, checks, conflictsWith }: SessionPr): SessionPr => ({ number, url, ...(repo !== undefined ? { repo } : {}), ...(state ? { state } : {}), ...(checks ? { checks } : {}), ...(conflictsWith ? { conflictsWith } : {}) })
   const others = (prs: readonly SessionPr[] | undefined): SessionPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
-  return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState, checks: agent.prChecks, conflictsWith: agent.prConflictsWith })] : []), ...others(agent.copyPrs)]
+  return [...others(session.earlierPrs), ...(own ? [marked({ ...own, state: session.prState, checks: session.prChecks, conflictsWith: session.prConflictsWith })] : []), ...others(session.copyPrs)]
 }
 
 /**

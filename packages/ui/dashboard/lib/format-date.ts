@@ -43,7 +43,7 @@ export function formatDate(value: string | undefined, fallback = '—'): string 
 }
 
 /**
- * A compact age (#1139): "22s ago" / "30m ago" / "5d ago" / "2w ago", the units the Agents list
+ * A compact age (#1139): "22s ago" / "30m ago" / "5d ago" / "2w ago", the units the list of sessions
  * dates its rows in. Finer than {@link formatRelative} at both ends — it names seconds (a session
  * that ended moments ago) and never falls back to a bare date (weeks, then years, stay relative) —
  * so a row reads the same whether it finished this minute or last month. Pair it with

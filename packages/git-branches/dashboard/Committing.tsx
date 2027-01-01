@@ -11,9 +11,9 @@ import { server } from './calls.js'
 const EVERY_MS = 2_000
 
 /** "Committing…" while the session works on a Commit press's ask; nothing otherwise. */
-export function Committing({ projectId, agentId, working }: UiSessionProps) {
+export function Committing({ projectId, sessionId, working }: UiSessionProps) {
   const host = useModuleHost()
-  const { value: committing } = usePolled<boolean>(working ? () => server(host).committing(projectId, { agentId }) : null, false, EVERY_MS, [projectId, agentId, working])
+  const { value: committing } = usePolled<boolean>(working ? () => server(host).committing(projectId, { sessionId }) : null, false, EVERY_MS, [projectId, sessionId, working])
   return working && committing ? (
     <span role="status" className="text-muted-foreground">
       Committing…

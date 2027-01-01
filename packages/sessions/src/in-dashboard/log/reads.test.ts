@@ -35,7 +35,7 @@ test("a session's menu is told what its row in a list is not: its agent session,
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false },
       { kind: 'coding-agent-session', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' },
     ]
-    const sessions = sessionsWith({ summary: { id: HERE, checkout: folder, session: { id: 's-1', resume: 'claude --resume s-1' } }, log })
+    const sessions = sessionsWith({ summary: { id: HERE, checkout: folder, codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' } }, log })
     assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
     // Its log not there yet, and its folder gone.
     assert.deepEqual(await menuFactsOf(sessionsWith({ summary: { id: HERE, checkout: join(folder, 'gone') } }), rpcHost(), HERE), { session: null, ownFolder: false })
@@ -75,12 +75,12 @@ test('an id that names no session is asked of nobody: it reads as a session with
   const sessions = sessionsWith()
   const nothing = { from: 0, turns: 0, earlier: [], sent: [], events: [] }
   assert.deepEqual(await logEnd(sessions, rpcHost(), '../../etc'), nothing)
-  assert.deepEqual(await logBatch(sessions, rpcHost(), { agentId: '../../etc', before: 10 }), nothing)
-  assert.deepEqual(await printedBy(sessions, rpcHost(), { agentId: '../../etc', callId: 't1' }), {})
-  assert.equal(await textKept(sessions, rpcHost(), { agentId: '../../etc', name: 'a.md' }), null)
+  assert.deepEqual(await logBatch(sessions, rpcHost(), { sessionId: '../../etc', before: 10 }), nothing)
+  assert.deepEqual(await printedBy(sessions, rpcHost(), { sessionId: '../../etc', callId: 't1' }), {})
+  assert.equal(await textKept(sessions, rpcHost(), { sessionId: '../../etc', name: 'a.md' }), null)
   assert.deepEqual(sessions.asked, [])
-  assert.equal(await textKept(sessions, rpcHost(), { agentId: HERE, name: 'a.md' }), '# Deploy')
-  assert.equal(await textKept(sessions, rpcHost(), { agentId: HERE, name: 'b.md' }), null)
+  assert.equal(await textKept(sessions, rpcHost(), { sessionId: HERE, name: 'a.md' }), '# Deploy')
+  assert.equal(await textKept(sessions, rpcHost(), { sessionId: HERE, name: 'b.md' }), null)
 })
 
 test('a session with no project is asked about with none', async () => {

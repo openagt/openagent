@@ -4,4 +4,4 @@
  * agent's subagents are found by it. Unlike its branch, which is renamed once the agent names its
  * session, the id does not change.
  */
-export const AGENT_ID_ENV = 'AGENT_ID'
+export const SESSION_ID_ENV = 'OPENAGENT_SESSION_ID'

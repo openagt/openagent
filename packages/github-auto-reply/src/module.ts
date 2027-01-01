@@ -157,6 +157,6 @@ export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlug
   sessions: { beforeAgent: bringsComments },
   github: {
     // A session started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that session.
-    issueAssignedAgents: ({ project }) => listSessionsOnIssues(project.dir).catch(() => []),
+    issueAssignedSessions: ({ project }) => listSessionsOnIssues(project.dir).catch(() => []),
   },
 })

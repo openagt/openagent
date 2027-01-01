@@ -43,7 +43,7 @@ const DESIGN = { title: 'Checkout page', boards: [{ file: 'a.html', title: 'A ·
 test("put writes a design into the project's data, not the repository: design.json completed with who asked, the session and when, and each board whole", async () => {
   const { root, cleanup } = await repo()
   try {
-    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'session-1' })
+    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { OPENAGENT_SESSION_ID: 'session-1' })
     assert.equal(put.code, 0, put.stderr)
     const data = join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER)
     const written = JSON.parse(await readFile(join(data, 'design.json'), 'utf8'))
@@ -63,7 +63,7 @@ test("put writes a design into the project's data, not the repository: design.js
     // Picked by the person; the agent puts its design.json again, saying nothing of where it stands.
     const picked = await run(root, ['pick', FOLDER, 'b'])
     assert.equal(picked.json.design.picked, 'b.html')
-    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { AGENT_ID: 'session-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, first: true, owners: ['octo'] }) })
+    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { OPENAGENT_SESSION_ID: 'session-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, first: true, owners: ['octo'] }) })
     assert.equal(again.json.design.status, 'picked', 'the pick is kept')
     assert.equal(again.json.design.session, 'session-1', 'and so is the session that made it')
     assert.equal(again.json.design.made, written.made)
@@ -89,12 +89,12 @@ test("a session's puts are noted, each with its file and when, wherever its comm
   const { root, cleanup } = await repo()
   try {
     const before = Date.now()
-    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'session-1' })
-    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>', { AGENT_ID: 'session-1' })
-    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>', { AGENT_ID: 'session-2' })
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { OPENAGENT_SESSION_ID: 'session-1' })
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>', { OPENAGENT_SESSION_ID: 'session-1' })
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>', { OPENAGENT_SESSION_ID: 'session-2' })
     // By a person, at their own terminal; and one the command refused.
     await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, by hand</h1>')
-    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { AGENT_ID: 'session-1' })).code, 1)
+    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { OPENAGENT_SESSION_ID: 'session-1' })).code, 1)
     const data = await dataDir(await dataScopeAt(root))
     const puts = await sessionPuts(data, 'session-1')
     assert.deepEqual(puts.map(put => [put.folder, put.file]), [[FOLDER, 'design.json'], [FOLDER, 'a.html']])
@@ -208,7 +208,7 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
       ['c2', false],
     ])
     await run(root, ['put', `${FOLDER}/b.html`], '<h1 style="font-size:4em">B</h1>')
-    const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { AGENT_ID: 'session-1' })
+    const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { OPENAGENT_SESSION_ID: 'session-1' })
     assert.equal(answered.code, 0, answered.stderr)
     assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'session-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
     assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo takes out')

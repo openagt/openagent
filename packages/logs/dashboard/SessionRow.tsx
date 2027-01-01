@@ -17,7 +17,7 @@ import {
   personName,
   type WaitingItem,
 } from '@openagt/ui/module'
-import type { AgentStatus } from '@openagt/sessions'
+import type { SessionMetaStatus } from '@openagt/sessions'
 import { RevealedTitle, SessionMark, agentOf, sessionState, useAgents, type MenuAt, PR_MARKS, type SessionPr } from '@openagt/sessions/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
@@ -63,7 +63,7 @@ function PrMarks({ prs }: { prs: readonly SessionPr[] }) {
   })
 }
 
-// One agent row, one line: the state's mark, the session's name and how long ago it started, as
+// One session's row, one line: the state's mark, the session's name and how long ago it started, as
 // Claude Code on the web lists its sessions. The name comes first (his pick, 2026-11-24): the row
 // used to carry the project, the person and the coding agent's logo too, wherever the rows of a
 // list differed in them, and at the rail's usual width that left the name three letters. What a
@@ -119,7 +119,7 @@ function DrawnRow({
   startedBy,
   codingAccount,
 }: {
-  status: AgentStatus
+  status: SessionMetaStatus
   /** Which of the marks that tell sessions apart the person asked for; the row's hover and its name say them all. */
   show: Showing
   /** What the row is known by as it travels between the Log and "Pinned"; none for a stand-in. */
