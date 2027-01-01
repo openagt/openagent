@@ -325,6 +325,23 @@ test('a follow-up whose branch only origin has gets origin’s copy, with no ups
   }
 })
 
+test('a branch origin has and this clone never fetched is fetched, not made again from the default branch (#3451)', async () => {
+  const git = nodeGitRunner()
+  const { repo, base, feature } = await repoOnUnpushedFeature(git)
+  try {
+    // Pushed by its address, as from another machine: this clone keeps no copy of it.
+    const origin = (await git(['remote', 'get-url', 'origin'], repo)).trim()
+    await git(['push', '-q', origin, 'my-feature:fix/theirs'], repo)
+    await assert.rejects(() => git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/fix/theirs'], repo))
+    const attached = await attachWorktree(repo, { agentId: 'run1', branch: 'fix/theirs' }, git)
+    assert.equal((await git(['rev-parse', 'HEAD'], attached.path)).trim(), feature, 'the branch as origin has it')
+    assert.equal(attached.again, undefined, 'not made again')
+    assert.equal(await git(['config', '--get', 'branch.fix/theirs.remote'], repo).catch(() => ''), '', 'no upstream')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('isWorktreeRoot is true for the main checkout and a linked worktree, false inside them and for a plain directory (#1654)', async () => {
   const git = nodeGitRunner()
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'worktree-')))
