@@ -5,12 +5,14 @@ import { dirname } from 'node:path'
 import { workedIn, type AnyDiaryLine, type SessionCard } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
 import { errorMessage } from '@openagt/git'
-import { COMMENT_MARK, type GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, REPLY, REVIEW_LINE, agentSigned, discussionLine, eyesArgs, isForReview, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
-import { Inbox, type KeptInbox } from './inbox.js'
+import { sessionsHome } from '@openagt/local-data'
+import { COMMENT_MARK, sessionsPage, type GhRunner } from '@openagt/github'
+import { type Reply, MAYBE_NOT_FOR_YOU, NAMES_A_PERSON, REPLY, REVIEW_LINE, agentSigned, answeredBy, discussionLine, eyesArgs, isForReview, named, namesSomeone, nodes, owedReminder, prose, readDiscussion, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
+import { Inbox, KEPT_MS, type KeptInbox } from './inbox.js'
 import { placeOf } from './listed.js'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
-import { owe, readOwed, updateOwed } from './owed.js'
+import { open, owe, readOwed, takeOwed, updateOwed, type OwedLine } from './owed.js'
+import { UNANSWERED_MS, isNotice, isOverNow, notGoingOn, postNotice, settleOwed } from './unanswered.js'
 
 /**
  * What people write to OpenAgent's agent accounts on a repository no project of this computer reads,
@@ -52,8 +54,7 @@ import { owe, readOwed, updateOwed } from './owed.js'
  * wherever that is switched off. Each gets the account's 👀 once the session has it, and is owed:
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
  * call it may be people talking to each other: the session is told it may leave them, clearing them.
- * Those that begin with @ and a person are for that person, as `replies.ts` has it: context for the
- * session, owed nothing, though they get their 👀. They resume no ended one, but are kept for what does.
+ * Those that name a person may be for that person, as `replies.ts` has it: the session tells.
  *
  * The commits OpenAgent's people push to an open pull request the account opened reach its session too, which reviews them, as
  * on a project's repository (#3484: brillout's commit on json-serializer#30 got no review). Whose a commit is, is who pushed it,
@@ -121,6 +122,8 @@ interface Read {
   unread?: string
   /** What the account wrote there with OpenAgent, its own thread's text and its comments: asked only for a thread with new words. */
   own: () => Promise<Own[]>
+  /** What the account wrote there since the time it was read from: its comments, its line comments and its replies. */
+  replies: Reply[]
 }
 
 /** A session to start for a thread: the session's words, and whose it is. */
@@ -145,8 +148,15 @@ interface KeptAccount {
   inbox: KeptInbox
   /** When each thread of the last day's notifications had last changed as it was read, by `owner/name#number`. */
   threads: Record<string, string>
-  /** The words written to a person on an ended session's thread, by the thread's address: context its next resume brings. */
-  context?: Record<string, Word[]>
+  /** The threads whose words a session has, until it owes none of them any more: each with its session, none while it is only known as the thread's. */
+  owing?: Owing[]
+}
+
+/** A thread whose session owes its words still, since when it has them, epoch ms, and that session. */
+interface Owing {
+  on: string
+  at: number
+  session?: string
 }
 
 /** A session of this computer with where it is kept: its project's folder, or the sessions home. */
@@ -190,6 +200,8 @@ export interface UnheardDeps {
   /** Where a session keeps what it owes; and where what a session started for a thread, as an account, will owe waits. */
   owed: (session: PlacedSession) => string
   owedFor: (thread: string, account: string) => string
+  /** Whether a session's agent did anything since `since`; undefined when that cannot be read. */
+  acted: (session: PlacedSession, since: string) => Promise<boolean | undefined>
   /** Where the watcher keeps what it heard. */
   keptAt: string
   now?: () => number
@@ -340,6 +352,7 @@ async function readIssue(gh: GhRunner, account: string, subject: Subject, since:
       ...reviews.map((node): [Node, Partial<Word>] => [{ ...node, created_at: node['submitted_at'] }, { review: true, ...sentIn(node['id']) }]),
       ...pushed,
     ],
+    replies: repliesBy(account, [...comments, ...lines]),
     own: async () => [...ownText(account, thread), ...commentsBy(account, [...comments, ...(await read(`repos/${repo}/issues/${number}/comments?per_page=100`))])],
   }
 }
@@ -361,6 +374,7 @@ async function readTalk(gh: GhRunner, account: string, { repo, number }: Subject
     ...openedAs(account, thread, [url, text(discussion['url']) ?? url]),
     over: discussion['closed'] === true,
     words: [[thread, { opened: true }], ...comments.map((node): [Node, Partial<Word>] => [node, {}])],
+    replies: repliesBy(account, comments),
     own: async () => [...ownText(account, thread), ...commentsBy(account, comments)],
   }
 }
@@ -379,15 +393,21 @@ const ownText = (account: string, thread: Node): Own[] => (openedBy(account, log
 
 const ownOf = (node: Node): Own => ({ body: text(node['body']) ?? '', at: text(node['created_at']) ?? '' })
 
-/** The comments `account` wrote with OpenAgent. */
-const commentsBy = (account: string, comments: Node[]): Own[] => comments.filter(node => sameLogin(loginOf(node), account)).map(ownOf).filter(({ body }) => body.includes(COMMENT_MARK))
+/** The comments `account` wrote with OpenAgent: a notice of OpenAgent's own code is none. */
+const commentsBy = (account: string, comments: Node[]): Own[] => comments.filter(node => sameLogin(loginOf(node), account)).map(ownOf).filter(({ body }) => body.includes(COMMENT_MARK) && !isNotice(body))
+
+/** The same comments as what answers a word there, each with its address, and, a line comment, with the one whose thread it is in. */
+const repliesBy = (account: string, comments: Node[]): Reply[] =>
+  comments
+    .filter(node => commentsBy(account, [node]).length > 0)
+    .map(node => ({ ...ownOf(node), by: account, ...(text(node['html_url']) !== undefined ? { url: text(node['html_url'])! } : {}), ...(typeof node['in_reply_to_id'] === 'number' ? { thread: `${node['in_reply_to_id']}` } : {}) }))
 
 async function readKept(path: string): Promise<Kept> {
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Kept>, () => ({}) as Partial<Kept>)
   const accounts: Kept['accounts'] = {}
   for (const [login, one] of Object.entries(typeof read.accounts === 'object' && read.accounts !== null ? read.accounts : {})) {
     const inbox = Inbox.read(one?.inbox)
-    if (inbox !== undefined) accounts[login.toLowerCase()] = { inbox, threads: typeof one.threads === 'object' && one.threads !== null ? one.threads : {}, ...(typeof one.context === 'object' && one.context !== null ? { context: one.context } : {}) }
+    if (inbox !== undefined) accounts[login.toLowerCase()] = { inbox, threads: typeof one.threads === 'object' && one.threads !== null ? one.threads : {}, ...(Array.isArray(one.owing) ? { owing: one.owing } : {}) }
   }
   return { accounts }
 }
@@ -487,7 +507,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
   const listed = await threadsSince(gh, since, covered)
   const wanted = new Map<string, Subject & { updatedAt?: string }>([...listed].filter(([key, { updatedAt }]) => updatedAt === undefined || was.threads[key] !== updatedAt))
   const open = inbox.unsettled().filter(row => row.session === undefined)
-  const cards = wanted.size > 0 || open.length > 0 ? await deps.sessions() : []
+  const cards = wanted.size > 0 || open.length > 0 || was.owing !== undefined ? await deps.sessions() : []
   for (const row of open) {
     const subject = subjectAt(row.on)
     if (subject === undefined || wanted.has(keyOf(subject))) continue
@@ -497,7 +517,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     wanted.set(keyOf(subject), listed.get(keyOf(subject)) ?? subject)
   }
   const threads = Object.fromEntries([...listed].flatMap(([key]) => (was.threads[key] !== undefined ? [[key, was.threads[key]]] : [])))
-  const context = { ...was.context }
+  const owing = new Map((was.owing ?? []).map(one => [one.on, one]))
   const unread: { on: string; why: string }[] = []
   for (const [key, subject] of wanted) {
     const read = await readAs(gh, account, subject, since, people, deps.agents()).catch((err: unknown) => {
@@ -521,37 +541,92 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.session === undefined))
     if (words.length === 0) continue
     const heard = await sessionOf(read, account, cards, deps).then(
-      found => hear(account, gh, on, words, context[on.url] ?? [], found, deps, log, eyes),
+      found => hear(account, gh, on, words, found, deps, log, eyes),
       (err: unknown): HeardAs => {
         const why = `The session of its thread could not be looked for: ${err instanceof Error ? err.message : String(err)}`
         log(`[github-auto-reply] ${on.url} as @${account}: ${why}`)
-        return { left: words, kept: context[on.url] ?? [], why }
+        return { left: words, why }
       },
     )
-    if (heard.kept.length > 0) context[on.url] = heard.kept
-    else delete context[on.url]
     const nobodys = new Map(heard.nobodys)
     for (const word of words) {
       if (nobodys.has(word)) inbox.leave(word.id, nobodys.get(word)!, log)
       else if (heard.waits !== undefined) inbox.wait(word.id, heard.why ?? 'Its session may not go on now', heard.waits)
       else if (heard.left.includes(word)) inbox.hold(word.id, heard.why ?? 'No session has it')
-      else if (heard.session !== undefined) inbox.give([word.id], heard.session)
-      else inbox.leave(word.id, heard.none ?? 'it is written to a person', log)
+      else if (heard.session !== undefined) {
+        inbox.give([word.id], heard.session)
+        owing.set(on.url, { on: on.url, at: now, ...(cards.some(({ card }) => card.id === heard.session) ? { session: heard.session } : {}) })
+      }
+      else inbox.leave(word.id, heard.none ?? 'it calls no agent', log)
     }
   }
   inbox.unread(unread, now)
-  return { inbox: inbox.kept(now, log), threads, ...(Object.keys(context).length > 0 ? { context } : {}) }
+  // What its sessions owe there: as `replies.ts` settles it, its session woken once for what it ended with open.
+  const mine = was.owing !== undefined ? await ofAccount(account, cards, deps) : []
+  for (const one of was.owing ?? []) {
+    const owes = await owesStill(account, gh, one, mine, { deps, now, log }).catch((err: unknown) => (log(`[github-auto-reply] what is owed on ${one.on} could not be read: ${errorMessage(err)}`), true))
+    if (!owes) owing.delete(one.on)
+  }
+  return { inbox: inbox.kept(now, log), threads, ...(owing.size > 0 ? { owing: [...owing.values()] } : {}) }
+}
+
+/** Settle what the session of a thread owes there, once it ended ({@link settleOwed}), and wake it for what it ended with open: whether it owes anything still. */
+async function owesStill(account: string, gh: GhRunner, { on, at: since, session }: Owing, mine: readonly PlacedSession[], { deps, now, log }: Pick<Look, 'deps' | 'now' | 'log'>): Promise<boolean> {
+  const its = mine.filter(({ card }) => (session !== undefined ? card.id === session : isFor(card, on))).sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
+  const subject = subjectAt(on)
+  if (subject === undefined) return false
+  // One that starts is on no record yet.
+  if (its === undefined) return now - since < KEPT_MS
+  if (!isOverNow(its.card)) return true
+  const path = deps.owed(its)
+  // One that failed before its agent began never took what it was started for: it owes it all the same.
+  const from = deps.owedFor(on, account)
+  if (its.card.status === 'failed' && (await readOwed(from)).length > 0) await takeOwed(from, path)
+  const standing = open(await readOwed(path))
+  if (standing.length === 0) return false
+  const first = standing.map(line => line.handed).sort()[0]!
+  // Nobody's pushes: a commit is owed nothing.
+  const read = await readAs(gh, account, subject, first, [], deps.agents())
+  const at = (line: OwedLine): number => Date.parse(text(read?.words.find(([node]) => node['html_url'] === line.url)?.[0]['created_at']) ?? line.handed)
+  const page = async (): Promise<string> => `${sessionsPage(await deps.dashboard(), its.home === sessionsHome() ? undefined : its.home)}/${encodeURIComponent(its.card.id)}`
+  const wake = await settleOwed({
+    card: its.card, path, now, log, cwd: homedir(), repo: subject.repo,
+    gh: async () => gh,
+    answer: line => answeredBy(line, answerable(read, line), read?.replies ?? [], account),
+    since: line => (read === undefined ? 'unread' : read.replies.find(reply => Date.parse(reply.at) > at(line))),
+    looked: () => true,
+    acted: since => deps.acted(its, since),
+    page,
+  })
+  if (wake.length === 0) return open(await readOwed(path)).length > 0
+  const urls = wake.map(line => line.url)
+  const mark = (what: Partial<OwedLine>): Promise<unknown> => updateOwed(path, lines => lines.map(line => (urls.includes(line.url) ? { ...line, ...what } : line)))
+  try {
+    if (await deps.resume(its, owedReminder(wake), undefined)) await mark({ woken: new Date(now).toISOString() })
+  } catch (err) {
+    log(`[github-auto-reply] session ${its.card.id} could not go on with what it owes on ${on}: ${errorMessage(err)}`)
+    // Its writers are told once: the next looks try to wake it all the same.
+    if (now - Date.parse(its.card.endedAt ?? '') < UNANSWERED_MS || wake.some(line => line.notice !== undefined)) return true
+    const held = (await deps.notReady(account)) !== undefined ? ('not-ready' as const) : undefined
+    await mark({ notice: await postNotice(gh, { cwd: homedir(), repo: subject.repo, number: subject.number }, urls, notGoingOn(urls, held, undefined, await page())) })
+  }
+  return true
+}
+
+/** A comment a session owes, as the thread's read has it, for what answers it: a line comment with the one whose thread it is in. */
+function answerable(read: Read | undefined, line: OwedLine): { at: string; body: string; thread?: string } | undefined {
+  const [node, kind] = read?.words.find(([node]) => node['html_url'] === line.url) ?? []
+  if (node === undefined) return undefined
+  return { ...ownOf(node), ...(kind?.line !== undefined ? { thread: `${typeof node['in_reply_to_id'] === 'number' ? node['in_reply_to_id'] : node['id']}` } : {}) }
 }
 
 /**
  * What became of the words heard on a thread: those `left` with no session, and `why`, to be heard again at the next look, or,
  * with `waits`, once the session it names may go on by itself; the session that has the others, or why they are for none;
- * `nobodys`, those among them that are not, each with why; and the ones `kept` for the session's next resume, or its start:
- * written to a person, they resume it for nothing themselves.
+ * `nobodys`, those among them that are not, each with why.
  */
 interface HeardAs {
   left: Word[]
-  kept: Word[]
   why?: string
   waits?: string
   session?: string
@@ -568,14 +643,13 @@ interface Eyes {
 /**
  * The new words of `on` heard as `account`: handed to its session there, or a session started for
  * them: for the calls among them, or for all of them on a thread that `lost` its session.
- * `before` are the words kept so far for the session's next resume.
  */
-async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], before: Word[], { session, lost, why: noSession }: Found, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<HeardAs> {
+async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], { session, lost, why: noSession }: Found, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<HeardAs> {
   const isCommit = (word: Word): boolean => word.commit !== undefined
   // Pushed commits are for the session that made the pull request, and start none.
   if (session === undefined && words.some(isCommit)) {
     const said = words.filter(word => !isCommit(word))
-    const heard: HeardAs = said.length > 0 ? await hear(account, gh, on, said, before, { ...(lost !== undefined ? { lost } : {}), ...(noSession !== undefined ? { why: noSession } : {}) }, deps, log, eyes) : { left: [], kept: before }
+    const heard: HeardAs = said.length > 0 ? await hear(account, gh, on, said, { ...(lost !== undefined ? { lost } : {}), ...(noSession !== undefined ? { why: noSession } : {}) }, deps, log, eyes) : { left: [] }
     return { ...heard, nobodys: [...(heard.nobodys ?? []), ...words.filter(isCommit).map((word): [Word, string] => [word, noSession ?? 'the session of its pull request is not found'])] }
   }
   // Where the account only wrote, words that all call it are calls as any other's.
@@ -586,48 +660,33 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
     // A review that calls the agent ("fix what I wrote on the lines") calls it for each of its line comments.
     const its = words.filter(word => calls.includes(word) || (word.sent !== undefined && calls.some(call => call.sent === word.sent)))
     const nobodys = words.filter(word => !its.includes(word)).map((word): [Word, string] => [word, word.call ? `@${account} is not its writer's to call` : (noSession ?? 'no session is on it')])
-    if (calls.length === 0) return { left: [], kept: [], nobodys }
-    return { ...(await startFor(account, gh, on, its, { prompt: unheardPrompt(on, calls[0]!.by, account), attached: its.map(word => wordLine(word, on)).join('\n') }, deps, log, eyes)), kept: [], nobodys }
+    if (calls.length === 0) return { left: [], nobodys }
+    return { ...(await startFor(account, gh, on, its, { prompt: unheardPrompt(on, calls[0]!.by, account), attached: its.map(word => wordLine(word, on)).join('\n') }, deps, log, eyes)), nobodys }
   }
-  const its = words.filter(word => isCommit(word) || word.call || !toSomeoneElse(word.body, account))
-  // Written to a person, they resume no ended session and start none: kept for what does, with their 👀 now, as OpenAgent saw them (#2932).
-  if (its.length === 0 && session?.card.status !== 'running') {
-    await eyes.put(words.map(word => word.id))
-    return { left: [], kept: [...before, ...words], none: 'it is written to a person' }
-  }
-  const told = [...before, ...words]
-  const after = [...(its.some(isCommit) ? ['', REVIEW_LINE] : []), ...(its.some(word => !word.call && !isCommit(word)) ? ['', MAYBE_NOT_FOR_YOU] : []), ...(its.length < told.length ? ['', ADDRESSED_TO_OTHERS] : [])]
-  const lines = [...told.map(word => wordLine(word, on)), ...after]
-  if (session === undefined) {
-    const started = await startFor(account, gh, on, its, { prompt: unheardPrompt(on, its[0]!.by, account, lost), attached: lines.join('\n') }, deps, log, eyes)
-    if (started.left.length > 0) return { ...started, left: words, kept: before }
-    if (started.session !== undefined) await eyes.put(words.map(word => word.id))
-    return { ...started, kept: [] }
-  }
+  const talk = words.filter(word => !word.call && !isCommit(word))
+  const after = [...(words.some(isCommit) ? ['', REVIEW_LINE] : []), ...(talk.length > 0 ? ['', MAYBE_NOT_FOR_YOU] : []), ...(talk.some(word => namesSomeone(word.body)) ? ['', NAMES_A_PERSON] : [])]
+  const lines = [...words.map(word => wordLine(word, on)), ...after]
+  if (session === undefined) return startFor(account, gh, on, words, { prompt: unheardPrompt(on, words[0]!.by, account, lost), attached: lines.join('\n') }, deps, log, eyes)
   // Nobody asked it in words to go on: it does only when one may by itself.
-  const may = session.card.status !== 'running' && its.every(isCommit) ? await deps.mayGoOn(session) : {}
-  if ('reason' in may) {
-    await eyes.put(words.filter(word => !isCommit(word)).map(word => word.id))
-    return { left: words, kept: before, waits: session.card.id, why: may.reason }
-  }
+  const may = session.card.status !== 'running' && words.every(isCommit) ? await deps.mayGoOn(session) : {}
+  if ('reason' in may) return { left: words, waits: session.card.id, why: may.reason }
   const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...lines].join('\n')
-  const whose = its.length > 0 ? its : words
-  const by = whose.every(word => sameLogin(word.by, whose[0]!.by)) ? whose[0]!.by : undefined
+  const by = words.every(word => sameLogin(word.by, words[0]!.by)) ? words[0]!.by : undefined
   const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, automation: REPLY, ...(by !== undefined ? { for: by } : {}) } }
+  const its = words.filter(word => !isCommit(word))
   const went = await (session.card.status === 'running' ? deps.hand(session, message, its.length > 0) : deps.resume(session, text, by, may.account)).catch((err: unknown) => {
     log(`[github-auto-reply] the words on ${on.url} did not reach session ${session.card.id} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
     return false
   })
-  if (!went) return { left: words, kept: before, why: `Session ${session.card.id} could not be handed it` }
-  // Only now, the session has them: the 👀 says so, on every word, those kept before have theirs. Each is owed, but those
-  // written to a person. Whether to answer is the agent's (#2770). A commit takes no reaction on GitHub, and no answer clears it.
+  if (!went) return { left: words, why: `Session ${session.card.id} could not be handed it` }
+  // Only now, the session has them: the 👀 says so, on every word. Each is owed: whether to answer is the agent's (#2770).
+  // A commit takes no reaction on GitHub, and no answer clears it.
   eyes.had(words.filter(isCommit).map(word => word.id))
-  await eyes.put(words.filter(word => !isCommit(word)).map(word => word.id))
-  const owed = its.filter(word => !isCommit(word))
-  if (owed.length === 0) return { left: [], kept: [], session: session.card.id }
+  if (its.length === 0) return { left: [], session: session.card.id }
+  await eyes.put(its.map(word => word.id))
   const handed = new Date().toISOString()
-  await updateOwed(deps.owed(session), lines => owe(lines, owed.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
-  return { left: [], kept: [], session: session.card.id }
+  await updateOwed(deps.owed(session), lines => owe(lines, its.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
+  return { left: [], session: session.card.id }
 }
 
 /**

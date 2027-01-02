@@ -1,13 +1,19 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedSessions, listSessions, type SessionCard } from '@openagt/sessions'
 import type { AssignedSessions } from '@openagt/github/plugin'
 import { accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import type { Held } from '@openagt/automations'
+import { errorMessage } from '@openagt/git'
+import { dashboardUrl } from '@openagt/local-data/secure-address'
 import type { Settings } from '@openagt/plugins'
 import { isAgentLogin } from '@openagt/team'
 import { calledHere, runsHere } from './accounts-here.js'
-import { MAINTAINERS, agentSigned, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
+import { MAINTAINERS, NAMES_A_PERSON, agentSigned, callIn, callable, changedSince, heldBackIn, issueEyesArgs, issueOpener, lookedPath, namesSomeone, seenArgs, unseenArgs, type Owing } from './replies.js'
+import { GONE } from './inbox.js'
+import { placeOf } from './listed.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
+import { NOTICE_AGAIN_MS, UNANSWERED_MS, isNotice, isOverNow, notStarted, postNotice, putRocket } from './unanswered.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588), as the reply automation's check reads them with
@@ -78,19 +84,37 @@ export const ISSUES_READ_EVERY_MS = 5 * 60_000
 
 /**
  * What the cheap question last answered, by its ETag, when the last read found no new issue, the 👀 this check put on the
- * issues that wait for a session, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`).
+ * issues that wait for a session, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`);
+ * and since when each of these issues waits (`waiting`).
  */
 interface Looked {
   etag?: string
   noneAt?: number
   seen?: string[]
   heard?: string[]
+  waiting?: Waiting[]
+}
+
+/** An issue that has this check's 👀 and waits for its session. */
+interface Waiting {
+  /** Its address. */
+  for: string
+  /** The account whose 👀 it is: none, the account sessions use. */
+  as?: string
+  /** Since when, epoch ms. */
+  at: number
+  /** What has the 👀, by GitHub's ids: the issue, and its opener's comments in it. */
+  words: string[]
+  /** Whoever opened it was told that no agent started yet. */
+  said?: true
+  /** GitHub refused that notice: when it is posted again. */
+  sayAt?: number
 }
 
 async function readLooked(path: string | undefined): Promise<Looked> {
   if (path === undefined) return {}
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Looked, () => ({}) as Looked)
-  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}), ...(Array.isArray(read.heard) ? { heard: read.heard } : {}) }
+  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}), ...(Array.isArray(read.heard) ? { heard: read.heard } : {}), ...(Array.isArray(read.waiting) ? { waiting: read.waiting } : {}) }
 }
 
 async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
@@ -110,6 +134,25 @@ const QUERY = `query($owner: String!, $name: String!) {
     }
   }
 }`
+
+/**
+ * What became of an issue that waited for a session and is none to answer any more, no session being for it: an agent `answered` it, it was
+ * `taken` by a maintainer, an agent elsewhere, or closed, or it is `gone`. It `waits` still when it only left the issues opened last, or when a
+ * call in it, of one of `callable`, starts its session.
+ */
+async function becameOf(gh: GhRunner, repo: string, { for: url }: Waiting, agents: readonly string[], callable: readonly string[], ours: readonly string[]): Promise<'answered' | 'taken' | 'gone' | 'waits'> {
+  const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: ${placeOf(url)!.number}) { body state author { login } reactions(content: EYES, last: 20) { nodes { user { login } } } comments(last: 30) { nodes { body author { login } authorAssociation } } } } }`
+  const read = JSON.parse(await gh(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${query}`], repo)) as { data?: { repository?: { issue?: Node | null } } }
+  const issue = read.data?.repository?.issue
+  if (issue === null || issue === undefined) return 'gone'
+  const written = nodes(issue['comments']).filter(comment => !isNotice(text(comment['body'])))
+  if (written.some(comment => agentWrote(comment, agents))) return 'answered'
+  const whose = byAgent(issue, agents) ? issueOpener(issue, agents)?.login : author(issue)
+  const byOpener = (comment: Node): boolean => whose !== undefined && author(comment)?.toLowerCase() === whose.toLowerCase()
+  const words = [text(issue['body']), ...written.filter(comment => maintainer(comment) || byOpener(comment)).map(comment => text(comment['body']))]
+  if (words.some(said => callIn(said, callable) !== undefined)) return 'waits'
+  return issue['state'] !== 'OPEN' || takenElsewhere(issue, url, ours, whose) || written.some(comment => maintainer(comment) && !byOpener(comment)) ? 'taken' : 'waits'
+}
 
 /** The gh command line of the one read: the repository is the one the working directory is in. */
 export function issuesArgs(): string[] {
@@ -210,9 +253,11 @@ export function newIssues(output: unknown, cards: readonly SessionCard[], since:
     if (takenElsewhere(issue, url, ours, by) || calls(body)) return []
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
     const taker = (comment: Node): boolean => (opener(comment) ? calls(text(comment['body'])) : maintainer(comment))
-    if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || taker(comment))) return []
+    // A notice of OpenAgent's own code, that no agent started yet, answers nothing.
+    const written = nodes(issue['comments']).filter(comment => !isNotice(text(comment['body'])))
+    if (written.some(comment => agentWrote(comment, agents) || taker(comment))) return []
     const said = (body: string): string => `@${by ?? 'someone'} on #${number}: ${body.replace(/\s+/g, ' ').trim()}`
-    const comments = nodes(issue['comments']).flatMap((comment): OpenerComment[] => {
+    const comments = written.flatMap((comment): OpenerComment[] => {
       const { id, url } = comment
       if (!opener(comment) || typeof id !== 'string') return []
       const body = text(comment['body'])
@@ -238,9 +283,6 @@ const issueFor = (card: SessionCard): string | undefined => {
   return typeof thread === 'string' && /\/issues\/\d+$/.test(thread) ? thread : undefined
 }
 
-/** A session that is over: any other goes on, waiting on an answer or paused while OpenAgent restarts. */
-const over = (card: SessionCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
-
 /**
  * The agents github-auto-reply assigns to issues (`issueAssignedSessions`): each session of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
@@ -250,7 +292,7 @@ export function sessionsOnIssues(cards: readonly SessionCard[]): AssignedSession
   const by = new Map<string, string[]>()
   for (const card of cards) {
     const issue = issueFor(card)
-    if (issue !== undefined && !over(card)) by.set(issue, [...(by.get(issue) ?? []), card.id])
+    if (issue !== undefined && !isOverNow(card)) by.set(issue, [...(by.get(issue) ?? []), card.id])
   }
   return [...by].map(([issue, agents]) => ({ issue, agents }))
 }
@@ -287,6 +329,11 @@ export async function listNewIssues(
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
+    /** What holds back the session of the issue at `item`, its address. */
+    heldBack?: (item: string) => Promise<Held | undefined>
+    /** Where this computer's dashboard is. */
+    dashboard?: () => Promise<string>
+    log?: (line: string) => void
     /** Where what a session started for an issue will owe waits, by the issue's address and the account it works as, until the session takes it as it starts. */
     owedFor?: (thread: string, account?: string) => string
   },
@@ -329,16 +376,14 @@ export async function listNewIssues(
       const guest = agent === undefined && !isPerson
       const adder = agent !== undefined && !isPerson ? await (deps.adder ?? adderOf)(agent) : undefined
       const whose = agent === undefined || isPerson ? { by } : adder && { by, agent: true as const, ...adder }
-      // One written to a person is that person's (#2597): the session is not told it, and owes nothing for it.
-      const itsOwn = comments.map(({ owed, ...comment }): OpenerComment => (owed !== undefined && !toSomeoneElse(comment.body, login ?? runsAs, people) ? { ...comment, owed } : comment))
-      const text = [issue.text, ...itsOwn.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : []))].join('\n')
-      return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments: itsOwn, call }
+      const text = [issue.text, ...comments.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : [])), ...(comments.some(({ body }) => namesSomeone(body)) ? [`\n${NAMES_A_PERSON}`] : [])].join('\n')
+      return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments, call }
     }),
   )
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and
   // would leave the issue to that one. So none is put with no cache, or by an account not known. Its opener's comments get
   // theirs as the issue does, each once: one written after the issue's 👀, at the first look after it (#2886).
-  // Its session owes each as it gets its 👀, but a comment written to a person.
+  // Its session owes each as it gets its 👀.
   const had = (looked.seen ?? []).filter(eye => told.some(({ issue }) => eye.startsWith(`${issue.for} `)))
   const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.some(comment => comment.id === id)))
   const unseen = told.flatMap(({ issue, comments, call }) => {
@@ -352,7 +397,15 @@ export async function listNewIssues(
   })
   const seen = [...had, ...unseen.flatMap(one => (one.eye !== undefined ? [one.eye] : []))]
   const heard = [...heardBefore, ...unseen.flatMap(one => one.unheard)]
-  await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}), ...(heard.length > 0 ? { heard } : {}) })
+  const before = new Map((looked.waiting ?? []).map(one => [one.for, one]))
+  const waiting = told.flatMap(({ issue, comments, call }): Waiting[] => {
+    if (call?.id === undefined || !seen.some(eye => eye.startsWith(`${issue.for} `))) return []
+    const words = [call.id, ...comments.map(comment => comment.id)]
+    return [{ ...(before.get(issue.for) ?? { for: issue.for, ...(issue.gitAccount !== undefined ? { as: issue.gitAccount } : {}), at: now }), words }]
+  })
+  const gone = (looked.waiting ?? []).filter(one => !told.some(({ issue }) => issue.for === one.for) && !cards.some(card => card.caller?.['for'] === one.for))
+  const keep = async (waiting: readonly Waiting[]): Promise<void> => writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}), ...(heard.length > 0 ? { heard } : {}), ...(waiting.length > 0 ? { waiting: [...waiting] } : {}) })
+  await keep([...waiting, ...gone])
   const owedFor = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
   const handed = new Date(now).toISOString()
   for (const { issue, put, unheard, owes } of unseen) {
@@ -362,5 +415,35 @@ export async function listNewIssues(
     if (put !== undefined) await as(put, repo).catch(() => undefined)
     if (unheard.length > 0) await as(seenArgs(unheard), repo).catch(() => undefined)
   }
+  // What has its 👀 and no session gets what became of it, or after a while why it waits (`unanswered.ts`).
+  const log = deps.log ?? (() => {})
+  const asOf = async (one: Waiting): Promise<GhRunner> => (deps.actAs ?? (async () => gh))(one.as)
+  const still = [...waiting]
+  for (const one of gone) {
+    const became = await becameOf(gh, repo, one, agents, callable(agents, people), looked.seen ?? []).catch(() => 'waits' as const)
+    if (became === 'waits') {
+      still.push(one)
+      continue
+    }
+    const settled = await asOf(one)
+      // An agent answered it, in a session no check started: a person's own. Else it is for no agent any more.
+      .then(async as => {
+        if (became === 'answered') await putRocket(as, one.words, repo)
+        if (became === 'taken') await as(unseenArgs(one.words), repo)
+      })
+      .then(() => true, (err: unknown) => GONE.test(errorMessage(err)) || (log(`[github-auto-reply] the 👀 on ${one.for} could not be followed up: ${errorMessage(err)}`), false))
+    if (settled) await rm(owedFor(one.for, one.as), { force: true })
+    else still.push(one)
+  }
+  const heldBack = deps.heldBack ?? (item => heldBackIn(repo, settings, item))
+  const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
+  for (const [i, one] of still.entries()) {
+    if (one.said || now < (one.sayAt ?? one.at + UNANSWERED_MS)) continue
+    const { number } = placeOf(one.for)!
+    still[i] = await asOf(one)
+      .then(async as => postNotice(as, { cwd: repo, number }, [one.for], notStarted([one.for], await heldBack(one.for), `${await dashboard()}/automations`)))
+      .then((): Waiting => ({ ...one, said: true }), (err: unknown): Waiting => (log(`[github-auto-reply] that no agent started on ${one.for} could not be said there: ${errorMessage(err)}`), { ...one, sayAt: now + NOTICE_AGAIN_MS }))
+  }
+  await keep(still)
   return told.map(({ issue }) => issue)
 }

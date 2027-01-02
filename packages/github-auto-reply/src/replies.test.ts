@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { writeSession, type SessionCard } from '@openagt/sessions'
 import { nodeGitRunner } from '@openagt/git'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, sessionOfComment, seenArgs, takenElsewhere } from './replies.js'
+import { EDITED_TEXT, NAMES_A_PERSON, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, sessionOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this computer's agents: which run a
@@ -989,8 +989,8 @@ test("the text of an issue as a person edited it reaches the session that works 
   // A text with an agent's mark is an agent's, whoever's account edits it: no words of a person's, nor a reply of its session's, which works on no issue it only opened.
   const marked = read({ author: { login: 'octo-agent' }, body: `[@rom's session](https://box.ts.net/openagent/r)\n\n${text}\n\n🤖` })
   assert.deepEqual(marked.map(thread => [thread.calls, thread.talk, thread.replies]), [[[], [], []]])
-  // Unlike a comment, a text that begins with @ and a person is no less its session's.
-  assert.deepEqual(answersFor(read({ body: `@dani ${text}` }), [ended()], 'this-box').map(a => [who([a])[0], a.eyesOnly, a.owed?.length]), [['r', undefined, 1]])
+  // Unlike a comment, a text that names a person is not said to be for that person: it is its session's.
+  assert.deepEqual(answersFor(read({ body: `@dani ${text}` }), [ended()], 'this-box').map(a => [who([a])[0], a.text.includes(NAMES_A_PERSON), a.owed?.length]), [['r', false, 1]])
   // Its caller's, while the session of their call is not started: with the call, once.
   const next = answersFor(read({ comments: { nodes: [{ ...comment('rom', '/agent go on', at(5), 'OWNER', 'IC_2'), url: `${url}#IC_2` }] } }), [], 'this-box', at(1))
   assert.deepEqual(next.map(a => [who([a])[0], a.owed?.map(line => line.id), a.text.includes(EDITED_TEXT), a.text.includes(MAYBE_NOT_FOR_YOU)]), [[`new: ${url}`, ['IC_2', 'I_3048'], true, false]])
@@ -1033,15 +1033,16 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
   assert.deepEqual(parseThreads(answer([], [issue(7), issue(8, { ...OPENED, body: report })]), { agents: ['octo-agent'] }).map(thread => thread.own), [undefined, undefined])
 })
 
-test("what a maintainer says on a thread the agent opened whose session is not found starts one that takes it over, once: not words to a person, old ones, nor with no --since (#3035)", () => {
+test("what a maintainer says on a thread the agent opened whose session is not found starts one that takes it over, once, also words that name a person: not old ones, nor with no --since (#3035, #3469)", () => {
   const url = 'https://github.com/o/r/issues/7'
   const lost = (comments: Record<string, unknown>[]) => parseThreads(answer([], [issue(7, { ...OPENED, comments: { nodes: comments } })]), { agents: ['octo-agent'] }).map(thread => ({ ...thread, lost: { account: 'octo-agent' } }))
-  const [started, aside, ...more] = answersFor(lost([ROM, ASIDE]), [], 'this-box', SINCE)
-  assert.deepEqual([aside?.eyesOnly, aside?.seen], [true, ['IC_aside']])
+  const [started, ...more] = answersFor(lost([ROM]), [], 'this-box', SINCE)
   assert.deepEqual(more, [])
   assert.deepEqual(told([started!]), [{ for: url, text: `New on your issue #7 (${url}), "Issue 7". You opened it in a session that is not found, so you take it over:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom', named: 'octo-agent' }])
   assert.deepEqual(started!.owed?.map(line => line.id), ['IC_rom'])
-  assert.deepEqual(told(answersFor(lost([ASIDE]), [], 'this-box', SINCE)), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
+  const [aside, ...others] = answersFor(lost([ASIDE]), [], 'this-box', SINCE)
+  assert.deepEqual([others, aside!.seen, aside!.owed?.map(line => line.id)], [[], ['IC_aside'], ['IC_aside']])
+  assert.ok(aside!.text.endsWith(`${MAYBE_NOT_FOR_YOU}\n\n${NAMES_A_PERSON}`))
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box'), [])
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box', SINCE, [], {}, '2026-10-19T11:30:00Z'), [], 'said before the time a lost thread is heard from')
   // The session that took it over hears what comes next, once the thread is closed too.
@@ -1519,63 +1520,25 @@ const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<S
   return answersFor(parseThreads(read, PERSONS), [card('r1', kind === 'issue' ? undefined : 2802, { ...over, caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: login } })], 'this-box', undefined, given, { people: PERSONS.people })
 }
 
-test("words that begin with @ and a person are for that person, on an issue as on the session's own pull request: they wake no ended session, and a working one has them as context, owed nothing; they get their 👀 all the same (#2597, #2803, #2932)", () => {
-  const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
-  for (const kind of ['issue', 'pull request'] as const) {
-    assert.deepEqual(told(onIts(kind, [body])), [{ session: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no session is woken, the words get their 👀`)
-    const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
-    assert.deepEqual(more, [])
-    assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
-    assert.deepEqual([handed!.seen, handed!.owed, handed!.hand, reached(handed!)], [['IC_1'], undefined, true, ['IC_1']], `${kind}: 👀, owed nothing, handed once`)
+test("words that begin with @ and a person reach the session as any others, 👀'd and owed, on an issue as on its own pull request, while it works and once it ended: it is told they may be that person's, and tells (#3469)", () => {
+  // #2597: an agent answered it in suleimansh's place; #2692: a plan was settled in words to a person, which no rule could tell.
+  for (const body of ['@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.', '@suleimansh Going with: every later comment wakes it.']) {
+    for (const kind of ['issue', 'pull request'] as const) {
+      for (const over of [{}, { status: 'running', startedAt: BEFORE }] as const) {
+        const [one, ...more] = onIts(kind, [body], over)
+        assert.deepEqual(more, [])
+        assert.ok(one!.text.endsWith(`${body}\n\n${kind === 'issue' ? `${MAYBE_NOT_FOR_YOU}\n\n` : ''}${NAMES_A_PERSON}`), `${kind}: ${one!.text}`)
+        assert.deepEqual([one!.seen, one!.owed?.map(line => line.id), reached(one!)], [['IC_1'], ['IC_1'], ['IC_1']], kind)
+        assert.deepEqual(onIts(kind, [body], over, 'suleimansh-agent', [{ session: 'r1', since: one!.since!, keys: one!.keys! }]), [], 'once')
+      }
+    }
   }
 })
 
-test('words written to a person come as context with what wakes the session next: all get 👀, only the others are owed', () => {
-  for (const kind of ['issue', 'pull request'] as const) {
-    const [woken, ...more] = onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'])
-    assert.deepEqual(more, [])
-    assert.match(woken!.text, /@suleimansh Shall we land it\?\n- @brillout commented .*\nPlease rename it\./)
-    assert.ok(woken!.text.endsWith(ADDRESSED_TO_OTHERS))
-    assert.equal(woken!.text.includes(MAYBE_NOT_FOR_YOU), kind === 'issue')
-    assert.deepEqual([woken!.seen, woken!.owed?.map(o => o.id), reached(woken!)], [['IC_1', 'IC_2'], ['IC_2'], ['IC_1', 'IC_2']])
-    assert.deepEqual(onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'], {}, 'suleimansh-agent', [{ session: 'r1', since: woken!.since!, keys: woken!.keys! }]), [], 'each once')
-  }
-})
-
-test('who words are written to: the login they begin with, after a quote too; a call of the agent, a name further on, a team and a package are no person they are written to', () => {
-  const wakes = (body: string, login?: string) => onIts('pull request', [body], {}, login).filter(answer => !answer.eyesOnly).length === 1
-  for (const body of ['@brillout: landing it?', '  @Suleimansh what do you think?', '> Which one?\n> A or B?\n\n@suleimansh B I think', '@rom-agent rename it.']) assert.equal(wakes(body), false, body)
-  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.', '@suleimansh I let @suleimansh-agent fix it.', '@suleimansh fine. /agent fix it', '@openagt/plugins does not build.', '> @suleimansh B?\n\nYes, do B.']) assert.equal(wakes(body), true, body)
-  // A session that works as the person's own account: an @ of it names the person all the same (#2665).
-  assert.equal(wakes('@suleimansh what do you think?', 'suleimansh'), false)
-})
-
-test("words written to a person on an ended session's thread get its account's 👀 at once, and once, though they wake it for nothing: with what wakes it next, the rest get theirs (#2932)", async () => {
-  // #2932: Rom's "@suleimansh I'll let you merge this" on the agent's pull request got no 👀, and looked missed.
-  const dir = await mkdtemp(join(tmpdir(), 'replies-eyes-to-person-'))
-  try {
-    let etag = 0
-    const words = [comment('brillout', "@suleimansh I'll let you merge this.", AFTER, 'OWNER', 'IC_1')]
-    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(2932, { comments: { nodes: words } })])))
-    const reacted: { as: string | undefined; ids: string[] }[] = []
-    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const sessions = [card('r1', 2932, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })]
-    let clock = Date.parse(AFTER) + 60_000
-    const look = () => listReplies(dir, fakePlugins(), { gh, actAs, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'replies.json'), now: () => clock, people: async () => PERSONS.people, agents: () => PERSONS.agents, runsAs: () => undefined })
-    assert.deepEqual(await look(), [], 'it wakes no session')
-    assert.deepEqual(reacted, [{ as: 'suleimansh-agent', ids: ['IC_1'] }])
-    assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [], 'owed nothing')
-    clock += WHOLE_READ_EVERY_MS
-    assert.deepEqual(await look(), [])
-    assert.equal(reacted.length, 1, 'its 👀 once')
-    words.push(comment('brillout', 'Please rename it.', AFTER, 'OWNER', 'IC_2'))
-    clock += WHOLE_READ_EVERY_MS
-    assert.deepEqual(who(await look()), ['r1'], 'woken by the next')
-    assert.deepEqual(reacted.slice(1), [{ as: 'suleimansh-agent', ids: ['IC_2'] }])
-    assert.deepEqual((await readOwed(owedPath(dir, 'r1'))).map(line => line.id), ['IC_2'])
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+test('words that name a person with @ anywhere are said to; not a call of the agent, an address, a team, a package, nor a name in code or in a quote', () => {
+  const said = (body: string) => onIts('pull request', [body]).map(answer => answer.text.includes(NAMES_A_PERSON))
+  for (const body of ['@brillout: landing it?', '  @Suleimansh what do you think?', '> Which one?\n\n@suleimansh B I think', 'CC @suleimansh', 'Thanks @brillout, landing it.']) assert.deepEqual(said(body), [true], body)
+  for (const body of ['Please rename it.', '@suleimansh-agent rename it.', '@suleimansh fine. /agent fix it', '@openagt/plugins does not build.', 'Mail me at me@example.com.', 'Run `git log @upstream`.', '> @suleimansh B?\n\nYes, do B.']) assert.deepEqual(said(body), [false], body)
 })
 
 test("a word that lands on the session's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {
@@ -1853,7 +1816,7 @@ test("the words of its caller that do not call it get the 👀 of the session's 
     sessions = [{ ...working, status: 'done', turnStartedAt: '2026-12-10T10:20:20.000Z', endedAt: '2026-12-10T10:26:00.000Z' }]
     clock = Date.parse('2026-12-10T10:30:00Z')
     await look()
-    assert.equal(reacted.length, 2, 'taken by the turn it woke: its 👀 was put already')
+    assert.deepEqual(reacted.slice(2), [{ as: 'octo-agent', ids: ['IC_2'] }], 'taken by the turn it woke, its 👀 was put already: the 🚀 of what its agent answered is new')
     assert.deepEqual(await owed(), ['IC_2 done by IC_4', 'IC_3 done by not for me'])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -1953,7 +1916,7 @@ test("what agents wrote is read apart, with OpenAgent's mark or the agent's line
   ])
 })
 
-test("ticket-platform#18: a first leg's comment is handed mid-turn, its session read with its live card, which names its branch; a comment told the scheduler is owed at once; an open line wakes no session its account wrote on since, nor one the last look just handed", async () => {
+test("ticket-platform#18: a first leg's comment is handed mid-turn, its session read with its live card, which names its branch; a comment told the scheduler is owed at once; an open line wakes no session its account wrote on since, which answers it, nor one the last look just handed", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-tp18-'))
   try {
     const prUrl = 'https://github.com/suleimansh/ticket-platform/pull/18'
@@ -2015,7 +1978,7 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its session 
     sessions = [ended('2026-12-06T18:36:50.000Z', '2026-12-06T18:36:35.000Z')]
     assert.deepEqual(await second('2026-12-06T18:36:55Z'), [])
     assert.deepEqual(await second('2026-12-06T18:37:10Z'), [], 'nor later')
-    assert.deepEqual(await owed(), ['issuecomment-2'], 'still open on its page: the agent clears it')
+    assert.deepEqual(await owed(), ['issuecomment-2 done'], 'answered, with its 🚀')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -8,8 +8,8 @@ import { errorMessage } from '@openagt/git'
  *
  * A row that is neither is tried again at the next looks. Open after {@link LATE_MS}, it is missed: a bug, said in the log
  * once, and `late` on its row until it leaves. It is never handed over late in silence (#3040, Rom: "I'd rather have it
- * loudly fail instead of a silent recover"). Three waits are none: for a session the scheduler was told to start or wake, which
- * is the scheduler's to say; for the next wake of an ended session, of words written to a person; and of a pushed commit, for when
+ * loudly fail instead of a silent recover"). Two waits are none: for a session the scheduler was told to start or wake, as after a
+ * while the comment's writer is told why nobody has started (`unanswered.ts`); and of a pushed commit, for when
  * its ended session may go on by itself (#3484). A commit is a row as a comment is, and needs no 👀: GitHub has none on one.
  *
  * Kept by each check with what else it knows: a project's (`replies.ts`), and that of each agent account on the other
@@ -31,7 +31,7 @@ const EYES_WAIT_MS = 15_000
 const EYES_WAIT_MOST_MS = 5 * 60_000
 
 /** What GitHub answers of words that are gone: no 👀 can be put on them any more. */
-const GONE = /Could not resolve to a node/i
+export const GONE = /Could not resolve to a node/i
 
 /** What begins the key of a row that is no comment: a place that could not be read. */
 const UNREAD = 'unread '
@@ -63,12 +63,16 @@ export interface Row extends Word {
   refused?: { as?: string; tries: number; next: number }
   /** Why it is still here. */
   why?: string
-  /** It waits for what is not the check's to do: a session the scheduler starts, or the next wake of one. */
+  /** It waits for what is not the check's to do: a session the scheduler starts or wakes. */
   waits?: true
   /** The session it waits for: it stays that one's, whatever is read of the thread meanwhile, or two would get it. */
   to?: string
   /** It was missed, and the log says so. */
   late?: true
+  /** Its writer was told that no agent started yet: the notice's address. */
+  said?: string
+  /** GitHub refused that notice: when it is posted again. */
+  sayAt?: number
 }
 
 /** An inbox as it is kept: `floor`, the time every comment up to which was judged, its row gone or not. */
@@ -166,6 +170,26 @@ export class Inbox {
   /** The session a comment waits for. */
   waitsFor(key: string): string | undefined {
     return this.rows.get(key)?.to
+  }
+
+  /** Of the comments of `keys`, all when not said, those with their 👀 that have waited `after` ms for a session, their writer told nothing of it yet. */
+  overdue(now: number, after: number, keys?: readonly string[]): Row[] {
+    return [...this.rows.values()].filter(row => row.waits && row.eyes && row.session === undefined && row.said === undefined && now >= (row.sayAt ?? row.came + after) && (keys === undefined || keys.includes(row.key)))
+  }
+
+  /** The notice about what waits on the thread `on`, when its writers were told. */
+  saidOn(on: string): string | undefined {
+    return [...this.rows.values()].find(row => row.on === on && row.waits && row.said !== undefined)?.said
+  }
+
+  /** The writers of the comments of `keys` were told that no agent started, in the notice at `url`; none: GitHub refused it, and it is posted again at `again`. */
+  say(keys: readonly string[], told: { url: string } | { again: number }): void {
+    for (const key of keys) {
+      const row = this.rows.get(key)
+      if (row === undefined) continue
+      if ('url' in told) row.said = told.url
+      else row.sayAt = told.again
+    }
   }
 
   /** A comment of the last day the first look found and gave nobody: one GitHub shows after it, though written before, is new. */

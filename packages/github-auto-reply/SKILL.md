@@ -32,7 +32,7 @@ On someone else's pull request you are on its branch: your changes go there, nev
 
 On a pull request of yours that is merged or closed, the discussion may go on: a change it asks for goes on a new branch from the base branch, in a new pull request, which you link from there; never on the merged branch.
 
-A comment that begins with @ and a person, and does not call you, is for that person, on an issue as on a pull request, one of yours too: it is context for you, nothing more. Do nothing it asks, do not answer it, and put no 🚀 on it.
+A comment that names a person with @, and does not call you, may be written to that person, on an issue as on a pull request, one of yours too; most likely so when it begins with their name. One that is: do not answer in their place, do nothing it asks of them, and leave it with your ❤️. When it also settles a choice of yours or asks something of you, it is for you too: put your 🚀 on it and act on that.
 
 For each other call, comment or review: do what it asks, answer it, or leave it, and say which and why, also when your answer is that nothing changes. A comment that changes nothing in what you do and needs no answer, such as thanks for a merge, gets none: leave it with `github-auto-reply left <its address>`, which puts ❤️ on it, so its writer sees an agent read it, and clears it. Each one you were handed so ends with your 🚀 or your ❤️, never with neither.
 

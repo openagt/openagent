@@ -200,8 +200,10 @@ test("a session started for a thread owes, from its start, the call it was start
     assert.deepEqual((await readOwed(owedPath(dir, 'r23'))).map(line => [line.url, line.id, line.done]), [[call, 'IC_1', undefined]], 'with its id on GitHub, for the 🚀')
     assert.equal(await stat(owedForPath(dir, url)).then(() => true, () => false), false, 'nothing waits any more')
     // Its agent answers at once, before any look: the comment is its to clear.
-    const done = await run(dir, ['owed', 'done', call], { env: { [OWED_ENV]: owedPath(dir, 'r23') } })
+    const reacted: string[] = []
+    const done = await run(dir, ['owed', 'done', call], { gh: async args => (reacted.push(args.at(-1)!), '{}'), env: { [OWED_ENV]: owedPath(dir, 'r23') } })
     assert.deepEqual([done.code, done.out], [0, { ok: true, open: 0 }])
+    assert.deepEqual(reacted.map(query => /subjectId: "(\w+)", content: (\w+)/.exec(query)?.slice(1)), [['IC_1', 'ROCKET']], 'with the 🚀 its agent may have forgotten (#3469)')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
