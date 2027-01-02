@@ -5,6 +5,7 @@
 // (`exports["./parts"]`, `packages/ui/src/dashboard/page.ts`). This package's own pages import it by
 // that name too, so they share that copy.
 export { useCodingAgentAccounts, type CodingAgentAccount } from './accounts.js'
+export { ADVICE_COLOR, Speedometer } from '../Speedometer.js'
 export { sessionLabel, awaitingName } from './session-label.js'
 export { BoxMenu, useBoxMenu } from './BoxMenu.js'
 export { ComposerControls, type ControlBox } from './ComposerControls.js'

@@ -3,8 +3,8 @@ import { freesIn, isLimited, markerCard, runnerMark, type SessionCard, type Runn
 import type { Publish } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 import type { DataWrite } from '@openagt/local-data'
-import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
-import { AGENT_LABELS, DEFAULT_AGENT, NOW_READY_MS, isAgent, skillsDirsOf, type AgentName } from './names.js'
+import type { AutomationAccount, AutomationLimitArgs, AutomationRoom } from './plugin.js'
+import { AGENTS, AGENT_LABELS, DEFAULT_AGENT, NOW_READY_MS, isAgent, skillsDirsOf, type AgentName } from './names.js'
 import type { LastSession } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
@@ -393,7 +393,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
   if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
-  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), now })) ?? {}
+  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), everyAccount: () => everyAccountOf(deps, held, caller), now })) ?? {}
   if ('reason' in room) return { reason: `usage limit: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the session is told which, the one a limit named, else the first free one, as a person's session takes it. The person's own login alone is named to no session.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
@@ -407,6 +407,12 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
 async function accountsOf(deps: TickDeps, held: Readings, agent: AgentName, caller?: TeamCaller): Promise<AgentAccount[]> {
   const key = caller !== undefined ? `${agent}@${caller.login.toLowerCase()}` : agent
   return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
+}
+
+/** The accounts sessions take, for `caller` when it is a teammate's, of every coding agent: each list read once a tick, and how full one is only when asked. */
+async function everyAccountOf(deps: TickDeps, held: Readings, caller?: TeamCaller): Promise<AutomationAccount[]> {
+  const lists = await Promise.all(AGENTS.map(async agent => (await accountsOf(deps, held, agent, caller)).map(account => ({ agent, account, usage: () => usageOf(deps, held, agent, account) }))))
+  return lists.flat()
 }
 
 /** How full an account of `agent` is: read once a tick. */

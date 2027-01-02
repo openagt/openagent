@@ -1,16 +1,23 @@
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
-import { LINE } from './line.js'
+import { LIMITS, isScope, limitsIn, type Limits, type SavedLimits } from './limits.js'
 
-// usage-limit's server part (`@openagt/ui/rpc`): the line its Settings entry reads and
-// moves, in no project, since it is this computer's.
+// usage-limit's server part (`@openagt/ui/rpc`): the limits its Settings entry reads and changes, in no
+// project, since they are this computer's.
 
-/** Where automations stop on every account of this computer, in points from an even pace ({@link LINE}). */
-export const line = read((host: RpcComputerHost, _input: object): Promise<number> => host.settings.get(LINE))
+/** The limits a person changed, by what they are on ({@link LIMITS}). */
+export const limits = read((host: RpcComputerHost, _input: object): Promise<SavedLimits> => host.settings.get(LIMITS))
 
-/** Move the line, held to half days within its reach. Answers the line as saved. */
-export const saveLine = act(async (host: RpcComputerHost, input: { points: number }): Promise<number> => {
-  const points = LINE.parse(input.points)
-  if (points === undefined) throw new Error('a line is a number of percentage points')
-  await host.settings.set(LINE, points)
-  return host.settings.get(LINE)
+/** Saves go one at a time: each is written beside the ones there. */
+let last: Promise<unknown> = Promise.resolve()
+
+/** Change limits on `scope`, each given one whole; the others stay. */
+export const saveLimits = act(async (host: RpcComputerHost, { scope, limits }: { scope: string; limits: Partial<Limits> }): Promise<null> => {
+  const changed = limitsIn(limits)
+  if (!isScope(scope) || Object.keys(changed).length === 0 || Object.keys(changed).length !== Object.keys(limits).length) throw new Error('these are no limits on accounts')
+  const save = async (): Promise<void> => {
+    const saved = await host.settings.get(LIMITS)
+    await host.settings.set(LIMITS, { ...saved, [scope]: { ...saved[scope], ...changed } })
+  }
+  await (last = last.then(save, save))
+  return null
 })

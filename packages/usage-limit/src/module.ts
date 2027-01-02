@@ -3,12 +3,12 @@ import type { AutomationsPlugin } from '@openagt/automations/plugin'
 import { usageLimit } from './limit.js'
 
 /**
- * usage-limit, a beta plugin kept per computer: where the sessions automations start by
- * themselves stop, one line for every account of this computer (`AutomationsPlugin`), set in
+ * usage-limit, a beta plugin kept per computer: what the sessions automations start by
+ * themselves stop at, by how much is left of this computer's accounts and how fast it goes (`AutomationsPlugin`), set in
  * Settings › Usage limit. Off, an automation starts as a person's session does, on the first account not at its limit.
  */
 export default defineModule<AutomationsPlugin>({
   name: 'usage-limit',
-  plugin: { scope: 'computer', label: 'Usage limit', about: 'Beta. Keeps part of each account’s weekly usage for the sessions you start, by limiting automations.' },
+  plugin: { scope: 'computer', label: 'Usage limit', about: 'Beta. Keeps usage of your accounts for the sessions you start, by limiting automations.' },
   automations: { automationLimit: usageLimit },
 })
