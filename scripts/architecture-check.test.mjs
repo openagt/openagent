@@ -132,10 +132,10 @@ test("the repository's own commands are found in their help, every program's", a
   assert.deepEqual(bins.filter(bin => !commands.some(command => command.startsWith(`${bin} `))), [])
 })
 
-test('a dependency that comes, in any field and under another name, and one that goes are listed; one that goes alone needs no validation', () =>
+test('a dependency that comes, in any field, under another name or on a util-* package, and one that goes are listed; one that goes alone needs no validation', () =>
   inProject(async ({ commit, change }) => {
-    const added = await change(commit({ 'logs/package.json': manifest('logs', { peerDependencies: { '@openagt/ask': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/team@*', vue: '^3.0.0' } }) }))
-    assert.deepEqual(added, { ...NOTHING, dependencies: ['- @openagt/logs -> @openagt/queue', '+ @openagt/logs -> @openagt/ask', '+ @openagt/logs -> @openagt/team'] })
+    const added = await change(commit({ 'logs/package.json': manifest('logs', { peerDependencies: { '@openagt/ask': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/team@*', '@openagt/util-chrome': 'workspace:*', vue: '^3.0.0' } }) }))
+    assert.deepEqual(added, { ...NOTHING, dependencies: ['- @openagt/logs -> @openagt/queue', '+ @openagt/logs -> @openagt/ask', '+ @openagt/logs -> @openagt/team', '+ @openagt/logs -> @openagt/util-chrome'] })
     assert.equal(needsNone(added), false)
     const removed = await change(commit({ 'logs/package.json': manifest('logs') }))
     assert.deepEqual(removed, { ...NOTHING, dependencies: ['- @openagt/logs -> @openagt/queue'] })
@@ -143,10 +143,10 @@ test('a dependency that comes, in any field and under another name, and one that
     assert.match(changeText(removed), /- @openagt\/logs -> @openagt\/queue$/)
   }))
 
-test("a dependency on @openagt/plugins or a util-* package, a dev one, and the distribution's are no change", () =>
+test("a dependency on @openagt/plugins, a dev one, and the distribution's are no change", () =>
   inProject(async ({ commit, change }) => {
     const head = commit({
-      'logs/package.json': manifest('logs', { dependencies: { '@openagt/queue': 'workspace:*', '@openagt/plugins': 'workspace:*', '@openagt/util-chrome': 'workspace:*' }, devDependencies: { '@openagt/ask': 'workspace:*' } }),
+      'logs/package.json': manifest('logs', { dependencies: { '@openagt/queue': 'workspace:*', '@openagt/plugins': 'workspace:*' }, devDependencies: { '@openagt/ask': 'workspace:*' } }),
       'dashboard/package.json': manifest('dashboard', { dependencies: { '@openagt/logs': 'workspace:*' } }),
     })
     assert.deepEqual(await change(head), NOTHING)

@@ -5,10 +5,10 @@
 //   halves, which no other package imports (`package-dependencies.test.mjs`), so they never count.
 // - The commands (`branches push`): one that comes, goes or gets another name. Their arguments do not count.
 // - The dependencies: a package that gains an `@openagt/*` dependency. One that goes is listed too, for the
-//   reviewer to see the whole change, but needs no validation by itself. Four kinds never count:
-//   one on `@openagt/plugins`, which every module has; a dev dependency, which is not installed with the package; any of
-//   `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships (#2960); and one on a `util-*`
-//   package, a library that knows nothing of OpenAgent (#3003).
+//   reviewer to see the whole change, but needs no validation by itself. Three kinds never count:
+//   one on `@openagt/plugins`, which every module has; a dev dependency, which is not installed with the package; and any
+//   of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships (#2960). One on a `util-*`
+//   package counts as any other (#3471).
 // `.github/workflows/architecture.yml` runs it:
 //
 //   node scripts/architecture-check.mjs lint-change   the check: red while such a change waits
@@ -324,7 +324,7 @@ function dependenciesOf(packages) {
       for (const [dependency, spec] of Object.entries(manifest[field] ?? {})) {
         // The version first: `"tasks": "workspace:@openagt/queue@*"` is a dependency on the queue, whatever its name
         const on = /@openagt\/[\w.-]+/.exec(`${spec} ${dependency}`)?.[0]
-        if (on !== undefined && on !== '@openagt/plugins' && !on.startsWith('@openagt/util-')) dependencies.add(`${manifest.name} -> ${on}`)
+        if (on !== undefined && on !== '@openagt/plugins') dependencies.add(`${manifest.name} -> ${on}`)
       }
     }
   }
