@@ -17,6 +17,7 @@ test('the server part reads with reads and changes with acts', () => {
     naming: 'read',
     setNaming: 'act',
     list: 'read',
+    others: 'read',
     usage: 'read',
     adding: 'read',
     changeAccounts: 'act',

@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/team'
+import { inTurnFor, mayRemove, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/team'
 import { isRepoOwner, REPO_OWNERS_FILE } from './repo-owners.js'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
@@ -108,9 +108,23 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
     const account = read.accounts.find(one => one.login === login)
     if (!account) return []
     const own = owned(team, login)
-    return [{ ...account, forSessions: login === forSessions, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
+    return [{ ...account, forSessions: login === forSessions, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}), ...(mayRemove(caller, own) ? { removable: true as const } : {}) }]
   })
   return { ...read, accounts }
+}
+
+/** The accounts that only other people's sessions use, for an owner of the team: each on this computer is theirs to see and to take off (#3467). None for a member. */
+export function othersFor(read: GithubAccounts, caller: TeamCaller | undefined, path: string = picksPath()): GithubAccount[] {
+  if (!caller?.owner) return []
+  const team = readTeamPicks(path)
+  const usable = loginsFor(caller, read.accounts.map(account => account.login), path)
+  return read.accounts.filter(account => !usable.includes(account.login)).map(account => ({ ...account, forSessions: false, of: whoseIs(caller, owned(team, account.login)), mine: false, removable: true }))
+}
+
+/** The accounts of `logins` that `person`, a teammate, added, each with whether the team shares it. */
+export function addedBy(person: string, logins: readonly string[], path: string = picksPath()): { login: string; shared?: true }[] {
+  const team = readTeamPicks(path)
+  return logins.flatMap(login => (sameLogin(team.owners[login] ?? '', person) ? [{ login, ...(team.shared.includes(login) ? { shared: true as const } : {}) }] : []))
 }
 
 /** `login` shared with the team, or not: only its owner does it. */
@@ -121,9 +135,9 @@ export function shareAs(caller: TeamCaller, login: string, on: boolean, path: st
   ownAlone(login, path)
 }
 
-/** Whether `caller` may take `login` off: only its owner. */
+/** Whether `caller` may take `login` off: its owner, and every owner of the team. */
 export function mayForget(caller: TeamCaller | undefined, login: string, path: string = picksPath()): boolean {
-  return ownsIt(caller, owned(readTeamPicks(path), login))
+  return mayRemove(caller, owned(readTeamPicks(path), login))
 }
 
 /** The login about to be started is for `caller`: the account it adds is theirs. */

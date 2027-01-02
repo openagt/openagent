@@ -34,6 +34,20 @@ test('where something works is what every module on says, each project once; one
   assert.deepEqual(messages(errors), ['broken ui.working: no idea'])
 })
 
+test("a teammate's accounts are what every module says, on or off; removed, every module deletes them, and each that could not says why (#3467)", async () => {
+  const errors: PluginError[] = []
+  const did: string[] = []
+  const keeps = (name: string, removed: (login: string) => void, on?: false) => ({ module: defineModule<UiPlugin>({ name, ui: { teammates: { accounts: login => [{ service: name, name: `${login}-bot` }], removed } } }), ...(on === false ? { on } : {}) })
+  const app = appOf([keeps('github', login => void did.push(`github ${login}`)), keeps('broken', () => { throw new Error('the disk is full') }), keeps('sessions', login => void did.push(`sessions ${login}`))], errors)
+  assert.deepEqual(await app.teammateAccounts('ana'), ['github', 'broken', 'sessions'].map(service => ({ service, name: 'ana-bot' })))
+  assert.deepEqual(await app.teammateRemoved('ana'), ['the disk is full'])
+  assert.deepEqual(did, ['github ana', 'sessions ana'])
+  assert.deepEqual(messages(errors), ['broken ui.teammates.removed: the disk is full'])
+  // One that cannot say them: nobody is asked to confirm a list that lacks some.
+  const unread = appOf([{ module: defineModule<UiPlugin>({ name: 'github', ui: { teammates: { accounts: () => Promise.reject(new Error('unreadable')), removed: () => {} } } }) }])
+  await assert.rejects(unread.teammateAccounts('ana'), /unreadable/)
+})
+
 test('what is known of the sessions is what every module on says; one that throws is told, and they are not read whole', async () => {
   const errors: PluginError[] = []
   const knows = (name: string, sessions: () => Promise<Map<string, AttentionSession>>) => ({ module: defineModule<UiPlugin>({ name, ui: { sessions } }) })

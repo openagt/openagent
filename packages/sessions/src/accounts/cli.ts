@@ -1,5 +1,5 @@
 import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
-import { callerFromEnv, ownsIt, whoseIs } from '@openagt/team'
+import { callerFromEnv, mayRemove, ownsIt, whoseIs } from '@openagt/team'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { accountNamed, signIn, signOut, removeAdded } from './login.js'
 import { addingAll, listed, listing } from './reads.js'
@@ -168,7 +168,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   if (command === 'add' && !providers) return began()
   if (command === 'add-worker') return addWorker()
   if (command === 'remove') {
-    if (!theirs(name)) return notTheirs(name)
+    const account = readAccounts(wiring.path(list)).find(a => a.name === name)
+    if (account && !mayRemove(caller, account)) return refuse(`That ${logins.service} account is someone else’s: only they or an owner of the team can remove it.`)
     const gone = await removeAdded(logins, name, wiring)
     if (!gone) return refuse(`There is no added ${list} account named ${name}.`)
     return answer(shownAccounts(readAccounts(wiring.path(list)), caller))

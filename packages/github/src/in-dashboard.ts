@@ -14,6 +14,7 @@ import { worksInFolder } from '@openagt/sessions/folder'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
 import { ADD_ACCOUNT } from './ids.js'
+import { teammates } from './teammates.js'
 
 /**
  * What github does in the dashboard (`UiPlugin`): the pull requests that wait on the person and what sessions need on GitHub, as it lists
@@ -112,6 +113,7 @@ export function inDashboard(deps: DashboardDeps = {}): UiPlugin['ui'] {
     kept.caughtUp = true
   }
   return {
+    teammates,
     // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
     // are told the moment a read here sees it (`pullRequestMerged`), as Merge PR tells them, and close what it closes.
     // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that

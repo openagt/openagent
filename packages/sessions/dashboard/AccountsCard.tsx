@@ -6,6 +6,7 @@ import { ClaudeLogo, CodexLogo, OpencodeLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
+import { OthersAccounts } from './OthersAccounts.js'
 import { ProviderLogins } from './ProviderLogins.js'
 import { limitsWords, loginWords, paidBy } from './provider-logins.js'
 import type { AccountLimit, ProviderLogin } from '@openagt/agent-driver/browser'
@@ -144,6 +145,8 @@ interface Account {
   of?: string
   mine?: boolean
   shared?: true
+  /** There: the caller may take it off this computer. */
+  removable?: true
   /** The person's Default profile starts sessions on it. */
   picked?: true
 }
@@ -771,7 +774,7 @@ function AccountRow({
                     Sign out
                   </Button>
                 )}
-                {!account.own && account.mine !== false && (
+                {!account.own && (account.of === undefined || account.removable) && (
                   <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
                     Remove
                   </Button>
@@ -1069,16 +1072,17 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   const [failed, setFailed] = useState<string>()
   const down = useOpenAgentDown()
 
-  const press = (args: string[]): void => {
+  const press = async (args: string[]): Promise<void> => {
     setBusy(true)
     setFailed(undefined)
-    void change(host, args)
-      .then(answer => {
-        if (!answer.ok) setFailed(answer.error)
-        // A renamed account's usage goes by its new name.
-        return Promise.all([reload(), reloadUsage()])
-      })
-      .finally(() => setBusy(false))
+    try {
+      const answer = await change(host, args)
+      if (!answer.ok) setFailed(answer.error)
+      // A renamed account's usage goes by its new name.
+      await Promise.all([reload(), reloadUsage()])
+    } finally {
+      setBusy(false)
+    }
   }
 
   const checkAgain = (): void => {
@@ -1120,7 +1124,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       widest={widest}
       names={names}
       busy={busy || down}
-      onPress={press}
+      onPress={args => void press(args)}
       onSignInAgain={(name, from) => add.open(agent.id, from, name)}
       onCheckAgain={checkAgain}
       missing={<NoAccount agent={agent} installed={installed(agent.id)} primary={!overview && none && addable[0] === agent} disabled={down} onAdd={press => add.open(agent.id, press)} />}
@@ -1185,6 +1189,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
         }
       </Slot>
       {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><CodeWords text={failed} /></p>}
+      {!overview && <OthersAccounts agents={agents} busy={busy || down} onRemove={(agent, name) => press(['remove', agent, name])} />}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
       {agents.map(agent => {
         const why = adding?.[agent.id]?.failed

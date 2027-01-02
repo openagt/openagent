@@ -63,6 +63,11 @@ export function ownsIt(caller: TeamCaller | undefined, owned: { owner?: string }
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
+/** Whether `caller` may take something owned off this computer: whoever may change it ({@link ownsIt}), and every owner of the team, also a teammate's that is not shared (#3467). */
+export function mayRemove(caller: TeamCaller | undefined, owned: { owner?: string }): boolean {
+  return ownsIt(caller, owned) || caller?.owner === true
+}
+
 /**
  * What of `items` is for `caller` ({@link ownedFor}), in the order their sessions take them: theirs,
  * then the shared ones, each in the order given. What has no owner is among the first owner's, from

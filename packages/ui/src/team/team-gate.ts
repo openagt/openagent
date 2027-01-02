@@ -3,6 +3,7 @@ import type { TLSSocket } from 'node:tls'
 import { randomBytes } from 'node:crypto'
 import { isExpectedHost, isJsonRequest, isSameOriginRequest } from '../dashboard/rpc-serve.js'
 import type { GitHubSignIn } from './github-sign-in.js'
+import type { App } from '../app.js'
 import { computerName } from '../computer-name.js'
 import { anyOwner, mayEnter, ownersOf, sameLogin, teammateOf, type Team, type TeamCaller, type TeamMember, type TeamPerson } from '@openagt/team'
 import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
@@ -13,7 +14,8 @@ import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, t
 // and are served to all: a browser not signed in gets the page, and the page asks `/_team/me` first,
 // and shows the sign-in instead of the dashboard. The sign-in and the team's own changes are here,
 // at `/_team/*`, where each change knows who asks: an owner alone adds or removes people and makes them
-// owners, and the first owner alone, who turned it on, turns it off.
+// owners, and the first owner alone, who turned it on, turns it off. Someone removed takes the accounts they
+// added with them (#3467): no session may go on as someone who is gone.
 
 export const TEAM_PREFIX = '/_team'
 export const SESSION_COOKIE = 'openagent-session'
@@ -80,7 +82,7 @@ interface Pending {
 /** A GitHub username as GitHub allows one. */
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 
-export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => number = Date.now): TeamGate {
+export function teamGate(store: TeamStore, github: GitHubSignIn, app: Pick<App, 'teammateAccounts' | 'teammateRemoved'>, now: () => number = Date.now): TeamGate {
   const pending = new Map<string, Pending>()
 
   const keyOf = (req: IncomingMessage): string | undefined => cookieOf(req, SESSION_COOKIE)
@@ -228,7 +230,10 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
         sessions: team.sessions.filter(s => !sameLogin(s.login, login)),
       }
     })
-    return refused ?? { ok: true }
+    if (refused) return refused
+    // They are out already: what fails here is tried again by removing them again, or in Settings › Accounts.
+    const failed = await app.teammateRemoved(login)
+    return failed.length > 0 ? { error: `@${login} is off the team, but not every account they added could be deleted: ${failed.join(' ')}` } : { ok: true }
   }
 
   /** Make a teammate an owner, or a member again. */
@@ -283,6 +288,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       const caller = team.on ? callerOf(team, req) : undefined
       if (!caller?.owner) return send(res, 403, { error: `Only ${anyOwner(ownersOf(team).map(owner => owner.login))} can change the team.` })
       if (path === '/members/add') return send(res, 200, await addMember(body))
+      if (path === '/members/accounts') return send(res, 200, { accounts: await app.teammateAccounts(typeof body.login === 'string' ? body.login : '') })
       if (path === '/members/remove') return send(res, 200, await removeMember(body))
       if (path === '/members/role') return send(res, 200, await setRole(body))
       if (path === '/off') return caller.first ? send(res, 200, await turnOff()) : send(res, 403, { error: `Only ${anyOwner(caller.owners.slice(0, 1))} can turn Team mode off.` })

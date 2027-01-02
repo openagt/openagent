@@ -6,13 +6,16 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/team'
-import { accountsFor, accountsPath, addAccount, markLimited, notePlace, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, accountsPath, addAccount, markLimited, notePlace, othersAccounts, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
 import { signIn } from './login.js'
 import { testLogins } from './test-logins.js'
+import type { AppContext } from '@openagt/ui/plugin'
 import { listing } from './reads.js'
-import { loginWiring } from './wiring.js'
+import { loginWiring, type LoginWiring } from './wiring.js'
+import { addingNow, beginAdding } from './adding.js'
+import { teammates } from './teammates.js'
 import { forReaders, lasting, markOptions } from '../engine/records.js'
 
 // The agent providers' accounts on a computer shared by a team (Team mode): each is its adder's, one
@@ -103,7 +106,7 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     const listed = JSON.parse((await run(['list'], SULEIMAN)).out[0]!) as { claude: { name: string }[] }
     assert.deepEqual(listed.claude.map(a => a.name), ['Suleiman'])
     const refused = await run(['remove', 'claude', 'Dani 2'], SULEIMAN)
-    assert.deepEqual([refused.code, refused.err], [1, ['That Claude account is someone else’s: only they can change it.']])
+    assert.deepEqual([refused.code, refused.err], [1, ['That Claude account is someone else’s: only they or an owner of the team can remove it.']])
     assert.equal((await run(['sign-out', 'claude'], SULEIMAN)).err[0], "That Claude account is @nitedani's: only they can change it.")
     const shared = await run(['share', 'claude', 'Suleiman', 'on'], SULEIMAN)
     assert.equal(shared.code, 0)
@@ -112,6 +115,40 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
       (JSON.parse((await run(['list'], DANI)).out[0]!) as { claude: { name: string }[] }).claude.map(a => a.name),
       ['This computer', 'Dani 2', 'Suleiman'],
     )
+  }))
+
+test("an owner of the team sees every added account, the ones only others use apart, and removes any; the computer's own login is on neither list (#3467)", () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    const others = (caller?: TeamCaller) => othersAccounts(readAccounts(path), caller).map(({ name, of }) => [name, of])
+    assert.deepEqual(others(DANI), [['Suleiman', "@suleimansh's"]])
+    assert.deepEqual([others(SULEIMAN), others()], [[], []])
+    assert.equal(othersAccounts(readAccounts(path), DANI).some(account => 'login' in account), false)
+    const asThem = { ...env, ...callerEnv(DANI) }
+    const wiring = { ...loginWiring(fakePlugins(), asThem), logins: async () => [testLogins('claude')] }
+    assert.equal(await runCli(['remove', 'claude', 'Suleiman'], { stdout: () => {}, stderr: assert.fail, env: asThem, wiring }), 0)
+    assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2'])
+  }))
+
+test('a teammate removed takes the accounts they added with them, a sign-in of theirs under way too; no one else’s (#3467)', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    shareAccount('Suleiman', true, SULEIMAN, path)
+    addAccount('Suleiman C', 'sc', accountsPath('codex', env), new Date(), undefined, 'suleimansh')
+    const forgotten: string[] = []
+    const logins = ['claude', 'codex'].map(list => testLogins(list, { forget: async account => void forgotten.push(account.name) }))
+    const wiringAs = (caller?: TeamCaller): LoginWiring => ({ ...loginWiring(fakePlugins(), { ...env, ...(caller ? callerEnv(caller) : {}) }), logins: async () => logins, startAdding: () => {}, isRunning: () => true })
+    const theirs = teammates(() => wiringAs())
+    const app = { plugins: fakePlugins() } as unknown as AppContext
+    assert.deepEqual(await theirs.accounts('SuleimanSh', app), [{ service: 'Claude', name: 'Suleiman', shared: true }, { service: 'Codex', name: 'Suleiman C' }])
+    assert.equal((await beginAdding(logins[0]!, 'Suleiman 2', wiringAs(SULEIMAN))).ok, true)
+    assert.equal((await beginAdding(logins[1]!, 'Dani C', wiringAs(DANI))).ok, true)
+    await theirs.removed('suleimansh', app)
+    assert.deepEqual(forgotten, ['Suleiman', 'Suleiman C'])
+    assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2'])
+    assert.deepEqual(logins.map(one => addingNow(one.list, wiringAs(DANI)).adding?.name), [undefined, 'Dani C'])
   }))
 
 test("signing in to a teammate's account, not shared, says whose it is: the person's own list does not show it (#3445)", () =>

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/team'
 import { changeTeamPicks, forgetAccount, readTeamPicks, sessionsAccount } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, adderOf, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
+import { accountsFor, addedBy, adderOf, addingFor, calledAs, loginsFor, mayForget, othersFor, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
 // OpenAgent's GitHub accounts on a computer shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
@@ -47,7 +47,7 @@ test('made an owner, a teammate works as the computer’s own accounts too, thei
   assert.deepEqual(loginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
   assert.equal(teamLogin(made, undefined, ['old-bot', 'dani-bot', 'suleiman-bot'], path), 'suleiman-bot')
   assert.deepEqual(ownLoginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
-  assert.deepEqual([mayForget(made, 'old-bot', path), mayForget(made, 'dani-bot', path)], [true, false])
+  assert.deepEqual([mayForget(made, 'old-bot', path), mayForget(made, 'dani-bot', path)], [true, true])
   writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf8')) as object), forSessions: {} }))
   assert.equal(sessionsAccount([{ login: 'suleiman-bot', ok: true }], path), undefined)
   addingFor(made, path)
@@ -78,6 +78,23 @@ test('the list a person sees: theirs and the shared ones, whose, and their sessi
     ['old-bot', "@nitedani's", true, false],
   ])
   assert.deepEqual(seen(), LOGINS.map(login => [login, undefined, undefined, login === 'old-bot']))
+}))
+
+test('an owner of the team sees each account on the computer, the ones only others use apart, and may remove every one; a member sees and removes only theirs (#3467)', withPicks(path => {
+  const read = { accounts: LOGINS.map(login => ({ login, ok: true, forSessions: login === 'old-bot', avatar: '' })) } as unknown as GithubAccounts
+  const others = (caller?: TeamCaller) => othersFor(read, caller, path).map(a => [a.login, a.of, a.mine, a.removable])
+  assert.deepEqual(others(DANI), [['suleiman-bot', "@suleimansh's", false, true]])
+  assert.deepEqual([others(SULEIMAN), others()], [[], []])
+  shareAs(SULEIMAN, 'suleiman-bot', true, path)
+  shareAs(DANI, 'dani-bot', true, path)
+  // Shared, it is among the ones the owner's sessions may use.
+  assert.deepEqual(others(DANI), [])
+  const removable = (caller: TeamCaller) => accountsFor(read, caller, path).accounts.map(a => [a.login, a.mine, a.removable])
+  assert.deepEqual(removable(DANI), [['dani-bot', true, true], ['old-bot', true, true], ['suleiman-bot', false, true]])
+  assert.deepEqual(removable(SULEIMAN), [['suleiman-bot', true, true], ['dani-bot', false, undefined]])
+  assert.deepEqual(addedBy('SuleimanSh', LOGINS, path), [{ login: 'suleiman-bot', shared: true }])
+  // One from before Team mode is nobody's: it goes with no one.
+  assert.deepEqual(addedBy('nitedani', LOGINS, path), [{ login: 'dani-bot', shared: true }])
 }))
 
 test('an account forgotten takes its team word with it; a login started for a person is theirs', withPicks(path => {

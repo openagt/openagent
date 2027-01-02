@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { configFile, writePrivate, type AgentLogins, type SignInSaid } from '@openagt/agent-driver'
+import { callerFromEnv, sameLogin } from '@openagt/team'
 import { nameTaken, signIn } from './login.js'
 import type { LoginWiring } from './wiring.js'
 
@@ -17,6 +18,8 @@ interface AddingFile {
   name: string
   /** The provider it is at, by its id, for an agent whose account holds a login at each of several. */
   provider?: string
+  /** On a computer shared by a team, who started it: the account is theirs. */
+  owner?: string
   /** The sign-in's process. Absent for the moment before it says so. */
   pid?: number
   /** The page to sign in at. */
@@ -107,7 +110,7 @@ export async function beginAdding(logins: AgentLogins, name: string, wiring: Log
   const refused = await nameTaken(logins, name, wiring)
   if (refused) return { ok: false, error: refused }
   const said = name.trim()
-  const at = provider !== undefined ? { provider } : {}
+  const at = { ...(provider !== undefined ? { provider } : {}), ...startedBy(wiring) }
   writeFile(wiring.addingPath(logins.list), { name: said, ...at, at: wiring.now() })
   try {
     wiring.startAdding(logins.list, said, provider)
@@ -128,6 +131,17 @@ export function bringCode(logins: AgentLogins, code: unknown, wiring: LoginWirin
   return { ok: true }
 }
 
+/** Who the sign-in is for, as its file says it. */
+function startedBy(wiring: LoginWiring): { owner?: string } {
+  const owner = callerFromEnv(wiring.env)?.login
+  return owner !== undefined ? { owner } : {}
+}
+
+/** Stop the sign-in under way when `person`, a teammate, started it. */
+export function cancelAddingOf(person: string, list: string, wiring: LoginWiring): void {
+  if (sameLogin(readFile(wiring.addingPath(list))?.owner ?? '', person)) cancelAdding(list, wiring)
+}
+
 /** Stop the sign-in under way, and forget why the last one did not go through. */
 export function cancelAdding(list: string, wiring: LoginWiring): void {
   const path = wiring.addingPath(list)
@@ -144,7 +158,7 @@ export function cancelAdding(list: string, wiring: LoginWiring): void {
 export async function runAdding(logins: AgentLogins, name: string, wiring: LoginWiring, signal?: AbortSignal, provider?: string): Promise<void> {
   const path = wiring.addingPath(logins.list)
   const pid = wiring.ownPid()
-  const say = (more: Partial<AddingFile>): void => writeFile(path, { name, ...(provider !== undefined ? { provider } : {}), pid, at: wiring.now(), ...more })
+  const say = (more: Partial<AddingFile>): void => writeFile(path, { name, ...(provider !== undefined ? { provider } : {}), ...startedBy(wiring), pid, at: wiring.now(), ...more })
   say({})
   let paste: ((code: string) => boolean) | undefined
   let link: string | undefined

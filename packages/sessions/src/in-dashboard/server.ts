@@ -11,6 +11,7 @@ import { NAME_SESSIONS } from '../name-sessions.js'
 import { defaultFirst } from '../profile-agent.js'
 import { agentProviders } from '../agents.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
+import { othersAccounts, readAccounts, type OthersAccount } from '../accounts/accounts.js'
 import { accountRotation } from '../accounts/answer.js'
 import { addingAll, listing } from '../accounts/reads.js'
 import { takeReading, usageNow } from '../accounts/usage.js'
@@ -115,6 +116,12 @@ export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean 
 
 /** Each list's accounts in the order sessions try them, the Default profile's first, never a login, and the lists whose agent is not installed: `list`. */
 export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await agentProviders(host.plugins))))
+
+/** For an owner of a team, the accounts that only other people's sessions use, by their list: `others`. */
+export const others = read(async (host: RpcComputerHost, _input: object): Promise<Record<string, OthersAccount[]>> => {
+  const wiring = wiringFor(host)
+  return Object.fromEntries((await wiring.logins()).map(({ list }) => [list, othersAccounts(readAccounts(wiring.path(list)), host.caller)]))
+})
 
 /** How full each account is: the last reading at once, a new one taken behind it (`usageNow`), with `reading` while it is: `usage`. */
 export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wiringFor(host), callerKey(host)))
