@@ -364,14 +364,25 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
     if (!isAgent(agent)) return `the session runs on ${agent}, which OpenAgent cannot start`
     if (!ableAgents(automation).includes(agent)) return notACommandOf(automation, agent)
     if (running.length >= cap) return capReached(running)
-    // The session goes on for the person its record names, in their role now, whoever's words wake it: on their accounts.
-    const person = mark.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
-    const may = await mayStart(deps, agent, card.model, held, { byHand, caller: person, profile: mark.profile, direct })
+    const may = await mayGoOn(deps, card, agent, held, { byHand, direct })
     if ('reason' in may) return may.reason
     if (!byHand && !(await deps.stillOn(automation.name))) return 'switched off on this computer'
     if (byHand?.late()) return lateOutcome()
     return may
   }
+}
+
+/** What {@link mayStart} asks. */
+export type MayStartDeps = Pick<TickDeps, 'now' | 'ready' | 'accounts' | 'usage' | 'limit' | 'roleNow' | 'stopped'>
+
+/**
+ * Whether the session of `card`, on `agent`, may go on now, as {@link mayStart} says: for the person its record names, in
+ * their role now, whoever's words wake it, so on their accounts.
+ */
+export async function mayGoOn(deps: MayStartDeps, card: SessionCard, agent: AgentName, held: Readings = noReadings(), how: { byHand?: { late: () => boolean } | undefined; direct?: true | undefined } = {}): Promise<{ reason: string } | { account?: string }> {
+  const mark = runnerMark(card)
+  const person = mark?.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
+  return mayStart(deps, agent, card.model, held, { ...how, caller: person, profile: mark?.profile })
 }
 
 /**
@@ -384,7 +395,7 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
  * alone, and one this computer no longer has starts nothing, rather than another account the
  * person did not pick. `profile` is the agent profile the session is on, Default when unsaid.
  */
-async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, { byHand, only, caller, profile, direct }: { byHand?: { late: () => boolean } | undefined; only?: string | undefined; caller?: TeamCaller | undefined; profile?: string | undefined; direct?: true | undefined }): Promise<{ reason: string } | { account?: string }> {
+async function mayStart(deps: MayStartDeps, agent: AgentName, model: string | undefined, held: Readings, { byHand, only, caller, profile, direct }: { byHand?: { late: () => boolean } | undefined; only?: string | undefined; caller?: TeamCaller | undefined; profile?: string | undefined; direct?: true | undefined }): Promise<{ reason: string } | { account?: string }> {
   // Read once per tick for each person and agent profile, and only now: it spawns the agent's CLI.
   const readiness = (held.readiness[JSON.stringify([agent, caller?.login.toLowerCase() ?? null, profile ?? null])] ??= await deps.ready(agent, { caller, profile }))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
@@ -407,19 +418,19 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
 }
 
 /** The accounts a session on `agent` takes, for `caller` when it is a teammate's: read once a tick. */
-async function accountsOf(deps: TickDeps, held: Readings, agent: AgentName, caller?: TeamCaller): Promise<AgentAccount[]> {
+async function accountsOf(deps: MayStartDeps, held: Readings, agent: AgentName, caller?: TeamCaller): Promise<AgentAccount[]> {
   const key = caller !== undefined ? `${agent}@${caller.login.toLowerCase()}` : agent
   return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
 }
 
 /** The accounts sessions take, for `caller` when it is a teammate's, of every coding agent: each list read once a tick, and how full one is only when asked. */
-async function everyAccountOf(deps: TickDeps, held: Readings, caller?: TeamCaller): Promise<AutomationAccount[]> {
+async function everyAccountOf(deps: MayStartDeps, held: Readings, caller?: TeamCaller): Promise<AutomationAccount[]> {
   const lists = await Promise.all(AGENTS.map(async agent => (await accountsOf(deps, held, agent, caller)).map(account => ({ agent, account, usage: () => usageOf(deps, held, agent, account) }))))
   return lists.flat()
 }
 
 /** How full an account of `agent` is: read once a tick. */
-function usageOf(deps: TickDeps, held: Readings, agent: AgentName, account: AgentAccount): Promise<readonly UsageWindow[] | undefined> {
+function usageOf(deps: MayStartDeps, held: Readings, agent: AgentName, account: AgentAccount): Promise<readonly UsageWindow[] | undefined> {
   return (held.usage[`${agent}/${account.name}`] ??= deps.usage(agent, account))
 }
 

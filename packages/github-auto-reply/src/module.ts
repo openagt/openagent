@@ -57,10 +57,10 @@ export const PLUGIN = 'github-auto-reply'
 
 /**
  * The resume of a thread's session with the next words there: the reply automation's, for their writer when one person wrote
- * them, with this plugin, so a session of a project that has it off still gets its command and its owed list (#2770).
+ * them, with this plugin, so a session of a project that has it off still gets its command and its owed list (#2770), on `account` where one is picked for it.
  */
-export function unheardResume(id: string, text: string, by: string | undefined): SpawnedResume {
-  return { id, text, automation: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}) }
+export function unheardResume(id: string, text: string, by: string | undefined, account?: string): SpawnedResume {
+  return { id, text, automation: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}), ...(account !== undefined ? { account } : {}) }
 }
 
 /** Every session of this computer where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */
@@ -97,9 +97,11 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       await startSession(home, unheardSession(start, caller, new Date().toISOString()))
     },
     hand: (session, message, now) => handWhileWorking(session.home, session.card.id, message, { now }),
-    resume: async (session, text, by) => {
+    // Loaded as it is asked: every session loads this module, and needs nothing of automations.
+    mayGoOn: async session => (await import('@openagt/automations')).mayGoOnByItself(session.home, session.card, { plugins: app.plugins, settings: app.settings }),
+    resume: async (session, text, by, account) => {
       if ((await lockHolder(session.home, session.card.id, isPidAlive)) !== undefined) return false
-      await startResume(session.home, unheardResume(session.card.id, text, by))
+      await startResume(session.home, unheardResume(session.card.id, text, by, account))
       return true
     },
     owed: session => owedPath(session.home, session.card.id),
@@ -143,7 +145,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * when the project is removed. A session's page shows what it owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
- * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037).
+ * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037). A commit they push
+ * to its pull request there is reviewed by the session that made it (#3484).
  */
 export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlugin>({
   name: PLUGIN,
