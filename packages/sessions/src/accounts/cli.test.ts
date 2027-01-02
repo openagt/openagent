@@ -1,12 +1,13 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { fakePlugins } from '@openagt/plugins/testing'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
-import { runAdding, type AddingNow } from './adding.js'
+import type { AccountProviders, AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
+import { addingPath, runAdding, type AddingNow } from './adding.js'
 import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from './accounts.js'
 import { runCli, USAGE } from './cli.js'
 import { testLogins } from './test-logins.js'
@@ -42,7 +43,7 @@ async function run(argv: string[], env: NodeJS.ProcessEnv, more: Partial<LoginWi
   const err: string[] = []
   const signIns: Promise<void>[] = []
   const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), ...agents(), isRunning: () => true, ...more }
-  wiring.startAdding = (list, name) => void signIns.push(wiring.logins().then(all => runAdding(all.find(one => one.list === list)!, name, wiring)))
+  wiring.startAdding = (list, name, provider) => void signIns.push(wiring.logins().then(all => runAdding(all.find(one => one.list === list)!, name, wiring, undefined, provider)))
   const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env, wiring, ...(stdin !== undefined ? { stdin: () => Promise.resolve(stdin) } : {}) })
   await Promise.all(signIns)
   return { code, out, err }
@@ -64,7 +65,7 @@ test("list answers each list's accounts in the order sessions try them, how full
     markLimited('Dani', Date.now() + 60_000, Date.now(), accountsPath('claude', env))
     const listed = await run(['list'], env)
     assert.equal(listed.code, 0)
-    assert.deepEqual(Object.keys(JSON.parse(listed.out[0]!) as object), ['claude', 'codex', 'notInstalled'])
+    assert.deepEqual(Object.keys(JSON.parse(listed.out[0]!) as object), ['claude', 'codex', 'notInstalled', 'ofProviders'])
     assert.deepEqual(names(listed, 'claude'), ['This computer', 'Dani'])
     assert.deepEqual(names(listed, 'codex'), ['This computer'])
     assert.ok(!listed.out[0]!.includes('sk-ant-oat01-secret'))
@@ -475,4 +476,50 @@ test("an added account whose login is gone is listed signed out; add under its n
     assert.deepEqual(forgotten, ['old-login'])
     // A name an account has, signed in, is still refused.
     assert.equal((await run(['add', 'claude', 'Rom'], env, agents(claude))).code, 1)
+  }))
+
+/** An agent whose account holds a login at each of several providers, and what was asked of it. */
+function several(asked: unknown[][], signed: (account: AgentAccount | undefined, said: SignInSaid) => Awaited<ReturnType<AccountProviders['signIn']>> = account => ({ ok: true, login: account?.login ?? 'new-login' })): Pick<LoginWiring, 'logins'> {
+  const providers: AccountProviders = {
+    list: async () => [{ id: 'openai', name: 'ChatGPT', page: true }],
+    signedInAt: () => [],
+    signIn: async (account, provider, key, said) => (asked.push(['sign in', account?.name, provider, key]), signed(account, said)),
+    signOut: async (account, provider) => void asked.push(['sign out', account.name, provider]),
+    of: model => model,
+    hasModel: async () => true,
+  }
+  return { logins: async () => [testLogins('opencode', { service: 'OpenCode', providers })] }
+}
+
+test('an account that holds several logins is made by its first one, and takes the next under its name', () =>
+  inDir(async env => {
+    const asked: unknown[][] = []
+    const more = several(asked)
+    const path = accountsPath('opencode', env)
+    assert.deepEqual(JSON.parse((await run(['providers', 'opencode'], env, more)).out[0]!), [{ id: 'openai', name: 'ChatGPT', page: true }])
+    assert.equal((await run(['add', 'opencode', 'Rom', 'openai'], env, more)).code, 0)
+    markLimited('Rom', undefined, Date.now(), path, undefined, 'openrouter')
+    assert.equal((await run(['add', 'opencode', 'rom', 'openrouter', '--key'], env, more, ' sk-1\n')).code, 0)
+    assert.deepEqual(asked, [['sign in', undefined, 'openai', undefined], ['sign in', 'Rom', 'openrouter', 'sk-1']])
+    const [, rom, ...others] = readAccounts(path)
+    assert.deepEqual([rom!.name, rom!.login, rom!.limits, others], ['Rom', 'new-login', {}, []], 'one account, and the new login is free of the limit of the old')
+    await run(['sign-out', 'opencode', 'Rom', 'openai'], env, more)
+    assert.deepEqual(asked.at(-1), ['sign out', 'Rom', 'openai'])
+    assert.equal((await run(['add', 'opencode', 'Rom'], env, more)).code, 2, 'an account is added by a login at a provider')
+    assert.equal((await run(['add', 'opencode', 'Dani', 'openrouter', '--key'], env, more, '')).code, 1)
+  }))
+
+test('a sign-in at a provider says which, and gives a code to type with a browser here too; one that fails keeps no account', () =>
+  inDir(async env => {
+    const during: AddingNow[] = []
+    const more = several([], (_account, said) => {
+      said.onCode?.('ABCD-1234', 'https://example.com/device')
+      during.push(JSON.parse(readFileSync(addingPath('opencode', env), 'utf8')) as AddingNow)
+      return { ok: false, error: 'Access denied' }
+    })
+    await run(['add', 'opencode', 'Rom', 'openai'], env, more)
+    const { pid: _pid, at: _at, ...said } = during[0] as Record<string, unknown>
+    assert.deepEqual(said, { name: 'Rom', provider: 'openai', code: 'ABCD-1234', url: 'https://example.com/device' })
+    assert.deepEqual(JSON.parse((await run(['adding'], env, more)).out[0]!), { opencode: { failed: 'Access denied' } })
+    assert.deepEqual(readAccounts(accountsPath('opencode', env)).map(({ name }) => name), [OWN_NAME])
   }))

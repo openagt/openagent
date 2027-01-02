@@ -49,13 +49,15 @@ export async function listed(logins: AgentLogins, wiring: LoginWiring, picked?: 
 export interface Listing {
   [list: string]: ListedAccount[] | string[]
   notInstalled: string[]
+  /** The lists whose account holds a login at each of several providers. */
+  ofProviders: string[]
 }
 
 /** `picked`: the account the person's Default profile starts on, by the list it is on. */
 export async function listing(wiring: LoginWiring, picked: Readonly<Record<string, string>> = {}): Promise<Listing> {
   const all = await wiring.logins()
   const [lists, installed] = await Promise.all([Promise.all(all.map(logins => listed(logins, wiring, picked[logins.list]))), Promise.all(all.map(logins => logins.installed()))])
-  return { ...Object.fromEntries(all.map((logins, at) => [logins.list, lists[at]!])), notInstalled: all.filter((_, at) => !installed[at]).map(logins => logins.list) }
+  return { ...Object.fromEntries(all.map((logins, at) => [logins.list, lists[at]!])), notInstalled: all.filter((_, at) => !installed[at]).map(logins => logins.list), ofProviders: all.filter(logins => logins.providers).map(logins => logins.list) }
 }
 
 /** What `adding` answers: how adding stands for each list. */

@@ -22,8 +22,8 @@ export interface LoginWiring {
   headless: () => boolean
   /** Where a list's sign-in says how it goes. */
   addingPath: (list: string) => string
-  /** Start a list's sign-in, on its own: what the sign-in itself runs is `signIn` (`login.ts`). */
-  startAdding: (list: string, name: string) => void
+  /** Start a list's sign-in, on its own, at `provider` where its accounts hold a login at several: what the sign-in itself runs is `signIn` (`login.ts`). */
+  startAdding: (list: string, name: string, provider?: string) => void
   /** This process, as a sign-in says it runs in it. */
   ownPid: () => number
   /** Whether a sign-in's process is still there. */
@@ -48,7 +48,7 @@ export function loginWiring(plugins: PackagePlugins, env: NodeJS.ProcessEnv = pr
     env,
     headless: () => process.platform === 'linux' && !env['DISPLAY'] && !env['WAYLAND_DISPLAY'],
     addingPath: list => addingPath(list, env),
-    startAdding: (list, name) => startAddingProcess(list, name, env),
+    startAdding: (list, name, provider) => startAddingProcess(list, name, env, provider),
     ownPid: () => process.pid,
     isRunning: pid => {
       try {

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { PassThrough, Readable } from 'node:stream'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
-import { AgentExitError, ConversationGoneError, type DriverEvent, type DriverPromptOptions, type DriverStartOptions, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
+import { AgentExitError, ConversationGoneError, type AccountRotation, type DriverEvent, type DriverPromptOptions, type DriverStartOptions, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
 import { AcpDriver, type AcpDriverOptions } from './acp.js'
 import type { AcpAgent } from './acp-agent.js'
 import type { Json } from './rpc.js'
@@ -17,7 +17,7 @@ const MODELS: Record<string, string[]> = { 'a/big': ['default', 'low', 'high'], 
 
 interface Scripted {
   /** The method it refuses, with the message. */
-  refuse?: { method: string; message: string }
+  refuse?: { method: string; message: string; data?: Json }
   /** It ends with this code when asked for this. */
   dies?: { on: string; code: number; stderr: string }
   /** The model its conversations start on. Default `a/big`. */
@@ -53,7 +53,7 @@ function scripted(script: Scripted = {}, runs: Seen[] = []): SpawnLike {
       seen.asked.push({ method, params })
       const answer = (more: Json): void => void stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...more }) + '\n')
       if (dies?.on === method) return void (stderr.write(dies.stderr), exit(dies.code))
-      if (refuse?.method === method) return answer({ error: { code: -32602, message: refuse.message } })
+      if (refuse?.method === method) return answer({ error: { code: -32602, message: refuse.message, ...(refuse.data !== undefined ? { data: refuse.data } : {}) } })
       if (method === 'initialize') return answer({ result: { agentCapabilities: { sessionCapabilities: { delete: {} } } } })
       if (method === 'session/new') return answer({ result: { sessionId: 's1', configOptions: configOptions() } })
       if (method === 'session/resume') return answer({ result: { configOptions: configOptions() } })
@@ -226,4 +226,33 @@ test('the model that names a session is the one its agent says for the model the
   const names = new AcpDriver({ ...AGENT, namingModel: (model, models) => `${model} of ${models.length}` }, { spawn: scripted(), env: {} }).namingModel!
   assert.equal(await names('b/small'), 'b/small of 3')
   assert.equal(await names(undefined), 'a/big of 3')
+})
+
+test('on accounts, a turn runs in its account\'s environment, with the conversation brought there first, and says what its account was stopped by', async () => {
+  const brought: string[] = []
+  const agent: AcpAgent = {
+    ...AGENT,
+    accounts: { environment: ({ name }, env) => ({ ...env, ON: name }), bring: async (conversation, { name }) => void brought.push(`${conversation} to ${name}`) },
+    limit: ({ data }) => (data?.['limit'] === true ? { resetsAt: 7 } : undefined),
+  }
+  const readings: unknown[] = []
+  const runs: Seen[] = []
+  const accounts: AccountRotation = {
+    first: () => ({ name: 'Rom' }),
+    turn: async (_env, on) => {
+      const { turn, failure, ...reading } = await on.run({ name: 'Rom' }, on.text, on.opts)
+      readings.push(reading)
+      if (!turn) throw failure
+      return turn
+    },
+  }
+  const start = (script: Scripted) => new AcpDriver(agent, { spawn: scripted(script, runs), env: { KEEP: 'yes' }, accounts }).start({ cwd: '/ws' })
+  const session = await start({})
+  await session.prompt('go')
+  await session.prompt('on', { resume: true })
+  assert.deepEqual([runs[1]!.env['ON'], runs[1]!.env['KEEP'], brought], ['Rom', 'yes', ['s1 to Rom']])
+  await assert.rejects((await start({ refuse: { method: 'session/prompt', message: 'used up', data: { limit: true } } })).prompt('go'), /used up/)
+  assert.deepEqual(readings.at(-1), { limited: true, resetsAt: 7, model: 'a/big', codingAgentSessionId: 's1' })
+  await new AcpDriver(agent, { spawn: scripted({}, runs), env: {}, accounts }).listModels()
+  assert.equal(runs.at(-1)!.env['ON'], 'Rom', 'the models are those of the account a session takes first')
 })

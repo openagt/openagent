@@ -50,6 +50,7 @@ test('the server part reads with reads and changes with acts', () => {
     startCheck: 'read',
     worksIn: 'read',
     profileDefaults: 'read',
+    providers: 'read',
     remote: 'read',
     message: 'act',
     withdraw: 'act',

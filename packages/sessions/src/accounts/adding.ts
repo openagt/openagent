@@ -15,6 +15,8 @@ import type { LoginWiring } from './wiring.js'
 /** One sign-in, as far as it got. The file may hold a page to sign in at: readable by this user only. */
 interface AddingFile {
   name: string
+  /** The provider it is at, by its id, for an agent whose account holds a login at each of several. */
+  provider?: string
   /** The sign-in's process. Absent for the moment before it says so. */
   pid?: number
   /** The page to sign in at. */
@@ -35,6 +37,7 @@ interface AddingFile {
 /** A sign-in under way, as the commands and the pages show it. */
 export interface Adding {
   name: string
+  provider?: string
   url?: string
   code?: string
   paste?: true
@@ -65,9 +68,9 @@ export function addingPath(list: string, env: NodeJS.ProcessEnv = process.env): 
 }
 
 /** Start the sign-in's own process, for the user `env` is: this package's command, on its own, holding on to nothing of the one that started it. */
-export function startAddingProcess(list: string, name: string, env: NodeJS.ProcessEnv): void {
+export function startAddingProcess(list: string, name: string, env: NodeJS.ProcessEnv, provider?: string): void {
   const bin = fileURLToPath(new URL('../../bin/account-rotation', import.meta.url))
-  spawn(process.execPath, [bin, 'add-worker', list, name], { detached: true, stdio: 'ignore', env }).unref()
+  spawn(process.execPath, [bin, 'add-worker', list, name, ...(provider !== undefined ? [provider] : [])], { detached: true, stdio: 'ignore', env }).unref()
 }
 
 function readFile(path: string): AddingFile | undefined {
@@ -94,22 +97,23 @@ export function addingNow(list: string, wiring: LoginWiring): AddingNow {
   if (!file) return where
   if (file.failed !== undefined) return wiring.now() - file.at < FAILED_SAID_MS ? { ...where, failed: file.failed } : where
   if (!underWay(file, wiring)) return where
-  return { ...where, adding: { name: file.name, ...(file.url !== undefined ? { url: file.url } : {}), ...(file.code !== undefined ? { code: file.code } : {}), ...(file.paste ? { paste: true } : {}), ...(file.checking ? { checking: true } : {}), ...(file.refused ? { refused: true } : {}) } }
+  return { ...where, adding: { name: file.name, ...(file.provider !== undefined ? { provider: file.provider } : {}), ...(file.url !== undefined ? { url: file.url } : {}), ...(file.code !== undefined ? { code: file.code } : {}), ...(file.paste ? { paste: true } : {}), ...(file.checking ? { checking: true } : {}), ...(file.refused ? { refused: true } : {}) } }
 }
 
-/** Start adding an account under `name`, and answer as soon as it is started. Refused while one is being added, and for a name that cannot be used. */
-export async function beginAdding(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Start adding an account under `name`, and answer as soon as it is started. `provider`: a login there, for an agent whose account holds several, to the account of that name where there is one. Refused while one is being added, and for a name that cannot be used. */
+export async function beginAdding(logins: AgentLogins, name: string, wiring: LoginWiring, provider?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const busy = addingNow(logins.list, wiring).adding
   if (busy) return { ok: false, error: `${busy.name}'s account is being added. Finish that sign-in first, or cancel it.` }
   const refused = await nameTaken(logins, name, wiring)
   if (refused) return { ok: false, error: refused }
   const said = name.trim()
-  writeFile(wiring.addingPath(logins.list), { name: said, at: wiring.now() })
+  const at = provider !== undefined ? { provider } : {}
+  writeFile(wiring.addingPath(logins.list), { name: said, ...at, at: wiring.now() })
   try {
-    wiring.startAdding(logins.list, said)
+    wiring.startAdding(logins.list, said, provider)
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
-    writeFile(wiring.addingPath(logins.list), { name: said, failed: error, at: wiring.now() })
+    writeFile(wiring.addingPath(logins.list), { name: said, ...at, failed: error, at: wiring.now() })
     return { ok: false, error }
   }
   return { ok: true }
@@ -137,10 +141,10 @@ export function cancelAdding(list: string, wiring: LoginWiring): void {
  * The sign-in itself, in the process {@link beginAdding} started: says how it goes in the file, and
  * takes the code from beside it. Ends with the file gone when the account is kept, or saying why not.
  */
-export async function runAdding(logins: AgentLogins, name: string, wiring: LoginWiring, signal?: AbortSignal): Promise<void> {
+export async function runAdding(logins: AgentLogins, name: string, wiring: LoginWiring, signal?: AbortSignal, provider?: string): Promise<void> {
   const path = wiring.addingPath(logins.list)
   const pid = wiring.ownPid()
-  const say = (more: Partial<AddingFile>): void => writeFile(path, { name, pid, at: wiring.now(), ...more })
+  const say = (more: Partial<AddingFile>): void => writeFile(path, { name, ...(provider !== undefined ? { provider } : {}), pid, at: wiring.now(), ...more })
   say({})
   let paste: ((code: string) => boolean) | undefined
   let link: string | undefined
@@ -157,6 +161,8 @@ export async function runAdding(logins: AgentLogins, name: string, wiring: Login
   // Each agent's sign-in says where through the ones it has a use for: a page whose code is brought
   // back, opened in a private window, as the browser is usually signed in to another account (#2756),
   // or on another device; else on this computer's browser a page to copy, or with none a code to type at a page.
+  // At a provider, whichever its sign-in has: a code to type works with a browser here too.
+  const headless = wiring.headless()
   const onScreen: SignInSaid = {
     onLink: (url, handIn) => {
       paste = handIn
@@ -164,9 +170,10 @@ export async function runAdding(logins: AgentLogins, name: string, wiring: Login
       say({ url, paste: true })
     },
     onRefused: () => say({ ...(link !== undefined ? { url: link } : {}), paste: true, refused: true }),
-    ...(!wiring.headless() ? { onUrl: (url: string) => say({ url }) } : { onCode: (code: string, url: string) => say({ url, code }) }),
+    ...(!headless ? { onUrl: (url: string) => say({ url }) } : {}),
+    ...(headless || provider !== undefined ? { onCode: (code: string, url: string) => say({ url, code }) } : {}),
   }
-  const failed = await signIn(logins, name, wiring, { ...onScreen, ...(signal ? { signal } : {}) }).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+  const failed = await signIn(logins, name, wiring, { ...onScreen, ...(signal ? { signal } : {}) }, provider !== undefined ? { provider } : undefined).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
   clearInterval(looking)
   // Cancelled, and another began meanwhile: the files are that one's.
   if (signal?.aborted && readFile(path)?.pid !== pid) return

@@ -406,6 +406,43 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(pickedIn('Account')).toBe('Automatic'))
   })
 
+  // An agent whose account holds a login at each of several providers.
+  const OPENCODE = { id: 'opencode', label: 'OpenCode', list: 'opencode', fullWindowOnly: true, models: { models: [{ id: 'openai/gpt-5.6', name: 'GPT-5.6' }, { id: 'github-copilot/opus', name: 'Opus' }] } }
+  const openCode = (...accounts: object[]) => ({ agents: [...OFFERED, OPENCODE], defaults: { ...DEFAULTS, opencode: { model: 'openai/gpt-5.6', efforts: {} } }, list: { ...LISTED, opencode: [{ name: 'This computer', own: true }, ...accounts], ofProviders: ['opencode'] } })
+  const inHours = (hours: number) => Date.now() + hours * 3_600_000 + 1_000
+
+  test('with OpenCode, "This computer" is lit in the Account row while none is picked, alone too, and the row says which logins pay (#3462)', async () => {
+    const alone = hostFor(openCode())
+    const { unmount } = renderWithHost(<Box box="launcher" defaults={on({ driver: 'opencode' })} />, alone.host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('This computer'))
+    expect(screen.getByText('This computer: the free models only, no login')).toBeTruthy()
+    unmount()
+    forgetRemembered()
+    const seen = vi.fn()
+    const two = hostFor(openCode({ name: 'Rom', own: false, signedInAs: { logins: [{ provider: 'openai', name: 'ChatGPT', plan: 'plus', email: 'rom@example.com' }, { provider: 'github-copilot', name: 'GitHub Copilot' }] } }))
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'opencode' })} seen={seen} />, two.host)
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['This computer', 'Rom']))
+    expect(pickedIn('Account')).toBe('This computer')
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: 'Rom' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'opencode', account: 'Rom' } })
+    expect(await screen.findByText('Rom: ChatGPT Plus, GitHub Copilot, and the free models')).toBeTruthy()
+  })
+
+  test("with OpenCode, an account is at its limit for the models of that limit's provider alone", async () => {
+    const { host } = hostFor(openCode({ name: 'Rom', own: false, limits: { openai: { limitedUntil: inHours(2) }, 'github-copilot': { limitedUntil: inHours(-1) } } }))
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'opencode' })} />, host)
+    const rom = () => within(segments('Account')).getByRole('radio', { name: /^Rom/ })
+    await waitFor(() => expect(rom().getAttribute('aria-description')).toMatch(/^Limited: resets in 2 h/))
+    fireEvent.click(within(segments('Model')).getByRole('radio', { name: 'Opus' }))
+    await waitFor(() => expect(rom().getAttribute('aria-description')).toBeNull())
+  })
+
+  test('a started OpenCode session has the Account row with one account too: the login it is on', async () => {
+    const { host } = hostFor(openCode())
+    renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'opencode', model: 'openai/gpt-5.6' } }} codingAccount="This computer" />, host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('This computer'))
+  })
+
   test("picking another account in the launcher offers that account's models: the models are read again, asked on it (#2523)", async () => {
     const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
     const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]

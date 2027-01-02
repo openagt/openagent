@@ -46,7 +46,7 @@ test('status reads the state; stop turns it off; every answer is one JSON object
     const fresh = await run(repo, 'status')
     assert.equal(fresh.code, 0)
     // Each coding agent's accounts by name: the person's own login, until they add others.
-    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'], opencode: [] } })
+    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'], opencode: ['This computer'] } })
 
     const stopped = await run(repo, 'stop')
     assert.equal(stopped.code, 0)

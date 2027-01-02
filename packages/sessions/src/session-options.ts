@@ -43,7 +43,7 @@ export const AUTOMATIC_ACCOUNT = ''
 
 /** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
 export interface AgentDriverOptions {
-  /** The coding agent, by its id (`claude-code`, `codex`). */
+  /** The coding agent, by its id (`claude-code`, `codex`, `opencode`). */
   driver?: string
   model?: string
   effort?: string
@@ -55,6 +55,8 @@ export interface AgentDriverOptions {
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]
+  /** The OpenCode accounts, the same way. */
+  opencode?: string[]
 }
 
 /** What one coding agent starts on. */
