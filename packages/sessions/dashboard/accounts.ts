@@ -30,6 +30,10 @@ export interface AccountRow {
   name: string
   /** The person's own login, which the agent keeps. */
   own: boolean
+  /** When an added one was added. */
+  added?: string
+  /** Its plan, by its service's own word. */
+  plan?: string
   /** Whose it is, in words ("@brillout's"), where it is shared with the person and not theirs. */
   sharedBy?: string
   /** The person's own, and the agent has no such login: sessions skip it while another account is there. */
@@ -63,13 +67,14 @@ interface Listed {
   who?: string
   signedOut?: true
   own: boolean
+  added?: string
   /** Whose it is, in words ("@brillout's"), and whether that is the caller, on a computer shared by a team; unsaid on a computer of one person. */
   of?: string
   mine?: boolean
   limitedUntil?: number
   refused?: string
   limits?: Record<string, AccountLimit>
-  signedInAs?: { logins?: ProviderLogin[] }
+  signedInAs?: { plan?: string; logins?: ProviderLogin[] }
   /** The person's Default profile starts sessions on it. */
   picked?: true
 }
@@ -105,6 +110,8 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       id: account.name,
       name: account.who ?? account.name,
       own: account.own,
+      ...(account.added !== undefined ? { added: account.added } : {}),
+      ...(account.signedInAs?.plan !== undefined ? { plan: account.signedInAs.plan } : {}),
       ...(account.mine === false && account.of !== undefined ? { sharedBy: account.of } : {}),
       ...(account.signedOut ? { signedOut: true as const } : {}),
       windows: accountWindows(usage?.windows ?? []),

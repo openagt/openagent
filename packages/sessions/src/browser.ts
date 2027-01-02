@@ -1,5 +1,7 @@
 // `@openagt/sessions/browser`: what browser-side code uses of sessions, with nothing of Node in it: how a session's log
-// reads, who did what to it, what a session's picks come to, which agent profile it is on, and what a list calls it.
+// reads, who did what to it, what a session's picks come to, which agent profile it is on, what a list calls it, and what
+// an account is known by.
+export { accountKey } from './accounts/account-key.js'
 export { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow } from './context-cap.js'
 export { inForce } from './in-force.js'
 export { limitGoOn, limitWindowWords, restartOf, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf } from './log/go-on.js'

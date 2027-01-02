@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { Check, Copy, Search } from 'lucide-react'
 import type { LoginProvider, ProviderLogin } from '@openagt/agent-driver/browser'
 import { Button, CodeWords, Input, useModuleHost, useOpenAgentDown, usePolled } from '@openagt/ui/module'
-import { planOf } from './plans.js'
+import { planOf } from '@openagt/util-ui-components/usage'
 import { server } from './reads.js'
 
 // The window of an account that holds a login at each of several providers (OpenCode's): a person's

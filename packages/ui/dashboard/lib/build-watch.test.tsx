@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { heardBuild, isOutdated, missingFile, reloadWith, resetBuildWatch, useOutdatedPage } from './build-watch.js'
+import { heardBuild, isOutdated, reloadOutdated, reloadWith, resetBuildWatch, useOutdatedPage } from './build-watch.js'
 
 // An open page across an OpenAgent update (#2452), as Vike's deployment synchronization (#2637): it
 // notices the build changed and goes on as it is; only a file of the old build found gone reloads it.
@@ -23,6 +23,18 @@ describe('a new build heard', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  test('a page that names its build is out of sync from the first answer of another: OpenAgent was updated as it loaded', () => {
+    document.head.innerHTML = '<meta name="openagent-build" content="aaaa1111">'
+    try {
+      heardBuild('bbbb2222')
+      expect(isOutdated()).toBe(true)
+      heardBuild('aaaa1111')
+      expect(isOutdated()).toBe(false)
+    } finally {
+      document.head.replaceChildren()
+    }
+  })
+
   test("OpenAgent back on the page's own build: in sync again", () => {
     heardBuild('aaaa1111')
     heardBuild('bbbb2222')
@@ -31,12 +43,12 @@ describe('a new build heard', () => {
   })
 })
 
-describe('a file the page loads late did not load', () => {
+describe('a page that cannot go on as it is: a file it loads late did not load', () => {
   test('in sync: it is no old build gone, and nothing reloads', () => {
     const reload = vi.fn()
     reloadWith(reload)
     heardBuild('aaaa1111')
-    expect(missingFile()).toBe(false)
+    expect(reloadOutdated()).toBe(false)
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -45,8 +57,8 @@ describe('a file the page loads late did not load', () => {
     reloadWith(reload)
     heardBuild('aaaa1111')
     heardBuild('bbbb2222')
-    expect(missingFile()).toBe(true)
-    expect(missingFile()).toBe(false)
+    expect(reloadOutdated()).toBe(true)
+    expect(reloadOutdated()).toBe(false)
     expect(reload).toHaveBeenCalledOnce()
   })
 })

@@ -6,12 +6,11 @@ import { ClaudeLogo, CodexLogo, OpencodeLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
-import type { CountedAccount } from './advice.js'
 import { ProviderLogins } from './ProviderLogins.js'
 import { limitsWords, loginWords, paidBy } from './provider-logins.js'
 import type { AccountLimit, ProviderLogin } from '@openagt/agent-driver/browser'
+import { countedAccount, planOf, type CountedAccount, type Plan } from '@openagt/util-ui-components/usage'
 import { paceWords } from './pace.js'
-import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
 
@@ -197,27 +196,16 @@ const isSignedOut = (account: Account): boolean => account.signedOut === true &&
 /** Where the person pays for an account its agent refused over its plan or a payment: the billing page the refusal names. */
 const billingPage = (account: Account): string | undefined => account.refused?.match(/https:\/\/\S*billing[^\s.,)]*/)?.[0]
 
-/** How long an account's longest limit lasts, by its window; one of no other window counts in the week's advice. */
-const LASTS: Record<string, number> = { seven_day: 7 * 24 * 60 * 60_000, thirty_day: 30 * 24 * 60 * 60_000 }
+/** An account's plan. OpenCode's has none of its own: each of its logins is on one, at its own service. */
+const planOfAccount = (agent: AgentId, account: Account): Plan => (agent === 'opencode' ? { capacity: 1 } : planOf(agent, account.signedInAs?.plan))
 
-/** The accounts of `agent` as the week's advice counts them: signed in, not refused, and read. */
+/** The accounts of `agent` as the week's advice counts them: signed in, not refused, and read, which OpenCode's never are. */
 function countedAccounts(agent: AgentId, accounts: readonly Account[], usage: readonly Usage[], now: number): CountedAccount[] {
+  if (agent === 'opencode') return []
   return accounts.flatMap(account => {
-    const windows = accountWindows(usage.find(each => each.name === account.name)?.windows ?? [])
-    const longest = windows.at(-1)
-    const lasts = longest && LASTS[longest.window]
-    const limited = isLimited(account, now)
-    if (lasts === undefined || isShut(account, now)) return []
-    const resets = [...(limited ? [account.limitedUntil!] : []), ...windows.flatMap(({ percent, resetsAt }) => (percent >= 100 && resetsAt !== undefined && resetsAt > now ? [resetsAt] : []))]
-    return [
-      {
-        capacity: planOf(agent, account.signedInAs?.plan).capacity,
-        percentUsed: longest!.percent,
-        lasts,
-        ...(longest!.resetsAt !== undefined ? { resetsAt: longest!.resetsAt } : {}),
-        ...(resets.length > 0 ? { outUntil: Math.max(...resets) } : {}),
-      },
-    ]
+    if (isSignedOut(account)) return []
+    const windows = usage.find(each => each.name === account.name)?.windows ?? []
+    return countedAccount(agent, { plan: account.signedInAs?.plan, windows, limitedUntil: account.limitedUntil, refused: account.refused }, now) ?? []
   })
 }
 
@@ -648,7 +636,7 @@ function AccountRow({
   onCheckAgain: () => void
   busy: boolean
 }) {
-  const plan = planOf(agent.id, account.signedInAs?.plan)
+  const plan = planOfAccount(agent.id, account)
   const windows = accountWindows(reads?.windows ?? [])
   const limited = isLimited(account, now)
   const out = isSignedOut(account)
@@ -1117,7 +1105,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   const used = (agent: AgentId): Usage[] => (usage?.ok ? (usage.accounts[agent] ?? []) : [])
   const counted = (agent: Agent): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
   const counting = agents.filter(agent => counted(agent).length > 0)
-  const widest = Math.max(...agents.flatMap(agent => shown(agent.id).map(account => planOf(agent.id, account.signedInAs?.plan).capacity)))
+  const widest = Math.max(...agents.flatMap(agent => shown(agent.id).map(account => planOfAccount(agent.id, account).capacity)))
   const names = agents.some(agent => shown(agent.id).some(account => !isShut(account, Date.now()) && limitsNamed(accountWindows(used(agent.id).find(reads => reads.name === account.name)?.windows ?? []))))
   const none = list?.ok === true && agents.every(agent => shown(agent.id).length === 0)
   const accountsOf = (agent: Agent): ReactNode => (

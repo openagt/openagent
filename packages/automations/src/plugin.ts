@@ -3,6 +3,14 @@
 import type { Settings } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 
+/** An account beside the ones a session may take: its coding agent, and how full it is now, read as {@link AutomationLimitArgs.usage} reads one. */
+export interface AutomationAccount {
+  /** `claude-code`, `codex`. */
+  agent: string
+  account: AgentAccount
+  usage(): Promise<readonly UsageWindow[] | undefined>
+}
+
 /** What an automation asks before it starts a session on its own: the session's coding agent and model, and the accounts it may take. */
 export interface AutomationLimitArgs {
   /** The project's folder. */
@@ -18,6 +26,11 @@ export interface AutomationLimitArgs {
    * read it now. A reading may take seconds, so ask only for the accounts you need.
    */
   usage(account: AgentAccount): Promise<readonly UsageWindow[] | undefined>
+  /**
+   * Every account the session's person may use, of every coding agent that keeps a list of them: the ones at
+   * a limit too, and the ones left out where a person picked one for the automation. For a limit on several together.
+   */
+  everyAccount(): Promise<readonly AutomationAccount[]>
   /** Epoch ms. */
   now: number
   /** OpenAgent's settings, where the plugin keeps its own. */
@@ -27,7 +40,10 @@ export interface AutomationLimitArgs {
 /** Where the session may go: on `account` (by its name), on the account sessions take when none is said, or nowhere, and why. */
 export type AutomationRoom = { account?: string } | { reason: string }
 
-/** A plugin's limit on automations: asked before each session an automation starts by itself, never for one a person asked for. */
+/**
+ * A plugin's limit on automations: asked before each session an automation starts by itself, never for one a person asked
+ * for, by hand or in their own words to the agent, such as a comment on GitHub.
+ */
 export type AutomationLimit = (args: AutomationLimitArgs) => Promise<AutomationRoom>
 
 /** The functions a plugin gives automations (#3220): `defineModule<AutomationsPlugin>({ ..., automations: { automationLimit } })`. */

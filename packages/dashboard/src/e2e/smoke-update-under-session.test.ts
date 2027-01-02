@@ -8,7 +8,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 // OpenAgent started again into a new build under an open session page (#2637), in a real browser
 // (smoke.ts): the page stays put, with no reload, and shows OpenAgent's card as the session pauses
-// and goes on by itself; the next page it opens is the new build's.
+// and goes on by itself; the next page it opens is the new build's, and so is the one Back opens.
 
 const { demo, flow, start, runIn } = smoke()
 
@@ -22,6 +22,9 @@ test('a session page stays put through a restart into a new build, shows the car
     await runIn(prompt, ['running'])
     await page.getByText(prompt).first().waitFor()
     const session = page.url()
+    // Loaded at its own address, as from a link: a page the browser would keep for Back.
+    await page.reload()
+    await page.getByText(prompt).first().waitFor()
     await page.evaluate('window.notReloaded = true')
 
     // OpenAgent stops, its sessions pausing, and starts again into another build: its page is another
@@ -53,5 +56,12 @@ test('a session page stays put through a restart into a new build, shows the car
     await page.waitForURL(/\/settings/)
     await page.waitForLoadState('load')
     assert.equal(await page.evaluate(samePage), false, 'Settings opened in the old build')
+
+    // Back to the session's page loads the new build too, never the copy of the old one the browser kept (#3466).
+    const build = `document.querySelector('meta[name="openagent-build"]').content`
+    const served = await page.evaluate(build)
+    await page.goBack({ waitUntil: 'load' })
+    assert.equal(page.url(), session)
+    assert.equal(await page.evaluate(build), served, 'Back opened the old build')
   })
 })

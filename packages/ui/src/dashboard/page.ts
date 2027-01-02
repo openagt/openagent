@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { computerModuleUrl, versionedModuleUrl } from './module-serve.js'
 import { readComputerModules } from '../project-modules.js'
+import { BUILD_META } from '../build-header.js'
 
 // The page the dashboard serves: the bundle's `index.html`, its import map naming too what this
 // computer's modules share with the others (`exports["./parts"]`, such as `@openagt/sessions/parts`). A
@@ -14,6 +15,11 @@ import { readComputerModules } from '../project-modules.js'
 export async function dashboardPage(dir: string): Promise<string | undefined> {
   const page = await readFile(join(dir, 'index.html'), 'utf8').catch(() => undefined)
   return page === undefined ? undefined : withShared(page)
+}
+
+/** `page` naming the build it is served as, so it knows its own without asking: OpenAgent may be updated before its first call is answered. */
+export function withBuild(page: string, build: string): string {
+  return page.replace('<head>', `<head>\n    <meta name="${BUILD_META}" content="${build}">`)
 }
 
 const IMPORT_MAP = /(<script type="importmap">)(.*?)(<\/script>)/s

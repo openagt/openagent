@@ -291,7 +291,7 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
     const asked: [string, string | undefined][] = []
     const calledAs = async (writer: string, named?: string): Promise<string | undefined> => (asked.push([writer, named]), named)
     assert.deepEqual(await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], people: async () => ['rom'], calledAs }), [
-      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
+      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom', direct: true },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
   } finally {
@@ -1115,7 +1115,7 @@ test("a look hands a maintainer's word on an issue to the session the project's 
     const session = card('w', undefined, { branch: 'agent-w', intent: 'Work on tickets/2026-12-18_x.md' })
     const assignedSessions = async () => [{ issue: url, agents: ['w'] }, { issue: 'https://github.com/o/r/issues/1', agents: ['someone-else'] }]
     const told = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [session], cache, assignedSessions, agents: () => [], people: async () => [] })
-    assert.deepEqual(told, [{ session: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
+    assert.deepEqual(told, [{ session: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom', direct: true }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -1177,7 +1177,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     const replies = await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ session: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?`, by: 'rom' }], 'the session and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
+    assert.deepEqual(replies, [{ session: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?`, by: 'rom', direct: true }], 'the session and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -1315,12 +1315,31 @@ test("on a computer shared by a team, a new session is whoever called first's an
   }
 })
 
+test("the scheduler is told a comment or a review of a person is a direct instruction, also beside a red check, and one still open as its session ended; a red check, a merge and a push alone are none (#3468)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-direct-'))
+  try {
+    const pushed = { recent: { nodes: [commit(4, 'aaa0001', 'rom', AFTER)] } }
+    const review = { id: 'R_3', author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Rename it.', state: 'CHANGES_REQUESTED', submittedAt: AFTER, url: 'u-r', comments: { nodes: [] } }
+    const open = [pr(1, RED_CHECK), pr(2, { ...RED_CHECK, comments: { nodes: [comment('rom', 'ok', AFTER)] } }), pr(3, { reviews: { nodes: [review] } }), pr(4, pushed)]
+    const merged: Record<string, unknown>[] = []
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? 'HTTP/2.0 200 OK\n\n[]' : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(answer(open, [], { prs: merged })))
+    const sessions = [1, 2, 3, 4, 5].map(n => card(`r${n}`, n))
+    const look = async (now: string) => (await listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => sessions, cache: join(dir, 'look.json'), now: () => Date.parse(now), agents: () => [], people: async () => ['rom'] })).map(one => [who([one])[0], one.direct]).sort()
+    const told4 = [['r1', undefined], ['r2', true], ['r3', true], ['r4', undefined]]
+    assert.deepEqual(await look('2026-10-19T12:00:00Z'), told4)
+    merged.push(pr(5, { state: 'MERGED', mergedAt: '2026-10-19T12:01:00Z', mergedBy: { login: 'rom' }, autoMergeRequest: null }))
+    assert.deepEqual(await look('2026-10-19T12:02:00Z'), [...told4, ['r5', undefined]], 'told again while no session took it, and the merge')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("outside Team mode a new session works as the account sessions use: the check names none; it is whoever called's, as its guest unless they are this computer's person", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-solo-'))
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
     const look = (people: string[]) => listReplies(dir, fakePlugins(), { gh, host: 'this-box', sessions: async () => [], cache: join(dir, `look-${people.length}.json`), since: SINCE, people: async () => people, calledAs: async () => undefined })
-    const told = { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom' }
+    const told = { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom', direct: true }
     assert.deepEqual(await look(['rom']), [told])
     assert.deepEqual(await look(['suleimansh', 'other']), [{ ...told, guest: true }])
   } finally {
@@ -1707,7 +1726,7 @@ test("what lands on a working session's thread is handed to it at once, in its t
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5'])
     sessions = [ended('2026-12-06T15:27:20.000Z', '2026-12-06T15:30:00.000Z')]
     clock = Date.parse('2026-12-06T15:30:10Z')
-    assert.deepEqual((await look()).map(a => a.text), [['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`].join('\n')])
+    assert.deepEqual((await look()).map(a => [a.text, a.direct]), [[['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`].join('\n'), true]], "a person's words still: a direct instruction")
     sessions = [working('2026-12-06T15:30:20.000Z')]
     clock = Date.parse('2026-12-06T15:30:30Z')
     await look()

@@ -13,7 +13,7 @@ export interface Plan {
 }
 
 /** By the name the login gives its plan (`LoginWho.plan`), in small letters. */
-const PLANS: Record<'claude' | 'codex' | 'opencode', Record<string, Required<Plan>>> = {
+const PLANS: Record<'claude' | 'codex', Record<string, Required<Plan>>> = {
   claude: {
     pro: { label: 'Pro', capacity: 1 },
     team: { label: 'Team', capacity: 1.25 },
@@ -32,12 +32,10 @@ const PLANS: Record<'claude' | 'codex' | 'opencode', Record<string, Required<Pla
     pro: { label: 'Pro 200', capacity: 20 },
     promax: { label: 'Pro 500', capacity: 50 },
   },
-  // Each of its account's logins has a plan of its own, at its own service.
-  opencode: {},
 }
 
 /** The plan a login says it is on; one not known here goes by the name the login gives it, and counts as 1. */
-export function planOf(agent: keyof typeof PLANS, plan: string | undefined): Plan {
+export function planOf(agent: 'claude' | 'codex', plan: string | undefined): Plan {
   if (plan === undefined) return { capacity: 1 }
   return PLANS[agent][plan.toLowerCase()] ?? { label: plan.charAt(0).toUpperCase() + plan.slice(1), capacity: 1 }
 }

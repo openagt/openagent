@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { restartedPrompt } from '../../../src/browser.js'
+import { byField, restartedPrompt, type By } from '../../../src/browser.js'
 import type { SessionEvent } from '../../../src/log/session-event.js'
 import { sentMessages } from './sent-messages.js'
 
-const start = (prompt: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt } })
-const steered = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'steered', text } })
+const start = (prompt: string, by?: By): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt, ...byField(by) } })
+const steered = (text: string, by?: By): SessionEvent => ({ kind: 'driver', event: { type: 'steered', text, ...byField(by) } })
 const said = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
 
 describe('the messages a session was sent (#2503)', () => {
@@ -15,6 +15,18 @@ describe('the messages a session was sent (#2503)', () => {
 
   test("leave out OpenAgent's own prompt to go on after a restart", () => {
     expect(sentMessages({ sent: [], events: [start('Fix the login'), start(restartedPrompt([]))] })).toEqual(['Fix the login'])
+  })
+
+  test("leave out the scheduler's: the prompt it started the session with, and what it brought later, before the lines held too; a teammate's stay (#3474)", () => {
+    const scheduler: By = { openagent: 'scheduler', automation: 'reply', for: 'ana' }
+    const ana: By = { login: 'ana' }
+    const sent = [
+      { at: 0, turn: 1, text: '/reply', by: scheduler },
+      { at: 4, text: 'ok 1B', by: ana },
+      { at: 9, turn: 2, text: 'New on your pull request #5: the check "test" failed.', by: scheduler },
+    ]
+    const events = [start('Now the tests', ana), steered('New on your pull request #5: it was merged.', scheduler), start('New on your issue #4.', scheduler), start('Now the tests')]
+    expect(sentMessages({ sent, events })).toEqual(['ok 1B', 'Now the tests'])
   })
 
   test("in a long session whose page holds only its end, are every message from the start, as the jump list names them: the ones before the lines held first", () => {

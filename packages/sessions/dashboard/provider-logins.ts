@@ -1,6 +1,6 @@
 import type { AccountLimit, ProviderLogin } from '@openagt/agent-driver/browser'
 import { keptOutWords } from './accounts.js'
-import { planOf } from './plans.js'
+import { planOf } from '@openagt/util-ui-components/usage'
 
 // The logins of an account that holds several (OpenCode's), in words: which plan or key pays.
 
