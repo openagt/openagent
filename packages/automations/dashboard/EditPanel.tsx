@@ -77,6 +77,7 @@ export function EditPanel({
   accounts,
   run,
   reload,
+  onInstalled,
   onDirty,
   onClose,
   onRemoved,
@@ -96,6 +97,8 @@ export function EditPanel({
   run: (args: string[]) => Promise<ModuleCommandResult>
   /** Read the rows again: a save is over once what it saved has been read back. */
   reload: () => Promise<unknown>
+  /** A coding agent was installed from the panel: read {@link agents} again. */
+  onInstalled: () => void
   /** Whether something in the panel is changed and not saved: closing it then would lose it. */
   onDirty: (dirty: boolean) => void
   onClose: () => void
@@ -368,7 +371,7 @@ export function EditPanel({
         />
       </Section>
       <Section title="What it runs on">
-        <RunsOnFields automation={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
+        <RunsOnFields automation={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} onInstalled={onInstalled} />
       </Section>
       <Section title="When it finishes">
         <PublishField finishes={scheduled.finishes} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />

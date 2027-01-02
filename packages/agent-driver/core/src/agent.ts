@@ -56,8 +56,12 @@ export interface Driver {
   readonly ownQuestionTool?: boolean
   /** It has no way to cap a conversation ({@link DriverPromptOptions.contextCap}): its sessions hold their model's full window. */
   readonly fullWindowOnly?: boolean
-  /** A small, quick model of the agent's, which a session's short name is asked of; none, and its sessions are not named. */
-  readonly namingModel?: string
+  /**
+   * A small, quick model of the agent's, which a session's short name is asked of: the same for all its
+   * sessions, or, for an agent with the models of many providers, the one for a session on `model` (none
+   * picked: the one the agent runs by itself). None, and the session is not named.
+   */
+  readonly namingModel?: string | ((model: string | undefined, signal?: AbortSignal) => Promise<string | undefined>)
   /** Boot a coding agent session bound to a workspace directory. */
   start(opts: DriverStartOptions): Promise<CodingAgentSession>
   /**
@@ -181,6 +185,8 @@ export interface DriverModel {
   defaultEffort?: string
   /** The model its agent recommends: what it runs when none is picked. At most one of the list; with none, the first is. */
   recommended?: true
+  /** Its provider may use what is sent to it to improve the model, as some free models' do: said where it is picked, and never {@link recommended} where another is offered. */
+  mayTrain?: true
   /** How many tokens of conversation it holds, when the agent says; absent when it does not. */
   contextWindow?: number
 }
@@ -214,12 +220,14 @@ export interface DriverStartOptions {
    * sends — and safer: with no tool to reach for, a small model cannot mistake the words it is
    * given for work to do. A driver whose agent has no such mode ignores it and runs as usual.
    *
-   * Both drivers take it, and neither gets as far as the other. Claude Code has one switch for it
+   * Every driver takes it, each as far as its agent lets it. Claude Code has one switch for it
    * (`--tools ""`), which takes a turn from ~23,000 tokens to ~3,600. Codex has none: its tools
    * ride on its feature flags, which go off one by one, and what is left is its own base
    * instructions — ~11,300 tokens down to ~8,800.
    *
-   * Neither saves its conversation: nobody goes back to it.
+   * An agent that speaks ACP keeps its tools, and is refused each one it asks for.
+   *
+   * None keeps its conversation: nobody goes back to it.
    */
   noTools?: boolean
   /**

@@ -429,7 +429,7 @@ function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefine
   if (asking) void codingAgentSession?.log?.patch({ caller: { naming: true } })
   // The name asked as the session starts; none when it was not asked, or the ask gave none.
   const atStart: Promise<string | undefined> = asking
-    ? (asked?.title ?? nameFor(leg.driver, { ...(handed ?? { prompt: leg.prompt }), signal: stopped })).catch(() => undefined)
+    ? (asked?.title ?? nameFor(leg.driver, { ...(handed ?? { prompt: leg.prompt }), model: leg.model, signal: stopped })).catch(() => undefined)
     : Promise.resolve(undefined)
   return {
     done: asking ? atStart.then(titled).then(() => codingAgentSession?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
@@ -453,7 +453,7 @@ function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefine
       if (stopped.aborted) onStop()
       else stopped.addEventListener('abort', onStop, { once: true })
       try {
-        await titled(await nameFor(leg.driver, { prompt: report, from: 'report', signal: cut.signal, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
+        await titled(await nameFor(leg.driver, { prompt: report, model: leg.model, from: 'report', signal: cut.signal, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
       } finally {
         stopped.removeEventListener('abort', onStop)
       }

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { CodeWords, Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
-import { effortLabel } from '@openagt/sessions/parts'
+import { effortLabel, InstallMissing } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIRS, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, sentence, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type AutomationStatus } from './schedulers.js'
@@ -484,6 +484,7 @@ export function RunsOnFields({
   picked,
   disabled,
   onChange,
+  onInstalled,
 }: {
   automation: Pick<AutomationStatus, 'skillModel' | 'skillModelAgent' | 'able'>
   /** Every coding agent with the models it lists. */
@@ -493,6 +494,8 @@ export function RunsOnFields({
   picked: RunsOnDraft
   disabled: boolean
   onChange: (next: RunsOnDraft) => void
+  /** Told once a coding agent was installed here: its models can be read. */
+  onInstalled: () => void
 }) {
   const { agent, model, effort, account } = picked
   const lists = agents.find(a => a.value === agent)
@@ -502,7 +505,7 @@ export function RunsOnFields({
   const offered = AGENTS.filter(a => a === agent || agents.some(one => one.value === a))
   const unable = offered.filter(a => !automation.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
-  const models = withPicked(follows, listed, model)
+  const models = withPicked(follows, listed.map(one => (one.mayTrain ? { ...one, label: `${one.label} (may use what you send)` } : one)), model)
   // The model the sessions start on, where the row names one: the levels are its own.
   const named = model !== 'skill' ? model : skillsModel
   const levels = withPicked(AS_DEFAULT, modelEfforts(agents, agent, named).map(({ id }) => ({ value: id, label: effortLabel(id) })), effort)
@@ -531,6 +534,8 @@ export function RunsOnFields({
       <PickLine id="automation-model" label="Model" items={models} value={model} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, model: next, effort: 'skill' })} />
       {/* Why the agent's own models are not offered: it is still being asked, or could not say. A model can still be picked by its id from the command line. */}
       {listed.length === 0 && lists?.modelsNote !== undefined && <p className="text-xs text-muted-foreground"><CodeWords text={lists.modelsNote} /></p>}
+      {lists?.missing && <InstallMissing missing={[agent]} onInstalled={onInstalled} />}
+      {listed.find(one => one.value === model)?.mayTrain && <p className="text-xs text-muted-foreground">Its provider may use what you send to improve the model.</p>}
       <PickLine id="automation-effort" label="Effort" items={levels} value={effort} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, effort: next })} />
       {named === undefined && <p className="text-xs text-muted-foreground">To pick an effort, pick a model first.</p>}
       <PickLine id="automation-account" label="Account" items={owned} value={account} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, account: next })} />

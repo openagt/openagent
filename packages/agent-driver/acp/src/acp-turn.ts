@@ -22,6 +22,8 @@ export interface AcpTurnRequest {
   effort?: string
   /** The conversation to continue; without it, a fresh one starts. */
   resumeId?: string
+  /** It only answers in words: a tool it asks for is refused, and its conversation is deleted once it answered. */
+  noTools?: boolean
 }
 
 /** How long the parser waits on work left in the background; shorter in tests. */
@@ -106,6 +108,24 @@ export function sessionOption(result: Json, category: string): { id: string; val
   return { id, value: text(option['currentValue']), choices }
 }
 
+/** One option of a session, as {@link sessionOption} reads it. */
+type SessionOption = NonNullable<ReturnType<typeof sessionOption>>
+
+/** Whether the agent can delete a conversation, by its answer to `initialize`. */
+export const deletesSessions = (able: Json): boolean => object(object(able['agentCapabilities'])['sessionCapabilities'])['delete'] !== undefined
+
+/**
+ * The model a fresh conversation runs on where none is picked: the agent's own, but for one that may
+ * learn from what is sent to it ({@link AcpAgent.mayTrain}), in whose place the first that does not is
+ * taken, of the same provider where it has one. Only such models there, it stays the agent's own.
+ */
+export function startingModel(agent: Pick<AcpAgent, 'mayTrain'>, { value, choices }: Pick<SessionOption, 'value' | 'choices'>): string | undefined {
+  if (value === undefined || !agent.mayTrain?.(value)) return value
+  const others = choices.map(choice => choice.value).filter(other => !agent.mayTrain!(other))
+  const provider = value.slice(0, value.indexOf('/') + 1)
+  return others.find(other => other.startsWith(provider)) ?? others[0] ?? value
+}
+
 export const modelOption = (result: Json) => sessionOption(result, MODEL)
 export const effortOption = (result: Json) => sessionOption(result, EFFORT)
 
@@ -154,7 +174,8 @@ function runs(pid: number): boolean {
  * → session/prompt                 ← session/update, many: pieces of messages, tool calls, usage
  *                                  ← the answer to session/prompt: the turn is over
  * ```
- * Closing stdin ends the agent, so it is closed only once the turn is over, or a request refused.
+ * Closing stdin ends the agent, so it is closed only once the turn is over, or a request refused; for a
+ * turn with no tools, once its conversation is deleted (`session/delete`).
  *
  * The turn may end while work goes on in the background, a subagent or a command. The agent wakes
  * by itself on its result, which {@link BACKGROUND_OVER} joins; the session goes on until nothing
@@ -166,6 +187,8 @@ export class AcpTurnParser implements AgentCliParser {
   private sessionId: string | undefined
   /** The agent takes a message while it works (`_session/steering`, which ACP is to have). */
   private steers = false
+  /** The agent can delete a conversation. */
+  private deletes = false
   private readonly own: Thread = { calls: new Map() }
   private readonly children = new Map<string, Child>()
   private answer = ''
@@ -200,6 +223,7 @@ export class AcpTurnParser implements AgentCliParser {
     this.io = io
     this.request('initialize', initializeParams(this.agent), able => {
       this.steers = object(object(able['_meta'])['steering'])['supported'] === true
+      this.deletes = deletesSessions(able)
       const where = { cwd: this.turn.cwd, mcpServers: [] }
       const { resumeId } = this.turn
       if (resumeId !== undefined) this.request('session/resume', { sessionId: resumeId, ...where }, result => this.onSession(resumeId, result))
@@ -279,7 +303,10 @@ export class AcpTurnParser implements AgentCliParser {
 
   /** The model picked, then the effort: the levels are the model's own. */
   private pickModel(sessionId: string, options: Json): DriverEvent[] {
-    return this.pick(sessionId, options, modelOption, this.turn.model, onModel =>
+    const offered = modelOption(options)
+    // A conversation gone on with stays on the model it is on.
+    const model = this.turn.model ?? (this.turn.resumeId === undefined && offered !== undefined ? startingModel(this.agent, offered) : undefined)
+    return this.pick(sessionId, options, modelOption, model, onModel =>
       this.pick(sessionId, onModel, effortOption, this.turn.effort, onEffort => {
         this.prompt(promptBlocks(this.turn.text, this.turn.images, this.turn.framing))
         const model = modelOption(onEffort)?.value
@@ -360,7 +387,7 @@ export class AcpTurnParser implements AgentCliParser {
 
   private onIncoming({ method, params, reply }: Incoming): DriverEvent[] {
     if (reply !== undefined) {
-      if (method === 'session/request_permission') reply({ result: { outcome: allowed(params) } })
+      if (method === 'session/request_permission') reply({ result: { outcome: this.turn.noTools ? refused(params) : allowed(params) } })
       else reply({ error: NOT_ANSWERED })
       return []
     }
@@ -556,10 +583,13 @@ export class AcpTurnParser implements AgentCliParser {
 
   /** The turn is over: stdin closes, and with it the agent. */
   private end(): DriverEvent[] {
+    if (this.ended) return []
     this.ended = true
     this.idle = false
     this.unwatch()
-    this.io?.end()
+    const close = (): DriverEvent[] => (this.io?.end(), [])
+    if (!this.turn.noTools || !this.deletes || this.sessionId === undefined) return close()
+    this.rpc.request('session/delete', { sessionId: this.sessionId }, close, close)
     return []
   }
 
@@ -575,9 +605,14 @@ const NO_USAGE: DriverUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens
  * The answer to an agent that asks whether it may: yes, this once, as nobody watches the turn to
  * answer. Never for always, which the agent would keep for the person's own sessions.
  */
-function allowed(params: Json): Json {
+const allowed = (params: Json): Json => answered(params, ['allow_once', 'allow_always'])
+
+/** The answer to an agent that is to use no tool: no, this once. */
+const refused = (params: Json): Json => answered(params, ['reject_once'])
+
+/** The answer to a permission asked for: the first of `kinds` it offers. */
+function answered(params: Json, kinds: readonly string[]): Json {
   const options = Array.isArray(params['options']) ? params['options'].map(object) : []
-  const option = options.find(one => one['kind'] === 'allow_once') ?? options.find(one => one['kind'] === 'allow_always')
-  const optionId = text(option?.['optionId'])
+  const optionId = text(kinds.map(kind => options.find(one => one['kind'] === kind)).find(Boolean)?.['optionId'])
   return optionId !== undefined ? { outcome: 'selected', optionId } : { outcome: 'cancelled' }
 }

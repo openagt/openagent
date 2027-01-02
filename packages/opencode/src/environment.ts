@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import type { PersonalSetup } from '@openagt/agent-driver'
 
 // What OpenCode is told through its environment, the one way in that changes nothing of the
-// person's own: a folder of skills beside the ones it finds, and the parts of their setup a session
-// leaves out.
+// person's own: a folder of skills beside the ones it finds, the parts of their setup a session
+// leaves out, and whether it asks before it uses a tool.
 
 /** The configuration folder a session with `skills` off has in place of the person's own (`~/.config/opencode`): `$XDG_STATE_HOME/agent-driver/opencode-config`, or under `~/.local/state`. */
 function emptyConfigDir(env: NodeJS.ProcessEnv): string {
@@ -21,8 +21,11 @@ function emptyConfigDir(env: NodeJS.ProcessEnv): string {
  *   OpenCode reads `~/.claude/CLAUDE.md` where there is none. `~/.claude/skills` has one switch with
  *   the project's `.claude/skills`, which are then named apart.
  * - `memory` off: OpenCode's notes on the person (its `home_memory`, an experiment).
+ *
+ * With `asksFirst`, it asks before it uses any tool. The tools are not denied: OpenCode then leaves them
+ * out of what it sends, and its free models refuse a request without them ("Free usage limit reached").
  */
-export async function opencodeEnvironment(env: NodeJS.ProcessEnv, { cwd, skillsFolder, personal }: { cwd: string; skillsFolder?: string; personal?: PersonalSetup }): Promise<NodeJS.ProcessEnv> {
+export async function opencodeEnvironment(env: NodeJS.ProcessEnv, { cwd, skillsFolder, personal, asksFirst = false }: { cwd: string; skillsFolder?: string; personal?: PersonalSetup; asksFirst?: boolean }): Promise<NodeJS.ProcessEnv> {
   const next = { ...env }
   const skills = skillsFolder !== undefined ? [join(skillsFolder, '.agents', 'skills')] : []
   if (personal?.skills === false) {
@@ -34,12 +37,16 @@ export async function opencodeEnvironment(env: NodeJS.ProcessEnv, { cwd, skillsF
     skills.unshift(join(cwd, '.claude', 'skills'))
   }
   if (personal?.memory === false) next['OPENCODE_FLAGS'] = [env['OPENCODE_FLAGS'], '-home_memory'].filter(Boolean).join(',')
-  if (skills.length > 0) next['OPENCODE_CONFIG_CONTENT'] = withSkills(env['OPENCODE_CONFIG_CONTENT'], skills)
+  if (skills.length > 0 || asksFirst) next['OPENCODE_CONFIG_CONTENT'] = withSettings(env['OPENCODE_CONFIG_CONTENT'], skills, asksFirst)
   return next
 }
 
-/** The settings the environment gives OpenCode (`OPENCODE_CONFIG_CONTENT`), the person's own where they set some, with `folders` among the ones it looks for skills in. */
-function withSkills(content: string | undefined, folders: readonly string[]): string {
-  const own = (content ? JSON.parse(content) : {}) as { skills?: string[] }
-  return JSON.stringify({ ...own, skills: [...(own.skills ?? []), ...folders] })
+/** The settings the environment gives OpenCode (`OPENCODE_CONFIG_CONTENT`), the person's own where they set some, with `folders` among the ones it looks for skills in, and each tool asked for first where `asksFirst`: the last rule that fits a tool is the one it follows. */
+function withSettings(content: string | undefined, folders: readonly string[], asksFirst: boolean): string {
+  const own = (content ? JSON.parse(content) : {}) as { skills?: string[]; permissions?: object[] }
+  return JSON.stringify({
+    ...own,
+    ...(folders.length > 0 ? { skills: [...(own.skills ?? []), ...folders] } : {}),
+    ...(asksFirst ? { permissions: [...(own.permissions ?? []), { action: '*', resource: '*', effect: 'ask' }] } : {}),
+  })
 }

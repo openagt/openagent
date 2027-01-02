@@ -162,6 +162,16 @@ test('a permission is given this once, never for always where once is offered; a
   assert.equal(turn.isOver(), false)
 })
 
+test('with no tools, each one asked for is refused', () => {
+  const turn = turnOf({ noTools: true }).opened()
+  const asked = (options: Json[]): unknown => {
+    turn.say({ id: 'p', method: 'session/request_permission', params: { options } })
+    return object(turn.sent.at(-1)!['result'])['outcome']
+  }
+  assert.deepEqual(asked([{ optionId: 'o', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }]), { outcome: 'selected', optionId: 'n' })
+  assert.deepEqual(asked([{ optionId: 'o', kind: 'allow_once' }]), { outcome: 'cancelled' })
+})
+
 test('why the agent waits is said once, however often it tries again', () => {
   const turn = turnOf().opened()
   const waits = (why: string) => turn.update({ sessionUpdate: 'session_info_update', _meta: { waits: why } })
