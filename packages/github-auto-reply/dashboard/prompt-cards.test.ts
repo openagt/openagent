@@ -114,6 +114,9 @@ test('a reminder after news in one message: the news alone, the owed words no ca
 })
 
 test("a new issue, as the reply check starts a session for it: who opened it, its number and its title, the issue's address the link", () => {
+  expect(cards('A new discussion: #7, "Which database?" (https://github.com/o/r/discussions/7), opened by @rom, who can write to the project.')).toEqual([
+    { image: 'https://github.com/rom.png?size=32', heading: '@rom opened', place: { label: 'discussion #7', url: 'https://github.com/o/r/discussions/7' }, body: 'Which database?' },
+  ])
   expect(cards('A new issue: #2610, "Automations: the two "/triage" rows" (https://github.com/o/r/issues/2610), opened by @suleimansh, who can write to the project.')).toEqual([
     by('suleimansh', 'opened', 'issue #2610', 'https://github.com/o/r/issues/2610', 'Automations: the two "/triage" rows'),
   ])

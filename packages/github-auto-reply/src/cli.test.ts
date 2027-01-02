@@ -9,6 +9,9 @@ import type { GhRunner } from '@openagt/github'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
+import { AUTO_REPLY } from './auto-reply.js'
+import { nodeGitRunner } from '@openagt/git'
+import { createPlugins } from '@openagt/plugins'
 import replies from './module.js'
 import type { SessionContext } from '@openagt/sessions/plugin'
 
@@ -65,7 +68,14 @@ test('replies --since lists the new issues an agent answers too, after the calls
       if (args[1] !== 'graphql') return '[]'
       return JSON.stringify(args.some(arg => arg.includes('issues(states: OPEN, first: 20')) ? issues : { data: { repository: {} } })
     }
-    const listed = await run(dir, ['replies', '--since', '2026-10-09T10:00:00Z'], { gh })
+    const look = () => run(dir, ['replies', '--since', '2026-10-09T10:00:00Z'], { gh })
+    assert.deepEqual((await look()).out, [], 'auto reply is off in a repo until a person switches it on (#3467)')
+    const git = nodeGitRunner()
+    await git(['init', '-q'], dir)
+    await git(['remote', 'add', 'origin', 'git@github.com:O/r.git'], dir)
+    await createPlugins([]).settings.set(AUTO_REPLY, { repos: { 'github.com/o/r': { on: '2026-10-01T00:00:00Z' } }, followUps: {} })
+    asked.length = 0
+    const listed = await look()
     assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', guest: true }]])
     assert.ok(asked.length > 0 && asked.every(one => one.env?.['GH_CONFIG_DIR'] === IN_A_SESSION.GH_CONFIG_DIR), 'as the session’s account, never the person’s gh')
     asked.length = 0
