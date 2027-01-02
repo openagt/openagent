@@ -124,7 +124,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                   </>
                 }
                 // Its menu, faint, on the inset.
-                actions={(removable || account.mine) && (
+                actions={!removable && !account.mine ? undefined : (
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="-mr-1.5 text-faint-foreground hover:text-foreground" />} aria-label={`More for @${account.login}`} disabled={pending !== undefined}>
                       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}

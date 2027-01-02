@@ -5,7 +5,7 @@ import { InstallAgent } from '@openagt/sessions/parts'
 import { ClaudeLogo, CodexLogo, OpencodeLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
-import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
+import { accountWindows, dayAdded, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
 import { OthersAccounts } from './OthersAccounts.js'
 import { ProviderLogins } from './ProviderLogins.js'
 import { limitsWords, loginWords, paidBy } from './provider-logins.js'
@@ -258,7 +258,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: Agen
   const signedIn = [who?.name, who?.email].filter(Boolean).join(' · ')
   const from = account.own
     ? `Your ${agent.account} ${agent.login ? 'login' : 'logins'}${account.computer !== undefined ? ` on ${account.computer}` : ''}`
-    : `Added${account.added !== undefined ? ` ${new Date(account.added).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`
+    : `Added${account.added !== undefined ? ` ${dayAdded(account.added)}` : ''}`
   const windows = accountWindows(reads?.windows ?? [])
   const resetting = windows.filter(window => window.resetsAt !== undefined && window.resetsAt > now)
   return (

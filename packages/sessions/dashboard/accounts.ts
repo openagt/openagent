@@ -251,3 +251,6 @@ export function timeUntil(until: number, now: number): string {
 export function keptOutWords({ limitedUntil, refused }: { limitedUntil: number; refused?: string | undefined }, now: number): string {
   return `${refused !== undefined ? 'refused, next try' : 'limited, resets'} in ${timeUntil(limitedUntil, now)}`
 }
+
+/** The day an account was added, as a page says it: "Dec 20, 2026". */
+export const dayAdded = (added: string): string => new Date(added).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })

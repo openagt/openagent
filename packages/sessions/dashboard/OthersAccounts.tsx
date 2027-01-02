@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from 'react'
-import { Button, Panel, PanelRow, formatDateTime, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Button, Panel, PanelRow, useModuleHost, usePolled } from '@openagt/ui/module'
 import type { OthersAccount } from '../src/accounts/accounts.js'
+import { dayAdded } from './accounts.js'
 import { server } from './reads.js'
 
 /**
@@ -25,7 +26,7 @@ export function OthersAccounts<Id extends string>({ agents, busy, onRemove }: { 
             aria-label={`${account.name}, ${account.of} ${agent.account} account`}
             state={<agent.Logo className="size-4 text-muted-foreground" />}
             title={account.name}
-            meta={[<span>{account.of}</span>, account.added !== undefined && <span>{`added ${formatDateTime(account.added)}`}</span>]}
+            meta={[<span>{account.of}</span>, account.added !== undefined && <span>{`added ${dayAdded(account.added)}`}</span>]}
             under={
               removing === key && (
                 <span role="group" aria-label={`Remove ${account.name}`} className="mt-1 flex flex-wrap items-center gap-2">
@@ -49,7 +50,7 @@ export function OthersAccounts<Id extends string>({ agents, busy, onRemove }: { 
               )
             }
             actions={
-              removing !== key && (
+              removing === key ? undefined : (
                 <Button size="sm" variant="secondary" className="hover:text-danger" disabled={busy} aria-label={`Remove ${account.name}, ${account.of} account`} onClick={() => setRemoving(key)}>
                   Remove
                 </Button>
