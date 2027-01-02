@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
-import { BUILD_HEADER } from '../build-header.js'
+import { BUILD_HEADER, BUILD_META } from '../build-header.js'
 import { buildOf } from './build-id.js'
 import { startDashboard } from './server.js'
 
@@ -18,7 +18,7 @@ async function bundle(page: string): Promise<string> {
   return dir
 }
 
-const BUILT = '<!doctype html><script type="importmap">{}</script><script type="module" crossorigin src="/assets/main-DZS2CN7E.js"></script><div id="root"></div>'
+const BUILT = '<!doctype html><head><script type="importmap">{}</script><script type="module" crossorigin src="/assets/main-DZS2CN7E.js"></script></head><div id="root"></div>'
 
 test('the build is a digest of the page, which names every file of it: another module of the import map is another build', async () => {
   const built = await bundle(BUILT)
@@ -35,7 +35,7 @@ test('the build is a digest of the page, which names every file of it: another m
   }
 })
 
-test('every answer of a call says the build, one that failed too', async () => {
+test('every answer of a call says the build, one that failed too, and the page names it', async () => {
   const dir = await bundle(BUILT)
   const dash = await startDashboard(testDashboardOptions({ clientBundleDir: dir }))
   try {
@@ -45,8 +45,11 @@ test('every answer of a call says the build, one that failed too', async () => {
     const unknown = await call('noSuchCall')
     assert.equal(unknown.status, 404)
     assert.equal(unknown.headers.get(BUILD_HEADER), id)
-    // The page and its files say none: they are the build.
-    assert.equal((await fetch(dash.url)).headers.get(BUILD_HEADER), null)
+    // The page names the same one, also once its files were built again under this OpenAgent: a page is out of sync only with another OpenAgent.
+    const named = async () => new RegExp(`<meta name="${BUILD_META}" content="(.*?)">`).exec(await (await fetch(dash.url)).text())?.[1]
+    assert.equal(await named(), id)
+    await writeFile(join(dir, 'index.html'), BUILT.replace('DZS2CN7E', 'B7Fi4tYT'))
+    assert.equal(await named(), id)
   } finally {
     await dash.close()
     await rm(dir, { recursive: true, force: true })

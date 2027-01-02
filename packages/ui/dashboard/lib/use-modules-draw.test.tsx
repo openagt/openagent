@@ -1,5 +1,7 @@
-import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { heardBuild, reloadWith, resetBuildWatch } from './build-watch.js'
+import { tellPluginsSwitched } from './plugins-switched.js'
 import { forgetRemembered } from './use-async.js'
 
 // A page opened again has every module's code in the browser's cache: it comes in all at once, and
@@ -13,6 +15,7 @@ const { useModules } = await import('./use-modules.js')
 afterEach(() => {
   cleanup()
   forgetRemembered()
+  resetBuildWatch()
   vi.unstubAllGlobals()
 })
 
@@ -50,4 +53,57 @@ test("a part of Settings › Updates is a module of this computer's alone: a pro
   }
   render(<Page />)
   await waitFor(() => expect(drawn).toEqual(['@x/computer updates', '@x/project accounts']))
+})
+
+// The modules of a new build call what the shell of an old page lacks: a card said "host.sessionHref is not a function" (#3466).
+describe('a page OpenAgent was updated under', () => {
+  const listed = (name: string) => [{ package: '@x/card', url: moduleUrl(name), projects: ['p1'], reads: [] }]
+  /** The Overview's cards as the page draws them. */
+  function drawnCards(): { now: string[] } {
+    const drawn = { now: [] as string[] }
+    function Page() {
+      drawn.now = useModules().views['overview.card'].map(card => card.id)
+      return null
+    }
+    render(<Page />)
+    return drawn
+  }
+
+  test('keeps the modules it has, and does not reload; on the same build, it takes a new version of one', async () => {
+    const reload = vi.fn()
+    reloadWith(reload)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
+    heardBuild('aaaa1111')
+    onModules.mockResolvedValue(listed('first'))
+    const drawn = drawnCards()
+    await waitFor(() => expect(drawn.now).toEqual(['first']))
+    onModules.mockResolvedValue(listed('second'))
+    act(() => tellPluginsSwitched())
+    await waitFor(() => expect(drawn.now).toEqual(['second']))
+
+    onModules.mockClear()
+    onModules.mockImplementation(async () => {
+      heardBuild('bbbb2222')
+      return listed('third')
+    })
+    act(() => tellPluginsSwitched())
+    await waitFor(() => expect(onModules).toHaveBeenCalled())
+    await act(() => new Promise(resolve => setTimeout(resolve, 100)))
+    expect(drawn.now).toEqual(['second'])
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  test('before it has any, loads anew', async () => {
+    const reload = vi.fn()
+    reloadWith(reload)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
+    heardBuild('aaaa1111')
+    onModules.mockImplementation(async () => {
+      heardBuild('bbbb2222')
+      return listed('new')
+    })
+    const drawn = drawnCards()
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(drawn.now).toEqual([])
+  })
 })

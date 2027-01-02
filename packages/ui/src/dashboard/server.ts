@@ -139,7 +139,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       void routes()
         .then(known => {
           const route = known.find(one => pathname === one.path || pathname.startsWith(`${one.path}/`))
-          if (!route) return void serveClientBundle(req, res, clientBundleDir)
+          if (!route) return void serveClientBundle(req, res, clientBundleDir, build)
           if (!(route.pageOnly ? guardOwnPageFetch(req, res) && guardBrowserOrigin(req, res) : guardOwnPages(req, res))) return
           signedIn(() => void Promise.resolve(route.handle(req, res)).catch(() => (res.headersSent ? res.destroy() : res.writeHead(500).end())))
         })
@@ -149,7 +149,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         })
       return
     }
-    void serveClientBundle(req, res, clientBundleDir)
+    void serveClientBundle(req, res, clientBundleDir, build)
   }
   const server = createServer(handle)
   const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined

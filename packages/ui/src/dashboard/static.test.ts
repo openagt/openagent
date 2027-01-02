@@ -24,7 +24,7 @@ async function bundle(): Promise<string> {
   return dir
 }
 
-test('only fingerprinted assets are immutable, the host modules among them; index.html always revalidates', async () => {
+test('only fingerprinted assets are immutable, the host modules among them; the page is never kept, so no Back or restored tab shows an old build (#3466)', async () => {
   const dir = await bundle()
   const server = createServer((req, res) => void serveClientBundle(req, res, dir))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -33,8 +33,8 @@ test('only fingerprinted assets are immutable, the host modules among them; inde
     const cache = async (path: string) => (await fetch(base + path)).headers.get('cache-control')
     assert.equal(await cache('/assets/app-abc123.js'), 'public, max-age=31536000, immutable')
     assert.equal(await cache('/assets/host/module-def456.js'), 'public, max-age=31536000, immutable')
-    assert.equal(await cache('/index.html'), 'no-cache')
-    assert.equal(await cache('/tickets/some-project/some-file'), 'no-cache', 'the app shell for a client route')
+    assert.equal(await cache('/index.html'), 'no-store')
+    assert.equal(await cache('/tickets/some-project/some-file'), 'no-store', 'the app shell for a client route')
   } finally {
     server.close()
     await rm(dir, { recursive: true, force: true })
