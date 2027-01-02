@@ -544,7 +544,7 @@ test('a comment whose agent cannot start for 10 minutes is told so where it was 
     const f = await fixture({ kind, words: [{ id: 'C', body: CALL }] })
     try {
       await f.look(FIRST_LOOK)
-      f.holdBack('usage-limit')
+      f.holdBack('automation-limit')
       for (const at of ['10:01:15', '10:05:00', '10:11:00']) assert.equal((await f.look(`2026-12-20T${at}Z`)).length, 1)
       assert.equal(f.posted.length, 0, 'not yet')
       // Nothing changed on GitHub meanwhile.

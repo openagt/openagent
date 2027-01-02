@@ -462,7 +462,7 @@ test('the checks in order: not an automation of its agent provider, check failed
   assert.deepEqual(capped.seen.markers, [])
 
   const spent = deps(limiting(() => PAST))
-  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `automation limit: ${PAST.reason}`, held: 'usage-limit' }])
+  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `automation limit: ${PAST.reason}`, held: 'automation-limit' }])
   assert.deepEqual(spent.seen.spawned, [])
 })
 
@@ -1338,7 +1338,7 @@ test('what an automation with each holds back is told by what it is and what hol
   const over = { automations: [replyAutomation({ cap: 2 })], check, ...records(ended('red')) }
   const held = async (more: Parameters<typeof deps>[0]) => (await tick(deps({ ...over, ...more }).deps)).decisions.map(({ item, held }) => [item, held])
   const both = (by: string) => [['red', by], ['https://x/issues/2', by]]
-  assert.deepEqual(await held({ limit: limiting(() => PAST).limit }), both('usage-limit'))
+  assert.deepEqual(await held({ limit: limiting(() => PAST).limit }), both('automation-limit'))
   assert.deepEqual(await held({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }] }), both('account-limit'))
   assert.deepEqual(await held({ ready: async () => ({ problems: ['Claude Code is signed out.'], warnings: [] }) }), both('not-ready'))
   assert.deepEqual(await held({ automations: [replyAutomation({ cap: 1 })] }), [[undefined, undefined], ['https://x/issues/2', 'busy']], 'the first went on')
