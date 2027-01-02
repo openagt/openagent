@@ -42,12 +42,12 @@ function whyHeld(held: Held | undefined, automations: string | undefined): strin
   switch (held) {
     case 'busy':
       return 'as many agents work as may at once. One starts by itself once another is done.'
-    case 'usage-limit':
+    case 'automation-limit':
       return `automations have reached their usage limit. One starts by itself once there is usage again. To start it now, press "Run now" on the \`reply\` automation${automations !== undefined ? ` in [Automations](${automations})` : ''}.`
     case 'account-limit':
-      return 'every account of the coding agent has reached its limit. One starts by itself once an account has usage again.'
+      return 'every account of the agent provider has reached its limit. One starts by itself once an account has usage again.'
     case 'not-ready':
-      return `the coding agent can't start, for example because it's signed out.${says}`
+      return `the agent provider can't start, for example because it's signed out.${says}`
     case undefined:
       return `OpenAgent couldn't start one.${says}`
   }

@@ -544,7 +544,7 @@ test('a comment whose agent cannot start for 10 minutes is told so where it was 
     const f = await fixture({ kind, words: [{ id: 'C', body: CALL }] })
     try {
       await f.look(FIRST_LOOK)
-      f.holdBack('usage-limit')
+      f.holdBack('automation-limit')
       for (const at of ['10:01:15', '10:05:00', '10:11:00']) assert.equal((await f.look(`2026-12-20T${at}Z`)).length, 1)
       assert.equal(f.posted.length, 0, 'not yet')
       // Nothing changed on GitHub meanwhile.
@@ -577,7 +577,7 @@ test('comments that wait on one thread are told in one notice; one GitHub refuse
     await f.look('2026-12-20T10:16:25Z')
     await f.look('2026-12-20T10:20:15Z')
     await f.look('2026-12-20T10:31:00Z')
-    assert.deepEqual(noticed(f.posted), [`**No agent has started on [this comment](${f.url}#W) and [this one](${f.url}#X) yet:** the coding agent can't start, for example because it's signed out. [Automations](${HERE}/automations) says why.`])
+    assert.deepEqual(noticed(f.posted), [`**No agent has started on [this comment](${f.url}#W) and [this one](${f.url}#X) yet:** the agent provider can't start, for example because it's signed out. [Automations](${HERE}/automations) says why.`])
   } finally {
     await f.done()
   }
@@ -666,7 +666,7 @@ test("a session that ended with a comment open and cannot go on for 10 minutes h
     f.holdBack('account-limit')
     for (const at of ['10:02:10', '10:06:00', '10:12:30', '10:18:00']) await f.look(`2026-12-20T${at}Z`)
     assert.equal(f.posted.length, 1)
-    assert.match(noticed(f.posted)[0]!, /^\*\*An agent read \[this comment\]\(.*#W\), but \[its session\]\(.*\) ended before it answered, and hasn't gone on yet:\*\* every account of the coding agent has reached its limit\. One starts by itself once an account has usage again\.$/)
+    assert.match(noticed(f.posted)[0]!, /^\*\*An agent read \[this comment\]\(.*#W\), but \[its session\]\(.*\) ended before it answered, and hasn't gone on yet:\*\* every account of the agent provider has reached its limit\. One starts by itself once an account has usage again\.$/)
     assert.deepEqual(await f.owed(), ['W'])
   } finally {
     await f.done()
