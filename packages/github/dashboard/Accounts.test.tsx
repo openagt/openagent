@@ -20,7 +20,6 @@ const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({
     { login: 'octo', forSessions: true, ok: true, avatar: '' },
     { login: 'octo-agent', forSessions: false, ok: true, avatar: '' },
   ],
-  others: [],
   projects: ['site'],
   ...over,
 })

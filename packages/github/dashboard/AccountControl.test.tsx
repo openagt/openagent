@@ -24,7 +24,6 @@ const ACCOUNTS: AccountsRead = {
     { login: 'octo', forSessions: true, ok: true, avatar: 'https://avatars.example/octo' },
     { login: 'octo-agent', forSessions: false, ok: true, avatar: '' },
   ],
-  others: [],
   projects: ['shop'],
 }
 

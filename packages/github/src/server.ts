@@ -44,15 +44,16 @@ async function noted<P extends Pressed>(host: RpcHost, sessionId: string, act: s
 /** OpenAgent's GitHub accounts, and the projects on GitHub, by name: what uses them. */
 export interface AccountsRead extends GithubAccounts {
   projects: string[]
-  /** For an owner of a team: the accounts only other people's sessions use, which no session of theirs does. */
-  others: GithubAccount[]
+  /** For an owner of a team, where there are some: the accounts only other people's sessions use, which no session of theirs does. An answer a browser kept from an older version has none. */
+  others?: GithubAccount[]
 }
 
 /** OpenAgent's GitHub accounts and what is missing for them: the last answer, the accounts read again behind it. */
 export const accounts = read(async (host: RpcHost): Promise<AccountsRead> => {
   const [read, projects] = await Promise.all([githubAccounts(), host.projects().catch(() => [])])
   // On a computer shared by a team, the caller's and the shared ones (team.ts).
-  return { ...accountsFor(read, host.caller), others: othersFor(read, host.caller), projects: projects.filter(project => project.remote?.split('/')[0] === HOST).map(project => project.name) }
+  const others = othersFor(read, host.caller)
+  return { ...accountsFor(read, host.caller), ...(others.length > 0 ? { others } : {}), projects: projects.filter(project => project.remote?.split('/')[0] === HOST).map(project => project.name) }
 })
 
 /** A press of the accounts' own commands: what is read of them after it is read after it. */

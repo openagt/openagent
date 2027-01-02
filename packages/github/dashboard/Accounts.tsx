@@ -86,7 +86,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
   }
   const empty = !p.installed || p.accounts.length === 0
   // An owner of a team sees everyone's: the ones only other people's sessions use come last.
-  const rows = [...p.accounts, ...p.others]
+  const rows = [...p.accounts, ...(p.others ?? [])]
   return (
     <FocusHome as="section" aria-label={p.name}>
       {rows.length > 0 && (

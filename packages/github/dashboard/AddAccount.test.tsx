@@ -18,7 +18,6 @@ const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({
   installed: true,
   install: 'brew install gh',
   accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '' }],
-  others: [],
   projects: [],
   ...over,
 })
