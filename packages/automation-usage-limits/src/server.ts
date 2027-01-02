@@ -1,7 +1,7 @@
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { LIMITS, isScope, limitsIn, type Limits, type SavedLimits } from './limits.js'
 
-// usage-limit's server part (`@openagt/ui/rpc`): the limits its Settings entry reads and changes, in no
+// automation-usage-limits's server part (`@openagt/ui/rpc`): the limits its Settings entry reads and changes, in no
 // project, since they are this computer's.
 
 /** The limits a person changed, by what they are on ({@link LIMITS}). */

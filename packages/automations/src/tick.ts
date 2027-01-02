@@ -394,7 +394,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   const free = accounts.filter(a => !isLimited(a, now))
   if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
   const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), everyAccount: () => everyAccountOf(deps, held, caller), now })) ?? {}
-  if ('reason' in room) return { reason: `usage limit: ${room.reason}` }
+  if ('reason' in room) return { reason: `automation limit: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the session is told which, the one a limit named, else the first free one, as a person's session takes it. The person's own login alone is named to no session.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
   const account = several ? (room.account ?? free[0]?.name) : undefined

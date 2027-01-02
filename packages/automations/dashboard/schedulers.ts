@@ -509,7 +509,7 @@ export function publishes(automation: Pick<AutomationStatus, 'publish' | 'finish
  * for an automation switched off here, whose row says "Off", for one switched on that no tick has
  * decided yet, and for one the tick started, whose row says when it last ran. A decision is said in
  * plain words where the tool's own are a rule's shorthand ("Nothing waiting now", "One is already running",
- * "Waits: …" for a usage limit), and in the tool's words with a capital where they carry a reason only the
+ * "Waits: …" for a limit), and in the tool's words with a capital where they carry a reason only the
  * tool knows (`Check failed: …`). An automation whose wait is not over says when it starts next:
  * "Next start in 3h, if there is work", "Next start Saturday 10:00".
  */
@@ -552,13 +552,14 @@ const notThere = (agent: string, dir: string): string => `Cannot start on ${agen
 /**
  * What the scheduler's last look found holds a row back, whatever its pace: its skill is not where
  * a session's copy starts, or its coding agent is not ready, which hold back "Run now" too; or the
- * usage limit, which holds back only the starts the scheduler makes by itself. Nothing for any other look,
- * nor for one session of a row with each: its own agent and usage limit are asked for it, and hold it alone.
+ * usage limit of its accounts or a plugin's limit on automations, which hold back only the starts the scheduler makes by
+ * itself. Nothing for any other look, nor for one session of a row with each: its own agent and limits are asked for it,
+ * and hold it alone.
  */
-export function heldBy(automation: Pick<AutomationStatus, 'decision'>): 'every start' | 'usage limit' | undefined {
-  const held = /^(not on \S+|not ready: |usage limit: )/.exec(automation.decision?.outcome ?? '')
+export function heldBy(automation: Pick<AutomationStatus, 'decision'>): 'every start' | 'limit' | undefined {
+  const held = /^(not on \S+|not ready: |(?:usage|automation) limit: )/.exec(automation.decision?.outcome ?? '')
   if (!held) return undefined
-  return held[1] === 'usage limit: ' ? 'usage limit' : 'every start'
+  return held[1]!.endsWith(' limit: ') ? 'limit' : 'every start'
 }
 
 /** Whether the scheduler's last look could not ask a row's check whether there is work: it starts nothing until that is put right. */
@@ -580,8 +581,8 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   if (unpublished) return notYet(unpublished[1]!, unpublished[2] !== undefined)
   const capped = /^cap reached \((\d+) in flight/.exec(outcome)
   if (capped) return capped[1] === '1' ? 'One is already running' : `${capped[1]} are already running`
-  const usageLimit = /^usage limit: (.*)$/.exec(outcome)
-  if (usageLimit) return `Waits: ${usageLimit[1]}`
+  const limit = /^(?:usage|automation) limit: (.*)$/.exec(outcome)
+  if (limit) return `Waits: ${limit[1]}`
   return sentence(outcome)
 }
 
@@ -618,7 +619,7 @@ export function nextStart(automation: AutomationStatus, now: Date = new Date()):
 
 /**
  * What an automation that is switched on says of its next start, in one line. Why it cannot start,
- * where the scheduler's last look gave a reason only the tool knows (the usage limit, a check that
+ * where the scheduler's last look gave a reason only the tool knows (a limit, a check that
  * failed, enough of it running already, a skill that is not where a session starts); else when it
  * starts next, by its pace ({@link nextStart}).
  */
