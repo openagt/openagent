@@ -1,5 +1,5 @@
 import { defineSetting } from '@openagt/plugins'
-import { ADVICE_WORDS, leftOf, paceFor, type Advice, type CountedAccount } from '@openagt/sessions/browser'
+import { ADVICE_WORDS, leftOf, paceFor, type Advice, type CountedAccount, type Service } from '@openagt/util-usage'
 
 // The limits on what automations use (#3470), two of them, each switched on by itself: on how much is left, and on how
 // fast it goes, by the Usage card's speedometer. All the accounts together can have them, each coding agent's together,
@@ -25,7 +25,7 @@ export interface Limits {
 }
 
 /** The lists of accounts that limits count, each a coding agent's. */
-export type List = 'claude' | 'codex'
+export type List = Service
 
 /** What limits are on: all the accounts together, a coding agent's together (`claude`), or one account, by its list and its `accountKey` (`claude:own`). */
 export type Scope = 'all' | List | `${List}:${string}`

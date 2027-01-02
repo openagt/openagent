@@ -1,7 +1,7 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { accountKey, countedAccount } from './counted.js'
+import { countedAccount } from './counted.js'
 
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
@@ -29,10 +29,4 @@ test('one its agent refuses, or nothing was read of, does not count', () => {
   assert.equal(countedAccount('claude', { windows: [week(40)], limitedUntil: NOW + DAY, refused: 'no paid plan' }, NOW), undefined)
   assert.equal(countedAccount('claude', { windows: [] }, NOW), undefined)
   assert.equal(countedAccount('claude', { windows: [{ window: 'five_hour', percentUsed: 3 }] }, NOW), undefined)
-})
-
-test('an account keeps its key when it is renamed', () => {
-  assert.equal(accountKey({ own: true, name: 'This computer' }), 'own')
-  assert.equal(accountKey({ own: false, added: '2026-12-01T10:00:00Z', name: 'Dani' }), accountKey({ own: false, added: '2026-12-01T10:00:00Z', name: 'Daniela' }))
-  assert.equal(accountKey({ own: false, name: 'Dani' }), 'Dani')
 })

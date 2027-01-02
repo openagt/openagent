@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { serverPart } from '@openagt/ui/module'
-import type { CountedAccount } from '../../src/accounts/advice.js'
-import { accountKey, countedAccount } from '../../src/accounts/counted.js'
+import { countedAccount, type CountedAccount } from '@openagt/util-usage'
+import { accountKey } from '../../src/accounts/account-key.js'
 import { keptOutWords, useAllAccounts } from '../accounts.js'
 import { ClaudeLogo, CodexLogo } from '../logos.js'
 

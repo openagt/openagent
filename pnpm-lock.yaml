@@ -1588,6 +1588,9 @@ importers:
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
+      '@openagt/util-usage':
+        specifier: workspace:*
+        version: link:../util-usage
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
@@ -2284,6 +2287,9 @@ importers:
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
+      '@openagt/util-usage':
+        specifier: workspace:*
+        version: link:../util-usage
     devDependencies:
       '@openagt/local-data':
         specifier: workspace:*
@@ -2391,6 +2397,27 @@ importers:
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/util-usage:
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.17
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.3(@types/react@19.2.17)
+      react:
+        specifier: ^19.2.0
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.7(react@19.2.7)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

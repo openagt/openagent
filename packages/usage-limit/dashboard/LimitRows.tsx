@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { Checkbox, SavedMark, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, usageTone, useOpenAgentDown, useSaved } from '@openagt/ui/module'
-import { ADVICE_COLOR, Speedometer } from '@openagt/sessions/parts'
-import { ADVICE_WORDS, paceFor, type CountedAccount } from '@openagt/sessions/browser'
+import { Checkbox, SavedMark, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, useOpenAgentDown, useSaved } from '@openagt/ui/module'
+import { ADVICE_WORDS, paceFor, type CountedAccount } from '@openagt/util-usage'
+import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-usage/react'
 import { LEFT_STOPS, SPEED_STOPS, leftTogether, reachedBy, type Limit, type Limits } from '../src/limits.js'
 import type { Saved } from './limits.js'
 
@@ -13,28 +13,24 @@ const SPEED = SPEED_STOPS.map(at => ({ value: at, label: ADVICE_WORDS[at], at })
 
 export function LimitRows({ name, accounts, unknown, limits, now, onChange }: { /** Whose limits they are, for a screen reader: `Claude`. */ name: string; accounts: readonly CountedAccount[]; /** What stands in for how much is left where that is not known. */ unknown: string; limits: Limits; now: number; onChange: (limits: Partial<Limits>) => Promise<Saved> }) {
   const reached = reachedBy(accounts, limits, now)
-  const pace = accounts.length > 0 ? paceFor(accounts, now) : undefined
-  const left = accounts.length > 0 ? leftTogether(accounts) : undefined
+  const known = accounts.length > 0 ? { left: leftTogether(accounts), ...paceFor(accounts, now) } : undefined
   return (
     <div className="flex flex-col gap-2 @max-[40rem]:gap-4">
       <LimitRow label={`${name}: stop at how much left`} limit={limits.left} stops={LEFT} reached={reached.left} onChange={left => onChange({ left })}>
-        {left === undefined ? (
-          <span className="text-xs text-muted-foreground">{unknown}</span>
-        ) : (
+        {known ? (
           <>
-            <span aria-hidden className={cn('relative h-2 flex-1 rounded-full', usageTone(left).barTrack)}>
-              <span className={cn('absolute inset-y-0 left-0 rounded-full', usageTone(left).bar)} style={{ width: `${left}%` }} />
-              {limits.left.on && <span data-stop className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/70" style={{ left: `${limits.left.at}%` }} />}
-            </span>
-            <span className="w-16 shrink-0 text-right text-xs tabular-nums">{left}% left</span>
+            <UsageBar left={known.left} color={ADVICE_COLOR[known.advice]} {...(limits.left.on ? { stopAt: limits.left.at } : {})} className="flex-1" />
+            <span className="w-16 shrink-0 text-right text-xs tabular-nums">{known.left}% left</span>
           </>
+        ) : (
+          <span className="text-xs text-muted-foreground">{unknown}</span>
         )}
       </LimitRow>
       <LimitRow label={`${name}: stop at which speed`} limit={limits.speed} stops={SPEED} reached={reached.speed} onChange={speed => onChange({ speed })}>
-        {pace && (
-          <span className={cn('flex items-center gap-2 text-xs font-medium', ADVICE_COLOR[pace.advice])}>
-            <Speedometer advice={pace.advice} within={pace.within} className="h-7 w-10" />
-            {ADVICE_WORDS[pace.advice]}
+        {known && (
+          <span style={{ color: ADVICE_COLOR[known.advice] }} className="flex items-center gap-2 text-xs font-medium">
+            <Speedometer advice={known.advice} within={known.within} className="h-7 w-10" />
+            {ADVICE_WORDS[known.advice]}
           </span>
         )}
       </LimitRow>

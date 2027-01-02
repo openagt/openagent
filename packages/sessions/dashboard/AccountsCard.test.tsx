@@ -818,14 +818,15 @@ describe("the Overview's Usage card (#3361)", () => {
   })
 
   test('one colour for the bar, the advice and the part of the speedometer its needle is in, the only part not pale (#3385): green for more, blue on pace, orange a little too fast, red a lot (#3378)', async () => {
-    for (const [left, color, from, to] of [[80, 'text-success', 0, 40], [57, 'text-success', 0, 40], [51, 'text-info-calm', 40, 60], [45, 'text-warning', 60, 80], [30, 'text-warning', 60, 80], [10, 'text-danger', 80, 100]] as const) {
+    for (const [left, color, from, to] of [[80, 'var(--success)', 0, 40], [57, 'var(--success)', 0, 40], [51, 'var(--info-calm)', 40, 60], [45, 'var(--warning)', 60, 80], [30, 'var(--warning)', 60, 80], [10, 'var(--danger)', 80, 100]] as const) {
       renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', left, 3.5)], codex: [] })
       const card = (await screen.findByRole('meter', { name: 'Claude' })).parentElement!
-      expect(card.className).toContain(color)
+      expect(card.style.color).toBe(color)
+      expect(screen.getByRole('meter', { name: 'Claude' }).querySelector('div')!.style.background).toBe(color)
       expect(Number(drawn('Claude').needle)).toBeGreaterThan(from)
       expect(Number(drawn('Claude').needle)).toBeLessThan(to)
-      expect([...card.querySelectorAll('[data-needle] > path')].map(part => part.getAttribute('class')!).filter(part => !part.includes('opacity'))).toEqual([color])
-      expect(card.querySelector('[data-flag]')!.getAttribute('class')).toContain('text-info-calm')
+      expect([...card.querySelectorAll('[data-needle] > path')].filter(part => !part.hasAttribute('opacity')).map(part => part.getAttribute('stroke'))).toEqual([color])
+      expect(card.querySelector<SVGElement>('[data-flag]')!.style.color).toBe('var(--info-calm)')
       cleanup()
       forgetRemembered()
       localStorage.clear()
@@ -851,7 +852,7 @@ describe("the Overview's Usage card (#3361)", () => {
   test('with nothing left, its bar is pale red; the bar of an account with nothing left is gray, as the colours are for the accounts together (#3385)', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [] }, { claude: [week('Rom', 0, 3), week('Dani', 0, 4)], codex: [] })
     await waitFor(() => expect(together('Claude')).toBe('0% left · back in 3 days'))
-    expect(screen.getByRole('meter', { name: 'Claude' }).className).toContain('bg-danger/20')
+    expect(screen.getByRole('meter', { name: 'Claude' }).style.background).toContain('var(--danger) 20%')
     expect(drawn('Claude')).toEqual({ flag: undefined, needle: undefined })
     expect(rowOf('Rom').querySelector('[data-capacity]')!.className).toContain('bg-foreground/10')
     expect(rowOf('Rom').innerHTML).not.toMatch(/danger|warning/)

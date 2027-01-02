@@ -1,8 +1,8 @@
-import type { ComponentType, CSSProperties } from 'react'
+import type { ComponentType } from 'react'
 import { cn, usageTone } from '@openagt/ui/module'
-import { ADVICE_WORDS, leftOf, paceFor, type CountedAccount } from '../src/accounts/advice.js'
+import { ADVICE_WORDS, leftOf, paceFor, type CountedAccount } from '@openagt/util-usage'
+import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-usage/react'
 import { timeUntil } from './accounts.js'
-import { ADVICE_COLOR, Speedometer } from './Speedometer.js'
 
 // What several accounts are used for together, on the Usage card (#3361): all of them, and each
 // coding agent's, in one card with the accounts (#3367). A bar says how much is left, with a flag at how
@@ -13,17 +13,6 @@ import { ADVICE_COLOR, Speedometer } from './Speedometer.js'
 function outUntil(accounts: readonly CountedAccount[], now: number): number | undefined {
   const until = accounts.map(account => account.outUntil ?? now)
   return until.some(at => at <= now) ? undefined : Math.min(...until)
-}
-
-/** Planted in the bar where it would end on pace; its cloth flies inward at the bar's end. */
-function Flag({ at, className }: { at: number; className: string }) {
-  return (
-    <svg data-flag={Math.round(at)} viewBox="0 0 14 22" style={{ left: `${at}%` }} className={cn('absolute -bottom-0.5 -ml-px origin-[7%_50%] overflow-visible text-info-calm', at > 90 && '-scale-x-100', className)} aria-hidden>
-      <path d="M1 1v20" strokeWidth={5} strokeLinecap="round" stroke="var(--behind)" />
-      <path d="M1 1v20" strokeWidth={2} strokeLinecap="round" stroke="currentColor" />
-      <path d="M2 1.5h10l-3 3.5 3 3.5H2z" fill="currentColor" />
-    </svg>
-  )
 }
 
 /**
@@ -59,32 +48,24 @@ export function UsedTogether({
   const { advice, leftOnPace, within } = paceFor(accounts, now)
   const until = outUntil(accounts, now)
   const shown = Math.round(leftOf(accounts))
-  const none = usageTone(0)
   return (
-    // What it is drawn on, for the gap around the flag: an agent's is on the gray `AccountsCard.tsx` gives it.
     // The speed of each agent has the same width, so that their bars are as long; its name stays close to its bar where the speed is taller than both.
     <div
-      style={{ '--behind': large ? 'var(--card)' : 'color-mix(in oklab, var(--foreground) 4%, var(--card))' } as CSSProperties}
-      className={cn('grid items-center', ADVICE_COLOR[advice], large ? 'grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-3 @max-[28rem]:gap-x-3 @[44rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto_7.25rem] gap-y-2 @[44rem]:grid-cols-[minmax(0,1fr)_auto_4.75rem]')}
+      style={{ color: ADVICE_COLOR[advice] }}
+      className={cn('grid items-center', large ? 'grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-3 @max-[28rem]:gap-x-3 @[44rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto_7.25rem] gap-y-2 @[44rem]:grid-cols-[minmax(0,1fr)_auto_4.75rem]')}
     >
       {title}
-      <div
-        role="meter"
-        aria-label={name ?? 'All accounts'}
-        aria-valuenow={shown}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuetext={`${shown}% left`}
-        className={cn('relative rounded-full', large ? 'h-3 @max-[44rem]:col-span-full @max-[44rem]:row-start-2' : 'col-span-2 row-start-2 h-2 self-start', shown === 0 ? none.barTrack : 'bg-foreground/10')}
-      >
-        {shown > 0 && (
-          <>
-            <div className="h-full rounded-full bg-current" style={{ width: `${shown}%` }} />
-            <Flag at={leftOnPace} className={large ? 'h-6' : 'h-4.5'} />
-          </>
-        )}
-      </div>
-      <p className={cn('text-right whitespace-nowrap tabular-nums', large ? 'text-xl font-semibold @max-[24rem]:text-base' : 'self-end text-xs leading-5 font-medium', shown === 0 ? none.text : 'text-foreground')}>{`${shown}% left`}</p>
+      <UsageBar
+        label={name ?? 'All accounts'}
+        left={shown}
+        color={ADVICE_COLOR[advice]}
+        large={large}
+        flagAt={leftOnPace}
+        // An agent's is on the gray `AccountsCard.tsx` gives it.
+        behind={large ? 'var(--card)' : 'color-mix(in oklab, var(--foreground) 4%, var(--card))'}
+        className={large ? '@max-[44rem]:col-span-full @max-[44rem]:row-start-2' : 'col-span-2 row-start-2 self-start'}
+      />
+      <p className={cn('text-right whitespace-nowrap tabular-nums', large ? 'text-xl font-semibold @max-[24rem]:text-base' : 'self-end text-xs leading-5 font-medium', shown === 0 ? usageTone(0).text : 'text-foreground')}>{`${shown}% left`}</p>
       <div className={cn('text-center text-xs leading-3.5 font-medium', large ? 'whitespace-nowrap' : 'col-start-3 row-span-2 row-start-1 pl-3 @max-[44rem]:whitespace-nowrap')}>
         {until === undefined ? (
           <>
