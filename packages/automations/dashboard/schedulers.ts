@@ -58,7 +58,7 @@ export interface AutomationStatus {
   editable?: true
   /** The plugin whose skill schedules the automation, for one of a plugin's skills, not the project's. */
   plugin?: string
-  /** That plugin as a person reads it, for an automation that comes and goes with it: its own switch cannot be pressed. */
+  /** That plugin as a person reads it, for an automation that comes and goes with it: it has no switch of its own. */
   withPlugin?: string
   /** A shared automation whose file git never had: removing it takes it from nobody else. */
   untracked?: true
