@@ -5,7 +5,7 @@ import { AUTOMATIC_ACCOUNT } from '../src/session-options.js'
 import { paidBy } from './provider-logins.js'
 import { accountUse, longest, sessionAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
-// The accounts of a coding agent, in the Account row of the menu under the message box and of a
+// The accounts of an agent provider, in the Account row of the menu under the message box and of a
 // profile's editor: which one a session starts on, and how full each is.
 // Adding and removing them is the accounts card's.
 
@@ -35,8 +35,8 @@ export function AccountRing({ account }: { account: AccountRow | undefined }) {
 }
 
 /**
- * The Account row: the coding agent's accounts in the row, one press each, as the
- * Coding agent, Model and Effort rows are (#2797: no dropdown inside the box's menu), each after the
+ * The Account row: the agent provider's accounts in the row, one press each, as the
+ * Agent provider, Model and Effort rows are (#2797: no dropdown inside the box's menu), each after the
  * ring of what is left of it, the rest in its tooltip (Rom's pick D, #3229), the one picked lit (at
  * its limit, the one the session starts on in its place, as the launcher's line names it). Before
  * them, of two or more, `Automatic`: none is picked, and a session starts on the one that resets

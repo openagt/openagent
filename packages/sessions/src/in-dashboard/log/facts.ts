@@ -14,7 +14,7 @@ export interface AgentError {
 /**
  * Every error of the session (#1500), oldest first — the count the dashboard shows on the session, and
  * the latest headline it shows beside it. Two sources: the `error` lines the session's tool writes in
- * the diary when the coding agent or its transport fails (the message's first line is the
+ * the diary when the agent provider or its transport fails (the message's first line is the
  * headline, the rest the detail), and the `error` blocks of sessions recorded before OpenAgent's
  * own process stopped running agents.
  *
@@ -37,8 +37,8 @@ export function agentErrors(events: readonly SessionEvent[]): AgentError[] {
 
 /** The wrapped agent session (#431): its id and a deep link, when one is known. */
 export interface SessionInfo {
-  codingAgentSessionId?: string
-  codingAgentSessionLink?: string
+  agentProviderSessionId?: string
+  agentProviderSessionLink?: string
   /**
    * The directory the agent ran in (#1195), from the opening `session` event.
    *
@@ -51,7 +51,7 @@ export interface SessionInfo {
 
 /**
  * The session behind the agent (#431): the workspace from the opening `session`
- * event, then the id and any deep link from the latest `coding-agent-session`. Null before the
+ * event, then the id and any deep link from the latest `agent-provider-session`. Null before the
  * session opens. The link is what the old dashboard surfaced as "open session".
  */
 export function sessionInfo(events: readonly SessionEvent[]): SessionInfo | null {
@@ -60,10 +60,10 @@ export function sessionInfo(events: readonly SessionEvent[]): SessionInfo | null
     if (event.kind === 'session') {
       info = {
         workspace: event.workspace,
-        ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}),
+        ...(event.agentProviderSessionLink ? { agentProviderSessionLink: event.agentProviderSessionLink } : {}),
       }
-    } else if (event.kind === 'coding-agent-session') {
-      info = { ...(info ?? {}), codingAgentSessionId: event.codingAgentSessionId, ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}) }
+    } else if (event.kind === 'agent-provider-session') {
+      info = { ...(info ?? {}), agentProviderSessionId: event.agentProviderSessionId, ...(event.agentProviderSessionLink ? { agentProviderSessionLink: event.agentProviderSessionLink } : {}) }
     }
   }
   return info

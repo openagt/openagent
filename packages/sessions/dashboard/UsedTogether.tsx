@@ -5,7 +5,7 @@ import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-ui-components
 import { timeUntil } from './accounts.js'
 
 // What several accounts are used for together, on the Usage card (#3361): all of them, and each
-// coding agent's, in one card with the accounts (#3367). A bar says how much is left, with a flag at how
+// agent provider's, in one card with the accounts (#3367). A bar says how much is left, with a flag at how
 // much would be on pace (#3410), and a speedometer how fast it goes, with what to do about it: an amount alone
 // does not say it. One colour says the advice in all of them (#3378): green for more, blue on pace, orange and red for less.
 
@@ -29,7 +29,7 @@ export function UsedTogether({
 }: {
   /** Whose accounts they are: `Claude`; with none, they are all the accounts, told by their logos, and drawn larger. */
   name?: string
-  /** The coding agents they are of. */
+  /** The agent providers they are of. */
   logos: readonly ComponentType<{ className?: string; title?: string }>[]
   /** The accounts that count: signed in, not refused, and read. With none, the name stands alone. */
   accounts: readonly CountedAccount[]

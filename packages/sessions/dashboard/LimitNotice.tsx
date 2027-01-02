@@ -5,7 +5,7 @@ import { CodeWords, Button, formatResetMoment, usePolled } from '@openagt/ui/mod
 import type { UiChatPartProps } from '@openagt/sessions/parts'
 import { projectSessions } from './parts/server.js'
 
-// The strip above the chat of a session its coding agent's usage limit stopped: which limit, when
+// The strip above the chat of a session its agent provider's usage limit stopped: which limit, when
 // it resets, and one press that has the session go on from where it stopped, once it can — at the
 // reset, or at once on another account of the computer's with room. Before it, the session read
 // "claude-code exited (1)" and nothing else, and sat there until the person thought to write
@@ -43,7 +43,7 @@ function Stopped({ projectId, sessionId }: Pick<UiChatPartProps, 'projectId' | '
   const [error, setError] = useState<string | null>(null)
   if (!stop) return null
 
-  const agent = stop.agent ?? 'The coding agent'
+  const agent = stop.agent ?? 'The agent provider'
   const limit = `${agent}'s ${limitWindowWords(stop.window)} usage limit`
   const reset = stop.resetsAt <= now
   const said = reset

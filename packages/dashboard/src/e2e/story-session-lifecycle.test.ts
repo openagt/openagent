@@ -43,7 +43,7 @@ test("start a session, watch it live, and read the recorded row when it ends", a
     tail.stop()
 
     // The sidebar row settles to done, carrying what the list renders: the prompt as the label,
-    // the branch the work is on, and the coding agent and model the session's card names.
+    // the branch the work is on, and the agent provider and model the session's card names.
     const meta = await world.waitSession(project, sessionId, 'done')
     assert.equal(meta.intent, 'Add a login page and commit it')
     assert.equal(meta.branch, `agent-${sessionId}`)

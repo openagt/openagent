@@ -4,7 +4,7 @@ import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/agent-driver'
 
 // Adding an account and removing one: a name first, then the person signs in to the account being
-// added. How is the agent's own (`CodingAgent.accounts`): Claude Code makes a login that lasts a year;
+// added. How is the agent's own (`AgentProvider.accounts`): Claude Code makes a login that lasts a year;
 // Codex keeps the account's login in a folder of its own, where it renews it.
 
 /**

@@ -14,7 +14,7 @@ export interface SessionDoing {
    * said from: the tool, what it was given, and the agent's own few words for it.
    */
   step?: { label: string; detail?: string; summary?: string }
-  /** Its coding agent, by id: whose words for its calls say its step. */
+  /** Its agent provider, by id: whose words for its calls say its step. */
   driver?: string
   tool?: string
   calls: number

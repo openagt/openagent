@@ -1,4 +1,4 @@
-// A session of OpenAgent (#3194): what turns a coding agent, run by @openagt/agent-driver, into a session
+// A session of OpenAgent (#3194): what turns an agent provider, run by @openagt/agent-driver, into a session
 // in its own copy, on this computer, and what the scheduler and the dashboard share of it: the
 // session's mark and record, its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordSession, runnerMark, type RunnerMark } from './engine/records.js'
@@ -17,7 +17,7 @@ export { handWhileWorking, type LocalSessions } from './engine/host.js'
 export { localHost as openSessions } from './engine/host.js'
 export { projectSessions, sessionsOf } from './engine/sessions-of.js'
 export { NAME_FILE_ENV, givenName } from './engine/title.js'
-export { addedLine, BACKGROUND_WAITS } from './engine/coding-agent-session.js'
+export { addedLine, BACKGROUND_WAITS } from './engine/agent-provider-session.js'
 export { Told } from './engine/told.js'
 export { actedSince } from './engine/diary-end.js'
 // A session's record: its card and its diary, what the two files hold, and who did what to the session.
@@ -28,8 +28,8 @@ export { listSessions, listCopiedSessions, findCopiedSession, copyHome, findSess
 export { workingCard, wholeDiary, workedIn } from './reads/session-reads.js'
 export type { SessionEvent } from './log/session-event.js'
 export type { LogWindow } from './log/log-window.js'
-// The coding agents of the distribution (#2394): the one a session is on, and the accounts each has.
-export { codingAgent, codingAgents } from './agents.js'
+// The agent providers of the distribution (#2394): the one a session is on, and the accounts each has.
+export { agentProvider, agentProviders } from './agents.js'
 export { defaultsFor } from './profile-agent.js'
 export { startsOn } from './starts-on.js'
 // Their accounts: the lists, the order sessions take them in, their limits, and how full one is.

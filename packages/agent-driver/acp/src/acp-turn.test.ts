@@ -87,7 +87,7 @@ test("a turn's messages, thoughts and tool calls are said in their order, and it
   ])
   assert.equal(turn.isOver(), true, 'stdin is closed, which ends the agent')
   assert.equal(turn.parser.failure(), undefined)
-  assert.deepEqual(turn.parser.result(), { text: 'There is a.ts.', codingAgentSessionId: 's1' })
+  assert.deepEqual(turn.parser.result(), { text: 'There is a.ts.', agentProviderSessionId: 's1' })
 })
 
 test('a call that failed says so with what it printed, and an edit says the lines of each file it changed', () => {

@@ -1,5 +1,5 @@
 // The model and the effort a session is on where none is picked (his ask, 2026-12-01: never "Default",
-// which names nothing): what the coding agent's own settings name, else the model it recommends and
+// which names nothing): what the agent provider's own settings name, else the model it recommends and
 // that model's own level. The launcher and a profile's editor show them as picked, and every start
 // passes them on, a scheduler's as the launcher's (`starts-on.ts`), so what is lit is what runs.
 
@@ -10,7 +10,7 @@ export interface InForce {
   effort?: string
 }
 
-/** What a coding agent runs where nothing is picked, and each of its models' own level. */
+/** What an agent provider runs where nothing is picked, and each of its models' own level. */
 export interface AgentDefaults {
   model?: string
   /** The effort of each model that takes one, by the model's id. */

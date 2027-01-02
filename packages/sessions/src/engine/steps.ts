@@ -13,7 +13,7 @@ import { folderPart } from './folder-part.js'
 import { makePlace, reclaimCopy } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordSession, writeMarker } from './records.js'
-import { detailOf, effortOf, modelOf, sessionTurns } from './coding-agent-session.js'
+import { detailOf, effortOf, modelOf, sessionTurns } from './agent-provider-session.js'
 import type { Step, Steps } from './pipeline.js'
 import type { SessionContext, SessionOutcome, SessionPlugin } from '../plugin.js'
 

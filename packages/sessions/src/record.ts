@@ -69,7 +69,7 @@ export interface SessionCard {
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */
   contextTokens?: number
-  /** How much the model's context holds, as its coding agent said at the session's last turn. */
+  /** How much the model's context holds, as its agent provider said at the session's last turn. */
   contextWindow?: number
   /** Since when its agent's turn is over and it waits, idle, on commands it runs in the background, while the session goes on. */
   backgroundSince?: string

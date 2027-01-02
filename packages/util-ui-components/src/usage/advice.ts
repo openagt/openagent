@@ -1,4 +1,4 @@
-// Whether to use the coding agents more or less than now, so that their usage limits are neither
+// Whether to use the agent providers more or less than now, so that their usage limits are neither
 // reached early nor left unused (#3361): the next 7 days forecast at the pace of the accounts' current weeks. How much
 // is left does not say it alone: 39% left is too little five days before the week resets, and too
 // much a day before.

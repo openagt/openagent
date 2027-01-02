@@ -1,6 +1,6 @@
 {
   "name": "@openagt/browser",
-  "description": "A browser for coding agents: they open, read and click web pages, and you can watch live.",
+  "description": "A browser for agents: they open, read and click web pages, and you can watch live.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -6,7 +6,7 @@ import { findSession } from '../record-store.js'
 import type { Leg } from './leg.js'
 import { stepsOf } from './steps.js'
 import { runSession } from './session.js'
-import { BACKGROUND_WAITS } from './coding-agent-session.js'
+import { BACKGROUND_WAITS } from './agent-provider-session.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeAccounts, testSession } from './session-test-support.js'
 
@@ -44,7 +44,7 @@ test("a session works as its account from its first step: its agent is handed th
       id: 'fake',
       start: async opts => {
         seen.push({ ...(opts.env?.['GH_TOKEN'] !== undefined ? { handed: opts.env['GH_TOKEN'] } : {}), ...(process.env['GH_TOKEN'] !== undefined ? { here: process.env['GH_TOKEN'] } : {}) })
-        return new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts)
+        return new FakeDriver({ turns: [{ text: 'Done.' }], agentProviderSessionId: 's-1' }).start(opts)
       },
     }
     const picked = await runSession(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testSession({ accounts }) })
@@ -66,7 +66,7 @@ test("a session's agent is told, in its framing, to give every wait it leaves in
   const repo = await testRepo()
   try {
     const framed: (string | undefined)[] = []
-    const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }).start(opts))) }
+    const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], agentProviderSessionId: 's-1' }).start(opts))) }
     const session = await runSession(repo, { prompt: 'fix it', driver, now: () => NOW, ...testSession() })
     assert.equal(session.status, 'done')
     assert.deepEqual(framed, [BACKGROUND_WAITS])

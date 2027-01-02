@@ -43,7 +43,7 @@ export interface AcpAccounts {
   bring(conversation: string, account: AgentAccount, env: NodeJS.ProcessEnv): Promise<void>
 }
 
-/** One coding agent that speaks ACP. */
+/** One agent provider that speaks ACP. */
 export interface AcpAgent {
   readonly id: DriverImplId
   /** Its name for a person. */

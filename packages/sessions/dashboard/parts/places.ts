@@ -66,7 +66,7 @@ declare module '@openagt/ui/module' {
      * A control of the message box, writing its module's session options, in the one menu the button
      * under the box opens: its left column (`project`: where the session works, the launcher's
      * only), or a part of its right column: its head, a band over the parts (`head`: the agent
-     * profile, which every pick under it starts from), "Agent" (`agent`: the coding agent, its model
+     * profile, which every pick under it starts from), "Agent" (`agent`: the agent provider, its model
      * and effort), then "This session", the session's setup (`setup`) and, after the shell's own
      * lines there, what the session works with and starts from (`context`: its repos, its branch). Drawn
      * in the launcher, in a session's box, and in a profile's editor (all but `project` and `head`),
@@ -362,7 +362,7 @@ export type UiComposerIn =
 /**
  * One entry of what a control says on the box's menu button: its few words, and the one icon drawn
  * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
- * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
+ * colour: the agent provider's mark before its model), or an `icon`. Both kept the same from render to
  * render: a module's own icon, or a logo's text. With a `share`, a ring stands in the icon's place,
  * filled as far as what is left: of the account a session takes (#2674).
  */
@@ -380,7 +380,7 @@ export interface UiControlSaid {
   words: string
   /**
    * Fewer words, said on the menu button itself, after the project: one entry each, its icon before
-   * it (#2501): the model and its effort ("Opus 5.5 Low") after the coding agent's mark, the account
+   * it (#2501): the model and its effort ("Opus 5.5 Low") after the agent provider's mark, the account
    * after a person's.
    */
   short?: readonly UiSaidEntry[]

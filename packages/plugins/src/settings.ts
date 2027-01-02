@@ -21,7 +21,7 @@ export interface Setting<T> {
   /** A saved value read back; none for one that is not valid, and the default applies then. */
   parse(value: unknown): T | undefined
   /**
-   * A pick each person makes for themselves (the coding agent of their next session): on a computer
+   * A pick each person makes for themselves (the agent provider of their next session): on a computer
    * shared by a team, a teammate's is kept apart from the computer's, which stays its first owner's.
    */
   readonly perPerson?: true

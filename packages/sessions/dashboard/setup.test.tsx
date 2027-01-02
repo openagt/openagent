@@ -21,7 +21,7 @@ function hostAnswering(answers: Record<string, unknown>) {
   return { host: fakeHost('@openagt/sessions', { callComputer }), callComputer }
 }
 
-describe('the fixes of the coding agents’ items', () => {
+describe('the fixes of the agent providers’ items', () => {
   test('an item about the session to start installs the agent it names, with the command its package declared', async () => {
     const { host, callComputer } = hostAnswering({ install: { ok: true } })
     expect(await installFix.run!(host, { item: 'agent:claude-code' })).toEqual({ ok: true })
@@ -33,7 +33,7 @@ describe('the fixes of the coding agents’ items', () => {
     const { host } = hostAnswering({ states: [CLAUDE_MISSING, CODEX_OUT], adding: {} })
     const Dialog = connectFix.Dialog!
     renderWithHost(<Dialog on={{ item: 'connect' }} onDone={() => {}} />, host)
-    const window = await screen.findByRole('dialog', { name: 'Connect a coding agent' })
+    const window = await screen.findByRole('dialog', { name: 'Connect an agent provider' })
     expect(await within(window).findByRole('button', { name: 'Install Claude Code' })).toBeTruthy()
     expect(within(window).getByText('curl -fsSL https://claude.ai/install.sh | bash')).toBeTruthy()
     const connect = within(window).getByRole('button', { name: 'Connect Codex' })

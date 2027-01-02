@@ -801,7 +801,7 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
     expect(screen.getByText('the logo', { selector: 'span' })).toBeTruthy()
   })
 
-  test("OpenAgent's marks of the coding agents are drawn from the module's own files, at the size asked, never from where the text points", () => {
+  test("OpenAgent's marks of the agent providers are drawn from the module's own files, at the size asked, never from where the text points", () => {
     const assets = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets'
     const byline = [
       `<img src="${assets}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5`,

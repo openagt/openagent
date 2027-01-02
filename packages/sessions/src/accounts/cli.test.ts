@@ -13,7 +13,7 @@ import { runCli, USAGE } from './cli.js'
 import { testLogins } from './test-logins.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 
-// The command, on coding agents of a test's own (`test-logins.ts`): what each agent does with its
+// The command, on agent providers of a test's own (`test-logins.ts`): what each agent does with its
 // logins is its adapter's, tested there.
 
 interface Run {
@@ -442,12 +442,12 @@ test('a command that cannot be read says what was wrong and where the usage is, 
     assert.deepEqual(await readFile(accountsPath('claude', env), 'utf8').catch(() => 'no file'), 'no file')
   }))
 
-test('a command with no coding agent handed down to it says so: there is no list to read or change', () =>
+test('a command with no agent provider handed down to it says so: there is no list to read or change', () =>
   inDir(async env => {
     for (const argv of [['list'], ['add', 'claude', 'Rom']]) {
       const none = await run(argv, env, { logins: () => Promise.resolve([]) })
       assert.equal(none.code, 1, argv.join(' '))
-      assert.match(none.err.join('\n'), /No coding agent was handed down to this process/)
+      assert.match(none.err.join('\n'), /No agent provider was handed down to this process/)
     }
     assert.equal((await run(['--help'], env, { logins: () => Promise.resolve([]) })).code, 0)
   }))

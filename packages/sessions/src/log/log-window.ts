@@ -115,7 +115,7 @@ export function withoutLongTexts(event: SessionEvent): SessionEvent {
 
 /** What a line before a window says that the page still reads: see {@link LogWindow.earlier}. `inTurn`: the line is of the turn the window cuts through. */
 function readEarlier(event: SessionEvent, inTurn: boolean): SessionEvent | undefined {
-  if (event.kind === 'session' || event.kind === 'coding-agent-session' || event.kind === 'usage' || event.kind === 'error') return event
+  if (event.kind === 'session' || event.kind === 'agent-provider-session' || event.kind === 'usage' || event.kind === 'error') return event
   if (event.kind !== 'driver') return undefined
   const driven = event.event
   if (driven.type === 'error') return event

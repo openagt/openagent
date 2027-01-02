@@ -6,7 +6,7 @@ const answers: Record<string, unknown> = {}
 const callComputer = async (name: string): Promise<ModuleCallResult> => ({ ok: true, output: answers[name] })
 vi.mock('@openagt/ui/module', async original => ({ ...(await original<object>()), serverPart: () => ({ callComputer }) }))
 
-const { useCodingAgentAccounts } = await import('./accounts.js')
+const { useAgentProviderAccounts } = await import('./accounts.js')
 
 const HOUR = 60 * 60_000
 const week = (percentUsed: number) => ({ window: 'seven_day', percentUsed, resetsAt: Date.now() + 72 * HOUR })
@@ -18,7 +18,7 @@ beforeEach(() => {
 
 /** The accounts once read, as a page shows them. */
 async function accounts() {
-  const { result } = renderHook(() => useCodingAgentAccounts())
+  const { result } = renderHook(() => useAgentProviderAccounts())
   expect(result.current).toBeUndefined()
   await waitFor(() => expect(result.current).toBeDefined())
   return result.current!.accounts.map(({ Logo: _logo, counted, ...account }) => ({ ...account, ...(counted ? { used: counted.percentUsed, capacity: counted.capacity } : {}) }))

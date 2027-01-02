@@ -27,7 +27,7 @@ export interface ModuleSession {
   person?: string
   /** What it cost so far, in US dollars. */
   cost?: number
-  /** The coding agent that runs it, by its id, its model, and how hard it thinks (`high`). */
+  /** The agent provider that runs it, by its id, its model, and how hard it thinks (`high`). */
   driver?: string
   model?: string
   effort?: string

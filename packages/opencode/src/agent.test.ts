@@ -9,7 +9,7 @@ import { AcpDriver } from '@openagt/agent-driver-acp'
 import { opencodeAgent, type OpencodeChecks } from './agent.js'
 import module from './module.js'
 
-// OpenCode as a coding agent a session is on, and the plugin that gives it.
+// OpenCode as an agent provider a session is on, and the plugin that gives it.
 
 const personal = { memory: true, connectors: true, skills: true }
 

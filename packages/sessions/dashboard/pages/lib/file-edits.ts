@@ -14,7 +14,7 @@ export interface ChangedFile {
   created: boolean
 }
 
-/** A path inside the session's copy, said from the copy: the coding agents name a file by its whole path. */
+/** A path inside the session's copy, said from the copy: the agent providers name a file by its whole path. */
 export function inCopy(path: string, workspace: string | undefined): string {
   const root = workspace?.replace(/\/+$/, '')
   return root && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
@@ -44,7 +44,7 @@ export function inProject(path: string, workspace: string | undefined): boolean 
   return root === undefined || !path.startsWith('/') || path.startsWith(`${root}/`)
 }
 
-/** What one edit says it did to one file, as its coding agent reports it. */
+/** What one edit says it did to one file, as its agent provider reports it. */
 export interface FileEdit {
   path: string
   added: number

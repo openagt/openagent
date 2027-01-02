@@ -15,7 +15,7 @@ export interface ActiveSession {
   /** Which run this is (#738): a project can have several in flight, one per copy. */
   sessionId: string
   status: SessionMetaStatus
-  /** The coding agent it is on, by its id, and the account of that agent's, as its record last said. */
+  /** The agent provider it is on, by its id, and the account of that agent's, as its record last said. */
   driver?: string
   codingAccount?: string
   /** What the user asked to build (the agent's `scope` event). */

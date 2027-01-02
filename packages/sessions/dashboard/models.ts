@@ -1,7 +1,7 @@
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import type { AgentOffered } from '../src/in-dashboard/server.js'
 
-// The coding agents and their models as the agent menu offers them: what each agent answered when
+// The agent providers and their models as the agent menu offers them: what each agent answered when
 // it was asked, so the menu offers what the agent's own picker offers, by the agent's own names.
 
 /** A model the menu offers: its id, and its name as its agent says it. */
@@ -14,7 +14,7 @@ export interface ModelOption {
   mayTrain?: true
 }
 
-/** A coding agent the menu offers: its id, its name, its mark, its models, and why it lists none. */
+/** An agent provider the menu offers: its id, its name, its mark, its models, and why it lists none. */
 export interface AgentOption {
   value: string
   label: string
@@ -37,7 +37,7 @@ export interface AgentOption {
   missing?: true
 }
 
-/** Every coding agent with the models it listed, by the names it gives them, or a line saying why there are none. */
+/** Every agent provider with the models it listed, by the names it gives them, or a line saying why there are none. */
 export function agentOptions(agents: readonly AgentOffered[] | undefined): AgentOption[] {
   return (agents ?? []).map(agent => {
     const answer = agent.models
@@ -128,7 +128,7 @@ export function modelWindow(agent: AgentOffered | undefined, id: string | undefi
 }
 
 /**
- * The effort levels the picked model offers, as the coding agent lists them and in its own order
+ * The effort levels the picked model offers, as the agent provider lists them and in its own order
  * (`DriverModel.efforts`). Empty for a model that takes none, for an agent that could not list its
  * models, and before it has answered: the menu then has no such part.
  */

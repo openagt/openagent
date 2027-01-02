@@ -60,7 +60,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * under the thread's address until it takes them (`owedForPath`).
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
- * on with it at once: its automation's cap is held by another session, the usage limit is reached, the coding agent is
+ * on with it at once: its automation's cap is held by another session, the usage limit is reached, the agent provider is
  * not ready. Its 👀 stays: while something handed is not taken, every look hands it again, until
  * it is, so it is read in the end (taking it back while it waits made it flicker): as it was told,
  * when nothing changed on GitHub since, else read anew, with no second 👀.
@@ -107,7 +107,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * takes nothing (#3323): asked in one call, only when a session would start, and kept in the cache.
  *
  * A session started for a thread is whoever called's, the first of them when several called the same
- * agent there at once: its record, its picture, its accounts at the coding agent and its picks are
+ * agent there at once: its record, its picture, its accounts at the agent provider and its picks are
  * theirs, whichever agent account it works as. On a computer shared by a team (Team mode), it works
  * as the account the call named when it is a teammate's (brillout's `@suleimansh-agent` works as
  * suleimansh-agent, in brillout's session); else as the agent account of its caller: the one they added in Settings › Accounts, the one they picked for their sessions

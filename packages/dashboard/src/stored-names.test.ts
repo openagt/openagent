@@ -9,8 +9,8 @@ import { test } from 'node:test'
 import { nodeGitRunner } from '@openagt/git'
 import { convertStoredNames } from './stored-names.js'
 
-// The files as an OpenAgent before #3454 wrote them, by hand, in its words: never with the packages'
-// own helpers, which know the new ones only.
+// The files as an OpenAgent before #3454, and one before #3481, wrote them, by hand, in its words: never
+// with the packages' own helpers, which know the new ones only.
 
 const ID = '2026-12-28T20-00-00-000Z'
 const NO_PROJECT = '2026-12-29T20-00-00-000Z'
@@ -61,12 +61,12 @@ const before = ({ at, shop, home }: Computer): Record<string, unknown> => {
 
 /** The same computer's files in the new words. */
 const after = ({ at, shop, home }: Computer): Record<string, unknown> => {
-  const card = { id: ID, startedAt: '2026-12-28T20:00:00.000Z', status: 'done', intent: '/reply', caller: { runner: { host: 'this-box', resumed: { by: 'reply', at: '2026-12-28T21:00:00.000Z' } }, codingAgentSessionId: 'c-1', codingAgentSessionCost: { id: 'c-1', usd: 2 } } }
+  const card = { id: ID, startedAt: '2026-12-28T20:00:00.000Z', status: 'done', intent: '/reply', caller: { runner: { host: 'this-box', resumed: { by: 'reply', at: '2026-12-28T21:00:00.000Z' } }, agentProviderSessionId: 'c-1', agentProviderSessionCost: { id: 'c-1', usd: 2 } } }
   const log = [
     { kind: 'start', prompt: '/reply', attachedParts: [{ length: 3, plugin: '@openagt/automations' }, { length: 2 }], by: { openagent: 'scheduler', automation: 'reply', for: 'brillout' } },
-    { kind: 'coding-agent-session', codingAgentSessionId: 'c-1' },
+    { kind: 'agent-provider-session', agentProviderSessionId: 'c-1' },
     { kind: 'said', text: 'The table has a "row" and a "sessionId".' },
-    { kind: 'result', text: 'Done.', codingAgentSessionId: 'c-1' },
+    { kind: 'result', text: 'Done.', agentProviderSessionId: 'c-1' },
   ]
   const mine = at('openagent', 'projects', 'github.com', 'me', 'shop')
   return {
@@ -206,12 +206,59 @@ test('a session at work pauses first, and what its process, of the version befor
       assert.deepEqual((await ended).map(([code, signal]) => signal ?? code), [0, 'SIGTERM'])
       assert.deepEqual(said, ["◆ a session pauses while OpenAgent's files are updated, then goes on"])
       const converted = JSON.parse(await readFile(card.replace('/agents/', '/sessions/'), 'utf8')) as unknown
-      assert.deepEqual(converted, { id: ID, status: 'paused', caller: { codingAgentSessionId: 'c-2' } })
+      assert.deepEqual(converted, { id: ID, status: 'paused', caller: { agentProviderSessionId: 'c-2' } })
     } finally {
       session.kill('SIGKILL')
       scheduler.kill('SIGKILL')
     }
   })
+})
+
+test('on a computer whose files have the names of #3454 already, "coding agent" becomes "agent provider" once: a session at work pauses first, and a text that says an old name stays', async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-stored-names-')))
+  const at = (...path: string[]): string => join(dir, 'config', ...path)
+  const env = { XDG_CONFIG_HOME: at() }
+  const shop = join(dir, 'shop')
+  const mine = at('openagent', 'projects', 'github.com', 'me', 'shop')
+  const write = async (path: string, text: string): Promise<void> => {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, text)
+  }
+  const lines = (...all: object[]): string => all.map(line => `${JSON.stringify(line)}\n`).join('')
+  const card = join(mine, 'sessions', 'me@x', `${ID}.json`)
+  const log = join(mine, 'sessions', 'me@x', `${ID}.jsonl`)
+  const elsewhere = join(mine, 'sessions-elsewhere', 'me@x', `${NO_PROJECT}.json`)
+  const inCopy = join(shop, '.branches', `agent-${ID}`, '.openagent', `${ID}.jsonl`)
+  const marker = at('openagent-computer', 'stored-names.json')
+  const said = { kind: 'action', label: 'Edit', detail: '{"codingAgentSessionId": "c-1"}' }
+  // Its process, of the version before: told to pause, it records the session paused, in its own words, and ends.
+  const session = spawn(process.execPath, ['-e', `process.on('SIGUSR2', () => { require('fs').writeFileSync(${JSON.stringify(card)}, JSON.stringify({ id: '${ID}', status: 'paused', caller: { codingAgentSessionId: 'c-2', codingAgentSessionCost: { id: 'c-2', usd: 2 } } })); process.exit(0) }); console.log('up'); setInterval(() => {}, 1000)`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const ended = once(session, 'exit')
+  try {
+    await once(session.stdout!, 'data')
+    await write(at('openagent-computer', 'data', 'settings.json'), JSON.stringify({ 'projects.list': [{ id: 'shop', path: shop }] }))
+    await write(marker, JSON.stringify({ converted: '2027-01-01T23:45:58.312Z' }))
+    await write(card, JSON.stringify({ id: ID, status: 'running', caller: { codingAgentSessionId: 'c-2' } }))
+    await write(log, lines({ kind: 'start', prompt: 'Go.' }, { kind: 'coding-agent-session', codingAgentSessionId: 'c-2', at: 'now' }, said, { kind: 'result', text: 'Done.', codingAgentSessionId: 'c-2', codingAgentSessionLink: 'https://x.dev/c-2' }))
+    await write(elsewhere, JSON.stringify({ id: NO_PROJECT, caller: { codingAgentSessionId: 'c-3' } }))
+    await write(inCopy, lines({ kind: 'coding-agent-session', codingAgentSessionId: 'c-2' }))
+    await write(join(shop, '.agent-runner', 'sessions', `${ID}.lock`), `${session.pid}\n`)
+
+    await convertStoredNames(env, { everyMs: 20 })
+    assert.deepEqual(await ended, [0, null])
+    const json = async (path: string): Promise<unknown> => JSON.parse(await readFile(path, 'utf8'))
+    assert.deepEqual(await json(card), { id: ID, status: 'paused', caller: { agentProviderSessionId: 'c-2', agentProviderSessionCost: { id: 'c-2', usd: 2 } } })
+    assert.equal(await readFile(log, 'utf8'), lines({ kind: 'start', prompt: 'Go.' }, { kind: 'agent-provider-session', agentProviderSessionId: 'c-2', at: 'now' }, said, { kind: 'result', text: 'Done.', agentProviderSessionId: 'c-2', agentProviderSessionLink: 'https://x.dev/c-2' }))
+    assert.deepEqual(await json(elsewhere), { id: NO_PROJECT, caller: { agentProviderSessionId: 'c-3' } })
+    assert.equal(await readFile(inCopy, 'utf8'), lines({ kind: 'agent-provider-session', agentProviderSessionId: 'c-2' }))
+    assert.equal(((await json(marker)) as { converted: string }).converted, '2027-01-01T23:45:58.312Z')
+
+    await write(join(shop, '.agent-runner', 'sessions', `${ID}.lock`), `${process.ppid}\n`)
+    await convertStoredNames(env, { kill: () => assert.fail('once done, no session is paused again') })
+  } finally {
+    session.kill('SIGKILL')
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('a computer with no file of OpenAgent yet has nothing to convert', async () => {

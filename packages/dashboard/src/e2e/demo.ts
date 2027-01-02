@@ -135,7 +135,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   const killCli = (): void => signalGroup('SIGKILL')
   /**
    * End what the dashboard started and left behind in its group, then remove the home. Retried: what
-   * the dashboard started on its own (a coding agent's CLI asked for its usage) can still be writing
+   * the dashboard started on its own (an agent provider's CLI asked for its usage) can still be writing
    * into the home for a moment after the dashboard is gone. A home left behind is said, not thrown,
    * so it never hides why the demo stopped.
    */

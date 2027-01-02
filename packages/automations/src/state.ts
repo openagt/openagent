@@ -19,7 +19,7 @@ import { readPicks, samePicks, savePicks } from './picks.js'
  * is, so no tracked file changes and nothing rides a sweeping `git add -A`.
  *
  * What is here is what would otherwise live in a process's memory: whether the scheduler is on,
- * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for an automation here, how far this computer's sessions of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
+ * whether it should outlive whatever started it, the number of agents at once, the agent provider, model, effort and account a person set for an automation here, how far this computer's sessions of an automation publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
  * decided per automation. A restart loses nothing. Which automations this computer switched on, and the
  * pace a person set for one here, are OpenAgent's settings (`picks.ts`): the state as read and
  * written holds them, and the file does not.
@@ -58,7 +58,7 @@ export interface ListedAutomation {
   checkEvery?: string
   /** What the automation's skill does, in the skill's own words, when it says. */
   description?: string
-  /** Whether the automation's check prints one item per session: a session it resumes, on that session's own coding agent and model, or what a new session is for. */
+  /** Whether the automation's check prints one item per session: a session it resumes, on that session's own agent provider and model, or what a new session is for. */
   each?: true
   /** How many sessions of the automation its skill lets be in flight at once, when it is more than one. */
   agents?: number
@@ -72,13 +72,13 @@ export interface ListedAutomation {
   withPlugin?: string
   /** How its sessions end, in one line, for an automation whose sessions publish nothing a person picks. */
   finishes?: string
-  /** The coding agent the automation is made for: the one its skill names, else Claude Code when it can run the automation, else the one that can. */
+  /** The agent provider the automation is made for: the one its skill names, else Claude Code when it can run the automation, else the one that can. */
   agent: AgentName
   /** The model its skill names, when it names one. */
   model?: string
-  /** The coding agent that model is a model of: the one the skill names, Claude Code when it names none. Said with the model. */
+  /** The agent provider that model is a model of: the one the skill names, Claude Code when it names none. Said with the model. */
   modelAgent?: AgentName
-  /** The coding agents that can run the automation: those whose own skills folder holds its skill; every one for an automation kept on this computer. */
+  /** The agent providers that can run the automation: those whose own skills folder holds its skill; every one for an automation kept on this computer. */
   able: AgentName[]
 }
 
@@ -113,13 +113,13 @@ export interface State {
   paces?: Record<string, PacePick>
   /** This computer's number of sessions of an automation in flight at once, kept only where a person set one: an automation without one has its skill's number. */
   agents?: Record<string, number>
-  /** The coding agent this computer's sessions of an automation are on, kept only where a person picked one: an automation without one is on the agent its skill is made for. */
+  /** The agent provider this computer's sessions of an automation are on, kept only where a person picked one: an automation without one is on the agent its skill is made for. */
   runsOn?: Record<string, AgentName>
-  /** The model this computer's sessions of an automation start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the automation runs on that agent. */
+  /** The model this computer's sessions of an automation start on, kept only where a person picked one, with the agent provider it was picked for: a model is one agent's, and the pick holds only while the automation runs on that agent. */
   models?: Record<string, ModelPick>
-  /** How hard this computer's sessions of an automation think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the automation runs on that model. */
+  /** How hard this computer's sessions of an automation think, kept only where a person picked a level, with the agent provider and the model it was picked for: a level is one model's, and the pick holds only while the automation runs on that model. */
   efforts?: Record<string, EffortPick>
-  /** The account of its coding agent's this computer's sessions of an automation start on, kept only where a person picked one, with the agent it is an account of: an automation without one starts on whichever of the agent's accounts has room. */
+  /** The account of its agent provider's this computer's sessions of an automation start on, kept only where a person picked one, with the agent it is an account of: an automation without one starts on whichever of the agent's accounts has room. */
   accounts?: Record<string, AccountPick>
   /** The scheduler's own process, while `start` has one running. */
   pid?: number
@@ -137,20 +137,20 @@ export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
 export const PUBLISH_PICKS: readonly PublishPick[] = ['pr', 'merge']
 
-/** A person's pick of a model for one automation: the model's id, and the coding agent it is a model of. */
+/** A person's pick of a model for one automation: the model's id, and the agent provider it is a model of. */
 export interface ModelPick {
   agent: AgentName
   model: string
 }
 
-/** A person's pick of how hard one automation's sessions think: a level of one model of one coding agent. */
+/** A person's pick of how hard one automation's sessions think: a level of one model of one agent provider. */
 export interface EffortPick {
   agent: AgentName
   model: string
   effort: string
 }
 
-/** A person's pick of the account one automation's sessions start on: an account of one coding agent's, by its name. */
+/** A person's pick of the account one automation's sessions start on: an account of one agent provider's, by its name. */
 export interface AccountPick {
   agent: AgentName
   account: string
@@ -248,7 +248,7 @@ export function withPick<K extends PickKey>(state: KeptState, key: K, automation
 
 /**
  * The state with nothing of one automation left: its switch, its publish pick, its pace, its number
- * of agents, its coding agent, its model, its effort and its account. What an automation saved anew under a name starts from: a switch left on for an
+ * of agents, its agent provider, its model, its effort and its account. What an automation saved anew under a name starts from: a switch left on for an
  * automation of that name that is gone would start the new one unasked.
  */
 export function withoutAutomation(state: KeptState, automation: string): KeptState {
@@ -366,7 +366,7 @@ export function capInForce(state: State, automation: { name: string; cap: number
 }
 
 /**
- * The coding agent a session of an automation is on, on this computer: the one a person picked here, else
+ * The agent provider a session of an automation is on, on this computer: the one a person picked here, else
  * the one the automation is made for ({@link homeAgent}). The state is a file a person may edit: a
  * word that names no agent is no pick.
  */
@@ -411,7 +411,7 @@ export function accountInForce(state: State, automation: string, agent: AgentNam
   return typeof pick.account === 'string' && pick.account.trim() ? pick.account : undefined
 }
 
-/** The state with the coding agent of one automation picked, or the pick taken back when there is none. The model, the effort and the account picked for the automation go with it either way: each is one agent's. */
+/** The state with the agent provider of one automation picked, or the pick taken back when there is none. The model, the effort and the account picked for the automation go with it either way: each is one agent's. */
 export function withAgent(state: State, automation: string, agent: AgentName | undefined): State {
   return withPick(withPick(withPick(withPick(state, 'models', automation, undefined), 'efforts', automation, undefined), 'accounts', automation, undefined), 'runsOn', automation, agent)
 }

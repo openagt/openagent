@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
 import { ButtonLink, ClockedPersonMark, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, useIsMobile, useModuleHost, useSessionsAt } from '@openagt/ui/module'
-import { SessionMark, sessionLineTone, sessionState, useCodingAgents, sessionWord, usePinnedSessions, type CodingAgent, sessionName } from '@openagt/sessions/parts'
+import { SessionMark, sessionLineTone, sessionState, useAgentProviders, sessionWord, usePinnedSessions, type AgentProvider, sessionName } from '@openagt/sessions/parts'
 import { useEndReached } from './log-shown.js'
 import { sortSessions } from './recents-sort.js'
 import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessionList, type ListedSession, type SessionPerson, type SessionRow } from './sessions.js'
@@ -64,8 +64,8 @@ function standingSaid(session: SessionRow, standing: Standing): string {
   return chipOf(standing) === 'done' ? `${said} in ${length}` : `${said} after ${length}`
 }
 
-/** The coding agent that ran it and its model, by the names the agent gives them ("Claude Code · Opus 5.5"). */
-function agentSaid(session: SessionRow, agents: CodingAgent[]): ReactNode {
+/** The agent provider that ran it and its model, by the names the agent gives them ("Claude Code · Opus 5.5"). */
+function agentSaid(session: SessionRow, agents: AgentProvider[]): ReactNode {
   const by = agents.find(option => option.value === session.driver)
   const model = session.model && (by?.models.find(option => option.value === session.model)?.label ?? session.model)
   return <Facts facts={[by?.label ?? session.driver, model]} />
@@ -134,7 +134,7 @@ export function LogsPage() {
     // As wide as the most pull requests a row names: the rows' numbers line up.
     prs: Math.max(0, ...rows.map(row => row.session.prs.length)),
   }
-  const agents = useCodingAgents()
+  const agents = useAgentProviders()
   const phone = useIsMobile()
 
   return (

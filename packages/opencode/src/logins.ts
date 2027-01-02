@@ -7,7 +7,7 @@ import { hasModel, listProviders, signInAt, signOutAt } from './providers.js'
 import { onServer, type OnServer } from './server.js'
 
 /**
- * OpenCode's accounts on this computer (`CodingAgent.accounts`, the list `opencode`): the person's own,
+ * OpenCode's accounts on this computer (`AgentProvider.accounts`, the list `opencode`): the person's own,
  * and the ones added beside it. An account is a person, with every login they have in OpenCode; it
  * has the models of those, and the free ones, which need no login: the person's own can always take a
  * session. OpenCode says nothing of how much is left of an account.
@@ -24,7 +24,7 @@ export function opencodeLogins(server: OnServer = onServer): AgentLogins {
       return logins.length > 0 ? { logins } : {}
     },
     signOut: async env => void forgetLogins(accountFile(OWN, env)),
-    signIn: async () => ({ ok: false, error: 'Say which provider to sign in to.' }),
+    signIn: async () => ({ ok: false, error: 'Say which model provider to sign in to.' }),
     isSignInCode: code => /^\S{6,}$/.test(code),
     async forget(account, env) {
       if (account.login === undefined) return

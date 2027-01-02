@@ -16,7 +16,7 @@ export interface Member {
   you?: true
   /** How many sessions they started. */
   sessions: number
-  /** What those sessions cost, in US dollars. A session whose coding agent says no cost (Codex) counts as none. */
+  /** What those sessions cost, in US dollars. A session whose agent provider says no cost (Codex) counts as none. */
   cost: number
   /** When they started the last of them, ISO. */
   lastAt?: string

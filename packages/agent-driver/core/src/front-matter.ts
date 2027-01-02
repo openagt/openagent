@@ -1,5 +1,5 @@
-// The front matter of a Markdown file, the lines between two `---` at its top, read as far as a coding
-// agent's own files need it: one key's words, or its list of words. It is YAML, of which this reads what
+// The front matter of a Markdown file, the lines between two `---` at its top, read as far as an agent
+// provider's own files need it: one key's words, or its list of words. It is YAML, of which this reads what
 // people write there (words, quoted or not, over several lines or as a block; a list, on one line or one
 // item a line), so that the package needs no YAML parser. A value of any other kind reads as none.
 

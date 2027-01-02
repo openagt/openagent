@@ -14,8 +14,8 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
 
 /**
  * One tick (#1774): sweep, read the schedule, and for each automation decide in
- * the cheapest order — can the coding agent run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
- * due, is its cap reached, is its skill where a session's copy starts, can the coding agent start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
+ * the cheapest order — can the agent provider run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
+ * due, is its cap reached, is its skill where a session's copy starts, can the agent provider start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A session its check started is handed
  * what the check printed, with its prompt. An automation with `each` has a line for each item its check
  * prints: a session it resumes, or a new one it starts for what the item names.
@@ -47,7 +47,7 @@ export interface TickDeps {
   findSession: (id: string) => Promise<SessionCard | undefined>
   /** Whether a process of the session holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
-  /** Whether a coding agent's CLI can start a session: a missing or signed-out one starts nothing. */
+  /** Whether an agent provider's CLI can start a session: a missing or signed-out one starts nothing. */
   ready: (agent: AgentName, on: { caller?: TeamCaller | undefined; profile?: string | undefined }) => Promise<DriverReadiness>
   /** An agent's accounts the project's sessions use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A session for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
@@ -124,7 +124,7 @@ export type StartedNow = { ok: true; session: LastSession; resumed?: true } | { 
  * without waiting for its pace, and however near the usage limit is, as for any session a person starts. The
  * rest holds as on a tick: an automation with a check starts only when the check finds work, and its
  * session is handed what the check printed; the cap, where a session's copy starts and whether the
- * coding agent can start are as on a tick. Nothing is swept: the
+ * agent provider can start are as on a tick. Nothing is swept: the
  * sweep is the scheduler's, and a second sweeper could take a session the scheduler is starting for
  * one that never began.
  *
@@ -142,11 +142,11 @@ export async function startNow(deps: TickDeps, automation: Automation, clock: ()
 
 /** What a tick reads once and holds for every automation it decides: each reading spawns the agent's CLI. */
 interface Readings {
-  /** Per coding agent. */
+  /** Per agent provider. */
   readiness: Record<string, DriverReadiness>
-  /** The accounts sessions take, per coding agent, and per teammate a session is for ({@link accountsOf}). */
+  /** The accounts sessions take, per agent provider, and per teammate a session is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
-  /** How full each account asked about is, per coding agent and account ({@link usageOf}): one that could not be read is not asked again either. */
+  /** How full each account asked about is, per agent provider and account ({@link usageOf}): one that could not be read is not asked again either. */
   usage: Record<string, Promise<readonly UsageWindow[] | undefined>>
 }
 
@@ -180,11 +180,11 @@ async function decisions(deps: TickDeps, automation: Automation, held: Readings)
 /** Whether an automation is due now, and what its check found when it has one: what a start and a resume both go on from. */
 type Asked = { now: Date; found?: { stdout: string; lastRun: string } }
 
-/** The questions every automation is asked first, in the cheapest order: can its coding agent run it, is it switched on here, is it due by its pace, does its check find work. */
+/** The questions every automation is asked first, in the cheapest order: can its agent provider run it, is it switched on here, is it due by its pace, does its check find work. */
 async function ask(deps: TickDeps, automation: Automation, byHand?: { late: () => boolean }): Promise<Asked | Decided> {
-  // An automation with each is asked per item: a session it resumes is on its own coding agent.
+  // An automation with each is asked per item: a session it resumes is on its own agent provider.
   if (!automation.each) {
-    // The coding agent the session would be on: this computer's pick, else what the automation's skill is made for.
+    // The agent provider the session would be on: this computer's pick, else what the automation's skill is made for.
     // An automation kept on this computer is no skill: a session is handed its text, so no folder and no commit has to hold it.
     const agent = agentInForce(deps.state, automation)
     if (!ableAgents(automation).includes(agent)) return { outcome: notACommandOf(automation, agent) }
@@ -218,13 +218,13 @@ async function ask(deps: TickDeps, automation: Automation, byHand?: { late: () =
 }
 
 /**
- * Start one session of an automation that is due: its cap, where a session's copy starts, its coding agent,
+ * Start one session of an automation that is due: its cap, where a session's copy starts, its agent provider,
  * the usage limit, then its marker and its process. For an item of an automation with `each`, the session is handed
  * the item's words, works on its branch when it names one, and its marker names what it is for:
  * `resumed` are the automation's sessions resumed in this tick, in flight with the rest though no record says so yet.
  */
 async function start(deps: TickDeps, automation: Automation, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
-  // The coding agent the session is on, and its model: this computer's picks, else what the automation's skill is made for, else
+  // The agent provider the session is on, and its model: this computer's picks, else what the automation's skill is made for, else
   // the person's Default profile's for that agent, else the one the agent runs where nothing is picked. The effort is the one picked
   // here for that model, else that profile's, which goes with its model, else the model's own: an effort is a level of one model. The account is the one picked here, else that profile's, else the one with room that resets first.
   // A session a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
@@ -315,7 +315,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
 
 /**
  * Each item an automation's check printed, one line each: the sessions it names resumed first, then a session
- * started for each new thing it names. A session goes on with the coding agent, model and publish
+ * started for each new thing it names. A session goes on with the agent provider, model and publish
  * level its record names, so readiness and the usage limit are asked per session, for its own agent and
  * model, the limit not for a person's direct instruction; one that cannot go now says why, and its check
  * names it again at a later tick. Only this
@@ -431,7 +431,7 @@ async function accountsOf(deps: MayStartDeps, held: Readings, agent: AgentName, 
   return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
 }
 
-/** The accounts sessions take, for `caller` when it is a teammate's, of every coding agent: each list read once a tick, and how full one is only when asked. */
+/** The accounts sessions take, for `caller` when it is a teammate's, of every agent provider: each list read once a tick, and how full one is only when asked. */
 async function everyAccountOf(deps: MayStartDeps, held: Readings, caller?: TeamCaller): Promise<AutomationAccount[]> {
   const lists = await Promise.all(AGENTS.map(async agent => (await accountsOf(deps, held, agent, caller)).map(account => ({ agent, account, usage: () => usageOf(deps, held, agent, account) }))))
   return lists.flat()

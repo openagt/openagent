@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { CHANGE_BACK_MS, READ_MOST_MS, isUnreachable, knowModuleReads, rpc } from './rpc.js'
 
 // What reaches OpenAgent for an optional argument left out. JSON writes a trailing `undefined` as
-// `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
+// `null`, and the launcher's check, asked with no agent provider picked, ran `--driver null`.
 
 afterEach(() => {
   vi.unstubAllGlobals()

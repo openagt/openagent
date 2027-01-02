@@ -36,7 +36,7 @@ import { UNANSWERED_MS, isNotice, isOverNow, notGoingOn, postNotice, settleOwed 
  * starts a session with no project for the thread (`for`: its address), whoever called's, as the
  * account: it clones the repository into its own folder, pushing to the account's fork when it
  * cannot write there (`github fork`). Not when that account's 👀 is on the call already: another
- * computer holding the account took it. A session that cannot start now (its coding agent not
+ * computer holding the account took it. A session that cannot start now (its agent provider not
  * ready), or whose session did not take it (its process refused it), leaves the call unheard, its 👀
  * taken back, and the next look tries again. On a thread the account opened itself, every word of
  * OpenAgent's people starts one, a call or not, so none is dropped for want of its session (#3035);

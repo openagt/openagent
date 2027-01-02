@@ -58,16 +58,16 @@ vi.mock('./components/SettingsPage.js', async () => {
       createElement('p', null, `its project: ${scope ?? 'every project'}`),
       createElement('p', null, `its item: ${openItem ?? 'none'}`),
       createElement('p', null, `its saves: ${useContext(OpenAgentDownContext) ? 'off' : 'on'}`),
-      createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
+      createElement('button', { onClick: () => onEntry('sessions') }, 'to Sessions'),
       createElement('button', { onClick: onClose }, 'shut the dialog'),
       openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
-      createElement('button', { onClick: () => host?.openSettings('agent') }, 'a link to Agent'),
+      createElement('button', { onClick: () => host?.openSettings('sessions') }, 'a link to Sessions'),
     )
   }
   const entries = { yours: ['Accounts', 'Appearance'].map(title => ({ id: title.toLowerCase(), title, icon: () => null })), tabsOf: () => [] }
   return {
     SettingsList: ({ onEntry, closed }: { onEntry: (entry: string) => void; closed?: boolean }) =>
-      createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('agent') }, 'Agent, in the list')),
+      createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('sessions') }, 'Sessions, in the list')),
     SettingsMain: StandIn,
     // Two of the person's entries, as the jump lists them: the same each read, as the hook's own memo keeps them.
     useSettingsEntries: () => entries,
@@ -400,8 +400,8 @@ describe('module pages in the shell (#1774)', () => {
     expect(link.getAttribute('href')).toBe('/settings/profile/name')
     fireEvent.click(link)
     expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/settings/profile/name', entries + 1])
-    fireEvent.click(await screen.findByRole('button', { name: 'to Agent' }))
-    expect(window.location.pathname).toBe('/settings/agent')
+    fireEvent.click(await screen.findByRole('button', { name: 'to Sessions' }))
+    expect(window.location.pathname).toBe('/settings/sessions')
     fireEvent.click(screen.getByRole('link', { name: 'open Profile' }))
     expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/settings/profile/name', entries + 1])
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
@@ -410,9 +410,9 @@ describe('module pages in the shell (#1774)', () => {
 
   test('Settings opened from a link, with nothing of the dashboard behind it, closes to the Overview', async () => {
     answerShell([])
-    window.history.replaceState(null, '', '/settings/agent')
+    window.history.replaceState(null, '', '/settings/sessions')
     render(<App />)
-    expect(await screen.findByText("the settings page on 'agent'")).toBeTruthy()
+    expect(await screen.findByText("the settings page on 'sessions'")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
@@ -1126,8 +1126,8 @@ describe('the project select (#1513)', () => {
       fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
       const list = await peeked()
       expect([list.getByText('the settings list'), list.queryByRole('button', { name: 'Close settings' }), list.getByTestId('settings-closed').textContent]).toEqual([expect.anything(), null, 'true'])
-      fireEvent.click(list.getByRole('button', { name: 'Agent, in the list' }))
-      await waitFor(() => expect(url()).toBe('/settings/agent'))
+      fireEvent.click(list.getByRole('button', { name: 'Sessions, in the list' }))
+      await waitFor(() => expect(url()).toBe('/settings/sessions'))
     } finally {
       localStorage.removeItem('oa.sidebar-hidden')
       const { setSidebarHidden } = await import('./lib/sidebar-width.js')
@@ -1180,8 +1180,8 @@ describe('the project select (#1513)', () => {
     expect(document.title).toBe('(2) Settings — OpenAgent')
     // Another entry replaces the address, so Back leaves Settings rather than stepping through it.
     const steps = window.history.length
-    fireEvent.click(screen.getByRole('button', { name: 'to Agent' }))
-    expect(url()).toBe('/settings/agent')
+    fireEvent.click(screen.getByRole('button', { name: 'to Sessions' }))
+    expect(url()).toBe('/settings/sessions')
     expect(window.history.length).toBe(steps)
     // Closed, the page under it is as it was.
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
@@ -1194,7 +1194,7 @@ describe('the project select (#1513)', () => {
     await waitFor(() => expect(document.title).toBe('(1) site ran · site — OpenAgent'))
   })
 
-  test.each(['/site/logs', '/settings/agent', '/site/new'])("a project added from the rail opens its own page, not the page shown in it: from %s (#3086)", async from => {
+  test.each(['/site/logs', '/settings/sessions', '/site/new'])("a project added from the rail opens its own page, not the page shown in it: from %s (#3086)", async from => {
     answerTwo()
     window.history.replaceState(null, '', from)
     render(<App />)
@@ -1205,8 +1205,8 @@ describe('the project select (#1513)', () => {
   })
 
   test.each([
-    ["the dialog's own list", async () => fireEvent.click(await screen.findByRole('button', { name: 'to Agent' }))],
-    ['a link inside an entry', async () => fireEvent.click(await screen.findByRole('button', { name: 'a link to Agent' }))],
+    ["the dialog's own list", async () => fireEvent.click(await screen.findByRole('button', { name: 'to Sessions' }))],
+    ['a link inside an entry', async () => fireEvent.click(await screen.findByRole('button', { name: 'a link to Sessions' }))],
   ])('Settings opened over a page, moved to another entry by %s, and closed leaves that page as its history entry was: Back goes on to the page before, not into Settings again', async (_by, moveToAgent) => {
     answerTwo()
     window.history.replaceState(null, '', '/site')
@@ -1216,7 +1216,7 @@ describe('the project select (#1513)', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
     await screen.findByText("the settings page on 'project'")
     await moveToAgent()
-    expect(url()).toBe('/settings/agent')
+    expect(url()).toBe('/settings/sessions')
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(url()).toBe('/site/logs'))
     expect(window.history.state).toMatchObject({ written: 'by the page' })

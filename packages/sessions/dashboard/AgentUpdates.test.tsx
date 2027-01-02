@@ -5,7 +5,7 @@ import { forgetRemembered } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { AgentUpdates, agentsUpToDate } from './AgentUpdates.js'
 
-// The coding agents' part of Settings › Updates: each with its version, up to date or with the press that updates it.
+// The agent providers' part of Settings › Updates: each with its version, up to date or with the press that updates it.
 
 /** The server part's `updates` and `update`, which the part reads and presses through. */
 const calls = { updates: vi.fn(), update: vi.fn() }
@@ -114,7 +114,7 @@ test('a focus put elsewhere while the update runs stays there once it worked', a
 test('each agent on this computer has its version and that it is up to date; one npm did not answer for says so, with no check; with no agent here, nothing', async () => {
   calls.updates.mockResolvedValue([CODEX_NOW, { agent: 'claude-code', label: 'Claude Code', installed: '2.1.300', behind: false, command: 'claude update' }])
   render(<AgentUpdates />)
-  const part = await screen.findByRole('region', { name: 'Coding agents' })
+  const part = await screen.findByRole('region', { name: 'Agent providers' })
   const [codex, claude] = within(part).getAllByRole('listitem')
   expect(codex!.textContent).toBe('Codex0.166.0Up to date')
   expect(claude!.textContent).toBe('Claude Code2.1.300. Could not check npm for a newer version.')

@@ -79,7 +79,7 @@ async function listed(sessions: Pick<LocalSessions, 'list'>, { id, project }: Se
 export interface SessionMenuFacts {
   /** Its agent session: its id, and its link when it has one. */
   session: SessionInfo | null
-  /** The command that picks that session back up in a terminal, as its coding agent says it. */
+  /** The command that picks that session back up in a terminal, as its agent provider says it. */
   resumeCommand?: string
   /** It has a copy of its own, which its menu opens. */
   ownFolder: boolean
@@ -94,6 +94,6 @@ export async function menuFactsOf(sessions: Pick<LocalSessions, 'list' | 'log'>,
   if (!ref) return null
   const [session, log] = await Promise.all([listed(sessions, ref), logOf(sessions, host, sessionId, MENU_WAIT_MS)])
   if (!session) return null
-  const resumeCommand = session.codingAgentSession?.resume
+  const resumeCommand = session.agentProviderSession?.resume
   return { session: sessionInfo(log), ...(resumeCommand !== undefined ? { resumeCommand } : {}), ownFolder: (await folderThere(session.folder)) !== undefined }
 }

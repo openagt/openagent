@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
-import type { CodingAgent } from '@openagt/agent-driver'
+import type { AgentProvider } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import { agentModels } from '../models.js'
 
-// The version of each coding agent on this computer, and whether it is behind its newest: the
-// version its program says, against the one npm's `latest` names for its package (`CodingAgent.program`). Each agent
+// The version of each agent provider on this computer, and whether it is behind its newest: the
+// version its program says, against the one npm's `latest` names for its package (`AgentProvider.program`). Each agent
 // updates itself by its own `update` command, which takes the way it was installed (its own
 // installer, npm, a package manager), so nothing here guesses that.
 
@@ -18,7 +18,7 @@ export const RETRY_MS = 10 * 60_000
 /** How long an agent's `update` may take: it downloads the new version. */
 const UPDATE_TIMEOUT_MS = 5 * 60_000
 
-/** A coding agent on this computer: the version it has, and whether a newer one is out. */
+/** An agent provider on this computer: the version it has, and whether a newer one is out. */
 export interface AgentUpdate {
   /** The agent, by its id. */
   agent: string
@@ -42,8 +42,8 @@ export type AgentUpdateResult = { ok: true; version: string } | { ok: false; err
 export type RunProgram = (bin: string, args: string[], timeoutMs: number) => Promise<string>
 
 export interface AgentUpdatesOptions {
-  /** The coding agents; an agent updated is asked for its models again, since a new version can offer others. */
-  agents: () => Promise<readonly CodingAgent[]>
+  /** The agent providers; an agent updated is asked for its models again, since a new version can offer others. */
+  agents: () => Promise<readonly AgentProvider[]>
   run?: RunProgram
   /** The version npm's `latest` names for `pkg`. */
   latest?: (pkg: string) => Promise<string>
@@ -106,7 +106,7 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
   let kept: { until: number; reading: Promise<AgentUpdate[]> } | undefined
   const updating = new Set<string>()
 
-  const readOne = async (agent: CodingAgent): Promise<AgentUpdate | undefined> => {
+  const readOne = async (agent: AgentProvider): Promise<AgentUpdate | undefined> => {
     if (!agent.program) return undefined
     const { bin, npm } = agent.program
     const [installed, newest] = await Promise.all([run(bin, ['--version'], 15_000).then(versionIn, () => undefined), latest(npm).then(versionIn, () => undefined)])
@@ -135,7 +135,7 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
     },
     async update(id) {
       const agent = (await agents()).find(one => one.id === id)
-      if (!agent?.program) return { ok: false, error: 'unknown coding agent' }
+      if (!agent?.program) return { ok: false, error: 'unknown agent provider' }
       const { bin } = agent.program
       updating.add(id)
       const shown = kept?.reading
@@ -159,12 +159,12 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
   }
 }
 
-/** This computer's updates, by the plugins whose coding agents they are of. */
+/** This computer's updates, by the plugins whose agent providers they are of. */
 const here = new WeakMap<PackagePlugins, AgentUpdates>()
 
-/** The updates of the coding agents of `plugins` on this computer, made at their first read and kept for the process's life. */
+/** The updates of the agent providers of `plugins` on this computer, made at their first read and kept for the process's life. */
 export function updatesHere(plugins: PackagePlugins): AgentUpdates {
   let updates = here.get(plugins)
-  if (!updates) here.set(plugins, (updates = agentUpdates({ agents: () => codingAgents(plugins) })))
+  if (!updates) here.set(plugins, (updates = agentUpdates({ agents: () => agentProviders(plugins) })))
   return updates
 }

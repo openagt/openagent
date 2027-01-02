@@ -22,7 +22,7 @@ import { frontMatter } from './project-skills.js'
 
 /** A skill installed on this computer. */
 export interface InstalledSkill {
-  /** What a coding agent lists it by: its `SKILL.md`'s `name`, and its folder's. */
+  /** What an agent provider lists it by: its `SKILL.md`'s `name`, and its folder's. */
   name: string
   /** Its `SKILL.md`'s `description`: the line an agent reads to decide when to use it. */
   description: string
@@ -212,12 +212,12 @@ async function readStaged(from: FetchedFolder, reserved: readonly string[]): Pro
   const text = await readFile(join(from.dir, 'SKILL.md'), 'utf8').catch(() => undefined)
   if (text === undefined) return { ok: false, error: 'There is no SKILL.md there.' }
   const front = frontMatter(text)
-  // The folder's name where the text names none: the name a coding agent lists the skill by. Pasted, it has no folder of its own.
+  // The folder's name where the text names none: the name an agent provider lists the skill by. Pasted, it has no folder of its own.
   const name = front['name'] ?? from.named
   if (name === undefined) return { ok: false, error: 'The SKILL.md needs a name. Start the file with its name and description, between two lines of ---.' }
   if (!isSkillName(name)) return { ok: false, error: `The name in the SKILL.md, ${JSON.stringify(name)}, can only have lowercase letters, digits and dashes.` }
   const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
-  if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: a coding agent reads it to know when to use the skill.` }
+  if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: an agent provider reads it to know when to use the skill.` }
   if (reserved.includes(name)) return { ok: false, error: `OpenAgent already has a skill named ${name}. Give yours another name.` }
   const size = await folderSize(from.dir)
   if (size.files > MAX_SKILL_FILES || size.bytes > MAX_SKILL_BYTES) return { ok: false, error: `${name}'s folder holds ${size.files} files, ${Math.ceil(size.bytes / 1024)} KB: a skill holds at most ${MAX_SKILL_FILES} files, ${MAX_SKILL_BYTES / 1024 / 1024} MB.` }

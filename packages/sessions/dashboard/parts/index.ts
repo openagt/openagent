@@ -4,7 +4,7 @@
 // on `@openagt/sessions`, and bundles none of it: the page has one copy, which every package shares
 // (`exports["./parts"]`, `packages/ui/src/dashboard/page.ts`). This package's own pages import it by
 // that name too, so they share that copy.
-export { useCodingAgentAccounts, type CodingAgentAccount } from './accounts.js'
+export { useAgentProviderAccounts, type AgentProviderAccount } from './accounts.js'
 export { sessionLabel, awaitingName } from './session-label.js'
 export { BoxMenu, useBoxMenu } from './BoxMenu.js'
 export { ComposerControls, type ControlBox } from './ComposerControls.js'
@@ -13,7 +13,7 @@ export { ActivityPart, EnvironmentRow, repoPath } from './EnvironmentRow.js'
 export { HandoffOffers, usePressSaid } from './HandoffOffers.js'
 export { AutoMenu, autoPickIn, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 export { sessionLogKey, readSessionLogAhead } from './session-log.js'
-export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesSessions, useSessionCalls, type AgentOffered, type CodingAgent } from './agents.js'
+export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useAgentProviders, useNamesSessions, useSessionCalls, type AgentOffered, type AgentProvider } from './agents.js'
 export { effortLabel } from './effort.js'
 export { InstallAgent, InstallMissing } from './InstallAgent.js'
 export { readActivity, readSessions, type ActivityItem, type ActivityRead, type ModuleSession, type ModuleSessionsWanted } from './lists.js'

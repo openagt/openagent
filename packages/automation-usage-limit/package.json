@@ -1,6 +1,6 @@
 {
   "name": "@openagt/automation-usage-limit",
-  "description": "Beta: keeps usage of your coding agent accounts for the sessions you start, by limiting automations.",
+  "description": "Beta: keeps usage of your agent provider accounts for the sessions you start, by limiting automations.",
   "license": "MIT",
   "repository": {
     "type": "git",

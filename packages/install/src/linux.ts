@@ -26,7 +26,7 @@ export function unitWord(value: string, opts: { exec?: boolean } = {}): string {
 /**
  * The person's service that runs the dashboard from login on, in their home folder. It runs with
  * the variables of the install's terminal it needs (`vars`): a service's own `PATH` finds no `git`,
- * `gh` or coding agent the person installed in their home, and a moved config folder holds the
+ * `gh` or agent provider the person installed in their home, and a moved config folder holds the
  * registry. Started again only when it fails: a dashboard that ends well (one ran on its port
  * already, and it handed over) stays ended. A stop signals the dashboard alone
  * (`KillMode=process`): it pauses the sessions at work where they can go on, which the next start

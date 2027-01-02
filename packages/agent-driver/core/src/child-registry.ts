@@ -1,7 +1,7 @@
 /**
  * Process-tree kill registry.
  *
- * A driver spawns a coding-agent CLI, which in turn spawns a deep subtree
+ * A driver spawns an agent provider's CLI, which in turn spawns a deep subtree
  * (node workers, ripgrep, bash tool calls, MCP servers). Signaling only the
  * top-level `claude` orphans that subtree: it reparents to init and keeps
  * burning CPU — the runaway-process leak we hit (a swarm of stray `claude`

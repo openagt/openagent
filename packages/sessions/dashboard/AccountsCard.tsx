@@ -14,7 +14,7 @@ import { paceWords } from './pace.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
 
-// The accounts each coding agent's sessions try, in order, the one that resets first first (#3418): which ones
+// The accounts each agent provider's sessions try, in order, the one that resets first first (#3418): which ones
 // sessions are running on now, how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
@@ -24,7 +24,7 @@ import { useAtWork } from './use-at-work.js'
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
 // No account has a colour, even one used up or signed out: the colours are for how the accounts are used together (#3385).
 // Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, signing out.
-// Which one a session starts on is picked beside its coding agent: under the message box, and for
+// Which one a session starts on is picked beside its agent provider: under the message box, and for
 // every session in the Default profile.
 
 /** How often the order and the limits are asked again. */
@@ -46,7 +46,7 @@ interface OneLogin {
 
 interface CardAgent<Id extends string = string> {
   id: Id
-  /** Its coding agent's id. */
+  /** Its agent provider's id. */
   driver: string
   name: string
   /** What the account is, by its service: an account at claude.ai. */
@@ -971,7 +971,7 @@ function AccountLogins({ agent, opened, isNew, now, failed, suggested, field, on
 }
 
 /**
- * The press that connects one coding agent, where a new install is asked for one: the agent's
+ * The press that connects one agent provider, where a new install is asked for one: the agent's
  * name on it, and the same window the card's "Add" opens.
  */
 export function ConnectAgent({
@@ -1129,7 +1129,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   return (
     <PanelGroup
       bare
-      title={overview ? 'Usage' : 'Coding agent accounts'}
+      title={overview ? 'Usage' : 'Agent provider accounts'}
       action={
         <>
           {/* What this card's package does with them, said only where it does something: an agent with two accounts or more. */}
@@ -1138,7 +1138,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
               <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Which account a session uses" className="text-muted-foreground" />}>
                 <Info className="size-4" aria-hidden />
               </TooltipTrigger>
-              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its usage limit, the session continues on the next account of the same coding agent that has usage left.{agents.some(agent => !agent.login) && ' An OpenCode session starts on this computer\'s own logins, unless you picked an account, and continues only on an account that has the same model.'}</TooltipContent>
+              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its usage limit, the session continues on the next account of the same agent provider that has usage left.{agents.some(agent => !agent.login) && ' An OpenCode session starts on this computer\'s own logins, unless you picked an account, and continues only on an account that has the same model.'}</TooltipContent>
             </Tooltip>
           )}
           {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}

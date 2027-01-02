@@ -102,7 +102,7 @@ describe('AccountsCard', () => {
       codex: [{ name: 'This computer', windows: [{ window: 'thirty_day', percentUsed: 10 }] }],
     })
     // What the card does with the accounts, said by the card itself: behind an ⓘ, as an agent here has more than one.
-    expect(await screen.findByText('Coding agent accounts')).toBeTruthy()
+    expect(await screen.findByText('Agent provider accounts')).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Which account a session uses' })).toBeTruthy()
     await screen.findByRole('button', { name: 'Details of Ada' })
     await waitFor(() => expect(limitsOf('Ada')).toEqual(['5 h: 98% left', 'week: 39% left, resets in 2 days']))

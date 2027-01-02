@@ -1,4 +1,4 @@
-import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
+import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type AgentProvider } from '@openagt/agent-driver'
 import { accountRotation } from '../accounts/rotation.js'
 import { accountsFor, accountsPath, hasAddedAccount, noneTicked, readAccounts, usableAccounts } from '../accounts/accounts.js'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { constants, setPriority } from 'node:os'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { codingAgent } from '../agents.js'
+import { agentProvider } from '../agents.js'
 import { findSession } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
@@ -37,7 +37,7 @@ import { SESSION_ID_ENV } from '../folder/session-id.js'
 const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
 
 /**
- * Whether a session on the coding agent `driver` of `plugins` (the first when none is named) can
+ * Whether a session on the agent provider `driver` of `plugins` (the first when none is named) can
  * start on this computer, asked before it spends a copy: what the agent says stands in the way
  * (its CLI missing or signed out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's session and a scheduler's
@@ -47,7 +47,7 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
  * read too: one that ticks accounts of the agent's, none of them on this computer, is refused.
  */
 export async function readyToRun(plugins: PackagePlugins, repo: string, driver: string | undefined, { login, publishes, on }: { login?: string; publishes?: boolean; on?: SessionOn } = {}): Promise<DriverReadiness> {
-  const agent = await codingAgent(plugins, driver)
+  const agent = await agentProvider(plugins, driver)
   // An added account is a login sessions use: the CLI's own is not needed beside it.
   const ready = await agent.ready({ personal: await readPersonal(repo, () => {}), addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
   const missing = on && missingAccounts(await sessionProfile(on.profile, on.settings), agent, on.caller)
@@ -73,7 +73,7 @@ function cannotWorkAs(login: string, error: string): string {
   return `This session works as @${login} at the git host, and it cannot be used here: ${error}`
 }
 
-/** The command line of a spawned session: the model, the coding agent, the publish level, the attached text, the task or the items, the base, the pull request's base, the branch and what it is for named only when the session has them, so the session's own defaults apply otherwise. */
+/** The command line of a spawned session: the model, the agent provider, the publish level, the attached text, the task or the items, the base, the pull request's base, the branch and what it is for named only when the session has them, so the session's own defaults apply otherwise. */
 export function runArgs(session: SpawnedSession): string[] {
   const args = ['run', session.prompt, '--id', session.id]
   if (session.startedAt !== undefined) args.push('--started', session.startedAt)
@@ -112,9 +112,9 @@ export interface SpawnedSession extends SessionRequest {
   startedAt?: string
   /** The session writes its own marker: a person's detached start, answered before the marker is written. */
   mark?: boolean
-  /** The coding agent, by its id; the distribution's first when absent. */
+  /** The agent provider, by its id; the distribution's first when absent. */
   driver?: string
-  /** The account it starts on, by name, among the ones its coding agent may use: put in its environment ({@link ACCOUNT_ENV}). */
+  /** The account it starts on, by name, among the ones its agent provider may use: put in its environment ({@link ACCOUNT_ENV}). */
   account?: string
   /** The account at the git host it works as, by its login: put in its environment ({@link GIT_ACCOUNT_ENV}). */
   gitAccount?: string
@@ -141,7 +141,7 @@ export interface SpawnedResume {
   calledBy?: string
   /** How far the session takes its work from here on (`run --resume --publish`): a level, or `nothing`; its record's level when absent. */
   publish?: Publish | typeof NO_PUBLISH
-  /** The account it goes on with, by name, among the ones its coding agent may use: put in its environment ({@link ACCOUNT_ENV}). */
+  /** The account it goes on with, by name, among the ones its agent provider may use: put in its environment ({@link ACCOUNT_ENV}). */
   account?: string
   /** The repos its message gives the session, by their folders (`run --resume --repos`): copied into the session's folder as it goes on. */
   repos?: string[]
@@ -341,7 +341,7 @@ export interface ProjectSession extends SessionRequest {
   startedAt?: string
   /** A session given its id that writes its own marker all the same (`run --mark`): a person's detached start. */
   mark?: boolean
-  /** The coding agent, by its id; the distribution's first when absent. */
+  /** The agent provider, by its id; the distribution's first when absent. */
   driver?: string
   /** The account at the git host picked for this session ({@link GIT_ACCOUNT_ENV}); its profile's when absent. */
   gitAccount?: string
@@ -355,17 +355,17 @@ export interface ProjectSession extends SessionRequest {
 }
 
 /**
- * A session of the real project, in this process, on the coding agent named (the distribution's first when none is). A
+ * A session of the real project, in this process, on the agent provider named (the distribution's first when none is). A
  * scheduler's session comes with its id and its marker already on the branch; a person's session mints its
  * id here and marks itself. The model is the
- * one given; none given, the coding agent starts on its own default.
+ * one given; none given, the agent provider starts on its own default.
  */
 export async function runProject(repo: string, opts: ProjectSession, { plugins }: Pick<SessionDeps, 'plugins'>): Promise<SessionResult> {
   // What the session is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
   const id = given ?? sessionIdFrom(new Date().toISOString())
   const log = rest.log ?? (() => {})
-  const agent = await codingAgent(plugins, driver)
+  const agent = await agentProvider(plugins, driver)
   const setup = await readPersonal(repo, log)
   // The profile the session is on, as the person's store keeps it: its options are the session's where the session picked none.
   const profile = await sessionProfile(rest.profile, plugins.settings, log)
@@ -400,7 +400,7 @@ export async function runProject(repo: string, opts: ProjectSession, { plugins }
 
 /**
  * Continue an ended session of the real project, in this process: the user's text, or the answer to
- * the question it ended on. The coding agent is the one the session's record names: the session
+ * the question it ended on. The agent provider is the one the session's record names: the session
  * to resume is its own, and so is the account at the git host it worked as, when the record
  * names one; the account sessions use for a session recorded with none.
  */
@@ -411,7 +411,7 @@ export async function resumeProject(
 ): Promise<SessionResult> {
   const { plugins } = deps
   const card = await findSession(repo, opts.id)
-  const agent = await codingAgent(plugins, card?.driver)
+  const agent = await agentProvider(plugins, card?.driver)
   const log = opts.log ?? (() => {})
   const setup = await readPersonal(repo, log)
   const previous = card ? runnerMark(card) : undefined
@@ -469,7 +469,7 @@ export async function profileLoginFor(plugins: PackagePlugins, repo: string, pro
 }
 
 /** The accounts of `agent`'s list the session's profile ticks (`SessionOptions['agent-driver']`), by name, whether this computer has them or not. None ticked, or an agent with no list: nothing, for every account of the computer's. */
-export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'accounts'>): string[] | undefined {
+export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<AgentProvider, 'accounts'>): string[] | undefined {
   const list = agent.accounts?.list
   if (list === undefined) return undefined
   const picks: Record<string, unknown> = { ...profile.options['agent-driver'] }
@@ -480,7 +480,7 @@ export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<Coding
 }
 
 /** Why a session of `profile` cannot go on `agent` here: the profile ticks accounts of the agent's, and this computer has none of them, or none `caller` may use. */
-export function missingAccounts(profile: Pick<Profile, 'name' | 'options'>, agent: Pick<CodingAgent, 'accounts'>, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function missingAccounts(profile: Pick<Profile, 'name' | 'options'>, agent: Pick<AgentProvider, 'accounts'>, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
   const ticked = accountsOn(profile, agent)
   if (ticked === undefined || agent.accounts === undefined) return undefined
   const here = usableAccounts(accountsFor(readAccounts(accountsPath(agent.accounts.list, env)), caller), ticked)
@@ -488,7 +488,7 @@ export function missingAccounts(profile: Pick<Profile, 'name' | 'options'>, agen
 }
 
 /** The account of `agent`'s the session's profile starts on, by its name. */
-export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<CodingAgent, 'id'>): string | undefined {
+export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<AgentProvider, 'id'>): string | undefined {
   return profile.options['agent-driver']?.agents?.[agent.id]?.account
 }
 
@@ -522,13 +522,13 @@ export const SESSION_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_EN
  * environment, so the claim it makes names the session (the tickets skill reads `OPENAGENT_SESSION_ID`); the
  * picks this process was started with are not ({@link SESSION_PICKS_ENV}).
  *
- * The coding agent starts with the person's own setup, as when started by hand, less the parts
+ * The agent provider starts with the person's own setup, as when started by hand, less the parts
  * this computer's config turns off (`personal:` in `config.ts`). How a part is turned off is the
  * agent's own business. `only` is the accounts of its list the session takes, all of them when absent;
  * `caller`, on a computer shared by a team, whom the session is for: only theirs and the shared ones;
  * `first`, the account it starts on where whoever started it picked none ({@link ACCOUNT_ENV}).
  */
-export function driverFor(agent: CodingAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
+export function driverFor(agent: AgentProvider, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
   // Without an id, a driver for no session's agent: a session that only names one.
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !SESSION_PICKS_ENV.includes(name)))
   if (id !== undefined) env[SESSION_ID_ENV] = id

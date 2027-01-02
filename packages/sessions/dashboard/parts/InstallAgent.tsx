@@ -3,7 +3,7 @@ import { FixAction, serverPart, type ModuleHost } from '@openagt/ui/module'
 import type { AgentState } from '../../src/in-dashboard/server.js'
 import { server, useAgentStates } from '../reads.js'
 
-// The install of a coding agent whose program is missing, run with the command its package declared:
+// The install of an agent provider whose program is missing, run with the command its package declared:
 // where its accounts are listed, where one is connected, and wherever an agent is picked, in another
 // package's page too, whose own host calls its own server part.
 
@@ -36,7 +36,7 @@ export function InstallAgent({ state, onChanged, size, variant, host = SESSIONS 
   )
 }
 
-/** Under a pick of a coding agent, the press that installs each of `missing`, by their ids. `onInstalled` is told once one is there, to read what it offers. */
+/** Under a pick of an agent provider, the press that installs each of `missing`, by their ids. `onInstalled` is told once one is there, to read what it offers. */
 export function InstallMissing({ missing, onInstalled, host = SESSIONS }: { missing: readonly string[]; onInstalled: () => void; host?: Calls }) {
   const { states, reload } = useAgentStates(host)
   const shown = (states ?? []).filter(state => missing.includes(state.agent))

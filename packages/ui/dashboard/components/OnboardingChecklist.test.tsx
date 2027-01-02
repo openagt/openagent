@@ -15,7 +15,7 @@ vi.mock('../lib/preferences.js', () => ({
   updatePreferences,
 }))
 /** A module's item about this computer, with the press its package fixes it with. */
-const CONNECT_AGENT = { module: '@openagt/sessions', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', detail: 'Sessions run on a coding agent, with your own account.', fix: { label: 'Connect a coding agent…', href: '/accounts' } }
+const CONNECT_AGENT = { module: '@openagt/sessions', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect an agent provider', detail: 'Sessions run on an agent provider, with your own account.', fix: { label: 'Connect an agent provider…', href: '/accounts' } }
 /** `projects`'s item while this computer has no project yet. */
 const NO_PROJECT_YET = { module: 'projects', kind: 'setup', scope: 'computer', id: 'no-project', words: 'Add your first project', detail: 'A git repo your agents work in, each in its own copy and on its own branch. Your files and your branch stay as they are.', fix: { label: 'Add a project', action: 'add-project' } }
 
@@ -99,12 +99,12 @@ describe('the first steps on the Overview', () => {
         <OnboardingChecklist />
       </HostServicesContext.Provider>,
     )
-    await waitFor(() => expect(row('Connect a coding agent').getAttribute('aria-current')).toBe('step'))
-    expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect a coding agent', 'Connect GitHub'])
-    const step = within(row('Connect a coding agent'))
-    expect(step.getByText('Sessions run on a coding agent, with your own account.')).toBeTruthy()
+    await waitFor(() => expect(row('Connect an agent provider').getAttribute('aria-current')).toBe('step'))
+    expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect an agent provider', 'Connect GitHub'])
+    const step = within(row('Connect an agent provider'))
+    expect(step.getByText('Sessions run on an agent provider, with your own account.')).toBeTruthy()
     // A fix that opens a page is a link to it: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
-    const fix = step.getByRole('link', { name: 'Connect a coding agent…' })
+    const fix = step.getByRole('link', { name: 'Connect an agent provider…' })
     expect(fix.getAttribute('href')).toBe('/accounts')
     fireEvent.click(fix, { ctrlKey: true })
     expect(openPage).not.toHaveBeenCalled()

@@ -28,7 +28,7 @@ async function distribution(limits: SavedLimits = {}, on = true): Promise<Plugin
 interface Asked {
   agent?: string
   model?: string
-  /** The accounts a session may take: all of its coding agent's unless said. */
+  /** The accounts a session may take: all of its agent provider's unless said. */
   free?: AgentAccount[]
 }
 
@@ -60,12 +60,12 @@ test('a beta plugin kept per computer, off until a person switches it on: off, a
   assert.deepEqual(await room(await distribution({}, false), { 'This computer': [week(1)] }), { room: {}, asked: [] })
 })
 
-test("at first, each coding agent's accounts together have both limits, and neither all of them nor a single one has any", () => {
+test("at first, each agent provider's accounts together have both limits, and neither all of them nor a single one has any", () => {
   for (const scope of ['claude', 'codex'] as const) assert.deepEqual(limitsOn(scope, {}), { left: { on: true, at: 20 }, speed: { on: true, at: 'slow-down-a-lot' } })
   for (const scope of ['all', 'claude:own'] as const) assert.deepEqual(limitsOn(scope, {}), off)
 })
 
-test("a coding agent's accounts count together: one nearly used up holds nothing back while the others have enough", async () => {
+test("an agent provider's accounts count together: one nearly used up holds nothing back while the others have enough", async () => {
   const plugins = await distribution()
   assert.deepEqual(await room(plugins, { 'This computer': [week(10)], Dani: [week(90)] }), { room: { account: 'This computer' }, asked: ['This computer', 'Dani'] })
   assert.deepEqual((await room(plugins, { 'This computer': [week(10, 0.5)], Dani: [week(30, 0.5)] })).room, { reason: 'Claude: 20% left, and automations stop at 20% left' })
@@ -84,7 +84,7 @@ test('the speedometer stops them too, with much left: 60% of a week is too littl
   assert.ok('reason' in (await room(strict, read, { agent: 'codex' })).room)
 })
 
-test('a limit on all the accounts together counts every coding agent, whichever the session is on; without one, the others are not read', async () => {
+test('a limit on all the accounts together counts every agent provider, whichever the session is on; without one, the others are not read', async () => {
   const read = { 'This computer': [week(100)], Dani: [week(100)], 'Rom C': [week(5, 0.5)] }
   assert.deepEqual(await room(await distribution(), read), { room: { account: 'This computer' }, asked: ['This computer', 'Dani'] })
   const all = await distribution({ all: { left: { on: true, at: 50 } } })
@@ -128,7 +128,7 @@ test("the week of the session's own model counts where it is the fuller one, and
   assert.deepEqual((await room(plugins, read, asked)).room, { account: 'This computer' })
 })
 
-test('a plan with only a month counts by it; a coding agent whose accounts no limit counts is never held', async () => {
+test('a plan with only a month counts by it; an agent provider whose accounts no limit counts is never held', async () => {
   const month = (left: number): UsageWindow[] => [{ window: 'thirty_day', percentUsed: 100 - left, resetsAt: NOW + 15 * DAY }]
   assert.deepEqual((await room(await distribution(), { 'Rom C': month(55) }, { agent: 'codex' })).room, { account: 'Rom C' })
   assert.ok('reason' in (await room(await distribution(), { 'Rom C': month(15) }, { agent: 'codex' })).room)
@@ -142,7 +142,7 @@ test('what was saved by hand and says no limit is left out, and the rest of it s
   assert.deepEqual(limitsOn('claude', { claude: { left: { on: false, at: 30 } } }), { left: { on: false, at: 30 }, speed: { on: true, at: 'slow-down-a-lot' } })
 })
 
-test('what stops them, for the page to say: all the accounts together before the coding agent, and that before each account', () => {
+test('what stops them, for the page to say: all the accounts together before the agent provider, and that before each account', () => {
   const counted = { capacity: 1, percentUsed: 90, lasts: 7 * DAY, resetsAt: NOW + DAY }
   const accounts: LimitedAccount[] = [{ scope: 'claude:own', name: 'Rom', counted, free: true }]
   const stoppedBy = (saved: SavedLimits) => {

@@ -42,7 +42,7 @@ ${plistValue(dict, '')}
 /**
  * The launch agent that runs the dashboard from login on, as the person, in their home folder.
  * It runs with the variables of the install's terminal it needs (`vars`): a launch agent's own
- * `PATH` finds no `git`, `gh` or coding agent the person installed, and a moved config folder
+ * `PATH` finds no `git`, `gh` or agent provider the person installed, and a moved config folder
  * holds the registry. Started again only when it fails: a dashboard that ends well (one ran on its
  * port already, and it handed over) stays ended.
  */

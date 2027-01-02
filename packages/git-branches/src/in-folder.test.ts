@@ -161,7 +161,7 @@ test("branches status tells the agent it works in the project's folder; an agent
   }
 })
 
-test("a session's skills are linked in its own folder, but for the ones the project's folder has itself, for each coding agent", async () => {
+test("a session's skills are linked in its own folder, but for the ones the project's folder has itself, for each agent provider", async () => {
   const p = await busyProject()
   const skills = await realpath(await mkdtemp(join(tmpdir(), 'in-folder-skills-')))
   try {

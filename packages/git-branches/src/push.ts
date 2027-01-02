@@ -98,7 +98,7 @@ async function push(repo: string, branch: string, git: GitRunner): Promise<PushO
 
 /**
  * Push a branch to `origin`. The failure is why git says it was refused ({@link pushReason}), not a stack. No upstream is set:
- * that writes the repository's shared `.git/config`, whose lock a coding agent's own `git config`
+ * that writes the repository's shared `.git/config`, whose lock an agent provider's own `git config`
  * or `git push -u` in another copy of the clone would then fail on.
  */
 export async function pushBranch(

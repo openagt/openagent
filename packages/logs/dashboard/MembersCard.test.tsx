@@ -61,7 +61,7 @@ test('a member whose sessions have no cost said has no bar and no share, and the
   expect(within(screen.getByRole('listitem', { name: 'brillout' })).getByText('100%')).toBeTruthy()
   fireEvent.mouseEnter(suleiman)
   fireEvent.mouseMove(suleiman)
-  expect(await screen.findByText(/cost unknown: their coding agent did not report it$/)).toBeTruthy()
+  expect(await screen.findByText(/cost unknown: their agent provider did not report it$/)).toBeTruthy()
 })
 
 test('the pointer over a member says who they are on their git host, and when they last started a session', async () => {

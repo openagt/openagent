@@ -3,7 +3,7 @@ import { effortLabel, type AgentOffered } from '@openagt/sessions/parts'
 
 /**
  * What ran a session, as the sidebar Log's session card says it at the right of its foot: the
- * model by its maker's logo, with how hard it thought. The logo says the coding agent: its name is
+ * model by its maker's logo, with how hard it thought. The logo says the agent provider: its name is
  * not written, only told to a reader that cannot see it. A session whose model its record does not say
  * is the logo alone.
  */

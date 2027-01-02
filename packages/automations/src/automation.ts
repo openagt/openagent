@@ -15,7 +15,7 @@ import { isOnCommit, startRef } from './start-point.js'
  * prompt; its front matter makes it an automation (`disable-model-invocation`) and carries the
  * `schedule` the person picked: a pace, a check, or both.
  *
- * Shared with the project, it is a file in the person's folder, in the folder the coding agent
+ * Shared with the project, it is a file in the person's folder, in the folder the agent provider
  * that runs automations reads. Like any skill a person writes there, it is no command to a
  * session until it is on the commit a session's copy starts from: the person commits it and brings it
  * there. Kept on this computer alone, it is the same file in the tool's own folder, and a session is
@@ -35,7 +35,7 @@ export type AddRefusal =
 /**
  * Why an automation cannot be saved as written, or nothing: its name, its prompt, and its
  * schedule by the very reader the tick reads skills with. What the reader reads back has to be
- * what was typed, and the file has to read the same to a coding agent, whose reader ends the
+ * what was typed, and the file has to read the same to an agent provider, whose reader ends the
  * front matter at the first three dashes it meets anywhere.
  */
 export function automationProblem(automation: NewAutomation): AddRefusal | undefined {
@@ -88,7 +88,7 @@ function versionOf(text: string): string {
  * gets it, nothing is to commit, and a session of it is handed its text.
  *
  * Refused when it cannot be read back as written, and when its name is taken, whatever its
- * capitals: by a skill in any folder a coding agent reads skills from, or by an automation kept on
+ * capitals: by a skill in any folder an agent provider reads skills from, or by an automation kept on
  * this computer. An automation never replaces either, and on a disk that ignores capitals `Foo` and
  * `foo` are one name. A write that fails leaves no empty folder behind, shared or kept here.
  */

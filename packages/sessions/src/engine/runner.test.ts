@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, type FakeCodingAgentSession, isPidAlive, type CodingAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
+import { FakeDriver, type FakeAgentProviderSession, isPidAlive, type AgentProvider, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findSession } from '../record-store.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller } from '@openagt/team'
@@ -36,7 +36,7 @@ test('run --detach spawns the session with its id, to write its own marker, and 
     const spawned: unknown[] = []
     const started = await detachSession(repo, { prompt: '/work-queue now', now: () => NOW }, { spawn: async (_repo, session) => { spawned.push(session) } })
     assert.deepEqual(started, { id: '2026-09-17T20-00-00-000Z' })
-    assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue now', mark: true }], 'no coding agent and no model named: the session is on the first of its distribution, on its own default model')
+    assert.deepEqual(spawned, [{ id: started.id, prompt: '/work-queue now', mark: true }], 'no agent provider and no model named: the session is on the first of its distribution, on its own default model')
     assert.equal(await findSession(repo, started.id), undefined, 'nothing written before the id is answered')
     const modelled: unknown[] = []
     await detachSession(repo, { prompt: 'Read the docs', model: 'opus', now: () => new Date(NOW.getTime() + 1000) }, { spawn: async (_repo, session) => { modelled.push(session) } })
@@ -112,7 +112,7 @@ test('run --detach on Codex: the spawned session names Codex, no model unless on
   }
 })
 
-test("a session's driver is its coding agent's own, built with the session's id in its environment and this computer's setup parts as they are", () => {
+test("a session's driver is its agent provider's own, built with the session's id in its environment and this computer's setup parts as they are", () => {
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
   driverFor(codex, 'session-1', personal)
@@ -169,7 +169,7 @@ test('a session goes on its accounts, starting on the one whoever started it nam
       continueFrom: () => {},
       run: async account => {
         on = account.name
-        return { turn: { text: '', codingAgentSessionId: 's' } as DriverTurn, limited: false }
+        return { turn: { text: '', agentProviderSessionId: 's' } as DriverTurn, limited: false }
       },
     })
     return on
@@ -204,12 +204,12 @@ test('a session goes on its accounts, starting on the one whoever started it nam
 test('a resumed session continues on the tool its record names, and a Codex run with no model resumes with none', async () => {
   const repo = await testRepo()
   try {
-    const started: Array<{ session: FakeCodingAgentSession; token?: string }> = []
+    const started: Array<{ session: FakeAgentProviderSession; token?: string }> = []
     const codex = (turn: string): Driver => ({
       id: 'codex',
       namingModel: 'gpt-5.6-luna',
       start: async opts => {
-        const session = await new FakeDriver({ turns: [{ text: turn }], codingAgentSessionId: 's-codex' }).start(opts)
+        const session = await new FakeDriver({ turns: [{ text: turn }], agentProviderSessionId: 's-codex' }).start(opts)
         // The session that names the session is its own, on the small model (`title.ts`): not one of
         // the session's own, so it is not counted here.
         if (opts.system !== TITLE_SYSTEM) started.push({ session, ...(opts.env?.['GH_TOKEN'] !== undefined ? { token: opts.env['GH_TOKEN'] } : {}) })
@@ -261,7 +261,7 @@ test("on a computer shared by a team, a continued session has its person's role 
     const seen: (TeamCaller | undefined)[] = []
     const looking = { name: 'looking', sessions: { beforeAgent: (ctx: SessionContext) => void seen.push(ctx.options.caller) } }
     const through = testSession({ also: [looking] })
-    const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
+    const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], agentProviderSessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
     const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
     const member: TeamCaller = { ...rom, owner: false, owners: ['suleimansh'] }
@@ -294,7 +294,7 @@ test("a session goes without the plugins its profile leaves out, where the sessi
     const noteOf = (ctx: SessionContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
     const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: SessionContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(copyPath(repo, ctx.id), '.claude', 'skills')), note: noteOf(ctx) }) } }
     const through = testSession({ also: [looking] })
-    const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-codex' }).start(opts) })
+    const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], agentProviderSessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
       runSession(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), ...through, profile: 'quiet', profileOptions: quiet, ...picks })
@@ -331,7 +331,7 @@ test("a session starts with its profile's context and repos, Default's for what 
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
-    const scripted: CodingAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-1' }) }
+    const scripted: AgentProvider = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], agentProviderSessionId: 's-1' }) }
     const through = testSession({ also: [defineModule<SessionPlugin>({ name: 'scripted', sessions: { agents: [scripted] } })] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)
@@ -343,7 +343,7 @@ test("a session starts with its profile's context and repos, Default's for what 
     assert.deepEqual(await run({ context: 200_000, repos: [] }), [200_000, []])
     assert.deepEqual(await run({ repos: [from(blog, 'blog')] }), ['full', ['blog']])
     // An agent that takes no cap holds the full window, whatever was picked: its record says what the session got.
-    const uncapped: CodingAgent = { ...testAgent('uncapped'), driver: () => Object.assign(new FakeDriver({ turns: [{ text: 'Read.' }], codingAgentSessionId: 's-2' }), { fullWindowOnly: true }) }
+    const uncapped: AgentProvider = { ...testAgent('uncapped'), driver: () => Object.assign(new FakeDriver({ turns: [{ text: 'Read.' }], agentProviderSessionId: 's-2' }), { fullWindowOnly: true }) }
     const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'uncapped', context: 200_000 }, testSession({ also: [defineModule<SessionPlugin>({ name: 'uncapped', sessions: { agents: [uncapped] } })] }))
     assert.equal(runnerMark((await findSession(repo, id))!)?.context, 'full')
   } finally {
@@ -370,7 +370,7 @@ test('a spawned session is told its tool, and its model only when it has one', (
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', branch: 'dark-mode', for: 'https://github.com/o/r/pull/6' }), ['run', '/reply', '--id', 'r1', '--branch', 'dark-mode', '--for', 'https://github.com/o/r/pull/6'])
 })
 
-test("ready to run: what the session's coding agent says, asked with this computer's setup parts and whether an account was added to its own list", async () => {
+test("ready to run: what the session's agent provider says, asked with this computer's setup parts and whether an account was added to its own list", async () => {
   const repo = await testRepo()
   const config = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
@@ -420,11 +420,11 @@ test("ready to run: an agent profile that ticks only accounts this computer does
   }
 })
 
-test('ready to run on a coding agent the distribution does not have is refused, naming the ones it has', async () => {
+test('ready to run on an agent provider the distribution does not have is refused, naming the ones it has', async () => {
   const repo = await testRepo()
   try {
     const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [testAgent('claude-code'), testAgent('codex')] } })
-    await assert.rejects(readyToRun(plugins, repo, 'cursor'), /No coding agent is named cursor: the coding agents are claude-code and codex\./)
+    await assert.rejects(readyToRun(plugins, repo, 'cursor'), /No agent provider is named cursor: the agent providers are claude-code and codex\./)
   } finally {
     await removeRepo(repo)
   }

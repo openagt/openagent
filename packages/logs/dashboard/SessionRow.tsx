@@ -38,7 +38,7 @@ const PERSON_MARK = 'size-5 text-xs font-medium'
 /** A Log row's age word inside the box it shares with the marks before it, which keeps its width. */
 const AGE_WORD = 'shrink-0 text-[11px] leading-4 text-muted-foreground tabular-nums'
 
-/** What a row shows beside its name and its age, by the person's picks: whose session it is, and which coding agent ran it. */
+/** What a row shows beside its name and its age, by the person's picks: whose session it is, and which agent provider ran it. */
 export type Showing = { person: boolean; agent: boolean }
 
 /**
@@ -65,7 +65,7 @@ function PrMarks({ prs }: { prs: readonly SessionPr[] }) {
 
 // One session's row, one line: the state's mark, the session's name and how long ago it started, as
 // Claude Code on the web lists its sessions. The name comes first (his pick, 2026-11-24): the row
-// used to carry the project, the person and the coding agent's logo too, wherever the rows of a
+// used to carry the project, the person and the agent provider's logo too, wherever the rows of a
 // list differed in them, and at the rail's usual width that left the name three letters. What a
 // row has beyond its name is now its pull requests and the work it left on the computer, just
 // before its age, and whose session it is and which agent ran it once the person asks for them; all
@@ -142,9 +142,9 @@ function DrawnRow({
   age: string
   /** The agent that ran it, so the row can show whose session it was. */
   driver?: string | undefined
-  /** The model it ran on, by the name its coding agent gives it: said with the agent. */
+  /** The model it ran on, by the name its agent provider gives it: said with the agent. */
   model?: string | undefined
-  /** How hard that model was told to think, by the coding agent's own word; none when it thought as it does by default. */
+  /** How hard that model was told to think, by the agent provider's own word; none when it thought as it does by default. */
   effort?: string | undefined
   /** The branch it was told to start from; none for a session started from the default branch. */
   base?: string | undefined
@@ -181,7 +181,7 @@ function DrawnRow({
   scheduled?: string | undefined
   /** The agent's account that started it, no person asking: a small clock goes on the person's picture. */
   startedBy?: string | undefined
-  /** The coding agent's account it ran on, as its record last said: a scheduled session's hover says it. */
+  /** The agent provider's account it ran on, as its record last said: a scheduled session's hover says it. */
   codingAccount?: string | undefined
 }) {
   const ran = agentOf(useAgents(), driver)
@@ -196,14 +196,14 @@ function DrawnRow({
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the computer, in the words and icon of "Waiting on human", gray (his pick).
   const left = need?.mark === 'changes' || need?.mark === 'branch' ? { Icon: need.mark === 'changes' ? FilePen : GitBranch, said: [need.words, need.detail].filter(Boolean).join(' · ') } : undefined
-  // A session the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
+  // A session the scheduler started on its own is nobody's: its clock says the command and the agent provider's account it ran on.
   const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined
   const personWords = schedulerWords ?? (person ? personSays : undefined)
   const Mark = startedBy !== undefined ? ClockedPersonMark : PersonMark
   const agentSaid = ran ? [ran.label, ...(model ? [model] : [])].join(' · ') : undefined
   // Everything about the session in one sentence, the row's name for a reader that cannot see its
   // marks or point at it: the word, where the session is and when it started, whose it is, which
-  // coding agent ran it, and the computer it ran on.
+  // agent provider ran it, and the computer it ran on.
   const said = [
     word,
     ...(project ? [project] : []),
@@ -217,7 +217,7 @@ function DrawnRow({
   // The same, pointed at (his pick of three): the work on top, its name whole, how it stands and
   // since when, then what is known of where it is as a chip each; under a rule, who started it at
   // the left, their picture, name and address, and what ran it at the right, the model by its
-  // maker's logo with how hard it thought. The logo says the coding agent: its name is not written.
+  // maker's logo with how hard it thought. The logo says the agent provider: its name is not written.
   const chips: { fact: string; said: string; node: ReactNode }[] = [
     ...(project ? [{ fact: 'Project', said: [project, base].filter(Boolean).join(' · '), node: <Folder className="size-3 shrink-0" aria-hidden /> }] : []),
     ...prs.map(pr => {
@@ -268,7 +268,7 @@ function DrawnRow({
           {age}
         </span>
       </span>
-      {/* Whose session it is and which coding agent ran it, once the person asks for them (the menu
+      {/* Whose session it is and which agent provider ran it, once the person asks for them (the menu
           beside "Log"). With both, the agent's logo rides on the person's picture, one mark for
           the two, so the name keeps its room. The row of a session just started holds the picture's
           place with an empty circle, so its title has the same room when the session's own row lands. */}

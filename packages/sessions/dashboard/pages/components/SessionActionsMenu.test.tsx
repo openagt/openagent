@@ -137,9 +137,9 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     const events = [
       { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
-      { kind: 'coding-agent-session', codingAgentSessionId: '45015d11-755b-423c-ae71-8dbfd54f7cce' },
+      { kind: 'agent-provider-session', agentProviderSessionId: '45015d11-755b-423c-ae71-8dbfd54f7cce' },
     ] as never
-    // The command is the session's coding agent's to say, and comes with the session's read.
+    // The command is the session's agent provider's to say, and comes with the session's read.
     const resume = "mkdir -p '/repo/.openagent/worktrees/session-1' && cd '/repo/.openagent/worktrees/session-1' && claude --resume 45015d11-755b-423c-ae71-8dbfd54f7cce"
     render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={events} onDeleted={vi.fn()} resumeCommand={resume} />)
     openMenu()
@@ -153,7 +153,7 @@ describe('SessionActionsMenu (#toolbar-menu)', () => {
     await waitFor(() => expect(screen.getByText('Copied')).toBeTruthy())
   })
 
-  test('offers nothing to copy for a session that never reported its coding agent session', async () => {
+  test('offers nothing to copy for a session that never reported its agent provider session', async () => {
     render(<SessionActionsMenu projectId="p1" sessionId="session-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     await waitFor(() => expect(screen.getByText('Open in editor')).toBeTruthy())

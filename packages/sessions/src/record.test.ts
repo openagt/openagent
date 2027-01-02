@@ -114,7 +114,7 @@ test('a diary is JSON lines; the agent\'s are four kinds, everything else is the
       '{"kind":"action","label":"Bash"}',
       '"a bare string"',
       '{"no":"kind"}',
-      '{"kind":"result","text":"Done.","codingAgentSessionId":"s1"}',
+      '{"kind":"result","text":"Done.","agentProviderSessionId":"s1"}',
       '{"kind":"cost","usd":0.5,"inputTokens":28}',
       '{"kind":"cost"}',
       '{"kind":"ended","status":"failed","detail":"API 500"}',
@@ -124,7 +124,7 @@ test('a diary is JSON lines; the agent\'s are four kinds, everything else is the
   assert.equal(lines.length, 7, 'a line without a kind, and a non-object, are not lines')
   assert.deepEqual(agentLines(lines), [
     { kind: 'said', text: 'Reading the ticket.' },
-    { kind: 'result', text: 'Done.', codingAgentSessionId: 's1' },
+    { kind: 'result', text: 'Done.', agentProviderSessionId: 's1' },
     { kind: 'cost', usd: 0.5, inputTokens: 28 },
     { kind: 'cost' },
     { kind: 'ended', status: 'failed', detail: 'API 500' },

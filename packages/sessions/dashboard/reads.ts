@@ -6,7 +6,7 @@ import type { AgentDefaults } from '../src/in-force.js'
 import type { AgentOffered, AgentState } from '../src/in-dashboard/server.js'
 
 // The package's server part, which every piece here reads through: what it reads is this
-// computer's (the coding agents, their accounts), so it is called in
+// computer's (the agent providers, their accounts), so it is called in
 // no project. And the reads more than one piece shares, kept for the page's life under one name each.
 
 type Server = typeof import('../src/in-dashboard/server.js')
@@ -23,7 +23,7 @@ const SELDOM_MS = 30_000
 const MODELS_MS = 15 * 60_000
 
 /**
- * The coding agents with the models each offers, by their names; `undefined` until answered. Each
+ * The agent providers with the models each offers, by their names; `undefined` until answered. Each
  * account offers its own (#2523): the ones of the agent `on` names are asked on the account it
  * starts on, where one is picked, the others' on the account their sessions take first. Kept for the
  * page's life, so a menu opened later names the models from its first frame; another account
@@ -38,13 +38,13 @@ export function useAgentsOffered(host: ModuleHost, { driver, account }: Pick<Age
   return { agents: last.current, loading: last.current === undefined && !failing, reload }
 }
 
-/** What each coding agent runs where nothing is picked, in the project or in none: what a start there is on. Kept in this browser, so the button names the model from its first frame. */
+/** What each agent provider runs where nothing is picked, in the project or in none: what a start there is on. Kept in this browser, so the button names the model from its first frame. */
 export function useDefaults(host: ModuleHost, projectId: string | undefined): { byAgent: Record<string, AgentDefaults> | undefined; loading: boolean; reload: () => Promise<void> } {
   const { value, failing, reload } = usePolled<Record<string, AgentDefaults> | undefined>(() => server(host).defaults(projectId !== undefined ? { projectId } : {}), undefined, SELDOM_MS, [projectId], { remember: `sessions:defaults:${projectId ?? ''}`, stored: true })
   return { byAgent: value, loading: value === undefined && !failing, reload }
 }
 
-/** Whether each coding agent can run here, asked again at the pace its last answer calls for: often while an install runs, less while an agent is missing. */
+/** Whether each agent provider can run here, asked again at the pace its last answer calls for: often while an install runs, less while an agent is missing. */
 export function useAgentStates(host: Pick<ModuleHost, 'callComputer'>): { states: AgentState[] | undefined; reload: () => Promise<void> } {
   const [every, setEvery] = useState(SELDOM_MS)
   const { value, reload, refresh } = usePolled<AgentState[] | undefined>(() => server(host).states({}), undefined, every, [], { remember: 'sessions:states', stored: true })
