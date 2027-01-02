@@ -8,7 +8,7 @@ import type { CodexLoginOptions } from './codex-accounts.js'
 import { accountFolder, codexAccountsDir } from './codex-accounts.js'
 import { codexLogins } from './logins.js'
 
-// Codex's accounts (`CodingAgent.accounts`): its own login and who it is, a new one signed in in a
+// Codex's accounts (`AgentProvider.accounts`): its own login and who it is, a new one signed in in a
 // folder of its own, one already on the list not kept twice, how full each login is, and its logout.
 // Never the real `codex`: it would log this computer's person out.
 

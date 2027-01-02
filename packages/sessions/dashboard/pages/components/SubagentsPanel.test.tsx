@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// The main agent's session is on a coding agent that words its calls.
+// The main agent's session is on an agent provider that words its calls.
 const panel = (props: { events?: SessionEvent[]; live?: boolean; sessionId?: string }) => (
   <SessionCalls.Provider value={SAMPLE_CALLS}>
     <SubagentsPanel projectId="p1" sessionId={props.sessionId ?? 'main'} events={props.events ?? []} live={props.live ?? true} />
@@ -28,12 +28,12 @@ const panel = (props: { events?: SessionEvent[]; live?: boolean; sessionId?: str
 )
 
 /**
- * A subagent the coding agent started inside its session, at 10:00 plus `at` minutes, that ended as
+ * A subagent the agent provider started inside its session, at 10:00 plus `at` minutes, that ended as
  * `end` says (none: still working) `ran` minutes later, on `model` (`null`: no model known).
  */
 function call(id: string, name: string, at: number, end?: 'ended' | 'failed', ran = 2, model: string | null = 'claude-haiku-5-5'): SessionEvent[] {
   const time = (minutes: number) => `2026-10-01T10:${String(minutes).padStart(2, '0')}:00.000Z`
-  // Each of its events says it whole, as its coding agent writes them: the newest is what it is.
+  // Each of its events says it whole, as its agent provider writes them: the newest is what it is.
   const said = { name, ...(model !== null ? { model } : {}) }
   return [
     { kind: 'driver', event: { type: 'subagent', id, status: 'working', ...said }, at: time(at) },

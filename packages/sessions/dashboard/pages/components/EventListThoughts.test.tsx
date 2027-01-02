@@ -22,7 +22,7 @@ const events = [
 // What the agent thought, for a person who asked to see it (Settings), as T3 Code shows it.
 test('each thought is a step of its run where it was thought, among the calls around it; opened, it is whole', () => {
   const { container } = render(<EventList events={events} working stick={false} />)
-  // Off: no thought anywhere, and the two commands are one line (a chat with no coding agent's words for its calls says them as tools).
+  // Off: no thought anywhere, and the two commands are one line (a chat with no agent provider's words for its calls says them as tools).
   expect(screen.getByRole('button', { name: 'Used 2 tools' })).toBeTruthy()
   expect(container.textContent).not.toContain('mktemp -d')
   act(() => void updatePreferences({ showThinking: true }))

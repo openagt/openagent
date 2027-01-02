@@ -5,7 +5,7 @@ import { BRANCHES_DIR } from '../folder/names.js'
 import { projectCopies } from '../folder/own-folder.js'
 import { folderPart } from '../engine/folder-part.js'
 import { cleanupSessions } from '../engine/cleanup.js'
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import { detachResume, type spawnResume } from '../engine/runner.js'
 import { modelsOf } from '../models.js'
 import { onRequestMoved } from '../requests.js'
@@ -38,7 +38,7 @@ export interface DashboardDeps {
 }
 
 /**
- * What sessions does in the dashboard (`UiPlugin`): what the coding agents need of the person (`attention.ts`), with the installs a press started
+ * What sessions does in the dashboard (`UiPlugin`): what the agent providers need of the person (`attention.ts`), with the installs a press started
  * ended as the app stops; what the list of what waits on the person has to know of a session (`attention-sessions.ts`); the projects a session is at work in (`at-work.ts`), and when each was last active (`last-active.ts`); the pages told when a session changes (`sessions-watch.ts`), or a pull request; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
  * images a person's messages go with, served to the page (`images-route.ts`), and a session's live screen (`screen-route.ts`). The sessions at work are
  * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
@@ -60,7 +60,7 @@ export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui']
         // A pull request that moved is a change, whether or not a page is open to be told of it.
         app.signal.addEventListener('abort', onRequestMoved(app.plugins, () => app.changed({ kind: 'prs' })), { once: true })
         // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
-        void codingAgents(app.plugins).then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
+        void agentProviders(app.plugins).then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
         // Each project's sessions too, for the first page that lists them.
         void app.projects().then(projects => Promise.allSettled(projects.map(project => readRows(sessionsOf(app.plugins), project))), () => {})
         void sessionFolders(app.settings).then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, session) => detachResume(repo, session, spawnResume ? { spawn: spawnResume } : {}) }))

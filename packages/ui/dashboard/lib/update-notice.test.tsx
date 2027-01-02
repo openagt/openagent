@@ -109,7 +109,7 @@ describe('the update notice', () => {
     update.onOpenAgentUpdate.mockResolvedValue(null)
     const codex = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'sessions' }
     const quiet = { kind: 'note', scope: 'computer', id: 'kept', words: 'Records kept here', module: 'logs' }
-    const setup = { kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', module: 'sessions' }
+    const setup = { kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect an agent provider', module: 'sessions' }
     onAttention.mockResolvedValue({ items: [codex, quiet, setup], whole: true })
     const { result } = renderHook(() => useNotice(false))
     await waitFor(() => expect(result.current.others).toHaveLength(1))
@@ -123,7 +123,7 @@ describe('the update notice', () => {
   test('the updates out are counted, OpenAgent one however many commits behind, and what runs is named; all is up to date once OpenAgent and every module say so (#2755)', async () => {
     const codex = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'sessions' }
     const upToDate = vi.fn(async () => false)
-    const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate, View: () => null, package: '@openagt/sessions', projects: [], computer: true }] } })
+    const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Agent providers', upToDate, View: () => null, package: '@openagt/sessions', projects: [], computer: true }] } })
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, name: 'main~3', state: { step: 'available', to: NEXT, behind: 3, at: '2026-12-09T10:00:00Z' } })
     onAttention.mockResolvedValue({ items: [codex], whole: true })
     const { result, rerender } = renderHook(({ loaded }) => useNotice(false, { ...modules, loaded }), { initialProps: { loaded: true } })

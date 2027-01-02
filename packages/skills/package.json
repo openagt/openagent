@@ -1,6 +1,6 @@
 {
   "name": "@openagt/skills",
-  "description": "Install skills for your coding agents, and choose which projects and sessions get them.",
+  "description": "Install skills for your agents, and choose which projects and sessions get them.",
   "license": "MIT",
   "repository": {
     "type": "git",

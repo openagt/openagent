@@ -2,7 +2,7 @@ import { defineSetting } from '@openagt/plugins'
 import { ADVICE_WORDS, leftOf, paceFor, type Advice, type CountedAccount, type Service } from '@openagt/util-ui-components/usage'
 
 // The limits on what automations use (#3470), two of them, each switched on by itself: on how much is left, and on how
-// fast it goes, by the Usage card's speedometer. All the accounts together can have them, each coding agent's together,
+// fast it goes, by the Usage card's speedometer. All the accounts together can have them, each agent provider's together,
 // and each account alone. The page and the check before a session starts both ask `roomOn`, so that they agree.
 
 /** How much left a limit can stop automations at, in percent. */
@@ -24,16 +24,16 @@ export interface Limits {
   speed: Limit<SpeedStop>
 }
 
-/** The lists of accounts that limits count, each a coding agent's. */
+/** The lists of accounts that limits count, each an agent provider's. */
 export type List = Service
 
-/** What limits are on: all the accounts together, a coding agent's together (`claude`), or one account, by its list and its `accountKey` (`claude:own`). */
+/** What limits are on: all the accounts together, an agent provider's together (`claude`), or one account, by its list and its `accountKey` (`claude:own`). */
 export type Scope = 'all' | List | `${List}:${string}`
 
 /** The limits a person changed, by what they are on. */
 export type SavedLimits = Readonly<Record<string, Partial<Limits>>>
 
-/** The limits on `scope`: as saved, else on for each coding agent's accounts together, and off for the others. */
+/** The limits on `scope`: as saved, else on for each agent provider's accounts together, and off for the others. */
 export function limitsOn(scope: Scope, saved: SavedLimits): Limits {
   const on = scope === 'claude' || scope === 'codex'
   return { left: { on, at: 20 }, speed: { on, at: 'slow-down-a-lot' }, ...saved[scope] }
@@ -95,10 +95,10 @@ export interface LimitedAccount {
   free: boolean
 }
 
-/** The account automations may start a session on, by its scope, or what stops them: the limits on all the accounts together, on the coding agent's, or, on each account it has, its own. */
+/** The account automations may start a session on, by its scope, or what stops them: the limits on all the accounts together, on the agent provider's, or, on each account it has, its own. */
 export type Room = { account: Scope } | { stoppedBy: 'all' | 'agent' | 'accounts'; reason: string }
 
-/** Where automations may start a session on the coding agent of `list`, `name` to a person, given all of its accounts and, where {@link limitsOn} all is on, `every` account. */
+/** Where automations may start a session on the agent provider of `list`, `name` to a person, given all of its accounts and, where {@link limitsOn} all is on, `every` account. */
 export function roomOn({ list, name, accounts, every, saved, now }: { list: List; name: string; accounts: readonly LimitedAccount[]; every: readonly LimitedAccount[]; saved: SavedLimits; now: number }): Room {
   const counted = (of: readonly LimitedAccount[]): CountedAccount[] => of.flatMap(account => account.counted ?? [])
   const all = whyNot('all accounts together', counted(every), limitsOn('all', saved), now)

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/tickets",
-  "description": "Tickets with their plans, and a queue of what your coding agents work on next.",
+  "description": "Tickets with their plans, and a queue of what your agents work on next.",
   "license": "MIT",
   "repository": {
     "type": "git",

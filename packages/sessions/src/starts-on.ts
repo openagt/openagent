@@ -1,9 +1,9 @@
-import type { DriverModel, PersonalSetup, CodingAgent } from '@openagt/agent-driver'
+import type { DriverModel, PersonalSetup, AgentProvider } from '@openagt/agent-driver'
 import { readPersonal } from './engine/config.js'
 import { inForce, type AgentDefaults, type InForce } from './in-force.js'
 import { agentModels } from './models.js'
 
-// What a coding agent runs where nothing is picked, asked of the agent, and what a start is on by it.
+// What an agent provider runs where nothing is picked, asked of the agent, and what a start is on by it.
 
 /** The model of `models` named `id`, by its id or the full id it runs today. */
 function listed(models: readonly DriverModel[], id: string): DriverModel | undefined {
@@ -11,7 +11,7 @@ function listed(models: readonly DriverModel[], id: string): DriverModel | undef
 }
 
 /** What `agent` runs where nothing is picked, in the project in `cwd` or in none. */
-export async function agentDefaults(agent: CodingAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
+export async function agentDefaults(agent: AgentProvider, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
   const [models, saved] = await Promise.all([agentModels(agent).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
   // A model its settings name that it does not list is still the one its session is given.
   const named = saved?.model !== undefined ? (listed(models, saved.model)?.id ?? saved.model) : undefined
@@ -34,7 +34,7 @@ const DEFAULTS_MS = 8_000
  * agent runs where nothing is picked ({@link agentDefaults}). An agent that cannot say within
  * `waitMs` runs on whatever it takes by itself: `picked` as it is.
  */
-export async function startsOn(agent: CodingAgent, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
+export async function startsOn(agent: AgentProvider, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
   if (picked.model !== undefined && picked.effort !== undefined) return picked
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<undefined>(resolve => {

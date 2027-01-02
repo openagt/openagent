@@ -27,7 +27,7 @@ export async function defaultLogin(settings: Settings, caller?: TeamCaller): Pro
 /**
  * A saved profile, read: each module's slice as it was saved, so a profile keeps whatever the
  * modules' controls put in it. The fields the session engine takes from a profile as they are, the
- * coding agent with its model and effort, the accounts, the repos, the skills and plugins picks and
+ * agent provider with its model and effort, the accounts, the repos, the skills and plugins picks and
  * how far the work goes, are read strictly: one that is not as it should be is left out, and so is
  * a slice left with nothing.
  */
@@ -64,7 +64,7 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
   }
   if (module === 'github') keep('account', text)
   if (module === 'agent-driver') {
-    // What a coding agent starts on is under its id, never beside it.
+    // What an agent provider starts on is under its id, never beside it.
     for (const field of ['model', 'effort', 'account']) delete kept[field]
     keep('driver', text)
     keep('agents', value => {

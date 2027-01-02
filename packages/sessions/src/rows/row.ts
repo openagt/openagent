@@ -56,13 +56,13 @@ export interface SessionMeta {
   under?: { id: string; name: string }[]
   /** The folder the session's agent works or worked in. */
   workspace?: string
-  /** The coding agent it is on, by its id (`CodingAgent.id`). */
+  /** The agent provider it is on, by its id (`AgentProvider.id`). */
   driver?: string
   /** The branch the agent's work is on: for a session with a copy, the one it has out now. */
   branch?: string
   /** The pull request this session's work is on. */
   pr?: { number: number; url: string }
-  /** The command that picks the session's agent session back up in a terminal, as its coding agent says it. */
+  /** The command that picks the session's agent session back up in a terminal, as its agent provider says it. */
   resumeCommand?: string
   /** The session was started by another computer (#1648): its {@link host} is not this one. Marked on the way to the dashboard. */
   otherHost?: boolean
@@ -84,13 +84,13 @@ export interface SessionMeta {
   copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; title?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** The model the session's agent was started with; absent when it was left on the agent's own default. */
   model?: string
-  /** How hard that model was told to think, by the coding agent's own names; absent, it thinks as it does by default. */
+  /** How hard that model was told to think, by the agent provider's own names; absent, it thinks as it does by default. */
   effort?: string
-  /** The account its coding agent is on, as the session card last recorded it. */
+  /** The account its agent provider is on, as the session card last recorded it. */
   codingAccount?: string
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too; absent when the agent reports no reading. */
   contextTokens?: number
-  /** How much the model's context holds, as its coding agent said at the last turn; absent where it said nothing. */
+  /** How much the model's context holds, as its agent provider said at the last turn; absent where it said nothing. */
   contextWindow?: number
   /** The most tokens of conversation the session holds before its agent compacts it: the Context card's total where the model holds more. */
   contextCap?: number
@@ -134,7 +134,7 @@ export function metaOf(session: SessionSummary): SessionMeta {
     ...(session.pr ? { pr: session.pr } : {}),
     ...(session.earlierPrs ? { earlierPrs: session.earlierPrs } : {}),
     ...(session.copyPrs ? { copyPrs: session.copyPrs } : {}),
-    ...(session.codingAgentSession?.resume !== undefined ? { resumeCommand: session.codingAgentSession.resume } : {}),
+    ...(session.agentProviderSession?.resume !== undefined ? { resumeCommand: session.agentProviderSession.resume } : {}),
     ...(session.saving ? { saving: true } : {}),
   }
 }

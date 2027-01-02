@@ -9,7 +9,7 @@ test('a diary reads as events: the skill\'s four kinds mapped, every other line 
     eventsOf([
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false, model: 'opus' },
       { kind: 'said', text: 'Reading.' },
-      { kind: 'result', text: 'Done.', codingAgentSessionId: 's1' },
+      { kind: 'result', text: 'Done.', agentProviderSessionId: 's1' },
       { kind: 'cost', usd: 0.5 },
       { kind: 'ended', status: 'done' },
       { kind: 'ended', status: 'stopped', detail: 'its process died' },
@@ -18,7 +18,7 @@ test('a diary reads as events: the skill\'s four kinds mapped, every other line 
     [
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false, model: 'opus' },
       { kind: 'driver', event: { type: 'text', text: 'Reading.' } },
-      { kind: 'driver', event: { type: 'result', text: 'Done.', codingAgentSessionId: 's1' } },
+      { kind: 'driver', event: { type: 'result', text: 'Done.', agentProviderSessionId: 's1' } },
       { kind: 'usage', costUsd: 0.5 },
       { kind: 'end', ok: true },
       { kind: 'end', ok: false, stopped: true, detail: 'its process died' },
@@ -38,7 +38,7 @@ test('a diary agent-driver\'s own log wrote reads back as OpenAgent\'s events: d
   assert.deepEqual(fromDiaryLine({ kind: 'error', message: 'claude exited with code 1' }), { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1' } })
   // An `error` block of a session recorded before OpenAgent's own process stopped running agents is the agent's own report, not a driver's.
   assert.deepEqual(fromDiaryLine({ kind: 'error', headline: 'gh is not signed in', detail: 'ran gh auth status' }), { kind: 'error', headline: 'gh is not signed in', detail: 'ran gh auth status' })
-  assert.deepEqual(fromDiaryLine({ kind: 'coding-agent-session', codingAgentSessionId: 's-1' }), { kind: 'coding-agent-session', codingAgentSessionId: 's-1' })
+  assert.deepEqual(fromDiaryLine({ kind: 'agent-provider-session', agentProviderSessionId: 's-1' }), { kind: 'agent-provider-session', agentProviderSessionId: 's-1' })
   // OpenAgent's own session event, written by its session child, still reads as itself.
   assert.deepEqual(fromDiaryLine({ kind: 'session', driver: 'claude-code', workspace: '/w', fake: false }), { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false })
   assert.deepEqual(fromDiaryLine({ kind: 'question', title: 'Ship it?', options: [{ id: 'opt:0', label: 'Approve' }, { id: 'opt:1', label: 'Decline', stop: true }], recommended: 'opt:0' }), {
@@ -73,7 +73,7 @@ test('a line\'s time is its event\'s, on every kind; a line with none reads with
   assert.deepEqual(fromDiaryLine({ kind: 'said', text: 'old' }), { kind: 'driver', event: { type: 'text', text: 'old' } })
 })
 
-test('a subagent of the coding agent\'s own reads as its event, and what it said and did reads as its own', () => {
+test('a subagent of the agent provider\'s own reads as its event, and what it said and did reads as its own', () => {
   const subagent = { kind: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages', model: 'claude-haiku-5-5', prompt: 'Read how the pages are served.' }
   assert.deepEqual(fromDiaryLine(subagent), { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages', model: 'claude-haiku-5-5', prompt: 'Read how the pages are served.' } })
   assert.deepEqual(fromDiaryLine({ kind: 'said', text: 'Reading.', subagent: 'toolu_a' }), { kind: 'driver', event: { type: 'text', text: 'Reading.', subagent: 'toolu_a' } })

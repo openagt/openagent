@@ -35,9 +35,9 @@ export function SessionActionsMenu({
   /** It works in the project's own folder: see {@link SessionMenuOf.inFolder}. */
   inFolder?: boolean
   onDeleted?: (() => void) | undefined
-  /** The session's details strip under the bar (its coding agent, its spend): the session's menu shows and hides it. */
+  /** The session's details strip under the bar (its agent provider, its spend): the session's menu shows and hides it. */
   details?: { open: boolean; onToggle: () => void } | undefined
-  /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
+  /** The command that picks the session's agent session back up in a terminal, as its agent provider says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
 }) {
   // A name the session was being given comes in letter by letter, as the session's row in the list does.

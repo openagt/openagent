@@ -52,7 +52,7 @@ export function PersonMark({ email, name, picture, you = false, said, className 
   )
 }
 
-/** {@link PersonMark} of a person whose session nobody started by hand (an agent's account did): a small clock at its top right, over a coding agent's logo at its lower right. */
+/** {@link PersonMark} of a person whose session nobody started by hand (an agent's account did): a small clock at its top right, over an agent provider's logo at its lower right. */
 export function ClockedPersonMark({ said, ...person }: Omit<Parameters<typeof PersonMark>[0], 'you'>) {
   return (
     <span {...(said ? { role: 'img', 'aria-label': said, title: said } : { 'aria-hidden': true })} data-clocked className="relative flex shrink-0">

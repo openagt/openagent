@@ -167,11 +167,11 @@ test('a Codex turn streams its messages word by word, what each tool call did, a
   const turn = await session.prompt('go')
   // Codex narrates as it goes; the last message is its answer, not the first.
   assert.equal(turn.text, 'Created hello.txt')
-  assert.equal(turn.codingAgentSessionId, 'thread-1')
+  assert.equal(turn.agentProviderSessionId, 'thread-1')
   assert.deepEqual(events.filter(e => e.type !== 'result'), [
     { type: 'start', prompt: 'go' },
     // Announced before anything else the turn streams: a turn stopped midway still leaves it.
-    { type: 'coding-agent-session', codingAgentSessionId: 'thread-1' },
+    { type: 'agent-provider-session', agentProviderSessionId: 'thread-1' },
     { type: 'model', model: 'gpt-5.6-terra' },
     // Each piece carries the message so far, not the newest piece alone.
     { type: 'partial', text: 'I’ll' },
@@ -229,7 +229,7 @@ test('a reading Codex counted itself says how full the conversation is by its to
 
 test('a resumed Codex conversation counts only its new turn\'s tokens', async () => {
   // On resume, Codex first repeats the reading of the conversation's last turn.
-  const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0' })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeAgentProviderSessionId: 'thread-0' })
   const { usage: counted } = await session.prompt('go on', { resume: true })
   assert.equal(counted?.outputTokens, 127 + 25)
 })
@@ -416,18 +416,18 @@ test('CodexDriver says a conversation Codex has no record of is gone, and sends 
   const events: DriverEvent[] = []
   // Codex's own refusal, as codex-cli 0.144.4 gives it.
   const spawn = fakeAppServer({ refuse: { method: 'thread/resume', message: 'no rollout found for thread id thread-0' } })
-  const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0', onEvent: e => events.push(e) })
-  await assert.rejects(session.prompt('go on', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.codingAgentSessionId === 'thread-0')
+  const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', resumeAgentProviderSessionId: 'thread-0', onEvent: e => events.push(e) })
+  await assert.rejects(session.prompt('go on', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.agentProviderSessionId === 'thread-0')
   assert.equal(events.length, 0)
 })
 
 test('CodexDriver resumes the conversation a session was started for, under the sandbox given', async () => {
   let seen: Seen | undefined
   const driver = new CodexDriver({ sandbox: 'danger-full-access', spawn: fakeAppServer({}, s => (seen = s)) })
-  const session = await driver.start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0' })
+  const session = await driver.start({ cwd: '/ws', resumeAgentProviderSessionId: 'thread-0' })
   const turn = await session.prompt('go on', { resume: true })
   assert.deepEqual(requests(seen!)[2], { method: 'thread/resume', params: { cwd: '/ws', approvalPolicy: 'never', sandbox: 'danger-full-access', threadId: 'thread-0' } })
-  assert.equal(turn.codingAgentSessionId, 'thread-0')
+  assert.equal(turn.agentProviderSessionId, 'thread-0')
 })
 
 test('CodexDriver cannot report its usage, so it says so by omission (#539)', () => {
@@ -471,7 +471,7 @@ test('a Codex turn that failed fails with Codex\'s reason, though the app server
 
 test('a request Codex refuses fails the turn with its reason, and says it', async () => {
   const events: DriverEvent[] = []
-  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse: { method: 'thread/resume', message: 'the thread is busy' } }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0', onEvent: e => events.push(e) })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse: { method: 'thread/resume', message: 'the thread is busy' } }) }).start({ cwd: '/ws', resumeAgentProviderSessionId: 'thread-0', onEvent: e => events.push(e) })
   await assert.rejects(() => session.prompt('go on', { resume: true }), (err: unknown) => !(err instanceof ConversationGoneError) && /codex failed: the thread is busy/.test(String(err)))
   assert.deepEqual(events.map(e => e.type), ['start', 'error'], 'held back until the turn failed, then sent')
 })
@@ -494,7 +494,7 @@ test('a Codex turn that fails keeps its session id on the log: a later resume co
     const session = await driver.start({ cwd: dir, log: { dir, card: { id: 'r1' } } })
     await assert.rejects(session.prompt('build it'), /exited \(1\)/)
     await session.log!.settled()
-    assert.equal(session.log!.card.caller?.['codingAgentSessionId'], 'thread-1')
+    assert.equal(session.log!.card.caller?.['agentProviderSessionId'], 'thread-1')
     assert.equal(session.log!.card.model, 'gpt-5.6-terra')
     // The session's own next message goes on with it too.
     await assert.rejects(session.prompt('go on', { resume: true }), /exited \(1\)/)
@@ -956,7 +956,7 @@ test('an empty message after the answer does not take its place', async () => {
 
 test('a conversation open in another Codex says so, and what to do', async () => {
   const refuse = { method: 'thread/resume', message: 'thread thread-9 already has an active writer' }
-  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-9' })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse }) }).start({ cwd: '/ws', resumeAgentProviderSessionId: 'thread-9' })
   await assert.rejects(session.prompt('go', { resume: true }), /open in another Codex.*Close it there, then send your message again\./)
 })
 

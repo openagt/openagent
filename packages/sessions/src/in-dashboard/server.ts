@@ -9,7 +9,7 @@ import { metaOf, type SessionMeta } from '../rows/row.js'
 import { sessionRow } from '../rows/rows.js'
 import { NAME_SESSIONS } from '../name-sessions.js'
 import { defaultFirst } from '../profile-agent.js'
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
 import { accountRotation } from '../accounts/answer.js'
 import { addingAll, listing } from '../accounts/reads.js'
@@ -43,7 +43,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // sessions' server part (`@openagt/ui/rpc`). In a project, or in the sessions with none: what its
 // pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
 // (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
-// own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
+// own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the agent providers
 // with their models, the accounts each agent's sessions take (read and changed as the
 // `account-rotation` command does it for an agent), how full the account is against its
 // boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
@@ -52,7 +52,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
 export type { SessionDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
 
-/** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
+/** An agent provider, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
   id: string
   label: string
@@ -70,13 +70,13 @@ export interface AgentOffered {
 }
 
 /**
- * The coding agents of the distribution, in its order, each with the models it offers on the
+ * The agent providers of the distribution, in its order, each with the models it offers on the
  * account a session takes first, and that account (#2523): for `driver`, the one picked for the
  * session, `account`; on a computer shared by a team, one of the caller's.
  */
 export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
   Promise.all(
-    (await codingAgents(host.plugins)).map(async agent => {
+    (await agentProviders(host.plugins)).map(async agent => {
       const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
       const [models, account] = await Promise.all([modelsOf(agent, on), agent.accounts ? modelsAccountOf(agent.accounts, on) : undefined])
       return {
@@ -94,14 +94,14 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
 )
 
 /**
- * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
+ * What each agent provider runs where nothing is picked, by its id, in the project `projectId` or in
  * none: what its settings name, else what it recommends (`starts-on.ts`), as a start reads it: `defaults`.
  */
 export const defaults = read(async (host: RpcComputerHost, input: { projectId?: string }): Promise<Record<string, AgentDefaults>> => {
   const project = typeof input?.projectId === 'string' ? (await host.projects()).find(one => one.id === input.projectId) : undefined
   const cwd = project?.dir ?? sessionsHome()
   const personal = await readPersonal(cwd, () => {})
-  return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
+  return Object.fromEntries(await Promise.all((await agentProviders(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
 /** Whether each session started on this computer is named by a small model: `naming`. */
@@ -114,7 +114,7 @@ export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean 
 })
 
 /** Each list's accounts in the order sessions try them, the Default profile's first, never a login, and the lists whose agent is not installed: `list`. */
-export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await codingAgents(host.plugins))))
+export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await agentProviders(host.plugins))))
 
 /** How full each account is: the last reading at once, a new one taken behind it (`usageNow`), with `reading` while it is: `usage`. */
 export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wiringFor(host), callerKey(host)))
@@ -151,7 +151,7 @@ export const changeAccounts = act(async (host: RpcComputerHost, input: { args: s
 /** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
 export const adding = read((host: RpcComputerHost, _input: object) => addingAll(loginWiring(host.plugins)))
 
-/** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
+/** Whether each agent provider can run here, and what a press does about what is missing: `states`. */
 export const states = read((host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates(host.plugins))
 
 /** The providers an account of `list` can be signed in to, for one whose account holds a login at each of several; kept for this process's life, as they change with a new version of the agent alone: `providers`. */
@@ -165,13 +165,13 @@ export const providers = read(async (host: RpcComputerHost, { list }: { list: st
 })
 const providerLists: Record<string, Promise<LoginProvider[]>> = {}
 
-/** Install a coding agent's program, with the command its package declared: answered at once, followed in `states`. */
+/** Install an agent provider's program, with the command its package declared: answered at once, followed in `states`. */
 export const install = act((host: RpcComputerHost, input: { agent: string }) => installAgent(host.plugins, String(input.agent)))
 
-/** The coding agents on this computer, each with its version and whether a newer one is out: `updates`. */
+/** The agent providers on this computer, each with its version and whether a newer one is out: `updates`. */
 export const updates = read((host: RpcComputerHost, _input: object): Promise<AgentUpdate[]> => updatesHere(host.plugins).read())
 
-/** Update a coding agent on this computer, by its own `update` command: `update`. */
+/** Update an agent provider on this computer, by its own `update` command: `update`. */
 export const update = act((host: RpcComputerHost, input: { agent: string }): Promise<AgentUpdateResult> => updatesHere(host.plugins).update(String(input.agent)))
 
 /**
@@ -276,7 +276,7 @@ export const files = read(async (host: RpcHost, input: { sessionId?: string }): 
   projectFiles((input.sessionId !== undefined ? await workFolder(sessionsOf(host.plugins), host, input.sessionId) : undefined) ?? host.root),
 )
 
-/** Whether the session `sessionId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
+/** Whether the session `sessionId` of the project was stopped by its agent provider's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { sessionId: string }): Promise<LimitStop | null> => {
   if (typeof input?.sessionId !== 'string' || !isSessionId(input.sessionId)) return null
   return (await limitStopOf(host.plugins, host.root, input.sessionId, host.caller ? { caller: host.caller } : {})) ?? null

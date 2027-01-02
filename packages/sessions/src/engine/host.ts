@@ -6,7 +6,7 @@ import { dropInFolder } from '../folder/in-folder.js'
 import { worksInFolder } from '../folder/branches-options.js'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type CodingAgent, type DriverReadiness } from '@openagt/agent-driver'
+import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type AgentProvider, type DriverReadiness } from '@openagt/agent-driver'
 import { byField, type By } from '../by.js'
 import { isCommitId, isSessionId, type SessionCard, type SessionPatch } from '../record.js'
 import { givenRepos } from './given.js'
@@ -45,7 +45,7 @@ import { pendingChoices, sessionQuestion } from '../log/open-choices.js'
 import { liveScreen } from '../log/screens.js'
 import { ReadyNaming, namingSetup } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import { startsOn } from '../starts-on.js'
 import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
@@ -66,11 +66,11 @@ export interface SessionRef {
 
 /** What this computer's host works with: the distribution's plugins, and the real one of all else when absent. A demo scripts the sessions' processes (`spawnSession`, `spawnResume`). */
 export interface LocalHostDeps {
-  /** The distribution's: the coding agents and the accounts at git hosts its modules give, and the settings a session's profile is read from. */
+  /** The distribution's: the agent providers and the accounts at git hosts its modules give, and the settings a session's profile is read from. */
   plugins: Plugins
   spawnSession?: typeof spawnSession
   spawnResume?: typeof spawnResume
-  /** Whether a session on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
+  /** Whether a session on the agent provider `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
   ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean, on?: Omit<SessionOn, 'settings'>) => Promise<DriverReadiness>
   /** The account at the git host a session on `profile` works as when it names none: its profile's. */
   loginFor?: (dir: string, profile: string | undefined) => Promise<string | undefined>
@@ -128,9 +128,9 @@ export function localHost(deps: LocalHostDeps) {
   const hasOrigin = deps.hasOrigin ?? (async dir => (await originUrl(dir)) !== undefined)
 
   /**
-   * The launcher's check (`check`), a passing one kept {@link READY_KEPT_MS} per place, coding agent
+   * The launcher's check (`check`), a passing one kept {@link READY_KEPT_MS} per place, agent provider
    * and caller: the launcher asks it as it opens and at each change of its picks, and each ask runs
-   * the coding agent's CLI twice. A problem is asked again each time, so a fix is seen at once; a
+   * the agent provider's CLI twice. A problem is asked again each time, so a fix is seen at once; a
    * Start asks anew whatever the launcher said.
    */
   const passed = new Map<string, { at: number; readiness: Promise<DriverReadiness> }>()
@@ -166,10 +166,10 @@ export function localHost(deps: LocalHostDeps) {
     if (!(await hasOrigin(project.dir))) return { ...options, publish: 'commit' }
     return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && (await takesRequests(plugins, project.remote))) ? options : { ...options, publish: 'branch' }
   }
-  /** The coding agent a session that names none is on: the distribution's first. */
-  const firstAgent = async (): Promise<string | undefined> => (await codingAgents(plugins).catch(() => []))[0]?.id
-  /** How this host's sessions are read: each coding agent says how its sessions are picked back up. */
-  const reads: SessionReadsDeps = { here, isAlive, agents: () => codingAgents(plugins) }
+  /** The agent provider a session that names none is on: the distribution's first. */
+  const firstAgent = async (): Promise<string | undefined> => (await agentProviders(plugins).catch(() => []))[0]?.id
+  /** How this host's sessions are read: each agent provider says how its sessions are picked back up. */
+  const reads: SessionReadsDeps = { here, isAlive, agents: () => agentProviders(plugins) }
   /** Whether sessions started here are named: the person's setting, read as each session starts; a store that cannot be read names them. */
   const namesSessions = (): Promise<boolean> => plugins.settings.get(NAME_SESSIONS).catch(() => true)
 
@@ -248,10 +248,10 @@ export function localHost(deps: LocalHostDeps) {
       const dir = placeOf(project)
       // The sessions home made ready, also when it was removed since OpenAgent started.
       if (project === undefined) await mkdir(join(dir, OPENAGENT_DIR), { recursive: true })
-      // A session whose options name no coding agent is on its profile's.
+      // A session whose options name no agent provider is on its profile's.
       const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
-      // A session is refused before it spends a copy when its coding agent cannot start, the account it works as cannot be used here, or none of the accounts its profile ticks is here.
+      // A session is refused before it spends a copy when its agent provider cannot start, the account it works as cannot be used here, or none of the accounts its profile ticks is here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
       const readiness = await ready(dir, driver, login, !worksInFolder(options), { profile: options.profiles?.profile, caller: callerNow() })
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
@@ -585,7 +585,7 @@ function refuse(project: ProjectRef | undefined, options: SessionOptions): void 
   if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A session given a branch to work on starts from no other.')
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
   const account = options['agent-driver']?.account
-  if (account !== undefined && account !== AUTOMATIC_ACCOUNT && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
+  if (account !== undefined && account !== AUTOMATIC_ACCOUNT && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("An agent provider's account is named by its name.")
   const profile = options.profiles?.profile
   if (profile !== undefined && !isProfileId(profile)) throw new Error('An agent profile is named by its id.')
   const kept = options.skills?.project
@@ -613,7 +613,7 @@ function asked(options: SessionOptions): Omit<SessionRequest, 'prompt'> {
   }
 }
 
-/** The picks the session's own process reads off its environment: the coding agent's account it starts on, the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
+/** The picks the session's own process reads off its environment: the agent provider's account it starts on, the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
 function picks(options: SessionOptions): Record<string, string> {
   const profile = options.profiles?.profile
   const without = options.plugins?.without
@@ -636,16 +636,16 @@ function picks(options: SessionOptions): Record<string, string> {
 
 
 /**
- * The session's options with its coding agent's part whole: what they pick over its profile's, or
+ * The session's options with its agent provider's part whole: what they pick over its profile's, or
  * Default's where they name no profile. The session's own process takes the rest from the profile. A
  * store that cannot be read has no profile.
  */
-async function onProfile(options: SessionOptions, settings: Settings, agents: () => Promise<readonly CodingAgent[]>): Promise<SessionOptions> {
+async function onProfile(options: SessionOptions, settings: Settings, agents: () => Promise<readonly AgentProvider[]>): Promise<SessionOptions> {
   const saved = await settings.get(PROFILES).catch((): Profile[] => [])
   const own = options['agent-driver'] ?? {}
   const held = profileOptions(saved, options.profiles?.profile)['agent-driver'] ?? {}
   // Neither names an agent: it is on this computer's first, and on what the profile has that one start on.
-  const first = own.driver === undefined && held.driver === undefined && held.agents !== undefined ? (await agents().catch((): CodingAgent[] => []))[0]?.id : undefined
+  const first = own.driver === undefined && held.driver === undefined && held.agents !== undefined ? (await agents().catch((): AgentProvider[] => []))[0]?.id : undefined
   const agent = agentOver(own, held, first)
   return Object.keys(agent).length > 0 ? { ...options, 'agent-driver': agent } : options
 }
@@ -654,10 +654,10 @@ async function onProfile(options: SessionOptions, settings: Settings, agents: ()
  * The session's options with the model and the effort it is on where they name none (`starts-on.ts`): the
  * ones the launcher shows.
  */
-async function withDefaults(options: SessionOptions, dir: string, agents: () => Promise<readonly CodingAgent[]>): Promise<SessionOptions> {
+async function withDefaults(options: SessionOptions, dir: string, agents: () => Promise<readonly AgentProvider[]>): Promise<SessionOptions> {
   const asked = options['agent-driver'] ?? {}
   if (asked.model !== undefined && asked.effort !== undefined) return options
-  const offered = await agents().catch((): CodingAgent[] => [])
+  const offered = await agents().catch((): AgentProvider[] => [])
   const agent = asked.driver === undefined ? offered[0] : offered.find(one => one.id === asked.driver)
   return agent ? { ...options, 'agent-driver': { ...asked, ...(await startsOn(agent, asked, dir)) } } : options
 }

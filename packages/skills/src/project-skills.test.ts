@@ -27,7 +27,7 @@ test("a project's own skills: every one in either folder, each once, by name, wi
     // No front matter, and front matter that does not parse, say nothing of it.
     await skill(root, '.claude/skills', 'bare', 'Just words.\n')
     await skill(root, '.claude/skills', 'broken', '---\ndisable-model-invocation: [\n---\n')
-    // Words that are no YAML, as a coding agent reads them: the skill keeps its description, and stays a command.
+    // Words that are no YAML, as an agent provider reads them: the skill keeps its description, and stays a command.
     await skill(root, '.claude/skills', 'cut', '---\nname: cut\ndescription: Cuts a release. Triggers include: ship it\nargument-hint: [pr-number] [priority]\ndisable-model-invocation: true\n---\n')
     // Claude Code's copy as a link to a text kept elsewhere in the project.
     await skill(root, 'our-skills', 'release', '---\ndescription: Cut a release.\n---\n')

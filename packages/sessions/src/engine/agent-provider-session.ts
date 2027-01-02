@@ -1,4 +1,4 @@
-import { AgentExitError, ConversationGoneError, appendInbox, attachments, attachmentsOf, promptLines, promptOf, takeInbox, type DriverModel, FOR_RESTART, type ToldPart, type DriverPromptOptions, type CodingAgentSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/agent-driver'
+import { AgentExitError, ConversationGoneError, appendInbox, attachments, attachmentsOf, promptLines, promptOf, takeInbox, type DriverModel, FOR_RESTART, type ToldPart, type DriverPromptOptions, type AgentProviderSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/agent-driver'
 import type { SessionRepo } from '../folder/branches-options.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { byField, byOf, isOpenAgent, type By } from '../by.js'
@@ -20,7 +20,7 @@ import { Told } from './told.js'
 import { fromLine } from './who.js'
 
 /**
- * The coding agent's session: its turns from the first prompt this process sends to the end of the last
+ * The agent provider's session: its turns from the first prompt this process sends to the end of the last
  * one it owes the agent. No system prompt and no gates: the command's skill file is the whole
  * instruction, and the agent publishes its own work, when asked to, through the skills in its
  * copy. How far it takes its work is the session's publish level, said in one sentence after the
@@ -169,7 +169,7 @@ interface Queued {
   context?: ContextPick
   /** The model and the effort its message gives the session from it on. */
   agent?: AgentPick
-  /** The coding agent's account its message moves the session to, by its name. */
+  /** The agent provider's account its message moves the session to, by its name. */
   account?: string
   /** The images it goes with, by their names in the image store. */
   images?: string[]
@@ -197,7 +197,7 @@ function queued(line: PromptLine): Queued {
 }
 
 /**
- * The coding agent's session in `workspace`, the session's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
+ * The agent provider's session in `workspace`, the session's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the session ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the session asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`SessionContext.context`),
@@ -208,14 +208,14 @@ function queued(line: PromptLine): Queued {
 export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: SessionAsking, given: readonly ToldPart[] = [], copies?: Copies, folder?: SessionFolder): Promise<SessionOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
-  const resumeCodingAgentSessionId = leg.earlier?.codingAgentSessionId
+  const resumeAgentProviderSessionId = leg.earlier?.agentProviderSessionId
   const inbox = inboxPath(own)
   // What the conversation this leg goes on with was told already, kept as each message goes: each part goes once.
-  const told = Told.from(leg.earlier?.diary ?? [], resumeCodingAgentSessionId)
+  const told = Told.from(leg.earlier?.diary ?? [], resumeAgentProviderSessionId)
   let end: SessionOutcome = { status: 'done' }
-  let codingAgentSession: CodingAgentSession | undefined
+  let agentProviderSession: AgentProviderSession | undefined
   try {
-    codingAgentSession = await leg.driver.start({
+    agentProviderSession = await leg.driver.start({
       onEvent: event => told.heard(event),
       cwd: workspace,
       // The session's skills are linked in its own folder: the one its agent starts in, but for a session in the project's folder.
@@ -224,18 +224,18 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       system: BACKGROUND_WAITS,
       signal: leg.killed,
       stop: stopped,
-      ...(resumeCodingAgentSessionId !== undefined ? { resumeCodingAgentSessionId } : {}),
+      ...(resumeAgentProviderSessionId !== undefined ? { resumeAgentProviderSessionId } : {}),
       log: { dir, card: { id: leg.id, ...startCard }, continue: continued },
     })
   } catch (err) {
     end = { status: 'failed', error: errorMessage(err) }
   }
-  if (codingAgentSession?.log) leg.live = codingAgentSession.log
-  const naming = nameSession(leg, codingAgentSession, stopped)
-  const repos = sessionRepos(leg, codingAgentSession, copies, folder)
-  const level = publishLevel(leg, codingAgentSession, copies, repos, told)
-  const context = sessionContext(leg, codingAgentSession)
-  const agent = sessionAgent(leg, codingAgentSession)
+  if (agentProviderSession?.log) leg.live = agentProviderSession.log
+  const naming = nameSession(leg, agentProviderSession, stopped)
+  const repos = sessionRepos(leg, agentProviderSession, copies, folder)
+  const level = publishLevel(leg, agentProviderSession, copies, repos, told)
+  const context = sessionContext(leg, agentProviderSession)
+  const agent = sessionAgent(leg, agentProviderSession)
   // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, the model and the effort, and the ones in force from it on;
   // the account it picks goes with it alone, as the session stays on the account its turn takes.
   const onInboxLine = async (line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> => {
@@ -246,7 +246,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     return { ...agent.on(context.capped(said)), ...accountOf(givenAccount(line)) }
   }
   // A message read while the turn sessions that picks another model, effort or account ends it, and goes as the next prompt.
-  const ownTurn = (line: Extract<PromptLine, { kind: 'message' }>): boolean => agent.changes(line) || movesAccount(line, codingAgentSession)
+  const ownTurn = (line: Extract<PromptLine, { kind: 'message' }>): boolean => agent.changes(line) || movesAccount(line, agentProviderSession)
   const unwatch = repos.watch()
   try {
     // The prompts this process owes the agent: the session's own, then the lines that reached the
@@ -254,14 +254,14 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     // them was told the session has them, so this process sends them before it lets the session go.
     let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...(leg.pick !== undefined ? { agent: leg.pick } : {}), ...accountOf(leg.account), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     // A continued session whose agent never took a prompt had no conversation: it begins one, as a fresh session does.
-    let resume = continued && (resumeCodingAgentSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
+    let resume = continued && (resumeAgentProviderSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
     // A continued session whose record names no conversation it had has none to go on with: it starts afresh.
-    let fresh = resume && resumeCodingAgentSessionId === undefined
+    let fresh = resume && resumeAgentProviderSessionId === undefined
     // Handed over with the first prompt this process sends, each part the conversation does not have yet.
     const fromCheck = leg.attached !== undefined && leg.by !== undefined && isOpenAgent(leg.by) && leg.by.openagent === 'scheduler'
     const parts: ToldPart[] = [...(leg.attached !== undefined ? [{ text: leg.attached, ...(fromCheck ? { plugin: SCHEDULER } : {}) }] : []), ...given]
     let first = true
-    while (codingAgentSession) {
+    while (agentProviderSession) {
       end = { status: 'done' }
       let failure: unknown
       let lastText = ''
@@ -305,7 +305,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...byField(by),
           }))
-          const current = codingAgentSession
+          const current = agentProviderSession
           const anew = (): Promise<DriverTurn> => {
             told.forget()
             return afresh(current, leg, prompt, { ...base, ...extras() })
@@ -327,7 +327,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
         end = { status: 'failed', error: errorMessage(err) }
         failure = err
         // The conversation the failed turn began is the one what comes next goes on with.
-        resume ||= codingAgentSession.log?.card.caller?.['codingAgentSessionId'] !== undefined
+        resume ||= agentProviderSession.log?.card.caller?.['agentProviderSessionId'] !== undefined
       }
       // The copies its agent added on its own meanwhile (`add`) are the session's from here on.
       await repos.found()
@@ -340,7 +340,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       }
       await naming.fromReport(end.status, lastText)
 
-      const live = codingAgentSession.log
+      const live = agentProviderSession.log
       if (!live) break
       // The ended line leaves out a reason the diary already holds: the agent's error line, written
       // just before its process exited, says it, so the ended line says only that the agent exited.
@@ -373,7 +373,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
     }
   } finally {
     unwatch()
-    await codingAgentSession?.dispose().catch(() => {})
+    await agentProviderSession?.dispose().catch(() => {})
   }
 
   // The name lands on the card before the record is copied: a session named after that copy would be
@@ -400,8 +400,8 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
  * question, ends that leg with no report of its work, and its next leg, the one that does the work,
  * was never named, so the session kept its command ("/work-queue · Needs merge").
  */
-function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
-  const unnamed = process.env.OPENAGENT_NAME_SESSION !== '0' && codingAgentSession !== undefined && leg.card.title === undefined
+function nameSession(leg: Leg, agentProviderSession: AgentProviderSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
+  const unnamed = process.env.OPENAGENT_NAME_SESSION !== '0' && agentProviderSession !== undefined && leg.card.title === undefined
   const mayName = unnamed && leg.earlier === undefined
   // What the session was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = namesNoWork(leg.card.intent ?? leg.prompt)
@@ -422,17 +422,17 @@ function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefine
   if (asked && (!mayName || stopped.aborted)) asked.stop.abort()
   else if (asked) stopped.addEventListener('abort', () => asked.stop.abort(), { once: true })
   const titled = async (title: string | undefined): Promise<void> => {
-    if (title !== undefined) await codingAgentSession?.log?.title(title)
+    if (title !== undefined) await agentProviderSession?.log?.title(title)
   }
   // The card says while the name is being asked, and only then: a list holds the session's place for it.
   const asking = mayName && (!bare || handed !== undefined)
-  if (asking) void codingAgentSession?.log?.patch({ caller: { naming: true } })
+  if (asking) void agentProviderSession?.log?.patch({ caller: { naming: true } })
   // The name asked as the session starts; none when it was not asked, or the ask gave none.
   const atStart: Promise<string | undefined> = asking
     ? (asked?.title ?? nameFor(leg.driver, { ...(handed ?? { prompt: leg.prompt }), model: leg.model, signal: stopped })).catch(() => undefined)
     : Promise.resolve(undefined)
   return {
-    done: asking ? atStart.then(titled).then(() => codingAgentSession?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
+    done: asking ? atStart.then(titled).then(() => agentProviderSession?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
     // Named from its first report once its status is settled, before it is said ended, so the
     // name's line in the diary comes before the ended one; a stop meanwhile only cuts the naming
     // short. A question is no report of the work, and a few seconds is all a name may hold the
@@ -469,7 +469,7 @@ function nameSession(leg: Leg, codingAgentSession: CodingAgentSession | undefine
  */
 function publishLevel(
   leg: Leg,
-  codingAgentSession: CodingAgentSession | undefined,
+  agentProviderSession: AgentProviderSession | undefined,
   copies: Copies | undefined,
   repos: SessionRepos,
   told: Told,
@@ -486,7 +486,7 @@ function publishLevel(
     if (level === undefined) return
     const { publish: _was, ...rest } = leg.mark
     leg.mark = { ...rest, ...(level !== null ? { publish: level } : {}) }
-    await codingAgentSession?.log?.patch({ caller: { runner: leg.mark, publish: leg.mark.publish } })
+    await agentProviderSession?.log?.patch({ caller: { runner: leg.mark, publish: leg.mark.publish } })
   }
   return {
     added,
@@ -509,14 +509,14 @@ function publishLevel(
 /**
  * How much conversation the session holds as its process goes on: the pick its mark keeps, which a
  * message can change from it on (the session box's Context, #2598), the record saying so at once;
- * each prompt goes with its cap, which the coding agent compacts the conversation at.
+ * each prompt goes with its cap, which the agent provider compacts the conversation at.
  */
-function sessionContext(leg: Leg, codingAgentSession: CodingAgentSession | undefined): { take(pick: ContextPick | undefined): Promise<void>; capped(sent: DriverPromptOptions): DriverPromptOptions } {
+function sessionContext(leg: Leg, agentProviderSession: AgentProviderSession | undefined): { take(pick: ContextPick | undefined): Promise<void>; capped(sent: DriverPromptOptions): DriverPromptOptions } {
   return {
     async take(pick) {
       if (pick === undefined || pick === leg.mark.context) return
       leg.mark = { ...leg.mark, context: pick }
-      await codingAgentSession?.log?.patch({ caller: { runner: leg.mark } })
+      await agentProviderSession?.log?.patch({ caller: { runner: leg.mark } })
     },
     capped(sent) {
       const { contextCap: _was, ...rest } = sent
@@ -536,40 +536,40 @@ function accountOf(account: string | undefined): { account?: string } {
  * the turn under way keeps its account to its end, as a turn's process is signed in to one. Where
  * the record says none yet, any account picked is another.
  */
-function movesAccount(line: PromptLine, codingAgentSession: CodingAgentSession | undefined): boolean {
+function movesAccount(line: PromptLine, agentProviderSession: AgentProviderSession | undefined): boolean {
   const account = givenAccount(line)
-  return account !== undefined && account !== codingAgentSession?.log?.card.account
+  return account !== undefined && account !== agentProviderSession?.log?.card.account
 }
 
 /**
  * The model and the effort the session runs on as its process goes on: the leg's, which a message
  * can change from it on (the session box's Model and Effort), the record saying so at once; each
- * prompt goes with them. The coding agent stays the one the session started on: a model is always
- * one of its own, as no coding agent can open another's conversation.
+ * prompt goes with them. The agent provider stays the one the session started on: a model is always
+ * one of its own, as no agent provider can open another's conversation.
  *
- * A pick is checked against the models the coding agent lists, read the first time one comes: a
+ * A pick is checked against the models the agent provider lists, read the first time one comes: a
  * model it does not list is not taken, nor an effort its model does not take, nor a model that
- * holds less than the conversation does now (no coding agent was seen compacting a conversation
+ * holds less than the conversation does now (no agent provider was seen compacting a conversation
  * for a smaller model it resumes on); the session's log says why. An agent that cannot list its
  * models has its pick taken as it is: its turn says so if its agent refuses it.
  */
-function sessionAgent(leg: Leg, codingAgentSession: CodingAgentSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
+function sessionAgent(leg: Leg, agentProviderSession: AgentProviderSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
   const inForce = (): AgentPick => ({ ...modelOf(leg.model), ...effortOf(leg.effort) })
   const differs = (to: AgentPick): boolean => to.model !== leg.model || to.effort !== leg.effort
-  // The coding agent's models, read the first time a pick comes; `known` once they are in.
+  // The agent provider's models, read the first time a pick comes; `known` once they are in.
   let listing: Promise<DriverModel[] | undefined> | undefined
   let known: DriverModel[] | undefined
   const listed = (): Promise<DriverModel[] | undefined> =>
     (listing ??= (leg.driver.listModels?.().catch(() => undefined) ?? Promise.resolve(undefined)).then(models => (known = models !== undefined && models.length > 0 ? models : undefined)))
-  const say = (message: string): Promise<void> => codingAgentSession?.log?.record({ type: 'notice', message }) ?? Promise.resolve()
+  const say = (message: string): Promise<void> => agentProviderSession?.log?.record({ type: 'notice', message }) ?? Promise.resolve()
   const entry = (models: readonly DriverModel[], id: string): DriverModel | undefined => models.find(one => one.id === id || one.resolvedId === id)
   /** Why the session does not take a pick, by the models its agent lists: none where it takes it. */
   const refusal = (to: AgentPick, models: readonly DriverModel[]): string | undefined => {
     if (to.model === undefined) return undefined
     const model = entry(models, to.model)
     const now = leg.model !== undefined ? (entry(models, leg.model)?.name ?? leg.model) : 'the model it runs'
-    if (model === undefined) return `${to.model} is not a model of this coding agent. The session continues with ${now}.`
-    const used = codingAgentSession?.log?.card.contextTokens
+    if (model === undefined) return `${to.model} is not a model of this agent provider. The session continues with ${now}.`
+    const used = agentProviderSession?.log?.card.contextTokens
     if (used !== undefined && model.contextWindow !== undefined && used > model.contextWindow)
       return `${model.name} holds ${capWords(model.contextWindow)} tokens and this conversation has ${capWords(used)}, so the session continues with ${now}. To switch, first pick a Context of ${capWords(model.contextWindow)} or less. Once the agent has compacted the conversation, pick ${model.name} again.`
     return undefined
@@ -607,7 +607,7 @@ function sessionAgent(leg: Leg, codingAgentSession: CodingAgentSession | undefin
       leg.effort = to.effort
       leg.mark = { ...leg.mark, picked: to }
       // The card says the pick until the agent names the model it runs, its full id; an effort left to the model is none until it says one.
-      await codingAgentSession?.log?.patch({ ...modelOf(to.model), effort: to.effort, caller: { runner: leg.mark } })
+      await agentProviderSession?.log?.patch({ ...modelOf(to.model), effort: to.effort, caller: { runner: leg.mark } })
     },
     on(sent) {
       const { model: _model, effort: _effort, ...rest } = sent
@@ -635,13 +635,13 @@ interface SessionRepos {
  * the record says so at once; its folder joins the copies the publish sentence names, and a resume
  * starts with it.
  */
-function sessionRepos(leg: Leg, codingAgentSession: CodingAgentSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): SessionRepos {
+function sessionRepos(leg: Leg, agentProviderSession: AgentProviderSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): SessionRepos {
   const home = sessionsHome()
   let looking = Promise.resolve()
   const keep = async (repos: SessionRepo[]): Promise<void> => {
     leg.mark = { ...leg.mark, repos }
     if (copies) copies.folders = repos.map(repo => join(sessionFolder(home, leg.id), repo.name))
-    await codingAgentSession?.log?.patch({ caller: { runner: leg.mark, repos } })
+    await agentProviderSession?.log?.patch({ caller: { runner: leg.mark, repos } })
   }
   return {
     add(folders) {
@@ -688,8 +688,8 @@ function sessionRepos(leg: Leg, codingAgentSession: CodingAgentSession | undefin
   }
 }
 
-/** The line a continued session's record gets where its coding agent starts a fresh conversation. */
-export const AFRESH_NOTICE = "The coding agent no longer has this session's conversation. A new one starts here, and the agent first reads this session's log."
+/** The line a continued session's record gets where its agent provider starts a fresh conversation. */
+export const AFRESH_NOTICE = "The agent provider no longer has this session's conversation. A new one starts here, and the agent first reads this session's log."
 
 /** What the agent of a session going on in a fresh conversation is handed after its prompt: where its earlier work is. */
 export function earlierWorkLine(id: string, pr: { url: string } | undefined): string {
@@ -702,8 +702,8 @@ export function earlierWorkLine(id: string, pr: { url: string } | undefined): st
  * its record says where the fresh conversation starts; the agent reads its own record first, the
  * diary that kept what it said, which outlives the agent's own copy of the conversation.
  */
-async function afresh(codingAgentSession: CodingAgentSession, leg: Leg, prompt: string, sent: DriverPromptOptions): Promise<DriverTurn> {
-  await codingAgentSession.log?.record({ type: 'notice', message: AFRESH_NOTICE })
+async function afresh(agentProviderSession: AgentProviderSession, leg: Leg, prompt: string, sent: DriverPromptOptions): Promise<DriverTurn> {
+  await agentProviderSession.log?.record({ type: 'notice', message: AFRESH_NOTICE })
   // What this process had to hand over (the copies made for it now) still goes, after the line on the earlier work.
-  return codingAgentSession.prompt(prompt, { ...sent, resume: false, attached: [{ text: earlierWorkLine(leg.id, leg.card.pr) }, ...(sent.attached ?? [])] })
+  return agentProviderSession.prompt(prompt, { ...sent, resume: false, attached: [{ text: earlierWorkLine(leg.id, leg.card.pr) }, ...(sent.attached ?? [])] })
 }

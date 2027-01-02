@@ -5,10 +5,11 @@ import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import { foldersOf, sessionsHome, writeFileWhole } from '@openagt/local-data'
 
 /**
- * A migration, to delete once the team's computers have started an OpenAgent that has it (#3454): the
+ * Two migrations, to delete once the team's computers have started an OpenAgent that has them. The
  * files an OpenAgent before #3454 wrote name things in its words (a session was a "run", an
- * automation a "row" or a "command"). They are converted once, as OpenAgent starts, before it
- * reads any of them: the rest of the code knows the new names only.
+ * automation a "row" or a "command"); those before #3481 call an agent provider a "coding agent". They
+ * are converted once, as OpenAgent starts, before it reads any of them: the rest of the code knows
+ * the new names only.
  *
  * An update leaves the sessions at work (#3244), and the processes of the old version go on writing
  * the old names. So each is paused first, as a service's stop pauses it, and goes on in a process of
@@ -23,8 +24,8 @@ import { foldersOf, sessionsHome, writeFileWhole } from '@openagt/local-data'
 /** What is there once a computer's files are converted, or while they are: in this computer's own folder. */
 const PROGRESS_FILE = 'stored-names.json'
 
-/** The folders to rename, in order, and how many are; `converted` once all is done. */
-type Progress = { renames: [from: string, to: string][]; renamed: number } | { converted: string }
+/** The folders to rename, in order, and how many are; `converted` once all of #3454 is done, `agentProvider` once all of #3481 is. */
+type Progress = { renames: [from: string, to: string][]; renamed: number } | { converted: string; agentProvider?: string }
 
 export interface StoredNamesDeps {
   git?: GitRunner
@@ -44,13 +45,35 @@ export async function convertStoredNames(env: NodeJS.ProcessEnv = process.env, d
   const { personal, computer } = foldersOf(env)
   const progressPath = join(computer, PROGRESS_FILE)
   const before = (await readJson(progressPath)) as Progress | undefined
-  if (before !== undefined && 'converted' in before) return
-  const home = sessionsHome(env)
-  const projects = await projectDirs(join(computer, 'data', 'settings.json'))
-  await pause([...projects, home], deps)
-
-  let progress = before ?? { renames: await foldersToRename(personal, [...projects, home]), renamed: 0 }
+  if (before !== undefined && 'converted' in before && before.agentProvider !== undefined) return
+  const at: Places = { env, personal, computer, home: sessionsHome(env), projects: await projectDirs(join(computer, 'data', 'settings.json')) }
   const keep = (next: Progress): Promise<void> => writeFileWhole(progressPath, `${JSON.stringify(next, null, 2)}\n`)
+  let converted: string
+  if (before !== undefined && 'converted' in before) {
+    await pause([...at.projects, at.home], 'sessions', deps)
+    converted = before.converted
+  } else {
+    await pause([...at.projects, at.home], 'runs', deps)
+    await convertSessionNames(at, before, keep, deps)
+    converted = new Date().toISOString()
+    await keep({ converted })
+  }
+  for (const folder of await recordFolders(at)) await convertRecords(folder, AGENT_PROVIDER_NAMES)
+  await keep({ converted, agentProvider: new Date().toISOString() })
+}
+
+/** Where OpenAgent's files are on this computer. */
+interface Places {
+  env: NodeJS.ProcessEnv
+  personal: string
+  computer: string
+  home: string
+  projects: string[]
+}
+
+/** The names of #3454: sessions, automations, and the rest of the dashboard's words. */
+async function convertSessionNames({ env, personal, computer, home, projects }: Places, before: Extract<Progress, { renamed: number }> | undefined, keep: (next: Progress) => Promise<void>, deps: StoredNamesDeps): Promise<void> {
+  let progress = before ?? { renames: await foldersToRename(personal, [...projects, home]), renamed: 0 }
   await keep(progress)
   for (const [from, to] of progress.renames.slice(progress.renamed)) {
     // Gone already: renamed as OpenAgent was stopped, before it was written down.
@@ -59,10 +82,8 @@ export async function convertStoredNames(env: NodeJS.ProcessEnv = process.env, d
     await keep(progress)
   }
 
-  for (const folder of await dataFolders(personal)) for (const name of [SESSIONS, ELSEWHERE]) for (const who of await foldersIn(join(folder, name))) await convertRecords(who)
+  for (const folder of await recordFolders({ personal, home, projects })) await convertRecords(folder, SESSION_NAMES)
   for (const dir of [...projects, home]) {
-    for (const copy of [dir, ...(await foldersIn(join(dir, '.branches'))), ...(dir === home ? await foldersUnderHome(home) : [])]) await convertRecords(join(copy, '.openagent'))
-    await convertRecords(join(dir, '.agent-runner', 'sessions'))
     await convertJson(join(dir, '.scheduler', 'state.json'), schedulerState)
     for (const look of ['replies.json', 'issues.json']) await convertJson(join(dir, '.git', 'openagent', look), replyCheck)
     await convertBranchMarks(dir, deps.git ?? nodeGitRunner())
@@ -76,7 +97,6 @@ export async function convertStoredNames(env: NodeJS.ProcessEnv = process.env, d
   const people = await foldersIn(join(dirname(own), 'openagent-people'))
   for (const file of [own, ...people.map(person => join(person, 'openagent.json'))]) await convertJson(file, preferences)
   await convertJson(configFile('openagent-github.json', env), githubAccounts)
-  await keep({ converted: new Date().toISOString() })
 }
 
 // The folders.
@@ -103,6 +123,17 @@ async function foldersToRename(personal: string, dirs: readonly string[]): Promi
 /** The folders that may hold a project's data, or that of the sessions with no project. */
 async function dataFolders(personal: string): Promise<string[]> {
   return [join(personal, 'no-project'), ...(await foldersBelow(join(personal, 'projects')))]
+}
+
+/** The folders with sessions' cards, logs and waiting lines: in each project's data, in each copy a session works in, and beside the project. */
+async function recordFolders({ personal, home, projects }: Pick<Places, 'personal' | 'home' | 'projects'>): Promise<string[]> {
+  const found: string[] = []
+  for (const folder of await dataFolders(personal)) for (const name of [SESSIONS, ELSEWHERE]) found.push(...(await foldersIn(join(folder, name))))
+  for (const dir of [...projects, home]) {
+    for (const copy of [dir, ...(await foldersIn(join(dir, '.branches'))), ...(dir === home ? await foldersUnderHome(home) : [])]) found.push(join(copy, '.openagent'))
+    found.push(join(dir, '.agent-runner', 'sessions'))
+  }
+  return found
 }
 
 /** Whether `dir` is a folder of records, by its name and by what is in it, one folder per person: a project kept by its path may be in a folder named as one. */
@@ -142,8 +173,8 @@ async function projectDirs(settingsPath: string): Promise<string[]> {
 
 // The processes of the version before.
 
-/** Pause the sessions at work in `dirs` and stop their schedulers, and wait for them to end. One that does not is left: it is said. */
-async function pause(dirs: readonly string[], deps: StoredNamesDeps): Promise<void> {
+/** Pause the sessions at work in `dirs`, each with its lock in `.agent-runner/<locksIn>`, and stop their schedulers, and wait for them to end. One that does not is left: it is said. */
+async function pause(dirs: readonly string[], locksIn: 'runs' | 'sessions', deps: StoredNamesDeps): Promise<void> {
   const isAlive = deps.isAlive ?? isPidAlive
   const kill = deps.kill ?? ((pid, signal) => void process.kill(pid, signal))
   const told = new Map<number, string>()
@@ -161,7 +192,7 @@ async function pause(dirs: readonly string[], deps: StoredNamesDeps): Promise<vo
     tell(Number(asMap(await readJson(join(dir, '.scheduler', 'state.json')))['pid']), 'SIGTERM', `the scheduler of ${dir}`)
   }
   for (const dir of dirs) {
-    const locks = join(dir, '.agent-runner', 'runs')
+    const locks = join(dir, '.agent-runner', locksIn)
     for (const name of (await readdir(locks).catch((): string[] => [])).filter(name => name.endsWith('.lock'))) {
       tell(Number((await readFile(join(locks, name), 'utf8').catch(() => '')).trim()), 'SIGUSR2', `session ${name.slice(0, -'.lock'.length)}`)
     }
@@ -213,14 +244,20 @@ async function writeAs(path: string, text: string): Promise<void> {
   await utimes(path, atime, mtime)
 }
 
+/** How a migration converts a session's card, and one line of its log or of its inbox: as it is, unless it says an old name. */
+interface RecordNames {
+  card: (value: Json) => Json
+  line: (line: string) => string
+}
+
 /** Convert the cards and the logs of sessions in `dir`, and the lines that wait for a session. */
-async function convertRecords(dir: string): Promise<void> {
+async function convertRecords(dir: string, names: RecordNames): Promise<void> {
   for (const name of await readdir(dir).catch((): string[] => [])) {
     const path = join(dir, name)
-    if (name.endsWith('.json')) await convertJson(path, card)
+    if (name.endsWith('.json')) await convertJson(path, names.card)
     else if (name.endsWith('.jsonl')) {
       const text = await readFile(path, 'utf8').catch(() => '')
-      const after = text.split('\n').map(logLine).join('\n')
+      const after = text.split('\n').map(names.line).join('\n')
       if (after !== text) await writeAs(path, after)
     }
   }
@@ -228,11 +265,10 @@ async function convertRecords(dir: string): Promise<void> {
 
 const CODING_AGENT_SESSION = { sessionId: 'codingAgentSessionId', sessionLink: 'codingAgentSessionLink', sessionCost: 'codingAgentSessionCost' }
 
-/** A session's card: the coding agent's own session, kept under `caller`. */
-const card = (value: Json): Json => within(value, 'caller', caller => renamed(asMap(caller), CODING_AGENT_SESSION))
+/** #3454's. In a card, the coding agent's own session is under `caller`. */
+const SESSION_NAMES: RecordNames = { card: value => within(value, 'caller', caller => renamed(asMap(caller), CODING_AGENT_SESSION)), line: sessionNamesLine }
 
-/** One line of a session's log, or of its inbox: as it is, unless it says an old name. */
-function logLine(line: string): string {
+function sessionNamesLine(line: string): string {
   if (!/"sessionId"|"sessionLink"|"row"|scheduled-agents/.test(line)) return line
   let value: Json
   try {
@@ -244,6 +280,24 @@ function logLine(line: string): string {
   const ofScheduler = within(within(value, 'by', by), 'attachedParts', parts => (Array.isArray(parts) ? asList(parts).map(part => within(part, 'plugin', packageName)) : parts))
   if (value['kind'] === 'session') return JSON.stringify({ ...renamed(ofScheduler, CODING_AGENT_SESSION), kind: 'coding-agent-session' })
   return JSON.stringify(value['kind'] === 'result' ? renamed(ofScheduler, CODING_AGENT_SESSION) : ofScheduler)
+}
+
+const AGENT_PROVIDER_SESSION = { codingAgentSessionId: 'agentProviderSessionId', codingAgentSessionLink: 'agentProviderSessionLink', codingAgentSessionCost: 'agentProviderSessionCost' }
+
+/** #3481's: "coding agent" is "agent provider". */
+const AGENT_PROVIDER_NAMES: RecordNames = { card: value => within(value, 'caller', caller => renamed(asMap(caller), AGENT_PROVIDER_SESSION)), line: agentProviderLine }
+
+function agentProviderLine(line: string): string {
+  if (!line.includes('"codingAgentSession')) return line
+  let value: Json
+  try {
+    value = asMap(JSON.parse(line))
+  } catch {
+    return line
+  }
+  // Only these two say it as a name. Any other line has it in a text: what an agent read or wrote.
+  if (value['kind'] === 'coding-agent-session') return JSON.stringify({ ...renamed(value, AGENT_PROVIDER_SESSION), kind: 'agent-provider-session' })
+  return value['kind'] === 'result' ? JSON.stringify(renamed(value, AGENT_PROVIDER_SESSION)) : line
 }
 
 const packageName = (name: unknown): unknown => (name === '@openagt/scheduled-agents' ? '@openagt/automations' : name)

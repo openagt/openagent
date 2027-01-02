@@ -29,7 +29,7 @@ async function skillPackage(root: string, name: string): Promise<string> {
   return dir
 }
 
-test("a session's skills are linked into its copy for every coding agent, with the command each teaches, hidden from git; the project's own skill of a name and the ones the session leaves out are its own", async () => {
+test("a session's skills are linked into its copy for every agent provider, with the command each teaches, hidden from git; the project's own skill of a name and the ones the session leaves out are its own", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-module-')))
   const repo = join(base, 'repo')
   try {

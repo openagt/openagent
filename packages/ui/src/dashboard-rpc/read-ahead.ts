@@ -8,7 +8,7 @@ import type { DashboardContext } from './context.js'
 
 // An OpenAgent just started has read nothing yet, and every update starts it again: the first page
 // then waited for all of it, 1.5 to 1.9 s on OpenAgent against 0.2 s once it was read (the pull
-// requests of every project, the accounts, the coding agents' models: 244 programs started). So the
+// requests of every project, the accounts, the agent providers' models: 244 programs started). So the
 // dashboard asks itself what a page asks first, as it comes up, for each person who may open one:
 // their answers are kept (`kept-reads.ts`), and what is read beneath them is read.
 

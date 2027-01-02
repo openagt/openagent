@@ -1,6 +1,6 @@
 {
   "name": "@openagt/safe",
-  "description": "Warns when coding agents can reach your own accounts on this computer, and runs them in a virtual machine that keeps them out.",
+  "description": "Warns when agents can reach your own accounts on this computer, and runs them in a virtual machine that keeps them out.",
   "license": "MIT",
   "repository": {
     "type": "git",

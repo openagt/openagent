@@ -18,7 +18,7 @@ describe('modelName', () => {
 })
 
 describe('agentOptions', () => {
-  test('every coding agent, in the order the distribution has them, with the models it listed by its own names, or why there are none', () => {
+  test('every agent provider, in the order the distribution has them, with the models it listed by its own names, or why there are none', () => {
     const options = agentOptions([CLAUDE, { id: 'codex', label: 'Codex', models: { models: [], error: 'not logged in' } }])
     expect(options.map(o => [o.value, o.label, o.list, o.models.map(m => m.label), o.models.length ? undefined : o.modelsNote])).toEqual([
       ['claude-code', 'Claude Code', 'claude', ['Opus 5.5', 'Haiku 5.5'], undefined],

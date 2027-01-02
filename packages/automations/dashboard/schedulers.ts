@@ -50,7 +50,7 @@ export interface AutomationStatus {
   agents?: number
   /** What the automation's skill does, in the skill's own words, when it says. */
   description?: string
-  /** Whether the row also resumes sessions its check names: those go on with their own coding agent, model and publish level, and the picks are for the sessions it starts. */
+  /** Whether the row also resumes sessions its check names: those go on with their own agent provider, model and publish level, and the picks are for the sessions it starts. */
   each?: true
   /** Whether it is an automation the person keeps on this computer alone, not a skill of the project. */
   onThisComputer?: true
@@ -70,15 +70,15 @@ export interface AutomationStatus {
   startedAt?: string
   /** What the scheduler's last tick decided for the automation, when it decided anything. */
   decision?: TickDecision
-  /** The coding agent the automation is made for: where its sessions are on until a person picks another here. */
+  /** The agent provider the automation is made for: where its sessions are on until a person picks another here. */
   home: AgentName
   /** The model its skill names, when it names one. */
   skillModel?: string
-  /** The coding agent that model is a model of: the sessions start on it only while they are on that agent. */
+  /** The agent provider that model is a model of: the sessions start on it only while they are on that agent. */
   skillModelAgent?: AgentName
-  /** The coding agents that can run the automation: those whose own skills folder holds its skill. */
+  /** The agent providers that can run the automation: those whose own skills folder holds its skill. */
   able: readonly AgentName[]
-  /** The coding agent this computer's sessions of the automation are on, where a person picked another than the one it is made for. */
+  /** The agent provider this computer's sessions of the automation are on, where a person picked another than the one it is made for. */
   runsOn?: AgentName
   /** The model this computer's sessions of the automation start on, where a person picked one for the agent its sessions are on. A pick made for another agent is none. */
   model?: string
@@ -88,7 +88,7 @@ export interface AutomationStatus {
   account?: string
 }
 
-/** The coding agent a row's sessions are on, on this computer: the one picked here, else the one the row is made for. */
+/** The agent provider a row's sessions are on, on this computer: the one picked here, else the one the row is made for. */
 export function agentOf(automation: Pick<AutomationStatus, 'home' | 'runsOn'>): AgentName {
   return automation.runsOn ?? automation.home
 }
@@ -104,7 +104,7 @@ export function modelOf(automation: Pick<AutomationStatus, 'home' | 'runsOn' | '
   return (agent === agentOf(automation) ? automation.model : undefined) ?? (agent === automation.skillModelAgent ? automation.skillModel : undefined)
 }
 
-/** A coding agent as the page is given it: its name for a session, its label, and the models it lists. */
+/** An agent provider as the page is given it: its name for a session, its label, and the models it lists. */
 export interface AgentModels {
   value: string
   label: string
@@ -198,7 +198,7 @@ export interface SchedulerRow {
   automations: AutomationStatus[]
   /** The skills whose `schedule` cannot be read, and the automations kept on this computer that are not listed. */
   unreadable: UnreadableSchedule[]
-  /** Each coding agent's accounts on this computer, by name, in the order its sessions try them: what a row's account is picked from. */
+  /** Each agent provider's accounts on this computer, by name, in the order its sessions try them: what a row's account is picked from. */
   codingAccounts: Partial<Record<AgentName, string[]>>
 }
 
@@ -506,8 +506,8 @@ export function publishes(automation: Pick<AutomationStatus, 'publish' | 'finish
 }
 
 /**
- * What the scheduler last decided for an automation, for a person. An automation the coding
- * agent cannot run says so whatever its switch: switching it on would start nothing. Then nothing
+ * What the scheduler last decided for an automation, for a person. An automation the agent
+ * provider cannot run says so whatever its switch: switching it on would start nothing. Then nothing
  * for an automation switched off here, whose row says "Off", for one switched on that no tick has
  * decided yet, and for one the tick started, whose row says when it last ran. A decision is said in
  * plain words where the tool's own are a rule's shorthand ("Nothing waiting now", "One is already running",
@@ -538,7 +538,7 @@ function waitingWords(automation: AutomationStatus, now: Date): string | undefin
   return nextStart(automation, now)
 }
 
-/** That a session of a row would start nothing, for a person: the coding agent its sessions are on reads no folder its skill is in, or, a shared automation, not yet where a session's copy starts. Nothing for a row that can run. */
+/** That a session of a row would start nothing, for a person: the agent provider its sessions are on reads no folder its skill is in, or, a shared automation, not yet where a session's copy starts. Nothing for a row that can run. */
 export function cannotRun(automation: Pick<AutomationStatus, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(automation)
   if (!automation.able.includes(agent)) return notThere(AGENT_LABELS[agent], skillsDirsOf(agent))
@@ -553,7 +553,7 @@ const notThere = (agent: string, dir: string): string => `Cannot start on ${agen
 
 /**
  * What the scheduler's last look found holds a row back, whatever its pace: its skill is not where
- * a session's copy starts, or its coding agent is not ready, which hold back "Run now" too; or the
+ * a session's copy starts, or its agent provider is not ready, which hold back "Run now" too; or the
  * usage limit, which holds back only the starts the scheduler makes by itself. Nothing for any other look,
  * nor for one session of a row with each: its own agent and usage limit are asked for it, and hold it alone.
  */

@@ -152,7 +152,7 @@ export function ProfilesSettings() {
 
 /**
  * One profile, open on the page: its heading, a link to it, with Remove at its right, over its rows:
- * its name, then its session options, the coding agent and its accounts first, drawn over Default's
+ * its name, then its session options, the agent provider and its accounts first, drawn over Default's
  * (`defaults`) where it picks none. A pick shows at once and is saved behind it, which its row then
  * says; one that could not be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
  * Default is never removed.

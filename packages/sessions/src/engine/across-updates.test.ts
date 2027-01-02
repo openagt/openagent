@@ -17,7 +17,7 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 // When one must change, sessions at work through that update would be taken for dead: marked
 // failed, and a message would start a second agent beside the first, in the same folder. So the
 // new version also reads the files as they were, or pauses such sessions as it starts, by the pid in
-// the old lock, as it did when the names in them changed (#3454, `dashboard/src/stored-names.ts`); then
+// the old lock, as it did when the names in them changed (#3454, #3481, `dashboard/src/stored-names.ts`); then
 // change this test.
 
 const ID = '2026-12-28T20-00-00-000Z'

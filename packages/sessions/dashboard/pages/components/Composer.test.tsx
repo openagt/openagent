@@ -113,7 +113,7 @@ beforeEach(async () => {
 })
 afterEach(cleanup)
 
-/** A module's control in the menu's "Agent": the coding agent's model, say. */
+/** A module's control in the menu's "Agent": the agent provider's model, say. */
 const ROW_CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'model', at: 'agent', package: 'a-module', projects: [], computer: true, View: () => <button type="button">a-model</button> }
 const rowControl = () => screen.getByRole('button', { name: 'a-model', hidden: true })
 

@@ -62,7 +62,7 @@ export type ChoiceBy = 'user' | 'auto'
  * dashboard and the terminal render one timeline whatever wrote it.
  *
  * What a diary yields today is the agent's own progress (`driver`), the session id it reports
- * (`coding-agent-session`), the question a turn ended on (`choice`), what it cost (`usage`) and how it
+ * (`agent-provider-session`), the question a turn ended on (`choice`), what it cost (`usage`) and how it
  * ended (`end`). **The rest of this union is a reading vocabulary for sessions recorded before
  * OpenAgent's own process stopped running agents** — OpenAgent's own narration back then. They are kept
  * because that history is still recorded and still has to render.
@@ -78,14 +78,14 @@ export type SessionEvent = { at?: string } & (
    * its own `session` event and may run a different model, so readers fold the latest rather
    * than pinning the first. Absent when the agent left the agent on its own default.
    */
-  | { kind: 'session'; driver: string; workspace: string; fake: boolean; codingAgentSessionLink?: string; model?: string }
+  | { kind: 'session'; driver: string; workspace: string; fake: boolean; agentProviderSessionLink?: string; model?: string }
   /**
    * Emitted once the wrapped agent reports its real session id (not known at
    * start). Carries the live id and, when a link template was supplied, the
    * resolved URL to jump into that session (#165). Re-emitted if the id changes
    * (each Claude Code prompt is a fresh session), keeping the link current.
    */
-  | { kind: 'coding-agent-session'; codingAgentSessionId: string; codingAgentSessionLink?: string }
+  | { kind: 'agent-provider-session'; agentProviderSessionId: string; agentProviderSessionLink?: string }
   /** What this session was asked for, emitted once as it opens (#211). */
   | { kind: 'intent'; text: string }
   /**
@@ -158,7 +158,7 @@ export type SessionEvent = { at?: string } & (
   | { kind: 'settled' }
   /**
    * The price of one turn in USD (#322): the session's record keeps a cost line per turn the
-   * coding agent priced, and no token counts, so a turn without a price has no usage event
+   * agent provider priced, and no token counts, so a turn without a price has no usage event
    * (#540). The dashboard adds them up into its spend readout. Nothing gates on it: an
    * agent already running is never cut short over spending, and the account's usage limit
    * decides what may *start* instead.

@@ -3,8 +3,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { SessionEvent } from '../../../src/log/session-event.js'
 import { SessionDetails } from './SessionDetails.js'
 
-const onCodingAgents = vi.hoisted(() => vi.fn(async () => [{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]))
-vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: onCodingAgents } }))
+const onAgentProviders = vi.hoisted(() => vi.fn(async () => [{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: onAgentProviders } }))
 
 afterEach(cleanup)
 
@@ -31,18 +31,18 @@ describe('SessionDetails', () => {
 
   test('the agent and model come off the session\'s card, each by the name a person knows it by', async () => {
     render(<SessionDetails events={[]} card={{ driver: 'claude-code', model: 'opus' }} />)
-    await waitFor(() => expect(shown('Coding agent')).toBe('Claude Code'))
+    await waitFor(() => expect(shown('Agent provider')).toBe('Claude Code'))
     await waitFor(() => expect(shown('Model')).toBe('Opus 5.5'))
     // The agent's mark before its name; an agent without one (Codex here) is its name alone.
-    expect(screen.getByText('Coding agent').nextElementSibling?.querySelector('[aria-hidden]')).not.toBeNull()
+    expect(screen.getByText('Agent provider').nextElementSibling?.querySelector('[aria-hidden]')).not.toBeNull()
     cleanup()
     // What a session's card holds once Claude Code named the model it ran.
     render(<SessionDetails events={[]} card={{ driver: 'claude-code', model: 'claude-opus-5-5' }} />)
     await waitFor(() => expect(shown('Model')).toBe('Opus 5.5'))
     cleanup()
     render(<SessionDetails events={[]} card={{ driver: 'codex' }} />)
-    await waitFor(() => expect(shown('Coding agent')).toBe('Codex'))
-    expect(screen.getByText('Coding agent').nextElementSibling?.querySelector('[aria-hidden]')).toBeNull()
+    await waitFor(() => expect(shown('Agent provider')).toBe('Codex'))
+    expect(screen.getByText('Agent provider').nextElementSibling?.querySelector('[aria-hidden]')).toBeNull()
     expect(screen.queryByText('Model')).toBeNull()
   })
 
@@ -55,7 +55,7 @@ describe('SessionDetails', () => {
 
   test('before the card is listed, no agent or model is named', () => {
     render(<SessionDetails events={[]} />)
-    expect(screen.queryByText('Coding agent')).toBeNull()
+    expect(screen.queryByText('Agent provider')).toBeNull()
     expect(screen.queryByText('Model')).toBeNull()
   })
 

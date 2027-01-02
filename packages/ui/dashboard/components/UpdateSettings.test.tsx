@@ -477,7 +477,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
 })
 
 test("under OpenAgent's, each module's part: what it keeps up to date on this computer, with no package of OpenAgent's to update too", async () => {
-  const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: () => <p>The coding agents’ versions</p>, package: '@openagt/sessions', projects: [], computer: true }] } })
+  const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Agent providers', upToDate: async () => true, View: () => <p>The agent providers’ versions</p>, package: '@openagt/sessions', projects: [], computer: true }] } })
   const page = () =>
     render(
       <ModulesContext.Provider value={modules}>
@@ -487,13 +487,13 @@ test("under OpenAgent's, each module's part: what it keeps up to date on this co
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'current', at: ago(1) } })
   page()
   const status = await card('Up to date')
-  expect(status.compareDocumentPosition(screen.getByText('The coding agents’ versions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(status.compareDocumentPosition(screen.getByText('The agent providers’ versions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   cleanup()
   forgetRemembered()
   update.onOpenAgentUpdate.mockResolvedValue(null)
   page()
   await screen.findByText('OpenAgent cannot update itself here: its package was not found on this computer.')
-  expect(screen.getByText('The coding agents’ versions')).toBeTruthy()
+  expect(screen.getByText('The agent providers’ versions')).toBeTruthy()
 })
 
 test("opened, the page sees the update the rail's gear marked: the mark goes", async () => {

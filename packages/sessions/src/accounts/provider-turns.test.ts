@@ -49,7 +49,7 @@ async function on(has: Record<string, readonly string[]>, body: (at: { path: str
 }
 
 const done: AccountTurn = { limited: false, turn: { text: 'Done' } }
-const limited = (more: Partial<AccountTurn> = {}): AccountTurn => ({ limited: true, failure: new Error('usage limit'), codingAgentSessionId: 's1', ...more })
+const limited = (more: Partial<AccountTurn> = {}): AccountTurn => ({ limited: true, failure: new Error('usage limit'), agentProviderSessionId: 's1', ...more })
 
 test("none picked, a session is on this computer's own login, and no account is asked for its models", () =>
   on({}, async ({ turn, asked }) => {

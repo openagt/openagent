@@ -8,7 +8,7 @@ import type { GhRunner } from './gh.js'
  * answers there (#2042, #2631). Asked of GitHub's REST API through `gh`, in the repository the
  * working directory is in; a discussion's comment of its GraphQL API, which alone writes one.
  *
- * It opens with what wrote it: the coding agent's logo, the model and how hard it thought, as the
+ * It opens with what wrote it: the agent provider's logo, the model and how hard it thought, as the
  * agent's session record says, found through the log path its runner hands the agent (`AGENT_DIARY`),
  * then a link to the session on the dashboard, where its reader follows it up.
  * An agent with no session record behind it is said with the 🤖 line. The logos are this package's
@@ -32,7 +32,7 @@ export const DIARY_ENV = 'AGENT_DIARY'
  */
 export const ASSETS_URL = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets'
 
-/** The coding agents' logos, by the id a session record names them by. */
+/** The agent providers' logos, by the id a session record names them by. */
 const LOGOS: Record<string, string> = {
   'claude-code': `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">`,
   codex: themedLogo('codex', 'Codex'),
@@ -44,7 +44,7 @@ function themedLogo(name: string, label: string): string {
   return `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/${name}-dark.svg"><img src="${ASSETS_URL}/${name}-light.svg" width="16" height="16" align="top" alt="${label}"></picture>`
 }
 
-/** What an agent with no session record, or on a coding agent with no logo, opens with. */
+/** What an agent with no session record, or on an agent provider with no logo, opens with. */
 const AUTOMATED = '🤖 *automated*'
 
 /**
@@ -55,7 +55,7 @@ const AUTOMATED = '🤖 *automated*'
  */
 export type StartedBy = { automation: string } | { person: true; login?: string; scheduled?: true }
 
-/** What wrote a comment or a request: the coding agent by the id a session record names it by, its model and its effort; its session, by its id, who started it, and the folder of the project it is in. */
+/** What wrote a comment or a request: the agent provider by the id a session record names it by, its model and its effort; its session, by its id, who started it, and the folder of the project it is in. */
 export interface Writer {
   driver?: string | undefined
   model?: string | undefined
@@ -78,7 +78,7 @@ export interface Links {
 /**
  * The first line of a comment or a pull request, for what `writer` says: the logo, then in
  * parentheses the model (a Claude model without its `claude-` prefix) and the effort, each when it
- * is said; the 🤖 line for no coding agent with a logo. Then who started the session that wrote it, with `links` a link to its session on the dashboard when it is known:
+ * is said; the 🤖 line for no agent provider with a logo. Then who started the session that wrote it, with `links` a link to its session on the dashboard when it is known:
  * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
@@ -99,7 +99,7 @@ function sessionLink(started: StartedBy | undefined, url: string): string {
   return `[${sessionOf(started) ?? 'session'}](${url})`
 }
 
-/** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */
+/** The agent provider's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no agent provider with a logo. */
 function agentOf(writer: Writer | undefined): string {
   const logo = writer?.driver !== undefined ? LOGOS[writer.driver] : undefined
   if (logo === undefined) return AUTOMATED

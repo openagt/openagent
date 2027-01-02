@@ -287,7 +287,7 @@ describe('in words', () => {
     expect(row.automations.map(c => [c.automation, c.skillAgents, c.agents])).toEqual([['post-merge-cleanup', 2, 3], ['work-queue', undefined, undefined]])
   })
 
-  test("a row carries the coding agent it is made for, the model its skill names, the agents that can run it, and this computer's picks of either; a row that says none of it reads as made for Claude Code, which every agent can run", () => {
+  test("a row carries the agent provider it is made for, the model its skill names, the agents that can run it, and this computer's picks of either; a row that says none of it reads as made for Claude Code, which every agent can run", () => {
     const schedule = [
       { automation: 'update-tickets', every: '15m', agent: 'claude-code', model: 'haiku', modelAgent: 'claude-code', able: ['claude-code'] },
       { automation: 'review', every: '1d', agent: 'codex', model: 'gpt-5.5', modelAgent: 'codex', able: ['claude-code', 'codex'] },
@@ -370,7 +370,7 @@ describe('in words', () => {
     // Switched off here, whatever the last tick said: the row says Off itself.
     expect(said('not due', { on: false })).toBeUndefined()
     expect(decided({ ...on, on: false })).toBeUndefined()
-    // A row its coding agent cannot run says so whatever its switch, and whatever the last tick said: switching it on would start nothing. Worked out from where its skill is, as the files say it now.
+    // A row its agent provider cannot run says so whatever its switch, and whatever the last tick said: switching it on would start nothing. Worked out from where its skill is, as the files say it now.
     const noSkill = { ...on, able: ['claude-code'] as const, runsOn: 'codex' as const }
     expect(decided(noSkill)).toBe('Cannot start on Codex: its skill is not in .agents/skills')
     expect(decided({ ...noSkill, on: false, decision: { automation: 'a', outcome: 'not due' } })).toBe('Cannot start on Codex: its skill is not in .agents/skills')
@@ -458,7 +458,7 @@ describe('when a row that is on starts next', () => {
     expect(said('cap reached (1 in flight, cap 1)')).toBe('One is already running')
     expect(said('usage limit: 96% of the week used')).toBe('Waits: 96% of the week used')
     expect(said('check failed: it needs jq, which is not installed on this computer')).toBe('Check failed: it needs jq, which is not installed on this computer')
-    // A row its coding agent cannot run says so whatever the pace says.
+    // A row its agent provider cannot run says so whatever the pace says.
     expect(startsNext({ ...row, runsOn: 'codex', able: ['claude-code'] }, now)).toBe('Cannot start on Codex: its skill is not in .agents/skills')
   })
 

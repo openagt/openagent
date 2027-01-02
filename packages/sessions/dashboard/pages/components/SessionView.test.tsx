@@ -1015,7 +1015,7 @@ describe('a session the launcher just started, before its record is there', () =
 })
 
 describe('the row under the message box', () => {
-  test("the box is handed the session's options as its card keeps them, the coding agent's with them, for its controls to say", () => {
+  test("the box is handed the session's options as its card keeps them, the agent provider's with them, for its controls to say", () => {
     const { rerender } = render(view({ live: true, events: [] }))
     expect(screen.getByTestId('composer-options').textContent).toBe('null')
     const options = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'medium' } }
@@ -1086,7 +1086,7 @@ describe('a session just started', () => {
   test('a session with no prompt line yet shows the prompt its card says, on a page that did not start it', () => {
     render(view({ live: true, events: [], card: { status: 'running', intent: 'Move the cart', branch: 'agent-x', startedAt: new Date().toISOString() } }))
     expect(screen.getByText('Move the cart')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('Starting the coding agent')
+    expect(screen.getByRole('status').textContent).toContain('Starting the agent provider')
   })
 
   test('a session long at work, switched to while its replay is out, never shows its prompt alone with the start line: its chat comes when its log does', () => {
@@ -1097,7 +1097,7 @@ describe('a session just started', () => {
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
     const log = [
       { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
-      { kind: 'coding-agent-session' },
+      { kind: 'agent-provider-session' },
       { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
     ] as SessionEvent[]
     rerender(view({ sessionId: 'session-2', live: true, events: log, card }))

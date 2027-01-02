@@ -20,7 +20,7 @@ import { PreferredEditorItems, SESSIONS_ID, useMenuActions } from '@openagt/ui/m
 import type { SessionInfo } from '../../src/in-dashboard/log/facts.js'
 import { usePin } from './pinned-sessions.js'
 import { RenameSession } from './RenameSession.js'
-import { describeCodingAgentSessionLink } from './coding-agent-session-link.js'
+import { describeAgentProviderSessionLink } from './agent-provider-session-link.js'
 import { projectSessions } from './server.js'
 import { useSessionMenuFacts } from './session-menu-facts.js'
 import { useStop } from './use-stop.js'
@@ -35,7 +35,7 @@ export interface SessionMenuOf {
   name: string
   /** Its agent session: its id, and its link when it has one. */
   session: SessionInfo | null
-  /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
+  /** The command that picks the session's agent session back up in a terminal, as its agent provider says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
   /** An ended session that kept a copy of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
   ownFolder: boolean | undefined
@@ -59,7 +59,7 @@ export interface SessionMenuOf {
  * (a menu item cannot also be the dialog's trigger, so each dialog is controlled).
  */
 export function useSessionMenu({ projectId, sessionId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
-  const codingAgentSessionLink = describeCodingAgentSessionLink(session)
+  const agentProviderSessionLink = describeAgentProviderSessionLink(session)
 
   // Whether this session still has a copy of its own. A live agent is working in one; a finished
   // session only keeps one while its work has not reached the remote (#737/E5), since that is what
@@ -142,16 +142,16 @@ export function useSessionMenu({ projectId, sessionId, live, name, session, resu
           <PreferredEditorItems busy={busy} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      {codingAgentSessionLink && (
-        <DropdownMenuItem render={<a href={codingAgentSessionLink.href} target="_blank" rel="noreferrer" />}>
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {codingAgentSessionLink.label.replace(' ↗', '')}
+      {agentProviderSessionLink && (
+        <DropdownMenuItem render={<a href={agentProviderSessionLink.href} target="_blank" rel="noreferrer" />}>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {agentProviderSessionLink.label.replace(' ↗', '')}
         </DropdownMenuItem>
       )}
       {/* The agent's session id (#1195), shown because it is the only handle on the
           conversation once you leave the dashboard, and clickable because on its own an id is
           not actionable: the click copies the command that reopens it in a terminal. Stays
           open on click so the confirmation is visible. */}
-      {resumeCommand && session?.codingAgentSessionId && (
+      {resumeCommand && session?.agentProviderSessionId && (
         <DropdownMenuItem closeOnClick={false} onClick={() => copy('resume', resumeCommand)} title={resumeCommand}>
           {copied === 'resume' ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -162,7 +162,7 @@ export function useSessionMenu({ projectId, sessionId, live, name, session, resu
             {copied === 'resume' ? 'Copied' : 'Copy resume command'}
           </span>
           <span className="ml-auto pl-3 font-mono text-xs text-muted-foreground">
-            {session.codingAgentSessionId.slice(0, 8)}
+            {session.agentProviderSessionId.slice(0, 8)}
           </span>
         </DropdownMenuItem>
       )}

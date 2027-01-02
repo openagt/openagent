@@ -6,7 +6,7 @@ import { AgentsFields, LineFields, PaceFields, PromptField, PublishField, RunsOn
 import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type AutomationStatus } from './schedulers.js'
 
 // The Edit dialog of the Automations page: one dialog over the page, with the same parts in the same order, for
-// every row. What it does; when it runs: what it waits for, and how often it runs at most; how many agents at once; what it runs on, a coding agent,
+// every row. What it does; when it runs: what it waits for, and how often it runs at most; how many agents at once; what it runs on, an agent provider,
 // a model, how hard it thinks and the account; when it finishes: its pull request opened, or every one merged
 // by itself once its checks pass, with the account at the git host they push and open pull requests as, which is the computer's and
 // no pick of the row's; or, for a row whose skill says how its sessions end, that one line and no choice. A row that also
@@ -73,7 +73,7 @@ export function EditPanel({
   scheduled: listed,
   opened,
   refused,
-  agents: codingAgents,
+  agents: agentProviders,
   accounts,
   run,
   reload,
@@ -89,15 +89,15 @@ export function EditPanel({
   opened?: OpenedAutomation | undefined
   /** Why the file of a row a person made could not be opened. */
   refused?: string | undefined
-  /** Every coding agent with the models it lists. */
+  /** Every agent provider with the models it lists. */
   agents: readonly AgentModels[]
-  /** Each coding agent's accounts on this computer, by name. */
+  /** Each agent provider's accounts on this computer, by name. */
   accounts: Partial<Record<AgentName, readonly string[]>>
   /** Run one command of the scheduler in the project, in turn with the page's other saves. */
   run: (args: string[]) => Promise<ModuleCommandResult>
   /** Read the rows again: a save is over once what it saved has been read back. */
   reload: () => Promise<unknown>
-  /** A coding agent was installed from the panel: read {@link agents} again. */
+  /** An agent provider was installed from the panel: read {@link agents} again. */
   onInstalled: () => void
   /** Whether something in the panel is changed and not saved: closing it then would lose it. */
   onDirty: (dirty: boolean) => void
@@ -178,7 +178,7 @@ export function EditPanel({
     const { runsOn: _runsOn, model: _model, effort: _effort, account: _account, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
     return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}), ...(runsOn.effort !== 'skill' ? { effort: runsOn.effort } : {}), ...(runsOn.account !== 'skill' ? { account: runsOn.account } : {}) }
   })()
-  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would))}. ` : ''}${runsOnWords(would, codingAgents)}. ${publishes(would)}.`
+  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would))}. ` : ''}${runsOnWords(would, agentProviders)}. ${publishes(would)}.`
 
   const save = async (): Promise<void> => {
     if (problem !== undefined || paced === undefined || count === undefined) return
@@ -371,7 +371,7 @@ export function EditPanel({
         />
       </Section>
       <Section title="What it runs on">
-        <RunsOnFields automation={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} onInstalled={onInstalled} />
+        <RunsOnFields automation={scheduled} agents={agentProviders} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} onInstalled={onInstalled} />
       </Section>
       <Section title="When it finishes">
         <PublishField finishes={scheduled.finishes} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />

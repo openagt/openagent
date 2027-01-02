@@ -5,7 +5,7 @@ import type { AccountRotation } from '@openagt/agent-driver'
 import { ClaudeCodeDriver, type ClaudeCodeDriverOptions } from './claude-code.js'
 import { claudeCodeAgent } from './agent.js'
 
-// Claude Code as the coding agent a session is on.
+// Claude Code as the agent provider a session is on.
 
 const personal = { memory: true, connectors: false, skills: false }
 const notRoot = () => false
@@ -31,7 +31,7 @@ test('ready: only its CLI is asked; signed out stops a session, unless an accoun
     return { ok: true, output: args[0] === '--version' ? '2.1.0' : JSON.stringify({ loggedIn: signedIn }) }
   }
   assert.deepEqual(await claudeCodeAgent({ probe: answers(true), isRoot: notRoot }).ready({ personal, addedAccount: false }), { problems: [], warnings: [] })
-  assert.ok(probed.every(bin => bin === 'claude'), `only the coding agent's CLI is asked, not ${probed.join(', ')}`)
+  assert.ok(probed.every(bin => bin === 'claude'), `only the agent provider's CLI is asked, not ${probed.join(', ')}`)
   const out = await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: false })
   assert.match(out.problems[0]!, /claude auth login/)
   assert.deepEqual(await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: true }), { problems: [], warnings: [], ownSignedOut: true })

@@ -142,7 +142,7 @@ export function SessionView({
   // The computer the session runs on, where another one started it: it is only read here.
   const elsewhere = card?.otherHost && card.host ? card.host : undefined
   const setup = useMemo(() => ({ workspace, branch, driver, elsewhere: elsewhere !== undefined }), [workspace, branch, driver, elsewhere])
-  // The coding agent the session is on: how its calls read in the chat. And how full this session's
+  // The agent provider the session is on: how its calls read in the chat. And how full this session's
   // context is: the session's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
   const ranOn = agentOf(useAgents(), driver)
@@ -163,10 +163,10 @@ export function SessionView({
   const { sending: shownSending, sendingAttachments, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, sessionId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.attachments)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
-  // A session writes its prompt line once its coding agent begins. Until then its prompt, off its card,
+  // A session writes its prompt line once its agent provider begins. Until then its prompt, off its card,
   // is the chat's first row, after a reload and on a session stopped before it began too. Not while a
   // working session's replay is still coming: its log is not read yet, and its prompt alone was the
-  // chat of a session just starting ("Starting <its coding agent> 12m 36s"), for the moment the replay took.
+  // chat of a session just starting ("Starting <its agent provider> 12m 36s"), for the moment the replay took.
   const replaying = working && !replayed
   const standIn = card?.intent ?? startedWith
   // Nor over lines that start after the log's first: the prompt is before them.
@@ -449,7 +449,7 @@ export function SessionView({
 
 /**
  * What the rows of a session's chat are given of the session: where `#12` leads (`issueLinks`), what opens a file a step or an
- * image names, or a change, its copy, how its coding agent says its calls, and the reads of what its calls hold back.
+ * image names, or a change, its copy, how its agent provider says its calls, and the reads of what its calls hold back.
  */
 function SessionChat({ projectId, sessionId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, copy, calls, children }: {
   projectId: string

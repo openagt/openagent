@@ -100,7 +100,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; automation
     },
     // The person's own pick: Opus on Claude Code, with no effort named, and nothing on Codex, unless a test says otherwise.
     picked: async agent => (agent === 'claude-code' ? { model: 'opus' } : {}),
-    // Nothing the coding agent runs by itself is added, unless a test says otherwise.
+    // Nothing the agent provider runs by itself is added, unless a test says otherwise.
     startsOn: async (_agent, named) => named,
     spawn: async session => {
       seen.spawned.push(session)
@@ -200,7 +200,7 @@ test('a due automation under its cap with usage to spare is marked on the branch
   assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', attached: `${FOUND_OPENING}\n["one entry"]`, automation: 'work-queue', scheduled: 'work-queue' }])
 })
 
-test("an automation that would start and whose skill is not where a session's copy starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the usage limit are read", async () => {
+test("an automation that would start and whose skill is not where a session's copy starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the agent provider and the usage limit are read", async () => {
   const automations = [automation('work-queue'), automation('answer-comments', { when: 'gh api comments' }), automation('triage quick', { every: every('6h') }), automation('watch-competitor', { when: 'curl reddit' }), automation('plan-tickets', { every: every('6h') })]
   const asked: string[] = []
   const order: string[] = []
@@ -224,7 +224,7 @@ test("an automation that would start and whose skill is not where a session's co
   ])
   assert.deepEqual(asked, ['.claude/skills/work-queue/SKILL.md', '.claude/skills/answer-comments/SKILL.md', '.claude/skills/triage/SKILL.md'], 'only for an automation about to start: the file of its skill, the folder of an automation with a word being its first word')
   assert.deepEqual(seen.checks, ['npx queue', 'gh api comments'], 'its check ran first: an automation with no work is not asked about')
-  assert.equal(order[0], 'start point', 'before the coding agent is probed')
+  assert.equal(order[0], 'start point', 'before the agent provider is probed')
   assert.equal(seen.spawned.length, 2)
   // The cap comes first: an automation with a session in flight is not asked about.
   const capped = deps({ automations: [automation('answer-comments')], inFlightCards: [running('r1', 'answer-comments')], atStart: async () => assert.fail('asked for an automation at its cap') })
@@ -430,8 +430,8 @@ test('no skill schedules an automation: no decisions, and the note says so', asy
   assert.deepEqual(record.schedule, [])
 })
 
-test('the checks in order: not an automation of its coding agent, check failed, not due, cap reached, usage limit', async () => {
-  // Its skill is only in the folder another coding agent reads, and a person picked Claude Code for it here: Claude Code would be handed an automation it finds no skill for.
+test('the checks in order: not an automation of its agent provider, check failed, not due, cap reached, usage limit', async () => {
+  // Its skill is only in the folder another agent provider reads, and a person picked Claude Code for it here: Claude Code would be handed an automation it finds no skill for.
   const picked = { switches: { 'work-queue': ON }, runsOn: { 'work-queue': 'claude-code' as const } }
   const elsewhere = deps({ automations: [automation('work-queue', { when: 'npx queue', dir: CODEX })], stateOver: picked })
   assert.deepEqual((await tick(elsewhere.deps)).decisions, [{ automation: 'work-queue', outcome: 'not an automation of Claude Code: its skill is only under .agents/skills, not .claude/skills' }])
@@ -466,7 +466,7 @@ test('the checks in order: not an automation of its coding agent, check failed, 
   assert.deepEqual(spent.seen.spawned, [])
 })
 
-test('a coding agent that cannot start starts nothing: said once per tick, before the limit is asked, and nothing is marked', async () => {
+test('an agent provider that cannot start starts nothing: said once per tick, before the limit is asked, and nothing is marked', async () => {
   let reads = 0
   const limit = limiting()
   const { deps: d, seen } = deps({
@@ -710,7 +710,7 @@ test("the effort a session thinks at: the level picked here for the model it sta
   ])
 })
 
-test("where neither the automation nor the person's Default profile names a model, a session starts on the one its coding agent runs where nothing is picked, at that model's own level, as the profile's page shows; a model and a level that are named stay", async () => {
+test("where neither the automation nor the person's Default profile names a model, a session starts on the one its agent provider runs where nothing is picked, at that model's own level, as the profile's page shows; a model and a level that are named stay", async () => {
   const automations = [automation('work-queue', { when: 'a' }), automation('update-tickets', { when: 'b', model: 'haiku' }), automation('plan-tickets', { when: 'c', model: 'haiku' })]
   const asked: unknown[] = []
   // What Claude Code runs by itself: Opus, each model at its own level.
@@ -731,7 +731,7 @@ test("where neither the automation nor the person's Default profile names a mode
   assert.deepEqual(seen.markers.map(m => m.model), ['opus', 'haiku', 'haiku'], 'the marker names the model too')
 })
 
-test('a coding agent that cannot say what it runs by itself stops no session: it starts on what is named', async () => {
+test('an agent provider that cannot say what it runs by itself stops no session: it starts on what is named', async () => {
   const { deps: d, seen } = deps({ automations: [automation('work-queue', { when: 'a' })], picked: async () => ({}), startsOn: async () => Promise.reject(new Error('not logged in')), stateOver: { switches: { 'work-queue': ON } } })
   await tick(d)
   assert.deepEqual(seen.spawned.map(({ model, effort }) => [model, effort]), [[undefined, undefined]])
@@ -793,7 +793,7 @@ test('the schedule is listed as the skills say it, switched on or off, with the 
   assert.deepEqual(started.schedule, said)
 })
 
-test('the limit reads how full an account is, for the session\'s own coding agent: each once a tick, whether or not it could be read, and none before a limit asks', async () => {
+test('the limit reads how full an account is, for the session\'s own agent provider: each once a tick, whether or not it could be read, and none before a limit asks', async () => {
   const automations = [automation('a'), automation('b'), automation('c', { when: 'npx queue', dirs: [CODEX], dir: CODEX })]
   const read: string[] = []
   const usage: TickDeps['usage'] = async (agent, account) => (read.push(`${agent} ${account.name}`), agent === 'codex' ? undefined : [{ window: 'seven_day', percentUsed: 12 }])
@@ -807,7 +807,7 @@ test('the limit reads how full an account is, for the session\'s own coding agen
   assert.equal(read.length, 2, 'with no limit, nothing is read')
 })
 
-test("a limit can count every account of the session's person: another coding agent's too, the ones at a limit, and the ones a pick leaves out", async () => {
+test("a limit can count every account of the session's person: another agent provider's too, the ones at a limit, and the ones a pick leaves out", async () => {
   const limitedUntil = NOW.getTime() + 60 * 60_000
   const lists: Record<string, AgentAccount[]> = { 'claude-code': [{ name: 'Rom' }, { name: 'Dani', login: 'd', limitedUntil }], codex: [{ name: 'Rom C' }] }
   const read: string[] = []
@@ -859,7 +859,7 @@ test('a session asked for by hand starts whatever the switch, the pace and the l
   assert.deepEqual(switched.seen.since, ['2026-09-16T13:59:30Z'])
 })
 
-test('a session asked for by hand is held by what holds a tick apart from the switch, the pace and the limit: the cap, where a copy starts, the coding agent, the skill folder; nothing is swept', async () => {
+test('a session asked for by hand is held by what holds a tick apart from the switch, the pace and the limit: the cap, where a copy starts, the agent provider, the skill folder; nothing is swept', async () => {
   const queue = automation('work-queue')
   const off = { stateOver: { switches: {} } }
   const full = deps({ ...off, inFlightCards: [running('r1', 'work-queue')] })
@@ -970,7 +970,7 @@ test("an automation of a plugin's skill resumes a session with that plugin, for 
   assert.deepEqual(seen.resumed.map(({ id, automation, plugin }) => ({ id, automation, plugin })), [{ id: 'r1', automation: 'reply', plugin: 'github-auto-reply' }])
 })
 
-test('an automation with each asks each session\'s own coding agent whether it can start, and the limit for the session\'s own agent and model: a session that cannot go now says why, and the others go', async () => {
+test('an automation with each asks each session\'s own agent provider whether it can start, and the limit for the session\'s own agent and model: a session that cannot go now says why, and the others go', async () => {
   const both = replyAutomation({ dirs: [CLAUDE, CODEX], cap: 3 })
   const asked: string[] = []
   const { deps: d, seen } = deps({

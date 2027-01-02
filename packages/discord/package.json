@@ -1,6 +1,6 @@
 {
   "name": "@openagt/discord",
-  "description": "Lets coding agents post messages to a Discord channel.",
+  "description": "Lets agents post messages to a Discord channel.",
   "license": "MIT",
   "repository": {
     "type": "git",

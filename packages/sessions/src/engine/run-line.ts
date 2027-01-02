@@ -81,7 +81,7 @@ export interface RunLine {
 /**
  * Read `args`, the arguments of `run` (after the command's name), and refuse, as a usage error,
  * what no session takes whatever its computer: flags that do not go together, values no flag takes.
- * What depends on the computer (a coding agent, an image or a file kept, a repo, the environment) is the
+ * What depends on the computer (an agent provider, an image or a file kept, a repo, the environment) is the
  * command's to check.
  */
 export function readRunLine(args: string[]): RunLine {
@@ -90,7 +90,7 @@ export function readRunLine(args: string[]): RunLine {
   const noLevel = values.resume !== undefined && values.publish === NO_PUBLISH
   if (values.publish !== undefined && publish === undefined && !noLevel) throw new UsageError(`unknown publish level "${values.publish}"; the levels are ${PUBLISH_LEVELS.join(', ')}${values.resume !== undefined ? `, or ${NO_PUBLISH}` : ''}`)
   if (values.resume !== undefined) {
-    if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a session continues on the coding agent its record names')
+    if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a session continues on the agent provider its record names')
     if (values.id !== undefined) throw new UsageError('--resume takes no --id: a session continues under its own')
     if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a session\'s first prompt only')
     if (values.task !== undefined) throw new UsageError('--resume takes no --task: a session is named as it first starts')

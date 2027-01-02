@@ -50,8 +50,8 @@ export function frontMatterOf(text: string): string {
 
 /**
  * A text as a quoted value of the front matter: every character that could end the value, the
- * line or the front matter is written as an escape, three dashes in a row among them, since a
- * coding agent's reader ends the front matter at the first three dashes anywhere. Half of a
+ * line or the front matter is written as an escape, three dashes in a row among them, since an
+ * agent provider's reader ends the front matter at the first three dashes anywhere. Half of a
  * broken character pair, which no file holds as text, is replaced. It reads back as the text.
  */
 function quoted(text: string): string {

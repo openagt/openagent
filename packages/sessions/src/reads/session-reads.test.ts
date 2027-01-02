@@ -11,7 +11,7 @@ import { listedSessions, sessionsChangedHere, type SessionReadsDeps } from './se
 test("a project's sessions are read once for the lists asked at the same moment, again for one asked later, and again once a session was changed from here", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-reads-'))
   try {
-    // Each read of the sessions asks the coding agents once: how many reads were made.
+    // Each read of the sessions asks the agent providers once: how many reads were made.
     let reads = 0
     const deps: SessionReadsDeps = { here: 'here', isAlive: () => false, agents: async () => (reads++, []) }
     const lists = await Promise.all([listedSessions(dir, 'shop', {}, deps), listedSessions(dir, 'shop', {}, deps), listedSessions(dir, 'shop', { since: '2026-12-01T00:00:00Z' }, deps)])

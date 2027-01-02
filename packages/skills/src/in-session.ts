@@ -27,7 +27,7 @@ export interface LinksFor {
 }
 
 /**
- * Link a session's skills where its coding agent looks for them, once the session has where to work:
+ * Link a session's skills where its agent provider looks for them, once the session has where to work:
  * skills' part of a session. They are the ones the session's modules give it
  * (`skills`, `skillsOf`): every module's with no switch, and those of the plugins on in the project that the session does
  * not go without. Into a session's folder as they are; for a session in the project's own folder, into

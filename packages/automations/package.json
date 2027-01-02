@@ -1,6 +1,6 @@
 {
   "name": "@openagt/automations",
-  "description": "Automations: coding agents that start by themselves in your projects, on a schedule or when there is work.",
+  "description": "Automations: agents that start by themselves in your projects, on a schedule or when there is work.",
   "license": "MIT",
   "repository": {
     "type": "git",

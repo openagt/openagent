@@ -8,7 +8,7 @@ import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/sessions/parts'
 
-// Every chat here is a session's on a coding agent that words its calls.
+// Every chat here is a session's on an agent provider that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider> })
 
 afterEach(() => {
@@ -379,7 +379,7 @@ describe('thoughtLine', () => {
   })
 })
 
-// The files an edit changed, said by its coding agent on the call's output.
+// The files an edit changed, said by its agent provider on the call's output.
 describe('ToolCalls, edits whose files are known', () => {
   const made = { path: '/ws/docs/DESCRIPTION.md', added: 11, removed: 0, created: true as const }
   const write: ToolStep = { type: 'action', label: 'Write', detail: made.path, id: 'w1', output: { text: 'ok', changed: [made] } }
@@ -494,7 +494,7 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
   })
 
-  test('an edit whose file its coding agent did not say is still an edit, with no size', () => {
+  test('an edit whose file its agent provider did not say is still an edit, with no size', () => {
     render(<ToolCalls steps={[bash('a'), { type: 'action', label: 'Edit', detail: '/ws/a.ts', id: 'e1', output: { text: 'ok' } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }))
     expect(screen.getByRole('button', { name: 'Edited a.ts' }).parentElement!.querySelector('.text-success')).toBeNull()

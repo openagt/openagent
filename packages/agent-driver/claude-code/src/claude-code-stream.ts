@@ -210,7 +210,7 @@ function backgroundStopped(tasks: readonly BackgroundTask[], ms: number): string
 export class StreamJsonParser {
   private finalText = ''
   private assistantText = ''
-  private codingAgentSessionId?: string
+  private agentProviderSessionId?: string
   private usage?: DriverUsage
   /** How full the conversation was at the last model call of this turn: that call's own `usage`. */
   private context?: number
@@ -250,7 +250,7 @@ export class StreamJsonParser {
   /** The CLI's stdin, while the turn is talked to: where its permission requests are answered. */
   private io: CliIo | undefined
   /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}). */
-  private sayLoaded: ((loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent) | undefined
+  private sayLoaded: ((loaded: Loaded, agentProviderSessionId: string | undefined) => DriverEvent) | undefined
   /** What the CLI answered it loaded, and its MCP servers. */
   private loaded: Omit<Loaded, 'servers'> | undefined
   private servers: LoadedServer[] = []
@@ -306,14 +306,14 @@ export class StreamJsonParser {
    * makes an event of. One too old to know the request refuses it, and nothing is said. Its MCP servers it is asked
    * for as the model begins to answer: it knows them all only about half a second in, once it fetched the account's.
    */
-  askLoaded(say: (loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent): void {
+  askLoaded(say: (loaded: Loaded, agentProviderSessionId: string | undefined) => DriverEvent): void {
     this.sayLoaded = say
     this.control(LOADED_REQUEST, { subtype: 'get_context_usage', detail: 'summary' })
   }
 
   /** What the CLI loaded: said once its MCP servers are known, and as the turn ends, for what a server slow to connect had to tell the agent. */
   private saidLoaded(): DriverEvent[] {
-    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.codingAgentSessionId)] : []
+    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.agentProviderSessionId)] : []
   }
 
   /**
@@ -512,7 +512,7 @@ export class StreamJsonParser {
       ...(this.refused !== undefined ? { refused: this.refused } : {}),
       ...(this.rejected?.resetsAt !== undefined ? { resetsAt: this.rejected.resetsAt } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
-      ...(this.codingAgentSessionId !== undefined ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
+      ...(this.agentProviderSessionId !== undefined ? { agentProviderSessionId: this.agentProviderSessionId } : {}),
     }
   }
 
@@ -535,9 +535,9 @@ export class StreamJsonParser {
     // it (#1322). Emitted only when it changes; every subsequent line repeats the same id.
     const announced: DriverEvent[] = this.pending
     this.pending = []
-    if (typeof obj['session_id'] === 'string' && obj['session_id'] !== this.codingAgentSessionId) {
-      this.codingAgentSessionId = obj['session_id']
-      announced.push({ type: 'coding-agent-session', codingAgentSessionId: this.codingAgentSessionId })
+    if (typeof obj['session_id'] === 'string' && obj['session_id'] !== this.agentProviderSessionId) {
+      this.agentProviderSessionId = obj['session_id']
+      announced.push({ type: 'agent-provider-session', agentProviderSessionId: this.agentProviderSessionId })
     }
     const type = obj['type']
     // The agent writes or is written to: it is awake, and waits on nothing.
@@ -884,7 +884,7 @@ export class StreamJsonParser {
     const text = this.finalText || this.assistantText
     return {
       text,
-      ...(this.codingAgentSessionId ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
+      ...(this.agentProviderSessionId ? { agentProviderSessionId: this.agentProviderSessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.asked ? { question: this.asked } : {}),
       ...(this.stopping && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),

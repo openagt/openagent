@@ -6,7 +6,7 @@ import { appendInbox, attachmentsOf, putBack, takeInbox } from './inbox.js'
 import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine, type Sender } from './agent.js'
 import type { PartLength } from './told-part.js'
 
-// The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
+// The agent-agnostic core for running one wrapped agent provider's CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each
 // concrete driver (claude-code, codex) supplies the argv and an AgentCliParser for its own
 // output dialect; everything about the *process* lives here, so a second driver reuses it
@@ -41,7 +41,7 @@ export interface SpawnedProcess {
 }
 
 /**
- * The slice of a driver's output parser {@link runCodingAgentTurn} drives: fed one line
+ * The slice of a driver's output parser {@link runAgentProviderTurn} drives: fed one line
  * at a time, asked for the turn at the end. Each wrapped agent speaks its own
  * dialect (`StreamJsonParser` for Claude Code, `CodexAppServerParser` for
  * Codex), but the process handling around it is identical.
@@ -86,7 +86,7 @@ export interface AgentCliParser {
   over?(): void
 }
 
-/** Writing to the agent CLI's stdin, for a parser that converses with it. */
+/** Writing to the CLI's stdin, for a parser that converses with it. */
 export interface CliIo {
   /** Write one line (the newline is added). */
   write(line: string): void
@@ -117,7 +117,7 @@ export interface SteeredMessage {
  * hands over, the sentence after it, the images, who it is from) the `start` event names apart; the
  * parser hands the images to the agent.
  */
-export interface CodingAgentTurnOptions extends PromptExtras {
+export interface AgentProviderTurnOptions extends PromptExtras {
   bin: string
   args: string[]
   cwd: string
@@ -170,7 +170,7 @@ function notStarted(err: Error, { bin, cwd }: { bin: string; cwd: string }): Err
 }
 
 /**
- * A turn that failed: the coding agent's process exited with an error, or exited cleanly after its
+ * A turn that failed: the agent provider's process exited with an error, or exited cleanly after its
  * output said the turn failed (code 0). The message says it all, `<driver> exited (<code>): <reason>`,
  * or `<driver> failed: <reason>` for code 0, for a caller that only prints it; the parts are kept
  * apart for a caller that already showed the reason, from the `error` event sent just before, and
@@ -201,11 +201,11 @@ export class AgentExitError extends Error {
  * Everything here is about the *process*, not the driver: its own process group
  * so an interrupt kills the whole tree rather than orphaning it, a SIGTERM/
  * SIGKILL grace window, abort wiring, and a non-zero exit failing the turn even
- * when text was streamed first. Only {@link CodingAgentTurnOptions.parser} knows
+ * when text was streamed first. Only {@link AgentProviderTurnOptions.parser} knows
  * which CLI is on the other end — a second driver gets all of this for free
  * rather than a second copy of it.
  */
-export function runCodingAgentTurn(opts: CodingAgentTurnOptions): Promise<DriverTurn> {
+export function runAgentProviderTurn(opts: AgentProviderTurnOptions): Promise<DriverTurn> {
   return new Promise<DriverTurn>((resolvePromise, rejectPromise) => {
     for (const s of opts.signals) {
       if (s.aborted) {
@@ -365,7 +365,7 @@ export function runCodingAgentTurn(opts: CodingAgentTurnOptions): Promise<Driver
       opts.emit({
         type: 'result',
         text: turn.text,
-        ...(turn.codingAgentSessionId ? { codingAgentSessionId: turn.codingAgentSessionId } : {}),
+        ...(turn.agentProviderSessionId ? { agentProviderSessionId: turn.agentProviderSessionId } : {}),
         ...(turn.usage ? { usage: turn.usage } : {}),
       })
       finish(() => resolvePromise(turn))
@@ -420,10 +420,10 @@ export function runCodingAgentTurn(opts: CodingAgentTurnOptions): Promise<Driver
 export function readInbox(
   path: string,
   parser: Pick<AgentCliParser, 'steer' | 'withdraw' | 'hurry' | 'stopTask'>,
-  steered: CodingAgentTurnOptions['steered'],
-  emit: CodingAgentTurnOptions['emit'],
+  steered: AgentProviderTurnOptions['steered'],
+  emit: AgentProviderTurnOptions['emit'],
   /** A message that needs a turn of its own is held, and the turn ended. */
-  next?: { ownTurn: NonNullable<CodingAgentTurnOptions['ownTurn']>; end: () => void },
+  next?: { ownTurn: NonNullable<AgentProviderTurnOptions['ownTurn']>; end: () => void },
 ) {
   const taken: PromptLine[] = []
   const landed = new Set<string>()

@@ -5,7 +5,7 @@ import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 // What the tests of a session's pages share.
 
 /**
- * A coding agent's words for its calls (`CodingAgent.calls`), as the chat's tests word theirs: Claude
+ * An agent provider's words for its calls (`AgentProvider.calls`), as the chat's tests word theirs: Claude
  * Code's tools and its MCP naming, which the chat's own tests draw their calls with.
  */
 export const SAMPLE_CALLS: AgentCalls = {

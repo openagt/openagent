@@ -10,7 +10,7 @@ export const RESUMED_FILE = 'resumed.txt'
 
 /**
  * OpenAgent's own distribution for the tests of the dashboard's calls (`test-support.ts`), with the processes of
- * this computer's sessions stood in for: a start is refused, as no coding agent may start in a test; a resume is
+ * this computer's sessions stood in for: a start is refused, as no agent provider may start in a test; a resume is
  * written down in the project's {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the session's record is found.
  */
 const TEST: DashboardDistribution = DISTRIBUTION.map(item =>

@@ -23,7 +23,7 @@ const AGENT_LOGO = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 
 /** A module's control in the "Agent" part: it says the model short after its agent's mark, and the account after a person's, for the button. */
 function ModelControl({ say }: UiComposerControlProps) {
-  useEffect(() => say({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada', short: [{ words: 'Opus 5.5 Low', logo: AGENT_LOGO }, { words: 'Ada', icon: UserRound }] }), [say])
+  useEffect(() => say({ words: 'Agent provider: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada', short: [{ words: 'Opus 5.5 Low', logo: AGENT_LOGO }, { words: 'Ada', icon: UserRound }] }), [say])
   return <SetupSaid icon={<Bot aria-hidden />} label="Model" value="Opus 5.5" tip="The model" />
 }
 
@@ -47,7 +47,7 @@ const MODULES = mountedOf({ views: { 'composer.control': [view('model', 'agent',
 
 /** The model's control once it read how full the account is: the account's entry carries its share (#2674). */
 function SharedControl({ say }: UiComposerControlProps) {
-  useEffect(() => say({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Dani, 14% left', short: [{ words: 'Opus 5.5 Low', logo: AGENT_LOGO }, { words: 'Dani', icon: UserRound, share: 86.4 }] }), [say])
+  useEffect(() => say({ words: 'Agent provider: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Dani, 14% left', short: [{ words: 'Opus 5.5 Low', logo: AGENT_LOGO }, { words: 'Dani', icon: UserRound, share: 86.4 }] }), [say])
   return <SetupSaid icon={<Bot aria-hidden />} label="Model" value="Opus 5.5" tip="The model" />
 }
 const SHARED = mountedOf({ views: { 'composer.control': [view('model', 'agent', SharedControl)] } })
@@ -146,7 +146,7 @@ describe('the one button under the box', () => {
   test("its hover says every line's words with the menu shut; in the warning's colour while a line needs a press; off while busy", async () => {
     renderMenu({ said: 'When it finishes: off', warn: true })
     await waitFor(() => expect(button().textContent).toContain('Opus 5.5 Low'))
-    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada · When it finishes: off')
+    expect((await hoverTooltip(button())).textContent).toBe('Agent provider: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada · When it finishes: off')
     expect(button().querySelector('.lucide-settings')!.getAttribute('class')).toContain('text-warning')
     cleanup()
     renderMenu({ busy: true })

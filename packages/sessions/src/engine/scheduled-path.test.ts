@@ -22,7 +22,7 @@ const SUPPORT = new URL('./session-test-support.js', import.meta.url).href
 
 /**
  * The session's process finds its modules in the distribution its environment names: the ones every
- * engine test runs with (`testModules`), its coding agent one that answers "Done." at once, after
+ * engine test runs with (`testModules`), its agent provider one that answers "Done." at once, after
  * asking `globalThis.duringRun` while its session works.
  */
 async function distribution(dir: string): Promise<() => void> {

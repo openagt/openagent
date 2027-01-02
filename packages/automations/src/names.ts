@@ -18,32 +18,32 @@ export const OWN_TEXT_MAX = 32_000
 /** Under the state directory: the scheduler's own log. */
 export const SCHEDULER_LOG = 'scheduler.log'
 
-/** The coding agents a scheduled session can be on, by the names `agent-runner` takes. */
+/** The agent providers a scheduled session can be on, by the names `agent-runner` takes. */
 export const AGENTS = ['claude-code', 'codex', 'opencode'] as const
 
-/** One of the coding agents a scheduled session can be on. */
+/** One of the agent providers a scheduled session can be on. */
 export type AgentName = (typeof AGENTS)[number]
 
-/** Whether a value names a coding agent a scheduled session can be on. */
+/** Whether a value names an agent provider a scheduled session can be on. */
 export function isAgent(value: unknown): value is AgentName {
   return (AGENTS as readonly unknown[]).includes(value)
 }
 
-/** A coding agent's name for a person. */
+/** An agent provider's name for a person. */
 export const AGENT_LABELS: Readonly<Record<AgentName, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode' }
 
 /**
- * The folders each coding agent reads a project's skills from. A skill that is only in another
+ * The folders each agent provider reads a project's skills from. A skill that is only in another
  * agent's folder is no command to it: sent with a slash, it finds nothing to do.
  */
 export const AGENT_SKILLS_DIRS: Readonly<Record<AgentName, readonly [string, ...string[]]>> = { 'claude-code': ['.claude/skills'], codex: ['.agents/skills'], opencode: ['.claude/skills', '.agents/skills'] }
 
-/** The folders a coding agent reads a project's skills from, in words: `.claude/skills or .agents/skills`. */
+/** The folders an agent provider reads a project's skills from, in words: `.claude/skills or .agents/skills`. */
 export function skillsDirsOf(agent: AgentName): string {
   return AGENT_SKILLS_DIRS[agent].join(' or ')
 }
 
-/** The coding agent a scheduled session is on where neither its skill nor a person names one, when it can read the skill. */
+/** The agent provider a scheduled session is on where neither its skill nor a person names one, when it can read the skill. */
 export const DEFAULT_AGENT: AgentName = 'claude-code'
 
 /** Where a shared automation is saved, and the first folder the schedule is read from: the skills folder of the agent a session is on by default. */
@@ -86,7 +86,7 @@ export const MAX_NAME = 64
 /**
  * Whether a text can name a person's own automation: lower-case letters, digits and dashes, a
  * letter or a digit first, and never three dashes in a row, which end a skill file's front matter
- * for a coding agent wherever they stand.
+ * for an agent provider wherever they stand.
  */
 export function isAutomationName(text: string): boolean {
   return /^[a-z0-9][a-z0-9-]*$/.test(text) && !text.includes('---')
@@ -119,5 +119,5 @@ export const NOW_CHECK_TIMEOUT_MS = 10_000
 /** How long an automation's check may run before it counts as failed. */
 export const CHECK_TIMEOUT_MS = 60_000
 
-/** How long the coding agent may take to write a shell line from a person's words: one turn with no tools takes seconds, and a dashboard ends a command at 30. */
+/** How long the agent provider may take to write a shell line from a person's words: one turn with no tools takes seconds, and a dashboard ends a command at 30. */
 export const WRITE_LINE_TIMEOUT_MS = 25_000

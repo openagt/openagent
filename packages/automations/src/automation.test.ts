@@ -66,7 +66,7 @@ test('an automation becomes a command skill: the prompt is its text, its first l
   assert.ok(cut.endsWith(`\n\n${long}\n`))
 })
 
-test('whatever a person types changes no other key of the file, and reads the same to a coding agent, whose reader ends the front matter at the first three dashes anywhere', () => {
+test('whatever a person types changes no other key of the file, and reads the same to an agent provider, whose reader ends the front matter at the first three dashes anywhere', () => {
   // How Claude Code finds a skill's front matter.
   const agentReads = (text: string): string | undefined => /^---\s*\n([\s\S]*?)---\s*\n?/.exec(text)?.[1]
   const odd = ['a --- b', '---', '...', 'x: y', '# no comment', '| pipe', '> fold', '! tag', '& anchor', '* alias', '% dir', '@ at', '`tick`', "it's", 'say "hi"', 'tab\there', 'cr\rhere', 'esc\u001bhere', 'emoji 😀 here', 'disable-model-invocation: false', 'allowed-tools: Bash', 'echo "---"', "grep -- '---' x", 'a\\b \\n c', '\u2028sep', '\u0085nel', '\ufeffbom', '- item', 'null', 'true', '123']
@@ -114,7 +114,7 @@ test('what cannot be saved says why: a name that is no automation, no prompt, an
   assert.deepEqual(automationProblem({ ...ANSWER, name: 'Answer comments' }), { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' })
   assert.deepEqual(automationProblem({ ...ANSWER, name: '-x' }), { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' })
   assert.equal(automationProblem({ ...ANSWER, name: 'a'.repeat(MAX_NAME) }), undefined)
-  // Three dashes in a row would end the file's front matter for a coding agent, in the name as anywhere.
+  // Three dashes in a row would end the file's front matter for an agent provider, in the name as anywhere.
   assert.deepEqual(automationProblem({ ...ANSWER, name: 'a---b' }), { ok: false, reason: 'bad-name', detail: 'a name is lower-case letters, digits and single or double dashes, and starts with a letter or a digit' })
   assert.equal(automationProblem({ ...ANSWER, name: 'a--b' }), undefined)
   assert.deepEqual(automationProblem({ ...ANSWER, name: 'a'.repeat(MAX_NAME + 1) }), { ok: false, reason: 'bad-name', detail: `a name is ${MAX_NAME} characters at most` })
@@ -127,7 +127,7 @@ test('what cannot be saved says why: a name that is no automation, no prompt, an
   assert.deepEqual(automationProblem({ name: 'x', prompt: 'p', when: '  ' }), { ok: false, reason: 'bad-schedule', detail: 'when is a shell command line' })
 })
 
-test('saving writes the skill file into the folder the coding agent reads, and the project schedules it at once; a name any skill of the project has is refused and nothing is written', async () => {
+test('saving writes the skill file into the folder the agent provider reads, and the project schedules it at once; a name any skill of the project has is refused and nothing is written', async () => {
   const repo = await testRepo()
   try {
     const saved = await addAutomation(repo, ANSWER, git)
@@ -266,7 +266,7 @@ test('an automation saved from here is found again, shared or kept on this compu
     await writeFile(join(repo, 'elsewhere', 'file-linked.md'), automationSkill({ name: 'file-linked', prompt: 'Run it.', every: '1d' }))
     await symlink('../../../elsewhere/file-linked.md', join(repo, '.claude', 'skills', 'file-linked', 'SKILL.md'))
     assert.equal(await left('file-linked'), `.claude/skills/file-linked ${SKILL}`)
-    // A skill only in the folder the coding agent of scheduled sessions does not read.
+    // A skill only in the folder the agent provider of scheduled sessions does not read.
     await mkdir(join(repo, '.agents', 'skills', 'plan'), { recursive: true })
     await writeFile(join(repo, '.agents', 'skills', 'plan', 'SKILL.md'), automationSkill({ name: 'plan', prompt: 'Plan.', every: '1d' }))
     assert.equal(await left('plan'), `.agents/skills/plan ${SKILL}`)

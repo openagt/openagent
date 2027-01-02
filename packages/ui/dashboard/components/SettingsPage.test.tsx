@@ -153,7 +153,7 @@ test('every setting of Appearance says "Saved" beside it once it is stored, and 
     ['Theme', () => fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))],
     ['Primary colour', () => fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))],
     ['Font', () => pick(select('Font'), 'Inter')],
-    ['Show what the coding agent thought', () => fireEvent.click(screen.getByRole('switch', { name: 'Show what the coding agent thought' }))],
+    ['Set up OpenAgent on the Overview', () => fireEvent.click(screen.getByRole('switch', { name: 'Set up OpenAgent on the Overview' }))],
   ]
   for (const [name, change] of changes) {
     prefsSaved.mockImplementationOnce(async patch => ({ ok: true, preferences: patch }))
@@ -161,40 +161,9 @@ test('every setting of Appearance says "Saved" beside it once it is stored, and 
     await change()
     await waitFor(() => expect(confirmed(name), name).toBe(true))
   }
-  fireEvent.click(screen.getByRole('switch', { name: 'Keep finished turns open' }))
+  await pick(select('Code font'), 'Fira Code')
   await waitFor(() => expect(saves()).toHaveLength(changes.length + 1))
-  expect(confirmed('Keep finished turns open')).toBe(false)
-})
-
-describe('Settings on and off rows', () => {
-  const row = (label: string) => screen.getByRole('switch', { name: label })
-
-  test('each is a switch that shows what is saved, and switching it saves that one setting at once', async () => {
-    prefsRead.mockResolvedValueOnce({ showThinking: true })
-    refreshPreferences()
-    open('appearance')
-    await waitFor(() => expect(checked(row('Show what the coding agent thought'))).toBe(true))
-    // No box to tick anywhere among Settings' own rows: on and off is a switch.
-    const switches = () => screen.getAllByRole('switch').map(each => [each.getAttribute('aria-label'), checked(each)])
-    expect(switches()).toEqual([
-      ['Show what the coding agent thought', true],
-      ['Keep finished turns open', false],
-      ['Set up OpenAgent on the Overview', true],
-    ])
-    fireEvent.click(row('Show what the coding agent thought'))
-    expect(checked(row('Show what the coding agent thought'))).toBe(false)
-    expect(saves()).toEqual([{ showThinking: false }])
-  })
-
-  test("a click on a switch's name switches it, as a click on the switch does", async () => {
-    prefsRead.mockResolvedValueOnce({ showThinking: false })
-    refreshPreferences()
-    open('appearance')
-    await waitFor(() => expect(checked(row('Show what the coding agent thought'))).toBe(false))
-    fireEvent.click(screen.getByText('Show what the coding agent thought'))
-    expect(checked(row('Show what the coding agent thought'))).toBe(true)
-    expect(saves()).toEqual([{ showThinking: true }])
-  })
+  expect(confirmed('Code font')).toBe(false)
 })
 
 describe('Settings › Appearance', () => {
@@ -255,7 +224,7 @@ describe('the Settings list', () => {
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },
     // Parts of the dashboard's own entries: drawn in them, and no entry of the list nor tab of a project.
     { place: 'settings.section', in: 'accounts', id: 'git-accounts', title: 'Git host accounts', View: Given, package: '@openagt/github', projects: ['p1'] },
-    { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: Given, package: '@openagt/sessions', projects: [], computer: true },
+    { place: 'settings.section', in: 'updates', id: 'agents', title: 'Agent providers', upToDate: async () => true, View: Given, package: '@openagt/sessions', projects: [], computer: true },
   ])
   const show = (entry: string, scope: string | null = null, item?: string, modules = MODULES) =>
     render(

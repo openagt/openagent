@@ -79,13 +79,13 @@ export function SessionPages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, sessionId, label, listed, gone])
 
-  // Whether the session's coding agent started subagents, and what it leaves running in the
+  // Whether the session's agent provider started subagents, and what it leaves running in the
   // background now: they have the side panel's Background tasks tab, which says how many session.
   const subagents = useMemo(() => callSubagents(events), [events])
   const background = useMemo(() => (session?.status === 'running' ? (backgroundWait(events) ?? []) : []), [events, session?.status])
   const tasksRunning = subagents.filter(one => one.status === 'working').length + background.length
   const counts = useMemo(() => (tasksRunning > 0 ? { background: <span className="text-warning">{`${tasksRunning} running`}</span> } : undefined), [tasksRunning])
-  // How the calls of its coding agent read, in that pane's transcripts as in its chat.
+  // How the calls of its agent provider read, in that pane's transcripts as in its chat.
   const sessionCalls = useSessionCalls(session?.driver)
   // While OpenAgent is not answering, its banner says all of it: that the stream is lost would only repeat one part.
   const down = useContext(OpenAgentDownContext)

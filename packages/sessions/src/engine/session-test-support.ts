@@ -4,7 +4,7 @@ import { copyPath } from '../folder/own-folder.js'
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, promptSent, type FakeCodingAgentSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type CodingAgent, type CodingAgentOptions, type CodingAgentReadyOptions, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, promptSent, type FakeAgentProviderSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type AgentProvider, type AgentProviderOptions, type AgentProviderReadyOptions, type Driver, type AgentProviderSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import type { PullRequest } from '../pull-request.js'
@@ -43,7 +43,7 @@ export function fakeGitHost(branch: string, hook?: () => Promise<void>): GitHost
 }
 
 /** A fake session with something done before each prompt, handed the prompt as the agent is sent it, the attached text and the added sentence after it: the spread of a class instance loses its methods, so the wrapper is explicit. */
-export function wrap(fake: FakeCodingAgentSession, before: (text: string) => Promise<void>): CodingAgentSession & { prompts: string[] } {
+export function wrap(fake: FakeAgentProviderSession, before: (text: string) => Promise<void>): AgentProviderSession & { prompts: string[] } {
   return {
     id: fake.id,
     cwd: fake.cwd,
@@ -67,10 +67,10 @@ const SHIP_IT: Question = { title: 'Ship it?', options: [{ id: 'opt:0', label: '
 export function committingDriver(): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
+    start: async (opts: DriverStartOptions): Promise<AgentProviderSession> => {
       const fake = await new FakeDriver({
         respond: () => ({ text: 'Fixed it and committed.', usage: { costUsd: 0.5, inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheCreationTokens: 0 } }),
-        codingAgentSessionId: 's-1',
+        agentProviderSessionId: 's-1',
         model: 'claude-opus-5-5',
       }).start(opts)
       return wrap(fake, async () => {
@@ -95,8 +95,8 @@ export function ticking(): () => Date {
 export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: { prompt?: string }): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
-      const fake = await new FakeDriver({ turns: [{ text: 'Fixed it and published.' }], codingAgentSessionId: 's-1' }).start(opts)
+    start: async (opts: DriverStartOptions): Promise<AgentProviderSession> => {
+      const fake = await new FakeDriver({ turns: [{ text: 'Fixed it and published.' }], agentProviderSessionId: 's-1' }).start(opts)
       return wrap(fake, async text => {
         seen.prompt = text
         await git(['config', 'user.email', 'agent@example.com'], opts.cwd)
@@ -204,7 +204,7 @@ const PLUGINS: DistributionEntry[] = await (async () => {
   ]
 })()
 
-/** A list of accounts as a test's coding agent has one (`CodingAgent.accounts`): its own login there, and nothing else of it asked. */
+/** A list of accounts as a test's agent provider has one (`AgentProvider.accounts`): its own login there, and nothing else of it asked. */
 export function testLogins(list: string): AgentLogins {
   const none = (): never => {
     throw new Error("these tests ask nothing of an agent's logins")
@@ -213,16 +213,16 @@ export function testLogins(list: string): AgentLogins {
 }
 
 /**
- * A coding agent of the tests' own: `accounts` its list's name, `ready` its readiness,
+ * An agent provider of the tests' own: `accounts` its list's name, `ready` its readiness,
  * `driver` the driver of each session (a {@link FakeDriver} saying `Done.` when absent), `models` what each
  * driver lists, and what it was built and asked with kept for a test to read.
  */
 export function testAgent(
   id: string,
-  opts: { accounts?: string; ready?: (asked: CodingAgentReadyOptions) => DriverReadiness; driver?: (built: CodingAgentOptions) => Driver; models?: () => Promise<DriverModel[]> } = {},
-): CodingAgent & { built: CodingAgentOptions[]; asked: CodingAgentReadyOptions[] } {
-  const built: CodingAgentOptions[] = []
-  const asked: CodingAgentReadyOptions[] = []
+  opts: { accounts?: string; ready?: (asked: AgentProviderReadyOptions) => DriverReadiness; driver?: (built: AgentProviderOptions) => Driver; models?: () => Promise<DriverModel[]> } = {},
+): AgentProvider & { built: AgentProviderOptions[]; asked: AgentProviderReadyOptions[] } {
+  const built: AgentProviderOptions[] = []
+  const asked: AgentProviderReadyOptions[] = []
   return {
     id,
     label: id,
@@ -241,11 +241,11 @@ export function testAgent(
   }
 }
 
-/** The tests' coding agents: Claude Code's id first, the one a session names none on, then Codex's. */
-const TEST_AGENTS: readonly CodingAgent[] = [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })]
+/** The tests' agent providers: Claude Code's id first, the one a session names none on, then Codex's. */
+const TEST_AGENTS: readonly AgentProvider[] = [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })]
 
 /** The modules of a test's session, as OpenAgent's distribution lists them, with a git host's, the plugins logs and ask, and any module of the test's own; the session is on one of `agents`. */
-export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly CodingAgent[] = TEST_AGENTS, host: ModuleDefinition = gitHostModule(noGitHost)): DistributionEntry[] {
+export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly AgentProvider[] = TEST_AGENTS, host: ModuleDefinition = gitHostModule(noGitHost)): DistributionEntry[] {
   return [host, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 

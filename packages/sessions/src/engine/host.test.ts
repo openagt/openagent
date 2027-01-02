@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type CodingAgent } from '@openagt/agent-driver'
+import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type AgentProvider } from '@openagt/agent-driver'
 import { patchSession, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder } from '../folder/session-folders.js'
@@ -37,8 +37,8 @@ import { noFolder } from './session-test-support.js'
 const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
-/** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
-const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly CodingAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
+/** The modules: an account at `git.example.com`, where the projects are, and the agent providers a test gives. */
+const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly AgentProvider[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
   fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents, folder: noFolder }, git: { accounts: { hosts } } })
 
 function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; sessions: SpawnedSession[]; resumes: SpawnedResume[] } {
@@ -152,7 +152,7 @@ test("a session whose Start brings its name goes by it from the start, and no na
   }
 })
 
-test('a session whose options name no coding agent is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
+test('a session whose options name no agent provider is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
   const repo = await testRepo()
   try {
     const plugins = pluginsWith()
@@ -266,7 +266,7 @@ test('a start on an agent profile that ticks only accounts this computer does no
   }
 })
 
-test('a start that cannot make a session is refused before anything is spawned: a pick that has no place, a coding agent that cannot start', async () => {
+test('a start that cannot make a session is refused before anything is spawned: a pick that has no place, an agent provider that cannot start', async () => {
   const repo = await testRepo()
   try {
     const { host: here, sessions } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not signed in.'], warnings: [] } : NOTHING_WRONG) })
@@ -535,7 +535,7 @@ test("the sessions it lists are the project's records and its sessions at work, 
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
-    const agents: CodingAgent[] = [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }) => `claude --resume ${id}` }]
+    const agents: AgentProvider[] = [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }) => `claude --resume ${id}` }]
     const { host: here } = host({ plugins: pluginsWith({ agents }), isAlive: pid => pid === 4242 })
     const first = '2026-09-16T14-01-00-000Z'
     const second = '2026-09-16T14-05-00-000Z'
@@ -567,12 +567,12 @@ test("the sessions it lists are the project's records and its sessions at work, 
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
-    // Resumed in its copy: its live card says it works, on the branch the copy has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
+    // Resumed in its copy: its live card says it works, on the branch the copy has out, its session's command said by its agent provider; the pull request a press wrote on the record stays.
     await patchSession(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
     await git(['worktree', 'add', '-q', '-b', 'agent-first', copyPath(repo, first), 'main'], repo)
-    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, codingAgentSessionId: 's-1', workspace: '/w' })
+    await liveCard(repo, first, 'running', { pid: 4242, host: HERE, agentProviderSessionId: 's-1', workspace: '/w' })
     const [, again] = await here.list(project)
-    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.codingAgentSession], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
+    assert.deepEqual([again!.status, again!.branch, again!.pr?.number, again!.agentProviderSession], ['working', 'agent-first', 7, { id: 's-1', resume: 'claude --resume s-1' }])
 
     // Asked for some of them: by id, or since a time.
     assert.deepEqual((await here.list(project, { ids: [first] })).map(session => session.id), [first])

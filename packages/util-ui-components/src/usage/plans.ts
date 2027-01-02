@@ -1,4 +1,4 @@
-// The plans a coding agent's account can be on, as the Usage card says them: what each is called, and
+// The plans an agent provider's account can be on, as the Usage card says them: what each is called, and
 // how much it lets the account use beside the others, whichever service it is of (#3361).
 
 export interface Plan {

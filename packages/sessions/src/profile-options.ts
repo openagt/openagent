@@ -4,7 +4,7 @@ import { profileAgentOver } from './picks-over.js'
 /**
  * What a session on the profile `id` starts with, among `saved`: the profile's options, and
  * Default's for what it leaves unset, field by field within a module's slice, and
- * within what each coding agent starts on ({@link profileAgentOver}).
+ * within what each agent provider starts on ({@link profileAgentOver}).
  */
 export function profileOptions(saved: readonly Profile[], id: string | undefined): ProfileOptions {
   const base = profileOf(saved, undefined).options

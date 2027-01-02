@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { saidCall, type AgentCalls } from './calls.js'
 
-// A coding agent's words, as a sample: one of each way a detail is said, and a family of names.
+// An agent provider's words, as a sample: one of each way a detail is said, and a family of names.
 const CALLS: AgentCalls = {
   tools: {
     shell: { verb: 'Ran', doing: 'Running', kind: 'command' },

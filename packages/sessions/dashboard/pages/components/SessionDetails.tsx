@@ -8,7 +8,7 @@ import type { SessionMeta } from '../../../src/rows/row.js'
 // chevron no longer pops in and out with the git/handoff data). It shows the "about this agent"
 // facts the wrapped agent's own chat does not: which agent and model ran it, off the session's card, the
 // model by the name its agent gives it ("Opus 5.5" for `opus`),
-// and what it has spent so far, added up from the session's record: one usage event per turn the coding agent priced (#322), one
+// and what it has spent so far, added up from the session's record: one usage event per turn the agent provider priced (#322), one
 // result per turn it answered. The record keeps no token counts, so none are shown. The git
 // branch / changes sit in the bar row right above this, so they are not repeated here. The pull
 // request is, because the bar goes once the work is landed and the request would go with it.
@@ -54,7 +54,7 @@ export function SessionDetails({ events, card, pr }: { events: SessionEvent[]; c
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-xs">
-      {agent && <Fact label="Coding agent" value={agent} logo={ran?.logo} />}
+      {agent && <Fact label="Agent provider" value={agent} logo={ran?.logo} />}
       {model && <Fact label="Model" value={model} />}
       {card?.startedAt && <Started at={card.startedAt} />}
       {costUsd !== undefined && <Fact label="Spent" value={`$${costUsd.toFixed(2)}`} />}

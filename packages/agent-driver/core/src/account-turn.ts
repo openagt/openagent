@@ -16,6 +16,6 @@ export async function accountTurn(turn: () => Promise<DriverTurn>, read: (failed
   } catch (failure) {
     return { ...read(true), failure }
   }
-  return { ...read(false), turn: done, ...(done.codingAgentSessionId !== undefined ? { codingAgentSessionId: done.codingAgentSessionId } : {}) }
+  return { ...read(false), turn: done, ...(done.agentProviderSessionId !== undefined ? { agentProviderSessionId: done.agentProviderSessionId } : {}) }
 }
 

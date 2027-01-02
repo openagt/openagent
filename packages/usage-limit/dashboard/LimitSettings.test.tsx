@@ -2,22 +2,22 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ACCOUNTS_SETTINGS, forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { CodingAgentAccount } from '@openagt/sessions/parts'
+import type { AgentProviderAccount } from '@openagt/sessions/parts'
 import { pick } from '../../ui/dashboard/test-controls.js'
 import type { Limits, SavedLimits } from '../src/limits.js'
 
 const DAY = 24 * 60 * 60_000
 const NOW = new Date(2026, 11, 30, 19, 0).getTime()
 
-let accounts: CodingAgentAccount[] | undefined
-vi.mock('@openagt/sessions/parts', async original => ({ ...(await original<object>()), useCodingAgentAccounts: () => accounts && { accounts, now: NOW } }))
+let accounts: AgentProviderAccount[] | undefined
+vi.mock('@openagt/sessions/parts', async original => ({ ...(await original<object>()), useAgentProviderAccounts: () => accounts && { accounts, now: NOW } }))
 
 const { LimitSettings } = await import('./LimitSettings.js')
 const { default: definition } = await import('./index.js')
 
 const Logo = () => null
 /** An account `left` percent of its week left, `days` from its reset. */
-const account = (list: 'claude' | 'codex', name: string, left?: number, days = 3.5, more: Partial<CodingAgentAccount> = {}): CodingAgentAccount => ({
+const account = (list: 'claude' | 'codex', name: string, left?: number, days = 3.5, more: Partial<AgentProviderAccount> = {}): AgentProviderAccount => ({
   id: `${list}:${name}`,
   list,
   name,
@@ -67,7 +67,7 @@ test('the module adds Settings › Usage limit, and nothing else', () => {
 })
 
 describe('what stops automations, and where the accounts are now', () => {
-  test("each coding agent's two limits are on at first, and the ones on all the accounts together are not", async () => {
+  test("each agent provider's two limits are on at first, and the ones on all the accounts together are not", async () => {
     show()
     expect(await status('Claude')).toBe('Automations can use it')
     expect(await status('Codex')).toBe('Automations stopped')
@@ -83,7 +83,7 @@ describe('what stops automations, and where the accounts are now', () => {
     }
   })
 
-  test('a limit ticked is saved alone, and what it stops is said at once: one on all the accounts stops every coding agent', async () => {
+  test('a limit ticked is saved alone, and what it stops is said at once: one on all the accounts stops every agent provider', async () => {
     const { saves } = show()
     await group('Claude')
     fireEvent.click(box('All accounts together: stop at which speed'))
@@ -125,7 +125,7 @@ describe('what stops automations, and where the accounts are now', () => {
 describe('limits for a single account', () => {
   const single = (agent: string) => within(screen.getByRole('region', { name: agent })).queryByRole('button', { name: 'Limits for a single account' })
 
-  test('are folded away at first, and there only for a coding agent with several accounts', async () => {
+  test('are folded away at first, and there only for an agent provider with several accounts', async () => {
     const { saves } = show()
     await group('Claude')
     expect(single('Codex')).toBeNull()
@@ -151,16 +151,16 @@ describe('limits for a single account', () => {
 })
 
 describe('what is not known', () => {
-  test('how much is left: a coding agent with a limit on waits for it', async () => {
+  test('how much is left: an agent provider with a limit on waits for it', async () => {
     accounts = [account('claude', 'Rom')]
     show()
     expect(await status('Claude')).toBe('Usage unknown')
     expect(row('Claude: stop at how much left').textContent).toMatch(/Usage unknown$/)
-    // Its only coding agent: all the accounts together are the same ones.
+    // Its only agent provider: all the accounts together are the same ones.
     expect(screen.queryByRole('region', { name: 'All accounts together' })).toBeNull()
   })
 
-  test('no account of a coding agent can be used', async () => {
+  test('no account of an agent provider can be used', async () => {
     accounts = [account('claude', 'Rom', undefined, 0, { out: 'signed out' })]
     show()
     expect(await status('Claude')).toBe('No account can be used now')

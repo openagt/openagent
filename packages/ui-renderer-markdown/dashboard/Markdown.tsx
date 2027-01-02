@@ -25,7 +25,7 @@ import {
 } from '@openagt/ui/module'
 import { pageText } from './page-text.js'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
-// OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
+// OpenAgent's own marks of the agent providers, which a pull request's first line opens with: drawn
 // from these files, built into the module, never fetched from where the line points.
 import claudeMark from '@openagt/github/assets/claude.svg'
 import codexDarkMark from '@openagt/github/assets/codex-dark.svg'
@@ -896,7 +896,7 @@ function PathMark({ path }: { path: string }) {
   return isFolder(path) ? <Folder aria-hidden data-folder className={cn(at, 'opacity-70')} /> : <FileIcon path={path.replace(/[#?].*$/, '')} className={at} />
 }
 
-/** The place in a file a link's path ends in, as coding agents write one: `:12`, `:12:5`, `:12-20`. */
+/** The place in a file a link's path ends in, as agent providers write one: `:12`, `:12:5`, `:12-20`. */
 const PLACE = /:\d+(?:[:-]\d+)?$/
 
 /** A link to a file or a folder (`[a.md](docs/a.md)`), its mark before its name: opens it where files open, else its name as code, its path on hover. */
@@ -1063,10 +1063,10 @@ function KeptPicture({ src, alt, name, path }: { src: string; alt: string; name:
   )
 }
 
-/** Where OpenAgent serves its own pictures, on its repository's branch (`@main`) or any other ref: the coding agents' marks. */
+/** Where OpenAgent serves its own pictures, on its repository's branch (`@main`) or any other ref: the agent providers' marks. */
 const OWN_MARK = /^https:\/\/cdn\.jsdelivr\.net\/gh\/openagt\/openagent@[^/]+\/packages\/github\/assets\/(claude|codex|opencode)(?:-light|-dark)?\.svg$/
 
-/** Each coding agent's mark on a light page and on a dark one: Claude Code's is the same on both. */
+/** Each agent provider's mark on a light page and on a dark one: Claude Code's is the same on both. */
 const OWN_MARKS = {
   claude: { light: claudeMark, dark: claudeMark },
   codex: { light: codexLightMark, dark: codexDarkMark },

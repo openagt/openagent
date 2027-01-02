@@ -216,7 +216,7 @@ export function forReaders(mark: Lasting, agent: AgentDriverOptions = {}): Lasti
   }
 }
 
-/** agent-driver's slice of a session's options, as its card keeps it: the coding agent the session is on, its model and how hard it thinks. */
+/** agent-driver's slice of a session's options, as its card keeps it: the agent provider the session is on, its model and how hard it thinks. */
 export function agentAsked(driver: string, model?: string, effort?: string): AgentDriverOptions {
   return { driver, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
 }

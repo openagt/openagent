@@ -15,7 +15,7 @@ export interface WorkPlace {
 
 /**
  * Where a session a person starts from the dashboard on this computer works (#2963): in the
- * project's own folder, as a coding agent they start there themselves would, unless "When it
+ * project's own folder, as an agent provider they start there themselves would, unless "When it
  * finishes" is at Commit or further (`publish`: the session's pick, else its profile's), which takes a branch of its own,
  * or the session takes one. A Start that names the place (`GitBranchesOptions.worksIn`) has it. The one answer behind the launcher's picks and the Start. What starts
  * elsewhere (the scheduler, a call on the git host, a command line) names no place, and gets a

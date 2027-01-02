@@ -9,7 +9,7 @@ import { readCounts } from './reads.js'
 //
 // Read from the session's own copy, not from the agent's tool calls: a tool's name reaches the
 // dashboard but not its arguments, and git is both the honest source (the outcome, not the intent)
-// and the one that works for every coding agent. Read only while the session works: once it has ended,
+// and the one that works for every agent provider. Read only while the session works: once it has ended,
 // the dashboard's handoff says what its branch holds, and until that is read the count stays as the
 // session left it (#1030) rather than blanking.
 

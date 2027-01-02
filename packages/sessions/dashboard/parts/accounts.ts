@@ -5,20 +5,20 @@ import { accountKey } from '../../src/accounts/account-key.js'
 import { keptOutWords, useAllAccounts } from '../accounts.js'
 import { ClaudeLogo, CodexLogo } from '../logos.js'
 
-// The coding agents' accounts with how much of each is left, for another package's page about them
+// The agent providers' accounts with how much of each is left, for another package's page about them
 // (Settings › Usage limit). The Overview's and Settings' own card of them is `AccountsCard`.
 
-/** A coding agent's account, as {@link useCodingAgentAccounts} lists it. */
-export interface CodingAgentAccount {
-  /** Unique across the coding agents, and the same once it is renamed: its list, a colon, its `accountKey`. */
+/** An agent provider's account, as {@link useAgentProviderAccounts} lists it. */
+export interface AgentProviderAccount {
+  /** Unique across the agent providers, and the same once it is renamed: its list, a colon, its `accountKey`. */
   id: string
-  /** The list it is on, its coding agent's. */
+  /** The list it is on, its agent provider's. */
   list: 'claude' | 'codex'
   /** What it is called. */
   name: string
   /** Whose it is, in words ("@brillout's"), where a teammate shares it. */
   sharedBy?: string
-  /** Its coding agent's service, "Claude", and its mark. */
+  /** Its agent provider's service, "Claude", and its mark. */
   agent: string
   Logo: ComponentType<{ className?: string; title?: string }>
   /** How much of it is left, as it counts beside others; none while it is signed out or refused, or where its agent cannot read it now: what its last session saw says nothing of now. */
@@ -39,7 +39,7 @@ const SESSIONS = serverPart('@openagt/sessions')
  * the order sessions try them, and when that was read (`now`, epoch ms); `undefined` until it is. The
  * person's own login is left out where the agent has no such login, as no session takes it.
  */
-export function useCodingAgentAccounts(): { accounts: CodingAgentAccount[]; now: number } | undefined {
+export function useAgentProviderAccounts(): { accounts: AgentProviderAccount[]; now: number } | undefined {
   const { views } = useAllAccounts(SESSIONS)
   if (views === undefined) return undefined
   return {
@@ -47,7 +47,7 @@ export function useCodingAgentAccounts(): { accounts: CodingAgentAccount[]; now:
     accounts: AGENTS.flatMap(({ list, agent, Logo }) =>
       (views[list]?.accounts ?? [])
         .filter(account => !(account.own && account.signedOut))
-        .map((account): CodingAgentAccount => {
+        .map((account): AgentProviderAccount => {
           const { now } = views[list]!
           const counted = account.signedOut || account.asOf !== undefined ? undefined : countedAccount(list, { ...account, windows: account.windows.map(({ window, percent, resetsAt }) => ({ window, percentUsed: percent, ...(resetsAt !== undefined ? { resetsAt } : {}) })) }, now)
           const out = account.signedOut ? 'signed out' : account.limitedUntil !== undefined ? keptOutWords({ limitedUntil: account.limitedUntil, refused: account.refused }, now) : undefined

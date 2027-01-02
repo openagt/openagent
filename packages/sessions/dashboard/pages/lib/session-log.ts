@@ -152,7 +152,7 @@ export function replyBeforeEnd(events: readonly SessionEvent[]): SessionEvent | 
     if (e.kind === 'choice' || e.kind === 'end' || isPrompt(e)) return undefined
     if (e.kind !== 'driver' || ('subagent' in e.event && e.event.subagent !== undefined)) continue
     if (e.event.type === 'action') return undefined
-    // A message with no words (a coding agent may end a turn with one) is not the turn's last word.
+    // A message with no words (an agent provider may end a turn with one) is not the turn's last word.
     if (e.event.type !== 'text' || e.event.text.trim() === '') continue
     return e
   }
@@ -255,7 +255,7 @@ export function backgroundFinished(events: readonly SessionEvent[]): number {
   return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
 }
 
-/** A tool call or a thought of the coding agent: a step between two of its messages. */
+/** A tool call or a thought of the agent provider: a step between two of its messages. */
 function stepOf(e: SessionEvent): ToolStep | undefined {
   if (e.kind !== 'driver') return undefined
   return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
@@ -361,7 +361,7 @@ export function foldSteps(
  * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
  */
 export function shownAsRow(e: SessionEvent): boolean {
-  if (e.kind === 'coding-agent-session' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
+  if (e.kind === 'agent-provider-session' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
   if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued' || e.event.type === 'loaded')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true

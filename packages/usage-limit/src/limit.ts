@@ -4,7 +4,7 @@ import { accountKey } from '@openagt/sessions/browser'
 import { countedAccount } from '@openagt/util-ui-components/usage'
 import { LIMITS, isOn, limitsOn, roomOn, type LimitedAccount, type List } from './limits.js'
 
-/** The coding agents whose accounts limits count. */
+/** The agent providers whose accounts limits count. */
 const AGENTS: Readonly<Record<string, { list: List; name: string }>> = { 'claude-code': { list: 'claude', name: 'Claude' }, codex: { list: 'codex', name: 'Codex' } }
 
 /**
@@ -22,7 +22,7 @@ function forModel(windows: readonly UsageWindow[], model: string | undefined): r
 /**
  * The limits on automations (`automationLimit`): a session an automation starts by itself goes on the first
  * account they leave room on, or nowhere, saying why. How full an account is takes seconds to read, so other
- * coding agents' are read only where all the accounts together have a limit.
+ * agent providers' are read only where all the accounts together have a limit.
  */
 export const usageLimit: AutomationLimit = async ({ agent, model, accounts: free, everyAccount, now, settings }) => {
   const on = AGENTS[agent]

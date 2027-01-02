@@ -101,8 +101,8 @@ test('an account there takes another login and loses one; any provider is found 
   expect(await dialog.findByText('rom@example.com, Plus plan')).toBeTruthy()
   fireEvent.click(dialog.getByRole('button', { name: 'Sign out of ChatGPT' }))
   await waitFor(() => expect(changes.at(-1)).toEqual({ args: ['sign-out', 'opencode', 'Rom', 'openai'] }))
-  fireEvent.click(await dialog.findByRole('button', { name: 'Search the providers' }))
-  type(dialog.getByRole('textbox', { name: 'Search the providers' }), 'anth')
+  fireEvent.click(await dialog.findByRole('button', { name: 'Search the model providers' }))
+  type(dialog.getByRole('textbox', { name: 'Search the model providers' }), 'anth')
   at.refuse = 'The key was refused'
   await waitFor(() => expect((dialog.getByRole('button', { name: 'Use an API key for Anthropic' }) as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(dialog.getByRole('button', { name: 'Use an API key for Anthropic' }))

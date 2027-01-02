@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readyPrompt, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { readyPrompt, type Driver, type AgentProviderSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { READY_NAMING_QUIET_MS, ReadyNaming, type NamingSetup } from './ready-naming.js'
 import { askName, givenName, NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 
@@ -26,7 +26,7 @@ function namingAgent(said: (prompt: string) => string = () => 'Fix flaky login t
     namingModel: 'haiku',
     async start(opts) {
       starts.push(opts)
-      const session: CodingAgentSession = {
+      const session: AgentProviderSession = {
         id: `naming-${starts.length}`,
         cwd: opts.cwd,
         prompt: () => Promise.reject(new Error('a naming session is only asked ready')),

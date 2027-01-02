@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { callOf as callSaid, callsSummary, doingOf, doneOf, summaryWords, toolCall as callOf, type ToolCall } from './tool-calls.js'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 
-// The words of each coding agent's own calls are its driver's, and tested there.
+// The words of each agent provider's own calls are its driver's, and tested there.
 const toolCall = (label: string, detail?: string, changed?: Parameters<typeof callOf>[3]) => callOf(SAMPLE_CALLS, label, detail, changed)
 
 describe('toolCall', () => {
-  test("a call reads by the words of its coding agent, and a label they do not word as it is", () => {
+  test("a call reads by the words of its agent provider, and a label they do not word as it is", () => {
     expect(toolCall('Bash', 'pnpm test')).toEqual({ verb: 'Ran', doing: 'Running', target: 'pnpm test', detail: 'pnpm test', kind: 'command' })
     expect(callOf(undefined, 'Bash', 'pnpm test')).toEqual({ verb: 'Bash', doing: 'Bash', target: 'pnpm test', detail: 'pnpm test', kind: 'other' })
   })
@@ -63,7 +63,7 @@ describe('callsSummary', () => {
     expect(words([failed('/repo/a.md'), failed('/repo/a.md')])).toBe('Tried to change 1 file')
   })
 
-  test('an edit whose files its coding agent did not say is still a file changed', () => {
+  test('an edit whose files its agent provider did not say is still a file changed', () => {
     expect(words([bash, toolCall('Edit', '/repo/x.md')])).toBe('Ran 1 command and changed 1 file')
   })
 })

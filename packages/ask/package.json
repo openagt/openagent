@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ask",
-  "description": "Lets coding agents ask you questions in the chat, as a card you answer, instead of guessing.",
+  "description": "Lets agents ask you questions in the chat, as a card you answer, instead of guessing.",
   "license": "MIT",
   "repository": {
     "type": "git",
