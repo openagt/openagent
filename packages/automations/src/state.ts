@@ -40,10 +40,10 @@ export interface TickDecision {
 
 /**
  * What holds a session back that an automation has work for: as many of its sessions work as may at once (`busy`), a plugin
- * that limits unattended work (`usage-limit`), every account of its agent provider at its own limit (`account-limit`), or an
+ * that limits unattended work (`automation-limit`), every account of its agent provider at its own limit (`account-limit`), or an
  * agent provider that cannot start, such as one signed out (`not-ready`).
  */
-export type Held = 'busy' | 'usage-limit' | 'account-limit' | 'not-ready'
+export type Held = 'busy' | 'automation-limit' | 'account-limit' | 'not-ready'
 
 /** One automation of the schedule as the tick read it, for a dashboard to list with its switch. */
 export interface ListedAutomation {

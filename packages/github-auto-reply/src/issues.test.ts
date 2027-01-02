@@ -410,7 +410,7 @@ async function waitingIssue() {
   const owedFor = () => join(dir, 'for.json')
   const look = (minutes: number) => {
     now = Date.parse(LATER) + minutes * 60_000
-    return listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => world.cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'brillout-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => now, heldBack: async () => 'usage-limit', dashboard: async () => 'https://box.example' })
+    return listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, sessions: async () => world.cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'brillout-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => now, heldBack: async () => 'automation-limit', dashboard: async () => 'https://box.example' })
   }
   return { world, posted, reacted, look, said, url, owed: () => readOwed(owedFor()), done: () => rm(dir, { recursive: true, force: true }) }
 }
