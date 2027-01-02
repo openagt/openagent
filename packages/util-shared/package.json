@@ -1,11 +1,11 @@
 {
-  "name": "@openagt/util-usage",
-  "description": "How much is left of Claude and ChatGPT accounts together, whether they are used too fast, and the bar and the speedometer that show it.",
+  "name": "@openagt/util-shared",
+  "description": "What several packages share and that knows nothing of OpenAgent, each thing at an entry of its own. So far `usage`: how much is left of Claude and ChatGPT accounts together, whether they are used too fast, and the bar and the speedometer that show it.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/util-usage"
+    "directory": "packages/util-shared"
   },
   "type": "module",
   "engines": {
@@ -18,13 +18,13 @@
     "dist"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "./usage": {
+      "types": "./dist/usage/index.d.ts",
+      "default": "./dist/usage/index.js"
     },
-    "./react": {
-      "types": "./dist/react.d.ts",
-      "default": "./dist/react.js"
+    "./usage/react": {
+      "types": "./dist/usage/react.d.ts",
+      "default": "./dist/usage/react.js"
     },
     "./package.json": "./package.json"
   },

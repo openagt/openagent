@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { cn, usageTone } from '@openagt/ui/module'
-import { ADVICE_WORDS, leftOf, paceFor, type CountedAccount } from '@openagt/util-usage'
-import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-usage/react'
+import { ADVICE_WORDS, leftOf, paceFor, type CountedAccount } from '@openagt/util-shared/usage'
+import { ADVICE_COLOR, Speedometer, UsageBar } from '@openagt/util-shared/usage/react'
 import { timeUntil } from './accounts.js'
 
 // What several accounts are used for together, on the Usage card (#3361): all of them, and each

@@ -1,5 +1,5 @@
 import { defineSetting } from '@openagt/plugins'
-import { ADVICE_WORDS, leftOf, paceFor, type Advice, type CountedAccount, type Service } from '@openagt/util-usage'
+import { ADVICE_WORDS, leftOf, paceFor, type Advice, type CountedAccount, type Service } from '@openagt/util-shared/usage'
 
 // The limits on what automations use (#3470), two of them, each switched on by itself: on how much is left, and on how
 // fast it goes, by the Usage card's speedometer. All the accounts together can have them, each coding agent's together,

@@ -83,7 +83,7 @@
     "@openagt/plugins": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*",
-    "@openagt/util-usage": "workspace:*",
+    "@openagt/util-shared": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {

@@ -1,7 +1,7 @@
 import type { AutomationLimit } from '@openagt/automations/plugin'
 import type { UsageWindow } from '@openagt/agent-driver'
 import { accountKey } from '@openagt/sessions/browser'
-import { countedAccount } from '@openagt/util-usage'
+import { countedAccount } from '@openagt/util-shared/usage'
 import { LIMITS, isOn, limitsOn, roomOn, type LimitedAccount, type List } from './limits.js'
 
 /** The coding agents whose accounts limits count. */

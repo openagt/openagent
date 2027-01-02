@@ -39,7 +39,7 @@
     "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/ui": "workspace:*",
-    "@openagt/util-usage": "workspace:*"
+    "@openagt/util-shared": "workspace:*"
   },
   "devDependencies": {
     "@openagt/local-data": "workspace:*",

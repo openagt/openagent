@@ -1588,9 +1588,9 @@ importers:
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
-      '@openagt/util-usage':
+      '@openagt/util-shared':
         specifier: workspace:*
-        version: link:../util-usage
+        version: link:../util-shared
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
@@ -2287,9 +2287,9 @@ importers:
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
-      '@openagt/util-usage':
+      '@openagt/util-shared':
         specifier: workspace:*
-        version: link:../util-usage
+        version: link:../util-shared
     devDependencies:
       '@openagt/local-data':
         specifier: workspace:*
@@ -2401,7 +2401,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/util-usage:
+  packages/util-shared:
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
