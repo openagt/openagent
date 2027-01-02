@@ -34,7 +34,7 @@ import { projectFiles } from './project-files.js'
 import { profileStart, projectRemote, startCheck as startCheckHere, startPlace, startSession, type ProjectRemote, type SessionStart, type SessionStarted, type StartPlace } from './start.js'
 import type { PublishPick } from './publish-levels.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
-import { keepImage as keepImageHere, type AgentCalls } from '@openagt/agent-driver'
+import { keepImage as keepImageHere, type AgentCalls, type LoginProvider } from '@openagt/agent-driver'
 import { lowDisks, type LowDisk } from './disk.js'
 import { copiesSize } from '../folder/copies-size.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
@@ -153,6 +153,17 @@ export const adding = read((host: RpcComputerHost, _input: object) => addingAll(
 
 /** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
 export const states = read((host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates(host.plugins))
+
+/** The providers an account of `list` can be signed in to, for one whose account holds a login at each of several; kept for this process's life, as they change with a new version of the agent alone: `providers`. */
+export const providers = read(async (host: RpcComputerHost, { list }: { list: string }): Promise<LoginProvider[]> => {
+  const wiring = wiringFor(host)
+  const logins = (await wiring.logins()).find(one => one.list === list)
+  if (!logins?.providers) throw new Error('No such list of accounts.')
+  const known = (providerLists[list] ??= logins.providers.list(wiring.env))
+  known.catch(() => delete providerLists[list])
+  return known
+})
+const providerLists: Record<string, Promise<LoginProvider[]>> = {}
 
 /** Install a coding agent's program, with the command its package declared: answered at once, followed in `states`. */
 export const install = act((host: RpcComputerHost, input: { agent: string }) => installAgent(host.plugins, String(input.agent)))

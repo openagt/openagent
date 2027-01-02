@@ -10,6 +10,8 @@ export interface ModelOption {
   label: string
   /** Why it cannot be picked, on its hover: the account the models were asked on does not offer it (#2523). Absent: it can. */
   unoffered?: string
+  /** Its provider may use what is sent to it to improve the model. */
+  mayTrain?: true
 }
 
 /** A coding agent the menu offers: its id, its name, its mark, its models, and why it lists none. */
@@ -46,7 +48,7 @@ export function agentOptions(agents: readonly AgentOffered[] | undefined): Agent
       label: agent.label,
       ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
       ...(agent.list !== undefined ? { list: agent.list } : {}),
-      models: answer.models.map(m => ({ value: m.id, label: m.name })),
+      models: answer.models.map(m => ({ value: m.id, label: m.name, ...(m.mayTrain ? { mayTrain: true as const } : {}) })),
       unoffered: 'error' in answer || answer.models.length === 0 ? [] : (answer.shipped ?? []).filter(m => !offered.has(m.id)).map(m => ({ value: m.id, label: m.name, unoffered: why })),
       modelsNote: 'error' in answer ? (answer.missing ? `${agent.label} is not installed.` : answer.error) : 'No models listed',
       ...(!('error' in answer) && answer.shipped !== undefined && answer.models.length > 0 && answer.models.length < answer.shipped.length

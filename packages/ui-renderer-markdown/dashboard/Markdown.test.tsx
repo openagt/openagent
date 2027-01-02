@@ -764,6 +764,36 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  test('a picture the agent hands over by a link, as ChatGPT writes one, is the picture, over the words, which download it', async () => {
+    const opens: string[] = []
+    const { container } = render(
+      <ImageFiles.Provider value={path => () => opens.push(path)}>
+        <Markdown text={'Meet **Rivet**!\n\n[Download the drawing (PNG)](sandbox:/home/me/mechanical-ant.png)'} images={{ 'sandbox:/home/me/mechanical-ant.png': '/_images/ccc.png' }} />
+      </ImageFiles.Provider>,
+    )
+    const picture = container.querySelector<HTMLImageElement>('img[data-kept-image]')!
+    expect([picture.getAttribute('src'), picture.alt]).toEqual(['/_images/ccc.png', 'mechanical-ant.png'])
+    const words = screen.getByRole('link', { name: 'Download the drawing (PNG)' })
+    expect([words.getAttribute('href'), words.getAttribute('download')]).toEqual(['/_images/ccc.png', 'mechanical-ant.png'])
+    expect(container.textContent).toBe('Meet Rivet!Download the drawing (PNG)')
+    fireEvent.click(screen.getByTitle('Open mechanical-ant.png'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open mechanical-ant.png in the side panel' }))
+    expect(opens).toEqual(['/home/me/mechanical-ant.png'])
+  })
+
+  test('any other file the agent hands over is its words as a file, its path on hover, and never the raw link', () => {
+    const { container } = render(<Markdown text={'[The report](sandbox:/home/me/report.pdf), [a drawing](sandbox:/home/me/(b)/gone.png) and <a href="sandbox:/home/me/data.csv">the data</a>'} />)
+    expect([...container.querySelectorAll('code')].map(code => code.title)).toEqual(['/home/me/report.pdf', '/home/me/(b)/gone.png', '/home/me/data.csv'])
+    expect(container.textContent).toBe('The report, a drawing and the data')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  test('an image by its `sandbox:` address is the image as any other', () => {
+    const { container } = render(<Markdown text={'![ant](sandbox:/home/me/ant.png) ![gone](sandbox:/home/me/gone.png)'} images={{ 'sandbox:/home/me/ant.png': '/_images/ccc.png' }} />)
+    expect([...container.querySelectorAll('img')].map(img => [img.getAttribute('src'), img.alt])).toEqual([['/_images/ccc.png', 'ant']])
+    expect(screen.getByText('gone', { selector: 'span' })).toBeTruthy()
+  })
+
   test('a kept image this computer no longer has is its chip', () => {
     const { container } = render(<Markdown text="![the logo](logo.svg)" images={kept} />)
     fireEvent.error(container.querySelector('img')!)

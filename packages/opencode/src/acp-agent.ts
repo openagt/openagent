@@ -1,5 +1,9 @@
-import { object, text, type AcpAgent, type AcpCall, type ChildUpdate, type Json } from '@openagt/agent-driver-acp'
+import { object, text, type AcpAgent, type AcpCall, type ChildUpdate, type Json, type RpcError } from '@openagt/agent-driver-acp'
+import { accountEnv } from './account-files.js'
+import { bringConversation } from './conversation.js'
 import { opencodeEnvironment } from './environment.js'
+import { mayTrain } from './free-models.js'
+import { namingModel } from './naming-model.js'
 
 // OpenCode as an ACP agent (`opencode acp`), as observed on OpenCode 2.7.0: what its tools take and
 // answer, and what it adds to the protocol.
@@ -13,6 +17,23 @@ const CHILD_STATUS: Readonly<Record<string, 'working' | 'ended' | 'failed' | 'st
 /** The input that says what a tool did, for the tools whose files do not. */
 const ARGUMENTS: Readonly<Record<string, string>> = { shell: 'command', grep: 'pattern', glob: 'pattern', websearch: 'query', skill: 'id', subagent: 'prompt', execute: 'code' }
 
+/**
+ * What OpenCode calls an error that is an account's limit at a provider, or its credit gone. Not the
+ * free models' own (`provider.free-limit`): that is this computer's, whichever account asks.
+ */
+const LIMITS = ['provider.quota', 'provider.chatgpt-limit', 'provider.chatgpt-workspace-limit', 'provider.go-limit', 'provider.budget-limit', 'provider.model-budget-limit']
+/** The provider takes no more for now: OpenCode asked again for minutes before it said so. */
+const TOO_MANY = 'provider.rate-limit'
+const TOO_MANY_MS = 15 * 60_000
+
+/** Whether an error is the account's usage limit, and when that frees where the provider said. */
+function limit({ data = {} }: RpcError): { resetsAt?: number } | undefined {
+  const name = text(data['errorName'])
+  if (name === undefined || (name !== TOO_MANY && !LIMITS.includes(name))) return undefined
+  const after = typeof data['retryAfterMs'] === 'number' ? data['retryAfterMs'] : name === TOO_MANY ? TOO_MANY_MS : undefined
+  return after !== undefined ? { resetsAt: Date.now() + after } : {}
+}
+
 const metadata = (call: AcpCall): Json => object(call.output['metadata'])
 
 export const OPENCODE: AcpAgent = {
@@ -23,6 +44,10 @@ export const OPENCODE: AcpAgent = {
   signIn: 'run `opencode auth login` in a terminal, then start again.',
   clientMeta: { [CHILD_UPDATES]: true },
   environment: opencodeEnvironment,
+  mayTrain,
+  namingModel,
+  accounts: { environment: accountEnv, bring: bringConversation },
+  limit,
   argument: call => text(call.input[ARGUMENTS[call.name] ?? '']),
   summary: call => (call.name === 'shell' ? undefined : text(call.input['description'])),
   exitCode(call) {

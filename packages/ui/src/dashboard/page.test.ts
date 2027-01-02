@@ -35,7 +35,7 @@ test("the page's import map names what the computer's modules share, at an addre
       const dash = await startDashboard(testDashboardOptions({ clientBundleDir: bundle }))
       try {
         const answer = await fetch(`${dash.url}/some/page`)
-        assert.equal(answer.headers.get('cache-control'), 'no-cache')
+        assert.equal(answer.headers.get('cache-control'), 'no-store')
         const page = await answer.text()
         const { imports } = JSON.parse(/<script type="importmap">(.*?)<\/script>/s.exec(page)![1]!) as { imports: Record<string, string> }
         assert.deepEqual(Object.keys(imports), ['react', '@acme/work/parts'])
@@ -45,8 +45,6 @@ test("the page's import map names what the computer's modules share, at an addre
         const file = await fetch(dash.url + url)
         assert.equal(file.headers.get('cache-control'), 'public, max-age=31536000, immutable')
         assert.equal(await file.text(), "export const of = '@acme/work'")
-        // A page opened again, unchanged, is not sent again.
-        assert.equal((await fetch(`${dash.url}/`, { headers: { 'if-none-match': answer.headers.get('etag')! } })).status, 304)
         // A page left open over an update of what is shared knows that it is of another build.
         const build = await buildOf(bundle)
         await writeFile(join(shares, 'dist', 'parts.js'), "export const of = '@acme/work, updated'")

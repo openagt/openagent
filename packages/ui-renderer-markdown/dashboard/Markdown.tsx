@@ -845,7 +845,8 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 // `GIT_AUTHOR_* and GIT_COMMITTER_*` keeps its stars, and an underscore inside a word is the word's
 // (`snake_case`). Links render only for http(s) targets. A link to a file path (no scheme:
 // `/repo/a.md`, `src/a.ts`) is the file's name as inline code with the path on hover: the browser
-// cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. Anything else stays plain text.
+// cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. A file the agent hands over
+// (`sandbox:/repo/a.png`) is its picture, else a file's name too. Anything else stays plain text.
 const LINK_CLASS = 'text-primary underline underline-offset-2 wrap-anywhere'
 // A name in the text (a file, a branch, a command) is on a faint fill, so it stands out from the
 // sentence around it, as Claude Code on the web sets one.
@@ -909,6 +910,33 @@ function FileLink({ label, path }: { label: string; path: string }) {
       {label}
     </code>
   )
+}
+
+/** How ChatGPT's models hand a file over: a link to its path on the computer they work on (`[Download](sandbox:/home/me/ant.png)`). */
+const HANDED_OVER = /^sandbox:/
+
+/**
+ * A file the agent hands over. A picture this computer kept is the picture, as one the agent names is,
+ * over the link's words, which download it. Any other is a link to its path.
+ */
+function HandedOver({ label, address }: { label: string; address: string }) {
+  const kept = useContext(Shown).images?.[address]
+  const path = address.replace(HANDED_OVER, '')
+  if (kept === undefined) return <FileLink label={unticked(label)} path={path} />
+  const name = fileName(path)
+  return (
+    <span className="inline-flex max-w-full flex-col items-start gap-1.5 align-top">
+      <KeptPicture src={kept} alt="" name={name} path={path} />
+      <a href={kept} download={name} className={LINK_CLASS}>
+        {inline(label, true)}
+      </a>
+    </span>
+  )
+}
+
+/** A link to a file: one the agent hands over, or its path. */
+function fileLink(label: string, address: string, key: number): ReactNode {
+  return HANDED_OVER.test(address) ? <HandedOver key={key} label={label} address={address} /> : <FileLink key={key} label={unticked(label)} path={address} />
 }
 
 function FileButton({ label, path, open, marked = false }: { label: string; path: string; open: () => void; marked?: boolean }) {
@@ -994,11 +1022,12 @@ function Picture({ token, ...image }: PictureProps) {
   if (typed) return <>{token}</>
   if (image.src === '') return <Chip alt={image.alt} />
   const kept = images?.[image.src]
-  if (kept !== undefined) return <KeptPicture src={kept} alt={image.alt} name={fileName(image.src) || image.alt} path={image.src} />
+  const path = image.src.replace(HANDED_OVER, '')
+  if (kept !== undefined) return <KeptPicture src={kept} alt={image.alt} name={fileName(path) || image.alt} path={path} />
   const mark = ownMark(image.src)
   if (mark !== undefined) return <OwnMark mark={mark} {...image} />
   if (/^https?:\/\//i.test(image.src)) return <WebPicture {...image} />
-  return <ImageChip alt={image.alt} href={image.href ?? image.src} />
+  return <ImageChip alt={image.alt} href={image.href ?? path} />
 }
 
 /** The name of the file an image's address names: its last part, without a query or a heading. */
@@ -1141,7 +1170,7 @@ function htmlLink(token: string, key: number): ReactNode {
   if (href === undefined || label === '') return <Fragment key={key}>{inline(label, true)}</Fragment>
   if (/^(?:https?:\/\/|mailto:)/.test(href)) return link(href, label, key)
   if (href.startsWith('#')) return <HeadingLink key={key} label={label} to={href.slice(1)} />
-  return <FileLink key={key} label={unticked(label)} path={href} />
+  return fileLink(label, href, key)
 }
 
 /** An address between `<` and `>`, which only say where it ends; in a text that is as it was written, they are its own. */
@@ -1224,10 +1253,10 @@ const SPANS = [
   /<(?<tag>b|strong|i|em|del|s|sub|sup|code|kbd)(?:\s[^<>]*)?>(?:(?!<\k<tag>\b)[^])*?<\/\k<tag>>/,
   /<\/?(?:p|div|center|span|font|small|a)(?:\s[^<>]*)?\/?>/,
   /&(?:[a-zA-Z][a-zA-Z\d]{1,31}|#\d{1,7}|#[xX][\da-fA-F]{1,6});/,
-  // To an address, the parentheses it opens its own; or to a file, with the place in it or without.
+  // To an address, the parentheses it opens its own; or to a file, handed over (`sandbox:`) or named, with the place in it or without.
   // Its words may hold brackets of their own, in code or out of it: [`a[0]`](…), [read(path[, options])](…). A title after the address goes unsaid.
   // A backtick is read one way only, code's or its own: read both ways, twenty names in code took seconds.
-  /\[(?:`[^`]+`|\[[^[\]]*\]|`(?![^`]+`)|[^[\]`])*\]\((?:<[^<>\n]+>|mailto:[^\s()]+|https?:\/\/(?:[^\s()]|\([^\s()]*\))+|(?:[^\s():]|\([^\s():]*\))+|(?=[^\s:]*[./])(?:[^\s():]|\([^\s():]*\))+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
+  /\[(?:`[^`]+`|\[[^[\]]*\]|`(?![^`]+`)|[^[\]`])*\]\((?:<[^<>\n]+>|mailto:[^\s()]+|(?:https?:\/\/|sandbox:)(?:[^\s()]|\([^\s()]*\))+|(?:[^\s():]|\([^\s():]*\))+|(?=[^\s:]*[./])(?:[^\s():]|\([^\s():]*\))+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
   /~~(?!\s)[^~]+(?<!\s)~~/,
   // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**. Those in code are the code's: **`src/**`**.
   // Stars that are a whole folder of a path are the path's: src/**/*.ts.
@@ -1273,7 +1302,7 @@ function inline(text: string, inLink = false): ReactNode {
       else if (inLink) parts.push(<Fragment key={key++}>{inline(label, true)}</Fragment>)
       else if (/^(?:https?:\/\/|mailto:)/.test(to)) parts.push(link(to, label, key++))
       else if (to.startsWith('#')) parts.push(<HeadingLink key={key++} label={label} to={to.slice(1)} />)
-      else parts.push(<FileLink key={key++} label={unticked(label)} path={to} />)
+      else parts.push(fileLink(label, to, key++))
     } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2), inLink)}</del>)
     else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2), inLink)}</strong>)
     else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1), inLink)}</em>)

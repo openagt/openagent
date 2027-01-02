@@ -112,7 +112,8 @@ export class ReadyNaming {
    * The name of a session of `driver` started in `repo` with `prompt`: asked of the session waiting for
    * it, or of one started now when none waits, its process ended once it answered.
    * `undefined` when this session is not named here (a bare command, named from its report), when its
-   * agent has no small model to name with, or when no name came: the session's words stay its name.
+   * agent has no small model to name with, or one for each model its sessions are on, or when no name
+   * came: the session asks for its name itself then, where it can have one.
    * Never throws.
    */
   async name(repo: string, prompt: string, driver: string, signal?: AbortSignal): Promise<string | undefined> {
@@ -150,7 +151,9 @@ export class ReadyNaming {
   }
 
   private async setupOf(repo: string, driver: string): Promise<NamingSetup | undefined> {
-    return this.deps.setup(repo, driver).catch(() => undefined)
+    const setup = await this.deps.setup(repo, driver).catch(() => undefined)
+    // One session waits for whichever session is started next, so it cannot be on a model that depends on that one's.
+    return typeof setup?.driver.namingModel === 'function' ? undefined : setup
   }
 
   private now(): number {

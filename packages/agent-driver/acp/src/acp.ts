@@ -1,8 +1,8 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, steeredMessage, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
+import { accountTurn, agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, steeredMessage, type AccountRotation, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
 import type { AcpAgent } from './acp-agent.js'
-import { AcpTurnParser, DEFAULT_EFFORT, effortOption, initializeParams, modelOption, refusal, type BackgroundWaits } from './acp-turn.js'
+import { AcpTurnParser, DEFAULT_EFFORT, deletesSessions, effortOption, initializeParams, modelOption, refusal, startingModel, type BackgroundWaits } from './acp-turn.js'
 import { RpcClient, text, type Json } from './rpc.js'
 
 export interface AcpDriverOptions {
@@ -10,43 +10,56 @@ export interface AcpDriverOptions {
   env?: NodeJS.ProcessEnv
   /** Which parts of the person's own setup the agent loads. Default all of them. */
   personal?: PersonalSetup
+  /** Run on the person's accounts of the agent ({@link AcpAgent.accounts}), another that has the session's model taking over at a limit. Default the agent's own login. */
+  accounts?: AccountRotation
   /** `spawn` override for tests. Default `node:child_process.spawn`. */
   spawn?: SpawnLike
   waits?: BackgroundWaits
 }
 
 /**
- * The {@link Driver} of any coding agent that speaks the Agent Client Protocol (ACP), on whatever
- * logins the agent has: what is one agent's own is its {@link AcpAgent}. It runs unrestricted: every
+ * The {@link Driver} of any coding agent that speaks the Agent Client Protocol (ACP), on the
+ * logins the agent has, or the person's accounts of it: what is one agent's own is its {@link AcpAgent}. It runs unrestricted: every
  * permission the agent asks for is given.
  *
- * What ACP has no word for, this driver does not do: a cap on the conversation, a session with no
- * tools, an account's usage.
+ * What ACP has no word for, this driver does not do: a cap on the conversation, an account's usage.
  */
 export class AcpDriver implements Driver {
   readonly id: AcpAgent['id']
   readonly fullWindowOnly = true
+  readonly namingModel?: (model: string | undefined, signal?: AbortSignal) => Promise<string | undefined>
 
   constructor(
     private readonly agent: AcpAgent,
     private readonly opts: AcpDriverOptions = {},
   ) {
     this.id = agent.id
+    if (agent.namingModel) {
+      this.namingModel = async (model, signal) => {
+        const models = await this.listModels(signal ? { signal } : {})
+        const on = model ?? models.find(one => one.recommended)?.id
+        return on !== undefined ? agent.namingModel!(on, models.map(({ id }) => id)) : undefined
+      }
+    }
   }
 
   async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
     const env = { ...(this.opts.env ?? process.env), ...opts.env }
-    return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts.skillsFolder) }, opts)
+    return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts) }, opts)
   }
 
   /**
-   * The models the agent offers on its logins, each with its levels of effort. ACP lists the
-   * models of a session, and the levels of the one it is on: so a session is opened, put on each
-   * model in turn, and closed with no prompt sent. A few hundred models take a second.
+   * The models the agent offers on the account a session takes first, each with its levels of effort. ACP lists the
+   * models of a session, and the levels of the one it is on: so a session is opened, put on one
+   * model after the other, each once the one before is answered (asked all at once, OpenCode answers each
+   * with the levels of the last), and deleted with no prompt sent: kept, it would be the person's last
+   * session, whose model OpenCode starts the next on.
    */
   async listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
     const cwd = process.cwd()
-    const env = await environmentOf(this.agent, this.opts.env ?? process.env, cwd, this.opts.personal)
+    const own = await environmentOf(this.agent, this.opts.env ?? process.env, cwd, this.opts.personal)
+    const first = this.opts.accounts?.first(own)
+    const env = first !== undefined ? (this.agent.accounts?.environment(first, own) ?? own) : own
     return new Promise((resolve, reject) => {
       const { agent } = this
       const spawn = this.opts.spawn ?? (nodeSpawn as unknown as SpawnLike)
@@ -72,22 +85,23 @@ export class AcpDriver implements Driver {
       const ask = (method: string, params: Json, then: (result: Json) => void): void =>
         rpc.request(method, params, result => (then(result), []), error => (failed(refusal(agent, error)), []))
       if (child.stdout) createInterface({ input: child.stdout }).on('line', line => void rpc.read(line, () => []))
-      ask('initialize', initializeParams(agent), () =>
+      ask('initialize', initializeParams(agent), able =>
         ask('session/new', { cwd, mcpServers: [] }, session => {
           const sessionId = text(session['sessionId'])
           const offered = modelOption(session)
           if (sessionId === undefined || offered === undefined) return failed(`${agent.label} answered without a model list`)
-          const models = new Map<string, DriverModel>()
+          const models: DriverModel[] = []
+          const starting = startingModel(agent, offered)
           const listed = (value: string, name: string, options: Json): void => {
             const efforts = (effortOption(options)?.choices ?? []).filter(choice => choice.value !== DEFAULT_EFFORT).map(({ value: id }) => ({ id }))
-            models.set(value, { id: value, name, ...(efforts.length > 0 ? { efforts } : {}), ...(value === offered.value ? { recommended: true as const } : {}) })
-            if (models.size < offered.choices.length) return
-            // Closed before the process ends: a session nobody prompted is then no session of the person's.
-            const inOrder = offered.choices.map(choice => models.get(choice.value)!)
-            ask('session/close', { sessionId }, () => settle(() => resolve(inOrder)))
+            const defaultEffort = startingEffort(efforts.map(({ id }) => id))
+            models.push({ id: value, name, ...(efforts.length > 0 ? { efforts } : {}), ...(defaultEffort !== undefined ? { defaultEffort } : {}), ...(value === starting ? { recommended: true as const } : {}), ...(agent.mayTrain?.(value) ? { mayTrain: true as const } : {}) })
           }
-          if (offered.choices.length === 0) return settle(() => resolve([]))
-          for (const { value, name } of offered.choices) ask('session/set_config_option', { sessionId, configId: offered.id, value }, options => listed(value, name, options))
+          const next = ([choice, ...rest]: typeof offered.choices): void => {
+            if (choice === undefined) return ask(deletesSessions(able) ? 'session/delete' : 'session/close', { sessionId }, () => settle(() => resolve(models)))
+            ask('session/set_config_option', { sessionId, configId: offered.id, value: choice.value }, options => (listed(choice.value, choice.name, options), next(rest)))
+          }
+          next(offered.choices)
         }),
       )
     })
@@ -96,8 +110,15 @@ export class AcpDriver implements Driver {
 
 const MODELS_TIMEOUT_MS = 30_000
 
-async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: string, personal?: PersonalSetup, skillsFolder?: string): Promise<NodeJS.ProcessEnv> {
-  return (await agent.environment?.(env, { cwd, ...(personal !== undefined ? { personal } : {}), ...(skillsFolder !== undefined ? { skillsFolder } : {}) })) ?? env
+/** The level a model thinks at where none is picked, of its `levels`, the least first: `medium`, else the middle one, the lower of two. `none` is no thinking, and is passed over where there is another. */
+function startingEffort(levels: readonly string[]): string | undefined {
+  if (levels.includes('medium')) return 'medium'
+  const thinking = levels.filter(level => level !== 'none')
+  return thinking[Math.floor((thinking.length - 1) / 2)] ?? levels[0]
+}
+
+async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: string, personal?: PersonalSetup, { skillsFolder, noTools }: Pick<DriverStartOptions, 'skillsFolder' | 'noTools'> = {}): Promise<NodeJS.ProcessEnv> {
+  return (await agent.environment?.(env, { cwd, ...(personal !== undefined ? { personal } : {}), ...(skillsFolder !== undefined ? { skillsFolder } : {}), ...(noTools ? { asksFirst: true } : {}) })) ?? env
 }
 
 let sessionCounter = 0
@@ -110,6 +131,8 @@ class AcpSession implements CodingAgentSession {
   private readonly startOpts: DriverStartOptions
   /** The conversation a `resume` prompt continues: the one the session was started to resume, then the last turn's. */
   private lastCodingAgentSessionId: string | undefined
+  /** The account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
+  private readonly current: { account?: string } = {}
 
   constructor(
     private readonly agent: AcpAgent,
@@ -130,16 +153,34 @@ class AcpSession implements CodingAgentSession {
       if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, this.agent.id)
-    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
-    const turnOn = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> => this.turnOn(words, opts, resumeId, emitFn)
-    const turn = resumeId === undefined ? await turnOn(emit) : await continuingTurn(this.agent.id, resumeId, emit, isConversationGone, turnOn)
+    const { env, accounts } = this.config
+    const on = this.agent.accounts
+    const turn =
+      accounts && on
+        ? await accounts.turn(env, {
+            current: this.current,
+            text: words,
+            opts,
+            emit,
+            stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
+            continueFrom: id => {
+              this.lastCodingAgentSessionId = id
+            },
+            run: async (account, said, sent) => {
+              if (sent.resume && this.lastCodingAgentSessionId !== undefined) await on.bring(this.lastCodingAgentSessionId, account, env)
+              const parser = this.parser(said, sent)
+              return accountTurn(() => this.turnOn(said, sent, parser, on.environment(account, env), emit), () => parser.accountReading())
+            },
+          })
+        : await this.turnOn(words, opts, this.parser(words, opts), env, emit)
     return finishTurn(this, turn, opts, emit)
   }
 
-  private turnOn(words: string, opts: DriverPromptOptions, resumeId: string | undefined, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
-    // A resumed conversation already carries its framing.
+  /** The reader of one turn: on the session's conversation for a `resume` prompt, else a fresh one with the framing, which a resumed one already carries. */
+  private parser(words: string, opts: DriverPromptOptions): AcpTurnParser {
+    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
     const framing = resumeId === undefined ? combineFraming(this.startOpts.system, opts.system) : ''
-    const parser = new AcpTurnParser(
+    return new AcpTurnParser(
       this.agent,
       {
         text: promptSent(words, opts),
@@ -149,24 +190,32 @@ class AcpSession implements CodingAgentSession {
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
         ...(resumeId !== undefined ? { resumeId } : {}),
+        ...(this.startOpts.noTools ? { noTools: true } : {}),
       },
       this.config.waits,
     )
-    return runCodingAgentTurn({
-      bin: this.agent.bin,
-      args: [...this.agent.args],
-      cwd: this.cwd,
-      env: agentEnv(this.config.env, this.log),
-      prompt: words,
-      ...promptExtras(opts),
-      spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
-      emit,
-      signals: combineSignals(this.startOpts.signal, opts.signal),
-      parser,
-      driver: this.agent.id,
-      ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
-      ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts), ...(opts.ownTurn ? { ownTurn: opts.ownTurn } : {}) } : {}),
-    })
+  }
+
+  /** One turn, its own process of the agent, in `env`. */
+  private turnOn(words: string, opts: DriverPromptOptions, parser: AcpTurnParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
+    const { resumeId } = parser
+    const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
+      runCodingAgentTurn({
+        bin: this.agent.bin,
+        args: [...this.agent.args],
+        cwd: this.cwd,
+        env: agentEnv(env, this.log),
+        prompt: words,
+        ...promptExtras(opts),
+        spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
+        emit: emitFn,
+        signals: combineSignals(this.startOpts.signal, opts.signal),
+        parser,
+        driver: this.agent.id,
+        ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
+        ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts), ...(opts.ownTurn ? { ownTurn: opts.ownTurn } : {}) } : {}),
+      })
+    return resumeId === undefined ? agent(emit) : continuingTurn(this.agent.id, resumeId, emit, isConversationGone, agent)
   }
 
   readCode(path: string): Promise<string> {

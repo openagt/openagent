@@ -109,12 +109,13 @@ test("the images a session's agent made, read and named are kept as they were, a
     ])
     // What a read gave back to the agent, by the file it read.
     assert.deepEqual(named(kept('toolu_look')).map(([path, name]) => [path?.replace(/.*\//, ''), name]), [['page.png', '<hash>.png']])
-    // The reply's image files, by the addresses it wrote: whole, and by its copy's names.
+    // The reply's image files, by the addresses it wrote: whole, by its copy's names, and handed over by a link.
     const reply = events.flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? (e.event.images ?? []) : []))
-    assert.deepEqual(named(reply).map(([path, name]) => [path?.replace(/^\/.*\//, '/…/'), name]), [
+    assert.deepEqual(named(reply).map(([path, name]) => [path?.replace(/^(sandbox:)?\/.*\//, '$1/…/'), name]), [
       ['/…/logo.svg', '<hash>.svg'],
       ['/…/chart.png', '<hash>.png'],
       ['logo.svg', '<hash>.svg'],
+      ['sandbox:/…/chart.png', '<hash>.png'],
     ])
     assert.equal(reply[0]!.name, kept('toolu_make')[0]!.name, 'the same image is kept once')
     // Each is in this computer's image store.

@@ -94,13 +94,12 @@ export async function sessionHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** The list each coding agent's accounts are kept in; an agent without one runs on its own logins. */
-const ACCOUNT_LISTS: Partial<Record<AgentName, Parameters<typeof accountsPath>[0]>> = { 'claude-code': 'claude', codex: 'codex' }
+/** The list each coding agent's accounts are kept in. */
+const ACCOUNT_LISTS: Record<AgentName, string> = { 'claude-code': 'claude', codex: 'codex', opencode: 'opencode' }
 
-/** A coding agent's accounts on this computer, none for one that keeps no list of them, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
+/** A coding agent's accounts on this computer, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
 export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
-  const list = ACCOUNT_LISTS[agent]
-  return list === undefined ? [] : preferredFirst(accountsFor(readAccounts(accountsPath(list)), caller), first)
+  return preferredFirst(accountsFor(readAccounts(accountsPath(ACCOUNT_LISTS[agent])), caller), first)
 }
 
 /** What the Default profile of the person whose OpenAgent started this scheduler gives a session on `agent`, or the teammate's a session is for: nothing outside OpenAgent, where there are no settings. */

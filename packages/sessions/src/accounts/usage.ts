@@ -46,6 +46,8 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
     notePlace(account.name, live, plan, wiring.path(logins.list))
     return { name: account.name, windows: shown(live, now) }
   }
+  // An agent that says nothing of how full an account holding several logins is: the person who asks to check again knows best, and the next session tries it.
+  if (!live && recheck && account.limits !== undefined) markFree(account.name, wiring.path(logins.list))
   const ended = limited ? undefined : logins.planEnded?.(account, wiring.env)
   if (ended !== undefined) markLimited(account.name, undefined, now, wiring.path(logins.list), ended)
   return { name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) }

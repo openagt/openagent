@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { CodeWords, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, usageLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
-import { ClaudeLogo, CodexLogo } from './logos.js'
+import { InstallAgent } from '@openagt/sessions/parts'
+import { ClaudeLogo, CodexLogo, OpencodeLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
-import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
 import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
-import { countedAccount, planOf, type CountedAccount } from '@openagt/util-ui-components/usage'
+import { ProviderLogins } from './ProviderLogins.js'
+import { limitsWords, loginWords, paidBy } from './provider-logins.js'
+import type { AccountLimit, ProviderLogin } from '@openagt/agent-driver/browser'
+import { countedAccount, planOf, type CountedAccount, type Plan } from '@openagt/util-ui-components/usage'
 import { paceWords } from './pace.js'
 import { UsedTogether } from './UsedTogether.js'
 import { useAtWork } from './use-at-work.js'
@@ -31,43 +34,84 @@ const USAGE_EVERY_MS = 2 * 60_000
 /** How often a sign-in under way is followed. */
 const ADDING_EVERY_MS = 2_000
 
+/** An agent whose account is one login, and how it is signed in to. */
+interface OneLogin {
+  signIn: string
+  /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
+  terminal: string
+  help: string
+  helpNoBrowser: string
+  adding: (name: string) => string
+}
+
+interface CardAgent<Id extends string = string> {
+  id: Id
+  /** Its coding agent's id. */
+  driver: string
+  name: string
+  /** What the account is, by its service: an account at claude.ai. */
+  account: string
+  Logo: typeof ClaudeLogo
+  remove: string
+  /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says; each provider's own where it holds a login at several. */
+  terms?: { maker: string; url: string }
+  /** None: its account is a person, with a login at each of several providers ({@link ProviderLogins}), and it is on the card while its plugin is on. It does not say how full one is. */
+  login?: OneLogin
+}
+
+const agentOf = <Id extends string>(agent: CardAgent<Id>): CardAgent<Id> => agent
+
 const AGENTS = [
-  {
+  agentOf({
     id: 'claude',
     /** What a session's record names it by. */
     driver: 'claude-code',
     name: 'Claude Code',
-    /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
     Logo: ClaudeLogo,
-    signIn: 'Sign in to Claude',
-    /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
-    terminal: 'claude auth login',
-    /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says. */
     terms: { maker: "Anthropic's", url: 'https://www.anthropic.com/legal/consumer-terms' },
-    help: "Opens Claude's sign-in page in this computer's browser. The login is saved on this computer only.",
-    helpNoBrowser: "Gives you a link to open in your own browser. After you sign in there, Claude shows a code to paste here. The login is saved on this computer only.",
     remove: 'Sessions can no longer use this account, and its login is deleted from this computer.',
-    adding: (name: string) => `In the page that opened in this computer's browser, sign in to ${name}'s Claude account and press Authorize.`,
-  },
-  {
+    login: {
+      signIn: 'Sign in to Claude',
+      terminal: 'claude auth login',
+      help: "Opens Claude's sign-in page in this computer's browser. The login is saved on this computer only.",
+      helpNoBrowser: "Gives you a link to open in your own browser. After you sign in there, Claude shows a code to paste here. The login is saved on this computer only.",
+      adding: name => `In the page that opened in this computer's browser, sign in to ${name}'s Claude account and press Authorize.`,
+    },
+  }),
+  agentOf({
     id: 'codex',
     driver: 'codex',
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
-    signIn: 'Sign in to Codex',
-    terminal: 'codex login',
     terms: { maker: "OpenAI's", url: 'https://openai.com/policies/terms-of-use/' },
-    help: "Opens ChatGPT's sign-in page in this computer's browser. The login is saved on this computer only.",
-    helpNoBrowser: "Gives you a code to enter on ChatGPT's website, in your own browser. The login is saved on this computer only.",
     remove: 'Sessions can no longer use this account, and its login is deleted from this computer.',
-    adding: (name: string) => `In the page that opened in this computer's browser, sign in to ${name}'s ChatGPT account. If the browser is signed in to another account, copy the link into a private window.`,
-  },
-] as const
+    login: {
+      signIn: 'Sign in to Codex',
+      terminal: 'codex login',
+      help: "Opens ChatGPT's sign-in page in this computer's browser. The login is saved on this computer only.",
+      helpNoBrowser: "Gives you a code to enter on ChatGPT's website, in your own browser. The login is saved on this computer only.",
+      adding: name => `In the page that opened in this computer's browser, sign in to ${name}'s ChatGPT account. If the browser is signed in to another account, copy the link into a private window.`,
+    },
+  }),
+  agentOf({
+    id: 'opencode',
+    driver: 'opencode',
+    name: 'OpenCode',
+    account: 'OpenCode',
+    Logo: OpencodeLogo,
+    remove: 'Sessions can no longer use this account, and all its logins are deleted from this computer.',
+  }),
+]
 
-/** An agent's list of accounts, as the card knows it: `claude`, `codex`. */
-export type AgentId = (typeof AGENTS)[number]['id']
+type Agent = (typeof AGENTS)[number]
+
+/** An agent's list of accounts, as the card knows it: `claude`, `codex`, `opencode`. */
+export type AgentId = Agent['id']
+
+/** "a Claude account", "an OpenCode account". */
+const anAccount = ({ account }: Agent): string => `${/^[AEIOU]/.test(account) ? 'an' : 'a'} ${account} account`
 
 /** Whether `list` is one the card shows. */
 export function isAccountsList(list: string): list is AgentId {
@@ -93,7 +137,9 @@ interface Account {
   /** Its agent refused it, rather than a limit keeping it out: what the agent said. */
   refused?: string
   /** Who its login is at the agent's service, where the agent keeps that. */
-  signedInAs?: { name?: string; email?: string; plan?: string }
+  signedInAs?: { name?: string; email?: string; plan?: string; logins?: ProviderLogin[] }
+  /** What keeps it out at one of several providers, by the provider's id. */
+  limits?: Record<string, AccountLimit>
   /** On a computer shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
@@ -115,7 +161,7 @@ interface Usage {
 
 /** How adding stands for one agent, as `account-rotation adding` prints it. Never kept in the browser: it may hold a page to sign in at. */
 interface AddingNow {
-  adding?: { name: string; url?: string; code?: string; paste?: true; checking?: true; refused?: true }
+  adding?: { name: string; provider?: string; url?: string; code?: string; paste?: true; checking?: true; refused?: true }
   failed?: string
   /** This computer has no browser (Linux with no display): the person signs in on their own device. */
   noBrowser?: true
@@ -150,8 +196,12 @@ const isSignedOut = (account: Account): boolean => account.signedOut === true &&
 /** Where the person pays for an account its agent refused over its plan or a payment: the billing page the refusal names. */
 const billingPage = (account: Account): string | undefined => account.refused?.match(/https:\/\/\S*billing[^\s.,)]*/)?.[0]
 
-/** The accounts of `agent` as the week's advice counts them: signed in, not refused, and read. */
+/** An account's plan. OpenCode's has none of its own: each of its logins is on one, at its own service. */
+const planOfAccount = (agent: AgentId, account: Account): Plan => (agent === 'opencode' ? { capacity: 1 } : planOf(agent, account.signedInAs?.plan))
+
+/** The accounts of `agent` as the week's advice counts them: signed in, not refused, and read, which OpenCode's never are. */
 function countedAccounts(agent: AgentId, accounts: readonly Account[], usage: readonly Usage[], now: number): CountedAccount[] {
+  if (agent === 'opencode') return []
   return accounts.flatMap(account => {
     if (isSignedOut(account)) return []
     const windows = usage.find(each => each.name === account.name)?.windows ?? []
@@ -200,17 +250,30 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * limits resets and how its week is going (#3356), when that was read, a limit and when it was hit,
  * and its place in the order sessions try them, saying which one the next session starts on, and which one the Default profile puts first.
  */
-function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
+function AccountFacts({ agent, account, reads, now, place, next }: { agent: Agent; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
   const who = account.signedInAs
   const signedIn = [who?.name, who?.email].filter(Boolean).join(' · ')
   const from = account.own
-    ? `Your ${agent.account} login${account.computer !== undefined ? ` on ${account.computer}` : ''}`
+    ? `Your ${agent.account} ${agent.login ? 'login' : 'logins'}${account.computer !== undefined ? ` on ${account.computer}` : ''}`
     : `Added${account.added !== undefined ? ` ${new Date(account.added).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`
   const windows = accountWindows(reads?.windows ?? [])
   const resetting = windows.filter(window => window.resetsAt !== undefined && window.resetsAt > now)
   return (
     <dl className="space-y-1 text-xs">
-      <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Unknown</span>}</Fact>
+      {agent.login ? (
+        <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Unknown</span>}</Fact>
+      ) : (
+        who?.logins && (
+          <Fact name="Signed in to">
+            {who.logins.map(login => (
+              <span key={login.provider} className="block">
+                {loginWords(login)}
+                {login.email !== undefined && <span className="text-muted-foreground">{` · ${login.email}`}</span>}
+              </span>
+            ))}
+          </Fact>
+        )
+      )}
       <Fact name="From">{from}</Fact>
       {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : account.of, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       {resetting.length > 0 && (
@@ -273,7 +336,7 @@ const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filte
 const REFUSED_WORDS = "Claude didn't accept that code. Copy the whole code from Claude's page and paste it again."
 
 /** A sign-in under way: a page to open in a private window, as the browser is usually signed in to another account (#2756), or on another device: Claude's page whose code is pasted back here, Codex's code typed at its page; else this computer's browser, its page to copy into a private window. */
-function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGENTS)[number]; adding: NonNullable<AddingNow['adding']>; noBrowser: boolean; onChanged: () => void }) {
+function SigningIn({ agent, login, adding, noBrowser, onChanged }: { agent: Agent; login: OneLogin; adding: NonNullable<AddingNow['adding']>; noBrowser: boolean; onChanged: () => void }) {
   const host = useModuleHost()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
@@ -351,7 +414,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
     )
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="text-xs text-muted-foreground">{noBrowser ? 'Getting the sign-in link…' : agent.adding(adding.name)}</p>
+      <p className="text-xs text-muted-foreground">{noBrowser ? 'Getting the sign-in link…' : login.adding(adding.name)}</p>
       {adding.url !== undefined && copyLink(adding.url)}
     </div>
   )
@@ -362,7 +425,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
  * and why the last one did not go through. `onClose` closes the dialog, which gives up a sign-in
  * under way.
  */
-function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }: { agent: (typeof AGENTS)[number]; now: AddingNow; failed: string | undefined; /** The name the field opens with: the person's own, where no account of the agent has it. */ suggested: string; /** The dialog's `initialFocus`. */ field: RefObject<HTMLInputElement | null>; onChanged: () => void; onClose: () => void }) {
+function AddAccount({ agent, login, now, failed, suggested, field, onChanged, onClose }: { agent: Agent; login: OneLogin; now: AddingNow; failed: string | undefined; /** The name the field opens with: the person's own, where no account of the agent has it. */ suggested: string; /** The dialog's `initialFocus`. */ field: RefObject<HTMLInputElement | null>; onChanged: () => void; onClose: () => void }) {
   const host = useModuleHost()
   const [name, setName] = useState(suggested)
   // The dialog focuses the field it opens on; one shown later, after a sign-in that did not go through, takes the focus itself.
@@ -395,7 +458,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
   return (
     <div className="space-y-3">
       {now.adding ? (
-        <SigningIn agent={agent} adding={now.adding} noBrowser={now.noBrowser === true} onChanged={onChanged} />
+        <SigningIn agent={agent} login={login} adding={now.adding} noBrowser={now.noBrowser === true} onChanged={onChanged} />
       ) : (
         <>
           <form
@@ -407,13 +470,13 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
           >
             <Input ref={field} autoFocus={opened} name="account-name" aria-label="Whose account" placeholder="Whose account, e.g. Dani" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 grow basis-32" />
             <Button type="submit" disabled={busy || down || name.trim() === ''}>
-              {agent.signIn}
+              {login.signIn}
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground">{now.noBrowser ? agent.helpNoBrowser : agent.help}</p>
+          <p className="text-xs text-muted-foreground">{now.noBrowser ? login.helpNoBrowser : login.help}</p>
           {/* The other way, for a person who wants their own terminal's agent signed in too. */}
           <p className="text-xs text-muted-foreground">
-            To add your terminal's own login instead, run <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code> in a terminal.
+            To add your terminal's own login instead, run <code className="rounded-sm bg-muted px-1 font-mono">{login.terminal}</code> in a terminal.
           </p>
         </>
       )}
@@ -444,7 +507,7 @@ const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px 
 /** An open row, and the press that waits for a yes in it: removing an account is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'sign-out' }
 
-function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: Agent; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
@@ -545,7 +608,7 @@ function AccountRow({
   onCheckAgain,
   busy,
 }: {
-  agent: (typeof AGENTS)[number]
+  agent: Agent
   account: Account
   reads: Usage | undefined
   /** How much is left of the accounts is still being read. */
@@ -573,7 +636,7 @@ function AccountRow({
   onCheckAgain: () => void
   busy: boolean
 }) {
-  const plan = planOf(agent.id, account.signedInAs?.plan)
+  const plan = planOfAccount(agent.id, account)
   const windows = accountWindows(reads?.windows ?? [])
   const limited = isLimited(account, now)
   const out = isSignedOut(account)
@@ -584,6 +647,7 @@ function AccountRow({
   const unsaidLimit = limited && !out && !refused && !windows.some(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
   const named = !shut && limitsNamed(windows)
   const shown = account.who ?? account.name
+  const logins = agent.login ? undefined : (account.signedInAs?.logins ?? [])
   const isOpen = open !== undefined
   const cancel = useRef<HTMLButtonElement>(null)
   return (
@@ -610,7 +674,14 @@ function AccountRow({
           </button>
           <MoreHorizontal className={cn('size-4 text-muted-foreground @[30rem]/account:order-last', !named && '@[24rem]/account:order-last')} aria-hidden />
           <div className={cn('min-w-0 space-y-1 @[30rem]/account:col-span-1', named ? '@max-[24rem]/account:col-span-full' : 'col-span-full @[24rem]/account:col-span-1')}>
-            {shut ? (
+            {logins !== undefined ? (
+              <>
+                <p className="text-xs text-muted-foreground">{upperFirst(paidBy(logins))}</p>
+                {limitsWords(account.limits ?? {}, logins, now).map(words => (
+                  <p key={words} className="text-xs text-muted-foreground">{words}</p>
+                ))}
+              </>
+            ) : shut ? (
               <div className="flex items-center gap-x-1">
                 <p className="mr-auto text-xs text-muted-foreground">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
                 {/* Over the press that covers the row. */}
@@ -679,9 +750,14 @@ function AccountRow({
             ) : (
               <>
               <div className="flex flex-wrap items-center gap-2">
-                {refused && (
+                {(refused || (logins !== undefined && limitsWords(account.limits ?? {}, logins, now).length > 0)) && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
                     Check again
+                  </Button>
+                )}
+                {logins !== undefined && account.mine !== false && (
+                  <Button variant="secondary" size="sm" disabled={busy} aria-label={`Logins of ${shown}`} onClick={event => onSignInAgain(event.currentTarget)}>
+                    Add or remove logins
                   </Button>
                 )}
                 {/* On a computer shared by a team, the owner lets everyone's sessions use it, or stops. */}
@@ -690,7 +766,7 @@ function AccountRow({
                     {account.shared ? 'Stop sharing' : 'Share with the team'}
                   </Button>
                 )}
-                {account.own && account.mine !== false && (
+                {agent.login && account.own && account.mine !== false && (
                   <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'sign-out' })}>
                     Sign out
                   </Button>
@@ -704,11 +780,17 @@ function AccountRow({
               {/* Said where sharing is pressed: what the agent's maker forbids is the person's to know before they do it. */}
               {account.of !== undefined && account.mine && (
                 <p className="text-xs text-warning">
-                  ⚠️ {agent.terms.maker} terms{' '}
-                  <a href={agent.terms.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                    forbid sharing accounts
-                  </a>
-                  .
+                  {agent.terms ? (
+                    <>
+                      ⚠️ {agent.terms.maker} terms{' '}
+                      <a href={agent.terms.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                        forbid sharing accounts
+                      </a>
+                      .
+                    </>
+                  ) : (
+                    '⚠️ The terms of a plan, such as ChatGPT or Copilot, can forbid sharing it.'
+                  )}
                 </p>
               )}
               </>
@@ -772,8 +854,8 @@ export function useAddAccount({ adopt, onEnded, taken }: { adopt: boolean; /** A
     if (underWay) {
       if (adopt && windowsOpen === 0) setNaming(now => now ?? signingIn)
     }
-    // The account is there: the dialog closes on it. One that did not go through stays, with why.
-    else setNaming(now => (now !== undefined && adding?.[now]?.failed === undefined ? undefined : now))
+    // The account is there: the dialog closes on it, unless it may take more logins. One that did not go through stays, with why.
+    else setNaming(now => (now !== undefined && loginOf(now) !== undefined && adding?.[now]?.failed === undefined ? undefined : now))
   }
   useEffect(() => {
     if (underWay) setFollowing(true)
@@ -815,11 +897,29 @@ export function useAddAccount({ adopt, onEnded, taken }: { adopt: boolean; /** A
       setNaming(agent)
     },
     dialog: finalFocus => (
-      <Dialog open={namingAgent !== undefined} onOpenChange={open => !open && close()} title={namingAgent ? (again !== undefined ? `Sign in to ${again} again` : `Add a ${namingAgent.account} account`) : ''} initialFocus={nameField} finalFocus={opener.current ? opener : finalFocus}>
-        {namingAgent && (
+      <Dialog open={namingAgent !== undefined} onOpenChange={open => !open && close()} title={namingAgent ? (again === undefined ? `Add ${anAccount(namingAgent)}` : namingAgent.login ? `Sign in to ${again} again` : `${again}'s ${namingAgent.account} logins`) : ''} initialFocus={nameField} finalFocus={opener.current ? opener : finalFocus}>
+        {namingAgent && !namingAgent.login && (
+          <AccountLogins
+            key={namingAgent.id}
+            agent={namingAgent}
+            opened={again ?? namingNow.adding?.name}
+            isNew={again === undefined}
+            now={namingNow}
+            failed={namingNow.failed !== dismissed ? namingNow.failed : undefined}
+            suggested={taken?.(namingAgent.id).includes(own) ? '' : own}
+            field={nameField}
+            onChanged={changed}
+            onClose={() => {
+              close()
+              onEnded()
+            }}
+          />
+        )}
+        {namingAgent?.login && (
           <AddAccount
             key={namingAgent.id}
             agent={namingAgent}
+            login={namingAgent.login}
             now={namingNow}
             failed={namingNow.failed !== dismissed ? namingNow.failed : undefined}
             suggested={again ?? (taken?.(namingAgent.id).includes(own) ? '' : own)}
@@ -831,6 +931,43 @@ export function useAddAccount({ adopt, onEnded, taken }: { adopt: boolean; /** A
       </Dialog>
     ),
   }
+}
+
+const loginOf = (id: AgentId): OneLogin | undefined => AGENTS.find(agent => agent.id === id)?.login
+
+/** The window of an account that holds several logins, on what the list says of it now. `opened`: the account it is on, a new one where there is none. */
+function AccountLogins({ agent, opened, isNew, now, failed, suggested, field, onChanged, onClose }: { agent: Agent; opened: string | undefined; isNew: boolean; now: AddingNow; failed: string | undefined; suggested: string; field: RefObject<HTMLInputElement | null>; onChanged: () => void; onClose: () => void }) {
+  const host = useModuleHost()
+  const { value: list, reload } = usePolled<Read<Account, Listed> | undefined>(() => read<Account, Listed>(host, 'list'), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:list', stored: true })
+  const [on, setOn] = useState(opened)
+  const accounts = list?.ok ? (list.accounts[agent.id] ?? []) : []
+  const account = accounts.find(each => each.name === on)
+  const underWay = now.adding !== undefined
+  useEffect(() => void reload(), [underWay]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <ProviderLogins
+      list={agent.id}
+      service={agent.account}
+      account={account?.name}
+      isNew={isNew}
+      names={accounts.flatMap(each => [each.name, ...(each.who !== undefined ? [each.who] : [])])}
+      logins={account?.signedInAs?.logins ?? []}
+      now={now.adding}
+      failed={failed}
+      field={field}
+      suggested={suggested}
+      change={async (args, key) => {
+        const done = await change(host, args, key)
+        return done.ok ? undefined : done.error
+      }}
+      onChanged={name => {
+        setOn(name)
+        void reload()
+        onChanged()
+      }}
+      onClose={onClose}
+    />
+  )
 }
 
 /**
@@ -860,7 +997,7 @@ export function ConnectAgent({
   return (
     <>
       {/* On a phone a finger's 44, as the page's other presses. */}
-      <Button ref={press} {...(primary ? {} : { variant: 'secondary' as const })} {...(small ? { size: 'sm' as const } : {})} disabled={down} aria-label={label === undefined ? `Connect ${agent.name}` : `Add a ${agent.account} account`} onClick={() => add.open(agent.id)} className={cn(!small && 'max-md:h-11')}>
+      <Button ref={press} {...(primary ? {} : { variant: 'secondary' as const })} {...(small ? { size: 'sm' as const } : {})} disabled={down} aria-label={label === undefined ? `Connect ${agent.name}` : `Add ${anAccount(agent)}`} onClick={() => add.open(agent.id)} className={cn(!small && 'max-md:h-11')}>
         {label ?? (
           <>
             <agent.Logo className="size-3.5" />
@@ -877,8 +1014,9 @@ export function ConnectAgent({
  * An agent with no account, as a row of the card: its name, that it has none, and the press that
  * adds one. Where this computer does not have the agent's program, the press installs it first.
  */
-function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typeof AGENTS)[number]; installed: boolean; /** Whether its press is the page's primary: the first agent's, while no agent has an account. */ primary: boolean; disabled: boolean; /** Told the press, which takes the keyboard back as the window closes. */ onAdd: (press: HTMLElement) => void }) {
-  const { states, reload } = useAgentStates(useModuleHost())
+function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: Agent; installed: boolean; /** Whether its press is the page's primary: the first agent's, while no agent has an account. */ primary: boolean; disabled: boolean; /** Told the press, which takes the keyboard back as the window closes. */ onAdd: (press: HTMLElement) => void }) {
+  const host = useModuleHost()
+  const { states, reload } = useAgentStates(host)
   const state = installed ? undefined : states?.find(one => one.list === agent.id)
   return (
     <div className={cn(CELL, 'space-y-2')}>
@@ -891,7 +1029,7 @@ function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typ
           <span className="mt-1 block text-xs text-muted-foreground">{installed ? 'No account' : 'Not installed'}</span>
         </span>
         {installed && (
-          <Button {...(primary ? {} : { variant: 'secondary' as const })} disabled={disabled} aria-label={`Add a ${agent.account} account`} onClick={event => onAdd(event.currentTarget)} className="shrink-0 max-md:h-11">
+          <Button {...(primary ? {} : { variant: 'secondary' as const })} disabled={disabled} aria-label={`Add ${anAccount(agent)}`} onClick={event => onAdd(event.currentTarget)} className="shrink-0 max-md:h-11">
             Add account
           </Button>
         )}
@@ -899,7 +1037,7 @@ function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typ
       {/* Its install, with the command it runs, under its name: the two take the row's width. */}
       {!installed && state && (
         <div className="pl-7">
-          <InstallAgent state={state} onChanged={() => void reload()} variant="secondary" />
+          <InstallAgent state={state} onChanged={() => void reload()} variant="secondary" host={host} />
         </div>
       )}
     </div>
@@ -952,22 +1090,25 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       .finally(() => setBusy(false))
   }
 
-  // Rotation does something only for an agent with two accounts or more.
-  // The person's own login, signed out, is not one to list; an added one signed out is, with its way back in.
-  const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
-  const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
   // An account is added with its agent's program: one not installed is offered no Add.
   const installed = (agent: AgentId): boolean => !(list?.ok && list.accounts.notInstalled?.includes(agent))
-  const addable = AGENTS.filter(agent => installed(agent.id))
+  // The person's own login, signed out, is not one to list; an added one signed out is, with its way back in.
+  // One of several logins is always there, as it has the free models: with its program.
+  const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.own && (account.signedOut || (loginOf(agent) === undefined && !installed(agent))))) : [])
+  // The ones whose plugin is on; the Overview is about usage, which not every agent says.
+  const agents = AGENTS.filter(agent => agent.login || (!overview && list?.ok && list.accounts[agent.id] !== undefined))
+  // Rotation does something only for an agent with two accounts or more.
+  const rotates = agents.some(agent => shown(agent.id).length > 1)
+  const addable = agents.filter(agent => installed(agent.id))
   const { active } = useAtWork()
   const runningOn = (driver: string): Set<string> => new Set(active.flatMap(session => (session.driver === driver && session.codingAccount !== undefined ? [session.codingAccount] : [])))
   const used = (agent: AgentId): Usage[] => (usage?.ok ? (usage.accounts[agent] ?? []) : [])
-  const counted = (agent: (typeof AGENTS)[number]): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
-  const counting = AGENTS.filter(agent => counted(agent).length > 0)
-  const widest = Math.max(...AGENTS.flatMap(agent => shown(agent.id).map(account => planOf(agent.id, account.signedInAs?.plan).capacity)))
-  const names = AGENTS.some(agent => shown(agent.id).some(account => !isShut(account, Date.now()) && limitsNamed(accountWindows(used(agent.id).find(reads => reads.name === account.name)?.windows ?? []))))
-  const none = list?.ok === true && AGENTS.every(agent => shown(agent.id).length === 0)
-  const accountsOf = (agent: (typeof AGENTS)[number]): ReactNode => (
+  const counted = (agent: Agent): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
+  const counting = agents.filter(agent => counted(agent).length > 0)
+  const widest = Math.max(...agents.flatMap(agent => shown(agent.id).map(account => planOfAccount(agent.id, account).capacity)))
+  const names = agents.some(agent => shown(agent.id).some(account => !isShut(account, Date.now()) && limitsNamed(accountWindows(used(agent.id).find(reads => reads.name === account.name)?.windows ?? []))))
+  const none = list?.ok === true && agents.every(agent => shown(agent.id).length === 0)
+  const accountsOf = (agent: Agent): ReactNode => (
     <AgentAccounts
       key={agent.id}
       agent={agent}
@@ -997,7 +1138,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
               <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Which account a session uses" className="text-muted-foreground" />}>
                 <Info className="size-4" aria-hidden />
               </TooltipTrigger>
-              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its usage limit, the session continues on the next account of the same coding agent that has usage left.</TooltipContent>
+              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its usage limit, the session continues on the next account of the same coding agent that has usage left.{agents.some(agent => !agent.login) && ' An OpenCode session starts on this computer\'s own logins, unless you picked an account, and continues only on an account that has the same model.'}</TooltipContent>
             </Tooltip>
           )}
           {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}
@@ -1010,7 +1151,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[10rem]">
                 {addable.map(agent => (
-                  <DropdownMenuItem key={agent.id} aria-label={`Add a ${agent.account} account`} onClick={() => add.open(agent.id)}>
+                  <DropdownMenuItem key={agent.id} aria-label={`Add ${anAccount(agent)}`} onClick={() => add.open(agent.id)}>
                     <agent.Logo className="size-3.5" />
                     {`${agent.account} account`}
                   </DropdownMenuItem>
@@ -1035,17 +1176,17 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
                     <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
                   </li>
                 )}
-                {AGENTS.map(accountsOf)}
+                {agents.map(accountsOf)}
               </Panel>
             ) : (
-              <Panel className={columns(AGENTS.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>{AGENTS.map(accountsOf)}</Panel>
+              <Panel className={columns(agents.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>{agents.map(accountsOf)}</Panel>
             )
           )
         }
       </Slot>
       {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><CodeWords text={failed} /></p>}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
-      {AGENTS.map(agent => {
+      {agents.map(agent => {
         const why = adding?.[agent.id]?.failed
         return why !== undefined && why !== dismissed && naming !== agent.id ? (
           <p key={agent.id} role="alert" className="mt-2 whitespace-pre-line text-xs text-danger">

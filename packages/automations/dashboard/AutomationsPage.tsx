@@ -39,7 +39,8 @@ export function AutomationsPage({ projects }: UiPageProps) {
   const down = useOpenAgentDown()
   const phone = useIsMobile()
   /** Every coding agent with the models it lists: what a row's agent and model are picked from, and named by. */
-  const agents = useCodingAgents()
+  const [installed, setInstalled] = useState(0)
+  const agents = useCodingAgents(installed)
   const key = projects.map(p => p.id).join(',')
   // Kept for the next visit, as the Overview's card keeps it: the page opens with the last rows, faded until they are read again.
   const { value: read, state, reload } = usePolled(() => readSchedulers(host, projects), EMPTY, 10_000, [key], { remember: schedulersKey(key), stored: true })
@@ -378,6 +379,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         accounts={row.codingAccounts}
                                         run={args => run(row.project, args)}
                                         reload={reload}
+                                        onInstalled={() => setInstalled(count => count + 1)}
                                         onDirty={setDirty}
                                         onClose={() => close(id)}
                                         finalFocus={{ current: editButtons.current.get(id) ?? null }}

@@ -6,7 +6,7 @@ import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiAct
 import type { UiSessions } from '../module/session-pages.js'
 import { storedAnswer, usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
-import { missingFile } from './build-watch.js'
+import { isOutdated, reloadOutdated } from './build-watch.js'
 import { pluginsAgain } from './plugins-switched.js'
 import { isPageSegment, SESSIONS_ID } from '../../src/project-address.js'
 
@@ -115,7 +115,7 @@ function load(url: string): Promise<UiModuleDefinition | undefined> {
       (error: unknown) => {
         console.warn(`[openagent] the module at ${url} did not load:`, error)
         // On a page OpenAgent was updated under, the module's part of the old build may be gone: the page reloads into the new one.
-        missingFile()
+        reloadOutdated()
         return undefined
       },
     )
@@ -197,6 +197,9 @@ export function byMountOrder(a: { order?: number; package: string }, b: { order?
  * kept waiting for another package's code. A change of `reloadKey`, and a plugin switched in Settings, read the list again at once;
  * what is mounted stays until it answers. The list is kept for the next visit too, so a page
  * opened again imports the modules at once.
+ *
+ * The page runs the modules of its own build only (#3466): one OpenAgent was updated under keeps
+ * those it has until it loads anew (`build-watch.ts`), as the new ones call what its shell lacks.
  */
 export function useModules(reloadKey = 0): MountedModules {
   const { value: modules, state: listState } = usePolled(onModules, NO_MODULES, 30_000, [reloadKey], { remember: MODULES_KEY, stored: true }, pluginsAgain)
@@ -204,6 +207,7 @@ export function useModules(reloadKey = 0): MountedModules {
   const [state, setState] = useState<MountedModules>(NOTHING_MOUNTED)
   useEffect(() => {
     if (!listed) return
+    if (isOutdated() && (state.loaded || reloadOutdated())) return
     // Before any module's code calls its server part: which of those calls a page asks once at a time.
     knowModuleReads(modules)
     // No module, no sheet of theirs to wait for.

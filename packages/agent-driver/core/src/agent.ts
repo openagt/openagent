@@ -56,8 +56,12 @@ export interface Driver {
   readonly ownQuestionTool?: boolean
   /** It has no way to cap a conversation ({@link DriverPromptOptions.contextCap}): its sessions hold their model's full window. */
   readonly fullWindowOnly?: boolean
-  /** A small, quick model of the agent's, which a session's short name is asked of; none, and its sessions are not named. */
-  readonly namingModel?: string
+  /**
+   * A small, quick model of the agent's, which a session's short name is asked of: the same for all its
+   * sessions, or, for an agent with the models of many providers, the one for a session on `model` (none
+   * picked: the one the agent runs by itself). None, and the session is not named.
+   */
+  readonly namingModel?: string | ((model: string | undefined, signal?: AbortSignal) => Promise<string | undefined>)
   /** Boot a coding agent session bound to a workspace directory. */
   start(opts: DriverStartOptions): Promise<CodingAgentSession>
   /**
@@ -181,6 +185,8 @@ export interface DriverModel {
   defaultEffort?: string
   /** The model its agent recommends: what it runs when none is picked. At most one of the list; with none, the first is. */
   recommended?: true
+  /** Its provider may use what is sent to it to improve the model, as some free models' do: said where it is picked, and never {@link recommended} where another is offered. */
+  mayTrain?: true
   /** How many tokens of conversation it holds, when the agent says; absent when it does not. */
   contextWindow?: number
 }
@@ -214,12 +220,14 @@ export interface DriverStartOptions {
    * sends — and safer: with no tool to reach for, a small model cannot mistake the words it is
    * given for work to do. A driver whose agent has no such mode ignores it and runs as usual.
    *
-   * Both drivers take it, and neither gets as far as the other. Claude Code has one switch for it
+   * Every driver takes it, each as far as its agent lets it. Claude Code has one switch for it
    * (`--tools ""`), which takes a turn from ~23,000 tokens to ~3,600. Codex has none: its tools
    * ride on its feature flags, which go off one by one, and what is left is its own base
    * instructions — ~11,300 tokens down to ~8,800.
    *
-   * Neither saves its conversation: nobody goes back to it.
+   * An agent that speaks ACP keeps its tools, and is refused each one it asks for.
+   *
+   * None keeps its conversation: nobody goes back to it.
    */
   noTools?: boolean
   /**
@@ -1049,7 +1057,12 @@ export interface AgentAccount {
   owner?: string
   /** Shared with the team by its owner: everyone's sessions may use it. */
   shared?: true
+  /** What keeps it out at one provider, by the provider's id, for an agent whose account holds a login at each of several ({@link AgentLogins.providers}): its other logins go on. */
+  limits?: Record<string, AccountLimit>
 }
+
+/** What keeps an account out, and until when: see the same fields of {@link AgentAccount}. */
+export type AccountLimit = Pick<AgentAccount, 'limitedUntil' | 'limitedAt' | 'refused'>
 
 /** What a turn's own output said of the account it ran on, read once the turn is over. */
 export interface AccountReading {
@@ -1063,6 +1076,8 @@ export interface AccountReading {
   windows?: DriverRateWindow[]
   /** The conversation, so far as the turn got: what the next account continues. */
   codingAgentSessionId?: string
+  /** The model it ran on, for an agent whose accounts do not all have the same: the next account has it too. */
+  model?: string
 }
 
 /** What one turn on one account came to, as its agent read it. */
@@ -1132,6 +1147,49 @@ export interface LoginWho {
   email?: string
   /** The plan the account is on, as the service names it: `Max`, `pro`. */
   plan?: string
+  /** Each login the account holds, for an agent whose account holds several ({@link AgentLogins.providers}). */
+  logins?: ProviderLogin[]
+}
+
+/** One login of an account that holds several: where it is, and whose, as far as the agent keeps that. */
+export interface ProviderLogin {
+  /** The provider's id ({@link LoginProvider.id}). */
+  provider: string
+  /** The provider, in a person's words: `ChatGPT`, `GitHub Copilot`. */
+  name: string
+  email?: string
+  plan?: string
+  /** It is an API key, paid by use. */
+  key?: true
+}
+
+/** A provider an account can be signed in to, for an agent that runs the models of several. */
+export interface LoginProvider {
+  id: string
+  /** What a person knows it by: `ChatGPT`, `OpenRouter`. */
+  name: string
+  /** It is signed in to on a page, with a plan or an account there. */
+  page?: true
+  /** It takes an API key. */
+  key?: true
+  /** Among the few offered before the rest. */
+  common?: true
+}
+
+/** The providers of an agent whose account holds a login at each of several, and whose models come from those. */
+export interface AccountProviders {
+  /** Every provider an account can be signed in to, the common ones first. */
+  list(env: NodeJS.ProcessEnv): Promise<LoginProvider[]>
+  /** The providers `account` is signed in to, from what the agent keeps: quick enough to ask at each read. */
+  signedInAt(account: AgentAccount, env: NodeJS.ProcessEnv): string[]
+  /** Sign in to `provider`, with the API `key` where one is given, else on its page, where `said` is told. To `account`, where its earlier login at the provider goes; to a new one where it is unsaid, whose login is answered. */
+  signIn(account: AgentAccount | undefined, provider: string, key: string | undefined, said: SignInSaid, env: NodeJS.ProcessEnv): Promise<SignedIn>
+  /** Take the login at `provider` off `account`. */
+  signOut(account: AgentAccount, provider: string, env: NodeJS.ProcessEnv): Promise<void>
+  /** The provider whose limit `model` counts on. */
+  of(model: string): string
+  /** Whether `account` can run `model`, as the agent says now. */
+  hasModel(account: AgentAccount, model: string, env: NodeJS.ProcessEnv): Promise<boolean>
 }
 
 /** What a sign-in came to: the login an added account keeps, the account given to it that the person signed in to once more (`listed`), or why there is none. */
@@ -1139,7 +1197,7 @@ export type SignedIn = { ok: true; login: string } | { ok: false; listed: AgentA
 
 /** A coding agent's accounts on this computer, as only the agent knows them. */
 export interface AgentLogins {
-  /** The list, by the name its file and a profile's pick go by: `claude`, `codex`. */
+  /** The list, by the name its file and a profile's pick go by: `claude`, `codex`, `opencode`. */
   readonly list: string
   /** The service an account is at, as a person reads it in a sentence: `Claude`, `Codex`. */
   readonly service: string
@@ -1177,4 +1235,6 @@ export interface AgentLogins {
    * had no reading: one with a reading has a plan. Unsaid: only a turn's refusal says so.
    */
   planEnded?(account: AgentAccount, env: NodeJS.ProcessEnv): string | undefined
+  /** For an agent whose account holds a login at each of several providers: an account is a person there, and its models are those of its logins. Unsaid: an account is one login, and {@link signIn} makes it. */
+  readonly providers?: AccountProviders
 }

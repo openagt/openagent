@@ -2,14 +2,17 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
 /**
- * The folder the installs a press runs put their programs in, with no admin: a coding agent's own
- * installer and gh's build both go to `~/.local/bin`. A shell started from a terminal often has it
- * on its PATH by the person's own setup; OpenAgent, started from anywhere, puts it there itself,
- * last, so what is installed after it started is found by its checks and its sessions alike.
+ * The folders the installs a press runs put their programs in, with no admin: most coding agents' own
+ * installers and gh's build go to `~/.local/bin`, OpenCode's installer to `~/.opencode/bin`. A shell
+ * started from a terminal often has them on its PATH by the person's own setup; OpenAgent, started from
+ * anywhere, puts them there itself, last, so what is installed after it started is found by its checks
+ * and its sessions alike.
  */
-export function withLocalBin(env: NodeJS.ProcessEnv): void {
-  const dir = join(env['HOME'] ?? homedir(), '.local', 'bin')
-  const path = env['PATH'] ?? ''
-  if (path.split(delimiter).includes(dir)) return
-  env['PATH'] = path ? `${path}${delimiter}${dir}` : dir
+const LOCAL_BINS = [join('.local', 'bin'), join('.opencode', 'bin')]
+
+/** Put the folders of {@link LOCAL_BINS} on the PATH of `env`, those it lacks. */
+export function withLocalBins(env: NodeJS.ProcessEnv): void {
+  const folders = (env['PATH'] ?? '').split(delimiter).filter(Boolean)
+  const missing = LOCAL_BINS.map(dir => join(env['HOME'] ?? homedir(), dir)).filter(dir => !folders.includes(dir))
+  if (missing.length > 0) env['PATH'] = [...folders, ...missing].join(delimiter)
 }

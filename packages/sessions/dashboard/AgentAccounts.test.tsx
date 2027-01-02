@@ -4,7 +4,7 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { standingWords } from './AgentAccounts.js'
 import { accountRows, accountUse, firstAccount, sessionAccounts, timeUntil } from './accounts.js'
-import { InstallAgent } from './setup.js'
+import { InstallAgent } from '@openagt/sessions/parts'
 
 const HOUR = 60 * 60_000
 const NOW = Date.parse('2026-10-22T12:00:00Z')
@@ -26,18 +26,18 @@ describe('Agent accounts', () => {
     const missing = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install' as const, command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
     const { host, callComputer } = hostAnswering({ install: { ok: true } })
     const onChanged = vi.fn()
-    const { rerender } = renderWithHost(<InstallAgent state={missing} onChanged={onChanged} />, host)
+    const { rerender } = renderWithHost(<InstallAgent state={missing} onChanged={onChanged} host={host} />, host)
     expect(screen.getByText('curl -fsSL https://claude.ai/install.sh | bash')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Install Claude Code' }))
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('install', { agent: 'claude-code' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    rerender(<InstallAgent state={{ ...missing, fixing: 'install' }} onChanged={onChanged} />)
+    rerender(<InstallAgent state={{ ...missing, fixing: 'install' }} onChanged={onChanged} host={host} />)
     expect(screen.getByRole('status').textContent).toBe('Installing Claude Code…')
-    rerender(<InstallAgent state={{ ...missing, failed: 'See https://claude.ai/status\ncurl: (6) Could not resolve host' }} onChanged={onChanged} />)
+    rerender(<InstallAgent state={{ ...missing, failed: 'See https://claude.ai/status\ncurl: (6) Could not resolve host' }} onChanged={onChanged} host={host} />)
     expect(screen.getByRole('link', { name: 'https://claude.ai/status' }).getAttribute('href')).toBe('https://claude.ai/status')
     expect(screen.getByRole('alert').textContent).toBe('See https://claude.ai/status\ncurl: (6) Could not resolve host')
     // An agent that is here, or whose fix is its log-in, has no install press: never a command of the computer's CLI run from the page.
-    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'sign-in', command: 'claude auth login', problem: '`claude` is not signed in.' } }} onChanged={onChanged} />)
+    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'sign-in', command: 'claude auth login', problem: '`claude` is not signed in.' } }} onChanged={onChanged} host={host} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
 

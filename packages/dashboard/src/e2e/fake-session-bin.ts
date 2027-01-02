@@ -29,7 +29,8 @@
 //   "fails"   the session fails;
 //   "images"  the session's coding agent makes two images in the copy, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
-//             reply, by their whole paths and by their names, beside a badge on the web and
+//             reply, by their whole paths and by their names, the chart once more by a link as
+//             ChatGPT hands over a file (`sandbox:`), beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
 //             `<own folder>/.openagent/go` before its reply, so its turn is certainly still going on;
 //   "scratch" the session's coding agent keeps a log and a screenshot in its session's scratch folder,
@@ -236,6 +237,10 @@ async function showImages(prompt: string, log: SessionLog, workspace: string, ex
     `![logo.svg](${join(workspace, 'logo.svg')})`,
     '',
     `![chart.png](${join(workspace, 'chart.png')})`,
+    '',
+    'Handed over, as ChatGPT links a file:',
+    '',
+    `[Download the chart (PNG)](sandbox:${join(workspace, 'chart.png')})`,
     '',
     'Your four lines:',
     '',

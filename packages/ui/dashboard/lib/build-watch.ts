@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { BUILD_META } from '../../src/build-header.js'
 
 /**
  * An open page and the OpenAgent it talks to, across an update (#2452), as Vike's deployment
- * synchronization (https://vike.dev/deploy-sync, #2637): every answer of OpenAgent's says the build
- * it serves (`BUILD_HEADER`, `src/build-header.ts`); the first the page hears, as it loads, is
- * its own. One that says another marks the page out of sync, and nothing more: the page goes on as
- * it is, and its next move to another page is a full page load into the new build (`use-route.ts`).
- * A file of the old build the page loads late and finds gone reloads it too (`missingFile`).
+ * synchronization (https://vike.dev/deploy-sync, #2637): the page names its own build
+ * (`BUILD_META`, `src/build-header.ts`), and every answer of OpenAgent's says the one it serves
+ * (`BUILD_HEADER`). One that says another marks the page out of sync, and nothing more: the page
+ * goes on as it is, with the modules it has (`use-modules.ts`), and its next move to another page is
+ * a full page load into the new build (`use-route.ts`). One that cannot go on reloads at once
+ * ({@link reloadOutdated}).
  * Settings › Updates, the page about the update, loads the new build at once (#2810).
  */
 
@@ -16,10 +18,15 @@ const listeners = new Set<() => void>()
 const browserReload = (): void => location.reload()
 let reload = browserReload
 
-/** What OpenAgent said its build is, on an answer. */
+/** The build this page is of, as it names it; none where Vite's dev server served it. */
+export function pageBuild(): string | undefined {
+  return document.querySelector<HTMLMetaElement>(`meta[name="${BUILD_META}"]`)?.content
+}
+
+/** What OpenAgent said its build is, on an answer: the page's own, where the page names none. */
 export function heardBuild(build: string | null): void {
   if (!build) return
-  mine ??= build
+  mine ??= pageBuild() ?? build
   if (build === (served ?? mine)) return
   served = build
   console.info(
@@ -45,19 +52,19 @@ export function reloadPage(): void {
   reload()
 }
 
-/** Where the page keeps the build it last reloaded from for a missing file. */
-const RELOADED_FROM = 'openagent:reloaded-for-missing-file'
+/** Where the page keeps the build {@link reloadOutdated} last reloaded it from. */
+const RELOADED_FROM = 'openagent:reloaded-from'
 
 /**
- * A file the page loads late (a chunk, a grammar, a module's part) did not load: when the page is out
- * of sync, it is the old build's, gone, and the page reloads into the new one. Once per build: a
- * page that reloaded and misses a file again stays, so a file missing for another reason loops no
- * reload. Whether it reloads.
+ * Reloads a page that cannot go on as it is, when it is out of sync: a file it loads late (a chunk, a
+ * grammar, a module's part) did not load, being the old build's, gone; or OpenAgent was updated
+ * before the page had its modules. Once per build: a page that reloaded and comes here again stays,
+ * so a file missing for another reason loops no reload. Whether it reloads.
  */
-export function missingFile(): boolean {
+export function reloadOutdated(): boolean {
   if (!isOutdated() || sessionStorage.getItem(RELOADED_FROM) === mine) return false
   sessionStorage.setItem(RELOADED_FROM, mine!)
-  console.info(`[openagent] a file of this page's build ${mine} is gone: reloading into ${served}`)
+  console.info(`[openagent] this page's build ${mine} cannot go on: reloading into ${served}`)
   reloadPage()
   return true
 }

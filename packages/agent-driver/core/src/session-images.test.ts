@@ -42,6 +42,15 @@ test('the images a message names that may be files: markdown and HTML, any addre
   assert.deepEqual(namedImages(text), ['logo.svg', '/abs/chart.png', 'file:///tmp/c.png', 'shots/my chart.png', 't.png', './shots/a.png', 'b.png'])
 })
 
+test('the images a message hands over by a link, as ChatGPT writes one: those alone, no other file and no link to a path', () => {
+  const text = [
+    '[Download the drawing (PNG)](sandbox:/home/me/ant.png), [`a[0]`](sandbox:/home/me/(b)/c.svg "A title") and [spaces](<sandbox:/home/me/my ant.webp>)',
+    '![shown](sandbox:/home/me/shown.png) ![shown](sandbox:/home/me/shown.png)',
+    '[the report](sandbox:/home/me/report.pdf) [changed](/repo/logo.png) [web](https://example.com/a.png)',
+  ].join('\n')
+  assert.deepEqual(namedImages(text), ['sandbox:/home/me/shown.png', 'sandbox:/home/me/ant.png', 'sandbox:/home/me/(b)/c.svg', 'sandbox:/home/me/my ant.webp'])
+})
+
 test("a message's image files are kept by the address it wrote, relative to the copy or whole; one not there, or no image, is not", async () => {
   const dir = await copy()
   try {
@@ -51,12 +60,13 @@ test("a message's image files are kept by the address it wrote, relative to the 
     await writeFile(join(dir, 'notes.png'), 'not a picture')
     const store = memoryStore()
     const images = new SessionImages(dir, store.keep)
-    const text = `![logo](logo.svg)\n\n![chart](${join(dir, 'chart.png')})\n\n![again](${pathToFileURL(join(dir, 'chart.png')).href})\n\n![spaces](<my chart.png>)\n\n![gone](gone.png) ![notes](notes.png) ![web](https://example.com/x.png)`
+    const text = `![logo](logo.svg)\n\n![chart](${join(dir, 'chart.png')})\n\n![again](${pathToFileURL(join(dir, 'chart.png')).href})\n\n![spaces](<my chart.png>)\n\n![gone](gone.png) ![notes](notes.png) ![web](https://example.com/x.png)\n\n[Download](sandbox:${join(dir, 'chart.png')}) [gone](sandbox:/gone/ant.png)`
     assert.deepEqual(await images.of({ type: 'text', text }), [
       { name: 'svg-name.svg', path: 'logo.svg' },
       { name: 'png-name.png', path: join(dir, 'chart.png') },
       { name: 'png-name.png', path: pathToFileURL(join(dir, 'chart.png')).href },
       { name: 'png-name.png', path: 'my chart.png' },
+      { name: 'png-name.png', path: `sandbox:${join(dir, 'chart.png')}` },
     ])
     // With no copy, a relative name names nothing.
     assert.deepEqual(await new SessionImages(undefined, store.keep).of({ type: 'text', text: '![logo](logo.svg)' }), [])

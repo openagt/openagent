@@ -10,9 +10,9 @@ import { sessionsServer } from './server.js'
 
 export type { AgentOffered }
 
-/** The coding agents of the distribution, in its order; `undefined` until OpenAgent has answered. */
-export function useAgents(): AgentOffered[] | undefined {
-  return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [], { remember: 'agents-said', stored: true })
+/** The coding agents of the distribution, in its order; `undefined` until OpenAgent has answered. Asked again as `again` changes: one was installed. */
+export function useAgents(again = 0): AgentOffered[] | undefined {
+  return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [again], { remember: 'agents-said', stored: true })
 }
 
 /** The agent a session's record names, by its id; none for one the distribution does not have. */
@@ -69,20 +69,23 @@ export interface CodingAgent {
   /** Its mark, as SVG markup in the text's colour. */
   logo?: string
   /** Its models, each with the levels of effort it takes, in the agent's order: none for a model that takes none. */
-  models: { value: string; label: string; efforts?: readonly DriverEffort[] }[]
+  models: { value: string; label: string; efforts?: readonly DriverEffort[]; /** Its provider may use what is sent to it to improve the model. */ mayTrain?: true }[]
   modelsNote?: string
+  /** Its program is not on this computer. */
+  missing?: true
 }
 
 /**
  * Every coding agent with the models it lists (#1902), for a module that lets a person pick one
- * or names the one a session was on, so what it says is what the agent says.
+ * or names the one a session was on, so what it says is what the agent says. Asked again as `again` changes ({@link useAgents}).
  */
-export function useCodingAgents(): CodingAgent[] {
-  return (useAgents() ?? []).map(agent => ({
+export function useCodingAgents(again = 0): CodingAgent[] {
+  return (useAgents(again) ?? []).map(agent => ({
     value: agent.id,
     label: agent.label,
     ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
-    models: agent.models.models.map(m => ({ value: m.id, label: m.name, ...(m.efforts !== undefined && m.efforts.length > 0 ? { efforts: m.efforts } : {}) })),
+    models: agent.models.models.map(m => ({ value: m.id, label: m.name, ...(m.efforts !== undefined && m.efforts.length > 0 ? { efforts: m.efforts } : {}), ...(m.mayTrain ? { mayTrain: true as const } : {}) })),
+    ...('error' in agent.models && agent.models.missing ? { missing: true as const } : {}),
     ...('error' in agent.models ? { modelsNote: agent.models.missing ? `${agent.label} is not installed.` : agent.models.error } : agent.models.models.length === 0 ? { modelsNote: 'No models listed' } : {}),
   }))
 }
