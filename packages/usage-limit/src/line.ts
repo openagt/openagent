@@ -19,12 +19,18 @@ export function pointsOf(days: number): number {
   return days * DAY_POINTS
 }
 
-/** Where the line is, in words: "1½ days behind an even pace", "½ day ahead of an even pace", "an even pace". */
-export function paceName(days: number): string {
-  if (days === 0) return 'an even pace'
-  const far = Math.abs(days)
-  const whole = Math.floor(far)
-  return `${whole === 0 ? '' : whole}${far === whole ? '' : '½'} day${far > 1 ? 's' : ''} ${days < 0 ? 'behind' : 'ahead of'} an even pace`
+/** How much of an account's week automations may have used once `elapsed` percent of it has gone by, 0-100, `offset` points from an even pace the line. */
+export function limitAt(elapsed: number, offset: number): number {
+  return Math.min(Math.max(elapsed + offset, 0), 100)
+}
+
+/** What the line keeps for the person by the end of an account's week, in words: "At least 14% of each week", "Nothing in the last ½ day of the week". */
+export function keptWords(days: number): string {
+  if (days < 0) return `At least ${Math.round(pointsOf(-days))}% of each week`
+  if (days === 0) return 'Nothing by the end of the week'
+  const whole = Math.floor(days)
+  const number = `${whole === 0 ? '' : whole}${days === whole ? '' : '½'}`
+  return `Nothing in the last ${days === 1 ? 'day' : `${number} day${days > 1 ? 's' : ''}`} of the week`
 }
 
 /**

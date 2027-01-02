@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { CodeWords, ACCOUNTS_SETTINGS, SavedMark, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
 import { useCodingAgentAccounts } from '@openagt/sessions/parts'
-import { MAX_DAYS, daysOf, paceName, pointsOf } from '../src/line.js'
+import { MAX_DAYS, daysOf, keptWords, pointsOf } from '../src/line.js'
 import { AccountStandings } from './AccountStandings.js'
+import { WeekChart } from './WeekChart.js'
 import { readLine, saveLine } from './line.js'
 
-// Settings › Usage limit (#3356): where automations stop on every account of this computer, as days
-// behind or ahead of an even pace, and under it where each account stands with the line there. One
-// line for the computer, whoever's account it is and whoever the session is for.
+// Settings › Usage limit (#3356, #3470): how much of every account of this computer automations leave
+// for the person, what that makes of an account's week, and where each account stands now. It is all
+// said as what is left, as every usage bar is (#3230): a part of it is kept for the person, and with
+// no more than that left the limit is reached. One line for the computer, whoever's account it is and
+// whoever the session is for.
 
 /** How long the line rests before it is saved: a drag is many changes. */
 const SAVE_DELAY_MS = 500
 
-const ABOUT = 'Beta. Keeps usage for the sessions you start: automations start no new sessions on an account that is used faster than the pace below.'
+const ABOUT = 'Beta. Keeps part of each account’s weekly usage for you. When no more than that is left, the limit is reached: automations start no new sessions on the account. The sessions you start are never limited.'
 
 export function LimitSettings() {
   const host = useModuleHost()
@@ -65,7 +68,14 @@ export function LimitSettings() {
   return (
     <SettingsSection description={ABOUT}>
       <Slot of={line} shape={<SettingsRowShapes rows={1} />}>
-        {() => days !== undefined && <PaceSlider days={days} saved={saved} disabled={down} onMove={move} />}
+        {() =>
+          days !== undefined && (
+            <div className="flex flex-col gap-6">
+              <KeptSlider days={days} saved={saved} disabled={down} onMove={move} />
+              <WeekChart offset={pointsOf(days)} />
+            </div>
+          )
+        }
       </Slot>
       {line.failing && read === undefined && (
         <p role="alert" className="text-xs text-danger">
@@ -98,40 +108,35 @@ export function LimitSettings() {
   )
 }
 
-/** The whole days the track marks, an even pace in its middle. */
-const MARKS = Array.from({ length: 2 * Math.floor(MAX_DAYS) + 1 }, (_, at) => at - Math.floor(MAX_DAYS))
-
-/** The line as a slider in half days: where it is, in words, at the end of its label's row, and what its two ends and its middle are under it. */
-function PaceSlider({ days, saved, disabled, onMove }: { days: number; saved: boolean; disabled: boolean; onMove: (days: number) => void }) {
-  const said = paceName(days)
+/**
+ * How much is kept for the person, as a slider in half days: more of it to the right, so it runs
+ * against the line, which is further behind an even pace the more is kept. What it comes to by the
+ * end of a week is said in words at the end of its label's row.
+ */
+function KeptSlider({ days, saved, disabled, onMove }: { days: number; saved: boolean; disabled: boolean; onMove: (days: number) => void }) {
+  const said = keptWords(days)
   return (
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-        <label htmlFor="usage-limit-pace" className="text-sm font-medium">
-          Automations’ pace
-        </label>
-        <span className="block text-sm font-medium first-letter:uppercase">{said}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 text-sm font-medium">
+        <label htmlFor="usage-limit-kept">Kept for you</label>
+        <span>{said}</span>
       </div>
-      <p className="mt-0.5 text-xs text-faint-foreground">An even pace spreads an account’s weekly usage evenly over 7 days. The further behind it you set automations, the more usage is left for you.</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">The most is kept when an account’s week starts, then less every day, so that automations can’t use up the week in its first days.</p>
       {/* A real `<input type="range">`, so it is draggable and keyboard-operable. A native thumb is held within its
-          input's box, so the input reaches half a thumb past the track at each end: the thumb's middle is on the marks. */}
-      <div className="relative mt-3 flex h-8 items-center max-md:h-11">
-        <div aria-hidden className="relative h-1.5 w-full rounded-full bg-foreground/10">
-          {MARKS.map(day => (
-            <span key={day} className={cn('absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2', day === 0 ? 'h-3.5 rounded-full bg-foreground/50' : 'h-1.5 bg-foreground/20')} style={{ left: `${((day + MAX_DAYS) / (2 * MAX_DAYS)) * 100}%` }} />
-          ))}
-        </div>
+          input's box, so the input reaches half a thumb past the track at each end: the thumb's middle is on the track's ends. */}
+      <div className="relative mt-2 flex h-8 items-center max-md:h-11">
+        <div aria-hidden className="h-1.5 w-full rounded-full bg-foreground/10" />
         <input
-          id="usage-limit-pace"
-          name="usage-limit-pace"
+          id="usage-limit-kept"
+          name="usage-limit-kept"
           type="range"
           min={-MAX_DAYS}
           max={MAX_DAYS}
           step={0.5}
-          value={days}
+          value={-days}
           disabled={disabled}
           aria-valuetext={said}
-          onChange={event => onMove(Number(event.target.value))}
+          onChange={event => onMove(0 - Number(event.target.value))}
           className={cn(
             'absolute inset-y-0 -left-1.75 h-full w-[calc(100%+--spacing(3.5))] cursor-grab appearance-none bg-transparent outline-none active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50',
             '[&::-webkit-slider-runnable-track]:bg-transparent',
@@ -146,9 +151,8 @@ function PaceSlider({ days, saved, disabled, onMove }: { days: number; saved: bo
       </div>
       <div className="relative">
         <div aria-hidden className="flex justify-between text-xs text-muted-foreground">
-          <span>3½ days behind</span>
-          <span className="absolute left-1/2 -translate-x-1/2">Even pace</span>
-          <span>3½ days ahead</span>
+          <span>More for automations</span>
+          <span>More for you</span>
         </div>
         {saved && <SavedMark under />}
       </div>

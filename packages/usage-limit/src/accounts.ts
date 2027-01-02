@@ -49,10 +49,10 @@ export function whyNotOn(windows: readonly UsageWindow[] | undefined, { now, mod
 
 /** Where automations stand on an account, as Settings › Usage limit says it. */
 export type Standing =
-  /** They can start on it until `stopsAt` percent of its week is left; with no `stopsAt`, it has no week: until its month is used up. */
-  | { state: 'open'; stopsAt?: number }
-  /** It is past the line, `stopsAt` percent left: they wait until `until`, epoch ms, when the line gets to what is left, if nothing more is used. */
-  | { state: 'waits'; stopsAt: number; until: number }
+  /** They can start on it until only the `kept` percent of its week is left; with no `kept`, it has no week: until its month is used up. */
+  | { state: 'open'; kept?: number }
+  /** Only what is kept for the person is left, `kept` percent of its week: they wait until `until`, epoch ms, when less than what is left is kept, if nothing more is used. */
+  | { state: 'waits'; kept: number; until: number }
   /** Nothing of it is left, for anyone, until `resetsAt`, when the reading said. */
   | { state: 'used-up'; resetsAt?: number }
   /** Its usage cannot be told, so nothing starts on it. */
@@ -72,10 +72,10 @@ export function standingOn(windows: readonly UsageWindow[] | undefined, { now, o
   const status = usageBoundaryStatus({ windows: current, now, limitOffset: offset })
   if (status === undefined) return { state: 'unread' }
   const { boundary, limit, reached } = status
-  const stopsAt = 100 - limit.percent
-  if (!reached) return { state: 'open', stopsAt }
+  const kept = 100 - limit.percent
+  if (!reached) return { state: 'open', kept }
   // The line gets there once an even pace has spent as much as is used, less the line's offset; past the week's end, in the next one, with nothing used.
   const even = week.percentUsed - offset
   const [from, share] = even < 100 ? [boundary.startsAt, even] : [boundary.resetsAt, -offset]
-  return { state: 'waits', stopsAt, until: from + (share / 100) * USAGE_WEEK_MS }
+  return { state: 'waits', kept, until: from + (share / 100) * USAGE_WEEK_MS }
 }

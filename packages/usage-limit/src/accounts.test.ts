@@ -40,10 +40,10 @@ test("a reading's windows by the words a person knows them by; one whose reset h
 
 test('an account has room under the line: below 0 the line stops short of the boundary, above 0 it borrows from the days ahead', () => {
   assert.equal(whyNotOn([week(10)], ON_BOUNDARY), undefined)
-  assert.match(whyNotOn([week(104)], ON_BOUNDARY)!, / has 0% left: /, 'never less than none')
-  assert.match(whyNotOn([week(60)], ON_BOUNDARY)!, /^Current week \(all models\) has 40% left: on day 4 of the week automations stop at 57% left$/)
+  assert.match(whyNotOn([week(104)], ON_BOUNDARY)!, / has 0% left, /, 'never less than none')
+  assert.match(whyNotOn([week(60)], ON_BOUNDARY)!, /^Current week \(all models\) has 40% left, and 57% is kept for you on day 4 of the week$/)
   assert.equal(whyNotOn([week(60)], { now: NOW, offset: 20 }), undefined)
-  assert.match(whyNotOn([week(40)], { now: NOW, offset: pointsOf(-1) })!, / automations stop at 71% left \(1 day behind an even pace\)$/)
+  assert.match(whyNotOn([week(40)], { now: NOW, offset: pointsOf(-1) })!, / has 60% left, and 71% is kept for you on day 4 of the week$/)
 })
 
 test("the week of the session's own model counts too, and no other model's", () => {
@@ -64,15 +64,15 @@ test('with no reading, or a week whose reset nobody knows, nothing starts: there
   assert.equal(whyNotOn([{ window: 'seven_day', percentUsed: 10 }], ON_BOUNDARY), unread)
 })
 
-test('where automations stand on an account: open until the line, waiting until the line gets to what is left, used up, or not known', () => {
+test('where automations stand on an account: open until only what is kept is left, waiting until less is kept, used up, or not known', () => {
   const at = (windows: UsageWindow[] | undefined, days: number) => standingOn(windows, { now: NOW, offset: pointsOf(days) })
-  const rounded = (standing: ReturnType<typeof at>) => ('stopsAt' in standing && standing.stopsAt !== undefined ? { ...standing, stopsAt: Math.round(standing.stopsAt) } : standing)
-  assert.deepEqual(rounded(at([week(10)], 0)), { state: 'open', stopsAt: 57 })
+  const rounded = (standing: ReturnType<typeof at>) => ('kept' in standing && standing.kept !== undefined ? { ...standing, kept: Math.round(standing.kept) } : standing)
+  assert.deepEqual(rounded(at([week(10)], 0)), { state: 'open', kept: 57 })
   // Three days into the week, four days' worth used: a day until an even pace is there, two with the line a day behind it.
-  assert.deepEqual(rounded(at([week(400 / 7)], 0)), { state: 'waits', stopsAt: 57, until: NOW + DAY })
-  assert.deepEqual(rounded(at([week(400 / 7)], -1)), { state: 'waits', stopsAt: 71, until: NOW + 2 * DAY })
+  assert.deepEqual(rounded(at([week(400 / 7)], 0)), { state: 'waits', kept: 57, until: NOW + DAY })
+  assert.deepEqual(rounded(at([week(400 / 7)], -1)), { state: 'waits', kept: 71, until: NOW + 2 * DAY })
   // So much used that the line does not get there this week: a day into the next.
-  assert.deepEqual(rounded(at([week(95)], -1)), { state: 'waits', stopsAt: 71, until: NOW + 5 * DAY })
+  assert.deepEqual(rounded(at([week(95)], -1)), { state: 'waits', kept: 71, until: NOW + 5 * DAY })
   assert.deepEqual(at([week(100)], 1), { state: 'used-up', resetsAt: NOW + 4 * DAY })
   assert.deepEqual(at([{ window: 'thirty_day', percentUsed: 99, resetsAt: NOW + 20 * DAY }], -1), { state: 'open' })
   assert.deepEqual(at([{ window: 'thirty_day', percentUsed: 100, resetsAt: NOW + 20 * DAY }], 1), { state: 'used-up', resetsAt: NOW + 20 * DAY })

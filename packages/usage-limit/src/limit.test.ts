@@ -5,7 +5,7 @@ import { createPlugins, type Plugins } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AutomationRoom, AutomationsPlugin } from '@openagt/automations/plugin'
-import { LINE, daysOf, paceName, pointsOf } from './line.js'
+import { LINE, daysOf, keptWords, limitAt, pointsOf } from './line.js'
 import usageLimitModule from './module.js'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
@@ -42,7 +42,7 @@ test("on, a session goes on the first account under the computer's one line, who
   await plugins.settings.set(LINE, pointsOf(-1))
   const none = (await room(plugins, [ROM, DANI], used)).room
   assert.ok('reason' in none)
-  assert.match(none.reason, /^automations can use no account now \(This computer: .* automations stop at 71% left \(1 day behind an even pace\); Dani: .*\)$/)
+  assert.match(none.reason, /^automations can use no account now \(This computer: .* 71% is kept for you on day 4 of the week; Dani: .*\)$/)
   await plugins.settings.set(LINE, 30)
   assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'This computer' }, read: ['This computer'] }, 'the first has room: the next is not read')
 })
@@ -51,7 +51,7 @@ test('an added account is held to how full it is now, not to what its last sessi
   const added = { ...DANI, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + 4 * DAY }], windowsAt: NOW - DAY }
   const { room: none } = await room(distribution(true), [added], { Dani: 90 })
   assert.ok('reason' in none)
-  assert.match(none.reason, /Dani: Current week \(all models\) has 10% left/)
+  assert.match(none.reason, /Dani: Current week \(all models\) has 10% left,/)
 })
 
 test('an account that cannot be read now is passed over, and with no other the session waits', async () => {
@@ -68,15 +68,26 @@ test('the line is held to half days, three and a half either way, and anything b
   assert.equal(LINE.parse('7'), undefined)
 })
 
-test('the line in words: how many days behind or ahead of an even pace', () => {
-  assert.deepEqual([-3.5, -1, -0.5, 0, 0.5, 1.5, 2].map(paceName), [
-    '3½ days behind an even pace',
-    '1 day behind an even pace',
-    '½ day behind an even pace',
-    'an even pace',
-    '½ day ahead of an even pace',
-    '1½ days ahead of an even pace',
-    '2 days ahead of an even pace',
+test("what the line keeps for the person by the end of an account's week, in words", () => {
+  assert.deepEqual([-3.5, -1, -0.5, 0, 0.5, 1, 1.5, 2].map(keptWords), [
+    'At least 50% of each week',
+    'At least 14% of each week',
+    'At least 7% of each week',
+    'Nothing by the end of the week',
+    'Nothing in the last ½ day of the week',
+    'Nothing in the last day of the week',
+    'Nothing in the last 1½ days of the week',
+    'Nothing in the last 2 days of the week',
   ])
   assert.deepEqual([-3.5, -0.5, 0, 2].map(days => daysOf(pointsOf(days))), [-3.5, -0.5, 0, 2])
+})
+
+test('the words are true of the limit: what it leaves at the end of a week, and when it reaches the whole of it', () => {
+  const dayOf = (days: number): number => days * (100 / 7)
+  assert.equal(Math.round(100 - limitAt(100, pointsOf(-1))), 14)
+  assert.equal(limitAt(100, 0), 100)
+  for (const days of [0.5, 1, 1.5, 2]) {
+    assert.ok(limitAt(dayOf(7 - days) + 0.001, pointsOf(days)) >= 100, `${days}`)
+    assert.ok(limitAt(dayOf(7 - days) - 0.1, pointsOf(days)) < 100, `${days}`)
+  }
 })

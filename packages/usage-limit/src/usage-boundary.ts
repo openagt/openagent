@@ -1,5 +1,5 @@
 import { boundaryFromResetsAt, type DriverAccountUsageWindow, type UsageBoundary } from '@openagt/agent-driver/browser'
-import { daysOf, paceName } from './line.js'
+import { limitAt } from './line.js'
 
 /**
  * The stand-down: unattended work stops once a window in force passes the boundary plus the line. The boundary, how
@@ -82,10 +82,10 @@ export function usageBoundaryStatus(input: {
     return name !== undefined && model.includes(name)
   })
 
-  // Clamped, so a limit dragged past either end of the week stops at the week rather than
+  // Clamped (`limitAt`), so a limit dragged past either end of the week stops at the week rather than
   // becoming unreachable (which would read as "never stop") or negative (as "always stopped").
   const offset = input.limitOffset ?? 0
-  const limit: UsageLimit = { percent: Math.min(Math.max(boundary.percent + offset, 0), 100), offset }
+  const limit: UsageLimit = { percent: limitAt(boundary.percent, offset), offset }
 
   const windows = inForce.map(w => ({
     label: w.label,
@@ -103,16 +103,14 @@ export type UsageDecision = { start: true } | { start: false; reason: string }
 
 /**
  * The gate the tick asks before it spends: no reading, or a week the reader cannot place, is
- * "we do not know", and unattended work stands down on not knowing. A reached window names the
- * line it stopped at, the offset included, so a stand-down reads as a setting and not as a bug.
+ * "we do not know", and unattended work stands down on not knowing. A reached window says how much
+ * is kept for the person, as Settings › Usage limit does, so a stand-down reads as a setting and not as a bug.
  */
 export function usageHeadroom(status: UsageBoundaryStatus | undefined): UsageDecision {
   if (!status) return { start: false, reason: USAGE_UNREAD }
   const reached = status.reached
   if (!reached) return { start: true }
   const { limit, boundary } = status
-  const days = daysOf(limit.offset)
-  const moved = days === 0 ? '' : ` (${paceName(days)})`
-  const left = (used: number): string => `${Math.max(0, Math.round(100 - used))}% left`
-  return { start: false, reason: `${reached.label} has ${left(reached.percentUsed)}: on day ${boundary.day} of the week automations stop at ${left(limit.percent)}${moved}` }
+  const left = (used: number): string => `${Math.max(0, Math.round(100 - used))}%`
+  return { start: false, reason: `${reached.label} has ${left(reached.percentUsed)} left, and ${left(limit.percent)} is kept for you on day ${boundary.day} of the week` }
 }

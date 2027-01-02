@@ -37,11 +37,16 @@ function saves(call: ReturnType<typeof show>): unknown[] {
   return call.mock.calls.filter(([name]) => name === 'saveLine').map(([, input]) => (input as { points: unknown }).points)
 }
 
-const slider = async () => (await screen.findByRole('slider', { name: 'Automations’ pace' })) as HTMLInputElement
-const drag = (to: HTMLInputElement, days: number) => fireEvent.change(to, { target: { value: String(days) } })
-/** Each account's row, by its words, and where the line is on its bar. */
-const rows = () => within(screen.getByRole('list', { name: 'Accounts' })).getAllByRole('listitem').map(row => row.textContent)
-const lines = () => within(screen.getByRole('list', { name: 'Accounts' })).getAllByRole('listitem').map(row => row.querySelector<HTMLElement>('[data-line]')?.style.left)
+const slider = async () => (await screen.findByRole('slider', { name: 'Kept for you' })) as HTMLInputElement
+/** Drag it to where the line is `days` from an even pace: the slider runs the other way, towards more kept. */
+const drag = (to: HTMLInputElement, days: number) => fireEvent.change(to, { target: { value: String(-days) } })
+const items = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('listitem')
+/** Each account's row, by its words. */
+const rows = () => items('Accounts').map(row => row.textContent)
+/** What each account's bar shows: how much of the account is kept for the person, then how much automations can use. */
+const bars = () => items('Accounts').map(row => ['[data-kept]', '[data-automations]'].map(part => Math.round(parseFloat(row.querySelector<HTMLElement>(part)?.style.width ?? '0'))))
+/** How much is kept at the end of each day of a week, as the chart says it. */
+const week7 = () => items('Kept for you at the end of each day of an account’s week').map(day => day.textContent)
 
 beforeEach(() => {
   accounts = [account('Rom', { windows: week(11, 6) })]
@@ -58,15 +63,15 @@ test('the module adds Settings › Usage limit, and nothing else', () => {
   expect(definition.hooks['ui.view']!.map(view => [view.place, view.id])).toEqual([['settings.section', 'usage-limit']])
 })
 
-describe('the line, in days from an even pace', () => {
+describe('how much is kept for the person', () => {
   test("it is this computer's, read in no project, and said in words", async () => {
     const call = show(-1)
     const line = await slider()
-    expect([line.value, line.min, line.max, line.step]).toEqual(['-1', '-3.5', '3.5', '0.5'])
-    expect(line.getAttribute('aria-valuetext')).toBe('1 day behind an even pace')
-    expect(screen.getByText('1 day behind an even pace')).toBeTruthy()
+    expect([line.value, line.min, line.max, line.step]).toEqual(['1', '-3.5', '3.5', '0.5'])
+    expect(line.getAttribute('aria-valuetext')).toBe('At least 14% of each week')
+    expect(screen.getByText('At least 14% of each week')).toBeTruthy()
     expect(call).toHaveBeenCalledWith('line', {})
-    expect(screen.getByText(/^Beta\. Keeps usage for the sessions you start/)).toBeTruthy()
+    expect(screen.getByText(/^Beta\. Keeps part of each account’s weekly usage for you\./)).toBeTruthy()
   })
 
   test('while it is read, the section says so', () => {
@@ -80,12 +85,20 @@ describe('the line, in days from an even pace', () => {
     const call = show(-1)
     const line = await slider()
     for (const days of [-0.5, 0, 0.5]) drag(line, days)
-    expect(screen.getByText('½ day ahead of an even pace')).toBeTruthy()
+    expect(screen.getByText('Nothing in the last ½ day of the week')).toBeTruthy()
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
     expect(saves(call)).toEqual([points(0.5)])
     drag(line, 1.5)
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByText('1½ days ahead of an even pace')).toBeTruthy()
+    expect(screen.getByText('Nothing in the last 1½ days of the week')).toBeTruthy()
+  })
+
+  test('the chart says how much is still kept as each day of a week ends, and follows the slider', async () => {
+    show(-1)
+    const line = await slider()
+    expect(week7()).toEqual(['Day 1 100%', 'Day 2 86%', 'Day 3 71%', 'Day 4 57%', 'Day 5 43%', 'Day 6 29%', 'Day 7 14%'])
+    drag(line, 1)
+    expect(week7()).toEqual(['Day 1 71%', 'Day 2 57%', 'Day 3 43%', 'Day 4 29%', 'Day 5 14%', 'Day 6 0%', 'Day 7 0%'])
   })
 
   test('moved and the page left at once, it is saved all the same', async () => {
@@ -100,7 +113,7 @@ describe('the line, in days from an even pace', () => {
     const line = await slider()
     drag(line, 2)
     expect((await screen.findByRole('alert')).textContent).toBe('Could not save the limit: a line is a number of percentage points')
-    expect(line.value).toBe('-1')
+    expect(line.value).toBe('1')
   })
 
   test('a save that could not even be asked says why, and the next one still saves', async () => {
@@ -127,7 +140,7 @@ describe('the line, in days from an even pace', () => {
 })
 
 describe('where each account stands', () => {
-  test('whether automations can use it now, or have reached the limit and until when they wait, with the line on its bar', async () => {
+  test('what is left, what of it is kept, whether the limit is reached, and what automations do', async () => {
     accounts = [
       account('Rom', { windows: week(11, 6) }),
       account('Suleiman', { windows: week(4, 3.5) }),
@@ -139,28 +152,37 @@ describe('where each account stands', () => {
     ]
     show(-1)
     await slider()
+    expect(screen.getByText('Automations can use 2 of 7')).toBeTruthy()
     expect(rows()).toEqual([
-      // 11% used and a day behind: once 11% + 1/7 of the week has gone by, 1.77 days into it, to the next quarter of an hour.
-      'Rom89% leftLimit reached, wait until Thu 1:30pm',
-      'Suleiman96% leftCan use it until 64% is left',
-      'Dani0% leftUsed up, resets Sun 7:00pm',
-      'Dani_4Refused, next try in 1 h',
-      'Sulieman99% leftCan use it until the month is used up',
-      'NewWait until its usage can be read',
-      'Old99% leftWait until its usage can be read',
+      // 11% used and a day's worth kept to the end: once 11% + 1/7 of the week has gone by, 1.77 days into it, to the next quarter of an hour.
+      'Rom89% left100% kept for youLimit reachedAutomations wait until Thu 1:30pm',
+      'Suleiman96% left64% kept for youLimit not reachedAutomations can use 32%',
+      'Dani0% leftUsed upNobody can use it until Sun 7:00pm',
+      'Dani_4Refused, next try in 1 hAutomations can’t use it now',
+      'Sulieman99% left0% kept for youNo weekly limitAutomations can use 99%',
+      'NewUsage unknownAutomations wait until it can be read',
+      'Old99% leftUsage unknownAutomations wait until it can be read',
     ])
-    expect(lines().map(left => left && Math.round(parseFloat(left)))).toEqual([100, 64, undefined, undefined, undefined, undefined, undefined])
+    expect(bars()).toEqual([[89, 0], [64, 32], [0, 0], [0, 0], [0, 99], [0, 0], [99, 0]])
   })
 
-  test('the accounts follow the line as it is dragged, before it is saved', async () => {
+  test('the accounts follow the slider as it is dragged, before it is saved', async () => {
     const call = show(-1)
     const line = await slider()
-    expect(rows()).toEqual(['Rom89% leftLimit reached, wait until Thu 1:30pm'])
+    expect(rows()).toEqual(['Rom89% left100% kept for youLimit reachedAutomations wait until Thu 1:30pm'])
     drag(line, 0)
-    expect(rows()).toEqual(['Rom89% leftCan use it until 86% is left'])
+    expect(rows()).toEqual(['Rom89% left86% kept for youLimit not reachedAutomations can use 3%'])
     drag(line, 3.5)
-    expect(rows()).toEqual(['Rom89% leftCan use it until 36% is left'])
+    expect(rows()).toEqual(['Rom89% left36% kept for youLimit not reachedAutomations can use 53%'])
     expect(saves(call)).toEqual([])
+  })
+
+  test('an account automations can use is never said to have 0% for them', async () => {
+    // A day into its week, 14.1% of it used: under the line by less than the percent its numbers are said in.
+    accounts = [account('Rom', { windows: week(14.1, 6) })]
+    show(0)
+    await slider()
+    expect(rows()).toEqual(['Rom86% left86% kept for youLimit not reachedAutomations can use 1%'])
   })
 
   test('with no account, it says so and leads to where one is added', async () => {
