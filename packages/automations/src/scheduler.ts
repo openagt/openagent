@@ -3,13 +3,13 @@ import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker, type SessionCard } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount, type DriverReadiness } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
-import { AGENTS, AGENT_LABELS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
+import { AGENTS, AGENT_LABELS, CHECK_TIMEOUT_MS, DEFAULT_AGENT, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isAgent, isTime, type AgentName } from './names.js'
 import { inFlight, lastSessions, lastStart, type LastSession } from './records.js'
 import { readSchedule, type Schedule, type Automation, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedAutomation, type State, type TickRecord } from './state.js'
@@ -17,7 +17,7 @@ import { atStartOf, startRef } from './start-point.js'
 import { automationRoom } from './automation-room.js'
 import type { Handed } from './handed.js'
 import { sharedInGit } from './automation.js'
-import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
+import { glance, mayGoOn, startNow, tick, type MayStartDeps, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
 import { Signals } from './signals.js'
 
@@ -120,18 +120,43 @@ export async function agentReady(plugins: PackagePlugins, repo: string, agent: A
   return { problems: [`${AGENT_LABELS[agent]} is switched off: switch its plugin on in Settings › Plugins.`], warnings: [] }
 }
 
+/** What says whether a session of `repo` may go now, on the real project: its coding agent, its accounts, and the plugins that limit automations. */
+function mayStartDeps(repo: string, { plugins, settings, stopped }: Wiring): MayStartDeps {
+  return {
+    now: () => new Date(),
+    ready: (agent, { caller, profile }) => agentReady(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
+    // All of the person's accounts on the agent; a teammate's and the shared ones for a session that is theirs.
+    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
+    usage: (agent, account) => readAccountUsage(plugins, agent, account),
+    // Where the plugins that limit unattended work let a session go, the usage limit's among them.
+    limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
+    roleNow: async caller => withRoleNow(await readTeam(teamPath(process.env)), caller),
+    ...(stopped ? { stopped } : {}),
+  }
+}
+
+/**
+ * Whether the ended session of `card`, kept at `home`, may go on now with nobody having asked it to, as a tick asks for a
+ * session its automation resumes: the account it goes on with, where one is picked for it, or why it may not.
+ */
+export async function mayGoOnByItself(home: string, card: SessionCard, handed: Handed): Promise<{ reason: string } | { account?: string }> {
+  const agent = card.driver ?? DEFAULT_AGENT
+  return isAgent(agent) ? mayGoOn(mayStartDeps(home, handed), card, agent) : { reason: `the session runs on ${agent}, which OpenAgent cannot start` }
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a session of `agent-runner` per start. */
 function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const { plugins, settings } = wiring
   const git = wiring.git ?? nodeGitRunner()
   const log = wiring.log ?? (() => {})
-  const now = (): Date => new Date()
+  const may = mayStartDeps(repo, wiring)
+  const { now } = may
   const host = hostname()
   return {
+    ...may,
     state,
     schedule,
     host,
-    now,
     sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: computerBooted(), now, log }),
     atStart: atStartOf(repo, fetchingAsSessionsAccount(repo, plugins, git)),
     check: (shell, lastRun, switchedOn) => checkAsSessions(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
@@ -140,12 +165,6 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
     inFlight: automation => inFlight(repo, automation, schedule, host),
     findSession: async id => findSession(await sessionHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await sessionHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: (agent, { caller, profile }) => agentReady(plugins, repo, agent, settings !== undefined ? { on: { profile, caller, settings: caller !== undefined ? settingsAs(settings, caller) : settings } } : {}),
-    // All of the person's accounts on the agent; a teammate's and the shared ones for a session that is theirs.
-    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
-    usage: (agent, account) => readAccountUsage(plugins, agent, account),
-    // Where the plugins that limit unattended work let a session go, the usage limit's among them.
-    limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
     mint: () => sessionIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
@@ -155,11 +174,9 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
       const team = await readTeam(teamPath(process.env))
       return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? ownersOf(team).map(owner => owner.login) : []) : undefined)
     },
-    roleNow: async caller => withRoleNow(await readTeam(teamPath(process.env)), caller),
     // A teammate's session is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
     spawn: ({ caller, ...session }) => spawnSession(repo, { ...session, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
     resume: async session => spawnResume(await sessionHome(repo, session.id), session),
-    ...(wiring.stopped ? { stopped: wiring.stopped } : {}),
     log,
   }
 }

@@ -8,8 +8,9 @@ import { errorMessage } from '@openagt/git'
  *
  * A row that is neither is tried again at the next looks. Open after {@link LATE_MS}, it is missed: a bug, said in the log
  * once, and `late` on its row until it leaves. It is never handed over late in silence (#3040, Rom: "I'd rather have it
- * loudly fail instead of a silent recover"). Two waits are none: for a session the scheduler was told to start or wake, which
- * is the scheduler's to say, and for the next wake of an ended session, of words written to a person.
+ * loudly fail instead of a silent recover"). Three waits are none: for a session the scheduler was told to start or wake, which
+ * is the scheduler's to say; for the next wake of an ended session, of words written to a person; and of a pushed commit, for when
+ * its ended session may go on by itself (#3484). A commit is a row as a comment is, and needs no 👀: GitHub has none on one.
  *
  * Kept by each check with what else it knows: a project's (`replies.ts`), and that of each agent account on the other
  * repositories (`unheard.ts`).

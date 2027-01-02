@@ -180,6 +180,8 @@ test("a session the watcher starts, and its resume, are lines agent-runner's run
   assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], automation: resume.values.automation, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', automation: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a session of a project that has it off goes on with it (#2770)')
   // Words of more than one person resume it for nobody in particular: still the reply automation's.
   assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
+  // On the account picked for it, where the usage limit named one (#3484).
+  assert.equal(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh', 'Rom').account, 'Rom')
 })
 
 test("the watcher's start spawns the real agent-runner, which reads its line and goes on to load the session; a session it did not take is no start", async () => {
