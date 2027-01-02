@@ -87,7 +87,7 @@ export function AutoReplySettings({ projects: on }: UiSettingsProps) {
         <Slot of={{ value: saved, state: saved ? 'fresh' : 'unknown' }} shape={<SettingsRowShapes rows={3} />}>
           {saved =>
             saved && (
-              <>
+              <div className="flex flex-col gap-6">
                 <FollowUps boxes={saved.followUps} onChange={change} />
                 <Group title="Answer new issues and discussions" about="In each repo you switch on, from then on.">
                   {repos.length > 0 ? (
@@ -100,7 +100,7 @@ export function AutoReplySettings({ projects: on }: UiSettingsProps) {
                     <p className="text-sm text-muted-foreground">No project has a GitHub repo.</p>
                   )}
                 </Group>
-              </>
+              </div>
             )
           }
         </Slot>
