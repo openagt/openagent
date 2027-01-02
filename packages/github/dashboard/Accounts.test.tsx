@@ -70,6 +70,35 @@ describe('Git host accounts', () => {
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
   })
 
+  test("an owner of the team sees everyone's accounts, whose each is, and removes any, told whom it stops; a member removes only theirs (#3467)", async () => {
+    const shared = { login: 'ana-bot', forSessions: false, ok: true, avatar: '', of: "@ana's", mine: false, shared: true } as const
+    accounts = read({
+      accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '', of: "@octo's", mine: true, removable: true }, { ...shared, removable: true }],
+      others: [{ login: 'jo-bot', forSessions: false, ok: true, avatar: '', of: "@jo's", mine: false, removable: true }],
+    })
+    draw()
+    const card = await screen.findByRole('region', { name: 'GitHub' })
+    const row = (login: string) => within(card).getByRole('listitem', { name: `@${login}` })
+    expect(within(card).getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['@octo', '@ana-bot', '@jo-bot'])
+    expect(row('ana-bot').textContent).toContain('shared with the team')
+    expect(row('jo-bot').textContent).toContain("@jo's")
+    expect(row('jo-bot').textContent).toContain('not shared')
+    const asked = async (login: string) => {
+      await openMenu(within(card).getByRole('button', { name: `More for @${login}` }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }))
+      return within(row(login)).findByRole('group', { name: `Remove @${login}` })
+    }
+    expect((await asked('ana-bot')).textContent).toContain('No session of the team can use it any more.')
+    fireEvent.click(within(await asked('jo-bot')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(pressed.forget).toHaveBeenCalledWith({ login: 'jo-bot' }))
+    cleanup()
+    forgetRemembered()
+    accounts = read({ accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '', of: "@octo's", mine: true, removable: true }, shared] })
+    draw()
+    await screen.findByRole('listitem', { name: '@ana-bot' })
+    expect(screen.queryByRole('button', { name: 'More for @ana-bot' })).toBeNull()
+  })
+
   test('an account whose token lacks the workflow scope says so in a quiet line, its command behind Show command and a copy press; the others say nothing of it', async () => {
     accounts = read({
       accounts: [

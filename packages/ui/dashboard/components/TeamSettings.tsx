@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CircleAlert, MoreHorizontal } from 'lucide-react'
 import { SettingsRow, SettingsSection } from './SettingsRows.js'
 import { Switch } from './ui/switch.js'
@@ -10,13 +10,14 @@ import { Avatar } from './PersonMenu.js'
 import { SignInSteps } from './TeamSignIn.js'
 import { formatAge } from '../lib/format-date.js'
 import { CodeWords } from './Logins.js'
-import { teamCall, useTeam, type TeamMember, type TeamPerson } from '../lib/team.js'
+import { teamCall, useTeam, type TeamMember, type TeamPerson, type TeammateAccount } from '../lib/team.js'
 
 // Settings › Team (his pick 2A, 11-27): Team mode, which shares this computer with a team. Off, as
 // on every laptop, nobody signs in. Turning it on is signing in with GitHub: whoever does is the first
 // owner, who alone turns it off. An owner adds people by their GitHub username, removes them, and
 // makes a teammate an owner too, or a member again (#2929); the first owner stays one. A member sees
-// the list, without its presses.
+// the list, without its presses. Someone removed takes the accounts they added with them, after a
+// question that lists them (#3467).
 
 const SWITCH_WORDS = 'Each person you add signs in with GitHub and can run agents on this computer. Nobody gets in without signing in.'
 
@@ -86,8 +87,9 @@ function signedInWords({ signedIn, person }: TeamMember): string {
 
 function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; members: TeamMember[]; isOwner: boolean; onChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | undefined>()
-  const change = async (path: '/members/remove' | '/members/role', body: { login: string; owner?: boolean }) => {
-    const answer = await teamCall<{ ok: true }>(path, body)
+  const [removing, setRemoving] = useState<string>()
+  const setRole = async (login: string, owner: boolean) => {
+    const answer = await teamCall<{ ok: true }>('/members/role', { login, owner })
     setError('error' in answer ? answer.error : undefined)
     await onChanged()
   }
@@ -105,8 +107,8 @@ function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; me
               ? {
                   menu: (
                     <>
-                      <DropdownMenuItem onClick={() => void change('/members/role', { login: member.login, owner: !member.owner })}>{member.owner ? 'Make member' : 'Make owner'}</DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => void change('/members/remove', { login: member.login })}>Remove from the team</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void setRole(member.login, !member.owner)}>{member.owner ? 'Make member' : 'Make owner'}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setRemoving(member.login)}>Remove from the team</DropdownMenuItem>
                     </>
                   ),
                 }
@@ -120,7 +122,62 @@ function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; me
           <CodeWords text={error} />
         </p>
       )}
+      {removing !== undefined && <RemoveTeammate login={removing} onRemoved={onChanged} onClose={() => setRemoving(undefined)} />}
     </div>
+  )
+}
+
+/** The question before someone is removed: what it ends, and the accounts that go with them. They go only once these are read. */
+function RemoveTeammate({ login, onRemoved, onClose }: { login: string; onRemoved: () => Promise<void>; onClose: () => void }) {
+  const [read, setRead] = useState<{ accounts: TeammateAccount[] } | { error: string }>()
+  useEffect(() => {
+    let gone = false
+    void teamCall<{ accounts: TeammateAccount[] }>('/members/accounts', { login }).then(answer => !gone && setRead(answer))
+    return () => void (gone = true)
+  }, [login])
+  const accounts = read && 'accounts' in read ? read.accounts : undefined
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={open => !open && onClose()}
+      title={`Remove @${login} from the team?`}
+      body="They are signed out of OpenAgent at once, on every browser."
+      extra={
+        read === undefined ? (
+          <p className="text-sm text-muted-foreground">Looking for accounts they added…</p>
+        ) : 'error' in read ? (
+          <p role="alert" className="text-sm text-danger">
+            <CodeWords text={`Could not read which accounts they added: ${read.error}`} />
+          </p>
+        ) : read.accounts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">They added no accounts to this computer.</p>
+        ) : (
+          <div className="space-y-2 text-sm">
+            <p>The accounts they added are deleted from this computer:</p>
+            <ul aria-label="Accounts to delete" className="divide-y divide-hairline rounded-lg border border-hairline px-3">
+              {read.accounts.map(({ service, name, shared }) => (
+                <li key={`${service} ${name}`} className="flex items-baseline gap-2 py-2">
+                  <span className="min-w-0 truncate font-medium">{name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{service}</span>
+                  {shared && <span className="ml-auto shrink-0 text-xs text-warning">shared with the team</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+      confirmLabel={accounts && accounts.length > 0 ? 'Remove and delete accounts' : 'Remove'}
+      confirmBusyLabel="Removing…"
+      confirmDisabled={accounts === undefined}
+      onConfirm={async () => {
+        const answer = await teamCall<{ ok: true }>('/members/remove', { login })
+        // Off the team also where an account could not be deleted, which the dialog then says.
+        await onRemoved()
+        if (!('error' in answer)) return
+        setRead(await teamCall<{ accounts: TeammateAccount[] }>('/members/accounts', { login }))
+        throw new Error(answer.error)
+      }}
+    />
   )
 }
 

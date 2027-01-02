@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { TeamContext, type TeamState } from '../lib/team.js'
 import { TeamSettings } from './TeamSettings.js'
 import { TeamSignInPage } from './TeamSignIn.js'
@@ -220,8 +220,46 @@ describe('Settings › Team', () => {
     await press('brillout', 'Make owner')
     await waitFor(() => expect(calls.at(-1)).toEqual({ path: '/members/role', body: { login: 'brillout', owner: true } }))
     expect((await screen.findByRole('alert')).textContent).toBe('@brillout is not on the team.')
+    answers['/members/accounts'] = [{ accounts: [] }]
     await press('brillout', 'Remove from the team')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove @brillout from the team?' })
+    expect(await within(dialog).findByText('They added no accounts to this computer.')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(calls.at(-1)).toEqual({ path: '/members/remove', body: { login: 'brillout' } }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  })
+
+  describe('removing someone who added accounts', () => {
+    const team: TeamState = { on: true, name: 'experiment', owners: [DANI], person: DANI, owner: true, first: true, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', person: SULEIMAN }] }
+    const ask = async () => {
+      inTeam(team, <TeamSettings />)
+      fireEvent.click(screen.getByRole('button', { name: 'More for @suleimansh' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove from the team' }))
+      return screen.findByRole('alertdialog', { name: 'Remove @suleimansh from the team?' })
+    }
+
+    test('lists them, with the ones everyone uses, before the yes; one that cannot be deleted is said, and the list is what is left (#3467)', async () => {
+      const shared = { service: 'GitHub', name: '@suleiman-agent', shared: true }
+      answers['/members/accounts'] = [{ accounts: [shared, { service: 'Claude', name: 'work' }] }, { accounts: [shared] }]
+      answers['/members/remove'] = [{ error: '@suleimansh is off the team, but not every account they added could be deleted: the disk is full' }, { ok: true }]
+      const dialog = await ask()
+      const listed = () => within(within(dialog).getByRole('list', { name: 'Accounts to delete' })).getAllByRole('listitem').map(item => item.textContent)
+      await waitFor(() => expect(listed()).toEqual(['@suleiman-agentGitHubshared with the team', 'workClaude']))
+      expect(calls.some(c => c.path === '/members/remove')).toBe(false)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove and delete accounts' }))
+      expect(await within(dialog).findByText(/the disk is full/)).toBeTruthy()
+      expect(listed()).toEqual(['@suleiman-agentGitHubshared with the team'])
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove and delete accounts' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    })
+
+    test('accounts that cannot be read: said, and nobody is removed', async () => {
+      answers['/members/accounts'] = [{ error: 'the disk is broken' }]
+      const dialog = await ask()
+      expect((await within(dialog).findByRole('alert')).textContent).toBe('Could not read which accounts they added: the disk is broken')
+      const remove = within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement
+      expect(remove.disabled || remove.getAttribute('aria-disabled') === 'true').toBe(true)
+    })
   })
 
   test('on, for a member: the team, and nothing to change', () => {

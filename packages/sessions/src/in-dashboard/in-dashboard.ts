@@ -30,6 +30,7 @@ import { filesRoute } from './files-route.js'
 import { eventsRoute } from './events-route.js'
 import { agentAttention, updatesSoon } from './attention.js'
 import { agentStates, endInstalls } from './setup.js'
+import { teammates } from '../accounts/teammates.js'
 
 /** What it works with; the real ones when absent. */
 export interface DashboardDeps {
@@ -74,6 +75,7 @@ export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui']
       projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
     },
     routes: [imagesRoute, filesRoute, eventsRoute, screenRoute()],
+    teammates: teammates(),
   }
 }
 

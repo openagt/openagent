@@ -1,7 +1,7 @@
 import type { CleanupReport, GivenFolder, ProjectRemoval, ProjectsLifecycle, Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { somethingChanged } from './dashboard/kept-reads.js'
-import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionSession, AppWatch, UiPlugin } from './plugin.js'
+import type { AppChange, AppContext, AppRoute, AppStopping, TeammateAccount, AttentionArgs, AttentionItem, AttentionSession, AppWatch, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */
 export interface AppStart {
@@ -63,6 +63,10 @@ export interface App {
   working(): Promise<string[]>
   /** When the project was last active, ISO: the latest the modules on say (`AppLastActive`). */
   lastActive(project: ProjectRef): Promise<string | undefined>
+  /** The accounts the teammate `login` added on this computer, as every module says (`AppTeammates`), on or not. Rejects when one cannot say. */
+  teammateAccounts(login: string): Promise<TeammateAccount[]>
+  /** The teammate `login` is off the team: every module deletes the accounts they added. Answers why, in words, for each that could not. */
+  teammateRemoved(login: string): Promise<string[]>
   /** Tell `listener` each change the modules say (`AppContext.changed`), until the answer is called: a page is open, so the modules watch (`AppWatching`). */
   follow(listener: (change: AppChange) => void): () => void
   /** A call that may have changed something was done in the project, by its id: the modules that watch look there now. */
@@ -296,6 +300,21 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       )
       // ISO timestamps sort chronologically.
       return said.filter(at => at !== undefined).sort().at(-1)
+    },
+    async teammateAccounts(login) {
+      return (await Promise.all(modules.map(async module => (await module.ui?.teammates?.accounts(login, contextOf(module))) ?? []))).flat()
+    },
+    async teammateRemoved(login) {
+      const failed: string[] = []
+      for (const module of modules) {
+        try {
+          await module.ui?.teammates?.removed(login, contextOf(module))
+        } catch (error) {
+          report(module.name, 'ui.teammates.removed', error)
+          failed.push(error instanceof Error ? error.message : String(error))
+        }
+      }
+      return failed
     },
     follow(listener) {
       // Its own entry, so one listener given twice is told twice and stopped once each.

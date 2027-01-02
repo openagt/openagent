@@ -28,10 +28,10 @@ function changeOf(input: object): [args: string[], code?: string] {
  * The card on a host whose server part answers a read by its name, and a change of the accounts by its words
  * (`changeAccounts`). The changes the card asked for are answered.
  */
-function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCallResult>) {
+function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCallResult>, others: () => Record<string, unknown[]> = () => ({})) {
   const change = vi.fn(async (args: string[], code?: string) => answer(args, code))
   // What each agent needs to run here, read by an agent's row with no account: every agent can run, unless the test answers `states` itself.
-  const callComputer = vi.fn(async (name: string, input: object) => (name === 'changeAccounts' ? change(...changeOf(input)) : name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
+  const callComputer = vi.fn(async (name: string, input: object) => (name === 'changeAccounts' ? change(...changeOf(input)) : name === 'others' ? { ok: true as const, output: others() } : name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
   return { host: fakeHost('@openagt/sessions', { callComputer }), change, callComputer }
 }
 
@@ -587,6 +587,30 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Details of Rom' }).closest('li')!.querySelector('dl')!.textContent).toContain("Signed in asrom@example.comFromAddedWhose@rom's · shared with the team")
     expect(screen.queryByRole('link', { name: 'forbid sharing accounts' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
+  })
+
+  test("an owner of the team sees the accounts only others use under the card, and removes any, a shared one too; a member removes no one else's (#3467)", async () => {
+    let others = [{ name: 'Ana work', of: "@ana's", added: '2026-12-20T10:00:00.000Z' }]
+    const rom = { name: 'Rom', own: false, of: "@rom's", mine: false, shared: true }
+    const list = (account: object) => hostFor(async args => (args[0] === 'usage' ? { ok: true, output: { claude: [], codex: [] } } : args[0] === 'remove' ? ((others = []), { ok: true, output: {} }) : listed([account])()), () => ({ claude: others, codex: [] }))
+    const { host, change } = list({ ...rom, removable: true })
+    renderWithHost(<AccountsCard />, host)
+    await openRow('Rom')
+    expect(screen.getByRole('button', { name: "Remove Rom's account" })).toBeTruthy()
+    const theirs = await screen.findByRole('region', { name: "Other people's accounts" })
+    const row = within(theirs).getByRole('listitem')
+    expect(row.textContent).toContain("Ana work@ana's")
+    fireEvent.click(within(row).getByRole('button', { name: "Remove Ana work, @ana's account" }))
+    expect(change).not.toHaveBeenCalled()
+    fireEvent.click(within(within(row).getByRole('group', { name: 'Remove Ana work' })).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(change).toHaveBeenCalledWith(['remove', 'claude', 'Ana work']))
+    await waitFor(() => expect(screen.queryByRole('region', { name: "Other people's accounts" })).toBeNull())
+    cleanup()
+    forgetRemembered()
+    localStorage.clear()
+    renderWithHost(<AccountsCard />, list(rom).host)
+    await openRow('Rom')
+    expect(screen.queryByRole('button', { name: "Remove Rom's account" })).toBeNull()
   })
 
   test('a full account says when it resets as a limited one does, though no session hit its limit yet (#2535)', async () => {

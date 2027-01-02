@@ -4,6 +4,7 @@ import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 export type { TeamMember, TeamPerson } from '@openagt/team'
+export type { TeammateAccount } from '../../src/plugin.js'
 
 // Team mode, as the page sees it (src/team/team-gate.ts): read once before the dashboard is drawn
 // (main.tsx), so a browser not signed in gets the sign-in and nothing else, and read again where

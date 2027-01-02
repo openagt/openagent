@@ -5,7 +5,7 @@ import type { Plugins, ProjectRef, SessionPlugins, Settings, ProjectCleanup, Pro
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
- * it where the plugin is on, but for a project's removal, which every module is asked about and told of. The
+ * it where the plugin is on, but for a project's removal, and a teammate's, which every module is asked about and told of. The
  * `openagent` command takes `commands` and `uninstall` from every plugin, on or off: what one put on the
  * computer is there either way.
  */
@@ -23,6 +23,8 @@ export interface UiPlugin {
     watching?: AppWatching
     /** When a project was last active, as it knows. */
     lastActive?: AppLastActive
+    /** What it keeps of a team's people: the accounts each added. */
+    teammates?: AppTeammates
     /** The addresses it answers. */
     routes?: readonly AppRoute[]
     /** The words it adds to the `openagent` command. */
@@ -98,6 +100,27 @@ export interface AppLifecycle {
    * there. One that may not clean up now (a session of its own is alive there) throws why, in words.
    */
   projectRemoved?(project: ProjectRef, app: AppContext, removal: ProjectRemoval): void | ProjectCleanup | Promise<void | ProjectCleanup>
+}
+
+/**
+ * The accounts a module keeps that people of a team added on this computer (Team mode), each its adder's. Asked of every
+ * module, on or off, as an owner is about to remove a teammate, and told once they did (#3467).
+ */
+export interface AppTeammates {
+  /** The accounts `login`, a GitHub username, added. Throwing says why they cannot be told. */
+  accounts(login: string, app: AppContext): readonly TeammateAccount[] | Promise<readonly TeammateAccount[]>
+  /** `login` is off the team: delete the accounts they added from this computer, and stop a sign-in of theirs under way. Throwing says why one could not be, in words. */
+  removed(login: string, app: AppContext): void | Promise<void>
+}
+
+/** An account a teammate added, as the team's page names it. */
+export interface TeammateAccount {
+  /** Where it signs in: "GitHub", "Claude". */
+  service: string
+  /** What it goes by there: "@brillout-agent", "work". */
+  name: string
+  /** Everyone's sessions may use it. */
+  shared?: true
 }
 
 /**

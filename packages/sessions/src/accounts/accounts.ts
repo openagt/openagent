@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { configFile, writePrivate, type AccountLimit, type AgentAccount, type DriverRateWindow, type UsageWindow } from '@openagt/agent-driver'
-import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
+import { inTurnFor, mayRemove, ownedFor, ownsIt, sameLogin, whoseIs, type TeamCaller } from '@openagt/team'
 
 // The accounts an agent's sessions may use, when a person has more than one: their own login, which the
 // agent keeps where it always does, and the ones added beside it. What an added account's login is,
@@ -229,13 +229,30 @@ export function freesIn(until: number, now: number): string {
 /**
  * The accounts as a page shows them: everything but the logins. On a computer shared by a team,
  * only the caller's and the shared ones, in the order their sessions try them ({@link accountsFor}),
- * each saying whose it is in words (`of`) and whether the caller may change it (`mine`).
+ * each saying whose it is in words (`of`), whether the caller may change it (`mine`) and take it off (`removable`).
  */
-export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
+export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean; removable?: true }
 
 export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller, now?: number): ShownAccount[] {
-  return accountsFor(accounts, caller, now).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
+  return accountsFor(accounts, caller, now).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest), ...(mayRemove(caller, rest) ? { removable: true as const } : {}) } : {}) }))
 }
+
+/** An added account that only other people's sessions use. */
+export interface OthersAccount {
+  name: string
+  /** Whose, in words: "@brillout's". */
+  of: string
+  added?: string
+}
+
+/** The added accounts that only other people's sessions use, for an owner of the team: each on this computer is theirs to see and to take off (#3467). None for a member. */
+export function othersAccounts(accounts: readonly AgentAccount[], caller: TeamCaller | undefined): OthersAccount[] {
+  if (!caller?.owner) return []
+  return accounts.filter(account => account.login !== undefined && !ownedFor(caller, account)).map(account => ({ name: account.name, of: whoseIs(caller, account), ...(account.added !== undefined ? { added: account.added } : {}) }))
+}
+
+/** The accounts `person`, a teammate, added. */
+export const addedBy = (person: string, accounts: readonly AgentAccount[]): AgentAccount[] => accounts.filter(account => account.login !== undefined && account.owner !== undefined && sameLogin(account.owner, person))
 
 /** The account named `name` shared with the team, or not. Only its owner shares it. */
 export function shareAccount(name: string, shared: boolean, caller: TeamCaller, path: string): AgentAccount[] {

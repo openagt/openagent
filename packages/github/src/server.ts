@@ -12,10 +12,10 @@ import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
 import { keepOwner } from './session-requests.js'
 import { HOST, picksPath } from './accounts.js'
-import { accountsFor, addingFor, mayForget, shareAs } from './team.js'
+import { accountsFor, addingFor, mayForget, othersFor, shareAs } from './team.js'
 import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
 import { fixText } from './checks.js'
-import type { GithubAccounts } from './cli.js'
+import type { GithubAccount, GithubAccounts } from './cli.js'
 import type { CopyPullRequest, PullRequest, PullRequestState } from '@openagt/sessions'
 import { projectSessions, isSessionId, type SessionSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
@@ -44,13 +44,16 @@ async function noted<P extends Pressed>(host: RpcHost, sessionId: string, act: s
 /** OpenAgent's GitHub accounts, and the projects on GitHub, by name: what uses them. */
 export interface AccountsRead extends GithubAccounts {
   projects: string[]
+  /** For an owner of a team, where there are some: the accounts only other people's sessions use, which no session of theirs does. An answer a browser kept from an older version has none. */
+  others?: GithubAccount[]
 }
 
 /** OpenAgent's GitHub accounts and what is missing for them: the last answer, the accounts read again behind it. */
 export const accounts = read(async (host: RpcHost): Promise<AccountsRead> => {
   const [read, projects] = await Promise.all([githubAccounts(), host.projects().catch(() => [])])
   // On a computer shared by a team, the caller's and the shared ones (team.ts).
-  return { ...accountsFor(read, host.caller), projects: projects.filter(project => project.remote?.split('/')[0] === HOST).map(project => project.name) }
+  const others = othersFor(read, host.caller)
+  return { ...accountsFor(read, host.caller), ...(others.length > 0 ? { others } : {}), projects: projects.filter(project => project.remote?.split('/')[0] === HOST).map(project => project.name) }
 })
 
 /** A press of the accounts' own commands: what is read of them after it is read after it. */
@@ -82,7 +85,7 @@ function teamPress(change: () => void): Pressed {
  * else it is.
  */
 export const forget = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {
-  if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they can remove it.` }
+  if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they or an owner of the team can remove it.` }
   return press(['forget', String(login)])
 })
 

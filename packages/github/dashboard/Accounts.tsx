@@ -85,12 +85,15 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
     }
   }
   const empty = !p.installed || p.accounts.length === 0
+  // An owner of a team sees everyone's: the ones only other people's sessions use come last.
+  const rows = [...p.accounts, ...(p.others ?? [])]
   return (
     <FocusHome as="section" aria-label={p.name}>
-      {p.accounts.length > 0 && (
+      {rows.length > 0 && (
         <Panel>
-          {p.accounts.map(account => {
+          {rows.map(account => {
             const busy = pending?.login === account.login
+            const removable = account.of === undefined || account.removable === true
             return (
               <PanelRow
                 key={account.login}
@@ -100,7 +103,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 meta={[
                   // On a computer shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : account.of}</span>,
-                  <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer accepts this login: add the account again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
+                  <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer accepts this login: add the account again` : account.shared ? 'shared with the team' : account.mine === false ? 'not shared' : 'Added to OpenAgent'}</span>,
                 ]}
                 under={
                   <>
@@ -108,9 +111,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                     {removing === account.login && (
                       <span role="group" aria-label={`Remove @${account.login}`} className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="min-w-0 grow basis-60 text-muted-foreground">
-                          {p.accounts.length === 1
-                            ? `Without @${account.login}, sessions have no ${p.name} account until you add another one.`
-                            : `OpenAgent deletes its login for @${account.login} from this computer, but does not revoke it on ${p.name}.`}
+                          {removalWords(p, account)}
                         </span>
                         <Button size="sm" variant="destructive" loading={busy} onClick={() => void act(account.login, 'remove', () => server(host).forget(NO_PROJECT, { login: account.login }))}>
                           {busy ? 'Removing…' : 'Remove'}
@@ -123,7 +124,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                   </>
                 }
                 // Its menu, faint, on the inset.
-                actions={
+                actions={!removable && !account.mine ? undefined : (
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="-mr-1.5 text-faint-foreground hover:text-foreground" />} aria-label={`More for @${account.login}`} disabled={pending !== undefined}>
                       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
@@ -134,14 +135,14 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                           {account.shared ? 'Stop sharing' : 'Share with the team'}
                         </DropdownMenuItem>
                       )}
-                      {account.mine !== false && (
+                      {removable && (
                         <DropdownMenuItem className="text-danger" onClick={() => setRemoving(account.login)}>
                           Remove
                         </DropdownMenuItem>
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
-                }
+                )}
               />
             )
           })}
@@ -160,6 +161,13 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
       )}
     </FocusHome>
   )
+}
+
+/** What removing an account ends, said before the yes. An owner of a team may remove another's, which ends it for whoever uses it. */
+function removalWords(p: AccountsRead, account: AccountsRead['accounts'][number]): string {
+  if (account.mine !== false && p.accounts.length === 1) return `Without @${account.login}, sessions have no ${p.name} account until you add another one.`
+  const deleted = `OpenAgent deletes its login for @${account.login} from this computer, but does not revoke it on ${p.name}.`
+  return account.shared ? `No session of the team can use it any more. ${deleted}` : deleted
 }
 
 /**

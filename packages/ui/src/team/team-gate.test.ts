@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { request } from 'node:http'
 import { readTeam, type TeamPerson } from '@openagt/team'
 import type { AnsweredRoute } from '../app.js'
+import type { TeammateAccount } from '../plugin.js'
 import { startDashboard, type Dashboard } from '../dashboard/server.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { GitHubSignIn, Poll } from './github-sign-in.js'
@@ -27,6 +28,16 @@ async function rig() {
   let next: Poll = { state: 'pending' }
   let polls = 0
   let whoFails = false
+  /** The accounts each teammate added, by their username, and why one of them cannot be deleted. */
+  const added: Record<string, TeammateAccount[]> = {}
+  const undeletable: string[] = []
+  const app = {
+    teammateAccounts: async (login: string) => added[login] ?? [],
+    teammateRemoved: async (login: string) => {
+      if (undeletable.length === 0) delete added[login]
+      return undeletable
+    },
+  }
   const github: GitHubSignIn = {
     start: async () => ({ deviceCode: 'dev', userCode: 'K7QM-2XRD', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }),
     poll: async () => {
@@ -43,7 +54,7 @@ async function rig() {
     { path: '/_images', handle: (_req, res) => void res.writeHead(200).end('image') },
   ]
   const dashboard: Dashboard = await startDashboard(
-    testDashboardOptions({ clientBundleDir: dir, team: teamGate(teamStore(file), github, () => clock), routes: async () => routes }),
+    testDashboardOptions({ clientBundleDir: dir, team: teamGate(teamStore(file), github, app, () => clock), routes: async () => routes }),
   )
   const url = dashboard.url
   const call = async (path: string, init: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) => {
@@ -73,6 +84,8 @@ async function rig() {
   return {
     url,
     file,
+    added,
+    undeletable,
     call,
     signIn,
     polls: () => polls,
@@ -245,6 +258,33 @@ test('an owner makes a teammate an owner, who then changes the team, and a membe
     assert.deepEqual((await role('suleimansh', false, first)).json, { ok: true })
     assert.equal((await me(suleiman)).owner, undefined)
     assert.equal((await role('suleimansh', true, suleiman)).status, 403)
+  } finally {
+    await r.close()
+  }
+})
+
+test('someone removed takes the accounts they added with them, which an owner reads first; one that cannot be deleted is said, and they are out all the same (#3467)', async () => {
+  const r = await rig()
+  try {
+    const owner = (await r.signIn(DANI, true)).cookie!
+    await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: owner })
+    const member = (await r.signIn(SULEIMAN)).cookie!
+    r.added.suleimansh = [{ service: 'GitHub', name: '@suleiman-agent', shared: true }]
+    const accounts = (cookie: string) => r.call('/_team/members/accounts', { body: { login: 'suleimansh' }, cookie })
+    assert.deepEqual((await accounts(owner)).json, { accounts: [{ service: 'GitHub', name: '@suleiman-agent', shared: true }] })
+    assert.equal((await accounts(member)).status, 403)
+    const remove = () => r.call('/_team/members/remove', { body: { login: 'suleimansh' }, cookie: owner })
+    r.undeletable.push('the disk is full')
+    assert.deepEqual((await remove()).json, { error: '@suleimansh is off the team, but not every account they added could be deleted: the disk is full' })
+    assert.equal((await r.call(RPC, { body: [], cookie: member })).status, 401)
+    // Removing them again deletes what is left.
+    r.undeletable.length = 0
+    assert.deepEqual((await remove()).json, { ok: true })
+    assert.deepEqual((await accounts(owner)).json, { accounts: [] })
+    // The first owner stays, and so do their accounts.
+    r.added.nitedani = [{ service: 'GitHub', name: '@dani-agent' }]
+    await r.call('/_team/members/remove', { body: { login: 'nitedani' }, cookie: owner })
+    assert.equal(r.added.nitedani.length, 1)
   } finally {
     await r.close()
   }

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { anyOwner, inTurnFor, isAgentLogin, ownsIt, personOf, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
+import { anyOwner, inTurnFor, isAgentLogin, mayRemove, ownsIt, personOf, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
 import { ownersOf, readTeam, teammateOf, withRoleNow, type Team } from './team-file.js'
 
 // A team with several owners: the first, who turned Team mode on, and each teammate made one.
@@ -88,4 +88,12 @@ test('a session’s log names a team’s person by their username, name and pict
 test('an agent account ends in -agent, with a name before it', () => {
   for (const login of ['ann-agent', 'Ann-Agent', 'acme-bot-agent']) assert.equal(isAgentLogin(login), true, login)
   for (const login of ['ann', 'agent', '-agent', 'ann-agents', 'annagent', 'agent-ann']) assert.equal(isAgentLogin(login), false, login)
+})
+
+test('an account is taken off by whoever added it and by every owner of the team; a member takes off no one else’s', () => {
+  const as = (login: string): TeamCaller => teammateOf(TEAM, login)!
+  const may = (login: string, owned: { owner?: string; shared?: true }) => mayRemove(as(login), owned)
+  assert.deepEqual([may('jo-dev', { owner: 'jo-dev' }), may('ana', { owner: 'jo-dev' }), may('suleimansh', { owner: 'brillout' })], [true, true, true])
+  assert.deepEqual([may('jo-dev', { owner: 'ana' }), may('jo-dev', { owner: 'ana', shared: true }), may('jo-dev', {})], [false, false, false])
+  assert.equal(mayRemove(undefined, {}), true, 'with no team, the computer’s one person')
 })

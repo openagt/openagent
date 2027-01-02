@@ -136,7 +136,7 @@ export async function runOpenAgent(opts: RunOpenAgentOptions): Promise<OpenAgent
     port,
     context,
     // Team mode (a computer shared by a team): off until its owner turns it on in Settings › Team.
-    team: teamGate(team, githubSignIn()),
+    team: teamGate(team, githubSignIn(), app),
     // What the modules on answer on the dashboard's address (`ui.routes`).
     routes: () => app.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),

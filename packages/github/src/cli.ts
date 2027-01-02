@@ -296,6 +296,8 @@ export interface GithubAccount {
   of?: string
   mine?: boolean
   shared?: boolean
+  /** There: the caller may take it off this computer. */
+  removable?: true
 }
 
 /** OpenAgent's GitHub accounts and what is missing for them: what `accounts` answers, and what the Accounts page is drawn from. */
