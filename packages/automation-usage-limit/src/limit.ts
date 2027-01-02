@@ -24,7 +24,7 @@ function forModel(windows: readonly UsageWindow[], model: string | undefined): r
  * account they leave room on, or nowhere, saying why. How full an account is takes seconds to read, so other
  * agent providers' are read only where all the accounts together have a limit.
  */
-export const usageLimit: AutomationLimit = async ({ agent, model, accounts: free, everyAccount, now, settings }) => {
+export const automationLimit: AutomationLimit = async ({ agent, model, accounts: free, everyAccount, now, settings }) => {
   const on = AGENTS[agent]
   if (on === undefined || free.length === 0) return {}
   const saved = await settings.get(LIMITS)

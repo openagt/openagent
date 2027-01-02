@@ -6,7 +6,7 @@ import { keptOutWords, useAllAccounts } from '../accounts.js'
 import { ClaudeLogo, CodexLogo } from '../logos.js'
 
 // The agent providers' accounts with how much of each is left, for another package's page about them
-// (Settings › Usage limit). The Overview's and Settings' own card of them is `AccountsCard`.
+// (Settings › Automation usage limit). The Overview's and Settings' own card of them is `AccountsCard`.
 
 /** An agent provider's account, as {@link useAgentProviderAccounts} lists it. */
 export interface AgentProviderAccount {

@@ -686,7 +686,7 @@ describe('the Automations page: its rows', () => {
     }
     expect(disabled(await shown('not ready: `claude` not found'))).toBe(true)
     expect(disabled(await shown("not on HEAD: a session's copy starts from HEAD, and the automation's skill is not there"))).toBe(true)
-    expect(disabled(await shown('usage limit: Current week is 99% used'))).toBe(false)
+    expect(disabled(await shown('automation limit: Current week is 99% used'))).toBe(false)
     expect(disabled(await shown('not due'))).toBe(false)
     // A stopped scheduler's last look is old: what it said may be fixed since.
     expect(disabled(await shown('not ready: `claude` not found', { running: false }))).toBe(false)
@@ -711,7 +711,7 @@ describe('the Automations page: its rows', () => {
     for (const [outcome, words] of [
       ['not on HEAD: .claude/skills/post-merge-cleanup/SKILL.md is not committed', 'Cannot start yet: its skill is not committed'],
       ['not ready: Claude Code is not signed in.', 'Not ready: Claude Code is not signed in.'],
-      ['usage limit: Current week is 99% used', 'Waits: Current week is 99% used'],
+      ['automation limit: Current week is 99% used', 'Waits: Current week is 99% used'],
     ] as const) {
       const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ automation: 'post-merge-cleanup', outcome }] } } }))
       show(host)
@@ -2719,8 +2719,8 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('One is already running')).toBeTruthy()
     cleanup()
-    const usageLimit = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ automation: 'reply', outcome: 'no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used' }] } })
-    show(usageLimit.host)
+    const limited = each({ lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [{ automation: 'reply', outcome: 'no session for https://github.com/o/r/issues/5: automation limit: Current week is 99% used' }] } })
+    show(limited.host)
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('Waits: Current week is 99% used')).toBeTruthy()
     cleanup()

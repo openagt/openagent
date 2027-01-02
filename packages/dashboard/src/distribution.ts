@@ -65,10 +65,10 @@ const DISTRIBUTION: DashboardDistribution = [
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid' },
-  // usage-limit, a beta plugin that starts off: where the sessions automations start by
-  // themselves stop, by how much is left of this computer's accounts, set in Settings › Usage limit. Off,
+  // automation-usage-limit, a beta plugin that starts off: where the sessions automations start by
+  // themselves stop, by how much is left of this computer's accounts, set in Settings › Automation usage limit. Off,
   // an automation takes an account until it is at its limit, as a person's session does.
-  { package: '@openagt/usage-limit' },
+  { package: '@openagt/automation-usage-limit' },
   // cleanup, a plugin that starts on, kept per computer: once a day it deletes what old sessions installed
   // and built, and, once a person switches that on, their whole folders.
   { package: '@openagt/cleanup', on: true },

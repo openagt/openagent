@@ -1,11 +1,11 @@
 {
-  "name": "@openagt/usage-limit",
+  "name": "@openagt/automation-usage-limit",
   "description": "Beta: keeps usage of your agent provider accounts for the sessions you start, by limiting automations.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/usage-limit"
+    "directory": "packages/automation-usage-limit"
   },
   "type": "module",
   "engines": {
