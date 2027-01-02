@@ -8,7 +8,8 @@ import { keepAnyImage, SESSION_IMAGE_MAX_BYTES } from './images.js'
 // them after their files have gone (a screenshot in a folder the agent deletes, a copy that is
 // reclaimed): the images a call gave back to the agent (a file it read, a screenshot a tool took),
 // the image files a call made (a write, an edit, a command that wrote one), and the image files a
-// message of the agent's names (`![chart](chart.png)`, `<img src="logo.svg">`), by the path the
+// message of the agent's names (`![chart](chart.png)`, `<img src="logo.svg">`) or hands over
+// (`[Download](sandbox:/home/me/chart.png)`, as ChatGPT's models link a file they give), by the path the
 // message wrote, the session's copy's when it is relative. Each is kept in this computer's image
 // store (`images.ts`), and the diary line names it there.
 
@@ -29,7 +30,8 @@ const SLACK_MS = 1000
 
 /**
  * The addresses of the images a message in markdown names that may be files (`![alt](src)`,
- * `![alt](<a name with spaces.png>)`, `<img src="…">`): any address but one with a scheme, a `file:` one aside.
+ * `![alt](<a name with spaces.png>)`, `<img src="…">`): any address but one with a scheme, a `file:` or
+ * `sandbox:` one aside. And the image files it hands over by a link (`[words](sandbox:/home/me/chart.png)`).
  */
 export function namedImages(text: string): string[] {
   const named = [...text.matchAll(/!\[[^\]]*\]\((?:<([^<>\n]+)>|([^\s)]+))(?: +"[^"]*")?\)/g)].map(found => found[1] ?? found[2]!)
@@ -37,7 +39,11 @@ export function namedImages(text: string): string[] {
     const src = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag)
     if (src) named.push(src[1] ?? src[2]!)
   }
-  return [...new Set(named.filter(address => address !== '' && (!/^[a-z][a-z\d+.-]*:/i.test(address) || /^file:/i.test(address))))]
+  for (const found of text.matchAll(/\]\((?:<(sandbox:[^<>\n]+)>|(sandbox:(?:[^\s()]|\([^\s()]*\))+))(?: +"[^"]*")?\)/g)) {
+    const address = found[1] ?? found[2]!
+    if (IMAGE_FILE.test(address)) named.push(address)
+  }
+  return [...new Set(named.filter(address => address !== '' && (!/^[a-z][a-z\d+.-]*:/i.test(address) || /^(?:file|sandbox):/i.test(address))))]
 }
 
 /** The file an image's address in a message is, on this computer; none for a relative one with no folder to read it in. */
@@ -49,7 +55,7 @@ function fileOf(address: string, cwd: string | undefined): string | undefined {
       return undefined
     }
   }
-  let path = address.replace(/[?#].*$/, '')
+  let path = address.replace(/^sandbox:/, '').replace(/[?#].*$/, '')
   try {
     path = decodeURIComponent(path)
   } catch {

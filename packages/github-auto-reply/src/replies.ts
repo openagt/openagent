@@ -150,8 +150,8 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   the base branch, once the base branch moved; and commits someone else pushed to its branch, a
  *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, with
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
- *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
- *   no time of a push: a commit counts from when it was made. And its merge, once: the agent goes on with what it said it
+ *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. The read
+ *   has no time of a push: a commit counts from when it was made. And its merge, once: the agent goes on with what it said it
  *   would do after it, or what waited for it, and with nothing left ends its turn ({@link MERGED_LINE}). Not one the agent
  *   pressed itself in its last turn, nor one over a day old; one GitHub made once the checks passed counts, whoever asked for it.
  * - on a discussion, as on an issue: its text, a comment or a reply that calls the agent, and the
@@ -924,6 +924,15 @@ function replaced(suite: Node | null | undefined, contexts: readonly Node[]): bo
 }
 
 /**
+ * Whether a commit on an agent's pull request is for the agent to review: not an agent's, which one of OpenAgent's accounts
+ * `agents` wrote or committed, or with the agent's trailer; nor a merge, which brings others' commits.
+ */
+export function isForReview({ wrote, committed, message, parents }: { wrote: string | undefined; committed: string | undefined; message: string; parents: number }, agents: readonly string[]): boolean {
+  const agent = (login: string | undefined): boolean => login !== undefined && agents.some(one => sameLogin(one, login))
+  return parents <= 1 && !agent(wrote) && !agent(committed) && !AGENT_TRAILER.test(message)
+}
+
+/**
  * A commit of pull request `number` as someone else pushed it, by whom: none for an agent's, one of
  * OpenAgent's accounts `agents` wrote or committed or with the agent's trailer, for a merge, and for
  * one GitHub names nobody for.
@@ -936,9 +945,8 @@ function pushedBy(node: Node, number: number, agents: readonly string[]): Came[]
   if (!commit || !url || !at || !sha) return []
   const of = (who: string) => text(((commit[who] as Node | null | undefined)?.['user'] as Node | null | undefined)?.['login'])
   const [wrote, committed] = [of('author'), of('committer')]
-  const agent = (login: string | undefined) => login !== undefined && agents.some(one => one.toLowerCase() === login.toLowerCase())
-  const merge = Number((commit['parents'] as Node | null | undefined)?.['totalCount'] ?? 1) > 1
-  if (merge || agent(wrote) || agent(committed) || AGENT_TRAILER.test(text(commit['messageBody']) ?? '')) return []
+  const parents = Number((commit['parents'] as Node | null | undefined)?.['totalCount'] ?? 1)
+  if (!isForReview({ wrote, committed, message: text(commit['messageBody']) ?? '', parents }, agents)) return []
   const who = wrote ?? (committed !== WEB_FLOW ? committed : undefined)
   if (who === undefined) return []
   const headline = text(commit['messageHeadline']) ?? ''
