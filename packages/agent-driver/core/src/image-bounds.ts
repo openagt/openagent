@@ -2,7 +2,7 @@
 // of them: browser-safe, no `node:*` (the files themselves are `images.ts`'). What the box offers,
 // the store keeps and the host takes are these bounds.
 
-/** The kinds of image the coding agents read, by media type. */
+/** The kinds of image the agent providers read, by media type. */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const
 
 /** The most bytes an image is kept at: what the agents' models take whole (5 MB as base64). */

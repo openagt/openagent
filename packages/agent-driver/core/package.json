@@ -1,6 +1,6 @@
 {
   "name": "@openagt/agent-driver",
-  "description": "Runs a coding agent in a folder: start, prompt, steer, stop and resume it, with a log of what it did.",
+  "description": "Runs an agent provider in a folder: start, prompt, steer, stop and resume it, with a log of what it did.",
   "license": "MIT",
   "repository": {
     "type": "git",

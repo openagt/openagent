@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CodeWords, Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
-import { SessionMark, useCodingAgents } from '@openagt/sessions/parts'
+import { SessionMark, useAgentProviders } from '@openagt/sessions/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { EditPanel } from './EditPanel.js'
@@ -38,9 +38,9 @@ export function AutomationsPage({ projects }: UiPageProps) {
   const host = useModuleHost()
   const down = useOpenAgentDown()
   const phone = useIsMobile()
-  /** Every coding agent with the models it lists: what a row's agent and model are picked from, and named by. */
+  /** Every agent provider with the models it lists: what a row's agent and model are picked from, and named by. */
   const [installed, setInstalled] = useState(0)
-  const agents = useCodingAgents(installed)
+  const agents = useAgentProviders(installed)
   const key = projects.map(p => p.id).join(',')
   // Kept for the next visit, as the Overview's card keeps it: the page opens with the last rows, faded until they are read again.
   const { value: read, state, reload } = usePolled(() => readSchedulers(host, projects), EMPTY, 10_000, [key], { remember: schedulersKey(key), stored: true })
@@ -534,7 +534,7 @@ function PhoneRowShapes() {
  * A row's second line, joined as a card's row joins its facts: where it stands (when it last ran, that its
  * last session failed, or that it is still going, which opens that session); what holds it or when it starts next,
  * when there is something to say (what the scheduler last decided for it while it is on, or, while the
- * scheduler is stopped, that it does not start; an automation the coding agent cannot run says so whatever its
+ * scheduler is stopped, that it does not start; an automation the agent provider cannot run says so whatever its
  * switch); then its picks: its pace, and how many agents at once when that is worth saying. What its sessions do
  * when they finish is its tag's, beside its name; its other picks are its Edit dialog's. One line, cut, under a
  * mouse; wrapped whole on a phone.

@@ -22,7 +22,7 @@ export function hostAnswering(answer: (projectId: string, args: string[]) => Mod
   return { host, runCommand, call }
 }
 
-/** What `status` lists of a row beside what its file says, for a skill that is in Claude Code's folder alone: the coding agent it is made for, and the ones that can run it. */
+/** What `status` lists of a row beside what its file says, for a skill that is in Claude Code's folder alone: the agent provider it is made for, and the ones that can run it. */
 export const ON_CLAUDE = { agent: 'claude-code', able: ['claude-code'] }
 
 /** The same for an automation kept on this computer, which is no skill: made for Claude Code, and any agent can run it. */

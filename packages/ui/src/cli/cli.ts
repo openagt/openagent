@@ -49,7 +49,7 @@ const defaultIO: CliIO = {
 }
 
 /** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution removes OpenAgent from the computer. */
-const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with a coding agent.
+const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with an agent provider.
 
 ${helpRows([
   'Usage:',

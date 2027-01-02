@@ -34,7 +34,7 @@ export function AtWork() {
   // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
   const working = active.filter(session => scope === null || session.projectId === scope || session.under?.some(project => project.id === scope))
   const doing = useSessionsDoing(working)
-  return <AtWorkPanel working={working} state={state} namesSessions={useNamesSessions()} doing={doing} codingAgents={useAgents()} projectsNamed={scope === null} />
+  return <AtWorkPanel working={working} state={state} namesSessions={useNamesSessions()} doing={doing} agentProviders={useAgents()} projectsNamed={scope === null} />
 }
 
 /** The same, given what works and what each is doing. */
@@ -43,7 +43,7 @@ export function AtWorkPanel({
   state,
   namesSessions,
   doing = {},
-  codingAgents,
+  agentProviders,
   projectsNamed = true,
 }: {
   /** The agents at work; none says so in one line. */
@@ -54,8 +54,8 @@ export function AtWorkPanel({
   namesSessions: boolean
   /** What each is doing now, by `${projectId}/${sessionId}`: a session with no entry says nothing of it. */
   doing?: Record<string, SessionDoing>
-  /** The coding agents, whose words for their calls say a session's step; none read yet, a step is said in the tool's own name. */
-  codingAgents?: readonly AgentOffered[] | undefined
+  /** The agent providers, whose words for their calls say a session's step; none read yet, a step is said in the tool's own name. */
+  agentProviders?: readonly AgentOffered[] | undefined
   /** The sessions may be of several projects: each row names its own. */
   projectsNamed?: boolean
 }) {
@@ -72,7 +72,7 @@ export function AtWorkPanel({
                 key={`${session.projectId}:${session.sessionId}`}
                 session={session}
                 naming={awaitingName(session, namesSessions)}
-                doing={doingWords(doing[`${session.projectId}/${session.sessionId}`], codingAgents)}
+                doing={doingWords(doing[`${session.projectId}/${session.sessionId}`], agentProviders)}
                 projectNamed={projectsNamed}
               />
             ))}

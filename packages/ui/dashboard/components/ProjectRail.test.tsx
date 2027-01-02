@@ -267,7 +267,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
 
   const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'sessions' })
 
-  test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Updates; installing, the badge", async () => {
+  test("an agent provider's newer version is the gear's too: the dot, its hover line opening Settings › Updates; installing, the badge", async () => {
     const onSettings = vi.fn()
     const { unmount } = withNotice({ updating: false, see: () => {}, others: [codex(false)] }, onSettings)
     const gear = screen.getByRole('link', { name: 'Settings, Codex 0.172.0 is out' })

@@ -100,7 +100,7 @@ export function SidebarLog() {
   useEffect(() => setReadTo(shown + LOG_PAGE), [shown])
 
   const personOf = useSessionPeople(sessions, 'sidebar:people')
-  const codingAgents = useAgents()
+  const agentProviders = useAgents()
   const namesSessions = useNamesSessions()
 
   // A row is drawn again only when what it shows changed (`unchanged.ts`): its presses are the same functions at every draw.
@@ -143,7 +143,7 @@ export function SidebarLog() {
         startedBy={session.startedBy}
         codingAccount={session.codingAccount}
         {...(session.scheduled === undefined ? { person: session.person, ...personOf(row) } : {})}
-        model={session.model ? modelName(agentOf(codingAgents, session.driver), session.model) : undefined}
+        model={session.model ? modelName(agentOf(agentProviders, session.driver), session.model) : undefined}
         effort={session.effort}
         base={session.base}
         project={row.project}
@@ -312,7 +312,7 @@ function LogViewMenu({ order, show, group, byProject }: { order: RecentsSort; sh
             Who started it
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem checked={show.agent} onCheckedChange={(on: boolean) => updatePreferences({ recentsAgent: on })}>
-            Coding agent
+            Agent provider
           </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

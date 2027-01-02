@@ -103,7 +103,7 @@ describe("a session's Activity panel", () => {
     expect(screen.queryByRole('region', { name: 'Background tasks' })).toBeNull()
   })
 
-  test("each has its ■, which stops that one alone: a subagent by the task its coding agent named, none for one it named none", () => {
+  test("each has its ■, which stops that one alone: a subagent by the task its agent provider named, none for one it named none", () => {
     render(<ActivityPanel {...base} subagents={[{ key: 'call:a', name: 'Count README lines', task: 'aac4' }, { key: 'call:b', name: 'Codex reviewer' }]} background={[{ id: 't1', description: 'pnpm test', since: new Date().toISOString() }]} />)
     expect(within(part('Background tasks')).getAllByRole('button', { name: /^Stop / }).map(button => button.getAttribute('aria-label'))).toEqual(['Stop Count README lines', 'Stop pnpm test'])
     fireEvent.click(within(part('Background tasks')).getByRole('button', { name: 'Stop Count README lines' }))

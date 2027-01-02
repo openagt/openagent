@@ -6,12 +6,12 @@ import { profileAgent } from '../profile-agent.js'
 import type { SessionOptions } from '../session-options.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
-// What the coding agents need of the person (`ui.attention`, #2394): on this computer, a coding
-// agent to run sessions on, as long as none can run; and above the box that would start a session,
+// What the agent providers need of the person (`ui.attention`, #2394): on this computer, an agent
+// provider to run sessions on, as long as none can run; and above the box that would start a session,
 // what stops the agent its picks would run on, with the press that fixes it. Each is fixed by one
 // of sessions' own actions (`attention.fix`): `connect` opens the window an account is added
-// in, `install` installs the agent's program with the command its package declared. And a coding
-// agent here with a newer version out, a note about this computer that is an update (not a step to
+// in, `install` installs the agent's program with the command its package declared. And an agent
+// provider here with a newer version out, a note about this computer that is an update (not a step to
 // set up): the Settings gear says it, as every update (his pick, 2026-12-10), Settings' Updates row
 // counts it, and Settings › Updates has its press.
 
@@ -30,7 +30,7 @@ export function updatesSoon(plugins: PackagePlugins): Promise<AgentUpdate[]> {
   })
 }
 
-/** A coding agent's newer version, as a note about this computer that is an update: Settings › Updates has its press. */
+/** An agent provider's newer version, as a note about this computer that is an update: Settings › Updates has its press. */
 export function updateNote(update: AgentUpdate): AttentionItem {
   const detail = `${update.label} ${update.latest} is out. This computer has ${update.installed}.`
   const said = update.updating ? { words: `Updating ${update.label}…`, update: { updating: true as const } } : { words: `${update.label} ${update.latest} is out`, update: {} }
@@ -45,7 +45,7 @@ export function agentWords(state: AgentState): string {
 /** The names of the agents, as a sentence lists them: "Claude Code or Codex". */
 function either(states: readonly AgentState[]): string {
   const names = states.map(state => state.label)
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? 'a coding agent')
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : (names[0] ?? 'an agent provider')
 }
 
 /** The item of the agent a session would be on, where it cannot run: what is in the way, and the press that fixes it. */
@@ -64,7 +64,7 @@ function sessionItem(state: AgentState): AttentionItem {
 }
 
 /**
- * What the coding agents need of the person: with no coding agent that can run here, one to
+ * What the agent providers need of the person: with no agent provider that can run here, one to
  * connect (about this computer, asked with no project); with session options asked (the launcher's), what stops the agent they
  * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
@@ -80,9 +80,9 @@ export async function agentAttention(args: Omit<AttentionArgs, 'options'> & { op
       kind: 'setup',
       scope: 'computer',
       id: CONNECT_ITEM,
-      words: 'Connect a coding agent',
+      words: 'Connect an agent provider',
       detail: `Sessions run on ${either(all)}, with your own account. One is enough; add the other any time.`,
-      fix: { label: 'Connect a coding agent…', action: 'connect' },
+      fix: { label: 'Connect an agent provider…', action: 'connect' },
     })
   }
   if (args.options !== undefined) {

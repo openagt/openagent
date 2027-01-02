@@ -297,7 +297,7 @@ export class AcpTurnParser implements AgentCliParser {
   result(): DriverTurn {
     return {
       text: this.answer,
-      ...(this.sessionId !== undefined ? { codingAgentSessionId: this.sessionId } : {}),
+      ...(this.sessionId !== undefined ? { agentProviderSessionId: this.sessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.interrupted ? { stopped: true as const } : {}),
     }
@@ -309,7 +309,7 @@ export class AcpTurnParser implements AgentCliParser {
       limited: this.limit !== undefined,
       ...this.limit,
       ...(this.model !== undefined ? { model: this.model } : {}),
-      ...(this.sessionId !== undefined ? { codingAgentSessionId: this.sessionId } : {}),
+      ...(this.sessionId !== undefined ? { agentProviderSessionId: this.sessionId } : {}),
     }
   }
 
@@ -317,7 +317,7 @@ export class AcpTurnParser implements AgentCliParser {
     if (sessionId === undefined) return this.fail(`${this.agent.label} opened no conversation`)
     this.sessionId = sessionId
     // Announced at once: a turn that is stopped or fails must not take the id, which a later resume needs, with it.
-    return [{ type: 'coding-agent-session', codingAgentSessionId: sessionId }, ...this.pickModel(sessionId, result)]
+    return [{ type: 'agent-provider-session', agentProviderSessionId: sessionId }, ...this.pickModel(sessionId, result)]
   }
 
   /** The model picked, then the effort: the levels are the model's own. */

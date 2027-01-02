@@ -7,23 +7,23 @@ import { agentAttention } from './attention.js'
 import { agentOfItem } from './attention-items.js'
 import type { AgentState } from './setup.js'
 
-/** No coding agent with a newer version out: the tests never ask npm. */
+/** No agent provider with a newer version out: the tests never ask npm. */
 const NO_UPDATES = async () => []
 
 const CLAUDE: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }
 const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.' }
 const CLAUDE_MISSING: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
 
-test('with no coding agent that can run here, one to connect is about this computer, fixed by the window an account is added in; asked about a project, it is not said', async () => {
+test('with no agent provider that can run here, one to connect is about this computer, fixed by the window an account is added in; asked about a project, it is not said', async () => {
   const items = await agentAttention({}, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES)
   assert.deepEqual(items, [
     {
       kind: 'setup',
       scope: 'computer',
       id: 'connect',
-      words: 'Connect a coding agent',
+      words: 'Connect an agent provider',
       detail: 'Sessions run on Claude Code or Codex, with your own account. One is enough; add the other any time.',
-      fix: { label: 'Connect a coding agent…', action: 'connect' },
+      fix: { label: 'Connect an agent provider…', action: 'connect' },
     },
   ])
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES), [], 'one that can run is enough')
@@ -60,7 +60,7 @@ test('an agent whose program is there and does not start is said with why, not a
   assert.deepEqual(items, [{ kind: 'setup', scope: 'session', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])
 })
 
-test('with no coding agent that can run, the item about the session to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
+test('with no agent provider that can run, the item about the session to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
   const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'session'))
   assert.equal(item?.step, 'connect')
   const [alone] = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES)

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/sessions",
-  "description": "OpenAgent's coding agent sessions: start, follow, steer and stop them in the dashboard, on one or more Claude Code and Codex accounts.",
+  "description": "OpenAgent's sessions: start, follow, steer and stop them in the dashboard, on one or more Claude Code and Codex accounts.",
   "license": "MIT",
   "repository": {
     "type": "git",

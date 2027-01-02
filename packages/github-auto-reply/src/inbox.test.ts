@@ -5,11 +5,12 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Held } from '@openagt/automations'
 import type { SessionCard } from '@openagt/sessions'
 import type { GhRunner } from '@openagt/github'
 import { Inbox, type KeptInbox, type Row } from './inbox.js'
 import { MAYBE_NOT_FOR_YOU, listReplies, type Told } from './replies.js'
-import { readOwed } from './owed.js'
+import { readOwed, updateOwed } from './owed.js'
 
 // The inbox of a project's repository (#3044): every kind of comment ends with a session, or for no agent and why, also one the
 // read of the open threads leaves out; what is neither is tried again, and said. A fake GitHub with one thread, asked as the
@@ -43,7 +44,7 @@ const eyesGroup = (eyed: boolean): Json[] => [{ content: 'EYES', createdAt: eyed
 const PLACE = { issue: 'issues', 'pull request': 'pull', discussion: 'discussions' }
 const addressOf = (kind: Kind): string => `https://github.com/o/r/${PLACE[kind]}/7`
 
-async function fixture(world: World, session?: Partial<SessionCard>, over: { log?: string } = {}) {
+async function fixture(world: World, session?: Partial<SessionCard>, over: { log?: string; acted?: false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'missed-'))
   await mkdir(join(dir, '.git'))
   const cache = join(dir, '.git', 'openagent', 'replies.json')
@@ -51,6 +52,11 @@ async function fixture(world: World, session?: Partial<SessionCard>, over: { log
   const eyes = new Set<string>()
   const lines: string[] = []
   const reacted: string[] = []
+  /** The 🚀 and ❤️ the session's account put, by what they are on. */
+  const answered = new Map<string, string>()
+  /** What OpenAgent's own code wrote there, and where. */
+  const posted: { path: string; body: string }[] = []
+  let held: Held | undefined
   let refuses = false
   let down = false
   let unreadable = false
@@ -63,6 +69,7 @@ async function fixture(world: World, session?: Partial<SessionCard>, over: { log
   const said = () => world.words.filter(word => Date.parse(word.at ?? SAID) <= now)
   const all = (): Json[] => [
     ...(world.agentWrote !== undefined ? [words('octo-agent', 'agent', `<img alt="Claude Code"> · [@rom's session](${world.agentWrote}/r/${SESSION})\n\nHi.\n\n<!-- openagent -->`, WROTE)] : []),
+    ...posted.map((one, i) => words('octo-agent', `N_${i}`, one.body, new Date(now).toISOString())),
     ...said().filter(word => !/^(PRR|PRRC)_/.test(word.id)).map(word => words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID, word.edited)),
   ]
   /** The reviews `query` asks for, the last ones, each with its first line comments: `PRRC_<review>_<n>` is a line comment of the review `<review>`. */
@@ -96,7 +103,23 @@ async function fixture(world: World, session?: Partial<SessionCard>, over: { log
       if (args[1].startsWith('repos/{owner}/{repo}/pulls/comments?')) return since(said().filter(word => word.id.startsWith('PRRC_')).map(word => rest(words(word.by ?? 'rom', word.id, word.body, word.at ?? SAID))))
       return since([{ ...rest(thread()), updated_at: said().map(word => word.edited ?? word.at ?? SAID).sort().at(-1) ?? OPENED }])
     }
+    if (args[1]?.endsWith('/discussions/7')) {
+      if (world.kind !== 'discussion') throw new Error('gh: HTTP 404')
+      return 'T_7'
+    }
+    const body = args.find(arg => arg.startsWith('body='))?.slice('body='.length)
+    if (body !== undefined) {
+      if (refuses) throw new Error('gh: HTTP 502')
+      posted.push({ path: args[1]!, body })
+      return JSON.stringify({ id: posted.length, url: `${url}#notice-${posted.length}` })
+    }
     const query = args.find(arg => arg.startsWith('query=')) ?? ''
+    if (query.includes('viewerHasReacted')) return JSON.stringify({ data: { nodes: [...query.matchAll(/"([^"]+)"/g)].map(([, id]) => ({ id, reactionGroups: ['ROCKET', 'HEART'].map(content => ({ content, viewerHasReacted: answered.get(id!) === content })) })) } })
+    if (query.includes('content: ROCKET')) {
+      if (refuses) throw new Error('gh: HTTP 502')
+      for (const [, id] of query.matchAll(/subjectId: "([^"]+)"/g)) answered.set(id!, 'ROCKET')
+      return '{}'
+    }
     const ids = (): string[] => [...query.matchAll(/"([^"]+)"/g)].map(found => found[1]!)
     if (query.includes('addReaction')) {
       if (refuses) throw new Error('gh: HTTP 502')
@@ -123,7 +146,7 @@ async function fixture(world: World, session?: Partial<SessionCard>, over: { log
       gh, host: 'this-box', since: ON, now: () => now, cache, sessions: async () => sessions, working: async (_dir, card) => card, worked: async () => [], assignedSessions: async () => [],
       agents: () => ['octo-agent', 'other-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', dashboard: async () => HERE,
       diary: async () => [{ kind: 'output', id: 't', text: over.log ?? url, at: '2026-12-20T08:00:03Z' }],
-      owed: session => join(dir, `${session}.json`), owedFor: () => join(dir, 'for.json'), acted: async () => true,
+      owed: session => join(dir, `${session}.json`), owedFor: () => join(dir, 'for.json'), acted: async () => over.acted !== false, heldBack: async () => held,
       hand: async (_run, message) => !holds && (handed.push(message.text), true),
       log: line => void lines.push(line),
     })
@@ -131,11 +154,12 @@ async function fixture(world: World, session?: Partial<SessionCard>, over: { log
   const rows = async (): Promise<Row[]> => (JSON.parse(await readFile(cache, 'utf8')) as { inbox: KeptInbox }).inbox.rows
   /** The comments still to be settled that wait for nothing: by id, why, and whether they are missed. */
   const stuck = async (): Promise<[string, string | undefined, boolean][]> => new Inbox({ floor: 0, rows: await rows() }).unsettled().filter(row => !row.waits).map(row => [row.id, row.why, row.late === true])
-  return { look, rows, stuck, handed, unchanged: (no: boolean) => void (same = no), hold: (no: boolean) => void (holds = no), hide: (no: boolean) => void (world.hidden = no), eyes, lines, reacted, url, dir, refuse: (no: boolean) => void (refuses = no), fail: (no: boolean) => void (down = no), break: (no: boolean) => void (unreadable = no), setSessions: (next: SessionCard[]) => void (sessions = next), sessions: () => sessions, done: () => rm(dir, { recursive: true, force: true }) }
+  const owed = async (file = SESSION) => (await readOwed(join(dir, `${file}.json`))).map(line => `${line.id}${line.done !== undefined ? ` done: ${line.done.how.split('#')[1] ?? line.done.how}` : line.woken !== undefined ? ' woken' : ''}`)
+  return { look, rows, stuck, answered, posted, owed, holdBack: (by: Held | undefined) => void (held = by), handed, unchanged: (no: boolean) => void (same = no), hold: (no: boolean) => void (holds = no), hide: (no: boolean) => void (world.hidden = no), eyes, lines, reacted, url, dir, refuse: (no: boolean) => void (refuses = no), fail: (no: boolean) => void (down = no), break: (no: boolean) => void (unreadable = no), setSessions: (next: SessionCard[]) => void (sessions = next), sessions: () => sessions, done: () => rm(dir, { recursive: true, force: true }) }
 }
 
-/** What became of it, of what a look told the scheduler and the 👀 it put. */
-const outcome = (told: Told[], eyed: boolean): string => (told.length > 0 ? told.map(one => ('session' in one ? 'session' : 'new')).join('+') : eyed ? '👀' : 'nothing')
+/** What became of it, of what a look told the scheduler: also what begins with @ and a person goes to a session (#3469). */
+const outcome = (told: Told[]): string => (told.length > 0 ? told.map(one => ('session' in one ? 'session' : 'new')).join('+') : 'nothing')
 
 const CALL = '@octo-agent do it'
 const TALK = 'Do the second one.'
@@ -146,15 +170,15 @@ test('a comment on every kind of thread, whoever opened it, open or closed, its 
   const rows: [Pick<World, 'agentOpened' | 'agentWrote' | 'closed'>, 'here' | 'gone', string, string][] = [
     [{ agentOpened: true }, 'here', TALK, 'session'],
     [{ agentOpened: true }, 'here', CALL, 'session'],
-    [{ agentOpened: true }, 'here', ASIDE, '👀'],
+    [{ agentOpened: true }, 'here', ASIDE, 'session'],
     [{ agentOpened: true, closed: true }, 'here', TALK, 'session'],
     [{ agentOpened: true }, 'gone', TALK, 'new'],
-    [{ agentOpened: true }, 'gone', ASIDE, '👀'],
+    [{ agentOpened: true }, 'gone', ASIDE, 'new'],
     [{ agentOpened: true, closed: true }, 'gone', TALK, 'new'],
     [{ agentOpened: true, agentWrote: 'https://other.example' }, 'gone', TALK, 'nothing'],
     [{ agentWrote: HERE }, 'here', TALK, 'session'],
     [{ agentWrote: HERE }, 'here', CALL, 'session'],
-    [{ agentWrote: HERE }, 'here', ASIDE, '👀'],
+    [{ agentWrote: HERE }, 'here', ASIDE, 'session'],
     [{ agentWrote: HERE, closed: true }, 'here', TALK, 'session'],
     [{ agentWrote: HERE }, 'gone', TALK, 'new'],
     [{ agentWrote: HERE, closed: true }, 'gone', TALK, 'nothing'],
@@ -170,7 +194,7 @@ test('a comment on every kind of thread, whoever opened it, open or closed, its 
         const f = await fixture({ kind, ...who, hidden, words: [{ id: 'W', body }] }, where === 'here' ? {} : undefined)
         try {
           assert.deepEqual(await f.look(FIRST_LOOK), [], name)
-          assert.equal(outcome(await f.look('2026-12-20T10:01:30Z'), f.eyes.has('W')), expected, `${name}${hidden ? ', left out' : ''}\n${f.lines.join('\n')}`)
+          assert.equal(outcome(await f.look('2026-12-20T10:01:30Z')), expected, `${name}${hidden ? ', left out' : ''}\n${f.lines.join('\n')}`)
           await f.look('2026-12-20T10:07:00Z')
           assert.deepEqual([await f.stuck(), f.lines.filter(line => line.includes('MISSED'))], [[], []], name)
           if (expected === 'nothing') assert.match(f.lines.join('\n'), /#W by @rom reaches no agent: /, name)
@@ -505,6 +529,156 @@ test('a comment edited while it waits for its session is that one comment, as it
     f.setSessions([{ ...f.sessions()[0]!, status: 'done', turnStartedAt: '2026-12-20T10:01:35.000Z', endedAt: '2026-12-20T10:01:50.000Z' }])
     await f.look('2026-12-20T10:03:00Z')
     assert.deepEqual([await f.stuck(), f.lines], [[], []])
+  } finally {
+    await f.done()
+  }
+})
+
+// No 👀 stays alone (#3469): a 🚀 or a ❤️ of an agent's, else what OpenAgent's own code says there (`unanswered.ts`).
+
+/** The notice without its first line and its marks. */
+const noticed = (posted: readonly { body: string }[]): string[] => posted.map(({ body }) => body.split('\n')[2]!)
+
+test('a comment whose agent cannot start for 10 minutes is told so where it was written, once, with what holds it back and no account named; the comment is no answer: the session starts all the same', async () => {
+  for (const kind of ['issue', 'pull request', 'discussion'] as const) {
+    const f = await fixture({ kind, words: [{ id: 'C', body: CALL }] })
+    try {
+      await f.look(FIRST_LOOK)
+      f.holdBack('usage-limit')
+      for (const at of ['10:01:15', '10:05:00', '10:11:00']) assert.equal((await f.look(`2026-12-20T${at}Z`)).length, 1)
+      assert.equal(f.posted.length, 0, 'not yet')
+      // Nothing changed on GitHub meanwhile.
+      f.unchanged(true)
+      for (const at of ['10:11:20', '10:11:35', '10:30:00']) assert.equal((await f.look(`2026-12-20T${at}Z`)).length, 1, 'told the scheduler all the while')
+      assert.deepEqual(noticed(f.posted), [`**No agent has started on [this comment](${f.url}#C) yet:** automations have reached their usage limit. One starts by itself once there is usage again. To start it now, press "Run now" on the \`reply\` automation in [Automations](${HERE}/automations).`], kind)
+      assert.match(f.posted[0]!.body, /^🤖 \*automated\*\n/)
+      // What is said there next, while it waits, is under that notice; and the session has both once it starts.
+      f.unchanged(false)
+      f.setSessions([{ id: 'started', startedAt: '2026-12-20T10:31:00.000Z', turnStartedAt: '2026-12-20T10:31:00.000Z', status: 'running', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }])
+      assert.deepEqual(await f.look('2026-12-20T10:31:15Z'), [])
+      assert.deepEqual([f.posted.length, await f.stuck()], [1, []])
+    } finally {
+      await f.done()
+    }
+  }
+})
+
+test('comments that wait on one thread are told in one notice; one GitHub refuses is posted again after a while', async () => {
+  const f = await fixture({ kind: 'issue', agentWrote: HERE, words: [{ id: 'W', body: TALK }, { id: 'X', body: 'And the docs?' }, { id: 'LATE', body: 'Still there?', at: '2026-12-20T10:20:00Z' }] }, {})
+  try {
+    await f.look(FIRST_LOOK)
+    f.holdBack('not-ready')
+    await f.look('2026-12-20T10:01:15Z')
+    f.refuse(true)
+    await f.look('2026-12-20T10:11:20Z')
+    await f.look('2026-12-20T10:11:35Z')
+    assert.equal(f.lines.filter(line => line.includes('could not be said on GitHub: gh: HTTP 502')).length, 1, 'not at every look')
+    f.refuse(false)
+    await f.look('2026-12-20T10:16:25Z')
+    await f.look('2026-12-20T10:20:15Z')
+    await f.look('2026-12-20T10:31:00Z')
+    assert.deepEqual(noticed(f.posted), [`**No agent has started on [this comment](${f.url}#W) and [this one](${f.url}#X) yet:** the coding agent can't start, for example because it's signed out. [Automations](${HERE}/automations) says why.`])
+  } finally {
+    await f.done()
+  }
+})
+
+/** A session that was handed W and ended, \`status\`, then was woken for it and ended so again. */
+async function wokenInVain(status: SessionCard['status'], over: { acted?: false } = {}, before: (f: Awaited<ReturnType<typeof fixture>>) => void = () => {}) {
+  const f = await fixture({ kind: 'issue', agentWrote: HERE, words: [{ id: 'W', body: TALK }] }, { status: 'running' }, over)
+  const leg = (from: string, to: string | undefined): void => f.setSessions([{ ...f.sessions()[0]!, turnStartedAt: `2026-12-20T${from}.000Z`, status: to === undefined ? 'running' : status, ...(to === undefined ? {} : { endedAt: `2026-12-20T${to}.000Z` }) }])
+  await f.look(FIRST_LOOK)
+  await f.look('2026-12-20T10:01:15Z')
+  assert.deepEqual([f.handed.length, await f.owed()], [1, ['W']])
+  leg('10:00:30', '10:02:00')
+  await f.look('2026-12-20T10:02:10Z')
+  const reminded = (await f.look('2026-12-20T10:02:25Z')).filter(told => told.text.includes('have not cleared'))
+  assert.equal(reminded.length, 1, 'woken for it once')
+  leg('10:02:30', undefined)
+  await f.look('2026-12-20T10:02:40Z')
+  leg('10:02:30', '10:03:00')
+  before(f)
+  assert.deepEqual(await f.look('2026-12-20T10:03:10Z'), [])
+  await f.look('2026-12-20T10:03:25Z')
+  return f
+}
+
+test('a session that read a comment and ended with no answer, woken for it once, has its writer told so, with the link to the session; one that put its 🚀 or ❤️ and ended well, or answered in words no rule reads, is no such one', async () => {
+  const page = `${HERE}/`
+  for (const [status, how] of [['done', 'ended'], ['stopped', 'was stopped'], ['failed', 'failed']] as const) {
+    const f = await wokenInVain(status)
+    try {
+      assert.deepEqual(noticed(f.posted).map(text => text.replace(/\(https:\/\/box\.example\/[^)]*\)/, link => `(${link.includes(SESSION) && link.startsWith(`(${page}`) ? 'the session' : link})`)), [`**An agent read [this comment](${f.url}#W), but [its session](the session) ${how} before it answered.** To have it go on, write a comment here.`], status)
+      assert.deepEqual(await f.owed(), ['W done: notice-1'])
+    } finally {
+      await f.done()
+    }
+  }
+  for (const reaction of ['ROCKET', 'HEART']) {
+    const f = await wokenInVain('done', {}, f => void f.answered.set('W', reaction))
+    try {
+      assert.deepEqual([f.posted, await f.owed()], [[], ['W done: its 🚀 or ❤️']], reaction)
+    } finally {
+      await f.done()
+    }
+  }
+  // A 🚀 and then a failure is no answer.
+  const failed = await wokenInVain('failed', {}, f => void f.answered.set('W', 'ROCKET'))
+  try {
+    assert.equal(failed.posted.length, 1)
+  } finally {
+    await failed.done()
+  }
+})
+
+test("a session that failed before its agent began owes what it was started for all the same: it is woken for it, and when that fails too its writer is told that it could not begin", async () => {
+  const f = await fixture({ kind: 'issue', words: [{ id: 'C', body: CALL }] }, undefined, { acted: false })
+  try {
+    await f.look(FIRST_LOOK)
+    assert.equal((await f.look('2026-12-20T10:01:15Z')).length, 1)
+    let clock = Date.parse('2026-12-20T10:02:00Z')
+    const at = (s: number): string => new Date(clock + s * 1000).toISOString()
+    const started: SessionCard = { id: SESSION, startedAt: at(0), turnStartedAt: at(0), endedAt: at(3), status: 'failed', caller: { host: 'this-box', for: f.url, gitAccount: 'octo-agent' } }
+    f.setSessions([started])
+    let wakes = 0
+    for (let i = 0; i < 8; i++) {
+      await f.look(at(10))
+      if ((await f.look(at(25))).length > 0) {
+        wakes++
+        f.setSessions([{ ...started, turnStartedAt: at(30), endedAt: at(33) }])
+      }
+      clock += 60_000
+    }
+    assert.equal(wakes, 4, 'a wake that never reached the agent is given back three times')
+    assert.equal(f.posted.length, 1)
+    assert.match(noticed(f.posted)[0]!, /^\*\*An agent was to answer \[this comment\]\(.*#C\), but \[its session\]\(.*\) failed before it could begin\.\*\* To try again, write a comment here\.$/)
+  } finally {
+    await f.done()
+  }
+})
+
+test("a session that ended with a comment open and cannot go on for 10 minutes has its writer told so once, and goes on once it can", async () => {
+  const f = await fixture({ kind: 'issue', agentWrote: HERE, words: [{ id: 'W', body: TALK }] }, { status: 'running' })
+  try {
+    await f.look(FIRST_LOOK)
+    await f.look('2026-12-20T10:01:15Z')
+    f.setSessions([{ ...f.sessions()[0]!, status: 'done', endedAt: '2026-12-20T10:02:00.000Z' }])
+    f.holdBack('account-limit')
+    for (const at of ['10:02:10', '10:06:00', '10:12:30', '10:18:00']) await f.look(`2026-12-20T${at}Z`)
+    assert.equal(f.posted.length, 1)
+    assert.match(noticed(f.posted)[0]!, /^\*\*An agent read \[this comment\]\(.*#W\), but \[its session\]\(.*\) ended before it answered, and hasn't gone on yet:\*\* every account of the coding agent has reached its limit\. One starts by itself once an account has usage again\.$/)
+    assert.deepEqual(await f.owed(), ['W'])
+  } finally {
+    await f.done()
+  }
+})
+
+test('what a session has owed for over a day, as from before this was there, is told nobody', async () => {
+  const f = await fixture({ kind: 'issue', agentWrote: HERE, words: [{ id: 'OLD', body: TALK, at: '2026-12-18T09:00:00Z' }] }, { turnStartedAt: '2026-12-18T10:00:00.000Z', endedAt: '2026-12-18T10:05:00.000Z' })
+  try {
+    await updateOwed(join(f.dir, `${SESSION}.json`), () => [{ url: `${f.url}#OLD`, said: 'x', id: 'OLD', handed: '2026-12-18T09:00:05.000Z', woken: '2026-12-18T09:59:00.000Z' }])
+    for (const at of ['10:00:00', '10:01:00', '10:20:00']) await f.look(`2026-12-20T${at}Z`)
+    assert.deepEqual([f.posted, await f.owed()], [[], ['OLD woken']])
   } finally {
     await f.done()
   }

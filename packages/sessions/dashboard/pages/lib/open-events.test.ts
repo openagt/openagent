@@ -6,7 +6,7 @@ afterEach(() => void vi.unstubAllGlobals())
 
 test('the lines a stream brings before anyone listens are handed over, in order, once someone does', async () => {
   // A session on another computer: the server has its first lines already, and sends them at once.
-  const frames = ['{"kind":"driver","event":{"type":"start","prompt":"hi"}}', '{"kind":"session","codingAgentSessionId":"s"}']
+  const frames = ['{"kind":"driver","event":{"type":"start","prompt":"hi"}}', '{"kind":"session","agentProviderSessionId":"s"}']
   const body = new ReadableStream<Uint8Array>({
     start: controller => {
       for (const data of frames) controller.enqueue(new TextEncoder().encode(`data: ${data}\n\n`))

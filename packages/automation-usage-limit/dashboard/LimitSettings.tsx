@@ -1,21 +1,21 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { ACCOUNTS_SETTINGS, CodeWords, SettingsRowShapes, SettingsSection, Slot, cn, inPlace, useModuleHost, usePolled } from '@openagt/ui/module'
-import { useCodingAgentAccounts, type CodingAgentAccount } from '@openagt/sessions/parts'
+import { useAgentProviderAccounts, type AgentProviderAccount } from '@openagt/sessions/parts'
 import type { CountedAccount } from '@openagt/util-ui-components/usage'
 import { isOn, limitsOn, reachedBy, roomOn, type LimitedAccount, type Limits, type List, type SavedLimits, type Scope } from '../src/limits.js'
 import { LimitRows } from './LimitRows.js'
 import { readLimits, saveLimits, type Saved } from './limits.js'
 
-// Settings › Automation usage limit (#3470): what automations stop at, for each coding agent's accounts together, for all of them
+// Settings › Automation usage limit (#3470): what automations stop at, for each agent provider's accounts together, for all of them
 // together, and, folded away, for a single one, each limit beside where the accounts are now. The limits are this
 // computer's, whoever's account it is and whoever the session is for.
 
 const ABOUT = 'Beta. Automations stop when a ticked limit is reached. The sessions you start and your comments to an agent never wait for it.'
 
 /** An account of the page as the limits look at it. */
-const limited = ({ id, name, counted, out }: CodingAgentAccount): LimitedAccount => ({ scope: id as Scope, name, counted, free: out === undefined })
-const countedIn = (accounts: readonly CodingAgentAccount[]): CountedAccount[] => accounts.flatMap(account => account.counted ?? [])
+const limited = ({ id, name, counted, out }: AgentProviderAccount): LimitedAccount => ({ scope: id as Scope, name, counted, free: out === undefined })
+const countedIn = (accounts: readonly AgentProviderAccount[]): CountedAccount[] => accounts.flatMap(account => account.counted ?? [])
 
 type Change = (scope: Scope, limits: Partial<Limits>) => Promise<Saved>
 
@@ -42,7 +42,7 @@ function useLimits() {
 export function LimitSettings() {
   const host = useModuleHost()
   const { read, saved, change, error } = useLimits()
-  const accounts = useCodingAgentAccounts()
+  const accounts = useAgentProviderAccounts()
   return (
     <SettingsSection description={ABOUT}>
       {read.failing && saved === undefined ? (
@@ -58,7 +58,7 @@ export function LimitSettings() {
               <Groups {...accounts} saved={saved} onChange={change} />
             ) : (
               <p className="text-sm text-muted-foreground">
-                No coding agent account yet.{' '}
+                No agent provider account yet.{' '}
                 <a href={host.settingsHref(ACCOUNTS_SETTINGS)} onClick={inPlace(() => host.openSettings(ACCOUNTS_SETTINGS))} className="focus-ring rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 hover:decoration-foreground">
                   Add one
                 </a>
@@ -76,7 +76,7 @@ export function LimitSettings() {
   )
 }
 
-function Groups({ accounts, now, saved, onChange }: { accounts: readonly CodingAgentAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
+function Groups({ accounts, now, saved, onChange }: { accounts: readonly AgentProviderAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
   const lists = (['claude', 'codex'] satisfies List[]).map(list => ({ list, accounts: accounts.filter(account => account.list === list) })).filter(({ accounts }) => accounts.length > 0)
   const all = limitsOn('all', saved)
   const counted = countedIn(accounts)
@@ -86,7 +86,7 @@ function Groups({ accounts, now, saved, onChange }: { accounts: readonly CodingA
       {lists.map(({ list, accounts: its }) => (
         <AgentGroup key={list} list={list} accounts={its} every={accounts} now={now} saved={saved} onChange={onChange} />
       ))}
-      {/* Of one coding agent alone, all the accounts are its own. */}
+      {/* Of one agent provider alone, all the accounts are its own. */}
       {(lists.length > 1 || isOn(all)) && (
         <Group name="All accounts together" logos={lists.map(({ accounts }) => accounts[0]!.Logo)} status={!isOn(all) ? NO_LIMIT : counted.length === 0 ? UNKNOWN : reached.left || reached.speed ? STOPPED : { dot: 'bg-success', words: 'Automations can use them' }}>
           <LimitRows name="All accounts together" accounts={counted} unknown={UNKNOWN.words} limits={all} now={now} onChange={limits => onChange('all', limits)} />
@@ -105,7 +105,7 @@ const NO_LIMIT: Status = { dot: 'bg-foreground/25', words: 'No limit' }
 const UNKNOWN: Status = { dot: 'bg-foreground/25', words: 'Usage unknown' }
 const STOPPED: Status = { dot: 'bg-warning', words: 'Automations stopped' }
 
-function AgentGroup({ list, accounts, every, now, saved, onChange }: { list: List; accounts: readonly CodingAgentAccount[]; every: readonly CodingAgentAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
+function AgentGroup({ list, accounts, every, now, saved, onChange }: { list: List; accounts: readonly AgentProviderAccount[]; every: readonly AgentProviderAccount[]; now: number; saved: SavedLimits; onChange: Change }) {
   const { agent: name, Logo } = accounts[0]!
   const limits = limitsOn(list, saved)
   const single = accounts.map(account => ({ account, limits: limitsOn(account.id as Scope, saved) }))
@@ -121,7 +121,7 @@ function AgentGroup({ list, accounts, every, now, saved, onChange }: { list: Lis
   return (
     <Group name={name} logos={[Logo]} status={status}>
       <LimitRows name={name} accounts={counted} unknown={UNKNOWN.words} limits={limits} now={now} onChange={limits => onChange(list, limits)} />
-      {/* Of one account alone, its coding agent's limits are its own. */}
+      {/* Of one account alone, its agent provider's limits are its own. */}
       {(accounts.length > 1 || singleOn) && (
         <>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring mt-2 flex cursor-pointer items-center gap-1 self-start rounded-sm text-xs text-muted-foreground hover:text-foreground">

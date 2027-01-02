@@ -3,14 +3,14 @@ import { useLoaded } from '@openagt/ui/module'
 import type { AgentOffered } from '../../src/in-dashboard/server.js'
 import { sessionsServer } from './server.js'
 
-// The coding agents as each says itself: its name, its mark, its models and how its calls read,
+// The agent providers as each says itself: its name, its mark, its models and how its calls read,
 // for every page that shows a session. A session's record names its agent by id, and these read
 // what that agent says of it. Asked once and remembered for the page's life, so every row that
 // names a model shows its name from its first frame.
 
 export type { AgentOffered }
 
-/** The coding agents of the distribution, in its order; `undefined` until OpenAgent has answered. Asked again as `again` changes: one was installed. */
+/** The agent providers of the distribution, in its order; `undefined` until OpenAgent has answered. Asked again as `again` changes: one was installed. */
 export function useAgents(again = 0): AgentOffered[] | undefined {
   return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [again], { remember: 'agents-said', stored: true })
 }
@@ -62,8 +62,8 @@ export function cappedWindow(window: number | undefined, cap: number | undefined
   return window !== undefined && cap !== undefined ? Math.min(window, cap) : window
 }
 
-/** A coding agent as a module offers it for a pick: its id (`value`), its name, its models by their names with their levels of effort, and why it lists none. */
-export interface CodingAgent {
+/** An agent provider as a module offers it for a pick: its id (`value`), its name, its models by their names with their levels of effort, and why it lists none. */
+export interface AgentProvider {
   value: string
   label: string
   /** Its mark, as SVG markup in the text's colour. */
@@ -76,10 +76,10 @@ export interface CodingAgent {
 }
 
 /**
- * Every coding agent with the models it lists (#1902), for a module that lets a person pick one
+ * Every agent provider with the models it lists (#1902), for a module that lets a person pick one
  * or names the one a session was on, so what it says is what the agent says. Asked again as `again` changes ({@link useAgents}).
  */
-export function useCodingAgents(again = 0): CodingAgent[] {
+export function useAgentProviders(again = 0): AgentProvider[] {
   return (useAgents(again) ?? []).map(agent => ({
     value: agent.id,
     label: agent.label,

@@ -1,4 +1,4 @@
-// Runs a coding agent in a folder: starts it, sends it prompts, steers, stops and resumes it, and keeps
+// Runs an agent provider in a folder: starts it, sends it prompts, steers, stops and resumes it, and keeps
 // the log of what it did. It depends on no other package, and knows nothing of projects, branches, skills, settings or the person's
 // accounts: whoever starts an agent hands it what it works with (`DriverStartOptions`), and what picks
 // the account of each turn (`AccountRotation`). The agents themselves are
@@ -12,7 +12,7 @@ export * from './answers.js'
 
 // What an adapter package builds its driver with: the session with the agent's CLI, its event stream,
 // the framing and stop signals, and reading a file back.
-export { runCodingAgentTurn, readInbox, AgentExitError, type AgentCliParser, type CliIo, type CodingAgentTurnOptions, type SteeredMessage, type SpawnLike, type SpawnedProcess } from './coding-agent-turn.js'
+export { runAgentProviderTurn, readInbox, AgentExitError, type AgentCliParser, type CliIo, type AgentProviderTurnOptions, type SteeredMessage, type SpawnLike, type SpawnedProcess } from './agent-provider-turn.js'
 export { makeEmit, promptExtras, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX, inFolder } from './session-support.js'
 export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyOptions } from './ready.js'
 export { readyPrompt } from './ready-prompt.js'
@@ -35,4 +35,4 @@ export { configFile, writePrivate } from './private-files.js'
 export { accountTurn } from './account-turn.js'
 export { parseResetsAt } from './usage/usage-boundary.js'
 // A driver with no agent behind it, for tests and the demo.
-export { FakeDriver, FakeCodingAgentSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
+export { FakeDriver, FakeAgentProviderSession, type FakeTurn, type FakeDriverOptions } from './fake.js'

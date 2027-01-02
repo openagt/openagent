@@ -20,7 +20,7 @@ test('a session as the sessions package says it, in the page shape: where its wo
     pr: { number: 7, url: 'u7' },
     earlierPrs: [{ number: 6, url: 'u6' }],
     facts: { 'git-branches': { baseCommit: 'c0ffee', landed: 'beef' } },
-    codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' },
+    agentProviderSession: { id: 's-1', resume: 'claude --resume s-1' },
     saving: true,
     cost: 0.5,
     contextTokens: 1000,

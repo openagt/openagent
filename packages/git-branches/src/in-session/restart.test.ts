@@ -7,7 +7,7 @@ import { dirname } from 'node:path'
 import { test } from 'node:test'
 import { copyPath } from '@openagt/sessions/folder'
 import { restartedPrompt, findSession, readDiary, inboxPath, recordSession, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeSession, runSession, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
-import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type CodingAgentSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
+import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type AgentProviderSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
 
 // A session paused for an OpenAgent restart (#2452), in this process, on a real repository with the
 // agent faked: recorded paused with its copy and what it had not read, kept by the sweep, and
@@ -21,8 +21,8 @@ listenForPause()
 function patientDriver(prompted: () => void, said: readonly InboxLine[] = [{ kind: 'message', text: 'Also update the docs.' }]): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
-      const fake = await new FakeDriver({ turns: [{ text: 'Working…' }], codingAgentSessionId: 's-1' }).start(opts)
+    start: async (opts: DriverStartOptions): Promise<AgentProviderSession> => {
+      const fake = await new FakeDriver({ turns: [{ text: 'Working…' }], agentProviderSessionId: 's-1' }).start(opts)
       return {
         id: fake.id,
         cwd: fake.cwd,
@@ -71,7 +71,7 @@ test('a pause stops the turn where it is: the session recorded paused, not stopp
     const going: Driver = {
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }], codingAgentSessionId: 's-1' }).start(opts)
+        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }], agentProviderSessionId: 's-1' }).start(opts)
         sent = fake.prompts
         return fake
       },
@@ -107,7 +107,7 @@ test("a session paused before its agent's first turn goes on with its own prompt
     const going: Driver = {
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ turns: [{ text: 'Tickets updated.' }], codingAgentSessionId: 's-1' }).start(opts)
+        const fake = await new FakeDriver({ turns: [{ text: 'Tickets updated.' }], agentProviderSessionId: 's-1' }).start(opts)
         sent = fake.prompts
         return fake
       },
@@ -133,7 +133,7 @@ test('a message to an ended session, paused before its agent took it, waits as i
     const driver = (sent: string[] = []): Driver => ({
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ respond: prompt => (sent.push(prompt), { text: 'Done.' }), codingAgentSessionId: 's-1' }).start(opts)
+        const fake = await new FakeDriver({ respond: prompt => (sent.push(prompt), { text: 'Done.' }), agentProviderSessionId: 's-1' }).start(opts)
         return fake
       },
     })
@@ -185,7 +185,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
     const going: Driver = {
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }, { text: 'One done.' }, { text: 'Two done.' }], codingAgentSessionId: 's-1' }).start(opts)
+        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }, { text: 'One done.' }, { text: 'Two done.' }], agentProviderSessionId: 's-1' }).start(opts)
         sent = fake.prompts
         return fake
       },
@@ -197,8 +197,8 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
   }
 })
 
-/** A coding agent that names sessions: its naming session (no tools, `title.ts`) answers through `name`, its session's through `run`. */
-function naming(name: (opts: DriverStartOptions, prompt: string) => Promise<string>, run: (opts: DriverStartOptions) => Promise<CodingAgentSession>, asked: string[] = []): Driver {
+/** An agent provider that names sessions: its naming session (no tools, `title.ts`) answers through `name`, its session's through `run`. */
+function naming(name: (opts: DriverStartOptions, prompt: string) => Promise<string>, run: (opts: DriverStartOptions) => Promise<AgentProviderSession>, asked: string[] = []): Driver {
   return {
     id: 'fake',
     namingModel: 'haiku',
@@ -237,7 +237,7 @@ test('a bare command paused in its first turn is named from the report of the le
     assert.equal(asked.length, 0, 'a pause is no report of the work')
 
     const report = 'Pressing ↑ now brings back an earlier message with the caret at its start; it is in pull request #2596.'
-    const going = naming(async () => 'Up-arrow caret at start', opts => new FakeDriver({ turns: [{ text: report }], codingAgentSessionId: 's-1' }).start(opts), asked)
+    const going = naming(async () => 'Up-arrow caret at start', opts => new FakeDriver({ turns: [{ text: report }], agentProviderSessionId: 's-1' }).start(opts), asked)
     const second = await resumeSession(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testSession() })
     assert.equal(second.status, 'done')
     assert.equal((await findSession(repo, first.id))?.title, 'Up-arrow caret at start')

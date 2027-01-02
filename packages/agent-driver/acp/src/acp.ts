@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { accountTurn, agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, steeredMessage, type AccountRotation, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
+import { accountTurn, agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runAgentProviderTurn, steeredMessage, type AccountRotation, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type AgentProviderSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
 import type { AcpAgent } from './acp-agent.js'
 import { AcpTurnParser, DEFAULT_EFFORT, deletesSessions, effortOption, initializeParams, modelOption, refusal, startingModel, type BackgroundWaits } from './acp-turn.js'
 import { RpcClient, text, type Json } from './rpc.js'
@@ -18,7 +18,7 @@ export interface AcpDriverOptions {
 }
 
 /**
- * The {@link Driver} of any coding agent that speaks the Agent Client Protocol (ACP), on the
+ * The {@link Driver} of any agent provider that speaks the Agent Client Protocol (ACP), on the
  * logins the agent has, or the person's accounts of it: what is one agent's own is its {@link AcpAgent}. It runs unrestricted: every
  * permission the agent asks for is given.
  *
@@ -43,7 +43,7 @@ export class AcpDriver implements Driver {
     }
   }
 
-  async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
+  async start(opts: DriverStartOptions): Promise<AgentProviderSession> {
     const env = { ...(this.opts.env ?? process.env), ...opts.env }
     return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts) }, opts)
   }
@@ -124,13 +124,13 @@ async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: strin
 let sessionCounter = 0
 
 /** One workspace-bound session: every `prompt` is its own process of the agent's, on a fresh conversation or, for a `resume` prompt, on the session's continued. */
-class AcpSession implements CodingAgentSession {
+class AcpSession implements AgentProviderSession {
   readonly id: string
   readonly cwd: string
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   /** The conversation a `resume` prompt continues: the one the session was started to resume, then the last turn's. */
-  private lastCodingAgentSessionId: string | undefined
+  private lastAgentProviderSessionId: string | undefined
   /** The account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
   private readonly current: { account?: string } = {}
 
@@ -144,13 +144,13 @@ class AcpSession implements CodingAgentSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `${agent.id}-${++sessionCounter}`
-    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
+    this.lastAgentProviderSessionId = startOpts.resumeAgentProviderSessionId
   }
 
   async prompt(words: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const emit = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
+      if (event.type === 'agent-provider-session') this.lastAgentProviderSessionId = event.agentProviderSessionId
       this.startOpts.onEvent?.(event)
     }, this.agent.id)
     const { env, accounts } = this.config
@@ -164,10 +164,10 @@ class AcpSession implements CodingAgentSession {
             emit,
             stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
             continueFrom: id => {
-              this.lastCodingAgentSessionId = id
+              this.lastAgentProviderSessionId = id
             },
             run: async (account, said, sent) => {
-              if (sent.resume && this.lastCodingAgentSessionId !== undefined) await on.bring(this.lastCodingAgentSessionId, account, env)
+              if (sent.resume && this.lastAgentProviderSessionId !== undefined) await on.bring(this.lastAgentProviderSessionId, account, env)
               const parser = this.parser(said, sent)
               return accountTurn(() => this.turnOn(said, sent, parser, on.environment(account, env), emit), () => parser.accountReading())
             },
@@ -178,7 +178,7 @@ class AcpSession implements CodingAgentSession {
 
   /** The reader of one turn: on the session's conversation for a `resume` prompt, else a fresh one with the framing, which a resumed one already carries. */
   private parser(words: string, opts: DriverPromptOptions): AcpTurnParser {
-    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
+    const resumeId = opts.resume ? this.lastAgentProviderSessionId : undefined
     const framing = resumeId === undefined ? combineFraming(this.startOpts.system, opts.system) : ''
     return new AcpTurnParser(
       this.agent,
@@ -200,7 +200,7 @@ class AcpSession implements CodingAgentSession {
   private turnOn(words: string, opts: DriverPromptOptions, parser: AcpTurnParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
     const { resumeId } = parser
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
-      runCodingAgentTurn({
+      runAgentProviderTurn({
         bin: this.agent.bin,
         args: [...this.agent.args],
         cwd: this.cwd,

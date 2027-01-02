@@ -62,11 +62,11 @@ test('formatSessionEvent renders a resolved subset, and (none) when empty (#332)
   )
 })
 
-test('formatSessionEvent renders a coding-agent-session line', () => {
-  assert.equal(formatSessionEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123' }), '  coding agent session abc123')
+test('formatSessionEvent renders an agent-provider-session line', () => {
+  assert.equal(formatSessionEvent({ kind: 'agent-provider-session', agentProviderSessionId: 'abc123' }), '  agent provider session abc123')
   assert.equal(
-    formatSessionEvent({ kind: 'coding-agent-session', codingAgentSessionId: 'abc123', codingAgentSessionLink: 'https://x.dev/s/abc123' }),
-    '  coding agent session abc123 — https://x.dev/s/abc123',
+    formatSessionEvent({ kind: 'agent-provider-session', agentProviderSessionId: 'abc123', agentProviderSessionLink: 'https://x.dev/s/abc123' }),
+    '  agent provider session abc123 — https://x.dev/s/abc123',
   )
 })
 

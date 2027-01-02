@@ -12,7 +12,7 @@ import type { AskedName } from './title.js'
 
 /**
  * What a session's process is handed beside what the session is asked, the same for a fresh session and a
- * continued one: the coding agent, and every dependency a test may stand in for, the real one when
+ * continued one: the agent provider, and every dependency a test may stand in for, the real one when
  * absent.
  */
 export interface SessionDeps {
@@ -60,7 +60,7 @@ export function sessionProcess(deps: SessionDeps): SessionProcess {
 /** The session a leg goes on from: its record as it was, and the conversation the record names. */
 export interface EarlierLeg {
   diary: AnyDiaryLine[]
-  codingAgentSessionId?: string
+  agentProviderSessionId?: string
 }
 
 /**
@@ -74,12 +74,12 @@ export interface Leg {
   readonly id: string
   readonly here: SessionProcess
   readonly driver: Driver
-  /** The model the session's turns run on, and how hard it thinks: the session's, until a message picks others (`session.ts`); each the coding agent's own default when absent. */
+  /** The model the session's turns run on, and how hard it thinks: the session's, until a message picks others (`session.ts`); each the agent provider's own default when absent. */
   model?: string | undefined
   effort?: string | undefined
   /** The model and the effort its first prompt picks (`run --resume --model`, a message that waited for it): taken as a message's pick is. */
   readonly pick?: AgentPick
-  /** The coding agent's account its first prompt picks (a message that waited for it), by its name: taken as a message's is. */
+  /** The agent provider's account its first prompt picks (a message that waited for it), by its name: taken as a message's is. */
   readonly account?: string
   /** What the agent is sent first: the session's prompt, or what continues it. */
   readonly prompt: string

@@ -74,7 +74,7 @@ export function SetupRows({ saves, children, className }: { saves?: RowSaves; ch
 
 const Group = createContext<string | undefined>(undefined)
 
-/** Rows of a form that go together, set in under what they are about: a coding agent's in a profile's editor. */
+/** Rows of a form that go together, set in under what they are about: an agent provider's in a profile's editor. */
 export function SetupGroup({ icon, label, children }: { icon?: ReactNode; label: string; children: ReactNode }) {
   return (
     <Group.Provider value={label}>

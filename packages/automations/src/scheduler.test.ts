@@ -120,7 +120,7 @@ test('an agent whose plugin is off cannot start a session, and says to switch it
 
 test('an ended session may not go on by itself on an agent that cannot start, or that OpenAgent does not know, and says why', async () => {
   const card = (driver: string) => ({ id: '2026-12-12T10-00-00-000Z', startedAt: '2026-12-12T10:00:00.000Z', status: 'done' as const, driver })
-  assert.deepEqual(await mayGoOnByItself('/repo', card('opencode'), { plugins: fakePlugins() }), { reason: 'not ready: OpenCode is switched off: switch its plugin on in Settings › Plugins.' })
+  assert.deepEqual(await mayGoOnByItself('/repo', card('opencode'), { plugins: fakePlugins() }), { reason: 'not ready: OpenCode is switched off: switch its plugin on in Settings › Plugins.', held: 'not-ready' })
   assert.deepEqual(await mayGoOnByItself('/repo', card('another'), { plugins: fakePlugins() }), { reason: 'the session runs on another, which OpenAgent cannot start' })
 })
 

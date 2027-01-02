@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
 /**
- * The folders the installs a press runs put their programs in, with no admin: most coding agents' own
+ * The folders the installs a press runs put their programs in, with no admin: most agent providers' own
  * installers and gh's build go to `~/.local/bin`, OpenCode's installer to `~/.opencode/bin`. A shell
  * started from a terminal often has them on its PATH by the person's own setup; OpenAgent, started from
  * anywhere, puts them there itself, last, so what is installed after it started is found by its checks

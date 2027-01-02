@@ -3,7 +3,7 @@ import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 // How full the session's context is, as the small circle Claude Code on the web has under its box:
 // a ring that fills as the conversation grows. The reading is the last model call's own (what it
 // was given, cached part included, plus what it wrote), not a total of the turn's calls, and the
-// window is what the coding agent says of the model, out of its CLI or what its module knows of
+// window is what the agent provider says of the model, out of its CLI or what its module knows of
 // the model's family. Without a window there is no circle: a fullness nobody can measure is worse
 // than none. With one and no reading yet the ring is there and
 // empty, as Claude Code's is from the session's first frame, rather than appearing mid-turn.
@@ -19,7 +19,7 @@ export function tokenWords(count: number): string {
 /** How full the context may get before it is said to be nearly full: Claude Code's own ring turns red here. */
 export const NEARLY_FULL = 0.9
 
-/** What happens once the context is full, as the coding agents do it: said wherever the context shows nearly full. */
+/** What happens once the context is full, as the agent providers do it: said wherever the context shows nearly full. */
 export const WHEN_FULL = 'Nearly full: the agent will summarize the older part of the conversation and carry on.'
 
 /** How full the context is, 0 to 1, and the tokens said for it: never more than the window holds, a reading past it being a window said wrong. */

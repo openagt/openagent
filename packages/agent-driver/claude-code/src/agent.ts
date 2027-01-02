@@ -1,4 +1,4 @@
-import { inFolder, type DriverReadyOptions, type CodingAgent } from '@openagt/agent-driver'
+import { inFolder, type DriverReadyOptions, type AgentProvider } from '@openagt/agent-driver'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
@@ -6,12 +6,12 @@ import { CLAUDE_CODE_LOGO } from './logo.js'
 import { claudeLogins } from './logins.js'
 
 /**
- * Claude Code as a coding agent sessions are on (#2394). A session's agent bypasses its
+ * Claude Code as an agent provider sessions are on (#2394). A session's agent bypasses its
  * permission prompts: the agent works in the session's own copy, and nobody is there to approve a
  * tool. The person's Claude accounts are the list `claude` ({@link claudeLogins}). `checks` is how its
  * CLI is asked, swapped in tests.
  */
-export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRoot'> = {}): CodingAgent {
+export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRoot'> = {}): AgentProvider {
   return {
     id: 'claude-code',
     label: 'Claude Code',

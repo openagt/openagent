@@ -39,7 +39,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     const byHand = await run(repo, 'run', 'Read the docs', '--driver', 'codex')
     assert.equal(byHand.code, 1)
     assert.match(byHand.err, /no distribution was handed down to this process/)
-    // A driver the distribution has no coding agent for, and a driver named for a session that already has one.
+    // A driver the distribution has no agent provider for, and a driver named for a session that already has one.
     const handBack = await handDownAgents(elsewhere)
     try {
       const unknown = await run(repo, 'run', 'Read the docs', '--driver', 'pi')

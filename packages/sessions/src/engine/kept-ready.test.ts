@@ -6,7 +6,7 @@ import { fakePlugins } from '@openagt/plugins/testing'
 import { localHost } from './host.js'
 
 // The launcher's check (`check`): asked as the launcher opens and at each change of its picks, each
-// ask running the coding agent's CLI twice. A passing one is kept a while; a problem is asked again.
+// ask running the agent provider's CLI twice. A passing one is kept a while; a problem is asked again.
 
 function counted(answers: DriverReadiness[]) {
   let asked = 0

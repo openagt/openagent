@@ -34,8 +34,8 @@ import { ScrollArea } from './ui/scroll-area.js'
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
 // have no tooltips, which would only cover the column, whose head already names what the press is.
 // Every update is the gear's (Rom asked for it out of the chat; D2, Suleiman's pick; `lib/update-notice.ts`):
-// a blue badge with an up arrow, bobbing, while one goes (OpenAgent starting again into its update, a
-// coding agent's installing); a still blue dot while one is out, or OpenAgent's is not seen yet.
+// a blue badge with an up arrow, bobbing, while one goes (OpenAgent starting again into its update, an
+// agent provider's installing); a still blue dot while one is out, or OpenAgent's is not seen yet.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {

@@ -67,7 +67,7 @@ export function useMessagesOnTheirWay(
   giveBack: MutableRefObject<GiveBack | null>
 } {
   // The message just sent to an ended session, shown at the end of the feed until its own prompt line
-  // arrives: the continuation writes that line only once its coding agent answers, seconds later.
+  // arrives: the continuation writes that line only once its agent provider answers, seconds later.
   // Kept per session in this browser, as the waiting ones are, so a reload shows it too.
   const [sent, setSent] = useState(() => ({ session: sessionId, message: keptSending<Sending>(sessionId) }))
   const sending = sent.session === sessionId ? sent.message : keptSending<Sending>(sessionId)

@@ -79,7 +79,7 @@ export const CARD_ORDER = {
   HOURLY: 300,
   /** Looked at a few times a day: what comes next. */
   HALF_DAILY: 400,
-  /** Looked at once a day: how much of the coding agents' accounts is left. */
+  /** Looked at once a day: how much of the agent providers' accounts is left. */
   DAILY: 500,
   /** Looked at once a week: what each project is, and who works on them. */
   WEEKLY: 600,
@@ -194,7 +194,7 @@ export type UiSettingsPart = UiSettingsNamed &
     | {
         /**
          * Updates, under OpenAgent's own card: what the module keeps up to date on this computer (the
-         * coding agents), each with its version and, behind, its press. The ones behind are counted on
+         * agent providers), each with its version and, behind, its press. The ones behind are counted on
          * Settings' Updates row by the module's notes that are an `update` (`ui.attention`). A module
          * of this computer's alone.
          */

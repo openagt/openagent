@@ -154,13 +154,13 @@ test('the Overview\'s layouts survive a save, kept only as well-formed', async (
 
 test('sanitizePreferences reads only the current spellings', async () => {
   // A renamed key is an unknown key, and an unknown key is dropped — the same answer the sanitizer
-  // gives junk. The coding agent, its model and whether sessions are named are kept as settings of their own now, and the options only OpenAgent's own runner
+  // gives junk. The agent provider, its model and whether sessions are named are kept as settings of their own now, and the options only OpenAgent's own runner
   // read are gone: a stored file written before is rewritten by hand, not by code that would then
   // have to stay forever.
   const stored = (preferences: Record<string, unknown>) =>
     readPreferences(ENV, memFs({ [FILE]: JSON.stringify({ preferences }) }))
   assert.deepEqual(await stored({ handoff: 'local', vanilla: true, transparent: true, browser: true, target: 'actions', autoPm: true }), {})
-  assert.deepEqual(await stored({ driver: 'claude-code', model: 'opus', nameSessions: false }), {}, "the coding agent's picks are settings of their own")
+  assert.deepEqual(await stored({ driver: 'claude-code', model: 'opus', nameSessions: false }), {}, "the agent provider's picks are settings of their own")
   // The profile a session is on is the profiles module's setting now, no preference of the dashboard's.
   assert.deepEqual(await stored({ profile: 'reviewer', agent: 'reviewer' }), {})
   // How far a session takes its work is the profile's too.

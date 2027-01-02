@@ -243,7 +243,7 @@ export class CodexAppServerParser implements AgentCliParser {
   private text = ''
   /** The message being written, as far as its pieces have got. */
   private partial = ''
-  private codingAgentSessionId: string | undefined
+  private agentProviderSessionId: string | undefined
   private turnId: string | undefined
   private usage: DriverUsage | undefined
   /** How full the conversation was at the last model call of this turn. */
@@ -301,17 +301,17 @@ export class CodexAppServerParser implements AgentCliParser {
    */
   steer(message: SteeredMessage): boolean {
     // Idle on its sub agents, the agent has no turn to add to: the message waits for the session's end.
-    if (this.ended || this.stopping || this.idle || this.codingAgentSessionId === undefined || this.turnId === undefined) return false
+    if (this.ended || this.stopping || this.idle || this.agentProviderSessionId === undefined || this.turnId === undefined) return false
     const { words, images, ...said } = message
     // Taken is not read: Codex holds it for the agent's next step, and drops it when the turn is interrupted before.
     this.steering.set(message.id, { type: 'steered', ...said, ...(images !== undefined && images.length > 0 ? { images } : {}) })
-    this.request('turn/steer', { threadId: this.codingAgentSessionId, expectedTurnId: this.turnId, clientUserMessageId: message.id, input: userInput(words, images) }, () => [], () => [])
+    this.request('turn/steer', { threadId: this.agentProviderSessionId, expectedTurnId: this.turnId, clientUserMessageId: message.id, input: userInput(words, images) }, () => [], () => [])
     return true
   }
 
   /** The person's Stop (`turn/interrupt`): the turn ends where it is, and is over. */
   stop(): boolean {
-    if (this.ended || this.codingAgentSessionId === undefined || this.turnId === undefined) return false
+    if (this.ended || this.agentProviderSessionId === undefined || this.turnId === undefined) return false
     this.stopping = true
     // No turn to interrupt: the session ends here, and its sub agents with it.
     if (this.idle) {
@@ -320,7 +320,7 @@ export class CodexAppServerParser implements AgentCliParser {
       return true
     }
     // Refused (Codex is too busy, its turn did not begin yet): the session ends here all the same, and its turn with it.
-    this.request('turn/interrupt', { threadId: this.codingAgentSessionId, turnId: this.turnId }, () => [], () => {
+    this.request('turn/interrupt', { threadId: this.agentProviderSessionId, turnId: this.turnId }, () => [], () => {
       this.interrupted = true
       return this.end()
     })
@@ -348,7 +348,7 @@ export class CodexAppServerParser implements AgentCliParser {
       limited: this.stoppedByLimit,
       ...(full.length > 0 ? { resetsAt: Math.max(...full) } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
-      ...(this.codingAgentSessionId !== undefined ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
+      ...(this.agentProviderSessionId !== undefined ? { agentProviderSessionId: this.agentProviderSessionId } : {}),
       ...(this.loginEnded !== undefined ? { refused: this.loginEnded } : {}),
     }
   }
@@ -416,7 +416,7 @@ export class CodexAppServerParser implements AgentCliParser {
     // rather than as "we don't know" (#540).
     return {
       text: this.text,
-      ...(this.codingAgentSessionId ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
+      ...(this.agentProviderSessionId ? { agentProviderSessionId: this.agentProviderSessionId } : {}),
       ...(this.usage ? { usage: { ...this.usage, ...(this.context !== undefined ? { contextTokens: this.context } : {}) } } : {}),
       ...(this.asked ? { question: this.asked } : {}),
       ...(this.interrupted && this.asked === undefined ? { stopped: true as const } : {}),
@@ -428,14 +428,14 @@ export class CodexAppServerParser implements AgentCliParser {
     if (typeof threadId !== 'string') return this.end('Codex started no conversation')
     // Announced at once: a turn that is stopped or fails before its result must not take the id,
     // the handle a later resume needs, with it.
-    this.codingAgentSessionId = threadId
+    this.agentProviderSessionId = threadId
     const start = (text: string) => this.request('turn/start', { threadId, input: userInput(text, this.turn.images) }, started => this.onTurn(started['turn']))
     if (typeof this.turn.text === 'string') start(this.turn.text)
     else void this.turn.text.then(start)
     const path = field(result['thread'], 'path')
     if (typeof path === 'string') this.conversation = path
     this.askLoaded(Array.isArray(result['instructionSources']) ? result['instructionSources'].filter(path => typeof path === 'string') : [])
-    const events: DriverEvent[] = [{ type: 'coding-agent-session', codingAgentSessionId: threadId }]
+    const events: DriverEvent[] = [{ type: 'agent-provider-session', agentProviderSessionId: threadId }]
     // The model the conversation runs on, by Codex's own id, even when none was picked, and how
     // hard it thinks when that was set: picked, or in the person's config; none for the model's own.
     const model = result['model']
@@ -479,7 +479,7 @@ export class CodexAppServerParser implements AgentCliParser {
   /** The sub agent's thread a message comes from, when it is not the agent's own. */
   private subThreadOf(params: unknown): string | undefined {
     const thread = field(params, 'threadId')
-    return typeof thread === 'string' && this.codingAgentSessionId !== undefined && thread !== this.codingAgentSessionId ? thread : undefined
+    return typeof thread === 'string' && this.agentProviderSessionId !== undefined && thread !== this.agentProviderSessionId ? thread : undefined
   }
 
   private onNotification(method: string, params: Record<string, unknown>): DriverEvent[] {
@@ -795,7 +795,7 @@ export class CodexAppServerParser implements AgentCliParser {
   /** The agent's question, asked: the card shows it, and the turn is stopped on it as the person's Stop stops it. */
   private stopOn(question: Question, turnId: string | undefined): void {
     this.asked = question
-    this.request('turn/interrupt', { threadId: this.codingAgentSessionId, turnId }, () => [])
+    this.request('turn/interrupt', { threadId: this.agentProviderSessionId, turnId }, () => [])
   }
 
   private onResponse(id: number, msg: Record<string, unknown>): DriverEvent[] {

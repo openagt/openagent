@@ -8,7 +8,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 
 // The Accounts page: every account OpenAgent's agents work with, in one place. An agent can
 // reach what its accounts can, and nothing else is a permission. Every part of the page is a
-// module's (`settings.section` in `accounts`): the coding agents' accounts, where an agent with no account has
+// module's (`settings.section` in `accounts`): the agent providers' accounts, where an agent with no account has
 // a row that adds one, and the git hosts'.
 
 /** Settings › Accounts (his ask, 11-28: Profiles and Permissions belong in Settings; named Accounts since #2528). */

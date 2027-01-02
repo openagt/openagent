@@ -135,7 +135,7 @@ test('a repository on the computer is added as a project from the picker, and it
     const projects = await demo().call<Array<{ path: string }>>('onProjects')
     assert.ok(projects.some(project => project.path === demo().toAdd), 'OpenAgent has the project')
     // The add kept the lines the demo gave the folder: nothing stands in the way of a start, as the
-    // real check would say of a coding agent that is not signed in, and a Start is the scripted agent's.
+    // real check would say of an agent provider that is not signed in, and a Start is the scripted agent's.
     await start(page, 'add an about page')
     await page.getByText(/done: .*add an about page/).waitFor()
     assert.equal(await page.getByRole('alert').count(), 0, 'the check said nothing')

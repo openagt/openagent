@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { publishedBase } from '@openagt/git'
-import { FakeDriver, type Driver, type CodingAgentSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, type Driver, type AgentProviderSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { findSession, resumeSession, runSession, runnerMark, git, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/session'
 
 // A session told to start from a branch as origin has it, end to end on a real repository and a real
@@ -15,9 +15,9 @@ import { findSession, resumeSession, runSession, runnerMark, git, removeRepo, te
 function looking(seen: { head: string }): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
+    start: async (opts: DriverStartOptions): Promise<AgentProviderSession> => {
       seen.head = (await git(['rev-parse', 'HEAD'], opts.cwd)).trim()
-      return new FakeDriver({ turns: [{ text: 'Nothing to change.' }], codingAgentSessionId: 's-1' }).start(opts)
+      return new FakeDriver({ turns: [{ text: 'Nothing to change.' }], agentProviderSessionId: 's-1' }).start(opts)
     },
   }
 }

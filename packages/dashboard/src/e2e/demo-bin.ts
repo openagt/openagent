@@ -61,7 +61,7 @@ console.log(`
 ◆ OpenAgent demo: ${demo.url}/${demo.project.name}/new
 
   A dashboard of its own, on a throwaway home: none of your projects, agents or logins are in it.
-  Its coding agent is scripted and offline. A word in the prompt picks what a session does:
+  Its agent provider is scripted and offline. A word in the prompt picks what a session does:
     ask      asks a question, and waits for your answer
     hold     keeps working until you stop it
     commit   commits a file, so its branch has work on it

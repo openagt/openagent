@@ -1,6 +1,6 @@
-// How a tool call of the coding agent reads in the chat: a verb, then what it was done to
+// How a tool call of the agent provider reads in the chat: a verb, then what it was done to
 // ("Read AGENTS.md", "Ran pnpm test"), and how a run of calls sums up ("Ran 2 commands and
-// changed 3 files"). A call's words are its coding agent's own (`CodingAgent.calls`): each
+// changed 3 files"). A call's words are its agent provider's own (`AgentProvider.calls`): each
 // agent says how its calls read, and the chat reads those of the session's agent.
 
 import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/agent-driver/browser'
@@ -23,8 +23,8 @@ export interface CallOutput {
 }
 
 /**
- * A tool call: its name, what it was given on one line (`detail`) and whole (`whole`), the coding
- * agent's own few words for it (`summary`), what it gave back.
+ * A tool call: its name, what it was given on one line (`detail`) and whole (`whole`), the agent
+ * provider's own few words for it (`summary`), what it gave back.
  */
 export interface Call {
   label: string
@@ -37,17 +37,17 @@ export interface Call {
   at?: string
 }
 
-/** One step of the coding agent between two messages: a tool call, or what it thought. */
+/** One step of the agent provider between two messages: a tool call, or what it thought. */
 export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
-/** How the session's coding agent (`calls`) says a call. */
+/** How the session's agent provider (`calls`) says a call. */
 export function callOf(calls: AgentCalls | undefined, { label, detail, output }: Pick<Call, 'label' | 'detail' | 'output'>): ToolCall {
   const call = toolCall(calls, label, detail, output?.changed)
   return output?.failed ? { ...call, failed: true } : call
 }
 
 export interface ToolCall extends SaidCall {
-  /** The files the call changed, when its coding agent said them: each once, its lines summed. */
+  /** The files the call changed, when its agent provider said them: each once, its lines summed. */
   files?: ChangedFile[]
   /** The lines the call added and removed over all its files. */
   size?: LineCount
@@ -65,8 +65,8 @@ function sizeOf(files: readonly ChangedFile[]): LineCount {
 }
 
 /**
- * One call as the chat says it, by the words of its coding agent (`calls`). A call whose coding
- * agent said the files it changed (`changed`) names them and their size: "Created" when it made
+ * One call as the chat says it, by the words of its agent provider (`calls`). A call whose agent
+ * provider said the files it changed (`changed`) names them and their size: "Created" when it made
  * every one of them, "Updated" otherwise, as Claude Code on the web says them, whatever the tool
  * was called.
  */

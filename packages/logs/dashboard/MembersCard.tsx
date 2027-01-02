@@ -15,7 +15,7 @@ import { TIMESPANS, useTimespan } from './timespan.js'
 
 /** What the pointer over a member's row says: who they are on their git host, and when they last started a session. */
 function saidOf({ login, sessions, cost, lastAt }: Member): string {
-  return [`@${login}`, lastAt !== undefined && `last session started ${formatAge(lastAt)}`, sessions > 0 && cost === 0 && 'cost unknown: their coding agent did not report it'].filter(Boolean).join(' · ')
+  return [`@${login}`, lastAt !== undefined && `last session started ${formatAge(lastAt)}`, sessions > 0 && cost === 0 && 'cost unknown: their agent provider did not report it'].filter(Boolean).join(' · ')
 }
 
 /** A share of the whole, 0 to 1, in words. */

@@ -1,7 +1,7 @@
 import type { AgentLogins } from '@openagt/agent-driver'
 
 /**
- * A coding agent's accounts for tests (`CodingAgent.accounts`), its list named `list`: installed, its
+ * An agent provider's accounts for tests (`AgentProvider.accounts`), its list named `list`: installed, its
  * own login there, every part swappable. A sign-in nothing swapped refuses.
  */
 export function testLogins(list: string, more: Partial<AgentLogins> = {}): AgentLogins {

@@ -18,8 +18,8 @@ export const git = nodeGitRunner()
 let handedDown = 0
 
 /**
- * Hand down to this process a distribution whose one module brings coding agents of Claude Code's
- * id and Codex's, ready and never run: what a command that names a coding agent reads them from.
+ * Hand down to this process a distribution whose one module brings agent providers of Claude Code's
+ * id and Codex's, ready and never run: what a command that names an agent provider reads them from.
  * Answers what hands back the distribution handed down before.
  */
 export async function handDownAgents(dir: string): Promise<() => void> {

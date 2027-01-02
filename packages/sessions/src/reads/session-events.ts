@@ -27,7 +27,7 @@ export function fromDiaryLine(line: AnyDiaryLine): SessionEvent | undefined {
 /** Every kind of event there is: a line of another kind has nothing to show. */
 const EVENT_KINDS: Record<SessionEvent['kind'], true> = {
   session: true,
-  'coding-agent-session': true,
+  'agent-provider-session': true,
   screen: true,
   log: true,
   act: true,

@@ -1,6 +1,6 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
-import type { Question, CodingAgent, ToldPart } from '@openagt/agent-driver'
+import type { Question, AgentProvider, ToldPart } from '@openagt/agent-driver'
 import type { GitBranchesFacts, SessionProject, SessionRepo } from './folder/branches-options.js'
 import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
@@ -18,10 +18,10 @@ import type { SessionOptions } from './session-options.js'
 export interface SessionPlugin {
   sessions: {
     /**
-     * Coding agents a session can be on, beside Claude Code and Codex, which sessions brings itself. A session
+     * Agent providers a session can be on, beside Claude Code and Codex, which sessions brings itself. A session
      * that names none is on the distribution's first; a second agent of an id is left out.
      */
-    agents?: readonly CodingAgent[]
+    agents?: readonly AgentProvider[]
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
     /**
@@ -121,7 +121,7 @@ export interface SessionContext {
   /** What the session was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
   readonly for?: string
   readonly options: SessionOptions
-  /** The coding agent it is on: its id, and whether it has a tool of its own to ask the person with. */
+  /** The agent provider it is on: its id, and whether it has a tool of its own to ask the person with. */
   readonly agent: { readonly id: string; readonly ownQuestionTool?: boolean }
   /** What a resume brings; none on the session's first start. */
   readonly resume?: SessionInput

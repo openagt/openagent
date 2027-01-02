@@ -48,7 +48,7 @@ export interface SessionSummary {
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */
   contextTokens?: number
-  /** How much the model's context holds, as its coding agent said at the session's last turn. */
+  /** How much the model's context holds, as its agent provider said at the session's last turn. */
   contextWindow?: number
   /**
    * Working, since when its agent's turn is over and it waits, idle, on commands it runs in the
@@ -58,7 +58,7 @@ export interface SessionSummary {
   backgroundSince?: string
   /** The most tokens of conversation its session holds before its agent compacts it; none for the model's full window. */
   contextCap?: number
-  /** The coding agent, its model and effort, and its latest recorded account. */
+  /** The agent provider, its model and effort, and its latest recorded account. */
   agent?: { id: string; model?: string; effort?: string; account?: string }
   /** Its options, one slice per module, as its record keeps them: what its box's controls say. */
   options?: SessionOptions
@@ -82,8 +82,8 @@ export interface SessionSummary {
   workspace?: string
   /** The folder its work is in while that is there, on this computer, an absolute path: its own copy, or the project's own folder, the person's too, for a session that works there ({@link worksInFolder}). */
   folder?: string
-  /** Its coding agent's own session, once it reported one, with the command that picks it back up in a terminal (`CodingAgent.resumeCommand`). */
-  codingAgentSession?: { id: string; resume?: string }
+  /** Its agent provider's own session, once it reported one, with the command that picks it back up in a terminal (`AgentProvider.resumeCommand`). */
+  agentProviderSession?: { id: string; resume?: string }
   /** It ended, and the process that ran it is still saving its record and cleaning up its copy. */
   saving?: true
   /** Its record says it works, and the process that ran it is gone: nothing works on it, and the sweep ends it. */

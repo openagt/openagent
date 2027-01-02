@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { agentUpdates, KEEP_MS, newer, RETRY_MS, versionIn, type RunProgram } from './updates.js'
-import type { CodingAgent } from '@openagt/agent-driver'
+import type { AgentProvider } from '@openagt/agent-driver'
 
 /** Programs that say the versions in `have`, and an `update` that moves one to `after`; every call recorded. */
 function programs(have: Record<string, string | Error>, after: Record<string, string> = {}, calls: string[] = []): RunProgram {
@@ -20,9 +20,9 @@ function programs(have: Record<string, string | Error>, after: Record<string, st
   }
 }
 
-/** The two coding agents, as their adapters say their programs; `fresh` is told each agent asked for its models. */
-function agents(fresh: string[] = []): () => Promise<CodingAgent[]> {
-  const agent = (id: string, label: string, bin: string, npm: string): CodingAgent => ({
+/** The two agent providers, as their adapters say their programs; `fresh` is told each agent asked for its models. */
+function agents(fresh: string[] = []): () => Promise<AgentProvider[]> {
+  const agent = (id: string, label: string, bin: string, npm: string): AgentProvider => ({
     id,
     label,
     program: { bin, npm },
@@ -55,7 +55,7 @@ test("each agent on this computer is said with its version, whether npm's newest
 })
 
 test('an agent that says no program of its own is never said', async () => {
-  const none: CodingAgent = { id: 'fake', label: 'Fake', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({}) as never }
+  const none: AgentProvider = { id: 'fake', label: 'Fake', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({}) as never }
   assert.deepEqual(await agentUpdates({ agents: async () => [none], run: programs({}), latest: async () => '9.9.9' }).read(), [])
 })
 
@@ -97,7 +97,7 @@ test("an update runs the agent's own update, says the version it now has, and it
 
   assert.deepEqual(await updates.update('claude-code'), { ok: false, error: 'Could not reach the update server' })
   assert.deepEqual(fresh, ['codex'])
-  assert.deepEqual(await updates.update('claude'), { ok: false, error: 'unknown coding agent' })
+  assert.deepEqual(await updates.update('claude'), { ok: false, error: 'unknown agent provider' })
 })
 
 test('an update that ends well and updates nothing says so, with its last words: installed by a package manager, it only names the command to run instead', async () => {

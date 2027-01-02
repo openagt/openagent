@@ -61,7 +61,7 @@ import { pluginSkills } from './plugin-skills.js'
  *
  * An automation with `each: true` has its check print a list, one item per session, each with its words. An
  * item that names a session, `{ "session": "<id>", "text": "…" }`, continues that ended session with the
- * automation and its words, on the coding agent, model and publish level its own record names; only
+ * automation and its words, on the agent provider, model and publish level its own record names; only
  * a session this computer started, as only this computer holds its conversation. An item that names what
  * a new session is for, `{ "for": "<what>", "text": "…" }`, starts one, on the automation's agent and model as
  * any automation's session, its record naming what it is for: one session for it, so the
@@ -87,10 +87,10 @@ import { pluginSkills } from './plugin-skills.js'
  * A `schedule` the reader cannot read is skipped and named, so a typo stands down one skill's
  * automations and says so rather than silently doing nothing.
  *
- * The schedule is read from every folder a coding agent reads skills from, so a project's skills
+ * The schedule is read from every folder an agent provider reads skills from, so a project's skills
  * are all listed; an automation whose skill is not in the folder of the agent that runs
  * automations is listed and never started, and the tick says so. A plugin's skill is linked into each
- * session's copy, so any coding agent can run its automations.
+ * session's copy, so any agent provider can run its automations.
  */
 
 /** What a session takes of the list its check prints (`takes`): the first, or all of it. */
@@ -116,9 +116,9 @@ export interface Automation {
   finishes?: string
   /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a session on Claude Code finds it linked in. */
   dir: string
-  /** Every skills folder that holds the skill: a coding agent can run the automation only when its own folder is among them. */
+  /** Every skills folder that holds the skill: an agent provider can run the automation only when its own folder is among them. */
   dirs: string[]
-  /** The coding agent the skill is made for, when it names one: a session is on it where no person picked another. */
+  /** The agent provider the skill is made for, when it names one: a session is on it where no person picked another. */
   agent?: AgentName
   /** The model the skill is made for, when it names one: a model of the agent the skill names, of Claude Code when it names none. A session on that agent starts on it where no person picked another; a session on another agent does not. */
   model?: string
@@ -126,7 +126,7 @@ export interface Automation {
   description?: string
   /** The plugin that gives the skill, for an automation of a plugin's skill: its files are the plugin's, linked into each session's copy, and no copy needs to hold them. */
   plugin?: string
-  /** Whether the automation's check prints one item per session: a session it continues, on that session's own coding agent, model and publish level, or what a new session is for. */
+  /** Whether the automation's check prints one item per session: a session it continues, on that session's own agent provider, model and publish level, or what a new session is for. */
   each?: true
   /** What a session takes of the JSON list of texts the automation's check prints: the first, a task it works, or all, what its skill works on. The session is named after it as it starts. */
   takes?: Takes
@@ -136,7 +136,7 @@ export interface Automation {
    * The text of an automation that is no skill: an automation a person keeps on this computer alone.
    * Its text is in no copy, so a session of it is handed the text with its prompt, which is the
    * automation's name. A skill's automation has none: its session is sent its command
-   * (`/update-tickets`), and the coding agent reads the skill's text from the copy.
+   * (`/update-tickets`), and the agent provider reads the skill's text from the copy.
    */
   text?: string
   /**
@@ -196,7 +196,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
   try {
     data = parseYaml(front[1]!)
   } catch {
-    // Only a skill that tries to schedule something is named: a coding agent reads front matter
+    // Only a skill that tries to schedule something is named: an agent provider reads front matter
     // more loosely than YAML does, and a skill with no `schedule` is none of this tool's business.
     return /^schedule\s*:/m.test(front[1]!) ? unreadable('the front matter is not YAML') : { automations: [], unreadable: [] }
   }
@@ -242,7 +242,7 @@ function parseAutomation(skill: string, written: unknown, dir: string): Automati
   if (waitsFor !== undefined && !(typeof waitsFor === 'string' && waitsFor.trim() && !waitsFor.trim().includes('\n'))) return 'waits-for is one line of text'
   if (agents !== undefined && agents !== BY_COMPUTER && !isAgents(agents)) return `agents is a whole number from 1 to ${MAX_AGENTS}, or ${BY_COMPUTER}`
   if (agent !== undefined && !isAgent(agent)) return `agent is one of ${AGENTS.join(', ')}`
-  if (model !== undefined && !(typeof model === 'string' && /^\S+$/.test(model))) return 'model is one word, the id its coding agent knows the model by'
+  if (model !== undefined && !(typeof model === 'string' && /^\S+$/.test(model))) return 'model is one word, the id its agent provider knows the model by'
   if (when === undefined && every === undefined) return 'it needs every or when, or both'
   if (waitsFor !== undefined && when === undefined) return 'waits-for needs when'
   if (checkEvery !== undefined && !CHECK_EVERY.test(String(checkEvery))) return 'check-every is a number of seconds from 10 to 59 and s (15s)'
@@ -283,8 +283,8 @@ function isMap(value: unknown): value is Record<string, unknown> {
 
 /**
  * The project's schedule: every skill's automations, the skills in name order, then the automations
- * a person keeps on this computer alone, in name order. Skills are read from each folder a coding
- * agent reads skills from, the folder of the agent that runs automations first; a skill in
+ * a person keeps on this computer alone, in name order. Skills are read from each folder an agent
+ * provider reads skills from, the folder of the agent that runs automations first; a skill in
  * two folders is read once, from the first folder that holds its `SKILL.md`. Then the skills the
  * plugins on in the project give its sessions (`plugins`): one named as a skill of the project's own
  * is the project's. A project with no skill and no automation of the person's schedules nothing.
@@ -386,13 +386,13 @@ export function skillFile(automation: Pick<Automation, 'name' | 'dir'>, dir: str
   return `${dir}/${automation.name.split(' ')[0]}/${SKILL_FILE}`
 }
 
-/** The folder a coding agent reads an automation's skill from; nothing when it reads none the skill is in. */
+/** The folder an agent provider reads an automation's skill from; nothing when it reads none the skill is in. */
 export function skillsDirFor(automation: Pick<Automation, 'dirs'>, agent: AgentName): string | undefined {
   return AGENT_SKILLS_DIRS[agent].find(dir => automation.dirs.includes(dir))
 }
 
 /**
- * The coding agents that can run an automation: those that read a folder its skill is in. An
+ * The agent providers that can run an automation: those that read a folder its skill is in. An
  * automation kept on this computer is no skill: a session is handed its text, so any agent can.
  */
 export function ableAgents(automation: Pick<Automation, 'dirs' | 'text'>): AgentName[] {
@@ -400,7 +400,7 @@ export function ableAgents(automation: Pick<Automation, 'dirs' | 'text'>): Agent
 }
 
 /**
- * The coding agent an automation is made for: the one its skill names, else Claude Code when it can
+ * The agent provider an automation is made for: the one its skill names, else Claude Code when it can
  * run the automation, else the one that can. Where a session is on when no person picked another, and
  * the agent the skill's own model goes with.
  */

@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 describe('the Accounts page', () => {
-  test("it has no part of its own: a coding agent's and a git host's accounts are their modules' parts", () => {
+  test("it has no part of its own: an agent provider's and a git host's accounts are their modules' parts", () => {
     const { container } = render(<AccountsList />)
     expect(screen.queryByRole('region', { name: 'Claude Code' })).toBeNull()
     expect(screen.queryByText('Git host accounts')).toBeNull()

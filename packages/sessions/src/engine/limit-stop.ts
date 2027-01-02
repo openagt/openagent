@@ -3,11 +3,11 @@ import type { TeamCaller } from '@openagt/team'
 import type { AgentAccount, AgentLogins } from '@openagt/agent-driver'
 import type { AnyDiaryLine } from '../record.js'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
-import { codingAgent } from '../agents.js'
+import { agentProvider } from '../agents.js'
 import { findSession } from '../record-store.js'
 import { diaryEnd } from './diary-end.js'
 
-// A session its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
+// A session its agent provider's usage limit stopped (`claude-code exited (1)` at "You've hit your
 // 5-hour limit"): its page said the failure and nothing more, and sat there for nine hours, the
 // way on being a message the person had to write ("you were stopped by the limit; it has reset,
 // continue"). The agent said which window stopped it and when that window resets, in the usage
@@ -20,7 +20,7 @@ export interface LimitStop {
   window: string
   /** When that window resets, epoch milliseconds. */
   resetsAt: number
-  /** The coding agent's service, as a person reads it: `Claude`. */
+  /** The agent provider's service, as a person reads it: `Claude`. */
   agent?: string
   /** Another account of the agent's on this computer with room now: the session goes on there at once. */
   roomOn?: string
@@ -75,7 +75,7 @@ export interface LimitStopDeps {
   env?: NodeJS.ProcessEnv
 }
 
-/** The session `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its coding agent, one of `plugins`'. */
+/** The session `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its agent provider, one of `plugins`'. */
 export async function limitStopOf(plugins: PackagePlugins, root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
   const card = await findSession(root, id).catch(() => undefined)
   if (card?.status !== 'failed') return undefined
@@ -83,7 +83,7 @@ export async function limitStopOf(plugins: PackagePlugins, root: string, id: str
   const stop = lines === undefined ? undefined : limitStopIn(lines)
   if (!stop) return undefined
   const now = (deps.now ?? Date.now)()
-  const logins = (await codingAgent(plugins, card.driver).catch(() => undefined))?.accounts
+  const logins = (await agentProvider(plugins, card.driver).catch(() => undefined))?.accounts
   const roomOn = logins ? accountWithRoom(logins, now, deps.caller, deps.env) : undefined
   return { ...stop, ...(logins ? { agent: logins.service } : {}), ...(roomOn !== undefined ? { roomOn } : {}) }
 }

@@ -12,7 +12,7 @@ import type { SessionPlugin } from '../plugin.js'
 import { testAgent, testLogins } from './session-test-support.js'
 import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
 
-// A session its coding agent's usage limit stopped: read from the end of its diary, with when the
+// A session its agent provider's usage limit stopped: read from the end of its diary, with when the
 // limit resets and the account of the computer's with room now, so its page says so and offers to
 // go on (session 2026-12-03T02-38-28-716Z sat nine hours on "claude-code exited (1)").
 

@@ -81,7 +81,7 @@ import {
 //     on an answer: the agent's last message, or its question, is how such a turn ends. A stopped
 //     or failed end is a row.
 //   - The reply a question follows is shown whole: it is what the question asks about.
-//   - Subagents: the ones the coding agent started inside its session, read off the log's
+//   - Subagents: the ones the agent provider started inside its session, read off the log's
 //     `subagent` events. The ones started together are one group where the first was started, each
 //     a row that opens the subagent beside the chat; the call that started one, and everything it
 //     said and did, are its own and no row here.
@@ -343,7 +343,7 @@ export function EventList({
   // (the scroller follows with the viewport's own scroll behavior): from its second frame on, so
   // the chat opens at its place at once and never glides through its whole history.
   const [glide, setGlide] = useState(false)
-  // The coding agent's own subagents, and what of the log their rows say instead.
+  // The agent provider's own subagents, and what of the log their rows say instead.
   const subagentCalls = useMemo(() => callSubagents(events), [events])
   const subagentsOwn = useMemo(() => subagentEvents(events), [events])
   // The calls that started them: no rows, they part the steps around where each subagent's row stands.
@@ -410,8 +410,8 @@ export function EventList({
     return report !== undefined ? [[`call:${call.id}`, report] as const] : []
   }))
   const background = working ? backgroundWait(withSending) : undefined
-  // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
-  const begun = cut || events.some(e => e.kind === 'coding-agent-session')
+  // Once the agent provider said its session began, it is set up: what goes on is its own thinking.
+  const begun = cut || events.some(e => e.kind === 'agent-provider-session')
   const subagentsAt = subagentSteps(rows, subagentList, e => isPrompt(e) || steps.has(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.

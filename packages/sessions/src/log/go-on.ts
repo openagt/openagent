@@ -33,7 +33,7 @@ export function restartOf(prompt: string): { updated: boolean; cutOff: string[] 
   return undefined
 }
 
-// A turn its coding agent's usage limit stopped goes on with OpenAgent's words to the agent, never
+// A turn its agent provider's usage limit stopped goes on with OpenAgent's words to the agent, never
 // the person's: on another account at once (`rotation.ts`), or on the same one once it has room
 // again (`limit-stop.ts`). A reader of the session's prompts (the chat) knows them by these words and
 // shows them as OpenAgent's note, as it does a {@link restartedPrompt}.

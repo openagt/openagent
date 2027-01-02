@@ -15,7 +15,7 @@ import { listing } from './reads.js'
 import { loginWiring } from './wiring.js'
 import { forReaders, lasting, markOptions } from '../engine/records.js'
 
-// The coding agents' accounts on a computer shared by a team (Team mode): each is its adder's, one
+// The agent providers' accounts on a computer shared by a team (Team mode): each is its adder's, one
 // from before Team mode the team owner's, and its owner shares it or not. A person sees, changes
 // and runs on theirs and the shared ones.
 

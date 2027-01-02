@@ -13,7 +13,7 @@
 //   environment (`GIT_AUTHOR_NAME`, …), which a person's shell may set: it outranks the name a
 //   test's repository is given, and a test that read its commit's author read the person's. Nor git
 //   settings handed over in it (`GIT_CONFIG_COUNT`, …), as a session's are, which outrank a repository's.
-// - No coding agent's own CLI: `claude`, `codex` and `opencode` are stand-ins first on PATH that refuse, as on
+// - No agent provider: `claude`, `codex` and `opencode` are stand-ins first on PATH that refuse, as on
 //   CI where none is installed. A test that forgot its own stand-in (a `spawn`, a fake driver, a
 //   usage source) would start the person's real agent, with its MCP servers and its login: one run
 //   of the ui tests started `claude -p /usage` 177 times, 60 at once, on a computer people share. A

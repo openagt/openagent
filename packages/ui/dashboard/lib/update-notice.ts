@@ -18,7 +18,7 @@ import { useSettingsParts, type MountedModules } from './use-modules.js'
 // the computer updating automatically). A page that runs another build than OpenAgent serves
 // (`build-watch.ts`) is one too, until it loads the new one.
 // The gear is the one place for every update (his pick, 2026-12-10): a module's update of something
-// on this computer (a coding agent's newer version, `ui.attention`'s note that is an `update`) is its
+// on this computer (an agent provider's newer version, `ui.attention`'s note that is an `update`) is its
 // dot while it is out and its badge while it installs. Settings' Updates row (#2755) says more: the
 // version that runs, then how many updates are out, or a check once everything is known to be up to
 // date: OpenAgent by its last look, and what each module keeps up to date by its own word
@@ -44,7 +44,7 @@ export interface UpdateNotice {
   out?: string
   /** Settings › Updates was opened: what runs now is seen. */
   see: () => void
-  /** The modules' updates of what is on this computer (a coding agent's newer version): each a note that is an `update`, its `fix` the Settings entry it is pressed in. */
+  /** The modules' updates of what is on this computer (an agent provider's newer version): each a note that is an `update`, its `fix` the Settings entry it is pressed in. */
   others: readonly Attention[]
   /** What OpenAgent runs, as a person names it: a release's version, a commit's short hash and its place under main: `e3ef5ac (main~3)`. */
   version?: string

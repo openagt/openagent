@@ -17,7 +17,7 @@ async function withProfiles(profiles: Record<string, ProfileOptions>) {
   return settings
 }
 
-test("a session started by no launcher is on what the Default profile has its coding agent start on, whichever agent is that profile's", async () => {
+test("a session started by no launcher is on what the Default profile has its agent provider start on, whichever agent is that profile's", async () => {
   assert.deepEqual(await defaultsFor(memorySettings(), 'claude-code'), {}, 'nothing picked')
   const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', context: 500_000, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'astra', account: 'Home' } } } } })
   assert.deepEqual(await defaultsFor(settings, 'claude-code'), { model: 'opus', effort: 'high', account: 'Work' })
@@ -26,14 +26,14 @@ test("a session started by no launcher is on what the Default profile has its co
   assert.deepEqual(await defaultFirst(settings, [CODEX]), { codex: 'Home' })
 })
 
-test("a session's coding agent is its profile's, over Default's", async () => {
+test("a session's agent provider is its profile's, over Default's", async () => {
   const agents = { 'claude-code': { model: 'opus' } }
   const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', context: 'full', agents } }, review: { 'agent-driver': { driver: 'codex' } } })
   assert.deepEqual(await profileAgent(settings), { driver: 'claude-code', context: 'full', agents })
   assert.deepEqual(await profileAgent(settings, 'review'), { driver: 'codex', context: 'full', agents })
 })
 
-test('an account renamed is renamed in the profiles that name it, on its own coding agent alone', async () => {
+test('an account renamed is renamed in the profiles that name it, on its own agent provider alone', async () => {
   const settings = await withProfiles({
     default: { 'agent-driver': { claude: ['Work', 'Home'], agents: { 'claude-code': { model: 'opus', account: 'Work' }, codex: { account: 'Work' } } } },
     codex: { 'agent-driver': { codex: ['Work'], agents: { codex: { account: 'Work' } } } },

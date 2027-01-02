@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { checkCliReady, inFolder, probeCli, type CliSpec, type DriverReadiness, type DriverReadyOptions, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
+import { checkCliReady, inFolder, probeCli, type CliSpec, type DriverReadiness, type DriverReadyOptions, type PersonalSetup, type AgentProvider } from '@openagt/agent-driver'
 import { AcpDriver } from '@openagt/agent-driver-acp'
 import { accountFile, newestFile } from './account-files.js'
 import { OPENCODE } from './acp-agent.js'
@@ -30,10 +30,10 @@ export interface OpencodeChecks extends Pick<DriverReadyOptions, 'probe' | 'isRo
 }
 
 /**
- * OpenCode as a coding agent sessions are on: many providers' models behind one program. The person's
+ * OpenCode as an agent provider sessions are on: the models of many model providers behind one program. The person's
  * accounts of it are the list `opencode` ({@link opencodeLogins}).
  */
-export function opencodeAgent(checks: OpencodeChecks = {}): CodingAgent {
+export function opencodeAgent(checks: OpencodeChecks = {}): AgentProvider {
   return {
     id: OPENCODE.id,
     label: OPENCODE.label,

@@ -1,17 +1,17 @@
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import type { AgentLogins } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
 import { accountsPath } from './accounts.js'
 import { addingPath, startAddingProcess } from './adding.js'
 
 // Everything adding, removing and reading the accounts reach for beyond the list itself, in one
-// place: the coding agents' own part of their accounts (`CodingAgent.accounts`, the distribution's),
+// place: the agent providers' own part of their accounts (`AgentProvider.accounts`, the distribution's),
 // the files beside the accounts, and the processes a sign-in runs in. The modules that use it take
 // it as a value, so a test hands them its own; only this one knows the real ones.
 
 /** What adding, removing and reading the accounts reach for, swapped in tests. */
 export interface LoginWiring {
-  /** The coding agents' accounts, one for each list. */
+  /** The agent providers' accounts, one for each list. */
   logins: () => Promise<readonly AgentLogins[]>
   /** Where a list's accounts are. */
   path: (list: string) => string
@@ -32,14 +32,14 @@ export interface LoginWiring {
   stopAdding: (pid: number) => void
 }
 
-/** The accounts of the coding agents of `plugins`, one for each list, the first agent's where two name one. */
+/** The accounts of the agent providers of `plugins`, one for each list, the first agent's where two name one. */
 async function agentLogins(plugins: PackagePlugins): Promise<AgentLogins[]> {
   const logins: AgentLogins[] = []
-  for (const agent of await codingAgents(plugins)) if (agent.accounts && !logins.some(one => one.list === agent.accounts!.list)) logins.push(agent.accounts)
+  for (const agent of await agentProviders(plugins)) if (agent.accounts && !logins.some(one => one.list === agent.accounts!.list)) logins.push(agent.accounts)
   return logins
 }
 
-/** The logins of the user `env` is, on the coding agents of `plugins`. */
+/** The logins of the user `env` is, on the agent providers of `plugins`. */
 export function loginWiring(plugins: PackagePlugins, env: NodeJS.ProcessEnv = process.env): LoginWiring {
   return {
     logins: () => agentLogins(plugins),

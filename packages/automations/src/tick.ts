@@ -10,12 +10,12 @@ import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, promptOf, skillFile, skillsDirFor, type Schedule, type Automation } from './schedule.js'
 import type { StartPoint } from './start-point.js'
-import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
+import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type Held, type State, type TickDecision, type TickRecord } from './state.js'
 
 /**
  * One tick (#1774): sweep, read the schedule, and for each automation decide in
- * the cheapest order — can the coding agent run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
- * due, is its cap reached, is its skill where a session's copy starts, can the coding agent start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
+ * the cheapest order — can the agent provider run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
+ * due, is its cap reached, is its skill where a session's copy starts, can the agent provider start at all, is there an account with room — then mark and spawn one session. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A session its check started is handed
  * what the check printed, with its prompt. An automation with `each` has a line for each item its check
  * prints: a session it resumes, or a new one it starts for what the item names.
@@ -47,7 +47,7 @@ export interface TickDeps {
   findSession: (id: string) => Promise<SessionCard | undefined>
   /** Whether a process of the session holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
-  /** Whether a coding agent's CLI can start a session: a missing or signed-out one starts nothing. */
+  /** Whether an agent provider's CLI can start a session: a missing or signed-out one starts nothing. */
   ready: (agent: AgentName, on: { caller?: TeamCaller | undefined; profile?: string | undefined }) => Promise<DriverReadiness>
   /** An agent's accounts the project's sessions use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A session for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
@@ -124,7 +124,7 @@ export type StartedNow = { ok: true; session: LastSession; resumed?: true } | { 
  * without waiting for its pace, and however near the usage limit is, as for any session a person starts. The
  * rest holds as on a tick: an automation with a check starts only when the check finds work, and its
  * session is handed what the check printed; the cap, where a session's copy starts and whether the
- * coding agent can start are as on a tick. Nothing is swept: the
+ * agent provider can start are as on a tick. Nothing is swept: the
  * sweep is the scheduler's, and a second sweeper could take a session the scheduler is starting for
  * one that never began.
  *
@@ -142,11 +142,11 @@ export async function startNow(deps: TickDeps, automation: Automation, clock: ()
 
 /** What a tick reads once and holds for every automation it decides: each reading spawns the agent's CLI. */
 interface Readings {
-  /** Per coding agent. */
+  /** Per agent provider. */
   readiness: Record<string, DriverReadiness>
-  /** The accounts sessions take, per coding agent, and per teammate a session is for ({@link accountsOf}). */
+  /** The accounts sessions take, per agent provider, and per teammate a session is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
-  /** How full each account asked about is, per coding agent and account ({@link usageOf}): one that could not be read is not asked again either. */
+  /** How full each account asked about is, per agent provider and account ({@link usageOf}): one that could not be read is not asked again either. */
   usage: Record<string, Promise<readonly UsageWindow[] | undefined>>
 }
 
@@ -154,8 +154,7 @@ interface Readings {
 const noReadings = (): Readings => ({ readiness: {}, accounts: {}, usage: {} })
 
 /** One line of what was decided for an automation, and the session it started or resumed, as the automation's last session. */
-interface Decided {
-  outcome: string
+interface Decided extends Pick<TickDecision, 'outcome' | 'item' | 'held'> {
   started?: LastSession
 }
 
@@ -175,17 +174,17 @@ async function decide(deps: TickDeps, automation: Automation, held: Readings, by
 
 /** One automation decided, as the lines a tick records of it: each outcome, with the session it started or resumed. */
 async function decisions(deps: TickDeps, automation: Automation, held: Readings): Promise<TickDecision[]> {
-  return (await decide(deps, automation, held)).map(({ outcome, started }) => ({ automation: automation.name, outcome, ...(started ? { session: started.id } : {}) }))
+  return (await decide(deps, automation, held)).map(({ started, ...decided }) => ({ automation: automation.name, ...decided, ...(started ? { session: started.id } : {}) }))
 }
 
 /** Whether an automation is due now, and what its check found when it has one: what a start and a resume both go on from. */
 type Asked = { now: Date; found?: { stdout: string; lastRun: string } }
 
-/** The questions every automation is asked first, in the cheapest order: can its coding agent run it, is it switched on here, is it due by its pace, does its check find work. */
+/** The questions every automation is asked first, in the cheapest order: can its agent provider run it, is it switched on here, is it due by its pace, does its check find work. */
 async function ask(deps: TickDeps, automation: Automation, byHand?: { late: () => boolean }): Promise<Asked | Decided> {
-  // An automation with each is asked per item: a session it resumes is on its own coding agent.
+  // An automation with each is asked per item: a session it resumes is on its own agent provider.
   if (!automation.each) {
-    // The coding agent the session would be on: this computer's pick, else what the automation's skill is made for.
+    // The agent provider the session would be on: this computer's pick, else what the automation's skill is made for.
     // An automation kept on this computer is no skill: a session is handed its text, so no folder and no commit has to hold it.
     const agent = agentInForce(deps.state, automation)
     if (!ableAgents(automation).includes(agent)) return { outcome: notACommandOf(automation, agent) }
@@ -219,13 +218,13 @@ async function ask(deps: TickDeps, automation: Automation, byHand?: { late: () =
 }
 
 /**
- * Start one session of an automation that is due: its cap, where a session's copy starts, its coding agent,
+ * Start one session of an automation that is due: its cap, where a session's copy starts, its agent provider,
  * the usage limit, then its marker and its process. For an item of an automation with `each`, the session is handed
  * the item's words, works on its branch when it names one, and its marker names what it is for:
  * `resumed` are the automation's sessions resumed in this tick, in flight with the rest though no record says so yet.
  */
 async function start(deps: TickDeps, automation: Automation, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
-  // The coding agent the session is on, and its model: this computer's picks, else what the automation's skill is made for, else
+  // The agent provider the session is on, and its model: this computer's picks, else what the automation's skill is made for, else
   // the person's Default profile's for that agent, else the one the agent runs where nothing is picked. The effort is the one picked
   // here for that model, else that profile's, which goes with its model, else the model's own: an effort is a level of one model. The account is the one picked here, else that profile's, else the one with room that resets first.
   // A session a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
@@ -249,7 +248,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
   // The cap in force: this computer's number for the automation, else the skill's, held against its sessions in flight.
   const cap = capInForce(deps.state, automation)
   const running = [...(await deps.inFlight(automation.name)).map(describe), ...(item?.resumed ?? [])]
-  if (running.length >= cap) return { outcome: capReached(running) }
+  if (running.length >= cap) return { outcome: capReached(running), held: 'busy' }
   // A session's copy starts from the project's published commit, not from the files here: a skill
   // that is not there is no command to the agent. Asked only now, when a session would start: it fetches.
   // A plugin's skill is linked into the copy by the session itself.
@@ -258,7 +257,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a session's copy starts from ${start.ref}, and the automation's skill is not there` }
   }
   const may = await mayStart(deps, agent, model, held, { byHand, only: account, caller, direct: item?.start.direct })
-  if ('reason' in may) return { outcome: may.reason }
+  if ('reason' in may) return notNow(may)
   // So may a person's switch: the check and the readings take seconds, and an automation switched off or removed meanwhile starts nothing.
   if (!byHand && !(await deps.stillOn(automation.name))) return { outcome: 'switched off on this computer' }
   if (byHand?.late()) return { outcome: lateOutcome() }
@@ -295,7 +294,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
   }
   if (rank + (item?.resumed.length ?? 0) >= cap) {
     await deps.withdrawMarker(id)
-    return { outcome: capReached([...after.filter(c => c.id !== id).map(describe), ...(item?.resumed ?? [])]) }
+    return { outcome: capReached([...after.filter(c => c.id !== id).map(describe), ...(item?.resumed ?? [])]), held: 'busy' }
   }
   // One session for what an item names, as each account: the first marker in time order keeps it.
   const sameAccount = (a: string | undefined, b: string | undefined) => a?.toLowerCase() === b?.toLowerCase()
@@ -316,7 +315,7 @@ async function start(deps: TickDeps, automation: Automation, { now, found }: Ask
 
 /**
  * Each item an automation's check printed, one line each: the sessions it names resumed first, then a session
- * started for each new thing it names. A session goes on with the coding agent, model and publish
+ * started for each new thing it names. A session goes on with the agent provider, model and publish
  * level its record names, so readiness and the usage limit are asked per session, for its own agent and
  * model, the limit not for a person's direct instruction; one that cannot go now says why, and its check
  * names it again at a later tick. Only this
@@ -333,8 +332,8 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
   const decided: Decided[] = []
   for (const { session, text, by, direct } of named.resumes) {
     const why = await whyNot(session, direct)
-    if (typeof why === 'string') {
-      decided.push({ outcome: `session ${session} not resumed: ${why}` })
+    if ('outcome' in why) {
+      decided.push({ ...why, outcome: `session ${session} not resumed: ${why.outcome}`, item: session })
       continue
     }
     try {
@@ -343,34 +342,43 @@ async function eachNamed(deps: TickDeps, automation: Automation, asked: Asked, h
       resumed.push(session)
       decided.push({ outcome: `resumed ${session}`, started: { id: session, at: now.toISOString() } })
     } catch (err) {
-      decided.push({ outcome: `session ${session} not resumed: ${err instanceof Error ? err.message : String(err)}` })
+      decided.push({ outcome: `session ${session} not resumed: ${err instanceof Error ? err.message : String(err)}`, item: session })
     }
   }
   for (const item of named.starts) {
     const outcome = await start(deps, automation, asked, held, byHand, { start: item, resumed })
-    decided.push(outcome.started ? outcome : { outcome: `no session for ${item.for}: ${outcome.outcome}` })
+    decided.push(outcome.started ? outcome : { ...outcome, outcome: `no session for ${item.for}: ${outcome.outcome}`, item: item.for })
   }
   return decided
 
   /** Why the session cannot be resumed now, or the account it goes on with. */
-  async function whyNot(session: string, direct: true | undefined): Promise<string | { account?: string }> {
+  async function whyNot(session: string, direct: true | undefined): Promise<Decided | { account?: string }> {
     const card = await deps.findSession(session)
-    if (!card) return 'the session was not found'
+    if (!card) return { outcome: 'the session was not found' }
     const mark = runnerMark(card)
-    if (!mark) return 'OpenAgent did not start the session'
-    if (mark.host !== deps.host) return `the session is on another computer, ${mark.host}`
-    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(session))) return 'the session is still running'
+    if (!mark) return { outcome: 'OpenAgent did not start the session' }
+    if (mark.host !== deps.host) return { outcome: `the session is on another computer, ${mark.host}` }
+    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(session))) return { outcome: 'the session is still running' }
     const agent = card.driver ?? DEFAULT_AGENT
-    if (!isAgent(agent)) return `the session runs on ${agent}, which OpenAgent cannot start`
-    if (!ableAgents(automation).includes(agent)) return notACommandOf(automation, agent)
-    if (running.length >= cap) return capReached(running)
+    if (!isAgent(agent)) return { outcome: `the session runs on ${agent}, which OpenAgent cannot start` }
+    if (!ableAgents(automation).includes(agent)) return { outcome: notACommandOf(automation, agent) }
+    if (running.length >= cap) return { outcome: capReached(running), held: 'busy' }
     const may = await mayGoOn(deps, card, agent, held, { byHand, direct })
-    if ('reason' in may) return may.reason
-    if (!byHand && !(await deps.stillOn(automation.name))) return 'switched off on this computer'
-    if (byHand?.late()) return lateOutcome()
+    if ('reason' in may) return notNow(may)
+    if (!byHand && !(await deps.stillOn(automation.name))) return { outcome: 'switched off on this computer' }
+    if (byHand?.late()) return { outcome: lateOutcome() }
     return may
   }
 }
+
+/** Why a session may not go now, and what holds it back when that alone does. */
+interface NotNow {
+  reason: string
+  held?: Held
+}
+
+/** A session that may not go now, as it is decided. */
+const notNow = ({ reason, held }: NotNow): Decided => ({ outcome: reason, ...(held !== undefined ? { held } : {}) })
 
 /** What {@link mayStart} asks. */
 export type MayStartDeps = Pick<TickDeps, 'now' | 'ready' | 'accounts' | 'usage' | 'limit' | 'roleNow' | 'stopped'>
@@ -379,7 +387,7 @@ export type MayStartDeps = Pick<TickDeps, 'now' | 'ready' | 'accounts' | 'usage'
  * Whether the session of `card`, on `agent`, may go on now, as {@link mayStart} says: for the person its record names, in
  * their role now, whoever's words wake it, so on their accounts.
  */
-export async function mayGoOn(deps: MayStartDeps, card: SessionCard, agent: AgentName, held: Readings = noReadings(), how: { byHand?: { late: () => boolean } | undefined; direct?: true | undefined } = {}): Promise<{ reason: string } | { account?: string }> {
+export async function mayGoOn(deps: MayStartDeps, card: SessionCard, agent: AgentName, held: Readings = noReadings(), how: { byHand?: { late: () => boolean } | undefined; direct?: true | undefined } = {}): Promise<NotNow | { account?: string }> {
   const mark = runnerMark(card)
   const person = mark?.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
   return mayStart(deps, agent, card.model, held, { ...how, caller: person, profile: mark?.profile })
@@ -395,20 +403,20 @@ export async function mayGoOn(deps: MayStartDeps, card: SessionCard, agent: Agen
  * alone, and one this computer no longer has starts nothing, rather than another account the
  * person did not pick. `profile` is the agent profile the session is on, Default when unsaid.
  */
-async function mayStart(deps: MayStartDeps, agent: AgentName, model: string | undefined, held: Readings, { byHand, only, caller, profile, direct }: { byHand?: { late: () => boolean } | undefined; only?: string | undefined; caller?: TeamCaller | undefined; profile?: string | undefined; direct?: true | undefined }): Promise<{ reason: string } | { account?: string }> {
+async function mayStart(deps: MayStartDeps, agent: AgentName, model: string | undefined, held: Readings, { byHand, only, caller, profile, direct }: { byHand?: { late: () => boolean } | undefined; only?: string | undefined; caller?: TeamCaller | undefined; profile?: string | undefined; direct?: true | undefined }): Promise<NotNow | { account?: string }> {
   // Read once per tick for each person and agent profile, and only now: it spawns the agent's CLI.
   const readiness = (held.readiness[JSON.stringify([agent, caller?.login.toLowerCase() ?? null, profile ?? null])] ??= await deps.ready(agent, { caller, profile }))
-  if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
+  if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}`, held: 'not-ready' }
   if (byHand) return {}
   const now = deps.now().getTime()
   const all = await accountsOf(deps, held, agent, caller)
-  if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account on this computer is @${caller.login}'s or shared with the team` }
+  if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account on this computer is @${caller.login}'s or shared with the team`, held: 'not-ready' }
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
-  if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit` }
+  if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit`, held: 'not-ready' }
   const free = accounts.filter(a => !isLimited(a, now))
-  if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
+  if (accounts.length > 0 && free.length === 0) return { reason: `usage limit: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, next try in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})`, held: 'account-limit' }
   const room = (direct ? undefined : await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), everyAccount: () => everyAccountOf(deps, held, caller), now })) ?? {}
-  if ('reason' in room) return { reason: `automation limit: ${room.reason}` }
+  if ('reason' in room) return { reason: `automation limit: ${room.reason}`, held: 'usage-limit' }
   // Several accounts, or an added one alone (a project's own one): the session is told which, the one a limit named, else the first free one, as a person's session takes it. The person's own login alone is named to no session.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
   const account = several ? (room.account ?? free[0]?.name) : undefined
@@ -423,7 +431,7 @@ async function accountsOf(deps: MayStartDeps, held: Readings, agent: AgentName, 
   return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
 }
 
-/** The accounts sessions take, for `caller` when it is a teammate's, of every coding agent: each list read once a tick, and how full one is only when asked. */
+/** The accounts sessions take, for `caller` when it is a teammate's, of every agent provider: each list read once a tick, and how full one is only when asked. */
 async function everyAccountOf(deps: MayStartDeps, held: Readings, caller?: TeamCaller): Promise<AutomationAccount[]> {
   const lists = await Promise.all(AGENTS.map(async agent => (await accountsOf(deps, held, agent, caller)).map(account => ({ agent, account, usage: () => usageOf(deps, held, agent, account) }))))
   return lists.flat()

@@ -16,7 +16,7 @@ const OFF: AutoLevel = { id: 'nothing', label: 'Off', description: 'The agent de
 
 /**
  * Off's place where the project's own folder is offered (#2963): no level either, and the session works on the
- * person's files as they are, as a coding agent started there by hand does. Every level after it takes a branch.
+ * person's files as they are, as an agent provider started there by hand does. Every level after it takes a branch.
  */
 const FOLDER: AutoLevel = { id: 'folder', label: 'Project’s folder', description: 'The agent works directly on your files, on your current branch, and commits only if you ask.' }
 

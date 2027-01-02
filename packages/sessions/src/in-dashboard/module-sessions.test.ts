@@ -7,7 +7,7 @@ import { moduleSessions } from './module-sessions.js'
 const session = (id: string, startedAt: string, more: Partial<SessionMeta> = {}): SessionMeta => ({ id, status: 'done', startedAt, updatedAt: startedAt, cwd: `/work/${id}`, ...more }) as SessionMeta
 
 const SESSIONS = [
-  session('old', '2026-08-01T10:00:00.000Z', { intent: 'an old ask', branch: 'agent-old', runner: 'claude', codingAgentSessionId: 's1' } as Partial<SessionMeta>),
+  session('old', '2026-08-01T10:00:00.000Z', { intent: 'an old ask', branch: 'agent-old', runner: 'claude', agentProviderSessionId: 's1' } as Partial<SessionMeta>),
   session('holder', '2026-09-01T10:00:00.000Z', { status: 'waiting', host: 'macbook' }),
   session('recent', '2026-10-20T10:00:00.000Z', { person: 'ada@example.com', cost: 1.5 }),
   session('newest', '2026-10-21T10:00:00.000Z'),

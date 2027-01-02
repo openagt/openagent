@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { Page } from 'playwright-core'
 import { needsChrome, smoke } from './smoke.js'
 
-// The coding agents' accounts laid out, in a real browser (smoke.ts): side by side where the card is
+// The agent providers' accounts laid out, in a real browser (smoke.ts): side by side where the card is
 // wide, one under another where it is narrow, which jsdom, with no layout, cannot say (#3251).
 
 const { demo, flow } = smoke()

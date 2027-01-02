@@ -8,7 +8,7 @@ import { LEAST_CONTEXT_CAP } from '../session-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { DEFAULT_CONTEXT_CAP } from '../context-cap.js'
-import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
+import { UnknownAgent, agentNames, agentProviders } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachSession, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { SessionRequest, SessionResult } from './session.js'
 import { anyPick, profileNamed, sessionProfile, sessionPicksNamed } from './profile.js'
@@ -26,17 +26,17 @@ import { givenLine, parseWithTexts, readRunLine } from './run-line.js'
 export const USAGE = `usage: agent-runner <command>
 
 ${helpRows([
-  ['run <prompt> [--model <id>] [--effort <level>] [--driver <agent>] [<option>…]', `one session of <prompt> in its own copy, now, recorded; on the coding agent --driver names among those of OpenAgent's distribution (claude-code, codex), else its first, on the coding agent's own default model unless --model names one`],
+  ['run <prompt> [--model <id>] [--effort <level>] [--driver <agent>] [<option>…]', `one session of <prompt> in its own copy, now, recorded; on the agent provider --driver names among those of OpenAgent's distribution (claude-code, codex), else its first, on the agent provider's own default model unless --model names one`],
   ['run --detach <prompt>', `the same session in its own process, answered at once with its id`],
-  ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended session: the same record, its coding agent session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the session takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
-  ['run --resume <id> … --model <id> [--effort <level>]', `the session goes on with that model from here on, in the same conversation, on its coding agent, at the model's own effort unless --effort names one; --effort alone keeps the model; its record keeps them, and a later resume goes on with them`],
+  ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended session: the same record, its agent provider session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the session takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
+  ['run --resume <id> … --model <id> [--effort <level>]', `the session goes on with that model from here on, in the same conversation, on its agent provider, at the model's own effort unless --effort names one; --effort alone keeps the model; its record keeps them, and a later resume goes on with them`],
   ['run --resume <id> --inbox', `continue an ended session with what was said to it while no process of it worked, in the order it came; nothing waiting, it does nothing`],
   ['run --detach --resume <id> …', `the same continuing in its own process, answered at once`],
   ['run --resume <id> … --automation <name>', `kept on the session's record with the time, until its next resume: an automation that resumed it, which counts the session as its own; its log says the scheduler went on with it`],
   ['run --resume <id> … --automation <name> --plugin <plugin>', `the plugin whose skill gives the automation, kept with it: the session goes on with that plugin's skills and steps, switched on where the session is or not`],
-  ['check [--driver <agent>]', `whether a session can start here: the coding agent's CLI installed and signed in, and its warnings; what this computer's host answers before a Start`],
+  ['check [--driver <agent>]', `whether a session can start here: the agent provider's CLI installed and signed in, and its warnings; what this computer's host answers before a Start`],
   'Options of run:',
-  ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed session goes on with it, or with the one its --resume names`],
+  ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its agent provider compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed session goes on with it, or with the one its --resume names`],
   ['--publish <commit|branch|pr|merge>', 'with --publish, the agent is told, in one sentence after the prompt, how far to take its work when it finishes: commit it, and from there push its branch, open its pull request, or set the request to merge once its checks pass; without it the prompt goes as written, and nothing is committed or published unless the prompt asks'],
   ['--attach <text>', `with --attach, the agent is handed <text> with the prompt, after it and before the --publish sentence, and with no later message; the session's record keeps it apart from the prompt, which alone names the session`],
   ['--task <text>', `with --task, a session of a slash command alone is named after <text>, the one task it is started for, as it starts, not from its report at the end; the agent is told nothing of it`],
@@ -62,7 +62,7 @@ ${helpText(`A session is on an agent profile (a name and a saved set of session 
 
 ${helpText(`A session's picks, for that session alone: OPENAGENT_PLUGINS_WITHOUT names enabled plugins it goes without, their names separated by commas, so it gets none of their skills and none of their steps: set to nothing, none of them; unset, its agent profile's; OPENAGENT_PROJECT_SKILLS says which of the project's own skills (.agents/skills/<name>, .claude/skills/<name>) stay in its copy: all, none, or their names separated by commas, the others left out of that copy by git's sparse checkout, nothing committed; unset, its agent profile's, and all when that names none. The record keeps the picks, and a resumed session goes on with them.`)}
 
-${helpText(`A session's coding agent loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a session does the same job on every computer. The file is this computer's: keep it out of git (this tool hides .agent-runner/ from git once a session has started here).`)}
+${helpText(`A session's agent provider loads the person's own setup, as when started by hand; in the project's .agent-runner/config.yml, each part is left out with its own line under \`personal:\`, so a session does the same job on every computer. The file is this computer's: keep it out of git (this tool hides .agent-runner/ from git once a session has started here).`)}
 ${helpRows([
   ['personal:', ''],
   ['  memory: off', `Claude Code's auto-memory; Codex's memories; OpenCode's notes on you`],
@@ -94,10 +94,10 @@ async function handedDown(): Promise<Plugins> {
   throw new Refused({ ok: false, reason: 'no-distribution', detail: line }, line)
 }
 
-/** `--driver`, refused as a usage error when it names no coding agent of `plugins`. */
+/** `--driver`, refused as a usage error when it names no agent provider of `plugins`. */
 async function knownAgent(plugins: PackagePlugins, driver: string | undefined): Promise<void> {
   if (driver === undefined) return
-  const agents = await codingAgents(plugins)
+  const agents = await agentProviders(plugins)
   if (agents.length === 0) throw new UsageError(new UnknownAgent(driver, agents).message)
   if (!agents.some(agent => agent.id === driver)) throw new UsageError(`unknown driver "${driver}"; the drivers are ${agentNames(agents)}`)
 }
@@ -144,7 +144,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     }) : undefined
     // Said with no folder, the session has none of the repos its profile gives it.
     const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
-    // A person's session is refused before it spends a copy when its coding agent cannot start;
+    // A person's session is refused before it spends a copy when its agent provider cannot start;
     // a scheduler asks the same before it marks, and a resumed session's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {
       // The session's account, or its profile's: an account this computer cannot use stops the session here, naming it.

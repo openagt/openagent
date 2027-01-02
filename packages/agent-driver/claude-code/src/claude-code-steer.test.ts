@@ -31,7 +31,7 @@ test('a message handed over mid-turn goes as a user line with its own uuid, and 
   const uuid = sent['uuid']
   assert.equal(typeof uuid, 'string')
   // The CLI repeats its own lines too: the prompt, a background task's note. Not the person's.
-  assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid: 'other', message: { role: 'user', content: 'Do the task.' }, session_id: 's1' }).filter(e => e.type !== 'coding-agent-session'), [])
+  assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid: 'other', message: { role: 'user', content: 'Do the task.' }, session_id: 's1' }).filter(e => e.type !== 'agent-provider-session'), [])
   assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid, message: { role: 'user', content: 'Also the README.\n\nCommit your work.' }, session_id: 's1' }), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
   // Said once.
   assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid, message: { role: 'user', content: 'x' }, session_id: 's1' }), [])
@@ -286,7 +286,7 @@ test('work in the background that outlasts the wait is stopped, and the turn end
     assert.deepEqual(io.lines, [{ type: 'control_request', request_id: 'stop-b1', request: { subtype: 'stop_task', task_id: 'b1' } }])
     assert.equal(io.ended, true, 'stdin closed: the CLI exits once its work is stopped')
     assert.equal(parser.answered, true)
-    assert.deepEqual(parser.result(), { text: 'Still up at http://127.0.0.1:4317.', codingAgentSessionId: 's1' })
+    assert.deepEqual(parser.result(), { text: 'Still up at http://127.0.0.1:4317.', agentProviderSessionId: 's1' })
     // The person is told, with the CLI's next line.
     const told = push(parser, { type: 'system', subtype: 'task_updated', task_id: 'b1', patch: { status: 'killed' }, session_id: 's1' })
     assert.deepEqual(told, [{ type: 'notice', message: "`node dist/bin.js` still ran 1 minute after the agent's last message, so OpenAgent stopped it and ended the turn." }])

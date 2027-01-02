@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { DEFAULT_PROFILE } from './profiles.js'
 import { profileOptions } from './profile-options.js'
 
-test("what a session starts with: its profile's options over Default's, field by field; each coding agent has its own model, effort and account", () => {
+test("what a session starts with: its profile's options over Default's, field by field; each agent provider has its own model, effort and account", () => {
   const saved = [
     { id: DEFAULT_PROFILE, name: 'Default', options: { publish: 'pr' as const, github: { account: 'ada' }, 'agent-driver': { driver: 'claude-code', context: 'full' as const, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'gpt-5' } } }, skills: { project: 'none' as const, installed: { style: true } } } },
     { id: 'codex', name: 'Codex', options: { 'agent-driver': { driver: 'codex' }, skills: { project: 'all' as const } } },

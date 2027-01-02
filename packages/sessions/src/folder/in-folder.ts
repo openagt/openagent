@@ -7,7 +7,7 @@ import { dropScratch } from './scratch.js'
 import { projectCopies, copyPath } from './own-folder.js'
 
 // A session that works in the project's own folder (`GitBranchesOptions.worksIn`), as the person's own
-// coding agent started there would: on the branch the folder has out, beside their uncommitted
+// agent provider started there would: on the branch the folder has out, beside their uncommitted
 // edits. Nothing of the session's is put among the project's files. What a session keeps in its copy
 // (its live record, its inbox, the links to its skills) is in a folder of its own instead, where
 // its copy would be: `.branches/agent-<id>/`, a plain folder that is no git worktree, hidden

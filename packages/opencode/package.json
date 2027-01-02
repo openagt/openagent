@@ -1,6 +1,6 @@
 {
   "name": "@openagt/opencode",
-  "description": "Runs OpenCode sessions for OpenAgent, with the models of every provider you sign in to. A plugin that starts off.",
+  "description": "Runs OpenCode sessions for OpenAgent, with every model provider you sign in to. A plugin that starts off.",
   "license": "MIT",
   "repository": {
     "type": "git",

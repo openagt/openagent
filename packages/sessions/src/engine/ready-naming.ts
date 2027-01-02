@@ -1,5 +1,5 @@
 import { readPersonal } from './config.js'
-import { codingAgent } from '../agents.js'
+import { agentProvider } from '../agents.js'
 import { driverFor } from './runner.js'
 import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
 import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
@@ -9,14 +9,14 @@ import type { PackagePlugins } from '@openagt/plugins'
 // seconds for it, as Claude Code on the web has its name in about a second and a half.
 //
 // The name is a small model's answer (`title.ts`), and most of the time a fresh naming session
-// takes is the coding agent's own start-up, not the model: Claude Code reads its settings and its
+// takes is the agent provider's own start-up, not the model: Claude Code reads its settings and its
 // login for about a second before it asks anything, Codex starts its server and opens a
 // conversation for two. Measured on the same prompt: two seconds fresh, one ready (Claude Code);
 // four fresh, two with the conversation open (Codex). So a long-lived process that starts sessions —
 // the dashboard's — starts a naming session when a Start is near (the launcher opened, or its
 // agent changed: {@link ReadyNaming.prepare}), and takes it for the session the moment the session is started.
 //
-// One waits per setup a session would name with: the coding agent and the person's setup parts that
+// One waits per setup a session would name with: the agent provider and the person's setup parts that
 // are off on this computer. A project like most shares the one. A session started with none waiting (a
 // schedule's) is named the way it always was, by a session started then.
 //
@@ -59,10 +59,10 @@ export interface NamingSetup {
   driver: Driver
 }
 
-/** The setup a session on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
+/** The setup a session on the agent provider `driver` of `plugins` in `repo` names with: the project's setup parts. */
 export async function namingSetup(plugins: PackagePlugins, repo: string, driver: string): Promise<NamingSetup> {
   const personal = await readPersonal(repo, () => {})
-  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal) }
+  return { key: JSON.stringify([driver, personal]), driver: driverFor(await agentProvider(plugins, driver), undefined, personal) }
 }
 
 interface Waiting {

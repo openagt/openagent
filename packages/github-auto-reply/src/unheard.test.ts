@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AnyDiaryLine, SessionCard } from '@openagt/sessions'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, REVIEW_LINE } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, NAMES_A_PERSON, REVIEW_LINE } from './replies.js'
 import { Inbox, type KeptInbox } from './inbox.js'
 import { readOwed } from './owed.js'
 import { sessionsLinked } from './opener.js'
@@ -112,6 +112,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     dashboard: async () => 'https://box.example',
     host: 'this-box',
     notReady: async () => undefined,
+    acted: async () => true,
     start: async start => void started.push(start),
     hand: async (session, message, now) => (handed.push({ session: session.card.id, home: session.home, text: message.text, now }), true),
     mayGoOn: async () => ({}),
@@ -309,28 +310,18 @@ test("the caller's next words reach the thread's session: handed while it works,
   }
 })
 
-test('words written to a person, beginning with @ and them, get their 👀 at once and are owed nothing: a working session has them as context, an ended one with what resumes it next (#2597, #2932)', async () => {
+test('words that begin with @ and a person reach the session as any others, owed, while it works and once it ended: it is told they may be that person\'s (#3469)', async () => {
   const toPerson = words('C2', 'brillout', '@suleimansh Is there a version of this?')
-  const line = `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\n@suleimansh Is there a version of this?`
-  const working = await fixture({ ...PING, comments: [toPerson] }, { sessions: async () => [placed('running')] })
-  const world = { ...PING, comments: [toPerson] }
-  const ended = await fixture(world, { sessions: async () => [placed('done')] })
-  try {
-    await working.looks()
-    assert.deepEqual(working.handed.map(({ text, now }) => ({ text, now })), [{ text: [`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n'), now: false }], 'nobody waits for its answer: a command the agent waits on goes on')
-    assert.deepEqual([working.eyed(), await readOwed(working.owedOf('s1'))], [[{ as: 'brillout-agent', ids: ['C2'] }], []])
-    await ended.looks()
-    assert.deepEqual([ended.resumed, ended.eyed()], [[], [{ as: 'brillout-agent', ids: ['C2'] }]])
-    world.comments = [toPerson, words('C3', 'brillout', '@brillout-agent and the docs', '2026-12-12T10:01:30Z')]
-    ended.at('2026-12-12T10:02:00Z')
-    await ended.again()
-    assert.deepEqual(ended.resumed.map(one => one.text), [[`On nitedani/slopzero#2 (${THREAD}):`, line, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', ADDRESSED_TO_OTHERS].join('\n')])
-    assert.deepEqual([ended.eyed(), (await readOwed(ended.owedOf('s1'))).map(one => one.id)], [[{ as: 'brillout-agent', ids: ['C2'] }, { as: 'brillout-agent', ids: ['C3'] }], ['C3']])
-    await ended.again()
-    assert.equal(ended.resumed.length, 1, 'each once')
-  } finally {
-    await working.done()
-    await ended.done()
+  const text = [`On nitedani/slopzero#2 (${THREAD}):`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\n@suleimansh Is there a version of this?`, '', MAYBE_NOT_FOR_YOU, '', NAMES_A_PERSON].join('\n')
+  for (const status of ['running', 'done'] as const) {
+    const f = await fixture({ ...PING, comments: [toPerson] }, { sessions: async () => [placed(status)] })
+    try {
+      await f.looks()
+      assert.deepEqual([...f.handed, ...f.resumed].map(one => one.text), [text], status)
+      assert.deepEqual([f.eyed(), (await readOwed(f.owedOf('s1'))).map(line => line.id)], [[{ as: 'brillout-agent', ids: ['C2'] }], ['C2']])
+    } finally {
+      await f.done()
+    }
   }
 })
 
@@ -625,10 +616,10 @@ test("#3035: words on a pull request of the account's whose session is not found
     refuses = false
     f.asked.length = 0
     await f.again()
-    const attached = [`- @brillout commented on brillout/release-me#59 (${PR}#issuecomment-1):\n@suleimansh I'll let you merge this`, `- @brillout commented on src/index.ts line 3 of brillout/release-me#59 (${PR}#discussion_r1):\nWrong place`, '', MAYBE_NOT_FOR_YOU, '', ADDRESSED_TO_OTHERS].join('\n')
+    const attached = [`- @brillout commented on brillout/release-me#59 (${PR}#issuecomment-1):\n@suleimansh I'll let you merge this`, `- @brillout commented on src/index.ts line 3 of brillout/release-me#59 (${PR}#discussion_r1):\nWrong place`, '', MAYBE_NOT_FOR_YOU, '', NAMES_A_PERSON].join('\n')
     assert.deepEqual(f.started, [{ for: PR, account: 'brillout-agent', by: 'brillout', prompt: unheardPrompt({ repo: 'brillout/release-me', number: 59, url: PR, kind: 'pull request' }, 'brillout', 'brillout-agent', 'opened'), attached }])
     assert.deepEqual([...new Set(f.eyed().flatMap(one => one.ids))].sort(), ['C1', 'PRRC_1'])
-    assert.deepEqual((await readOwed(f.deps.owedFor(PR, 'brillout-agent'))).map(owed => owed.id), ['PRRC_1'], 'what is written to a person is owed nothing')
+    assert.deepEqual((await readOwed(f.deps.owedFor(PR, 'brillout-agent'))).map(owed => owed.id), ['C1', 'PRRC_1'])
     await f.again()
     assert.equal(f.started.length, 1, 'heard once')
   } finally {
@@ -654,17 +645,12 @@ test("#3035: a pull request of the account's its text links to a session: words 
   assert.deepEqual((await heard('https://box.example', [])).started, 1)
 })
 
-test("words written to a person alone start no session on a pull request of the account's whose session is not found: they get their 👀 and wait for what does", async () => {
-  const world: World = { ...PULL, comments: [words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)] }
-  const f = await fixture(world)
+test("words that name a person start a session on a pull request of the account's whose session is not found, as any others do (#3469)", async () => {
+  const f = await fixture({ ...PULL, comments: [words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)] })
   try {
     await f.looks()
-    assert.equal(f.started.length, 0)
+    assert.match(f.started[0]!.attached, /I'll let you merge this/)
     assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C1'] }])
-    world.comments = [words('C2', 'brillout', 'Shorter please', '2026-12-12T10:01:30Z', `${PR}#issuecomment-2`)]
-    f.at('2026-12-12T10:02:00.000Z')
-    await f.again()
-    assert.match(f.started[0]!.attached, /I'll let you merge this[^]*Shorter please/)
   } finally {
     await f.done()
   }
@@ -941,4 +927,57 @@ test("a thread GitHub does not answer holds no other: the rest are heard, and it
   } finally {
     await f.done()
   }
+})
+
+test("what a session owes on a repository no project here reads is followed up as a project's is: it is woken once for what it ended with open, then its writer is told; what it answered gets its 🚀 (#3469)", async () => {
+  const world: World = { ...PING, comments: [words('C1', 'brillout', 'And the docs?')] }
+  let session = placed('running')
+  const posted: string[] = []
+  const rockets: string[] = []
+  const follow = async (answers: boolean) => {
+    session = placed('running')
+    world.comments = [words('C1', 'brillout', 'And the docs?')]
+    const f = await fixture(world, { sessions: async () => [session] })
+    const ghAs = f.deps.ghAs
+    f.deps.ghAs = async login => {
+      const gh = await ghAs(login)
+      return async (args, cwd, env) => {
+        const body = args.find(arg => arg.startsWith('body='))
+        if (args[1]!.endsWith('/discussions/2')) throw new Error('gh: HTTP 404')
+        if (body !== undefined) return posted.push(`${env?.['GH_REPO']}: ${body.split('\n')[2]}`), JSON.stringify({ id: 9, url: `${THREAD}#issuecomment-9` })
+        const query = args.at(-1)!
+        if (query.includes('viewerHasReacted')) return JSON.stringify({ data: { nodes: [{ id: 'C1', reactionGroups: [] }] } })
+        if (query.includes('content: ROCKET')) return rockets.push(/subjectId: "(\w+)"/.exec(query)![1]!), '{}'
+        return gh(args, cwd, env)
+      }
+    }
+    try {
+      await f.looks()
+      assert.equal(f.handed.length, 1)
+      if (answers) world.comments.push(words('C9', 'brillout-agent', 'They are in docs/.\n\n<!-- openagent -->', new Date(Date.now() + 1000).toISOString()))
+      // The list says when it was handed by this computer's clock.
+      const handed = Date.parse((await readOwed(f.owedOf('s1')))[0]!.handed)
+      const after = (s: number): string => new Date(handed + s * 1000).toISOString()
+      session = placed('done', { turnStartedAt: after(-60), endedAt: after(10) })
+      f.at(after(20))
+      await f.again()
+      if (!answers) {
+        assert.match(f.resumed.at(-1)!.text, /^On GitHub, you were handed these and have not cleared them:\n- @brillout on nitedani\/slopzero#2: And the docs\?/)
+        session = placed('done', { turnStartedAt: after(25), endedAt: after(40) })
+        f.at(after(60))
+        await f.again()
+      }
+      f.at(after(120))
+      await f.again()
+      return { resumed: f.resumed.length, owed: (await readOwed(f.owedOf('s1'))).map(line => line.done?.how) }
+    } finally {
+      await f.done()
+    }
+  }
+  assert.deepEqual(await follow(false), { resumed: 1, owed: [`${THREAD}#issuecomment-9`] })
+  assert.equal(posted.length, 1)
+  assert.match(posted[0]!, /^nitedani\/slopzero: \*\*An agent read \[this comment\]\(.*#issuecomment-C1\), but \[its session\]\(https:\/\/box\.example\/.*s1\) ended before it answered\.\*\*/)
+  assert.deepEqual(rockets, [])
+  assert.deepEqual(await follow(true), { resumed: 0, owed: [`${THREAD}#issuecomment-C9`] })
+  assert.deepEqual([posted.length, rockets], [1, ['C1']])
 })

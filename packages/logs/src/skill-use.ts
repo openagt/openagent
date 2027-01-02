@@ -1,7 +1,7 @@
 import { readCard, readSessionDiary, sessionIdsOf, startOfId, type RecordsReader } from '@openagt/sessions'
 
 // Which skills a project's agents used, as their sessions' records tell it: a skill an agent loaded
-// (its coding agent's Skill step, kept in the session's diary), and a skill a session was started with (its
+// (its agent provider's Skill step, kept in the session's diary), and a skill a session was started with (its
 // ask is the skill's command, `/work-queue`). Only the sessions of the days asked for are read: an id
 // says when its session started, so the rest are passed over unread.
 

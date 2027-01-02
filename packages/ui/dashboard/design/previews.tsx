@@ -646,7 +646,7 @@ function SettingsRows() {
     <div className="max-w-2xl space-y-8 rounded-lg bg-card p-6 ring-1 ring-hairline">
       <SettingsSection>
         <SettingsRow label="Name each session" description="A small model gives each session a short name." saved control={<Switch aria-label="Name each session" defaultChecked />} />
-        <SettingsRow label="Show what the coding agent thought" description="Listed between its steps, when you open them" control={<Switch aria-label="Show what the coding agent thought" />} />
+        <SettingsRow label="Show what the agent thought" description="Listed between its steps, when you open them" control={<Switch aria-label="Show what the agent thought" />} />
       </SettingsSection>
       <Section title="Folders searched on this computer">
         <SettingsItems aria-label="Folders searched">
