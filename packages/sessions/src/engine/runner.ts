@@ -378,7 +378,7 @@ export async function runProject(repo: string, opts: ProjectSession, { plugins }
   const marked = given !== undefined && mark !== true
   // The name is asked for first of all: the session's account at the git host is read by its first
   // step, which takes a second or more, and is nothing the small model naming the session needs.
-  const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt) : undefined
+  const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt, rest.model) : undefined
   const asked = gitAccount ?? (await profileLoginFor(plugins, repo, profile))
   return runSession(repo, {
     ...rest,

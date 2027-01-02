@@ -34,3 +34,8 @@ test("memory off: OpenCode's notes on the person are left out, beside the flags 
   assert.equal((await opencodeEnvironment({}, { cwd: '/ws', personal: { ...all, memory: false } }))['OPENCODE_FLAGS'], '-home_memory')
   assert.equal((await opencodeEnvironment({ OPENCODE_FLAGS: 'x' }, { cwd: '/ws', personal: { ...all, memory: false } }))['OPENCODE_FLAGS'], 'x,-home_memory')
 })
+
+test('asking first: every tool is asked for, after the rules the person set, and none is taken away', async () => {
+  const env = await opencodeEnvironment({ OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"shell","resource":"*","effect":"allow"}]}' }, { cwd: '/ws', personal: all, asksFirst: true })
+  assert.deepEqual(JSON.parse(env['OPENCODE_CONFIG_CONTENT']!), { permissions: [{ action: 'shell', resource: '*', effect: 'allow' }, { action: '*', resource: '*', effect: 'ask' }] })
+})

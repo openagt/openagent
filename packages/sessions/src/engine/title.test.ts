@@ -208,3 +208,14 @@ test('naming folders a process left behind are removed once older than any namin
     await rm(parent, { recursive: true, force: true })
   }
 })
+
+test('an agent with a small model for each model its sessions are on is asked for the one of this session; with none for it, the session keeps its words', async () => {
+  const agent = naming('Dark mode toggle')
+  const asked: (string | undefined)[] = []
+  const per: Driver = { ...agent, namingModel: async model => (asked.push(model), model === 'p/big' ? 'p/small' : undefined) }
+  assert.equal(await nameFor(per, { prompt: 'add a dark mode toggle', model: 'p/big' }), 'Dark mode toggle')
+  assert.equal(await nameFor(per, { prompt: 'add a dark mode toggle', model: 'q/other' }), undefined)
+  assert.equal(await nameFor(per, { prompt: 'add a dark mode toggle' }), undefined)
+  assert.deepEqual(asked, ['p/big', 'q/other', undefined])
+  assert.equal(agent.starts.length, 1)
+})

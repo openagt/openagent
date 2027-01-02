@@ -29,23 +29,23 @@ const MODELS_MS = 15 * 60_000
  * page's life, so a menu opened later names the models from its first frame; another account
  * picked, the ones known stand until its own are read. `loading`: none are known yet, and no read of them failed.
  */
-export function useAgentsOffered(host: ModuleHost, { driver, account }: Pick<AgentDriverOptions, 'driver' | 'account'> = {}): { agents: AgentOffered[] | undefined; loading: boolean } {
+export function useAgentsOffered(host: ModuleHost, { driver, account }: Pick<AgentDriverOptions, 'driver' | 'account'> = {}): { agents: AgentOffered[] | undefined; loading: boolean; reload: () => Promise<void> } {
   const on = driver !== undefined && account !== undefined ? { driver, account } : {}
   const key = Object.values(on).join('/')
-  const { value, failing } = usePolled<AgentOffered[] | undefined>(() => server(host).agents(on), undefined, MODELS_MS, [key], { remember: `sessions:agents:${key}` })
+  const { value, failing, reload } = usePolled<AgentOffered[] | undefined>(() => server(host).agents(on), undefined, MODELS_MS, [key], { remember: `sessions:agents:${key}` })
   const last = useRef(value)
   if (value !== undefined) last.current = value
-  return { agents: last.current, loading: last.current === undefined && !failing }
+  return { agents: last.current, loading: last.current === undefined && !failing, reload }
 }
 
 /** What each coding agent runs where nothing is picked, in the project or in none: what a start there is on. Kept in this browser, so the button names the model from its first frame. */
-export function useDefaults(host: ModuleHost, projectId: string | undefined): { byAgent: Record<string, AgentDefaults> | undefined; loading: boolean } {
-  const { value, failing } = usePolled<Record<string, AgentDefaults> | undefined>(() => server(host).defaults(projectId !== undefined ? { projectId } : {}), undefined, SELDOM_MS, [projectId], { remember: `sessions:defaults:${projectId ?? ''}`, stored: true })
-  return { byAgent: value, loading: value === undefined && !failing }
+export function useDefaults(host: ModuleHost, projectId: string | undefined): { byAgent: Record<string, AgentDefaults> | undefined; loading: boolean; reload: () => Promise<void> } {
+  const { value, failing, reload } = usePolled<Record<string, AgentDefaults> | undefined>(() => server(host).defaults(projectId !== undefined ? { projectId } : {}), undefined, SELDOM_MS, [projectId], { remember: `sessions:defaults:${projectId ?? ''}`, stored: true })
+  return { byAgent: value, loading: value === undefined && !failing, reload }
 }
 
 /** Whether each coding agent can run here, asked again at the pace its last answer calls for: often while an install runs, less while an agent is missing. */
-export function useAgentStates(host: ModuleHost): { states: AgentState[] | undefined; reload: () => Promise<void> } {
+export function useAgentStates(host: Pick<ModuleHost, 'callComputer'>): { states: AgentState[] | undefined; reload: () => Promise<void> } {
   const [every, setEvery] = useState(SELDOM_MS)
   const { value, reload, refresh } = usePolled<AgentState[] | undefined>(() => server(host).states({}), undefined, every, [], { remember: 'sessions:states', stored: true })
   useAskOn(every, refresh)

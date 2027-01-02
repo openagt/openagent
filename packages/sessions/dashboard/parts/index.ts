@@ -15,6 +15,7 @@ export { AutoMenu, autoPickIn, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLev
 export { sessionLogKey, readSessionLogAhead } from './session-log.js'
 export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesSessions, useSessionCalls, type AgentOffered, type CodingAgent } from './agents.js'
 export { effortLabel } from './effort.js'
+export { InstallAgent, InstallMissing } from './InstallAgent.js'
 export { readActivity, readSessions, type ActivityItem, type ActivityRead, type ModuleSession, type ModuleSessionsWanted } from './lists.js'
 export { usePinnedSessions } from './pinned-sessions.js'
 export type {

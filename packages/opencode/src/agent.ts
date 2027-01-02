@@ -17,6 +17,8 @@ const OPENCODE_CLI: CliSpec = {
   authArgs: ['--version'],
   signedIn: () => undefined,
   login: 'opencode auth login',
+  // OpenCode's own installer downloads its program with curl, with no npm, and puts it in ~/.opencode/bin.
+  fixes: { install: 'curl -fsSL https://opencode.ai/v2/install | bash' },
 }
 
 /** What {@link opencodeAgent} asks of this computer, swapped in tests. */
