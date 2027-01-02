@@ -135,17 +135,23 @@ export function actionsJobOf(url: string | undefined): { repo: string; job: stri
 
 /**
  * A failed GitHub Actions job's log, its failed steps' (`gh run view --log-failed`), without the
- * job's and the step's names, the times and the colours: none for a check of another app, or a log
+ * job's and the step's names, the times and the colours. While other jobs of its run go on, gh has no
+ * log of its failed steps alone: then it is the whole job's. None for a check of another app, or a log
  * gh cannot read (expired, not allowed). Of one longer than `limit`, its end, after a line that says
  * how much is left out and which command prints it all: the reason may stand further up (#3364).
  */
 export async function failedLog(url: string | undefined, cwd: string, gh: GhRunner = nodeGhRunner(), limit: number = LOG_LIMIT): Promise<string | undefined> {
   const job = actionsJobOf(url)
   if (job === undefined) return undefined
-  const command = ['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed']
-  const lines = stripVTControlCharacters(await gh(command, cwd).catch(() => ''))
+  const failedSteps = ['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed']
+  // The flag: gh refuses to print a log with colours without it
+  const wholeJob = ['api', '--allow-escape-sequences', `repos/${job.repo}/actions/jobs/${job.job}/logs`]
+  const ofFailedSteps = await gh(failedSteps, cwd).catch(() => undefined)
+  const command = ofFailedSteps !== undefined ? failedSteps : wholeJob
+  const lines = stripVTControlCharacters(ofFailedSteps ?? (await gh(wholeJob, cwd).catch(() => '')))
     .split('\n')
-    .map(line => line.replace(/^[^\t]*\t[^\t]*\t/, '').replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').trimEnd())
+    // Only the failed steps' lines begin with the job's and the step's names
+    .map(line => (command === failedSteps ? line.replace(/^[^\t]*\t[^\t]*\t/, '') : line).replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').trimEnd())
   const log = lines.join('\n').replace(/^\n+|\n+$/g, '')
   if (log.length <= limit) return log || undefined
   const cut = log.length - limit

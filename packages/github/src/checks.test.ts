@@ -150,6 +150,19 @@ test("a failed GitHub Actions job's log, its failed steps', without the job's an
   assert.equal(await failedLog(url, '/repo', async () => '\n'), undefined)
 })
 
+test("while other jobs of its run go on, gh has no log of a failed job's failed steps: the whole job's is read, and named as the whole log", async () => {
+  const url = 'https://github.com/o/r/actions/runs/123/job/456'
+  const asked: string[][] = []
+  const gh = async (args: string[]) => {
+    asked.push(args)
+    if (args[0] === 'run') throw new Error('run 123 is still in progress; logs will be available when it is complete')
+    return '\uFEFF2026-12-11T10:00:00.1234567Z one\r\n2026-12-11T10:00:01.1234567Z \u001b[31ma\tb\tc\u001b[39m\r\n'
+  }
+  assert.equal(await failedLog(url, '/repo', gh), 'one\na\tb\tc')
+  assert.deepEqual(asked.at(-1), ['api', '--allow-escape-sequences', 'repos/o/r/actions/jobs/456/logs'])
+  assert.equal(await failedLog(url, '/repo', gh, 6), '(Characters left out here: 4. The whole log: gh api --allow-escape-sequences repos/o/r/actions/jobs/456/logs)\na\tb\tc')
+})
+
 test('a failed job\'s log is handed whole up to the limit; of a longer one its end, from the start of a line, after what says how much is left out and how to read it all', async () => {
   const url = 'https://github.com/o/r/actions/runs/123/job/456'
   const log = async () => 'first\nsecond\nthird\n'
