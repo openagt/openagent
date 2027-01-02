@@ -60,7 +60,7 @@ import { UNANSWERED_MS, isNotice, isOverNow, notGoingOn, postNotice, settleOwed 
  * on a project's repository (#3484: brillout's commit on json-serializer#30 got no review). Whose a commit is, is who pushed it,
  * as GitHub's activity of the branch says: anyone can write a commit under another's name. A commit takes no 👀 and is owed
  * nothing. Nobody asked for its review in words, so it resumes an ended session only when one may go on by itself: the plugins
- * that limit automations, the usage limit's among them, hold it back until then (#3468). It starts no session.
+ * that limit automations, automation-usage-limit among them, hold it back until then (#3468). It starts no session.
  *
  * Issues, pull requests and discussions: their conversation, a pull request's reviews and line
  * comments, and the replies to a discussion's comments (#2909: brillout's call in the first message of

@@ -462,7 +462,7 @@ test('the checks in order: not an automation of its coding agent, check failed, 
   assert.deepEqual(capped.seen.markers, [])
 
   const spent = deps(limiting(() => PAST))
-  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `usage limit: ${PAST.reason}`, held: 'usage-limit' }])
+  assert.deepEqual((await tick(spent.deps)).decisions, [{ automation: 'work-queue', outcome: `automation limit: ${PAST.reason}`, held: 'usage-limit' }])
   assert.deepEqual(spent.seen.spawned, [])
 })
 
@@ -746,7 +746,7 @@ test("an account picked for an automation: the limit is asked of that account al
   // Rom, the person's own login, picked and past the line: Dani's room starts nothing.
   const limit = limiting((args): AutomationRoom => (args.accounts.some(a => a.name === 'Rom') ? PAST : {}))
   const onRom = deps({ limit: limit.limit, accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
-  assert.equal((await tick(onRom.deps)).decisions[0]!.outcome, `usage limit: ${PAST.reason}`)
+  assert.equal((await tick(onRom.deps)).decisions[0]!.outcome, `automation limit: ${PAST.reason}`)
   assert.deepEqual(limit.asked.map(args => args.accounts.map(a => a.name)), [['Rom']])
   assert.deepEqual(onRom.seen.spawned, [])
   // The person's own login, picked, at its limit: nothing starts.
@@ -776,7 +776,7 @@ test("the limit is asked for each automation with the model it starts on, and ho
   const limit = limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {}))
   const { deps: d, seen } = deps({ automations, limit: limit.limit })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'usage limit: Current week (Sonnet) is 99% used', 'started'])
+  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'automation limit: Current week (Sonnet) is 99% used', 'started'])
   assert.deepEqual(seen.spawned.map(session => session.model), ['opus', 'haiku'])
   assert.deepEqual(limit.asked.map(args => [args.agent, args.model]), [['claude-code', 'opus'], ['claude-code', 'sonnet'], ['claude-code', 'haiku']])
 })
@@ -981,7 +981,7 @@ test('an automation with each asks each session\'s own coding agent whether it c
     ...limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {})),
   })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome), ['session on-sonnet not resumed: usage limit: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
+  assert.deepEqual(record.decisions.map(x => x.outcome), ['session on-sonnet not resumed: automation limit: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
   assert.deepEqual(seen.resumed.map(r => r.id), ['on-codex', 'on-opus'])
   // Each agent asked once per tick.
   assert.deepEqual(asked, ['claude-code', 'codex'])
@@ -1324,7 +1324,7 @@ test("a person's direct instruction is not asked of the limit, a session's or a 
   const over = { automations: [replyAutomation({ cap: 9 })], check, ...records(ended('told'), ended('red')), limit: limit.limit }
   const limited = { name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }
   const { deps: d, seen } = deps({ ...over, accounts: async () => [limited, { name: 'Dani', login: 'd' }] })
-  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['resumed told', `session red not resumed: usage limit: ${PAST.reason}`, 'started', `no session for https://x/issues/2: usage limit: ${PAST.reason}`])
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['resumed told', `session red not resumed: automation limit: ${PAST.reason}`, 'started', `no session for https://x/issues/2: automation limit: ${PAST.reason}`])
   assert.deepEqual([seen.resumed.map(r => r.account), seen.spawned.map(s => s.account)], [['Dani'], ['Dani']])
   assert.equal(limit.asked.length, 2, 'asked of the other two alone')
 

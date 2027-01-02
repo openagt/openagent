@@ -470,7 +470,7 @@ const PUSHED: World = { ...PULL, pushes: [push('brillout', 'aaa0001', 'aaa0002')
 
 test("#3484: a pushed commit waits while its session may not go on by itself, its thread not read again meanwhile, and is not missed; a comment takes it along at once, and a working session has it at once", async () => {
   const world: World = { ...PUSHED, notifications: [{ ...notification('brillout/release-me', 59, 'PullRequest'), updated_at: '2026-12-12T10:00:31Z' }] }
-  let room: { reason: string } | { account?: string } = { reason: 'usage limit: Rom is past its line' }
+  let room: { reason: string } | { account?: string } = { reason: 'automation limit: Rom is past its line' }
   const lines: string[] = []
   const f = await fixture(world, { sessions: async () => [MADE_BY], mayGoOn: async () => room, log: line => void lines.push(line) })
   const working = await fixture(world, { sessions: async () => [{ ...MADE_BY, card: { ...MADE_BY.card, status: 'running' } }], mayGoOn: async () => room })
@@ -486,7 +486,7 @@ test("#3484: a pushed commit waits while its session may not go on by itself, it
     await f.again()
     assert.deepEqual(f.resumed.map(one => one.text.includes(pushedLine('aaa0002', 'improve'))), [true])
 
-    room = { reason: 'usage limit: Rom is past its line' }
+    room = { reason: 'automation limit: Rom is past its line' }
     await working.looks()
     assert.deepEqual(working.handed.map(one => one.text.includes(pushedLine('aaa0002', 'improve'))), [true])
     await commented.looks()

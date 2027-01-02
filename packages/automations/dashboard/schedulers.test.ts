@@ -357,8 +357,9 @@ describe('in words', () => {
     expect(said('not due (last start less than a minute ago, every 15m)', { every: '15m', lastSession: { id: 'r', at: new Date().toISOString() } })).toBe('Next start in 15 min')
     expect(said('cap reached (1 in flight: 2026-10-03T10-00-00-000Z on other-box)')).toBe('One is already running')
     expect(said('cap reached (3 in flight: a on x, b on y, c on z)')).toBe('3 are already running')
-    // The usage limit holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
-    expect(said('usage limit: the week is 90% used')).toBe('Waits: the week is 90% used')
+    // A limit holds it back, its accounts' own or a plugin's: that it waits, and why in the tool's words.
+    expect(said('usage limit: Rom is at its limit (Rom free again in 1 h)')).toBe('Waits: Rom is at its limit (Rom free again in 1 h)')
+    expect(said('automation limit: the week is 90% used')).toBe('Waits: the week is 90% used')
     // A reason only the tool knows stays in the tool's words.
     expect(said('check failed: not found: queue')).toBe('Check failed: not found: queue')
     expect(said('not ready: `claude` is not signed in.')).toBe('Not ready: `claude` is not signed in.')
@@ -392,12 +393,13 @@ describe('in words', () => {
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
   })
 
-  test('what the last look held a row back by: a skill not where a session starts and an agent not ready hold every start, the usage limit only the scheduler\'s own; one session of a row with each holds that session alone', () => {
+  test('what the last look held a row back by: a skill not where a session starts and an agent not ready hold every start, a limit only the scheduler\'s own; one session of a row with each holds that session alone', () => {
     const by = (outcome: string) => heldBy({ decision: { automation: 'a', outcome } })
     expect(by("not on HEAD: a session's copy starts from HEAD, and the automation's skill is not there")).toBe('every start')
     expect(by('not ready: `claude` not found')).toBe('every start')
-    expect(by('usage limit: Current week is 99% used')).toBe('usage limit')
-    expect(by('no session for https://github.com/o/r/issues/5: usage limit: Current week is 99% used')).toBeUndefined()
+    expect(by('usage limit: Rom is at its limit (Rom free again in 1 h)')).toBe('limit')
+    expect(by('automation limit: Current week is 99% used')).toBe('limit')
+    expect(by('no session for https://github.com/o/r/issues/5: automation limit: Current week is 99% used')).toBeUndefined()
     expect(by('session r2 not resumed: not ready: `claude` not found')).toBeUndefined()
     expect([by('not due'), by('started r1'), by('cap reached (1 in flight: r1 on this-box)'), heldBy({})]).toEqual([undefined, undefined, undefined, undefined])
   })
@@ -456,7 +458,7 @@ describe('when a row that is on starts next', () => {
     expect(said('not due')).toBe('Next start in 3h, if there is work')
     expect(said('started 2026-10-08T09-00-00-000Z')).toBe('Next start in 3h, if there is work')
     expect(said('cap reached (1 in flight, cap 1)')).toBe('One is already running')
-    expect(said('usage limit: 96% of the week used')).toBe('Waits: 96% of the week used')
+    expect(said('automation limit: 96% of the week used')).toBe('Waits: 96% of the week used')
     expect(said('check failed: it needs jq, which is not installed on this computer')).toBe('Check failed: it needs jq, which is not installed on this computer')
     // A row its coding agent cannot run says so whatever the pace says.
     expect(startsNext({ ...row, runsOn: 'codex', able: ['claude-code'] }, now)).toBe('Cannot start on Codex: its skill is not in .agents/skills')

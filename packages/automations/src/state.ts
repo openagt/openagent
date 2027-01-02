@@ -28,7 +28,7 @@ import { readPicks, samePicks, savePicks } from './picks.js'
 /** What the tick decided for one automation. */
 export interface TickDecision {
   automation: string
-  /** One line, for a person: `started`, `not due`, `cap reached (…)`, `usage limit: …`, … */
+  /** One line, for a person: `started`, `not due`, `cap reached (…)`, `usage limit: …`, `automation limit: …`, … */
   outcome: string
   /** The session's id, when one was started or resumed. */
   session?: string
@@ -196,7 +196,7 @@ async function readStateFile(repo: string): Promise<State> {
   try {
     const parsed = JSON.parse(raw) as Partial<State>
     // The scheduler's own model, which its sessions once started on, is gone: they start on the person's pick.
-    // Nor the one spend offset every account once had: where automations stop is the usage-limit plugin's.
+    // Nor the one spend offset every account once had: where automations stop is the automation-usage-limit plugin's.
     const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, spendOffset: _spendOffset, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown; spendOffset?: unknown }
     return { ...DEFAULT_STATE, ...kept }
   } catch {

@@ -7,7 +7,7 @@ import { isOn, limitsOn, reachedBy, roomOn, type LimitedAccount, type Limits, ty
 import { LimitRows } from './LimitRows.js'
 import { readLimits, saveLimits, type Saved } from './limits.js'
 
-// Settings › Usage limit (#3470): what automations stop at, for each coding agent's accounts together, for all of them
+// Settings › Automation usage limit (#3470): what automations stop at, for each coding agent's accounts together, for all of them
 // together, and, folded away, for a single one, each limit beside where the accounts are now. The limits are this
 // computer's, whoever's account it is and whoever the session is for.
 
@@ -22,7 +22,7 @@ type Change = (scope: Scope, limits: Partial<Limits>) => Promise<Saved>
 /** The limits as read, with the changes that no read has brought back yet, and what changes them. */
 function useLimits() {
   const host = useModuleHost()
-  const read = usePolled<SavedLimits | undefined>(() => readLimits(host), undefined, 10_000, [host.package], { remember: `usage-limit:limits:${host.package}` })
+  const read = usePolled<SavedLimits | undefined>(() => readLimits(host), undefined, 10_000, [host.package], { remember: `automation-usage-limit:limits:${host.package}` })
   const [changed, setChanged] = useState<SavedLimits>({})
   const [error, setError] = useState<string>()
   const change: Change = async (scope, limits) => {

@@ -11,7 +11,7 @@ import { DISTRIBUTION_ENV, distributionItems, loadHandedDown } from '@openagt/pl
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex, opencode OpenCode once it is on; ask, logs, notifications-browser, discover, cleanup and computer-resources are the plugins it starts on, opencode, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex, opencode OpenCode once it is on; ask, logs, notifications-browser, discover, cleanup and computer-resources are the plugins it starts on, opencode, safe, notifications-command, report, ui-renderer-mermaid, automation-usage-limit and designs among those off", async () => {
   const plugins = (await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }, { store: memoryStore() }))!
   const { modules } = plugins
   assert.deepEqual(modules.map(module => module.name), [
@@ -35,7 +35,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'discover',
     'report-bug',
     'ui-renderer-mermaid',
-    'usage-limit',
+    'automation-usage-limit',
     'cleanup',
     'computer-resources',
     'ask',
@@ -55,7 +55,7 @@ test("the distribution's modules load from its own install, and sessions gives C
   assert.equal(plugins.module('discover')?.plugin?.scope, 'person', 'so is discover')
   assert.equal(plugins.module('report-bug')?.plugin?.scope, 'person', 'so is report-bug')
   assert.equal(plugins.module('ui-renderer-mermaid')?.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
-  assert.equal(plugins.module('usage-limit')?.plugin?.scope, 'computer', 'usage-limit is kept per computer: its limits are on the accounts of this computer')
+  assert.equal(plugins.module('automation-usage-limit')?.plugin?.scope, 'computer', 'automation-usage-limit is kept per computer: its limits are on the accounts of this computer')
   assert.equal(plugins.module('cleanup')?.plugin?.scope, 'computer', "cleanup is kept per computer: the disk is this computer's")
   assert.equal(plugins.module('computer-resources')?.plugin?.scope, 'computer', 'so is computer-resources')
   assert.equal(plugins.module('designs')?.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
