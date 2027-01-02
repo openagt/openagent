@@ -136,6 +136,8 @@ export interface ResumeItem {
   text: string
   /** Whose words on the git host the session goes on with, by their username, when they are one person's: its log says so. */
   by?: string
+  /** A person's own words to the agent are among its words: a direct instruction, which no limit on automations holds back. */
+  direct?: true
 }
 
 /** An item an automation with `each` printed: what a new session is for, its words, the branch it works on and the git host account it works as, when named. */
@@ -152,12 +154,15 @@ export interface StartItem {
   person?: string
   /** `by` is none of this OpenAgent's people: the session is theirs as its guest, on this computer's accounts and picks. */
   guest?: true
+  /** A direct instruction, as {@link ResumeItem.direct}. */
+  direct?: true
 }
 
 /**
  * What an automation with `each` printed: each session it names with its words, a session named twice once with
  * its words joined, and each new session it asks for, what it is for and as which account named twice
  * once, the same way, for whoever it names first: a thread may get a session of each account called there.
+ * One named twice is a direct instruction when one of the times is.
  * Nothing for output that says no work ({@link isDue}); a reason for output that is no such list.
  */
 export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: StartItem[] } | string {
@@ -169,8 +174,8 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
     return 'the check printed no JSON'
   }
   if (!Array.isArray(value)) return 'the check printed no list'
-  const sessions = new Map<string, { texts: string[]; by: (string | undefined)[] }>()
-  const starts = new Map<string, { for: string; texts: string[]; branch?: string; gitAccount?: string; callers: (Pick<StartItem, 'by' | 'agent' | 'person' | 'guest'> | undefined)[] }>()
+  const sessions = new Map<string, { texts: string[]; by: (string | undefined)[]; direct: boolean }>()
+  const starts = new Map<string, { for: string; texts: string[]; branch?: string; gitAccount?: string; direct: boolean; callers: (Pick<StartItem, 'by' | 'agent' | 'person' | 'guest'> | undefined)[] }>()
   for (const item of value) {
     const said = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {}
     const field = (key: string): string | undefined => (typeof said[key] === 'string' && said[key].trim() ? said[key].trim() : undefined)
@@ -179,23 +184,24 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
     const as = said['gitAccount'] !== undefined
     const guest = said['guest'] !== undefined
     const agent = said['agent'] !== undefined
-    if (text === undefined || (session === undefined) === (what === undefined) || (named && (branch === undefined || session !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || session !== undefined)) || (said['by'] !== undefined && (by === undefined || /\s/.test(by))) || (guest && (said['guest'] !== true || by === undefined || session !== undefined)) || (agent && (said['agent'] !== true || by === undefined || session !== undefined || guest)) || (said['person'] !== undefined && (person === undefined || /\s/.test(person) || !agent)))
-      return 'an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
+    const direct = said['direct'] !== undefined
+    if (text === undefined || (session === undefined) === (what === undefined) || (named && (branch === undefined || session !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || session !== undefined)) || (said['by'] !== undefined && (by === undefined || /\s/.test(by))) || (guest && (said['guest'] !== true || by === undefined || session !== undefined)) || (agent && (said['agent'] !== true || by === undefined || session !== undefined || guest)) || (said['person'] !== undefined && (person === undefined || /\s/.test(person) || !agent)) || (direct && said['direct'] !== true))
+      return 'an item of the list is no { "session": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username and "direct": true beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
     if (session !== undefined) {
       const before = sessions.get(session)
-      sessions.set(session, { texts: [...(before?.texts ?? []), text], by: [...(before?.by ?? []), by] })
+      sessions.set(session, { texts: [...(before?.texts ?? []), text], by: [...(before?.by ?? []), by], direct: direct || before?.direct === true })
     } else {
       // What a session is for named twice, as one account: its words joined, on the first branch named.
       const key = `${what}\n${gitAccount?.toLowerCase() ?? ''}`
       const before = starts.get(key)
       const on = before?.branch ?? branch
-      starts.set(key, { for: what!, texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), callers: [...(before?.callers ?? []), by !== undefined ? { by, ...(agent ? { agent: true as const } : {}), ...(person !== undefined ? { person } : {}), ...(guest ? { guest: true as const } : {}) } : undefined] })
+      starts.set(key, { for: what!, texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), direct: direct || before?.direct === true, callers: [...(before?.callers ?? []), by !== undefined ? { by, ...(agent ? { agent: true as const } : {}), ...(person !== undefined ? { person } : {}), ...(guest ? { guest: true as const } : {}) } : undefined] })
     }
   }
   return {
-    resumes: [...sessions].map(([session, { texts, by }]) => ({ session, text: texts.join('\n\n'), ...onePerson(by) })),
+    resumes: [...sessions].map(([session, { texts, by, direct }]) => ({ session, text: texts.join('\n\n'), ...onePerson(by), ...(direct ? { direct } : {}) })),
     // A new session is its first caller's, when several called for it at once.
-    starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, callers }) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...callers.find(one => one !== undefined) })),
+    starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, direct, callers }) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...callers.find(one => one !== undefined), ...(direct ? { direct } : {}) })),
   }
 }
 

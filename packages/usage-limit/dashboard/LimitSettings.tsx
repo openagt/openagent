@@ -11,7 +11,7 @@ import { readLimits, saveLimits, type Saved } from './limits.js'
 // together, and, folded away, for a single one, each limit beside where the accounts are now. The limits are this
 // computer's, whoever's account it is and whoever the session is for.
 
-const ABOUT = 'Beta. Automations stop when a ticked limit is reached. The sessions you start never do.'
+const ABOUT = 'Beta. Automations stop when a ticked limit is reached. The sessions you start and your comments to an agent never wait for it.'
 
 /** An account of the page as the limits look at it. */
 const limited = ({ id, name, counted, out }: CodingAgentAccount): LimitedAccount => ({ scope: id as Scope, name, counted, free: out === undefined })
