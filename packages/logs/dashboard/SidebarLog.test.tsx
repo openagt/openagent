@@ -6,7 +6,7 @@ import type { ListedSession, SessionRow } from './sessions.js'
 
 // The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks OpenAgent is faked at its own calls.
 const log = vi.hoisted(() => vi.fn((_projectId: string, _of: { sessionId: string }) => Promise.resolve([])))
-const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { sessionId: string }) => ({ session: { workspace: '/w', codingAgentSessionId: 'abc', codingAgentSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
+const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { sessionId: string }) => ({ session: { workspace: '/w', agentProviderSessionId: 'abc', agentProviderSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
 const onPerson = vi.hoisted(() => vi.fn(async () => ({ name: 'Ada Lovelace' }) as { name: string; email?: string; avatar?: string }))
 vi.mock('../../ui/dashboard/rpc/person.js', async original => ({ ...(await original<object>()), onPerson }))
 // The person's preferences: the order of the list, what a row shows, the pins.
@@ -14,7 +14,7 @@ const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }
 const updatePreferences = vi.hoisted(() => vi.fn())
 const pinSession = vi.hoisted(() => vi.fn())
 vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await original<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences, pinSession }))
-// The coding agents as each says itself: its name and its mark; and whether this computer names its sessions.
+// The agent providers as each says itself: its name and its mark; and whether this computer names its sessions.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
 const namesSessions = vi.hoisted(() => ({ current: true }))
 const removeSession = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
@@ -181,7 +181,7 @@ describe('a row', () => {
     await waitFor(() => expect(screen.getAllByRole('link', { name: /· done ·/ }).map(row => row.getAttribute('aria-label'))).toEqual([expect.stringMatching(/ada@x\.dev · Codex/), expect.stringMatching(/rom@y\.dev · Claude Code/)]))
   })
 
-  test('asked for from the menu beside "Log", a row shows which coding agent ran it, and whose session it is; with both, the logo rides on the picture', async () => {
+  test('asked for from the menu beside "Log", a row shows which agent provider ran it, and whose session it is; with both, the logo rides on the picture', async () => {
     const sessions = [session({ status: 'done', driver: 'codex', person: 'ada@x.dev', model: 'gpt-5' })]
     preferences.current = { recentsAgent: true }
     render(<List projectId="p1" scope="p1" sessions={sessions} selectedSessionId={null} />)
@@ -472,7 +472,7 @@ describe('whose session a row is', () => {
     expect(onPeople.mock.calls.map(([projectId]) => projectId)).toEqual(['p1'])
   })
 
-  test("a session the scheduler started on its own shows the scheduler's clock, not the computer's person: it says the command and the coding agent's account", () => {
+  test("a session the scheduler started on its own shows the scheduler's clock, not the computer's person: it says the command and the agent provider's account", () => {
     render(<List projectId="p1" scope="p1" sessions={[session({ id: 'r1', title: 'Ticket sync', person: 'ada@x.dev', scheduled: 'update-tickets', codingAccount: 'Suleiman' }), session({ id: 'r2', title: 'Triage', person: 'ada@x.dev', scheduled: 'triage' })]} selectedSessionId={null} />)
     const mark = within(row(/^Ticket sync/)).getByRole('img', { name: 'Scheduler · /update-tickets · Suleiman' })
     expect(mark.querySelector('svg')).toBeTruthy()
@@ -532,7 +532,7 @@ describe('a row pointed at', () => {
     expect(tip.querySelector('[data-card="state"]')!.textContent).toMatch(/^Needs push · /)
     // No table of labels: what is known of where the session is, a chip each, the branch with its project.
     expect(within(tip).getAllByRole('listitem').map(chip => chip.getAttribute('aria-label'))).toEqual(['Project: shop · next', 'PR: #5 · Open', 'Work: Needs push · 2 commits'])
-    // The foot: the person by name over their address, and the model by its maker's logo with how hard it thought, the coding agent's name not written.
+    // The foot: the person by name over their address, and the model by its maker's logo with how hard it thought, the agent provider's name not written.
     const foot = tip.querySelector('[data-card="foot"]')!
     expect(foot.textContent).toBe('ADadaada@x.devgpt-5· Extra high')
     expect(within(foot as HTMLElement).getByRole('img', { name: 'Codex · gpt-5 · Extra high' })).toBeTruthy()
@@ -549,7 +549,7 @@ describe('a row pointed at', () => {
     expect(tip.querySelector('[data-card="foot"]')).toBeNull()
   })
 
-  test("a session whose record names no model shows its coding agent's logo alone, named for a reader", async () => {
+  test("a session whose record names no model shows its agent provider's logo alone, named for a reader", async () => {
     render(<List projectId="p1" scope="p1" sessions={[session({ title: 'Plain', status: 'done', driver: 'claude-code' })]} selectedSessionId={null} />)
     const tip = await hoverTooltip(screen.getByRole('link', { name: /^Plain/ }))
     const foot = tip.querySelector('[data-card="foot"]') as HTMLElement
@@ -663,8 +663,8 @@ describe('the order and the cut of the list', () => {
     preferences.current = { recentsPerson: true, recentsGroup: 'project' }
     render(<List recentSessions={recentSessions} selectedSessionId={null} />)
     await openMenu(screen.getByRole('button', { name: 'Sort and view' }))
-    expect((await screen.findAllByRole('menuitemcheckbox')).map(item => [item.textContent, item.getAttribute('aria-checked')])).toEqual([['Who started it', 'true'], ['Coding agent', 'false']])
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Coding agent' }))
+    expect((await screen.findAllByRole('menuitemcheckbox')).map(item => [item.textContent, item.getAttribute('aria-checked')])).toEqual([['Who started it', 'true'], ['Agent provider', 'false']])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Agent provider' }))
     expect(updatePreferences).toHaveBeenCalledWith({ recentsAgent: true })
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Who started it' }))
     expect(updatePreferences).toHaveBeenCalledWith({ recentsPerson: false })
@@ -817,7 +817,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     const menu = await screen.findByRole('menu')
     expect(menu.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
     expect(screen.queryAllByRole('menuitem')).toEqual([])
-    await act(async () => answer({ session: { workspace: '/w', codingAgentSessionId: 'abc', codingAgentSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true }))
+    await act(async () => answer({ session: { workspace: '/w', agentProviderSessionId: 'abc', agentProviderSessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true }))
     await waitFor(() => expect(items()).toEqual(['Pin', 'Rename…', 'Copy link', "Open session's folder", 'Open in editor', 'Open session (abc)', 'Copy resume commandabc', 'Delete session…']))
     expect(menu.querySelector('[data-slot="skeleton"]')).toBeNull()
   })

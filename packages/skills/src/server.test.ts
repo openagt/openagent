@@ -46,7 +46,7 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
   return { root, done: () => rm(dir, { recursive: true, force: true }) }
 }
 
-/** The modules of a distribution: github's skill, and plugins that give a skill, only a step, nothing, or only a coding agent. All on, but what `off` names. */
+/** The modules of a distribution: github's skill, and plugins that give a skill, only a step, nothing, or only an agent provider. All on, but what `off` names. */
 function modulesOf(off: readonly string[] = []): Plugins {
   const giving = (name: string): SkillsPlugin => ({ skills: { sessionSkills: () => [{ name, dir: `/skills/${name}` }] } })
   const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, ...gives }, on: !off.includes(name) })

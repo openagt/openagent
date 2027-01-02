@@ -3,14 +3,14 @@ import { strict as assert } from 'node:assert'
 import { mock, test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { AgentExitError, endedForNextLine, runCodingAgentTurn, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './coding-agent-turn.js'
+import { AgentExitError, endedForNextLine, runAgentProviderTurn, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './agent-provider-turn.js'
 import type { DriverEvent, DriverTurn } from './agent.js'
 
-test('runCodingAgentTurn streams the parser events and resolves the final turn', async () => {
+test('runAgentProviderTurn streams the parser events and resolves the final turn', async () => {
   const events: DriverEvent[] = []
   const parser: AgentCliParser = {
     push: line => (line === 'hi' ? [{ type: 'text', text: 'hi' }] : []),
-    result: () => ({ text: 'done', codingAgentSessionId: 's1' }),
+    result: () => ({ text: 'done', agentProviderSessionId: 's1' }),
   }
   const stdout = Readable.from(['hi\n'])
   const spawn: SpawnLike = () => {
@@ -26,7 +26,7 @@ test('runCodingAgentTurn streams the parser events and resolves the final turn',
     }
     return proc
   }
-  const turn = await runCodingAgentTurn({
+  const turn = await runAgentProviderTurn({
     bin: 'agent',
     args: [],
     cwd: '/ws',
@@ -38,7 +38,7 @@ test('runCodingAgentTurn streams the parser events and resolves the final turn',
     driver: 'agent',
     parser,
   })
-  assert.deepEqual(turn, { text: 'done', codingAgentSessionId: 's1' })
+  assert.deepEqual(turn, { text: 'done', agentProviderSessionId: 's1' })
   assert.equal(events[0]!.type, 'start')
   assert.ok(events.some(e => e.type === 'text'))
   assert.equal(events.at(-1)!.type, 'result')
@@ -61,7 +61,7 @@ test('an stdin write error fails the turn cleanly, not as an uncaught exception 
     }
     return proc
   }
-  const promise = runCodingAgentTurn({
+  const promise = runAgentProviderTurn({
     bin: 'agent',
     args: [],
     cwd: '/ws',
@@ -82,7 +82,7 @@ test('an stdin write error fails the turn cleanly, not as an uncaught exception 
 test('a real CLI that exits before reading stdin does not crash the process (#943)', async () => {
   // A prompt larger than the pipe buffer, so the write is still pending when the child dies
   // and the kernel answers with a real EPIPE.
-  const turn = await runCodingAgentTurn({
+  const turn = await runAgentProviderTurn({
     bin: process.execPath,
     args: ['-e', 'process.exit(0)'],
     cwd: process.cwd(),
@@ -101,12 +101,12 @@ test('a real CLI that exits before reading stdin does not crash the process (#94
 
 test('a turn whose program is gone, or whose folder is, says which: Node says the same of both', async () => {
   const start = (bin: string, cwd: string) =>
-    runCodingAgentTurn({ bin, args: ['-e', ''], cwd, env: process.env, prompt: 'go', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'ok' }) } })
+    runAgentProviderTurn({ bin, args: ['-e', ''], cwd, env: process.env, prompt: 'go', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'ok' }) } })
   await assert.rejects(start('agent-not-here', process.cwd()), { message: '`agent-not-here` not found. Install it, or put it back on your PATH, then send your message again.' })
   await assert.rejects(start(process.execPath, '/not/here'), { message: 'The folder this session works in is gone: /not/here' })
 })
 
-test('runCodingAgentTurn emits no telemetry when the process closes after an abort', async () => {
+test('runAgentProviderTurn emits no telemetry when the process closes after an abort', async () => {
   const events: DriverEvent[] = []
   const controller = new AbortController()
   // A process whose `close` fires only when the test triggers it, so we can order
@@ -125,7 +125,7 @@ test('runCodingAgentTurn emits no telemetry when the process closes after an abo
     }
     return proc
   }
-  const promise = runCodingAgentTurn({
+  const promise = runAgentProviderTurn({
     bin: 'agent',
     args: [],
     cwd: '/ws',
@@ -157,7 +157,7 @@ test('a non-zero exit sends the reason as an error event, and fails the turn wit
     kill: () => undefined,
   }
   const events: DriverEvent[] = []
-  const promise = runCodingAgentTurn({
+  const promise = runAgentProviderTurn({
     bin: 'agent',
     args: [],
     cwd: '/ws',
@@ -207,7 +207,7 @@ test('a parser that converses writes to the CLI as it reads, and stdin stays ope
     },
     result: () => ({ text: 'answered' }),
   }
-  const promise = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'the prompt', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser })
+  const promise = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'the prompt', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser })
   stdout.write('ready\n')
   await new Promise(resolve => setImmediate(resolve))
   // Neither the prompt written whole nor stdin closed: the parser speaks for itself.
@@ -231,7 +231,7 @@ test('a turn the parser says failed fails, even when the process exits 0', async
       },
       kill: () => undefined,
     }
-    return runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'half an answer' }), failure: () => failure } })
+    return runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'half an answer' }), failure: () => failure } })
   }
   await assert.rejects(run('The model is not supported.'), (err: unknown) => {
     assert.ok(err instanceof AgentExitError)
@@ -259,14 +259,14 @@ test('a line of output ends at its newline alone: a U+2028 in a message, which J
       kill: () => undefined,
     }
     const lines: string[] = []
-    await runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser: { push: line => (lines.push((JSON.parse(line) as { text: string }).text), []), result: () => ({ text: '' }) } })
+    await runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser: { push: line => (lines.push((JSON.parse(line) as { text: string }).text), []), result: () => ({ text: '' }) } })
     assert.deepEqual(lines, [text, 'last'])
   }
 })
 
 test('a turn whose process is killed from outside says so, not the last thing the agent said', async () => {
   const run = (script: string) =>
-    runCodingAgentTurn({ bin: process.execPath, args: ['-e', script], cwd: process.cwd(), env: process.env, prompt: '', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'All tests pass. Now I update the README.' }) } })
+    runAgentProviderTurn({ bin: process.execPath, args: ['-e', script], cwd: process.cwd(), env: process.env, prompt: '', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'All tests pass. Now I update the README.' }) } })
   await assert.rejects(run("process.kill(process.pid, 'SIGKILL')"), /agent exited \(null\): Its process was ended from outside \(SIGKILL\): the computer may have run out of memory\.$/)
   // What it printed is still the better reason; long, it is cut.
   await assert.rejects(run("process.stderr.write('x'.repeat(9000) + 'Out of space.', () => process.exit(1))"), (err: unknown) => err instanceof AgentExitError && err.reason.length < 5000 && err.reason.endsWith('Out of space.'))
@@ -326,7 +326,7 @@ test('a stop the agent can be asked for ends the turn as stopped, not failed, an
     },
   }
   const stop = new AbortController()
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
   stop.abort()
   assert.equal(asked, 1, 'the agent is asked to stop')
   // The CLI says its stopped turn failed, and exits so.
@@ -341,7 +341,7 @@ test('a stop the agent was asked for, and does not end in time, ends its process
     const agent = drivenProcess()
     const parser: AgentCliParser = { push: () => [], result: () => ({ text: '', stopped: true }), stop: () => true }
     const stop = new AbortController()
-    const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
+    const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
     stop.abort()
     mock.timers.tick(9_000)
     assert.deepEqual(agent.killed, [], 'given its time to end the turn')
@@ -357,7 +357,7 @@ test('a stop the agent was asked for, and does not end in time, ends its process
 test('a stop the agent cannot be asked for ends its process instead', async () => {
   const agent = drivenProcess()
   const stop = new AbortController()
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: '' }), stop: () => false }, stop: stop.signal })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: '' }), stop: () => false }, stop: stop.signal })
   stop.abort()
   await assert.rejects(turn, /aborted/)
   assert.deepEqual(agent.killed, ['SIGTERM'])
@@ -368,7 +368,7 @@ test('what the CLI still prints once its turn is over, as it is ended, is not sa
   const emitted: DriverEvent['type'][] = []
   const parser: AgentCliParser = { push: () => [{ type: 'background', tasks: [] }], result: () => ({ text: '' }), stop: () => false }
   const stop = new AbortController()
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: event => void emitted.push(event.type), signals: [], driver: 'agent', parser, stop: stop.signal })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: event => void emitted.push(event.type), signals: [], driver: 'agent', parser, stop: stop.signal })
   agent.say('waiting')
   await tick()
   stop.abort()
@@ -403,7 +403,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
     stopTask: task => stoppedTasks.push(task),
   }
   const events: DriverEvent[] = []
-  const turn = runCodingAgentTurn({
+  const turn = runAgentProviderTurn({
     bin: 'agent',
     args: [],
     cwd: '/ws',
@@ -460,7 +460,7 @@ test('Send now on a message queued for after the turn hands that one to the agen
     hurry: () => hurried++,
   }
   const said: DriverEvent[] = []
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return { words: `${line.text} (steered)` } } })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return { words: `${line.text} (steered)` } } })
   const queue = () => said.flatMap(e => (e.type === 'queued' ? [`queued ${e.id}: ${e.text}`] : e.type === 'unqueued' ? [`unqueued ${e.id}`] : []))
   await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })
@@ -494,7 +494,7 @@ test('Send now on a message queued for after the turn hands that one to the agen
 
 test('the parser is told the turn is over however it ends, so nothing it holds keeps the process alive', async () => {
   const run = (agent: ReturnType<typeof drivenProcess>, over: () => void, signals: AbortSignal[] = []) =>
-    runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals, driver: 'agent', parser: { push: () => [], result: () => ({ text: 'done' }), over } })
+    runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals, driver: 'agent', parser: { push: () => [], result: () => ({ text: 'done' }), over } })
   let answered = 0
   const exited = drivenProcess()
   const turn = run(exited, () => answered++)
@@ -543,7 +543,7 @@ test('a message that needs a turn of its own ends the turn under way, as over an
   }
   const said: DriverEvent[] = []
   const ownTurn = (line: { text: string }): boolean => line.text.startsWith('On Fable:')
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn })
   await appendInbox(inbox, { kind: 'message', text: 'Read this now.', id: 'a' })
   await until(() => steered.length === 1)
   agent.say('read a')
@@ -573,7 +573,7 @@ test('a message for after the turn that needs a turn of its own waits for the tu
   let stops = 0
   const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'all of it' }), steer: () => true, stop: () => (stops++, true) }
   const said: DriverEvent[] = []
-  const turn = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
+  const turn = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
   await appendInbox(inbox, { kind: 'message', text: 'On Fable, after.', id: 'q', later: true })
   await until(() => said.some(e => e.type === 'queued'))
   assert.equal(stops, 0)
@@ -596,7 +596,7 @@ test('a turn ended for a message that needs a turn of its own, whose agent does 
   // The grace is a timeout: mocked from the start, the inbox read every 250 ms on its own interval, waited for by turns of the event loop.
   mock.timers.enable({ apis: ['setTimeout'] })
   try {
-    const turn0 = runCodingAgentTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
+    const turn0 = runAgentProviderTurn({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
     turned = turn0
     await appendInbox(inbox, { kind: 'message', text: 'On Fable: go on.', id: 'b' })
     for (const end = Date.now() + 5000; !stopping && Date.now() < end; ) await new Promise(resolve => setImmediate(resolve))

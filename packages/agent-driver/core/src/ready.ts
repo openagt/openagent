@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import type { DriverFix, DriverReadiness } from './agent.js'
 
 /**
- * Whether a coding agent's CLI can start a session at all, asked before a session spends a copy
+ * Whether an agent provider's CLI can start a session at all, asked before a session spends a copy
  * on it: the CLI is installed, and it is signed in. Installed is not the same as usable: a CLI
  * that resolves fine and is signed out starts, and every session dies before its first turn.
  *
@@ -17,7 +17,7 @@ import type { DriverFix, DriverReadiness } from './agent.js'
  */
 export type CliProbe = (bin: string, args: readonly string[]) => Promise<{ ok: boolean; output: string }>
 
-/** How to ask one coding agent's CLI: what an adapter hands {@link checkCliReady}. */
+/** How to ask one agent provider's CLI: what an adapter hands {@link checkCliReady}. */
 export interface CliSpec {
   bin: string
   /** The fix when the CLI is missing, after "`<bin>` not found — ". */
@@ -53,7 +53,7 @@ export interface DriverReadyOptions {
 }
 
 /**
- * Ask a coding agent's CLI whether a session can start. The login is asked only of a CLI that is
+ * Ask an agent provider's CLI whether a session can start. The login is asked only of a CLI that is
  * there: one "not found" beats two lines saying the same thing.
  *
  * Root is a warning, not a problem: under `sudo` the CLI looks for its credentials in root's home
@@ -88,7 +88,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   if ((opts.isRoot ?? runningAsRoot)()) {
     const sudoUser = opts.sudoUser !== undefined ? opts.sudoUser : process.env['SUDO_USER']
     warnings.push(
-      `OpenAgent runs as root, so the coding agent looks for your login in root's home folder and will not find it. Run OpenAgent as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
+      `OpenAgent runs as root, so the agent provider looks for your login in root's home folder and will not find it. Run OpenAgent as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
     )
   }
   return { problems, warnings, ...(fix ? { fix } : {}), ...(ownSignedOut ? { ownSignedOut: true as const } : {}) }

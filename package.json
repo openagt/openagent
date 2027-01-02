@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "OpenAgent: autonomous AI programming — coding agents work your repos unattended and hand the result off as pull requests.",
+  "description": "OpenAgent: autonomous AI programming — agents work your repos unattended and hand the result off as pull requests.",
   "packageManager": "pnpm@11.5.3",
   "scripts": {
     "build": "pnpm -r run build",

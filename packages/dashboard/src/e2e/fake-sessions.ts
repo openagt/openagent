@@ -2,10 +2,10 @@
 // their checks, their steering and their Stop, whose sessions' processes are
 // `fake-session-bin.js` in place of `agent-runner run`. So a Start goes the whole production way (the
 // dashboard's call, the sessions, a detached session writing the files the dashboard reads) offline, and
-// only the coding agent is scripted.
+// only the agent provider is scripted.
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { appendInbox, promptLines, takeInbox, type DriverModel, type CodingAgent } from '@openagt/agent-driver'
+import { appendInbox, promptLines, takeInbox, type DriverModel, type AgentProvider } from '@openagt/agent-driver'
 import { openSessions, waitingPath, type LocalSessions, type SpawnedResume, type SpawnedSession } from '@openagt/sessions'
 import { SESSION_ID_ENV } from '@openagt/sessions/folder'
 import type { Plugins } from '@openagt/plugins'
@@ -75,7 +75,7 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
   return Object.fromEntries(keys.filter(key => from[key] !== undefined).map(key => [key, String(from[key])])) as Partial<Record<K, string>>
 }
 
-/** This computer's sessions with their sessions scripted: nothing stands in the way of a session, which needs no coding agent's CLI and no login. */
+/** This computer's sessions with their sessions scripted: nothing stands in the way of a session, which needs no agent provider's CLI and no login. */
 export function scriptedSessions(plugins: Plugins): LocalSessions {
   return openSessions({ plugins, spawnSession, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
@@ -105,8 +105,8 @@ const MODELS: Record<string, DriverModel[]> = {
   ],
 }
 
-/** The coding agents scripted as the sessions are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
-export function readyAgents(agents: readonly CodingAgent[]): CodingAgent[] {
+/** The agent providers scripted as the sessions are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
+export function readyAgents(agents: readonly AgentProvider[]): AgentProvider[] {
   return agents.map(agent => ({
     ...agent,
     ready: async () => ({ problems: [], warnings: [] }),

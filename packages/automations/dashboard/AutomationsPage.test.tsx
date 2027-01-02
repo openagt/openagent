@@ -7,7 +7,7 @@ import { ANY_AGENT, ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
 import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
 import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
 
-// The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
+// The agent providers as each says itself, with its own list: what a row's agent and model are picked from, and named by.
 vi.mock('../../sessions/dashboard/parts/server.js', () => ({ sessionsServer: {
   agents: vi.fn(async () => [
     { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id })) }, { id: 'haiku', name: 'Haiku 5.5' }] } },
@@ -296,7 +296,7 @@ describe('the Automations page: its rows', () => {
     expect(within(row('/work-queue')).getByRole('switch').getAttribute('aria-checked')).toBe('false')
   })
 
-  test('a row set to a coding agent that cannot read its skill says so whatever its switch, read off the files and not off the last look, and its "Run now" is held: it would start nothing', async () => {
+  test('a row set to an agent provider that cannot read its skill says so whatever its switch, read off the files and not off the last look, and its "Run now" is held: it would start nothing', async () => {
     // One skill only in Codex's folder and picked for Claude Code here; one in Claude Code's folder alone whose skill names Codex.
     const schedule = [
       { automation: 'post-merge-cleanup', every: '1d', agent: 'codex', able: ['codex'] },
@@ -2256,7 +2256,7 @@ describe('the "New automation" form', () => {
     expect(runCommand.mock.calls.some(([, args]) => args[0] === 'add')).toBe(false)
   })
 
-  test('"Write the command" asks the coding agent for a shell line from the plain words and puts it in the line\'s box, saving nothing; a NONE or a failure says why and leaves the box', async () => {
+  test('"Write the command" asks the agent provider for a shell line from the plain words and puts it in the line\'s box, saving nothing; a NONE or a failure says why and leaves the box', async () => {
     const writes: ModuleCommandResult[] = [
       { ok: true, output: { ok: true, line: 'gh api "repos/{owner}/{repo}/issues/comments?since=$LAST_RUN" --jq \'[.[].html_url]\'' } },
       { ok: true, output: { ok: true, none: 'nothing on the command line says that.' } },
@@ -2679,7 +2679,7 @@ describe('a row with each', () => {
     expect(said).toContain('Claude Code, Haiku 5.5. Merge every pull request.')
   })
 
-  test('a session the last look could not continue, its coding agent not ready, holds back that session alone: the row still runs now, beside a session it continued', async () => {
+  test('a session the last look could not continue, its agent provider not ready, holds back that session alone: the row still runs now, beside a session it continued', async () => {
     const decisions = [{ automation: 'reply', outcome: 'session on-codex not resumed: not ready: codex is not signed in.' }, { automation: 'reply', outcome: 'resumed on-opus', session: 'on-opus' }]
     const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], able: ['claude-code', 'codex'] }], lastTick: { at: STATUS.lastTick.at, decisions } })
     show(host)

@@ -1,5 +1,5 @@
 /**
- * How a coding agent's tool calls read in the chat (`CodingAgent.calls`, #2394): a verb, then what it
+ * How an agent provider's tool calls read in the chat (`AgentProvider.calls`, #2394): a verb, then what it
  * was done to ("Read AGENTS.md", "Ran pnpm test"). Each agent names its calls its own way — one by
  * its tool's name, another by the kind of the item it reports — so each says, as data, how its own
  * read; the chat names none of them and reads the words of the session's own agent.
@@ -43,7 +43,7 @@ export interface CallFamily {
   kind: CallKind
 }
 
-/** How every call of a coding agent reads: its tools by the label its `action` events give them, then its families of names. */
+/** How every call of an agent provider reads: its tools by the label its `action` events give them, then its families of names. */
 export interface AgentCalls {
   tools: Readonly<Record<string, CallWords>>
   families?: readonly CallFamily[]
@@ -101,7 +101,7 @@ function familyCall(families: readonly CallFamily[], label: string): SaidCall | 
 }
 
 /**
- * One call as the chat says it, by the words of its coding agent (`calls`): its tool's, else its
+ * One call as the chat says it, by the words of its agent provider (`calls`): its tool's, else its
  * family's. A label they do not word is its own verb, a name of joined words said as words
  * ("Image view").
  */

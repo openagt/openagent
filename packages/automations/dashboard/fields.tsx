@@ -10,7 +10,7 @@ import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLIS
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
 // shell line that says there is work, with "Try it"; when a row runs: what it waits for, said in a
 // line, and the one choice a person has, how often it runs; how many agents may work
-// on it at once; which coding agent, model, effort and account its sessions are on; and what happens when one finishes.
+// on it at once; which agent provider, model, effort and account its sessions are on; and what happens when one finishes.
 
 /** A small text beside or under a field: what it means, or that it is optional. */
 const hint = 'text-xs text-muted-foreground'
@@ -426,7 +426,7 @@ export function PublishField({ finishes, pick, disabled, onChange }: { /** The s
 /** The model a row's sessions start on, while a person picks: the one that follows from its skill and the person's Default profile (`skill`), or a model's id. */
 export type ModelDraft = 'skill' | (string & {})
 
-/** What a row's sessions are on, while a person picks: the coding agent, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
+/** What a row's sessions are on, while a person picks: the agent provider, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
 export interface RunsOnDraft {
   agent: AgentName
   model: ModelDraft
@@ -466,7 +466,7 @@ function withPicked(first: string, offered: readonly { value: string; label: str
 }
 
 /**
- * "Agent", "Model", "Effort" and "Account": the coding agent a row's sessions are on, the model they
+ * "Agent", "Model", "Effort" and "Account": the agent provider a row's sessions are on, the model they
  * start on, how hard it thinks, and the account of the agent's they start on. An agent
  * whose plugin is off is offered only where it is picked already. One that reads no folder the row's
  * skill is in cannot run it, and is offered greyed with why. The
@@ -487,14 +487,14 @@ export function RunsOnFields({
   onInstalled,
 }: {
   automation: Pick<AutomationStatus, 'skillModel' | 'skillModelAgent' | 'able'>
-  /** Every coding agent with the models it lists. */
+  /** Every agent provider with the models it lists. */
   agents: readonly AgentModels[]
-  /** Each coding agent's accounts on this computer, by name. */
+  /** Each agent provider's accounts on this computer, by name. */
   accounts: Partial<Record<AgentName, readonly string[]>>
   picked: RunsOnDraft
   disabled: boolean
   onChange: (next: RunsOnDraft) => void
-  /** Told once a coding agent was installed here: its models can be read. */
+  /** Told once an agent provider was installed here: its models can be read. */
   onInstalled: () => void
 }) {
   const { agent, model, effort, account } = picked
@@ -535,7 +535,7 @@ export function RunsOnFields({
       {/* Why the agent's own models are not offered: it is still being asked, or could not say. A model can still be picked by its id from the command line. */}
       {listed.length === 0 && lists?.modelsNote !== undefined && <p className="text-xs text-muted-foreground"><CodeWords text={lists.modelsNote} /></p>}
       {lists?.missing && <InstallMissing missing={[agent]} onInstalled={onInstalled} />}
-      {listed.find(one => one.value === model)?.mayTrain && <p className="text-xs text-muted-foreground">Its provider may use what you send to improve the model.</p>}
+      {listed.find(one => one.value === model)?.mayTrain && <p className="text-xs text-muted-foreground">The model provider may use what you send to improve the model.</p>}
       <PickLine id="automation-effort" label="Effort" items={levels} value={effort} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, effort: next })} />
       {named === undefined && <p className="text-xs text-muted-foreground">To pick an effort, pick a model first.</p>}
       <PickLine id="automation-account" label="Account" items={owned} value={account} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, account: next })} />

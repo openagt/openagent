@@ -16,7 +16,7 @@ export interface SkillsOptions {
   installed?: Record<string, boolean>
 }
 
-/** Whether a word is a skill's name, as a coding agent lists it and its text's front matter names it: `tickets`, `plan-tickets`. */
+/** Whether a word is a skill's name, as an agent provider lists it and its text's front matter names it: `tickets`, `plan-tickets`. */
 export function isSkillName(name: unknown): name is string {
   return typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(name)
 }

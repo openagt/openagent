@@ -7,7 +7,7 @@ import { readyAgents, scriptedSessions, spawnResume } from './fake-sessions.js'
 
 /**
  * The demo's distribution (`demo.ts`), handed down to its dashboard (`OPENAGENT_DISTRIBUTION`):
- * OpenAgent's own, with sessions' coding agents ready as its scripted sessions need them to be, the sessions scripted, and the
+ * OpenAgent's own, with sessions' agent providers ready as its scripted sessions need them to be, the sessions scripted, and the
  * sessions it paused for a restart going on as scripted ones (`fake-sessions.ts`). The module of sessions
  * is given, and its package named with it, so the rest of the package (its command, its pages) is the real one.
  */

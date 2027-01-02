@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-// Where the coding agents' accounts keep their files, and how one is written: the list of each
+// Where the agent providers' accounts keep their files, and how one is written: the list of each
 // agent's accounts, a sign-in under way, a reading of how full an account is. Each file is the
 // user's own, beside OpenAgent's other files, and may hold a login or a page to sign in at:
 // readable by that user only.

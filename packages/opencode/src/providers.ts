@@ -111,7 +111,7 @@ export async function signOutAt(ask: Ask, provider: string): Promise<void> {
 /** Sign in to `provider`, in place of an earlier login there. Why not, where it does not go through. */
 export async function signInAt(ask: Ask, provider: string, key: string | undefined, said: SignInSaid): Promise<string | undefined> {
   const one = (await integrations(ask)).find(({ id }) => id === provider)
-  if (one === undefined) return `OpenCode has no provider ${provider}.`
+  if (one === undefined) return `OpenCode has no model provider ${provider}.`
   const before = await loginsAt(ask, provider)
   const at = `/api/integration/${encodeURIComponent(provider)}/connect`
   const label = providerName(one.id, one.name, key !== undefined)

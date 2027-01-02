@@ -6,7 +6,7 @@ describe('subagentSteps', () => {
   const at = (time: string): SessionEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as SessionEvent
   const turn = (time: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: 'go on' }, at: `2026-10-01T10:${time}.000Z` })
   const isTurn = (e: SessionEvent) => e.kind === 'driver' && e.event.type === 'start'
-  /** A subagent of the coding agent's own, started at `startedAt`, and ended at `endedAt` when given. */
+  /** A subagent of the agent provider's own, started at `startedAt`, and ended at `endedAt` when given. */
   const row = (id: string, startedAt: string, endedAt?: string) => callRow({ id, status: endedAt ? 'ended' : 'working', calls: 0, startedAt, ...(endedAt ? { endedAt } : {}) }, true, startedAt)
   const placed = (groups: Map<number, SubagentRow[]>) => [...groups].map(([index, rows]) => [index, rows.map(row => row.key)])
 

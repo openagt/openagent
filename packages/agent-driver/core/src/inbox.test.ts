@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from './fake.js'
 import { appendInbox, finishTurn, steeredMessage, takeInbox } from './inbox.js'
-import type { Question, DriverEvent, CodingAgentSession } from './agent.js'
+import type { Question, DriverEvent, AgentProviderSession } from './agent.js'
 
 // The transport and the log, through the fake driver: what reaches a running agent, what the
 // driver reports when a turn ends on a question, and the two files the session keeps.
@@ -105,7 +105,7 @@ test('what waits behind a message whose turn fails waits on, before what comes s
         await appendInbox(inbox, { kind: 'message', text: 'four' })
         throw new Error('API Error: 529')
       },
-    } as unknown as CodingAgentSession
+    } as unknown as AgentProviderSession
     await assert.rejects(finishTurn(session, { text: 'done' }, { inbox }, () => {}), /529/)
     assert.deepEqual((await takeInbox(inbox)).map(line => line.kind === 'message' && line.text), ['two', 'three', 'four'])
   } finally {
@@ -288,7 +288,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     assert.equal(card.intent, '/work-queue')
     assert.equal(card.branch, 'agent-fix-it')
     assert.equal(card.cost, 0.5)
-    assert.deepEqual(card.caller, { pid: 42, codingAgentSessionId: 'fake-session', host: 'box' })
+    assert.deepEqual(card.caller, { pid: 42, agentProviderSessionId: 'fake-session', host: 'box' })
     assert.ok(card.startedAt && card.endedAt)
 
     const lines = (await readFile(join(dir, 'log', 'session-1.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l))
@@ -296,7 +296,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     for (const line of lines) assert.equal(new Date(line.at).toISOString(), line.at, `a time on ${line.kind}`)
     assert.equal(lines.at(-1).at, card.endedAt, 'the ended line and the card agree on the end')
     const diary = lines.map(({ at: _at, ...line }) => line)
-    assert.deepEqual(diary.map(l => l.kind), ['start', 'coding-agent-session', 'action', 'said', 'result', 'cost', 'start', 'coding-agent-session', 'said', 'result', 'question', 'ended'])
+    assert.deepEqual(diary.map(l => l.kind), ['start', 'agent-provider-session', 'action', 'said', 'result', 'cost', 'start', 'agent-provider-session', 'said', 'result', 'question', 'ended'])
     assert.deepEqual(diary[3], { kind: 'said', text: 'Working.' })
     assert.deepEqual(diary[5], { kind: 'cost', usd: 0.5 })
     assert.equal(diary[10].title, 'Ship it?')

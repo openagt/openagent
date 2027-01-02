@@ -81,7 +81,7 @@ export function underOf(top: SeenProcess, left: readonly SeenProcess[]): SeenPro
 /** The shells a command can be handed to on their command line. */
 const SHELLS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'fish'])
 
-/** A shell handed its commands on its command line (`bash -c …`, `sh -lc …`): what a coding agent runs a command in, and a background `… &` list forks again. */
+/** A shell handed its commands on its command line (`bash -c …`, `sh -lc …`): what an agent provider runs a command in, and a background `… &` list forks again. */
 export function isShellRunning(command: string): boolean {
   const [program, flag] = command.trim().split(/\s+/)
   return program !== undefined && SHELLS.has(program.slice(program.lastIndexOf('/') + 1)) && flag !== undefined && /^-[a-z]*c[a-z]*$/.test(flag)

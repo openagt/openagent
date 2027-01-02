@@ -4,7 +4,7 @@ import { Linked, Button, CommandLine, FocusHome, Section, forgetRemembered, useA
 import type { AgentUpdate } from '../src/in-dashboard/server.js'
 import { server } from './reads.js'
 
-// In Settings › Updates (#2755), a row for each coding agent on this computer: its version, and that
+// In Settings › Updates (#2755), a row for each agent provider on this computer: its version, and that
 // it is up to date, or the newer one out with the press that runs the agent's own update. A new
 // version can offer other models, so the menu asks for them again after. The Settings gear says each
 // newer version, as every update (`ui.attention`'s note), and Settings' Updates row counts it; both
@@ -18,7 +18,7 @@ const UPDATING_EVERY_MS = 5_000
 
 const NONE: AgentUpdate[] = []
 
-/** Whether every coding agent on this computer is known to be at its newest version. */
+/** Whether every agent provider on this computer is known to be at its newest version. */
 export async function agentsUpToDate(host: ModuleHost): Promise<boolean> {
   return (await server(host).updates({})).every(agent => agent.latest !== undefined && !agent.behind)
 }
@@ -34,7 +34,7 @@ export function AgentUpdates() {
   const updatedLine = useRef<HTMLParagraphElement>(null)
   if (agents.length === 0) return null
   return (
-    <Section title="Coding agents">
+    <Section title="Agent providers">
       <FocusHome landing={updatedLine}>
         <ul className="divide-y divide-hairline">
           {agents.map(agent => (

@@ -637,7 +637,7 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.equal(asked[1]![3], 'body=🤖 *automated*\n\nTicket made.\n\nTicket: tickets/2026-12-08_x.md\n\n<!-- openagent -->')
   asked.length = 1
 
-  // An agent a runner started: the session record beside its log says the coding agent, the model and the effort.
+  // An agent a runner started: the session record beside its log says the agent provider, the model and the effort.
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'claude-code', model: 'claude-sonnet-5-5', effort: 'high' }))
@@ -937,7 +937,7 @@ test("comment on a discussion, by its number: a comment there, or with --reply-t
   assert.deepEqual(asked.map(a => a[1]), ['repos/{owner}/{repo}/pulls/7/comments/123/replies'], 'a line comment: no discussion is asked for')
 })
 
-test("a comment's first line: Codex's logo, light and dark, with its model as Codex names it; the model alone with no effort on the record; the 🤖 line for a coding agent with no logo, a record that cannot be read, or no log at all", async () => {
+test("a comment's first line: Codex's logo, light and dark, with its model as Codex names it; the model alone with no effort on the record; the 🤖 line for an agent provider with no logo, a record that cannot be read, or no log at all", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     const record = async (id: string, card: Record<string, unknown>) => (await writeFile(join(dir, `${id}.json`), JSON.stringify({ id, ...card })), join(dir, `${id}.jsonl`))

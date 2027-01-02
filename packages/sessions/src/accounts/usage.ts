@@ -2,12 +2,12 @@ import { accountsFor, isLimited, markFree, markLimited, notePlace, readAccounts 
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/team'
 import type { PackagePlugins } from '@openagt/plugins'
-import { codingAgents } from '../agents.js'
+import { agentProviders } from '../agents.js'
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, LoginWho, UsageWindow } from '@openagt/agent-driver'
 
 // How full each account is, now where it can be known: the agent reads it where it can
-// (`CodingAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
+// (`AgentProvider.accounts`: Claude Code the person's own login, Codex every login), and an account it
 // cannot read says what its last session saw. An account a limit keeps out is read since the limit, and
 // one whose reading has room is freed on the list: its limit went early (a bigger plan). One its
 // agent refused is freed so only when the person asks to check again. One with no reading whose plan
@@ -54,13 +54,13 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
 }
 
 /**
- * How full `account` of the coding agent `agent` is now, for what starts sessions by itself: the
+ * How full `account` of the agent provider `agent` is now, for what starts sessions by itself: the
  * agent's own reading, which the accounts card shows. None where the agent cannot read it now (it is
  * signed out, or its service does not answer): what the account's last session saw is not said in its
  * place, as the account may have been used elsewhere since.
  */
 export async function readAccountUsage(plugins: PackagePlugins, agent: string, account: AgentAccount, env: NodeJS.ProcessEnv = process.env): Promise<UsageWindow[] | undefined> {
-  const logins = (await codingAgents(plugins)).find(one => one.id === agent)?.accounts
+  const logins = (await agentProviders(plugins)).find(one => one.id === agent)?.accounts
   return logins?.usage(account, env).catch(() => undefined)
 }
 

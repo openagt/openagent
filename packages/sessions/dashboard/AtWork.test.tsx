@@ -88,7 +88,7 @@ test("a row says the step its session is at as the session's chat does, not the 
     'p1/reading': { doing: 'Read src/login.ts', step: { label: 'Read', detail: 'src/login.ts' }, driver: 'claude-code', calls: 1 },
     'p1/saying': { doing: 'The tests pass.', calls: 4 },
   }
-  render(<AtWorkPanel state="fresh" working={[active('testing'), active('reading'), active('saying')]} doing={doing} codingAgents={[claude]} namesSessions />)
+  render(<AtWorkPanel state="fresh" working={[active('testing'), active('reading'), active('saying')]} doing={doing} agentProviders={[claude]} namesSessions />)
   expect(screen.getByText('Running the web tests')).toBeTruthy()
   expect(screen.queryByText(/pnpm test/)).toBeNull()
   expect(screen.getByText('Reading login.ts')).toBeTruthy()

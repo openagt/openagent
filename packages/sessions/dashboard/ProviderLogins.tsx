@@ -140,12 +140,12 @@ export function ProviderLogins({ list, service, account, isNew, names, logins, n
               }
             />
           ))}
-          {providers === undefined && <li className="py-2 text-xs text-muted-foreground">{failing ? `${service} did not say which providers it has. Trying again…` : 'Getting the providers…'}</li>}
+          {providers === undefined && <li className="py-2 text-xs text-muted-foreground">{failing ? `${service} did not say which model providers it has. Trying again…` : 'Getting the model providers…'}</li>}
           {common.map(offer)}
           {providers !== undefined && (
-            <ProviderRow name="Another provider" about={`Search the ${providers.length} providers ${service} has`} action={search === undefined ? <Button size="icon-sm" variant="ghost" aria-label="Search the providers" onClick={() => setSearch('')}><Search className="size-4" aria-hidden /></Button> : undefined}>
-              {search !== undefined && <Input autoFocus name="provider" aria-label="Search the providers" placeholder="e.g. Anthropic" value={search} onChange={event => setSearch(event.target.value)} className="h-9" />}
-              {words !== '' && found.length === 0 && <p className="text-xs text-muted-foreground">No other provider has that name.</p>}
+            <ProviderRow name="Another model provider" about={`Search the ${providers.length} model providers ${service} has`} action={search === undefined ? <Button size="icon-sm" variant="ghost" aria-label="Search the model providers" onClick={() => setSearch('')}><Search className="size-4" aria-hidden /></Button> : undefined}>
+              {search !== undefined && <Input autoFocus name="provider" aria-label="Search the model providers" placeholder="e.g. Anthropic" value={search} onChange={event => setSearch(event.target.value)} className="h-9" />}
+              {words !== '' && found.length === 0 && <p className="text-xs text-muted-foreground">No other model provider has that name.</p>}
             </ProviderRow>
           )}
           {found.map(offer)}

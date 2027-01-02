@@ -5,7 +5,7 @@ import { agentOfItem } from '../src/in-dashboard/attention-items.js'
 import { ConnectAgent, isAccountsList, useAddAccount, type AgentId } from './AccountsCard.js'
 import { server, useAgentStates } from './reads.js'
 
-// What gets a coding agent running here, where the shell draws what needs the person
+// What gets an agent provider running here, where the shell draws what needs the person
 // (`ui.attention`, the items `../src/in-dashboard/attention.ts` says): the install of an agent whose program
 // is missing (`parts/InstallAgent.tsx`), and the window an account is added in.
 
@@ -17,13 +17,13 @@ export const installFix: UiActionAt<'attention.fix'> = {
   busyLabel: 'Installing…',
   async run(host, on): Promise<UiActionResult> {
     const agent = on.item !== undefined ? agentOfItem(on.item) : undefined
-    if (agent === undefined) return { ok: false, error: 'Which coding agent to install is not said.' }
+    if (agent === undefined) return { ok: false, error: 'Which agent provider to install is not said.' }
     return server(host).install({ agent })
   },
 }
 
 /**
- * Connect a coding agent: for an item about one agent, the window its account is added in; for
+ * Connect an agent provider: for an item about one agent, the window its account is added in; for
  * the one about this computer, each agent's press, the first the primary, an agent whose program is
  * missing installed first.
  */
@@ -38,8 +38,8 @@ function ConnectDialog({ on, onDone }: { on: { item?: string }; onDone: (result?
     onDone({ ok: true })
   }
   return (
-    <Dialog open onOpenChange={open => !open && onDone()} title="Connect a coding agent">
-      <p className="text-sm text-muted-foreground">Sessions run on a coding agent, with your own account. One is enough; add the other any time.</p>
+    <Dialog open onOpenChange={open => !open && onDone()} title="Connect an agent provider">
+      <p className="text-sm text-muted-foreground">Sessions run on an agent provider, with your own account. One is enough; add the other any time.</p>
       <div className="mt-4 flex max-w-full flex-wrap items-center gap-2">
         {(states ?? []).map((state, at) =>
           state.fix?.kind === 'install' && !state.ready ? (
@@ -70,6 +70,6 @@ function AddAccountWindow({ list, onDone }: { list: AgentId; onDone: (result?: U
 export const connectFix: UiActionAt<'attention.fix'> = {
   place: 'attention.fix',
   id: 'connect',
-  label: 'Connect a coding agent…',
+  label: 'Connect an agent provider…',
   Dialog: ConnectDialog,
 }

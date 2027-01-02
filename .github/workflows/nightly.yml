@@ -1,6 +1,6 @@
 name: Nightly
 # What a pull request's CI cannot see, once a day: the whole suite where agents run it, as root in a
-# container, with the coding agents' own CLIs installed. The wire tests of `claude`, `codex` and `opencode` check
+# container, with the agent providers installed. The wire tests of `claude`, `codex` and `opencode` check
 # protocols that change with their releases, and skip where the CLI is missing, which is every pull request's
 # runner: a release that changes what the drivers read, or a test that only passes when not root,
 # shows up here.

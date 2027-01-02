@@ -35,7 +35,7 @@ export const OpenChange = createContext<((path: string) => void) | undefined>(un
 export const CallSession = createContext<UiSessionProps | undefined>(undefined)
 
 /**
- * How the session's coding agent says its calls (`CodingAgent.calls`), given by the page of its session: what
+ * How the session's agent provider says its calls (`AgentProvider.calls`), given by the page of its session: what
  * the chat words every call with. Without it, a call is said by its label.
  */
 export const SessionCalls = createContext<AgentCalls | undefined>(undefined)
@@ -83,8 +83,8 @@ const CODE = 'max-h-80 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere
 // Where an opened call's detail sits under its row, as T3 Code's: a step in from the row's mark.
 const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 
-// One tool call: the verb in grey, what it was done to in dark, on one line. A command the coding
-// agent said in a few words of its own reads as those words ("List project files"), the command
+// One tool call: the verb in grey, what it was done to in dark, on one line. A command the agent
+// provider said in a few words of its own reads as those words ("List project files"), the command
 // itself one click further. With a detail or an output it opens, on a click: the detail whole in a
 // box (a command with "$" in front) and, under it, what the call printed, in a box that scrolls; a
 // call that failed has a red mark, and opened, its exit code when it has one.
@@ -267,7 +267,7 @@ interface FileLines {
 }
 
 /**
- * The numbered lines a read gave back, from the first: a coding agent's read may say each as its
+ * The numbered lines a read gave back, from the first: an agent provider's read may say each as its
  * number, a tab and the line ("1\t<!DOCTYPE html>"), an empty line as its number alone. A text that
  * does not open with them is no file's lines.
  */

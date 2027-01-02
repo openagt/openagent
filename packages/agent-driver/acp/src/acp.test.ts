@@ -100,8 +100,8 @@ test('a prompt opens a conversation in the workspace, and its answer ends the tu
   assert.deepEqual(asked('initialize')[0]!['clientCapabilities'], { _meta: { more: true } })
   assert.deepEqual(asked('session/new'), [{ cwd: '/ws', mcpServers: [] }])
   assert.deepEqual(asked('session/prompt'), [{ sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }])
-  assert.deepEqual([turn.text, turn.codingAgentSessionId], ['Done', 's1'])
-  assert.deepEqual(events.slice(0, 3), [{ type: 'start', prompt: 'go' }, { type: 'coding-agent-session', codingAgentSessionId: 's1' }, { type: 'model', model: 'a/big' }])
+  assert.deepEqual([turn.text, turn.agentProviderSessionId], ['Done', 's1'])
+  assert.deepEqual(events.slice(0, 3), [{ type: 'start', prompt: 'go' }, { type: 'agent-provider-session', agentProviderSessionId: 's1' }, { type: 'model', model: 'a/big' }])
 })
 
 test("the model is set, then the effort, a level of that model's; what the conversation is on already is not set again", async () => {
@@ -128,9 +128,9 @@ test('the framing goes before the first prompt, for the agent alone; a continued
 })
 
 test('a session started to resume a conversation goes on with it; one the agent does not have is gone, not failed', async () => {
-  const resumed = await prompted({ resume: true }, { resumeCodingAgentSessionId: 'old' })
-  assert.deepEqual([resumed.asked('session/resume')[0]!['sessionId'], resumed.turn.codingAgentSessionId], ['old', 'old'])
-  await assert.rejects(prompted({ resume: true }, { resumeCodingAgentSessionId: 'old' }, { refuse: { method: 'session/resume', message: 'Session not found: old' } }), ConversationGoneError)
+  const resumed = await prompted({ resume: true }, { resumeAgentProviderSessionId: 'old' })
+  assert.deepEqual([resumed.asked('session/resume')[0]!['sessionId'], resumed.turn.agentProviderSessionId], ['old', 'old'])
+  await assert.rejects(prompted({ resume: true }, { resumeAgentProviderSessionId: 'old' }, { refuse: { method: 'session/resume', message: 'Session not found: old' } }), ConversationGoneError)
 })
 
 test('a turn that failed leaves its conversation to go on with', async () => {
@@ -208,7 +208,7 @@ test('a model that may learn from what is sent to it is run only where it is pic
   }
   assert.deepEqual(await ranOn({}), ['a/big'])
   assert.deepEqual(await ranOn({ model: 'a/learns' }), ['a/learns'])
-  assert.deepEqual(await ranOn({ resume: true }, { resumeCodingAgentSessionId: 'old' }), ['a/learns'], 'a conversation gone on with stays on its model')
+  assert.deepEqual(await ranOn({ resume: true }, { resumeAgentProviderSessionId: 'old' }), ['a/learns'], 'a conversation gone on with stays on its model')
 })
 
 test('a session with no tools has its agent ask first, and leaves no conversation behind', async () => {
@@ -252,7 +252,7 @@ test('on accounts, a turn runs in its account\'s environment, with the conversat
   await session.prompt('on', { resume: true })
   assert.deepEqual([runs[1]!.env['ON'], runs[1]!.env['KEEP'], brought], ['Rom', 'yes', ['s1 to Rom']])
   await assert.rejects((await start({ refuse: { method: 'session/prompt', message: 'used up', data: { limit: true } } })).prompt('go'), /used up/)
-  assert.deepEqual(readings.at(-1), { limited: true, resetsAt: 7, model: 'a/big', codingAgentSessionId: 's1' })
+  assert.deepEqual(readings.at(-1), { limited: true, resetsAt: 7, model: 'a/big', agentProviderSessionId: 's1' })
   await new AcpDriver(agent, { spawn: scripted({}, runs), env: {}, accounts }).listModels()
   assert.equal(runs.at(-1)!.env['ON'], 'Rom', 'the models are those of the account a session takes first')
 })

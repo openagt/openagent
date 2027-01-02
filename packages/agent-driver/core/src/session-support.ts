@@ -174,7 +174,7 @@ export function hunkLines(diff: string): string[] | undefined {
   return first === -1 ? undefined : lines.slice(first)
 }
 
-/** `command` run in `cwd`, the folder made again first when it is gone: where a coding agent finds its session. Quoted, so a space in the path does not split it. */
+/** `command` run in `cwd`, the folder made again first when it is gone: where an agent provider finds its session. Quoted, so a space in the path does not split it. */
 export function inFolder(cwd: string | undefined, command: string): string {
   if (!cwd) return command
   const quoted = `'${cwd.replaceAll("'", `'\\''`)}'`

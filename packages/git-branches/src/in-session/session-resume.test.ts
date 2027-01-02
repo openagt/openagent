@@ -4,7 +4,7 @@ import { testSession } from './support.js'
 import { test } from 'node:test'
 import { readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { appendInbox, takeInbox, FakeDriver, promptSent, splitParts, type Driver, type CodingAgentSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/agent-driver'
+import { appendInbox, takeInbox, FakeDriver, promptSent, splitParts, type Driver, type AgentProviderSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/agent-driver'
 import { appendDiary, findSession, readDiary, inboxPath, acquireSessionLock, releaseSessionLock, waitingPath, resumeSession, runSession, AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_DETAIL, recordSession, runnerMark, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, fakeAccounts, wrap, QUESTION, committingDriver, ticking, type GitHost } from '@openagt/sessions/testing/session'
 import { defineModule, enabledSetting, settingsIn } from '@openagt/plugins'
 import { localStore } from '@openagt/local-data'
@@ -21,7 +21,7 @@ import type { SessionPlugin } from '@openagt/sessions/plugin'
 function patientDriver(on: 'stop' | 'signal', prompted: () => void): Driver {
   return {
     id: 'fake',
-    start: async (opts: DriverStartOptions): Promise<CodingAgentSession> => {
+    start: async (opts: DriverStartOptions): Promise<AgentProviderSession> => {
       const fake = await new FakeDriver({ turns: [{ text: 'Working…' }] }).start(opts)
       return {
         id: fake.id,
@@ -98,7 +98,7 @@ function askedToStop(opts: DriverStartOptions): Promise<void> {
 test('a session stopped before its agent took its prompt, continued with a message, hands the agent its prompt first and the message after it, as one prompt', async () => {
   const repo = await testRepo()
   try {
-    // Stopped while its coding agent starts: no prompt was ever sent.
+    // Stopped while its agent provider starts: no prompt was ever sent.
     let starting!: () => void
     const started = new Promise<void>(resolve => (starting = resolve))
     const slow: Driver = {
@@ -185,7 +185,7 @@ test('a message a stopped session never read is not sent when the session is con
 test('what was said to a session while none of its processes worked goes on in the order it came; on its question, a message queued for later waits behind the answer', async () => {
   const repo = await testRepo()
   try {
-    const first = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' }), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask' }), now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
     const waiting = waitingPath(repo, first.id)
     // Queued for later while the question waits: nothing goes on with it alone.
@@ -200,7 +200,7 @@ test('what was said to a session while none of its processes worked goes on in t
     const going: Driver = {
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ turns: [{ text: 'Shipped.' }], codingAgentSessionId: 's-ask' }).start(opts)
+        const fake = await new FakeDriver({ turns: [{ text: 'Shipped.' }], agentProviderSessionId: 's-ask' }).start(opts)
         sent = fake.prompts
         return fake
       },
@@ -218,17 +218,17 @@ test('a session whose last turn asked ends waiting and keeps its copy; the answe
   const repo = await testRepo()
   try {
     // First session: the agent asks. Second session, resumed by the recorded id: it finishes.
-    const asking = new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' })
+    const asking = new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask' })
     const first = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: asking, host: 'this-box', pid: 4242, now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(first.copy, { reclaimed: false, reason: 'waiting' })
     assert.equal(await stat(copyPath(repo, first.id)).then(() => true, () => false), true, 'the copy waits for the answer')
     const waiting = await findSession(repo, first.id)
     assert.equal(waiting?.status, 'waiting')
-    assert.equal(waiting?.caller?.['codingAgentSessionId'], 's-ask')
+    assert.equal(waiting?.caller?.['agentProviderSessionId'], 's-ask')
     assert.equal(waiting?.turnStartedAt, NOW.toISOString(), 'its turn began as it did')
     const before = await readUntimedDiary(repo, first.id)
-    assert.deepEqual(before.map(l => l.kind), ['start', 'coding-agent-session', 'said', 'result', 'question', 'ended'])
+    assert.deepEqual(before.map(l => l.kind), ['start', 'agent-provider-session', 'said', 'result', 'question', 'ended'])
     assert.deepEqual(before.at(-1), { kind: 'ended', status: 'waiting' })
 
     // A message written to the inbox before the turn ended would have been drained; here nothing waited.
@@ -244,9 +244,9 @@ test('a session whose last turn asked ends waiting and keeps its copy; the answe
     const finishing: Driver = {
       id: 'fake',
       start: async opts => {
-        resumedWith = opts.resumeCodingAgentSessionId
+        resumedWith = opts.resumeAgentProviderSessionId
         questionAtResume = await readFile(join(opts.cwd, '.claude', 'skills', 'ask', 'SKILL.md'), 'utf8').catch(() => '')
-        return new FakeDriver({ turns: [{ text: 'Shipped.' }], codingAgentSessionId: 's-ask' }).start(opts)
+        return new FakeDriver({ turns: [{ text: 'Shipped.' }], agentProviderSessionId: 's-ask' }).start(opts)
       },
     }
     const second = await resumeSession(repo, { id: first.id, answer: 'Approve', driver: finishing, host: 'this-box', pid: 4243, now: () => new Date(NOW.getTime() + 3_600_000), ...testSession() })
@@ -260,7 +260,7 @@ test('a session whose last turn asked ends waiting and keeps its copy; the answe
     assert.equal(done?.startedAt, NOW.toISOString(), 'the start is the original one')
     assert.equal(done?.turnStartedAt, new Date(NOW.getTime() + 3_600_000).toISOString(), 'its last turn began as the answer resumed it: what came on its threads since, its agent may not have seen')
     const after = await readUntimedDiary(repo, first.id)
-    assert.deepEqual(after.map(l => l.kind), ['start', 'coding-agent-session', 'said', 'result', 'question', 'ended', 'start', 'coding-agent-session', 'said', 'result', 'ended'], 'the diary goes on from where it stopped')
+    assert.deepEqual(after.map(l => l.kind), ['start', 'agent-provider-session', 'said', 'result', 'question', 'ended', 'start', 'agent-provider-session', 'said', 'result', 'ended'], 'the diary goes on from where it stopped')
     assert.deepEqual(after.at(-1), { kind: 'ended', status: 'done' })
     const resumePrompt = after.find((l, i) => l.kind === 'start' && i > 4)
     assert.equal(resumePrompt?.['prompt'], 'You paused to ask: "Ship it?". The user chose: Approve. Continue with that decision.')
@@ -269,10 +269,10 @@ test('a session whose last turn asked ends waiting and keeps its copy; the answe
   }
 })
 
-test('a resumed session whose coding agent cannot start is recorded failed, not as the end its kept copy had before', async () => {
+test('a resumed session whose agent provider cannot start is recorded failed, not as the end its kept copy had before', async () => {
   const repo = await testRepo()
   try {
-    const first = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' }), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask' }), now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
     const dying: Driver = { id: 'fake', start: async () => { throw new Error('codex: not installed') } }
     const later = new Date(NOW.getTime() + 60_000)
@@ -292,14 +292,14 @@ test('a question asked with the agent’s own tool ends the session waiting as a
   try {
     // As Claude Code's AskUserQuestion: the agent said a sentence, and the driver stopped the turn on its question.
     const question = { title: 'Which colour?', header: 'Colour', options: [{ id: 'opt:0', label: 'Blue' }, { id: 'opt:1', label: 'Green', detail: 'Light green' }], recommended: 'opt:0' }
-    const asking = new FakeDriver({ turns: [{ text: 'One thing first.', question }], codingAgentSessionId: 's-tool' })
+    const asking = new FakeDriver({ turns: [{ text: 'One thing first.', question }], agentProviderSessionId: 's-tool' })
     const first = await runSession(repo, { prompt: 'Make the background light', driver: asking, now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
     const diary = await readUntimedDiary(repo, first.id)
     assert.deepEqual(diary.find(l => l.kind === 'question'), { kind: 'question', ...question })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'waiting' })
 
-    const finishing = new FakeDriver({ turns: [{ text: 'Made it green.' }], codingAgentSessionId: 's-tool' })
+    const finishing = new FakeDriver({ turns: [{ text: 'Made it green.' }], agentProviderSessionId: 's-tool' })
     const second = await resumeSession(repo, { id: first.id, answer: 'Green', driver: finishing, now: () => NOW, ...testSession() })
     assert.equal(second.status, 'done')
     const resumed = (await readUntimedDiary(repo, first.id)).filter(l => l.kind === 'start').at(-1)
@@ -329,20 +329,20 @@ test('a session that goes without ask waits on nothing its agent asks: its turn 
   }
 })
 
-test('a resumed session whose conversation its coding agent no longer has goes on in a fresh one: the same session, its record saying where, its agent pointed at its record and pull request first', async () => {
+test('a resumed session whose conversation its agent provider no longer has goes on in a fresh one: the same session, its record saying where, its agent pointed at its record and pull request first', async () => {
   const repo = await testRepo()
   try {
     const gitHost = fakeGitHost('agent-fix-it')
     gitHost.open()
     const first = await runSession(repo, { prompt: '/fix-it', driver: committingDriver(), now: () => NOW, ...testSession({ gitHost }) })
     assert.equal(first.status, 'done')
-    assert.equal((await findSession(repo, first.id))?.caller?.['codingAgentSessionId'], 's-1')
+    assert.equal((await findSession(repo, first.id))?.caller?.['agentProviderSessionId'], 's-1')
 
     let sent: string[] = []
     const forgetful: Driver = {
       id: 'fake',
       start: async opts => {
-        const fake = await new FakeDriver({ turns: [{ text: 'Answered the comment.' }], codingAgentSessionId: 's-2', gone: ['s-1'] }).start(opts)
+        const fake = await new FakeDriver({ turns: [{ text: 'Answered the comment.' }], agentProviderSessionId: 's-2', gone: ['s-1'] }).start(opts)
         sent = fake.prompts
         return fake
       },
@@ -356,12 +356,12 @@ test('a resumed session whose conversation its coding agent no longer has goes o
 
     const after = await readUntimedDiary(repo, first.id)
     const resumed = after.slice(after.findIndex(l => l.kind === 'ended') + 1)
-    assert.deepEqual(resumed.map(l => l.kind), ['notice', 'start', 'coding-agent-session', 'said', 'result', 'ended'], 'nothing of the refused try is in the diary')
+    assert.deepEqual(resumed.map(l => l.kind), ['notice', 'start', 'agent-provider-session', 'said', 'result', 'ended'], 'nothing of the refused try is in the diary')
     assert.equal(resumed[0]?.['message'], AFRESH_NOTICE)
     assert.equal(resumed[1]?.['prompt'], '/reply a comment came', 'the words as they were said, the pointer apart')
     assert.equal(resumed[1]?.['attached'], pointer)
     const card = await findSession(repo, first.id)
-    assert.equal(card?.caller?.['codingAgentSessionId'], 's-2', 'the next resume continues the fresh conversation')
+    assert.equal(card?.caller?.['agentProviderSessionId'], 's-2', 'the next resume continues the fresh conversation')
     assert.equal(card?.pr?.number, 12)
   } finally {
     await removeRepo(repo)
@@ -373,8 +373,8 @@ test('a conversation that starts afresh is told where its earlier work is, then 
   try {
     const tells = defineModule<SessionPlugin>({ name: 'tells', sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
     const modules = () => testSession({ also: [tells] })
-    const first = await runSession(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }), now: () => NOW, ...modules() })
-    await resumeSession(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], codingAgentSessionId: 's-2', gone: ['s-1'] }), now: () => NOW, ...modules() })
+    const first = await runSession(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], agentProviderSessionId: 's-1' }), now: () => NOW, ...modules() })
+    await resumeSession(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], agentProviderSessionId: 's-2', gone: ['s-1'] }), now: () => NOW, ...modules() })
     const start = (await readUntimedDiary(repo, first.id)).filter(l => l.kind === 'start').at(-1)!
     assert.deepEqual(splitParts(start['attached'] as string, start['attachedParts'] as PartLength[]), [{ text: earlierWorkLine(first.id, undefined) }, { text: 'OpenAgent brings you new comments.' }])
   } finally {
@@ -387,7 +387,7 @@ test('a resumed session whose record names no conversation goes on in a fresh on
   try {
     const first = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testSession() })
     const card = await findSession(repo, first.id)
-    delete card!.caller!['codingAgentSessionId']
+    delete card!.caller!['agentProviderSessionId']
     await recordSession(repo, card!, (await readDiary(repo, first.id))!)
 
     let resumedWith: string | undefined = 'unset'
@@ -395,7 +395,7 @@ test('a resumed session whose record names no conversation goes on in a fresh on
     const fresh: Driver = {
       id: 'fake',
       start: async opts => {
-        resumedWith = opts.resumeCodingAgentSessionId
+        resumedWith = opts.resumeAgentProviderSessionId
         const fake = await new FakeDriver({ turns: [{ text: 'Done again.' }] }).start(opts)
         sent = fake.prompts
         return fake
@@ -434,7 +434,7 @@ test("a plugin's steps get each leg of a session as it starts and as it ends, it
     await settings.set(enabledSetting('notes-the-session', 'computer', false), true)
     const modules = (gitHost?: GitHost) => testSession({ ...(gitHost ? { gitHost } : {}), also: [plugin] })
 
-    const asking = new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' })
+    const asking = new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask' })
     const first = await runSession(repo, { prompt: '/work-queue', driver: asking, now: () => NOW, ...modules() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(seen.splice(0), ['start|', 'end|waiting|Ship it?||repo|/work-queue'])
@@ -452,7 +452,7 @@ test("a plugin's steps get each leg of a session as it starts and as it ends, it
 
     // Switched off on this computer, its steps are no session's, whatever the session's end.
     await settings.set(enabledSetting('notes-the-session', 'computer', false), false)
-    const fourth = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask-2' }), now: () => new Date(NOW.getTime() + 60_000), ...modules() })
+    const fourth = await runSession(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask-2' }), now: () => new Date(NOW.getTime() + 60_000), ...modules() })
     assert.equal(fourth.status, 'waiting')
     assert.deepEqual(seen, [])
   } finally {
@@ -650,7 +650,7 @@ test('the account a session works as at the git host is on its record, and a res
   const repo = await testRepo()
   try {
     const accounts = fakeAccounts({ 'octo-computer': {}, 'octo-one': {} })
-    const first = await runSession(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-1' }), now: ticking(), ...testSession({ accounts }) })
+    const first = await runSession(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], agentProviderSessionId: 's-1' }), now: ticking(), ...testSession({ accounts }) })
     const card = await findSession(repo, first.id)
     assert.equal(runnerMark(card!)?.gitAccount, 'octo-one')
     assert.equal(card!.caller?.['gitAccount'], 'octo-one', 'what the dashboard reads')
@@ -659,7 +659,7 @@ test('the account a session works as at the git host is on its record, and a res
     assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'])
 
     // A session that worked as no account at GitHub, in a repository that was on none then.
-    const unnamed = await runSession(repo, { prompt: 'Fix the other typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], codingAgentSessionId: 's-2' }), now: ticking(), ...testSession() })
+    const unnamed = await runSession(repo, { prompt: 'Fix the other typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], agentProviderSessionId: 's-2' }), now: ticking(), ...testSession() })
     assert.equal((await findSession(repo, unnamed.id))!.caller?.['gitAccount'], undefined)
     await resumeSession(repo, { id: unnamed.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testSession({ accounts }) })
     assert.equal((await findSession(repo, unnamed.id))!.caller?.['gitAccount'], 'octo-computer')
@@ -672,7 +672,7 @@ test('a resume can give the session a new level, or take its level away; its rec
   const repo = await testRepo()
   try {
     const prompts: string[] = []
-    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], codingAgentSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], agentProviderSessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
     const first = await runSession(repo, { prompt: 'Fix the typo', publish: 'commit', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), ...testSession() })
     assert.equal((await findSession(repo, first.id))?.caller?.['publish'], 'commit', 'a reader finds the level beside the host')
     await resumeSession(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), ...testSession() })
@@ -720,7 +720,7 @@ test('a line written after the last turn took the inbox, while the card still sa
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.copy, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, outcome.id)
-    assert.deepEqual(diary.map(l => l.kind), ['start', 'coding-agent-session', 'said', 'result', 'ended', 'start', 'coding-agent-session', 'said', 'result', 'ended'])
+    assert.deepEqual(diary.map(l => l.kind), ['start', 'agent-provider-session', 'said', 'result', 'ended', 'start', 'agent-provider-session', 'said', 'result', 'ended'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'one more thing'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['attached']), ['Found:\n["one entry"]', undefined], 'what was handed over went with the session\'s own prompt, not with the late line')
     assert.equal((await findSession(repo, outcome.id))?.status, 'done')
@@ -809,7 +809,7 @@ test('a signal that comes while the session records and reclaims is ignored: the
 test('a resume waits while another process of the session holds its lock, then reads the session as that one left it', async () => {
   const repo = await testRepo()
   try {
-    const first = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: QUESTION }], codingAgentSessionId: 's-ask' }), now: () => NOW, ...testSession() })
+    const first = await runSession(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: QUESTION }], agentProviderSessionId: 's-ask' }), now: () => NOW, ...testSession() })
     assert.equal(first.status, 'waiting')
     // The session's own process, or an earlier resume, still at work.
     const alive = new Set([777])
@@ -978,7 +978,7 @@ test("a message changes a session's model and effort from it on (#3004): one tha
   }
 })
 
-test("a pick the coding agent's models do not allow is not taken, and the log says why: a model it does not list, one that holds less than the conversation, an effort the model does not take; nor does it end a turn once the models are known", async () => {
+test("a pick the agent provider's models do not allow is not taken, and the log says why: a model it does not list, one that holds less than the conversation, an effort the model does not take; nor does it end a turn once the models are known", async () => {
   const repo = await testRepo()
   try {
     const picks: string[] = []
@@ -1001,7 +1001,7 @@ test("a pick the coding agent's models do not allow is not taken, and the log sa
     const notices = async () => ((await readDiary(repo, session.id)) ?? []).flatMap(line => (line.kind === 'notice' ? [String(line['message'])] : []))
     picks.length = 0
     await resumeSession(repo, { id: session.id, text: 'on GPT', model: 'gpt-6-sol', driver, now: () => NOW, ...testSession() })
-    assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this coding agent. The session continues with Opus 5.5.')
+    assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this agent provider. The session continues with Opus 5.5.')
     await resumeSession(repo, { id: session.id, text: 'think at max', effort: 'max', driver, now: () => NOW, ...testSession() })
     assert.equal((await notices()).at(-1), 'Opus 5.5 does not offer the effort max, so it uses its default effort.')
     assert.deepEqual(picks, ['opus high', 'opus -'], 'the model stays, at its own level')

@@ -43,7 +43,7 @@ export function SessionActionBar({
   live?: boolean
   /** The session's name: it leads the bar, and is the button of the session's menu. */
   label?: string | undefined
-  /** The command that picks the session's agent session back up in a terminal, as its coding agent says it: the session's menu copies it. */
+  /** The command that picks the session's agent session back up in a terminal, as its agent provider says it: the session's menu copies it. */
   resumeCommand?: string | undefined
   /** The press that shows the session's Activity panel, before the side panel's icon. */
   activity?: ReactNode

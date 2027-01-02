@@ -4,19 +4,19 @@ import { nodeGitRunner } from '@openagt/git'
 import { gitAt, gitTree } from './git-tree.js'
 import { parse as parseYaml } from 'yaml'
 
-/** Where coding agents read a project's skills: Claude Code's folder, and the shared one Codex reads. */
+/** Where agent providers read a project's skills: Claude Code's folder, and the shared one Codex reads. */
 export const SKILLS_DIRS = ['.claude/skills', '.agents/skills'] as const
 
 /**
  * A project's own skills (#2394, its agent skills): the ones its repository keeps where the
- * coding agents read them, committed or added with `npx skills add`. OpenAgent lists them, offers
+ * agent providers read them, committed or added with `npx skills add`. OpenAgent lists them, offers
  * the ones written to be run by a person as commands, and lets a session leave some out. It never
  * installs, writes or updates them.
  */
 
 /** One of the project's own skills, as its folder holds it. */
 export interface ProjectSkill {
-  /** What a coding agent lists it by, and what a command is typed as after the slash: its folder's name. */
+  /** What an agent provider lists it by, and what a command is typed as after the slash: its folder's name. */
   name: string
   /** The `description` of its front matter, when it has one: the line an agent reads to decide when to use it. */
   description?: string
@@ -28,13 +28,13 @@ export interface ProjectSkill {
   command: boolean
 }
 
-/** The name a skill's folder can have: one a coding agent lists, and a slash command can be typed as. */
+/** The name a skill's folder can have: one an agent provider lists, and a slash command can be typed as. */
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/
 
 /**
- * The project's own skills in the folder at `root`, by name: every folder under the coding agents'
+ * The project's own skills in the folder at `root`, by name: every folder under the agent providers'
  * skills folders with a `SKILL.md` that can be read. A skill in both folders is listed once, and its
- * first readable copy decides, as with the coding agent: a later folder's copy of a skill already
+ * first readable copy decides, as with the agent provider: a later folder's copy of a skill already
  * read is not looked at. A project with no skills folder has none.
  */
 export async function readProjectSkills(root: string, ref?: string): Promise<ProjectSkill[]> {
@@ -72,6 +72,6 @@ function yamlMap(yaml: string): Record<string, unknown> | undefined {
   }
 }
 
-/** `yaml` as a coding agent reads it: a line that is no YAML alone (`description: Use when: …`, `argument-hint: [a] [b]`) has its words for its value. */
+/** `yaml` as an agent provider reads it: a line that is no YAML alone (`description: Use when: …`, `argument-hint: [a] [b]`) has its words for its value. */
 const wordsQuoted = (yaml: string): string =>
   yaml.replace(/^([\w-]+): +(.+)$/gm, (line, key: string, words: string) => (yamlMap(line) ? line : `${key}: ${JSON.stringify(words)}`))

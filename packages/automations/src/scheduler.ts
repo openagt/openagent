@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, codingAgents, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker, type SessionCard } from '@openagt/sessions'
+import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedSession, findSession, agentProviders, gitHostEnv, defaultsFor, lockHolder, computerBooted, readAccountUsage, readyToRun, sessionIdFrom, spawnResume, spawnSession, startsOn, sweep, withdrawMarker, writeMarker, type SessionCard } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount, type DriverReadiness } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
@@ -94,10 +94,10 @@ export async function sessionHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** The list each coding agent's accounts are kept in. */
+/** The list each agent provider's accounts are kept in. */
 const ACCOUNT_LISTS: Record<AgentName, string> = { 'claude-code': 'claude', codex: 'codex', opencode: 'opencode' }
 
-/** A coding agent's accounts on this computer, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
+/** An agent provider's accounts on this computer, in the order its sessions try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A session for `caller`, a teammate, takes theirs and the shared ones. */
 export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
   return preferredFirst(accountsFor(readAccounts(accountsPath(ACCOUNT_LISTS[agent])), caller), first)
 }
@@ -107,19 +107,19 @@ async function defaultsOf(settings: Settings | undefined, agent: AgentName, call
   return settings ? defaultsFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
 }
 
-/** What a session on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
+/** What a session on `agent` in `repo` is on where `named` leaves its model or its effort out: what that agent provider runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no agent provider is handed down. */
 async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
-  const on = (await codingAgents(plugins)).find(one => one.id === agent)
+  const on = (await agentProviders(plugins)).find(one => one.id === agent)
   return on ? startsOn(on, named, repo) : named
 }
 
 /** Whether a session on `agent` can start in `repo`, asked as {@link readyToRun} asks it. An agent no plugin that is on gives says so: a row stays on it while its plugin is off. */
 export async function agentReady(plugins: PackagePlugins, repo: string, agent: AgentName, asked?: Parameters<typeof readyToRun>[3]): Promise<DriverReadiness> {
-  if ((await codingAgents(plugins)).some(one => one.id === agent)) return readyToRun(plugins, repo, agent, asked)
+  if ((await agentProviders(plugins)).some(one => one.id === agent)) return readyToRun(plugins, repo, agent, asked)
   return { problems: [`${AGENT_LABELS[agent]} is switched off: switch its plugin on in Settings › Plugins.`], warnings: [] }
 }
 
-/** What says whether a session of `repo` may go now, on the real project: its coding agent, its accounts, and the plugins that limit automations. */
+/** What says whether a session of `repo` may go now, on the real project: its agent provider, its accounts, and the plugins that limit automations. */
 function mayStartDeps(repo: string, { plugins, settings, stopped }: Wiring): MayStartDeps {
   return {
     now: () => new Date(),
@@ -143,7 +143,7 @@ export async function mayGoOnByItself(home: string, card: SessionCard, handed: H
   return isAgent(agent) ? mayGoOn(mayStartDeps(home, handed), card, agent) : { reason: `the session runs on ${agent}, which OpenAgent cannot start` }
 }
 
-/** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a session of `agent-runner` per start. */
+/** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the agent provider, and a session of `agent-runner` per start. */
 function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const { plugins, settings } = wiring
   const git = wiring.git ?? nodeGitRunner()
@@ -368,7 +368,7 @@ export async function stopScheduler(repo: string, settings: Settings | undefined
 /** An automation as `status` lists it: what its file says, its last session when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
 export type StatusAutomation = ListedAutomation & { lastSession?: LastSession; untracked?: true; notOn?: string }
 
-/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which an automation's sessions can be picked to start on. */
+/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each agent provider's accounts on this computer by name, which an automation's sessions can be picked to start on. */
 export type Status = State & { running: boolean; schedule: StatusAutomation[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
 
 /**
@@ -376,7 +376,7 @@ export type Status = State & { running: boolean; schedule: StatusAutomation[]; u
  * its last session off the session records. Read from the files and the records, not off the last tick,
  * so an automation saved, changed, removed or started a moment ago is listed as it stands, also where
  * no scheduler is running. Records that cannot be read list no last session and stop nothing. Each
- * coding agent's accounts are read off their files: no account is asked anything.
+ * agent provider's accounts are read off their files: no account is asked anything.
  */
 export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])

@@ -27,7 +27,7 @@ export function givenContext(line: PromptLine): ContextPick | undefined {
   return contextPickOf(optionsOf(line)['agent-driver']?.context)
 }
 
-/** The model and the effort a session goes on with: each absent for its coding agent's own default. */
+/** The model and the effort a session goes on with: each absent for its agent provider's own default. */
 export interface AgentPick {
   model?: string
   effort?: string
@@ -48,7 +48,7 @@ export function givenAgent(line: PromptLine): AgentPick | undefined {
 
 /**
  * The account a message moves the session to (the session box's Account), by its name on the
- * coding agent's list: none for a message that names none. The name only picks among the accounts
+ * agent provider's list: none for a message that names none. The name only picks among the accounts
  * the session may use (`AccountRotation`): it goes on no command line.
  */
 export function givenAccount(line: PromptLine): string | undefined {
@@ -57,13 +57,13 @@ export function givenAccount(line: PromptLine): string | undefined {
 }
 
 /**
- * A model's id as the coding agents name them (`opus`, `claude-opus-5-5[1m]`, `gpt-6-sol`): what a
+ * A model's id as the agent providers name them (`opus`, `claude-opus-5-5[1m]`, `gpt-6-sol`): what a
  * message names that is no such id is no pick. Whoever can write to a session's inbox can name one,
  * and it goes on the agent's command line.
  */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]{0,99}$/
 
-/** An effort's name, as the coding agents name them (`high`, `xhigh`, `extra-high`). */
+/** An effort's name, as the agent providers name them (`high`, `xhigh`, `extra-high`). */
 const EFFORT = /^[a-z][a-z-]{0,29}$/
 
 /** A word that names something of the shape `shape`. */

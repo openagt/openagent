@@ -57,7 +57,7 @@ export function UpdateRowStatus() {
 
 /**
  * The gear's hover while an update is to be said: OpenAgent's, what the sessions do or what changed;
- * under it each module's (a coding agent's newer version), which opens the Settings entry its press is in.
+ * under it each module's (an agent provider's newer version), which opens the Settings entry its press is in.
  */
 export function UpdateTip({ notice, onSettings }: { notice: UpdateNotice; onSettings: (entry: string) => void }) {
   const { from, to } = notice.updated ?? {}

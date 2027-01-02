@@ -163,7 +163,7 @@ test("the cap in force is this computer's number of agents at once, else the ski
   assert.equal(withPick(mine, 'agents', 'plan-tickets', undefined), mine)
 })
 
-test("the coding agent a session is on is this computer's pick, else the one the automation is made for; its model is this computer's pick, else its skill's on the agent the skill is made for; none else, where the session starts on the person's own pick", () => {
+test("the agent provider a session is on is this computer's pick, else the one the automation is made for; its model is this computer's pick, else its skill's on the agent the skill is made for; none else, where the session starts on the person's own pick", () => {
   const CLAUDE = '.claude/skills'
   const CODEX = '.agents/skills'
   const both = { name: 'update-tickets', dirs: [CLAUDE, CODEX] }
@@ -196,7 +196,7 @@ test("the coding agent a session is on is this computer's pick, else the one the
   assert.equal(modelInForce(blank, cheap, 'claude-code'), 'haiku')
 })
 
-test("a pick of a coding agent, and of a model, is kept only where a person made one; picking an agent, or taking the pick back, takes the automation's model pick with it, since a model is one agent's", () => {
+test("a pick of an agent provider, and of a model, is kept only where a person made one; picking an agent, or taking the pick back, takes the automation's model pick with it, since a model is one agent's", () => {
   const gpt = { agent: 'codex' as const, model: 'gpt-5.5' }
   const haiku = { agent: 'claude-code' as const, model: 'haiku' }
   const picked = withPick(withAgent(DEFAULT_STATE, 'update-tickets', 'codex'), 'models', 'update-tickets', gpt)
@@ -212,7 +212,7 @@ test("a pick of a coding agent, and of a model, is kept only where a person made
   assert.deepEqual(withPick(two, 'models', 'work-queue', { agent: 'claude-code', model: 'sonnet' }).models, { 'update-tickets': gpt, 'work-queue': { agent: 'claude-code', model: 'sonnet' } })
 })
 
-test('nothing left of one automation: its switch, publish pick, pace, number of agents, coding agent and model go, the others stay; a state that holds nothing of it is answered as it is', () => {
+test('nothing left of one automation: its switch, publish pick, pace, number of agents, agent provider and model go, the others stay; a state that holds nothing of it is answered as it is', () => {
   const at = '2026-10-09T07:00:00.000Z'
   const state = { ...DEFAULT_STATE, switches: { tidy: at, 'work-queue': at }, publishes: { tidy: 'merge' as const }, paces: { tidy: { every: '5m', since: at }, 'work-queue': { work: true as const } }, agents: { tidy: 3 }, runsOn: { tidy: 'codex' as const }, models: { tidy: { agent: 'codex' as const, model: 'gpt-5.5' }, 'work-queue': { agent: 'claude-code' as const, model: 'haiku' } } }
   assert.deepEqual(withoutAutomation(state, 'tidy'), { ...DEFAULT_STATE, switches: { 'work-queue': at }, paces: { 'work-queue': { work: true } }, models: { 'work-queue': { agent: 'claude-code', model: 'haiku' } } })

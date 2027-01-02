@@ -20,7 +20,7 @@ export interface LimitSwitches {
 
 /** Whether an event is the agent's own work, which a limit's rows never reach back past. */
 function isWork(e: SessionEvent): boolean {
-  if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'coding-agent-session' || e.kind === 'title')
+  if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'agent-provider-session' || e.kind === 'title')
   return ['start', 'steered', 'action', 'thought', 'output', 'subagent', 'notice'].includes(e.event.type)
 }
 

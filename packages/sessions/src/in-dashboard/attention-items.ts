@@ -1,9 +1,9 @@
 import type { AgentState } from './setup.js'
 
-// The ids of the coding agents' items (`ui.attention`) and what a state says, with no Node in
+// The ids of the agent providers' items (`ui.attention`) and what a state says, with no Node in
 // them: the server's items and the dashboard's fixes read the same ids.
 
-/** The item about this computer: no coding agent can run yet. */
+/** The item about this computer: no agent provider can run yet. */
 export const CONNECT_ITEM = 'connect'
 
 /** The item about the session to start, for the agent `id`: its id names the agent the fix acts on. */
@@ -31,5 +31,5 @@ export function updateItem(id: string): string {
   return `update:${id}`
 }
 
-/** sessions' entry in Settings: Coding agent. */
-export const AGENT_SETTINGS = 'agent'
+/** sessions' entry in Settings: Sessions. */
+export const SESSIONS_SETTINGS = 'sessions'

@@ -154,7 +154,7 @@ describe('formatRoute', () => {
   it('writes Settings at its own address, whatever page and project the route names beside it (#2639)', () => {
     expect(format({ projectId: null, sessionId: null, settings: '' })).toBe('/settings')
     expect(format({ projectId: null, sessionId: null, settings: 'appearance' })).toBe('/settings/appearance')
-    expect(format({ projectId: 'app-a1', sessionId: '1-run', scope: 'app-a1', settings: 'agent' })).toBe('/settings/agent')
+    expect(format({ projectId: 'app-a1', sessionId: '1-run', scope: 'app-a1', settings: 'sessions' })).toBe('/settings/sessions')
     expect(format({ projectId: null, sessionId: null, scope: 'app-a1', settings: 'appearance' })).toBe('/settings/appearance')
     expect(format({ projectId: null, sessionId: null, settings: 'project', settingsItem: 'app-a1' })).toBe('/settings/project/app')
   })
@@ -168,7 +168,7 @@ describe('formatRoute', () => {
       { projectId: 'shop-2def', sessionId: '1-run', scope: 'shop-2def' },
       { projectId: 'a b-1', sessionId: '1/d', scope: 'a b-1' },
       { projectId: null, sessionId: null, settings: '' },
-      { projectId: null, sessionId: null, settings: 'agent' },
+      { projectId: null, sessionId: null, settings: 'sessions' },
       { projectId: null, sessionId: null, settings: 'project', settingsItem: 'app-a1' },
       { projectId: null, sessionId: null, scope: 'app-a1' },
       { projectId: null, sessionId: null, page: 'tickets', pagePath: ['2026-07-20_thing.md', 'plan'], scope: 'app-a1' },

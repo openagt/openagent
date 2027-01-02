@@ -18,7 +18,7 @@
 // A project's address is its folder's name, or its id where the name cannot be one: the rule is
 // `src/project-address.ts`, shared with the server, which prints it for the project `openagent` opens.
 //
-// `sessionId` is the session id (the id of its record), not its coding agent's own session id:
+// `sessionId` is the session id (the id of its record), not its agent provider's own session id:
 // only the session id is ours, stable, and already the name of its copy directory. It is its
 // start time, so it starts with a digit, and a page's word with a letter: that is what tells
 // `/gemstack/<sessionId>` from `/gemstack/logs`.

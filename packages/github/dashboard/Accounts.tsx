@@ -24,7 +24,7 @@ import { AccountFix, useAddAccount } from './AddAccount.js'
 import { missingWords, server, useAccounts, type AccountsRead, type Pressed } from './calls.js'
 
 // GitHub's part of the Accounts page (`settings.section` in `accounts`): "Git host accounts", OpenAgent's
-// own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there). Its rows are as the coding agents' accounts are, and no account is a row that adds
+// own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there). Its rows are as the agent providers' accounts are, and no account is a row that adds
 // one (his pick). The accounts are OpenAgent's, added here: the person's own gh and its logins are
 // never used.
 
@@ -40,7 +40,7 @@ export function AccountsSection() {
       bare
       title="Git host accounts"
       action={
-        // Another account, at the heading as the coding agents' card has it. Unpainted, as a part's heading's presses are, pulled out by its own padding so its word ends on the cards' edge.
+        // Another account, at the heading as the agent providers' card has it. Unpainted, as a part's heading's presses are, pulled out by its own padding so its word ends on the cards' edge.
         accounts?.installed && (
           <button type="button" className={HEADING_PRESS_CLASS} aria-label={`Add a ${accounts.name} account`} onClick={adding.add}>
             <Plus className="size-3.5" aria-hidden />

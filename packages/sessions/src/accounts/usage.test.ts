@@ -14,7 +14,7 @@ import { testLogins } from './test-logins.js'
 import { readAccountUsage, readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
-// How full each account is: what its agent reads now (`CodingAgent.accounts`, tested in each adapter),
+// How full each account is: what its agent reads now (`AgentProvider.accounts`, tested in each adapter),
 // else what its last session saw.
 
 const NOW = 1_800_000_000_000
@@ -148,7 +148,7 @@ test('an account with no reading whose plan ended is kept out as one its agent r
     ])
   }))
 
-test('one account read for what starts sessions by itself: as its own coding agent reads it now, never what its last session saw in its place', async () => {
+test('one account read for what starts sessions by itself: as its own agent provider reads it now, never what its last session saw in its place', async () => {
   const work = { name: 'Work', login: 'w', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + HOUR }], windowsAt: NOW - HOUR }
   const windows = [{ window: 'seven_day', percentUsed: 90, resetsAt: NOW + HOUR }, { window: 'seven_day_opus', percentUsed: 95 }]
   const claude = { ...testAgent('claude-code'), accounts: testLogins('claude', { usage: async () => windows }) }
@@ -156,5 +156,5 @@ test('one account read for what starts sessions by itself: as its own coding age
   const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
   assert.deepEqual(await readAccountUsage(plugins, 'claude-code', work), windows)
   assert.equal(await readAccountUsage(plugins, 'codex', work), undefined, 'it cannot be read')
-  assert.equal(await readAccountUsage(plugins, 'gemini', work), undefined, 'no such coding agent')
+  assert.equal(await readAccountUsage(plugins, 'gemini', work), undefined, 'no such agent provider')
 })

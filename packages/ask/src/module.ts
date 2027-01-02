@@ -6,8 +6,8 @@ import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { parseQuestion } from './question.js'
 
 // ask, a plugin kept per project (#2394), on until a person switches it off: how an agent asks the
-// person to decide instead of guessing. Its skill teaches the `await-choices` block, so a coding
-// agent with a tool of its own to ask with, as Claude Code's, is given none: it would ask that way
+// person to decide instead of guessing. Its skill teaches the `await-choices` block, so an agent
+// provider with a tool of its own to ask with, as Claude Code's, is given none: it would ask that way
 // instead. Its session step has the session ask: the question a turn ends on, the agent's tool's or its
 // block's, ends the session waiting for the answer, which the question's card sends (`./server`,
 // `./dashboard`); "Needs answer" says the sessions that wait. Without it, a session that asks just ends,
@@ -17,8 +17,8 @@ import { parseQuestion } from './question.js'
 export const NEEDS_ANSWER = 'Needs answer'
 
 /**
- * What the agent is told once in its conversation: a person reads the session and answers it. A
- * coding agent OpenAgent runs is told by its own program that it runs non-interactively (Claude
+ * What the agent is told once in its conversation: a person reads the session and answers it. An
+ * agent provider OpenAgent runs is told by its own program that it runs non-interactively (Claude
  * Code's print mode), and took that for nobody answering: it skipped the questions a skill has it
  * ask first ("Nobody was here to answer the setup questions"). A session nobody answers (an
  * automation's, the queue's, a reply on GitHub) says so in its task, and that still stands. What

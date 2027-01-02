@@ -10,7 +10,7 @@ import { accountEnv } from './claude-accounts.js'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
-import { ConversationGoneError, keepImage, runCodingAgentTurn, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
+import { ConversationGoneError, keepImage, runAgentProviderTurn, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
 
 test('a compaction is a step of the agent, said as it begins; one that failed says why; one whose beginning was not said is said once done', () => {
   const p = new StreamJsonParser()
@@ -53,7 +53,7 @@ test('StreamJsonParser surfaces assistant text + tool names, keeps the result', 
   // The very first line announces the session id (#1322): surfaced immediately, not held for
   // `result`, so a turn that is stopped mid-flight keeps its `claude --resume` handle.
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sess-1' })), [
-    { type: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
+    { type: 'agent-provider-session', agentProviderSessionId: 'sess-1' },
   ])
   const assistant = p.push(
     JSON.stringify({
@@ -67,7 +67,7 @@ test('StreamJsonParser surfaces assistant text + tool names, keeps the result', 
     { type: 'action', label: 'Write' },
   ])
   assert.deepEqual(p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'All done', session_id: 'sess-1' })), [])
-  assert.deepEqual(p.result(), { text: 'All done', codingAgentSessionId: 'sess-1' })
+  assert.deepEqual(p.result(), { text: 'All done', agentProviderSessionId: 'sess-1' })
 })
 
 test('StreamJsonParser says what each tool call did, and passes thinking with text on as thoughts', () => {
@@ -385,7 +385,7 @@ test('a prompt with images goes as image blocks, then its words; the start event
     parser.talk({ write: line => void lines.push(JSON.parse(line) as Record<string, unknown>), end: () => {} })
     parser.steer({ id: 'm1', text: 'And this?', words: 'And this?', images: [kept.name] })
     assert.deepEqual((lines[0]!['message'] as { content: unknown }).content, [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } }, { type: 'text', text: 'And this?' }])
-    assert.deepEqual(parser.push(JSON.stringify({ type: 'user', isReplay: true, uuid: lines[0]!['uuid'], message: { role: 'user', content: 'And this?' }, session_id: 's1' })).filter(e => e.type !== 'coding-agent-session'), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
+    assert.deepEqual(parser.push(JSON.stringify({ type: 'user', isReplay: true, uuid: lines[0]!['uuid'], message: { role: 'user', content: 'And this?' }, session_id: 's1' })).filter(e => e.type !== 'agent-provider-session'), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
 
     // With no words, the images go alone: the model's API refuses an empty text.
     parser.steer({ id: 'm2', text: '', words: '', images: [kept.name] })
@@ -411,7 +411,7 @@ test('StreamJsonParser pulls token + cost usage off the result line (#322)', () 
   )
   assert.deepEqual(p.result(), {
     text: 'done',
-    codingAgentSessionId: 's',
+    agentProviderSessionId: 's',
     usage: { costUsd: 0.1234, costSoFar: true, inputTokens: 100, outputTokens: 40, cacheReadTokens: 900, cacheCreationTokens: 50 },
   })
 })
@@ -457,7 +457,7 @@ test('the tokens a turn went through are what its model calls wrote, its subagen
 test('StreamJsonParser leaves usage off when the result line reports none (#322)', () => {
   const p = new StreamJsonParser()
   p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'done', session_id: 's' }))
-  assert.deepEqual(p.result(), { text: 'done', codingAgentSessionId: 's' })
+  assert.deepEqual(p.result(), { text: 'done', agentProviderSessionId: 's' })
 })
 
 test('StreamJsonParser omits costUsd (never 0) when tokens report but no price (#540)', () => {
@@ -480,16 +480,16 @@ test('StreamJsonParser omits costUsd (never 0) when tokens report but no price (
 
 test('StreamJsonParser announces the session id once, re-announcing only a change (#1322)', () => {
   const p = new StreamJsonParser()
-  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a' })), [{ type: 'coding-agent-session', codingAgentSessionId: 'a' }])
+  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a' })), [{ type: 'agent-provider-session', agentProviderSessionId: 'a' }])
   // Every subsequent line repeats the id; repeating the announcement would be noise.
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'a' })), [])
-  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'b' })), [{ type: 'coding-agent-session', codingAgentSessionId: 'b' }])
+  assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'other', session_id: 'b' })), [{ type: 'agent-provider-session', agentProviderSessionId: 'b' }])
 })
 
 test('StreamJsonParser announces the model the CLI says the turn runs on, off its first line', () => {
   const p = new StreamJsonParser()
   assert.deepEqual(p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'a', model: 'claude-opus-5-5' })), [
-    { type: 'coding-agent-session', codingAgentSessionId: 'a' },
+    { type: 'agent-provider-session', agentProviderSessionId: 'a' },
     { type: 'model', model: 'claude-opus-5-5' },
   ])
   // Only the init line says it; another line naming a model is not the turn's.
@@ -591,14 +591,14 @@ function fakeSpawn(lines: string[], code = 0, stderr = ''): SpawnLike {
   }
 }
 
-test('runCodingAgentTurn with the Claude parser drives a fake process and returns the final turn', async () => {
+test('runAgentProviderTurn with the Claude parser drives a fake process and returns the final turn', async () => {
   const events: DriverEvent[] = []
   const lines = [
     JSON.stringify({ type: 'system', subtype: 'init', session_id: 's9' }),
     JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }),
     JSON.stringify({ type: 'result', subtype: 'success', result: 'built it', session_id: 's9' }),
   ]
-  const turn = await runCodingAgentTurn({
+  const turn = await runAgentProviderTurn({
     bin: 'claude',
     args: ['-p'],
     cwd: '/ws',
@@ -610,16 +610,16 @@ test('runCodingAgentTurn with the Claude parser drives a fake process and return
     parser: new StreamJsonParser(),
     driver: 'claude-code',
   })
-  assert.deepEqual(turn, { text: 'built it', codingAgentSessionId: 's9' })
+  assert.deepEqual(turn, { text: 'built it', agentProviderSessionId: 's9' })
   assert.equal(events[0]!.type, 'start')
   assert.ok(events.some(e => e.type === 'action' && e.label === 'Bash'))
   assert.equal(events.at(-1)!.type, 'result')
 })
 
-test('runCodingAgentTurn with the Claude parser rejects on a non-zero exit with no result text', async () => {
+test('runAgentProviderTurn with the Claude parser rejects on a non-zero exit with no result text', async () => {
   await assert.rejects(
     () =>
-      runCodingAgentTurn({
+      runAgentProviderTurn({
         bin: 'claude',
         args: [],
         cwd: '/ws',
@@ -635,12 +635,12 @@ test('runCodingAgentTurn with the Claude parser rejects on a non-zero exit with 
   )
 })
 
-test('runCodingAgentTurn with the Claude parser rejects on a non-zero exit even when the agent streamed text', async () => {
+test('runAgentProviderTurn with the Claude parser rejects on a non-zero exit even when the agent streamed text', async () => {
   const events: DriverEvent[] = []
   const lines = [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'started building' }] } })]
   await assert.rejects(
     () =>
-      runCodingAgentTurn({
+      runAgentProviderTurn({
         bin: 'claude',
         args: [],
         cwd: '/ws',
@@ -892,7 +892,7 @@ test('ClaudeCodeSession seeds a given session id so the opening prompt resumes i
     return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok', session_id: 'sess-42' })])(_cmd, args, { cwd: '/ws', env: {} })
   }
   // A finished agent's session id is threaded in at start; the very first `resume` prompt continues it.
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42' })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeAgentProviderSessionId: 'sess-42' })
   await session.prompt('keep going', { resume: true })
   assert.equal(captured[captured.indexOf('--resume') + 1], 'sess-42')
   assert.ok(!captured.includes('--append-system-prompt')) // the resumed transcript already carries its framing
@@ -906,9 +906,9 @@ test('ClaudeCodeSession says a conversation the CLI no longer has is gone, and s
     return fakeSpawn([JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, session_id: 'sess-42' })], 1, 'No conversation found with session ID: sess-42')(_cmd, args, options)
   }
   const events: DriverEvent[] = []
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeAgentProviderSessionId: 'sess-42', onEvent: e => events.push(e) })
 
-  await assert.rejects(session.prompt('keep going', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.codingAgentSessionId === 'sess-42')
+  await assert.rejects(session.prompt('keep going', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.agentProviderSessionId === 'sess-42')
   assert.equal(calls.length, 1, 'no second try: going on without the conversation is the caller\'s')
   assert.equal(events.length, 0, 'not the message, not the dead id, not the error')
 })
@@ -919,7 +919,7 @@ test('ClaudeCodeSession does not retry a turn that failed for any other reason (
     calls.push([...args])
     return fakeSpawn([], 1, 'boom')(_cmd, args, options)
   }
-  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeCodingAgentSessionId: 'sess-42' })
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', system: 'framing', resumeAgentProviderSessionId: 'sess-42' })
   await assert.rejects(session.prompt('keep going', { resume: true }), /boom/)
   assert.equal(calls.length, 1)
 })
@@ -954,12 +954,12 @@ test('StreamJsonParser surfaces the rate-limit telemetry the agent emits per tur
   )
   assert.deepEqual(events, [
     // The first sighting of the id announces it (#1322)…
-    { type: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
+    { type: 'agent-provider-session', agentProviderSessionId: 'sess-1' },
     // …and the telemetry converts, seconds in, millis out.
     { type: 'rate-limit', limit: { status: 'allowed', window: 'five_hour', resetsAt: 1784079000_000 } },
   ])
   // Telemetry must not disturb the turn itself.
-  assert.deepEqual(p.result(), { text: '', codingAgentSessionId: 'sess-1' })
+  assert.deepEqual(p.result(), { text: '', agentProviderSessionId: 'sess-1' })
 })
 
 test('StreamJsonParser passes through rate-limit values it has never seen (#517)', () => {

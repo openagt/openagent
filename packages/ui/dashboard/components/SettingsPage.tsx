@@ -342,7 +342,7 @@ const OWN_ENTRIES: Entry[] = [
     body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
   },
   {
-    // Every update of this computer: OpenAgent's own (#2452), and the modules' (the coding agents', #2755).
+    // Every update of this computer: OpenAgent's own (#2452), and the modules' (the agent providers', #2755).
     id: UPDATES_SETTINGS,
     order: 70,
     title: 'Updates',

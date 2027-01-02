@@ -21,7 +21,7 @@ import { isPublish, type Publish } from '../on-git-host.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withSessionLock } from './session-lock.js'
 import { askName, namesNoWork, type AskedName } from './title.js'
-import { detailOf, effortOf, modelOf } from './coding-agent-session.js'
+import { detailOf, effortOf, modelOf } from './agent-provider-session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
@@ -68,9 +68,9 @@ import { parkForRestart, pausable } from './restart.js'
 export interface SessionRequest {
   /** What the agent is told, usually a slash command. */
   prompt: string
-  /** The model the session starts on (`run --model`); the coding agent's own default when absent. */
+  /** The model the session starts on (`run --model`); the agent provider's own default when absent. */
   model?: string
-  /** How hard that model may think (`run --effort`); the coding agent's own default when absent. */
+  /** How hard that model may think (`run --effort`); the agent provider's own default when absent. */
   effort?: string
   /** How much conversation the session holds before its agent compacts it (`run --context`), kept on its mark for every leg; the default cap when absent. */
   context?: ContextPick
@@ -244,7 +244,7 @@ export interface ResumeOptions extends SessionDeps, OnProfile {
   model?: string
   /** How hard the model may think from this leg on (`run --resume --effort`); the record's own when absent, or the model's default when a model is given. */
   effort?: string
-  /** The coding agent's account the session goes on on from this leg's first prompt, by its name, where it may use it; the one it was on when absent. */
+  /** The agent provider's account the session goes on on from this leg's first prompt, by its name, where it may use it; the one it was on when absent. */
   account?: string
   /** The repos the message gives the session, by their folders: named beside the ones its record names, and copied as its modules start the leg. */
   repos?: string[]
@@ -282,7 +282,7 @@ function agentOf(line: PromptLine): Pick<ResumeOptions, 'model' | 'effort'> {
   return givenAgent(line) ?? {}
 }
 
-/** The coding agent's account a line moves the session to, as a resume is given it. */
+/** The agent provider's account a line moves the session to, as a resume is given it. */
 function accountOf(line: PromptLine): Pick<ResumeOptions, 'account'> {
   const account = givenAccount(line)
   return account !== undefined ? { account } : {}
@@ -299,7 +299,7 @@ function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
  * Continue an ended session: the same id, the same record, the same branch. The copy is the one
  * the session kept, or a new one attached to its branch; a branch that went with the copy, for
  * holding nothing, starts again from the base the record names, or origin's default branch. The session resumes by the id the
- * record carries; the diary goes on from where it stopped. A conversation the coding agent no
+ * record carries; the diary goes on from where it stopped. A conversation the agent provider no
  * longer has, or a record that names none, is not the end of the session: it goes on in a fresh one,
  * whose agent reads the session's record first (`afresh`). The prompt is the user's text, or the
  * continuation of the question the session ended on with the given answer. The sentence of the publish
@@ -323,7 +323,7 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
     // A session paused for a restart goes on as it was: still the automation's it was, if one resumed it.
     const resumed = opts.automation !== undefined ? { by: opts.automation, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
-    const codingAgentSessionId = typeof card.caller?.['codingAgentSessionId'] === 'string' ? (card.caller['codingAgentSessionId'] as string) : undefined
+    const agentProviderSessionId = typeof card.caller?.['agentProviderSessionId'] === 'string' ? (card.caller['agentProviderSessionId'] as string) : undefined
     // What waited for the session: a process before this one took it, or it goes on with it.
     let queued: PromptLine[] = []
     if (opts.inbox) {
@@ -362,7 +362,7 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
     const repos = [...(had ?? []), ...given]
     // The person's role as it stands now, and the Context the message gives the session from here on, each over the one its record keeps.
     // The model and the effort it goes on with: the ones its record says it ran on. The ones this resume picks are its first prompt's, taken
-    // as a message's are (`session.ts`): checked against its coding agent's models, and kept on its record.
+    // as a message's are (`session.ts`): checked against its agent provider's models, and kept on its record.
     const { model, effort } = card
     const pick: AgentPick | undefined = opts.model !== undefined || opts.effort !== undefined ? { ...modelOf(opts.model), ...effortOf(opts.effort) } : undefined
     const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.startedFor !== undefined ? { startedFor: opts.startedFor } : {}), ...(opts.context !== undefined ? { context: opts.context } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
@@ -381,7 +381,7 @@ export async function resumeSession(repo: string, opts: ResumeOptions): Promise<
         ...byField(opts.by),
         ...(queued.length > 0 ? { queued } : {}),
         ...attachments(resume),
-        earlier: { diary, ...(codingAgentSessionId !== undefined ? { codingAgentSessionId } : {}) },
+        earlier: { diary, ...(agentProviderSessionId !== undefined ? { agentProviderSessionId } : {}) },
         mark,
         card,
       },

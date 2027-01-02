@@ -1,10 +1,10 @@
 import type { SessionEvent } from '../../../src/log/session-event.js'
 
-// A session's subagents are the ones its coding agent started inside its session, with a tool of its
+// A session's subagents are the ones its agent provider started inside its session, with a tool of its
 // own, known only from the session's log, by its `subagent` events. The chat's rows and the pane read them.
 
 /**
- * A subagent the coding agent started inside its own session, with a tool of its own, folded out
+ * A subagent the agent provider started inside its own session, with a tool of its own, folded out
  * of the session's events: one per `subagent` event id, as the newest of them says,
  * with how many calls it made and the last of them. It works in the session's own copy and has no
  * branch of its own.
@@ -13,12 +13,12 @@ export interface CallSubagent {
   id: string
   /** The id of the call that started it, when it is not `id`. */
   call?: string
-  /** How many tokens and tool calls it went through, as far as its coding agent says. */
+  /** How many tokens and tool calls it went through, as far as its agent provider says. */
   tokens?: number
   toolUses?: number
   /** `stopped`: its session's process ended while it worked, and it with it, or its ■ stopped it. */
   status: 'working' | 'ended' | 'failed' | 'stopped'
-  /** What its ■ stops it by, once its coding agent named it; none where it cannot be stopped alone. */
+  /** What its ■ stops it by, once its agent provider named it; none where it cannot be stopped alone. */
   task?: string
   name?: string
   role?: string
@@ -39,7 +39,7 @@ export function isAgentsOwn(e: SessionEvent): boolean {
   return ['action', 'output', 'text', 'thought', 'thinking', 'partial'].includes(event.type) && event.subagent === undefined
 }
 
-/** The subagent of the coding agent's own whose step this is (a call, its answer, its words, a thought); none for any other event. */
+/** The subagent of the agent provider's own whose step this is (a call, its answer, its words, a thought); none for any other event. */
 function stepOfSubagent(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver') return undefined
   const event = e.event
@@ -47,8 +47,8 @@ function stepOfSubagent(e: SessionEvent): string | undefined {
 }
 
 /**
- * The session's own subagents of its coding agent, in the order they were started. One still working
- * when the session's process ends (its `end`) ended with it: its coding agent tells of its end at its
+ * The session's own subagents of its agent provider, in the order they were started. One still working
+ * when the session's process ends (its `end`) ended with it: its agent provider tells of its end at its
  * call's answer and nowhere else, so without that a message that continues the session would make it
  * read as working again. A new prompt alone ends none: a subagent in the background goes on across them.
  */
@@ -110,7 +110,7 @@ function startingCalls(events: readonly SessionEvent[]): Set<string> {
   return new Set(events.flatMap(e => (e.kind === 'driver' && e.event.type === 'subagent' ? [e.event.call ?? e.event.id] : [])))
 }
 
-/** What one subagent of the coding agent's own said and did: its transcript, as the session's events. */
+/** What one subagent of the agent provider's own said and did: its transcript, as the session's events. */
 export function subagentTranscript(events: readonly SessionEvent[], id: string): SessionEvent[] {
   return events.filter(e => stepOfSubagent(e) === id)
 }
@@ -128,7 +128,7 @@ export interface SubagentRow {
   /** What it is on now and how many calls it made, while it works, when that is known. */
   tool?: string
   calls?: number
-  /** How many tokens and tool calls it went through, as far as its coding agent says. */
+  /** How many tokens and tool calls it went through, as far as its agent provider says. */
   tokens?: number
   toolUses?: number
   prompt?: string
@@ -167,7 +167,7 @@ export function arrange(rows: readonly SubagentRow[]): Arrangement {
 }
 
 /**
- * A subagent of the coding agent's own as its row. One still working when the session is not is over
+ * A subagent of the agent provider's own as its row. One still working when the session is not is over
  * all the same — its process went with the session's — and reads as stopped.
  */
 export function callRow(call: CallSubagent, sessionWorking: boolean, fallbackAt: string): SubagentRow {
@@ -227,7 +227,7 @@ export function subagentSteps(events: readonly SessionEvent[], rows: readonly Su
   return steps
 }
 
-/** What a subagent of the coding agent's own sent when it ended: the last thing it said. */
+/** What a subagent of the agent provider's own sent when it ended: the last thing it said. */
 export function subagentReport(events: readonly SessionEvent[], id: string): string | undefined {
   const said = subagentTranscript(events, id).flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? [e.event.text] : []))
   return said.at(-1)
@@ -237,7 +237,7 @@ export function subagentReport(events: readonly SessionEvent[], id: string): str
  * Whether the main agent is idle on its own subagents now: its live line shows no row while it
  * waits. The line under its prompt goes on counting the turn, which never ended.
  *
- * Our coding agent's turn stays open while its subagents work, the main agent blocked on its
+ * Our agent provider's turn stays open while its subagents work, the main agent blocked on its
  * subagent calls, so the wait is read off the events: it waits from a subagent's start, or from a
  * message it finished while one works. The last subagent's end ends the wait; with others still at
  * work, its next step of its own (a thought, a call that starts no subagent, words) does. A main

@@ -10,7 +10,7 @@ import { accountEnv, accountFolder, claudeAccountsDir } from './claude-accounts.
 import { claudeUsagePath, keepClaudeReading } from './claude-code-usage.js'
 import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
-// Claude Code's accounts (`CodingAgent.accounts`): its own login and who it is, a new one signed in
+// Claude Code's accounts (`AgentProvider.accounts`): its own login and who it is, a new one signed in
 // with `claude auth login` in a folder of its own, how full each is through `/usage`, the reading
 // kept serving a while, and the logouts. Never the real `claude`: it would log this computer's
 // person out.

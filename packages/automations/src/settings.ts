@@ -55,7 +55,7 @@ export const SETTINGS = {
 
   async model({ name, scheduled }, to) {
     if (to === 'skill') return s => withModel(s, name, undefined)
-    if (!to.trim()) throw new UsageError('a model is the id its coding agent knows it by')
+    if (!to.trim()) throw new UsageError('a model is the id its agent provider knows it by')
     const automation = await scheduled()
     // A model is one agent's: the pick is kept with the agent the automation runs on here, and holds only while it does.
     return s => withModel(s, name, { agent: agentInForce(s, automation), model: to })
@@ -63,7 +63,7 @@ export const SETTINGS = {
 
   async effort({ name, scheduled }, to) {
     if (to === 'skill') return s => withPick(s, 'efforts', name, undefined)
-    if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the coding agent names it (low, high, …)')
+    if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the agent provider names it (low, high, …)')
     const automation = await scheduled()
     return s => {
       // A level is one model's: the pick is kept with the model the automation's sessions start on here, and holds only while they do.

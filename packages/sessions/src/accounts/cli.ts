@@ -6,7 +6,7 @@ import { addingAll, listed, listing } from './reads.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 import { readUsage } from './usage.js'
 import { unknownWord, usageError, wrongArguments, helpRows } from '@openagt/command'
-import { UnknownAgent, codingAgents } from '../agents.js'
+import { UnknownAgent, agentProviders } from '../agents.js'
 import { createPlugins, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
 import { renameInProfiles } from '../profile-agent.js'
 
@@ -19,7 +19,7 @@ import { renameInProfiles } from '../profile-agent.js'
 export const USAGE = `usage: account-rotation <command>
 
 ${helpRows([
-  ['list', `the accounts of each coding agent's list in the order sessions try them, never a login, and the lists whose agent is not installed`],
+  ['list', `the accounts of each agent provider's list in the order sessions try them, never a login, and the lists whose agent is not installed`],
   ['usage', 'how full each account is, read now where it can be'],
   ['add <claude|codex> <name>', 'start adding a new account under <name>: the person signs in, and this answers at once'],
   ['add opencode <name> <provider> [--key]', "start signing in to <provider> for the account <name>, a new one where there is none; --key: with the API key on standard input, at once"],
@@ -42,7 +42,7 @@ export interface CliIo {
   stderr: (line: string) => void
   /** The user's environment. Default `process.env`. */
   env?: NodeJS.ProcessEnv
-  /** The distribution's plugins, of a process that has them loaded: their coding agents' accounts, and the settings that name an account. Default the ones handed down in {@link env}. */
+  /** The distribution's plugins, of a process that has them loaded: their agent providers' accounts, and the settings that name an account. Default the ones handed down in {@link env}. */
   plugins?: AccountPlugins
   /** What adding and removing reach for, for tests. Default the logins of {@link env}. */
   wiring?: LoginWiring
@@ -79,7 +79,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     io.stdout(USAGE)
     return 0
   }
-  // The lists are the coding agents' of the OpenAgent that started this command: with none handed down, there is none.
+  // The lists are the agent providers' of the OpenAgent that started this command: with none handed down, there is none.
   const plugins = io.plugins ?? (await loadHandedDown(env)) ?? createPlugins([])
   const wiring = io.wiring ?? loginWiring(plugins, env)
   if (COMMANDS.has(command ?? '') && (await wiring.logins()).length === 0) return refuse(new UnknownAgent(undefined, []).message)
@@ -97,7 +97,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     await runAdding(logins!, name!, wiring, stop.signal, provider)
     return 0
   }
-  // The list a command names, among the coding agents' lists: one of no agent here is a command that cannot be read.
+  // The list a command names, among the agent providers' lists: one of no agent here is a command that cannot be read.
   const logins = agent === undefined || !COMMANDS.has(command ?? '') ? undefined : (await wiring.logins()).find(one => one.list === agent)
   if (!logins) return misread()
   const list = logins.list
@@ -125,7 +125,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       return refuse(err instanceof Error ? err.message : String(err))
     }
     // The person's profiles that name it name it still.
-    const driver = (await codingAgents(plugins).catch(() => [])).find(one => one.accounts?.list === list)
+    const driver = (await agentProviders(plugins).catch(() => [])).find(one => one.accounts?.list === list)
     if (driver) await renameInProfiles(plugins.settings, driver, name, argv[3]!.trim())
     return answer(await listed(logins, wiring))
   }

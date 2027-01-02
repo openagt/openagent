@@ -35,13 +35,13 @@ export function configFile(repo: string): string {
   return join(repo, RUNNER_DIR, RUNNER_CONFIG)
 }
 
-/** The person's own setup, whole: what a coding agent loads when started by hand. */
+/** The person's own setup, whole: what an agent provider loads when started by hand. */
 export const OWN_SETUP: PersonalSetup = { memory: true, connectors: true, skills: true }
 
 /**
  * Which parts of the person's own setup this computer's sessions load: the `personal:` map in the
  * config, one line per part (`memory: off`). A part is on unless its line says off, so a session
- * loads what the coding agent loads when started by hand; anything else in the map is said on
+ * loads what the agent provider loads when started by hand; anything else in the map is said on
  * `log` and changes nothing.
  */
 export async function readPersonal(repo: string, log: (line: string) => void): Promise<PersonalSetup> {

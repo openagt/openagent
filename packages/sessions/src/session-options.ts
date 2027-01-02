@@ -41,15 +41,15 @@ export function contextPickOf(value: unknown): ContextPick | undefined {
 /** The pick of no account, over one the session's profile has: its session starts on the first with room, as where none is picked. No account goes by it, as one needs a name. */
 export const AUTOMATIC_ACCOUNT = ''
 
-/** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
+/** agent-driver's slice: the agent provider, its model and effort, its context cap, and the accounts its turns take. */
 export interface AgentDriverOptions {
-  /** The coding agent, by its id (`claude-code`, `codex`, `opencode`). */
+  /** The agent provider, by its id (`claude-code`, `codex`, `opencode`). */
   driver?: string
   model?: string
   effort?: string
   /** How much conversation the session holds before its agent compacts it: tokens, or the model's full window; sessions' own default when absent. */
   context?: ContextPick
-  /** The account of the coding agent's the session starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
+  /** The account of the agent provider's the session starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
   account?: string
   /** The Claude accounts the session's turns take, as the Accounts page names them; every one of the computer's when none is named. With none of those named on it, the session does not start. */
   claude?: string[]
@@ -59,10 +59,10 @@ export interface AgentDriverOptions {
   opencode?: string[]
 }
 
-/** What one coding agent starts on. */
+/** What one agent provider starts on. */
 export type AgentPicks = Pick<AgentDriverOptions, 'model' | 'effort' | 'account'>
 
-/** agent-driver's slice of a profile: the coding agent a session starts on, and what each one starts on, by its id, whichever it is (#3232). */
+/** agent-driver's slice of a profile: the agent provider a session starts on, and what each one starts on, by its id, whichever it is (#3232). */
 export type ProfileAgentOptions = Omit<AgentDriverOptions, keyof AgentPicks> & { agents?: Record<string, AgentPicks> }
 
 /** profiles' slice: the profile the session is on, whose options it gets under the ones picked for it. */

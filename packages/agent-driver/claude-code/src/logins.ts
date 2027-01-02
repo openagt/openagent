@@ -8,7 +8,7 @@ import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir,
 import { claudeUsagePath, keptClaudeReading, readClaudeUsage } from './claude-code-usage.js'
 import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 
-// Claude Code's accounts (`CodingAgent.accounts`, the list `claude`): the person's own login, which
+// Claude Code's accounts (`AgentProvider.accounts`, the list `claude`): the person's own login, which
 // Claude Code keeps, and the ones added beside it, each a whole login of Claude Code's own in a
 // folder of its own (`claude auth login`, `claude-accounts.ts`), which Claude Code renews as it
 // uses it, until the login reaches its time limit. Removing one from the list signs it out there and

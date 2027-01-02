@@ -18,7 +18,7 @@ import { tokenWords } from './ContextCircle.js'
 // mark, its name, how long it worked), what waits on the person and what failed first; and under
 // the list the one a row opened, here or in the chat, as Claude Code on the web shows a subagent:
 // the whole prompt it was given, what it runs on, what it said and did, and what that came to. A
-// card says a row whole. A subagent is one the coding agent started inside its session: it is read
+// card says a row whole. A subagent is one the agent provider started inside its session: it is read
 // out of the main agent's log, where its events are, and has no page, no branch and no Stop of its
 // own.
 /**
@@ -188,7 +188,7 @@ type Session = { projectId: string; sessionId: string }
 
 /**
  * One subagent, one line: its state's mark, its name and how long it worked, the compact row of the
- * pane's lists (ui/look/spacing.md 3), and while it works its ■ where its coding agent can stop it
+ * pane's lists (ui/look/spacing.md 3), and while it works its ■ where its agent provider can stop it
  * alone. One that failed is one line too: nothing says why.
  */
 function SubagentItem({ row, session, open, onPick }: { row: SubagentRow; session: Session; open: boolean; onPick: (key: string) => void }) {

@@ -33,10 +33,10 @@ test("a session's menu is told what its row in a list is not: its agent session,
   try {
     const log: SessionEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false },
-      { kind: 'coding-agent-session', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' },
+      { kind: 'agent-provider-session', agentProviderSessionId: 's-1', agentProviderSessionLink: 'https://claude.ai/code/s-1' },
     ]
-    const sessions = sessionsWith({ summary: { id: HERE, folder: folder, codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' } }, log })
-    assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', codingAgentSessionId: 's-1', codingAgentSessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
+    const sessions = sessionsWith({ summary: { id: HERE, folder: folder, agentProviderSession: { id: 's-1', resume: 'claude --resume s-1' } }, log })
+    assert.deepEqual(await menuFactsOf(sessions, rpcHost(), HERE), { session: { workspace: '/w', agentProviderSessionId: 's-1', agentProviderSessionLink: 'https://claude.ai/code/s-1' }, resumeCommand: 'claude --resume s-1', ownFolder: true })
     // Its log not there yet, and its folder gone.
     assert.deepEqual(await menuFactsOf(sessionsWith({ summary: { id: HERE, folder: join(folder, 'gone') } }), rpcHost(), HERE), { session: null, ownFolder: false })
     assert.equal(await menuFactsOf(sessions, rpcHost(), GONE), null)
@@ -59,7 +59,7 @@ test("a session's folder is where its work is while that is there; none for one 
   }
 })
 
-test('what sessions are doing is read of the ones at work alone, each with its coding agent; one that did nothing yet has no entry', async () => {
+test('what sessions are doing is read of the ones at work alone, each with its agent provider; one that did nothing yet has no entry', async () => {
   const step: SessionEvent = { kind: 'driver', event: { type: 'action', label: 'Read', detail: 'a.ts' } }
   const [working, idle, over] = ['2026-11-19T11-00-01-000Z', '2026-11-19T11-00-02-000Z', '2026-11-19T11-00-03-000Z'] as const
   const sessions = sessionsWith(

@@ -8,7 +8,7 @@ import type { AccountRotation } from '@openagt/agent-driver'
 import { CodexDriver, type CodexDriverOptions } from './codex.js'
 import { codexAgent } from './agent.js'
 
-// Codex as the coding agent a session is on.
+// Codex as the agent provider a session is on.
 
 const personal = { memory: true, connectors: true, skills: true }
 const notRoot = () => false

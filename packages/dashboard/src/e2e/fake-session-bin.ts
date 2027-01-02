@@ -9,7 +9,7 @@
 // agent-driver's scripted FakeDriver with the real session log and the real inbox, records the
 // session through the `logs` skill, and reclaims the copy by the branches
 // rule. So every file the dashboard reads is written by the same code a real session writes it with;
-// only the coding agent is scripted.
+// only the agent provider is scripted.
 //
 // The prompt scripts the agent, by the words in it:
 //   "hold"    the session waits for `<own folder>/.openagent/go` before its first turn, so a story
@@ -17,29 +17,29 @@
 //   "ask"     the first turn ends on a question, so the session ends `waiting`; with "questions", on
 //             several asked at once;
 //   "commit"  the session commits a file, so its branch holds work to push;
-//   "edit"    the session's coding agent reads the copy's README.md and adds a line to it, each a
+//   "edit"    the session's agent reads the copy's README.md and adds a line to it, each a
 //             call that names the file by its whole path, as Claude Code's do;
-//   "agents"  the session's coding agent starts subagents of its own, one of which fails, and the session
+//   "agents"  the session's agent starts subagents of its own, one of which fails, and the session
 //             keeps working until it is stopped; "many" starts more of them;
-//   "background" the session's coding agent leaves the test run going in the background and waits on
+//   "background" the session's agent leaves the test run going in the background and waits on
 //             it, until `<own folder>/.openagent/go` (the session passes) or it is stopped;
-//   "leave"   the session's coding agent leaves a small web server running in the background, as a
+//   "leave"   the session's agent leaves a small web server running in the background, as a
 //             session that shows a mock does, and ends: the server lives on, marked with the session's
 //             id, until it is stopped or the project's folder is gone (#2608);
 //   "fails"   the session fails;
-//   "images"  the session's coding agent makes two images in the copy, logo.svg and chart.png, with
+//   "images"  the session's agent makes two images in the copy, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, the chart once more by a link as
 //             ChatGPT hands over a file (`sandbox:`), beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
 //             `<own folder>/.openagent/go` before its reply, so its turn is certainly still going on;
-//   "scratch" the session's coding agent keeps a log and a screenshot in its session's scratch folder,
+//   "scratch" the session's agent keeps a log and a screenshot in its session's scratch folder,
 //             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
-//   "design"  the session's coding agent puts a design with the designs command, its design.json first,
+//   "design"  the session's agent puts a design with the designs command, its design.json first,
 //             then its boards one by one, as the designs skill asks; with "unfinished", it waits for
 //             `<own folder>/.openagent/go` before its last board, so it is certainly still writing it;
 //   "commented on the design"  a person asked about a design from its canvas (`@openagt/designs`'s
-//             message): the coding agent puts a board answering it, beside the one asked about,
+//             message): the agent provider puts a board answering it, beside the one asked about,
 //             and answers in the comment's thread, with the real designs command. Asked for
 //             another try at it ("Rethink this"), it does the same in another colour.
 import { existsSync } from 'node:fs'
@@ -107,7 +107,7 @@ const GO = join(OWN, OPENAGENT_DIR, 'go')
 
 /** Why a session that fails failed. */
 const FAILURE = 'Chrome did not start'
-/** The subagents an `agents` session's coding agent starts inside its session: its name, whether it is still at work, ended or failed, and how many seconds it works first. */
+/** The subagents an `agents` session's agent starts inside its session: its name, whether it is still at work, ended or failed, and how many seconds it works first. */
 const CALL_SUBAGENTS: Array<[string, 'working' | 'ended' | 'failed', number]> = [
   ['Find colours written by hand', 'working', 0],
   ['Settings page in dark', 'ended', 14],
@@ -140,7 +140,7 @@ setInterval(() => { if (!existsSync(folder)) process.exit(0) }, 1000)
 setTimeout(() => process.exit(0), 3_600_000)
 `
 
-/** What a `leave` session's coding agent does: starts the server in the background, carrying the session's mark as agent-runner's processes do, and says so. */
+/** What a `leave` session's agent does: starts the server in the background, carrying the session's mark as agent-runner's processes do, and says so. */
 async function leaveServer(prompt: string, log: SessionLog, repo: string, id: string, extras: PromptExtras): Promise<string> {
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Bash', detail: 'node mock-server.js &', summary: 'Serve the mock', id: 'toolu_serve' })
@@ -151,7 +151,7 @@ async function leaveServer(prompt: string, log: SessionLog, repo: string, id: st
   return said
 }
 
-/** What an `edit` session's coding agent does: reads the copy's README.md, adds a line to it, and says so. */
+/** What an `edit` session's agent does: reads the copy's README.md, adds a line to it, and says so. */
 async function editReadme(prompt: string, log: SessionLog, workspace: string, extras: PromptExtras): Promise<string> {
   const readme = join(workspace, 'README.md')
   const was = await readFile(readme, 'utf8')
@@ -207,7 +207,7 @@ function screenshot(): Buffer {
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="60" fill="#d62828"/><polygon fill="#fff" points="64,20 74.6,49.4 105.8,50.4 81.1,69.6 89.9,99.6 64,82 38.1,99.6 46.9,69.6 22.2,50.4 53.4,49.4"/></svg>\n'
 
 /**
- * What an `images` session's coding agent does: makes logo.svg and chart.png in the copy with one
+ * What an `images` session's agent does: makes logo.svg and chart.png in the copy with one
  * command, reads a screenshot it then deletes, and names the images in its reply; with
  * `unfinished`, its reply waits for `go` in the session's own folder.
  */
@@ -258,7 +258,7 @@ async function showImages(prompt: string, log: SessionLog, workspace: string, ex
   return said
 }
 
-/** What a `scratch` session's coding agent does: keeps a log and a screenshot in its scratch folder, its TMPDIR, and says where. */
+/** What a `scratch` session's agent does: keeps a log and a screenshot in its scratch folder, its TMPDIR, and says where. */
 async function keepScratch(prompt: string, log: SessionLog, id: string, extras: PromptExtras): Promise<string> {
   await log.record(startEvent(prompt, extras))
   const scratch = await openScratch(sessionsHome(), id)
@@ -274,7 +274,7 @@ async function keepScratch(prompt: string, log: SessionLog, id: string, extras: 
 }
 
 /**
- * What an `agents` session does before it holds: its prompt, a word on the plan, and its coding agent's
+ * What an `agents` session does before it holds: its prompt, a word on the plan, and its agent provider's
  * own subagents (each a `subagent` event and the steps it took).
  */
 async function startSubagents(prompt: string, log: SessionLog, signal: AbortSignal, extras: PromptExtras): Promise<() => Promise<void>> {
@@ -367,8 +367,8 @@ async function session(id: string, workspace: string, prompt: string, card: Omit
       return `done: ${words(said)}`
     },
   })
-  const codingAgentSession = await driver.start({ cwd: workspace, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
-  const log = codingAgentSession.log!
+  const agentProviderSession = await driver.start({ cwd: workspace, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
+  const log = agentProviderSession.log!
   if (!continued) {
     // Its record while it works, as agent-runner has one: a rename is kept there. It lists the session as running, so it comes
     // only once a Stop is handled and the live card is there, which a message to a working session needs.
@@ -451,7 +451,7 @@ async function session(id: string, workspace: string, prompt: string, card: Omit
     if (answers) lastText = await answerComment(words(prompt), log, workspace, id, extras)
     const designs = prompt.includes('design') && !continued && !answers
     if (designs) lastText = await drawDesign(prompt, log, workspace, id, extras, stop.signal)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await codingAgentSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await agentProviderSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
   } catch {
     status = 'failed'
   }
@@ -477,7 +477,7 @@ async function session(id: string, workspace: string, prompt: string, card: Omit
 }
 
 /**
- * What a `design` session's coding agent does: says what it draws, puts the design's design.json with
+ * What a `design` session's agent does: says what it draws, puts the design's design.json with
  * the designs command, then each board, a moment apart, as a person watches them fill in; with
  * `unfinished`, its last board waits for `go` in the session's own folder. The real designs command
  * does each put: the chat draws the design's card by what the command notes of it.
@@ -522,7 +522,7 @@ async function designsCommand(args: string[], cwd: string, id: string, stdin?: s
 }
 
 /**
- * What the coding agent does with a person's ask from a design's canvas, as the designs skill asks:
+ * What the agent does with a person's ask from a design's canvas, as the designs skill asks:
  * reads the design, gets it as it is now (a person may have changed a board by hand, or renamed,
  * copied or deleted one), puts a new board beside the one asked about, the element asked about marked out in it, and answers in the
  * comment's thread. The real designs command does each.
@@ -576,7 +576,7 @@ async function main(): Promise<void> {
     const workspace = inFolder ? { path: repo } : await createCopy(repo, { sessionId: sessionId }, git)
     // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused sessions of this computer by it.
     const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: workspace.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
-    // The coding agent named as agent-runner names it, its default when the start named none.
+    // The agent provider named as agent-runner names it, its default when the start named none.
     await session(sessionId, workspace.path, prompt, { id: sessionId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in workspace ? { branch: workspace.branch } : {}), caller }, false)
     return
   }

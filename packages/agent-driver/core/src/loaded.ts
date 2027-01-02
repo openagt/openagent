@@ -128,7 +128,7 @@ function withKnownText({ name, note, text, kept, items }: GivenItem, was: GivenI
 }
 
 /**
- * The lines with `word` in the file a coding agent's program keeps a conversation in (JSON, one object a line). Its
+ * The lines with `word` in the file an agent provider's program keeps a conversation in (JSON, one object a line). Its
  * format is the program's own, and may change: a reader takes what it knows, and none of a file that cannot be read.
  */
 export function conversationLines(path: string, word: string): Record<string, unknown>[] {

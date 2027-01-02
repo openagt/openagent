@@ -1,23 +1,23 @@
 // sessions' UI (#2394): the package's `./dashboard` export. The pages of sessions, a project's "New
 // agent session" page and one session's own, with the Overview's box that starts one (`pages/`); and
-// everything the dashboard shows of the coding agents: the control under the message box that picks the agent, its model and how hard
-// it thinks (and says them in a session); the Overview's card of the agents at work; Settings › Coding agent;
-// the coding agents' versions and their updates, in Settings › Updates; the accounts, on the Accounts page and, with what to do about the
+// everything the dashboard shows of the agent providers: the control under the message box that picks the agent, its model and how hard
+// it thinks (and says them in a session); the Overview's card of the agents at work; Settings › Sessions;
+// the agent providers' versions and their updates, in Settings › Updates; the accounts, on the Accounts page and, with what to do about the
 // week, in the Overview's Usage card; what sessions left running on this computer, on the Overview and in a session's Activity
 // panel, and a disk almost full, as a notice on the Overview (#2608); the presses that fix what its `ui.attention` items say (installing an agent, adding an
 // account). Each reads through the
 // package's server part, which answers for this computer.
-import { Bot } from 'lucide-react'
+import { MessagesSquare } from 'lucide-react'
 import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
 import { AccountsCard, UsageCard } from './AccountsCard.js'
 import { AgentControl } from './AgentMenu.js'
-import { AgentSettings } from './AgentSettings.js'
 import { AgentUpdates, agentsUpToDate } from './AgentUpdates.js'
 import { AtWork } from './AtWork.js'
 import { LeftPart, LeftRunningCard } from './LeftRunning.js'
 import { DiskNotice } from './DiskNotice.js'
+import { SessionsSettings } from './SessionsSettings.js'
 import { connectFix, installFix } from './setup.js'
-import { AGENT_SETTINGS } from '../src/in-dashboard/attention-items.js'
+import { SESSIONS_SETTINGS } from '../src/in-dashboard/attention-items.js'
 import { SessionPages } from './pages/components/SessionPages.js'
 import { OverviewStart } from './pages/components/OverviewStart.js'
 import { projectSessions } from './parts/server.js'
@@ -33,9 +33,9 @@ export default defineUiModule({
       { place: 'chat.part', at: 'activity', id: 'left-running', order: 10, View: LeftPart },
       { place: 'overview.card', notice: true, id: 'low-disk', View: DiskNotice },
       { place: 'overview.card', id: 'accounts', label: 'Usage', order: CARD_ORDER.DAILY, width: '1/2', minWidth: '1/3', View: UsageCard },
-      { place: 'settings.section', id: AGENT_SETTINGS, title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },
-      { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: agentsUpToDate, View: AgentUpdates },
-      { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Coding agent accounts', order: 40, View: () => <AccountsCard /> },
+      { place: 'settings.section', id: SESSIONS_SETTINGS, title: 'Sessions', icon: MessagesSquare, order: 40, View: SessionsSettings },
+      { place: 'settings.section', in: 'updates', id: 'agents', title: 'Agent providers', upToDate: agentsUpToDate, View: AgentUpdates },
+      { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Agent provider accounts', order: 40, View: () => <AccountsCard /> },
     ],
     'ui.action': [installFix, connectFix],
     'ui.sessions': {

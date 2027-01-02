@@ -25,7 +25,7 @@ export interface Preferences {
   recentsSort?: 'prompted' | 'created' | 'updated' | 'name'
   /**
    * What a row of the sidebar's list shows beside the session's name and age: whose session it is
-   * (`recentsPerson`) and which coding agent ran it (`recentsAgent`). **Absent = neither**: the
+   * (`recentsPerson`) and which agent provider ran it (`recentsAgent`). **Absent = neither**: the
    * row's hover says both, and a row is its name first.
    */
   recentsPerson?: boolean

@@ -32,7 +32,7 @@ const KINDS = {
 
 type Kind = keyof typeof KINDS
 
-/** The kinds the coding agents read: what a message may go with. */
+/** The kinds the agent providers read: what a message may go with. */
 const AGENT_KINDS: readonly Kind[] = ['png', 'jpg', 'gif', 'webp']
 
 /** The media types the store takes. */
@@ -53,7 +53,7 @@ export function isImageName(name: unknown): name is string {
   return typeof name === 'string' && NAME.test(name)
 }
 
-/** Whether the image `name` is of a kind the coding agents read, which a message may go with. */
+/** Whether the image `name` is of a kind the agent providers read, which a message may go with. */
 export function isAgentImage(name: string): boolean {
   return isImageName(name) && AGENT_KINDS.includes(imageKind(name))
 }

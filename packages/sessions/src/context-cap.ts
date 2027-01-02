@@ -16,7 +16,7 @@ export function capWords(tokens: number): string {
 
 /**
  * The caps offered for a model whose window is `window` tokens (#2598): the ones under it, as a cap
- * at or above it is the model's full window (neither coding agent is told one then). All of them
+ * at or above it is the model's full window (neither agent provider is told one then). All of them
  * where nobody said the window.
  */
 export function capsUnder(window: number | undefined): number[] {

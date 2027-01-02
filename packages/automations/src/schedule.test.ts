@@ -60,7 +60,7 @@ test('an automation paces by time with `every`, alone or beside a check, the key
   assert.deepEqual(read('a', skill('a', 'schedule:\n  every: 6h\n  when: npx queue\n').replaceAll('\n', '\r\n')).automations, [{ name: 'a', when: 'npx queue', every: parseInterval('6h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] }])
 })
 
-test("an automation may name the coding agent and the model its skill is made for; which agents can run an automation is whose own skills folder holds its skill, and the agent it is made for is the one it names, else Claude Code when it can, else the one that can", () => {
+test("an automation may name the agent provider and the model its skill is made for; which agents can run an automation is whose own skills folder holds its skill, and the agent it is made for is the one it names, else Claude Code when it can, else the one that can", () => {
   assert.deepEqual(read('update-tickets', skill('update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')).automations, [{ name: 'update-tickets', every: parseInterval('15m')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE], model: 'haiku' }])
   assert.deepEqual(skillSchedule('review', skill('review', 'schedule:\n  every: 1d\n  agent: codex\n  model: gpt-5.5\n'), AGENTS).automations, [{ name: 'review', every: parseInterval('1d')!, cap: 1, dir: AGENTS, dirs: [AGENTS], agent: 'codex', model: 'gpt-5.5' }])
   // Each automation of a skill with several modes says its own.
@@ -133,9 +133,9 @@ test('a schedule the reader cannot read gives no automation and says why, the au
   assert.deepEqual(why('schedule:\n  every: 1h\n  word: Quick Wins\n'), refused('word is one word of lower-case letters, digits and dashes'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  agent: cursor\n'), refused('agent is one of claude-code, codex, opencode'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  agent: [codex]\n'), refused('agent is one of claude-code, codex, opencode'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  model: opus 5\n'), refused('model is one word, the id its coding agent knows the model by'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  model: ""\n'), refused('model is one word, the id its coding agent knows the model by'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  model: 5\n'), refused('model is one word, the id its coding agent knows the model by'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  model: opus 5\n'), refused('model is one word, the id its agent provider knows the model by'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  model: ""\n'), refused('model is one word, the id its agent provider knows the model by'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  model: 5\n'), refused('model is one word, the id its agent provider knows the model by'))
   assert.deepEqual(why('schedule: daily\n'), refused('an automation is a list of keys'))
   assert.deepEqual(why('schedule: []\n'), refused('the schedule is empty'))
   assert.deepEqual(why('schedule:\n'), refused('the schedule is empty'))
@@ -147,7 +147,7 @@ test('a schedule the reader cannot read gives no automation and says why, the au
   assert.deepEqual(read('a', '---\nname: a\ndescription: Use when: asked\n  schedule: later\n---\nDo.\n'), { automations: [], unreadable: [] })
 })
 
-test("the schedule is read from both folders a coding agent reads skills from, each skill once, from Claude Code's folder first, in name order; a linked skill folder is read like a plain one", async () => {
+test("the schedule is read from both folders an agent provider reads skills from, each skill once, from Claude Code's folder first, in name order; a linked skill folder is read like a plain one", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-skills-'))
   const write = async (dir: string, name: string, frontMatter: string): Promise<void> => {
     await mkdir(join(repo, dir, name), { recursive: true })
@@ -199,7 +199,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
   }
 })
 
-test("the skills the plugins on in the project give its sessions schedule automations too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
+test("the skills the plugins on in the project give its sessions schedule automations too, which any agent provider can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-plugins-'))
   const packages = await mkdtemp(join(tmpdir(), 'scheduler-plugin-packages-'))
   const write = async (root: string, name: string, frontMatter: string): Promise<string> => {
@@ -334,7 +334,7 @@ test("the automations a person keeps on this computer are read after the skills,
   }
 })
 
-test('an automation may have its check print one item per session: it needs the check, and names a coding agent and a model as any automation, for the sessions it starts', () => {
+test('an automation may have its check print one item per session: it needs the check, and names an agent provider and a model as any automation, for the sessions it starts', () => {
   assert.deepEqual(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  agents: 3\n  agent: codex\n')), { automations: [{ name: 'reply', when: 'npx replies', cap: 3, dir: CLAUDE, dirs: [CLAUDE], agent: 'codex', each: true }], unreadable: [] })
   // A pace beside the check holds as on any automation, counted from the automation's last start or resume.
   assert.equal(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  every: 10m\n')).automations[0]!.every?.text, '10m')

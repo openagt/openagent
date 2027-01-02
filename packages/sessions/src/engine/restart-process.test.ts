@@ -19,8 +19,8 @@ import { removeRepo, testRepo } from './test-repo.js'
 
 // An OpenAgent restart (#2452), with real processes: each session is this package's own `agent-runner`,
 // spawned detached as the dashboard spawns it, its agent a stand-in CLI of the test's (a script that
-// talks JSON lines) driven through the real process handling (`coding-agent-turn.ts`). The pause is the
-// real signal to the session's process; the resume a real process of its own. Only the coding agent is
+// talks JSON lines) driven through the real process handling (`agent-provider-turn.ts`). The pause is the
+// real signal to the session's process; the resume a real process of its own. Only the agent provider is
 // a stand-in: no test runs a real one.
 
 /**
@@ -42,12 +42,12 @@ createInterface({ input: process.stdin }).on('line', raw => {
   if (line.type === 'prompt') {
     appendFileSync(dir + '/prompts.jsonl', JSON.stringify(line.text) + '\\n')
     if (line.text.includes('[background]')) {
-      // A command in the background, in the agent's process group, as a coding agent's are.
+      // A command in the background, in the agent's process group, as an agent provider's are.
       background = spawn('sleep', ['300'], { stdio: 'ignore' })
       writeFileSync(dir + '/background.pid', String(background.pid))
       say({ type: 'idle', command: 'sleep 300' })
     } else if (line.text.includes('[fail]')) {
-      say({ type: 'coding-agent-session' })
+      say({ type: 'agent-provider-session' })
       setInterval(() => existsSync(dir + '/fail') && process.exit(1), 20)
     } else if (line.text.includes('[slow]')) {
       working = true
@@ -72,7 +72,7 @@ function distribution(): string {
   const built = (path: string): string => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href)
   return `
 import { sessionsWith } from ${built('engine/module.js')}
-import { attachLog, finishTurn, makeEmit, runCodingAgentTurn } from ${at('@openagt/agent-driver')}
+import { attachLog, finishTurn, makeEmit, runAgentProviderTurn } from ${at('@openagt/agent-driver')}
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 
@@ -87,13 +87,13 @@ class Parser {
   push(raw) {
     const line = JSON.parse(raw)
     if (line.type === 'text') { this.text = line.text; return [{ type: 'text', text: line.text }] }
-    if (line.type === 'coding-agent-session') return [{ type: 'coding-agent-session', codingAgentSessionId: 'stand-in-1' }]
+    if (line.type === 'agent-provider-session') return [{ type: 'agent-provider-session', agentProviderSessionId: 'stand-in-1' }]
     if (line.type === 'stopped') this.stoppedTurn = true
     if (line.type === 'idle') this.idleOn = line.command
     return []
   }
   running() { return this.idleOn !== undefined ? [this.idleOn] : [] }
-  result() { return { text: this.text, codingAgentSessionId: 'stand-in-1', ...(this.stoppedTurn ? { stopped: true } : {}) } }
+  result() { return { text: this.text, agentProviderSessionId: 'stand-in-1', ...(this.stoppedTurn ? { stopped: true } : {}) } }
   stop() {
     if (this.idleOn === undefined) {
       this.io.write(JSON.stringify({ type: 'interrupt' }))
@@ -117,7 +117,7 @@ class Session {
   async prompt(text, opts = {}) {
     appendFileSync(process.env.STAND_IN_DIR + '/resumed.jsonl', JSON.stringify(opts.resume === true) + '\\n')
     const emit = makeEmit(this.opts.onEvent, 'stand-in')
-    const turn = await runCodingAgentTurn({
+    const turn = await runAgentProviderTurn({
       bin: process.execPath, args: [cli], cwd: this.cwd, env: process.env, prompt: text, spawn, emit,
       signals: this.opts.signal ? [this.opts.signal] : [], parser: new Parser(text), driver: 'stand-in',
       ...(this.opts.stop ? { stop: this.opts.stop } : {}), ...(opts.inbox ? { inbox: opts.inbox } : {}),

@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FakeDriver, type FakeCodingAgentSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, type FakeAgentProviderSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,10 +11,10 @@ import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, names
 // asking is a session of its own that never touches the session's record.
 
 /** A fake agent that answers with `said` and records how it was started. */
-function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeCodingAgentSession[] } {
+function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeAgentProviderSession[] } {
   const fake = new FakeDriver({ respond: () => said })
   const starts: DriverStartOptions[] = []
-  const sessions: FakeCodingAgentSession[] = []
+  const sessions: FakeAgentProviderSession[] = []
   return {
     id: 'claude-code',
     namingModel: 'haiku',
@@ -94,7 +94,7 @@ test('a name that ends in the word "session" is the name before it', () => {
 
 test('a sentence is no name, and neither is an empty answer: the session keeps the person\'s words', () => {
   const asked = 'commit hello.sh'
-  // What a coding agent answered when it was asked in the session's own copy and looked around.
+  // What an agent provider answered when it was asked in the session's own copy and looked around.
   assert.equal(titleOf('The file is hello.sh in the branch agent-2026-10-14T06-27-07-791Z, committed', asked), undefined)
   assert.equal(titleOf('a'.repeat(MAX_TITLE + 20), asked), undefined)
   assert.equal(titleOf('   \n  ', asked), undefined)

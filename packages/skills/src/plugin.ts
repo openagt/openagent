@@ -2,7 +2,7 @@
 // nothing of skills' own, so a plugin's module stays quick to load.
 import type { ModuleDefinition, PackagePlugins, ProjectRef, SessionPlugins } from '@openagt/plugins'
 
-/** A skill a module gives a session: linked where the session works, for every coding agent. */
+/** A skill a module gives a session: linked where the session works, for every agent provider. */
 export interface SessionSkill {
   /** Its name, as its `SKILL.md` front matter says it. */
   name: string
@@ -16,7 +16,7 @@ export interface SessionSkill {
 export interface SkillArgs {
   /** The project the session is in; none for a session with no project. */
   project?: ProjectRef
-  /** The coding agent the session is on (`claude-code`): one with its own ask tool needs no skill that teaches asking. */
+  /** The agent provider the session is on (`claude-code`): one with its own ask tool needs no skill that teaches asking. */
   agent?: { readonly id: string; readonly ownQuestionTool?: boolean }
   /** The session's options, as far as they say which plugins it has. */
   options?: SessionPlugins

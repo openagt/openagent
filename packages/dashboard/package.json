@@ -1,7 +1,7 @@
 {
   "name": "@openagt/dashboard",
   "version": "0.69.0",
-  "description": "OpenAgent: autonomous AI programming. A local dashboard where coding agents work on your repos and hand you the result.",
+  "description": "OpenAgent: autonomous AI programming. A local dashboard where agents work on your repos and hand you the result.",
   "keywords": [
     "ai",
     "agent",

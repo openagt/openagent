@@ -24,11 +24,11 @@ const DISTRIBUTION: DashboardDistribution = [
   // skills: the skills a session gets, linked where it works; Settings › Skills, the skills installed on the
   // computer; and the message box's Skills line.
   { package: '@openagt/skills' },
-  // sessions: the coding agents a session can be on (Claude Code and Codex, the CLIs on this computer),
+  // sessions: the agent providers a session can be on (Claude Code and Codex, the CLIs on this computer),
   // their turns and the session's record, and their accounts with their rotation. This computer's: the
   // accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions' },
-  // opencode, a plugin that starts off, kept per computer: OpenCode as one more coding agent a session can be on.
+  // opencode, a plugin that starts off, kept per computer: OpenCode as one more agent provider a session can be on.
   { package: '@openagt/opencode' },
   // automations: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
   // the Automations page and card; its skill is in every project's sessions.

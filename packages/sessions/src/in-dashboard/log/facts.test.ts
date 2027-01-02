@@ -4,26 +4,26 @@ import { test } from 'node:test'
 import { sessionInfo, agentErrors } from './facts.js'
 import type { SessionEvent } from '../../log/session-event.js'
 
-test('sessionInfo merges the opening session with the latest coding-agent-session link (#431)', () => {
+test('sessionInfo merges the opening session with the latest agent-provider-session link (#431)', () => {
   const events: SessionEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo', fake: false },
-    { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1', codingAgentSessionLink: 'https://claude.ai/code/sess-1' },
+    { kind: 'agent-provider-session', agentProviderSessionId: 'sess-1', agentProviderSessionLink: 'https://claude.ai/code/sess-1' },
   ]
   const info = sessionInfo(events)
-  assert.equal(info?.codingAgentSessionId, 'sess-1')
-  assert.equal(info?.codingAgentSessionLink, 'https://claude.ai/code/sess-1')
+  assert.equal(info?.agentProviderSessionId, 'sess-1')
+  assert.equal(info?.agentProviderSessionLink, 'https://claude.ai/code/sess-1')
   assert.equal(sessionInfo([{ kind: 'log', message: 'x' }]), null)
 })
 
 test('sessionInfo keeps the workspace the session used, so a removed copy is still nameable (#1195)', () => {
   const events: SessionEvent[] = [
     { kind: 'session', driver: 'claude', workspace: '/repo/.openagent/worktrees/session-1', fake: false },
-    { kind: 'coding-agent-session', codingAgentSessionId: 'sess-1' },
+    { kind: 'agent-provider-session', agentProviderSessionId: 'sess-1' },
   ]
-  // The later coding-agent-session must not drop it: the id arrives after the workspace, and it is the
+  // The later agent-provider-session must not drop it: the id arrives after the workspace, and it is the
   // pair together that reopens the session in a terminal.
   assert.equal(sessionInfo(events)?.workspace, '/repo/.openagent/worktrees/session-1')
-  assert.equal(sessionInfo(events)?.codingAgentSessionId, 'sess-1')
+  assert.equal(sessionInfo(events)?.agentProviderSessionId, 'sess-1')
 })
 
 test('agentErrors folds the errors the agent reported, oldest first (#1500)', () => {

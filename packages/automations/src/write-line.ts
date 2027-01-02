@@ -7,7 +7,7 @@ import { LAST_RUN_ENV, OWN_TEXT_MAX, WRITE_LINE_TIMEOUT_MS } from './names.js'
 
 // The shell line of an automation, written from what a person says it waits for ("when someone
 // comments on an issue"): a line printing the new thing is a `gh api … --jq …` only someone who
-// knows the command line writes, and the form's "Write the line" asks the coding agent for it.
+// knows the command line writes, and the form's "Write the line" asks the agent provider for it.
 //
 // The way a session is named (sessions' `engine/title.ts`): one throwaway session, no tools, in an empty
 // folder of its own, one prompt, disposed straight after. A session with tools in the project would
@@ -102,7 +102,7 @@ async function onPath(name: string, path: string): Promise<boolean> {
 }
 
 /**
- * Ask the coding agent for the line. One session with no tools, one prompt, disposed straight
+ * Ask the agent provider for the line. One session with no tools, one prompt, disposed straight
  * after; nothing is saved and nothing is run. Never throws: a slow agent, one not signed in or an
  * answer that is not one line comes back as `failed`, with why.
  */

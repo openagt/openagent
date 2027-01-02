@@ -22,7 +22,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // Start a session in the selected project (#405): a free-text box, where `/` lists the project's
 // commands, and Start (the server part's `start`), which hands it to this computer's
 // sessions. The editor + control row are the shared Composer (#721); this form owns the submit.
-// What would stop the session (a coding agent not installed or signed out) is said before the Start,
+// What would stop the session (an agent provider not installed or signed out) is said before the Start,
 // from the sessions' own check. What a press fixes is a step, as a module's item about the session says it in the check's place (connecting
 // GitHub, connecting the agent), numbered in one card with its press (his pick A, 2026-12-18), not
 // a red error; what no press fixes, a line of its own. All of it is said
@@ -32,7 +32,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // The Context picker (#439/#314) gives the session files to look at: the picked files ride the prompt as
 // one `Context:` line at its end.
 // Under the box, one button opens one menu (BoxMenu.tsx): where the session works (the projects
-// module's list), the coding agent, its model and effort, and the session's setup, every pick the
+// module's list), the agent provider, its model and effort, and the session's setup, every pick the
 // modules' (`composer.control`), which go with the Start in its session options. The form adds its own
 // row to the setup, "When it finishes": what the agent does by itself then (the Auto level): Off, or the project's own folder in its place where the session
 // can work there (#2963), then the levels the modules offer (`composer.auto`), then Open PR and
@@ -172,7 +172,7 @@ export function StartSessionForm({
     } else setRefused(true)
   }
 
-  // A pick changed after a refused start (where it works, the coding agent, the level): the refusal was of the
+  // A pick changed after a refused start (where it works, the agent provider, the level): the refusal was of the
   // picks before, and is dropped, as an edit of the text drops it (#948).
   const picked = JSON.stringify([asked, place ?? null, publishPick])
   const refusedWith = useRef<string | null>(null)

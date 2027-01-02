@@ -10,7 +10,7 @@ export { acquireSessionLock, lockHolder, releaseSessionLock, sessionStderrPath, 
 export { type GitHost, NOW, QUESTION, committingDriver, fakeAccounts, fakeGitHost, linking, testSession, ticking, wrap, type GitHostAccounts } from './engine/session-test-support.js'
 export { resumeSession, runSession } from './engine/session.js'
 export { resumeArgs, runArgs } from './engine/runner.js'
-export { AFRESH_NOTICE, NO_LEVEL_LINE, PAUSED_DETAIL, PUBLISH_LINES, STOPPED_DETAIL, addedLine, earlierWorkLine } from './engine/coding-agent-session.js'
+export { AFRESH_NOTICE, NO_LEVEL_LINE, PAUSED_DETAIL, PUBLISH_LINES, STOPPED_DETAIL, addedLine, earlierWorkLine } from './engine/agent-provider-session.js'
 export { EMPTY_KEPT_MS, sweep } from './engine/sweep.js'
 export { git, readUntimedDiary, removeRepo, testRepo } from './engine/test-repo.js'
 export { NAME_FILE_ENV } from './engine/title.js'

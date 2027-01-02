@@ -52,7 +52,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 // Try again are the owners' alone: a teammate is offered Check again in their place, and the card
 // says who updates (#2859), so an update out with no way to take it does not read as a bug. Last, what
 // else is kept up to date on this computer: the modules' parts (`settings.section` in `updates`, #2755), the
-// coding agents' versions and their updates.
+// agent providers' versions and their updates.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000

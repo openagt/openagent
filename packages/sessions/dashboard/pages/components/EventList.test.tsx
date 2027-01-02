@@ -32,7 +32,7 @@ const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quiet
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
-// message whose question the card asks. Its session is on a coding agent that words its calls.
+// message whose question the card asks. Its session is on an agent provider that words its calls.
 let card = questionCard()
 const render = (ui: ReactElement) => {
   const { modules } = card
@@ -80,7 +80,7 @@ describe('EventList conversation rows', () => {
   test("the agent's session id is not a row: it is plumbing, read by the session's menu", () => {
     const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'hello' } },
-      { kind: 'coding-agent-session', codingAgentSessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
+      { kind: 'agent-provider-session', agentProviderSessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
       { kind: 'driver', event: { type: 'text', text: 'hi' } },
     ]
     render(<EventList events={events} stick={false} />)
@@ -895,13 +895,13 @@ describe('EventList, the session being set up', () => {
     const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as SessionEvent
     const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
     const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
-    const before: SessionEvent[] = [prompt, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has(), said, answer]
-    const { unmount } = render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const before: SessionEvent[] = [prompt, { kind: 'agent-provider-session', agentProviderSessionId: 'a' }, has(), said, answer]
+    const { unmount } = render(<EventList events={[...before, { kind: 'agent-provider-session', agentProviderSessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Context changed'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(listed('Skills', row())).toEqual(['deploy (added)'])
     unmount()
-    render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={[...before, { kind: 'agent-provider-session', agentProviderSessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Sent prompt'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(within(row()).getByRole('region', { name: "Your answer, as sent to the agent" })).toBeTruthy()
@@ -1358,11 +1358,11 @@ describe('EventList screen rows', () => {
   })
 })
 
-// A session's subagents in its chat, the ones its coding agent started: a row where each was started,
+// A session's subagents in its chat, the ones its agent provider started: a row where each was started,
 // read off the log's `subagent` events, and the call and steps of each no row of the session's.
 describe('EventList subagent rows', () => {
   const time = (at: string) => `2026-10-01T10:${at}.000Z`
-  /** A subagent the coding agent starts at `at`: the `Agent` call and the subagent's first event. */
+  /** A subagent the agent provider starts at `at`: the `Agent` call and the subagent's first event. */
   const started = (id: string, name: string, at: string, more: { model?: string } = {}): SessionEvent[] => [
     { kind: 'driver', event: { type: 'action', label: 'Agent', detail: name, id }, at: time(at) },
     { kind: 'driver', event: { type: 'subagent', id, status: 'working', name, ...more }, at: time(at) },
@@ -1435,7 +1435,7 @@ describe('EventList subagent rows', () => {
     expect(text.indexOf('I started one subagent.')).toBeLessThan(text.indexOf('Late task'))
   })
 
-  // What a coding agent's own `Agent` call says in the log, beside the call's own row.
+  // What an agent provider's own `Agent` call says in the log, beside the call's own row.
   const agentCall: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'look around' }, at: '2026-10-01T10:00:00.000Z' },
     { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Map the pages', id: 'toolu_a' }, at: '2026-10-01T10:00:10.000Z' },
@@ -1451,7 +1451,7 @@ describe('EventList subagent rows', () => {
     { kind: 'driver', event: { type: 'text', text: 'It found the server.' }, at: '2026-10-01T10:00:45.000Z' },
   ]
 
-  test("a subagent of the coding agent's own is one row, and its call and what it did are no rows of the session's", () => {
+  test("a subagent of the agent provider's own is one row, and its call and what it did are no rows of the session's", () => {
     const opened: string[] = []
     const { container } = render(<EventList events={agentCall} working onOpenSubagent={key => opened.push(key)} stick={false} />)
     expect(screen.getByText('Map the pages')).toBeTruthy()
@@ -1464,7 +1464,7 @@ describe('EventList subagent rows', () => {
     expect(opened).toEqual(['call:toolu_a'])
   })
 
-  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the session left working is stopped", () => {
+  test("a subagent of the agent provider's own that ended is its row, with what it sent under its name and no row for the message; one the session left working is stopped", () => {
     const { rerender } = render(<EventList events={[...agentCall, ...callEnded]} stick={false} />)
     expect(screen.getByText('It found the server.')).toBeTruthy()
     const card = screen.getByRole('button', { name: 'Open the subagent: Map the pages' })

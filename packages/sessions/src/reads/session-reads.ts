@@ -12,7 +12,7 @@ import type { SessionFacts, SessionStatus, SessionSummary, SessionsWanted } from
 import type { SessionOptions } from '../session-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { contextCapOf } from '../context-cap.js'
-import { logCardFile, logDiaryFile, type CodingAgent } from '@openagt/agent-driver'
+import { logCardFile, logDiaryFile, type AgentProvider } from '@openagt/agent-driver'
 import { byGivenName } from '../given-name.js'
 import { isCommitId, isSessionId, parseSessionCard, startOfId, type AnyDiaryLine, type SessionCard } from '../record.js'
 import { fromDiaryLine } from './session-events.js'
@@ -128,8 +128,8 @@ export interface SessionReadsDeps {
   /** This computer's name, as the cards of its sessions say it. */
   here: string
   isAlive: (pid: number) => boolean
-  /** The coding agents, which say how one of their sessions is picked back up. */
-  agents: () => Promise<readonly CodingAgent[]>
+  /** The agent providers, which say how one of their sessions is picked back up. */
+  agents: () => Promise<readonly AgentProvider[]>
 }
 
 /** A record as a list reads it: with the person it is kept under. */
@@ -177,7 +177,7 @@ function sessionsRead(dir: string, project: string | undefined, ids: readonly st
 /** Every session of `dir`, or the ones `ids` names alone. */
 async function readSessions(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: SessionReadsDeps): Promise<SessionSummary[]> {
   const folders = ids ? (await Promise.all(ids.map(id => folderOf(dir, id)))).filter(folder => folder !== undefined) : await sessionFolders(dir).catch((): OwnFolder[] => [])
-  const [records, agents] = await Promise.all([ids ? findSessions(dir, ids).catch((): Listed[] => []) : keptSessions(dir, folders.map(folder => folder.id)), deps.agents().catch((): CodingAgent[] => [])])
+  const [records, agents] = await Promise.all([ids ? findSessions(dir, ids).catch((): Listed[] => []) : keptSessions(dir, folders.map(folder => folder.id)), deps.agents().catch((): AgentProvider[] => [])])
   const byId = new Map<string, { card: Listed; folder?: OwnFolder }>()
   for (const card of records) if (!ranElsewhere(card)) byId.set(card.id, { card })
   for (const folder of folders) {
@@ -235,12 +235,12 @@ export function copyPullRequests(value: unknown): CopyPullRequest[] | undefined 
   return prs.length > 0 ? prs : undefined
 }
 
-/** Where a summary is read: the project it is in, the branch the session's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and this computer. */
+/** Where a summary is read: the project it is in, the branch the session's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the agent providers, and this computer. */
 interface SummaryAt {
   project: string | undefined
   branch: string | undefined
   folder: string | undefined
-  agents: readonly CodingAgent[]
+  agents: readonly AgentProvider[]
   deps: Pick<SessionReadsDeps, 'here' | 'isAlive'>
 }
 
@@ -256,12 +256,12 @@ function isOptions(options: unknown): options is SessionOptions {
  */
 /**
  * A session's options as its box says them: as it was asked, and where it was asked no agent, model or
- * effort, the ones it ran on (the coding agent's own default model, by its name): a session's model
+ * effort, the ones it ran on (the agent provider's own default model, by its name): a session's model
  * button says what ran, never nothing. Its repos and its Context are the ones its record says it has
  * now: the repos it started with, and the ones it took in while it went on (a repo given with a
  * message, or a project its agent brought in with `add`); the Context it started with, or the one a
  * message gave it since; and so its model and effort, once a message picked others, and the
- * coding agent's account it is on. Its options,
+ * agent provider's account it is on. Its options,
  * written at its start, say none of these.
  */
 function withRan(options: SessionOptions | undefined, card: Listed): { options?: SessionOptions } {
@@ -302,9 +302,9 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
   const published = typeof told === 'string' ? publishedBranch(told) : undefined
   const base = published !== undefined ? `origin/${published}` : told
   const facts: SessionFacts = { ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}), ...(Object.keys(github).length > 0 ? { github } : {}) }
-  const codingAgentSessionId = text(card, 'codingAgentSessionId')
+  const agentProviderSessionId = text(card, 'agentProviderSessionId')
   const workspace = text(card, 'workspace')
-  const resume = codingAgentSessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: codingAgentSessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
+  const resume = agentProviderSessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: agentProviderSessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
   const pid = card.caller?.['pid']
   const ticket = (card as SessionCard & { ticket?: unknown }).ticket
   // The cap its session holds, as the session's own tool keeps its pick: a session it did not start has none.
@@ -343,7 +343,7 @@ function summaryOf(card: Listed, at: SummaryAt): SessionSummary {
     ...(typeof ticket === 'string' ? { ticket } : {}),
     ...(workspace !== undefined ? { workspace } : {}),
     ...(at.folder !== undefined ? { folder: at.folder } : {}),
-    ...(codingAgentSessionId !== undefined ? { codingAgentSession: { id: codingAgentSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
+    ...(agentProviderSessionId !== undefined ? { agentProviderSession: { id: agentProviderSessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
     // Ended clean while the process its card names is alive here: it is saving the session's record and
     // cleaning up its copy, and a row that said "done" through that read as finished with nothing coming.
     ...(card.status === 'done' && typeof pid === 'number' && computer === at.deps.here && at.deps.isAlive(pid) ? { saving: true as const } : {}),

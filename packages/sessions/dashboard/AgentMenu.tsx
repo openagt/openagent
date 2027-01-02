@@ -32,7 +32,7 @@ import { CapItems, FULL_WINDOW, fullWindowWords } from './pages/components/Conte
 import { useAgentsOffered, useDefaults } from './reads.js'
 import type { AgentOffered } from '../src/in-dashboard/server.js'
 
-// The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
+// The agent provider, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
 // every choice in view, one press each. The models are the picked agent's own, so an incompatible
 // pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. Then a row
@@ -43,9 +43,9 @@ import type { AgentOffered } from '../src/in-dashboard/server.js'
 // the level the next session is on are lit, as its start reads them (sessions' `starts-on.ts`).
 //
 // In the launcher a pick is that session's alone, over its profile's (#3072). In a session it says
-// what the session's record keeps, and offers its model and effort among its coding agent's own (#3004),
+// what the session's record keeps, and offers its model and effort among its agent provider's own (#3004),
 // its Context too: a pick goes with the next message. In a profile's editor, over Default's: the
-// coding agent a session starts on, then what each agent starts on, whichever that is (#3232), with
+// agent provider a session starts on, then what each agent starts on, whichever that is (#3232), with
 // the accounts of it that its sessions may take.
 
 /** What is said where no model, or no level, is picked, and none is known. */
@@ -85,7 +85,7 @@ function withSlice(options: SessionOptions, slice: Change<AgentDriverOptions & P
 
 /**
  * A model as the row under the box says it, on the launcher's menu button and in a session alike
- * (his pick): the coding agent's mark, the model's name, and how hard it thinks as smaller, quieter
+ * (his pick): the agent provider's mark, the model's name, and how hard it thinks as smaller, quieter
  * words on the line's middle, neither raised nor a badge.
  */
 export function ModelWords({ logo, name, effort }: { logo?: string | undefined; name?: string | undefined; effort?: string | undefined }) {
@@ -123,7 +123,7 @@ function saidOf(current: AgentOption | undefined, model: string | undefined, lev
   const named = modelLabel(current, model)
   // A model nobody picked is the agent's own default, which a new version of it can change: said, so a change is never a mystery.
   const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default)` : ''
-  return `Coding agent: ${current?.label ?? ''} · Model: ${named ?? NOT_PICKED}${why}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
+  return `Agent provider: ${current?.label ?? ''} · Model: ${named ?? NOT_PICKED}${why}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
 }
 
 /**
@@ -174,7 +174,7 @@ export function AgentControl(props: UiComposerControlProps) {
 
 /**
  * The model and its level in the fewest words, as the box's menu button says them ("Opus 5.5 Low"),
- * after its coding agent's mark, and the account the session takes after a ring of how much of it is left, or
+ * after its agent provider's mark, and the account the session takes after a ring of how much of it is left, or
  * a person's icon before that is read: one icon an entry (#2501, #2674).
  */
 function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined, share: number | undefined): UiSaidEntry[] {
@@ -195,7 +195,7 @@ const FROM_NEXT = 'From your next message on'
 /**
  * In a session, say the agent and coding account from its record, and offer its model and effort
  * (#3004) and its Context (#2598): a pick goes with the next message, and the session goes on with
- * it from that message on, in the same conversation. The models are its coding agent's own: the
+ * it from that message on, in the same conversation. The models are its agent provider's own: the
  * other agent could not open its conversation. A record with no Context is of a session from before
  * sessions were capped, which holds the full window.
  */
@@ -227,13 +227,13 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const account = row?.name ?? shown
   const { left, share } = row ? accountUse(row) : { left: undefined, share: undefined }
   const standing = row && all && standingWords(row, all.now)
-  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, left)}` : ''}` : undefined
+  const words = agent !== undefined ? `Agent provider: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, left)}` : ''}` : undefined
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) {
     if (!loading || driver === undefined) return null
-    return <LoadingRows labels={(['Coding agent', model !== undefined && 'Model', effort !== undefined && 'Effort', 'Context', on !== undefined && 'Account'] as const).filter(label => label !== false)} />
+    return <LoadingRows labels={(['Agent provider', model !== undefined && 'Model', effort !== undefined && 'Effort', 'Context', on !== undefined && 'Account'] as const).filter(label => label !== false)} />
   }
   // A model picked keeps the effort where the new one offers it, else goes at its own default, as the launcher's does. The one it runs,
   // picked again, is no change, whichever of its ids the record names it by.
@@ -245,14 +245,14 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
     <>
       <SetupSaid
         icon={<Bot aria-hidden />}
-        label="Coding agent"
+        label="Agent provider"
         value={
           <span className="flex min-w-0 items-center gap-1.5">
             {agent.logo !== undefined && <PackageLogo svg={agent.logo} className="size-4" />}
             <span className="truncate">{agent.label}</span>
           </span>
         }
-        tip="The coding agent can't be changed once a session has started"
+        tip="The agent provider can't be changed once a session has started"
       />
       {offered !== undefined && offered.models.length > 0 ? (
         <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(model !== was.model ? { note: FROM_NEXT } : {})}>
@@ -349,7 +349,7 @@ function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: Con
   )
 }
 
-/** The coding agents, one press each (his pick A, 2026-11-27); one not installed here is greyed out, its hover saying so. */
+/** The agent providers, one press each (his pick A, 2026-11-27); one not installed here is greyed out, its hover saying so. */
 function AgentRow({ label, agents, current, busy, onAgent }: { label: string; agents: AgentOption[]; current: AgentOption | undefined; busy: boolean; onAgent: (driver: string) => void }) {
   return (
     <SetupRow icon={<Bot aria-hidden />} label={label}>
@@ -370,7 +370,7 @@ function AgentRow({ label, agents, current, busy, onAgent }: { label: string; ag
   )
 }
 
-/** The press that installs each coding agent not on this computer, under the row they are picked in; no row where there is none. `onInstalled` reads the agents again. */
+/** The press that installs each agent provider not on this computer, under the row they are picked in; no row where there is none. `onInstalled` reads the agents again. */
 function InstallRow({ agents, onInstalled }: { agents: AgentOption[]; onInstalled: () => void }) {
   const host = useModuleHost()
   const missing = agents.filter(agent => agent.missing).map(agent => agent.value)
@@ -395,7 +395,7 @@ function modelsNote(agent: AgentOption | undefined): ReactNode {
   )
 }
 
-/** A coding agent's models and the picked model's levels, each a row of segments, one press each. */
+/** An agent provider's models and the picked model's levels, each a row of segments, one press each. */
 function ModelRows({ agent, model, effort, busy, onModel }: { agent: AgentOption | undefined; model: string | undefined; effort: EffortChoice; busy: boolean; onModel: (model: string) => void }) {
   const level = effort.level
   const note = modelsNote(agent)
@@ -464,7 +464,7 @@ function ModelRow({ models, unoffered, model, busy, onModel }: { models: AgentOp
 }
 
 /** The rows, by their labels, each with its icon. */
-const ROW_ICONS = { 'Coding agent': Bot, 'Default coding agent': Bot, Model: Sparkles, Effort: Gauge, Context: Shrink, Account: UserRound }
+const ROW_ICONS = { 'Agent provider': Bot, 'Default agent provider': Bot, Model: Sparkles, Effort: Gauge, Context: Shrink, Account: UserRound }
 
 /** The rows named by `labels` while what they pick from is read, in the order they are drawn in once it is. */
 function LoadingRows({ labels }: { labels: readonly (keyof typeof ROW_ICONS)[] }) {
@@ -541,14 +541,14 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
     <>
       {ready ? (
         <>
-          <AgentRow label="Coding agent" agents={agents} current={current} busy={busy} onAgent={switchAgent} />
+          <AgentRow label="Agent provider" agents={agents} current={current} busy={busy} onAgent={switchAgent} />
           <InstallRow agents={agents} onInstalled={() => void Promise.all([reloadAgents(), reloadDefaults()])} />
           {/* Keep the model in force when explicitly picking its effort. */}
           <ModelRows agent={current} model={on.model} effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }} busy={busy} onModel={model => change({ model, effort: effortOn(agent, model, slice.effort) })} />
           {!agent?.fullWindowOnly && <ContextRow pick={slice.context ?? DEFAULT_CONTEXT_CAP} window={modelWindow(agent, on.model)} modelName={name} busy={busy} onPick={context => change({ context })} />}
         </>
       ) : (
-        <LoadingRows labels={['Coding agent', 'Model', 'Effort', 'Context']} />
+        <LoadingRows labels={['Agent provider', 'Model', 'Effort', 'Context']} />
       )}
       {/* The agent's accounts, where it has more than none. Beside the rows over it, not in them, so its icon turns on as they come in. */}
       {accountsLoading ? (
@@ -570,7 +570,7 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
 }
 
 /**
- * In a profile's editor (Rom's pick A, #3232): the coding agent its sessions start on, then each
+ * In a profile's editor (Rom's pick A, #3232): the agent provider its sessions start on, then each
  * installed agent's rows, whichever that is, so what a session switched to another agent starts on
  * is in view and set without a change of the first. A pick here is over Default's.
  */
@@ -581,7 +581,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
   const slice = profileAgentOver(own, held)
   const { agents: offered, loading: agentsLoading, reload: reloadAgents } = useAgentsOffered(host)
   const { byAgent, loading: defaultsLoading, reload: reloadDefaults } = useDefaults(host, undefined)
-  if (under === undefined || agentsLoading || defaultsLoading) return <LoadingRows labels={['Default coding agent', 'Context']} />
+  if (under === undefined || agentsLoading || defaultsLoading) return <LoadingRows labels={['Default agent provider', 'Context']} />
   const agents = agentOptions(offered)
   if (agents.length === 0) return null
   const agent = offered?.find(one => one.id === slice.driver) ?? offered?.[0]
@@ -589,7 +589,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
   const change = (next: Change<ProfileAgentOptions>): void => onChange(withSlice(options, { ...own, ...next }))
   return (
     <>
-      <AgentRow label="Default coding agent" agents={agents} current={agents.find(one => one.value === agent?.id)} busy={busy} onAgent={driver => change({ driver: driver === held.driver ? undefined : driver })} />
+      <AgentRow label="Default agent provider" agents={agents} current={agents.find(one => one.value === agent?.id)} busy={busy} onAgent={driver => change({ driver: driver === held.driver ? undefined : driver })} />
       <InstallRow agents={agents} onInstalled={() => void Promise.all([reloadAgents(), reloadDefaults()])} />
       {agents
         .filter(one => !one.missing)
@@ -615,7 +615,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
   )
 }
 
-/** One coding agent's rows in a profile's editor: the model, the effort and the account its sessions start on, and the accounts of its `list` they may take (`only`). */
+/** One agent provider's rows in a profile's editor: the model, the effort and the account its sessions start on, and the accounts of its `list` they may take (`only`). */
 function AgentGroup({ id, label, logo, picks, under, defaults, busy, onPick, list, only = [], onOnly = () => {} }: { id: string; label: string; logo: string | undefined; picks: AgentPicks; /** The account Default starts it on, beneath the profile's. */ under: string | undefined; defaults: AgentDefaults; busy: boolean; onPick: (picks: Change<AgentPicks>) => void; list?: string; only?: readonly string[]; onOnly?: (accounts: string[]) => void }) {
   const host = useModuleHost()
   // The models are those of the account it starts on.
@@ -663,7 +663,7 @@ function ProfileAccounts({ label, list, picked, busy, onChange }: { label: strin
 }
 
 /**
- * A coding agent's accounts to pick from, a line of the profile's form whose list ticks them:
+ * An agent provider's accounts to pick from, a line of the profile's form whose list ticks them:
  * "Every account, also new ones", ticked while none is picked, is every one of this computer's,
  * also one added later; one or more ticked, those alone. This
  * computer's own login, signed out, is offered only while it is picked, and says so.

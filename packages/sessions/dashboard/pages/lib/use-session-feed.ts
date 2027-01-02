@@ -112,7 +112,7 @@ export function useSessionFeed(
   // archive that was read counts: before the first read the channel is ahead of nothing.
   const [resumedFor, setResumedFor] = useState<string | null>(null)
   const active = isAgentActive(shown)
-  // A continued session's next leg writes nothing until its coding agent answers (agent-driver's `continuingTurn`):
+  // A continued session's next leg writes nothing until its agent provider answers (agent-driver's `continuingTurn`):
   // an end among the lines the feed had when this page saw the list of sessions say it works, its replay
   // in, is the leg before's. Told by the lines' order, never their times: those are OpenAgent's
   // clock, and this browser's may be another device's.
