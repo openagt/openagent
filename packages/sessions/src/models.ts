@@ -102,10 +102,10 @@ async function askModels(agent: CodingAgent, on: OnAccount): Promise<DriverModel
   return driver.listModels()
 }
 
-/** Two accounts, or one signed in again, are told apart by their name and login. */
+/** Two accounts, or one signed in again, are told apart by their name and login, and by where they are signed in where that is at several providers. */
 function accountKey(logins: AgentLogins | undefined, on: OnAccount): string {
   const first = logins && firstAccountOf(logins, on)
-  return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null]) : ''
+  return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null, ...(logins!.providers?.signedInAt(first, process.env) ?? [])]) : ''
 }
 
 /** What each coding agent answered, kept for this process's life: its models by account, and the ones its program ships with, the same for every account. */

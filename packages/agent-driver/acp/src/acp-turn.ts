@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { callArgument, cutOutput, imageFile, imageMediaType, oneLine, type AgentCliParser, type BackgroundTask, type CliIo, type DriverEvent, type DriverTurn, type DriverUsage, type FileChange, type SeenImage, type SteeredMessage } from '@openagt/agent-driver'
+import { callArgument, cutOutput, imageFile, imageMediaType, oneLine, type AccountReading, type AgentCliParser, type BackgroundTask, type CliIo, type DriverEvent, type DriverTurn, type DriverUsage, type FileChange, type SeenImage, type SteeredMessage } from '@openagt/agent-driver'
 import type { AcpAgent, AcpCall, ChildUpdate } from './acp-agent.js'
 import { lineChanges } from './line-changes.js'
 import { object, RpcClient, text, type Incoming, type Json, type RpcError } from './rpc.js'
@@ -194,6 +194,10 @@ export class AcpTurnParser implements AgentCliParser {
   private answer = ''
   private usage: DriverUsage | undefined
   private failed: string | undefined
+  /** Its account's usage limit is what stopped it. */
+  private limit: Pick<AccountReading, 'resetsAt'> | undefined
+  /** The model it runs on. */
+  private model: string | undefined
   private ended = false
   private stopping = false
   private interrupted = false
@@ -217,6 +221,11 @@ export class AcpTurnParser implements AgentCliParser {
     this.waitMs = waits.waitMs ?? BACKGROUND_WAIT_MS
     this.lookMs = waits.lookMs ?? LOOK_MS
     this.rpc = new RpcClient(line => this.io?.write(line))
+  }
+
+  /** The conversation it continues. */
+  get resumeId(): string | undefined {
+    return this.turn.resumeId
   }
 
   converse(io: CliIo): void {
@@ -294,6 +303,16 @@ export class AcpTurnParser implements AgentCliParser {
     }
   }
 
+  /** What the turn said of the account it ran on. */
+  accountReading(): AccountReading {
+    return {
+      limited: this.limit !== undefined,
+      ...this.limit,
+      ...(this.model !== undefined ? { model: this.model } : {}),
+      ...(this.sessionId !== undefined ? { codingAgentSessionId: this.sessionId } : {}),
+    }
+  }
+
   private onSession(sessionId: string | undefined, result: Json): DriverEvent[] {
     if (sessionId === undefined) return this.fail(`${this.agent.label} opened no conversation`)
     this.sessionId = sessionId
@@ -311,6 +330,7 @@ export class AcpTurnParser implements AgentCliParser {
         this.prompt(promptBlocks(this.turn.text, this.turn.images, this.turn.framing))
         const model = modelOption(onEffort)?.value
         const effort = effortOption(onEffort)?.value
+        this.model = model
         return model === undefined ? [] : [{ type: 'model', model, ...(effort !== undefined && effort !== DEFAULT_EFFORT ? { effort } : {}) }]
       }),
     )
@@ -573,7 +593,10 @@ export class AcpTurnParser implements AgentCliParser {
   }
 
   private request(method: string, params: Json, answered: (result: Json) => DriverEvent[]): void {
-    this.rpc.request(method, params, answered, error => [...this.written(this.own), ...this.fail(refusal(this.agent, error))])
+    this.rpc.request(method, params, answered, error => {
+      this.limit ??= this.agent.limit?.(error)
+      return [...this.written(this.own), ...this.fail(refusal(this.agent, error))]
+    })
   }
 
   private fail(reason: string): DriverEvent[] {

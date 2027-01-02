@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { usageLeft, usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { UsageWindow } from '@openagt/agent-driver/browser'
+import type { AccountLimit, ProviderLogin, UsageWindow } from '@openagt/agent-driver/browser'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 
@@ -44,12 +44,17 @@ export interface AccountRow {
   refused?: string
   /** `next`: the one the next session starts on; `limited`: a limit keeps it out. */
   state?: 'next' | 'limited'
+  /** Each login it holds, for an agent whose account holds one at each of several providers, and what keeps it out at one of those: for that provider's models alone ({@link startingOn}). */
+  logins?: readonly ProviderLogin[]
+  limits?: Readonly<Record<string, AccountLimit>>
 }
 
 export interface AccountsView {
   accounts: AccountRow[]
   /** When it was read, so "resets in 2 h" is counted from the same now. */
   now: number
+  /** Each account holds a login at each of several providers: with none picked a session is on the first of them, and the models are the account's own. */
+  ofProviders?: true
 }
 
 /** An account as `list` says it. */
@@ -63,6 +68,8 @@ interface Listed {
   mine?: boolean
   limitedUntil?: number
   refused?: string
+  limits?: Record<string, AccountLimit>
+  signedInAs?: { logins?: ProviderLogin[] }
   /** The person's Default profile starts sessions on it. */
   picked?: true
 }
@@ -102,10 +109,15 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       ...(account.signedOut ? { signedOut: true as const } : {}),
       windows: accountWindows(usage?.windows ?? []),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
-      ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil, ...(account.refused !== undefined ? { refused: account.refused } : {}) } : {}),
+      ...keptOut(account, now),
+      ...(account.signedInAs?.logins !== undefined ? { logins: account.signedInAs.logins } : {}),
+      ...(account.limits !== undefined ? { limits: account.limits } : {}),
     }
   }))
 }
+
+/** What keeps an account out now, where a limit or its agent's refusal does. */
+const keptOut = ({ limitedUntil, refused }: AccountLimit, now: number): Pick<AccountRow, 'limitedUntil' | 'refused'> => (limitedUntil !== undefined && limitedUntil > now ? { limitedUntil, ...(refused !== undefined ? { refused } : {}) } : {})
 
 /** The rows as sessions try them in that order: which one the next session starts on, and which a limit keeps out. */
 function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
@@ -122,16 +134,18 @@ function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
 /**
  * The accounts as a session that starts on `account` tries them: that one first, where it is there.
  * `only`: the ones it takes at all, by their names, every one when it names none. With none of them
- * there it takes no account, and `missing` names them: such a session does not start.
+ * there it takes no account, and `missing` names them: such a session does not start. `model`: what
+ * keeps an account of several logins out is what does at the provider of that model.
  */
-export function startingOn(view: AccountsView, account: string | undefined, only: readonly string[] = []): AccountsView & { missing?: readonly string[] } {
-  const accounts = only.length > 0 ? view.accounts.filter(one => only.includes(one.id)) : view.accounts
+export function startingOn(view: AccountsView, account: string | undefined, only: readonly string[] = [], model?: string): AccountsView & { missing?: readonly string[] } {
+  const provider = view.ofProviders ? model?.slice(0, model.indexOf('/')) : undefined
+  const accounts = (only.length > 0 ? view.accounts.filter(one => only.includes(one.id)) : view.accounts).map(one => (provider !== undefined ? { ...one, ...keptOut(one.limits?.[provider] ?? {}, view.now) } : one))
   if (accounts.length === 0 && only.length > 0) return { ...view, accounts: [], missing: only }
   return { ...view, accounts: inOrder([...accounts.filter(one => one.id === account), ...accounts.filter(one => one.id !== account)]) }
 }
 
 /**
- * Every list's accounts (`claude`, `codex`), none asked while `on` is off. Who the
+ * Every list's accounts (`claude`, `codex`, `opencode`), none asked while `on` is off. Who the
  * accounts are and which one sessions take first (`list`) is read apart from how full each is
  * (`usage`), which asks each account's usage and takes seconds: the launcher's line names the
  * account with the model from the list alone, and its menu adds how full each is once that is in.
@@ -151,10 +165,11 @@ export function useAllAccounts(
   const views = useMemo(() => {
     if (listed.value === undefined || (!launcher && used.value === undefined)) return undefined
     const now = Date.now()
-    const lists = Object.keys(listed.value).filter(list => list !== 'notInstalled')
+    const lists = Object.keys(listed.value).filter(list => list !== 'notInstalled' && list !== 'ofProviders')
+    const ofProviders = (listed.value['ofProviders'] ?? []) as string[]
     // The launcher's picks, and a profile's, go over the Default profile's there ({@link startingOn}), `Automatic` too: its account is not first by itself.
     const inTurn = (list: string): Listed[] => (launcher ? ((listed.value![list] ?? []) as Listed[]) : pickedFirst((listed.value![list] ?? []) as Listed[]))
-    return Object.fromEntries(lists.map(list => [list, { accounts: accountRows(inTurn(list), (used.value?.[list] ?? []) as Used[], now), now }]))
+    return Object.fromEntries(lists.map(list => [list, { accounts: accountRows(inTurn(list), (used.value?.[list] ?? []) as Used[], now), now, ...(ofProviders.includes(list) ? { ofProviders: true as const } : {}) }]))
   }, [listed.value, used.value, launcher])
   return {
     views,

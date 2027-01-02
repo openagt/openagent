@@ -2,6 +2,7 @@ import { Plus, UserRound } from 'lucide-react'
 import { UsageDot, Segmented, inPlace, usageLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
 import { AUTOMATIC_ACCOUNT } from '../src/session-options.js'
+import { paidBy } from './provider-logins.js'
 import { accountUse, longest, sessionAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a
@@ -43,7 +44,8 @@ export function AccountRing({ account }: { account: AccountRow | undefined }) {
  * agent refused, picked: its agent is asked again, now, whether it still is, as that can end before
  * its time (a bigger plan, a bill paid). After them, in the launcher, a press that adds an account in
  * Settings › Accounts. In a started session, the account it is on is lit, and another picked goes
- * with its next message. Where this computer has none of the accounts the agent profile ticks, the
+ * with its next message. Of an agent whose account holds a login at each of several providers
+ * (OpenCode), which logins the one lit has is said under them, as those pay. Where this computer has none of the accounts the agent profile ticks, the
  * row names them instead.
  */
 export function AgentAccountsRow({
@@ -74,8 +76,10 @@ export function AgentAccountsRow({
   const accounts = sessionAccounts(view)
   const taken = takenAccount(view)
   // Of one account there is nothing to pick.
-  const offersAutomatic = automatic !== undefined && accounts.length > 1
+  const offersAutomatic = automatic !== undefined && accounts.length > 1 && !view.ofProviders
   const lit = value ?? (offersAutomatic && automatic ? AUTOMATIC_ACCOUNT : taken?.id)
+  const on = view.ofProviders ? accounts.find(account => account.id === lit) : undefined
+  const said = [...(on ? [`${on.name}: ${paidBy(on.logins ?? [])}`] : []), ...(note !== undefined ? [note] : [])].join('. ')
   const pick = (id: string): void => {
     onPick(id)
     if (view.accounts.find(account => account.id === id)?.limitedUntil !== undefined) void onRecheck().catch(() => {})
@@ -87,7 +91,7 @@ export function AgentAccountsRow({
       </SetupRow>
     )
   return (
-    <SetupRow icon={<UserRound aria-hidden />} label="Account" {...(note !== undefined ? { note } : {})}>
+    <SetupRow icon={<UserRound aria-hidden />} label="Account" {...(said !== '' ? { note: said } : {})}>
       {/* The press stays beside the accounts: where the row is narrow, the accounts wrap among themselves, as the Model row's do. */}
       <span className="flex min-w-0 items-center gap-1.5">
         <Segmented

@@ -2,11 +2,11 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
-import { writeSession } from '@openagt/sessions'
+import { accountsPath, writeSession } from '@openagt/sessions'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { agentAccounts, agentReady, checkPath, hasDied, sessionHome, runScheduler } from './scheduler.js'
 import { DEFAULT_STATE, readState, switcherOf, updateState, withSwitchedOn, type KeptState, type State } from './state.js'
@@ -103,8 +103,15 @@ test("an automation's signal has its check run at once, not once its check-every
   }
 })
 
-test("an agent with no list of accounts has none: a row on OpenCode is not held back by Claude Code's", () => {
-  assert.deepEqual([agentAccounts('claude-code').length, agentAccounts('codex').length, agentAccounts('opencode').length], [1, 1, 0])
+test("each agent has the accounts of its own list: a row on OpenCode is not held back by Claude Code's", async () => {
+  const limited = Date.now() + 60_000
+  await mkdir(dirname(accountsPath('claude')), { recursive: true })
+  await writeFile(accountsPath('claude'), JSON.stringify({ accounts: [{ name: 'This computer', limitedUntil: limited }] }))
+  try {
+    assert.deepEqual((['claude-code', 'codex', 'opencode'] as const).map(agent => agentAccounts(agent).map(account => account.limitedUntil)), [[limited], [undefined], [undefined]])
+  } finally {
+    await rm(accountsPath('claude'), { force: true })
+  }
 })
 
 test('an agent whose plugin is off cannot start a session, and says to switch it on', async () => {

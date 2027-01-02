@@ -20,6 +20,8 @@ export function text(value: unknown): string | undefined {
 export interface RpcError {
   code: number
   message: string
+  /** What the agent adds, in a shape of its own. */
+  data?: Json
 }
 
 /** What to do with the answer to a request: the events it makes. */
@@ -69,7 +71,7 @@ export class RpcClient {
     this.pending.delete(id as number)
     if (message['error'] === undefined) return waiting.answered(object(message['result']))
     const error = object(message['error'])
-    return waiting.refused({ code: typeof error['code'] === 'number' ? error['code'] : 0, message: text(error['message'])?.trim() ?? 'it gave no reason' })
+    return waiting.refused({ code: typeof error['code'] === 'number' ? error['code'] : 0, message: text(error['message'])?.trim() ?? 'it gave no reason', data: object(error['data']) })
   }
 
   private send(message: Json): void {

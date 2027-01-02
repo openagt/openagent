@@ -31,7 +31,7 @@ export async function defaultFirst(settings: Pick<Settings, 'get'>, agents: read
 
 /** The person's profiles after the account `name` of the coding agent `agent` was renamed `to`: the ones that name it still do. */
 export async function renameInProfiles(settings: Settings, agent: Pick<CodingAgent, 'id' | 'accounts'>, name: string, to: string): Promise<void> {
-  const list = agent.accounts?.list as 'claude' | 'codex' | undefined
+  const list = agent.accounts?.list as 'claude' | 'codex' | 'opencode' | undefined
   if (list === undefined) return
   const saved = await settings.get(PROFILES)
   let changed = false

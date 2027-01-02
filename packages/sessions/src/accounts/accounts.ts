@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { configFile, writePrivate, type AgentAccount, type DriverRateWindow, type UsageWindow } from '@openagt/agent-driver'
+import { basename } from 'node:path'
+import { configFile, writePrivate, type AccountLimit, type AgentAccount, type DriverRateWindow, type UsageWindow } from '@openagt/agent-driver'
 import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
 // The accounts an agent's sessions may use, when a person has more than one: their own login, which the
@@ -22,10 +23,15 @@ interface AccountsFile {
 /** The name the person's own login goes by until they give it one. */
 export const OWN_NAME = 'This computer'
 
+const fileName = (list: string): string => `openagent-${list}-accounts.json`
+
 /** Where a list's file is: `$XDG_CONFIG_HOME/openagent-<list>-accounts.json`, else dotted under the home. */
 export function accountsPath(list: string, env: NodeJS.ProcessEnv = process.env): string {
-  return configFile(`openagent-${list}-accounts.json`, env)
+  return configFile(fileName(list), env)
 }
+
+/** The person's own login while the file says nothing of it. OpenCode's is the whole team's on a computer shared by one, until its owner stops sharing it: it has the free models, which need nobody's login. */
+const ownAtFirst = (path: string): AgentAccount => ({ name: OWN_NAME, ...(basename(path).endsWith(fileName('opencode')) ? { shared: true as const } : {}) })
 
 /**
  * The accounts, in order, the person's own always among them: first when the file does not say
@@ -41,7 +47,7 @@ export function readAccounts(path: string): AgentAccount[] {
     // No file yet, or one that does not read: the person's own login alone.
   }
   const own = accounts.find(a => a.login === undefined)
-  return own ? accounts.filter(a => a.login !== undefined || a === own) : [{ name: OWN_NAME }, ...accounts]
+  return own ? accounts.filter(a => a.login !== undefined || a === own) : [ownAtFirst(path), ...accounts]
 }
 
 function isAccount(value: unknown): value is AgentAccount {
@@ -118,6 +124,11 @@ export function isLimited(account: AgentAccount, now: number): boolean {
   return account.limitedUntil !== undefined && account.limitedUntil > now
 }
 
+/** An account as a session on a model of `provider` finds it: what keeps it out there ({@link AgentAccount.limits}), for an agent whose account holds a login at each of several. As it is where no provider is said. */
+export function atProvider(account: AgentAccount, provider: string | undefined): AgentAccount {
+  return provider === undefined ? account : { ...account, ...account.limits?.[provider] }
+}
+
 /**
  * The accounts that have a login: the person's own is on the list whether or not the agent has one,
  * and an added one whose login is gone (`addedThere`) too, and a session on one it does not have dies
@@ -148,27 +159,31 @@ export function pickAccount(accounts: AgentAccount[], now: number, prefer?: stri
 /**
  * The accounts with `name` kept out until `until`, or for a few hours when the limit said no time;
  * hit `now`. `refused`: its agent refused it, as it said, rather than a limit: kept out for those
- * few hours the same, since a payment that was late may have gone through by then.
+ * few hours the same, since a payment that was late may have gone through by then. `provider`: only
+ * its login there is, its others go on ({@link AgentAccount.limits}).
  */
-export function markLimited(name: string, until: number | undefined, now: number, path: string, refused?: string): AgentAccount[] {
+export function markLimited(name: string, until: number | undefined, now: number, path: string, refused?: string, provider?: string): AgentAccount[] {
+  const limit: AccountLimit = { limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS, limitedAt: now, ...(refused !== undefined ? { refused } : {}) }
   return changeAccounts(
     accounts =>
       accounts.map(a => {
         if (a.name !== name) return a
+        if (provider !== undefined) return { ...a, limits: { ...a.limits, [provider]: limit } }
         const { refused: _was, ...rest } = a
-        return { ...rest, limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS, limitedAt: now, ...(refused !== undefined ? { refused } : {}) }
+        return { ...rest, ...limit }
       }),
     path,
   )
 }
 
-/** The accounts with `name` no longer kept out: its agent says it has room again (a new plan, a limit lifted early). */
-export function markFree(name: string, path: string): AgentAccount[] {
+/** The accounts with `name` no longer kept out: its agent says it has room again (a new plan, a limit lifted early). `provider`: no longer there alone, as it is signed in to anew. */
+export function markFree(name: string, path: string, provider?: string): AgentAccount[] {
   return changeAccounts(
     accounts =>
       accounts.map(a => {
         if (a.name !== name) return a
-        const { limitedUntil: _until, limitedAt: _at, refused: _refused, ...free } = a
+        if (provider !== undefined) return { ...a, limits: Object.fromEntries(Object.entries(a.limits ?? {}).filter(([id]) => id !== provider)) }
+        const { limitedUntil: _until, limitedAt: _at, refused: _refused, limits: _limits, ...free } = a
         return free
       }),
     path,

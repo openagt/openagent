@@ -70,6 +70,9 @@ const changed = <T,>(change: Change<T>): T => Object.fromEntries(Object.entries(
 /** The account pressed in the Account row, as options keep it over `under`, the pick beneath them: `Automatic` is no pick, but where it undoes that one. */
 const accountPicked = (pressed: string, under: string | undefined): string | undefined => (pressed === AUTOMATIC_ACCOUNT && !under ? undefined : pressed)
 
+/** The lists of accounts an agent's options name the ones of that its sessions may take. */
+type AccountsList = 'claude' | 'codex' | 'opencode'
+
 /** Whether none of the accounts a session can take is the one picked, so a session starts on the one that resets first. */
 const isAutomatic = (view: AccountsView, picked: string | undefined): boolean => !sessionAccounts(view).some(account => account.id === picked)
 
@@ -219,7 +222,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const shown = slice.account ?? on
   const { views, recheck } = useAllAccounts(host, list !== undefined && shown !== undefined)
   const all = list !== undefined ? views?.[list] : undefined
-  const view = all && all.accounts.length > 0 ? startingOn(all, shown, list === 'claude' || list === 'codex' ? slice[list] : undefined) : undefined
+  const view = all && all.accounts.length > 0 ? startingOn(all, shown, slice[list as AccountsList], model) : undefined
   const row = shown !== undefined ? (view?.accounts.find(account => account.id === shown) ?? all?.accounts.find(account => account.id === shown)) : undefined
   const account = row?.name ?? shown
   const { left, share } = row ? accountUse(row) : { left: undefined, share: undefined }
@@ -277,7 +280,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
       {!agent.fullWindowOnly && <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />}
       {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017). */}
       {/* A session on an account this computer does not have (it ran elsewhere) says it, as one with no other to go to. */}
-      {view !== undefined && sessionAccounts(view).length > 1 && sessionAccounts(view).some(one => one.id === (on ?? shown)) ? (
+      {view !== undefined && (view.ofProviders || sessionAccounts(view).length > 1) && sessionAccounts(view).some(one => one.id === (on ?? shown)) ? (
         <AgentAccountsRow view={view} value={shown} busy={busy} {...(slice.account !== was.account ? { note: FROM_NEXT } : {})} onPick={picked => onChange(withSlice(options, { ...slice, account: picked }))} onRecheck={recheck} />
       ) : (
         account !== undefined && (
@@ -510,7 +513,7 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
   // Its accounts as the session tries them; none to pick for an agent not installed here.
   const list = current?.missing ? undefined : current?.list
   const all = list !== undefined ? views?.[list] : undefined
-  const view = all && all.accounts.length > 0 ? startingOn(all, slice.account, list === 'claude' || list === 'codex' ? slice[list] : undefined) : undefined
+  const view = all && all.accounts.length > 0 ? startingOn(all, slice.account, slice[list as AccountsList], on.model) : undefined
   // The rows are drawn once what they pick from and what is lit in them are read, the Account row loading until the accounts are.
   const loading = under === undefined || agentsLoading || defaultsLoading
   const ready = !loading && agents.length > 0
@@ -591,7 +594,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
       {agents
         .filter(one => !one.missing)
         .map(one => {
-          const list = one.list === 'claude' || one.list === 'codex' ? one.list : undefined
+          const list = one.list as AccountsList | undefined
           return (
             <AgentGroup
               key={one.value}
@@ -622,7 +625,7 @@ function AgentGroup({ id, label, logo, picks, under, defaults, busy, onPick, lis
   const on = inForce(picks, defaults)
   const { views, known, recheck } = useAllAccounts(host, true, true)
   const all = list !== undefined ? views?.[list] : undefined
-  const view = all && all.accounts.length > 0 ? startingOn(all, picks.account, only) : undefined
+  const view = all && all.accounts.length > 0 ? startingOn(all, picks.account, only, on.model) : undefined
   return (
     <SetupGroup label={label} {...(logo !== undefined ? { icon: <PackageLogo svg={logo} className="size-4" /> } : {})}>
       {current === undefined ? (

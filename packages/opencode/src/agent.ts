@@ -3,8 +3,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { checkCliReady, inFolder, probeCli, type CliSpec, type DriverReadiness, type DriverReadyOptions, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
 import { AcpDriver } from '@openagt/agent-driver-acp'
+import { accountFile, newestFile } from './account-files.js'
 import { OPENCODE } from './acp-agent.js'
 import { OPENCODE_CALLS } from './calls.js'
+import { opencodeLogins } from './logins.js'
 import { OPENCODE_LOGO } from './logo.js'
 
 /** The oldest OpenCode a session runs on, the one it was written against: OpenCode 1, still what some installers give, speaks ACP another way. */
@@ -28,8 +30,8 @@ export interface OpencodeChecks extends Pick<DriverReadyOptions, 'probe' | 'isRo
 }
 
 /**
- * OpenCode as a coding agent sessions are on: many providers' models behind one program. It runs on
- * the logins the person gave it (`opencode auth login`), and has no list of accounts of its own.
+ * OpenCode as a coding agent sessions are on: many providers' models behind one program. The person's
+ * accounts of it are the list `opencode` ({@link opencodeLogins}).
  */
 export function opencodeAgent(checks: OpencodeChecks = {}): CodingAgent {
   return {
@@ -40,9 +42,17 @@ export function opencodeAgent(checks: OpencodeChecks = {}): CodingAgent {
     calls: OPENCODE_CALLS,
     fullWindowOnly: true,
     ready: ({ personal }) => opencodeReady(personal, checks),
-    driver: ({ env, personal }) => new AcpDriver(OPENCODE, { env, personal }),
-    resumeCommand: ({ id, cwd }) => inFolder(cwd, `opencode --session ${id}`),
+    accounts: opencodeLogins(),
+    driver: ({ env, personal, accounts }) => new AcpDriver(OPENCODE, { env, personal, ...(accounts ? { accounts } : {}) }),
+    resumeCommand: ({ id, cwd }) => inFolder(cwd, resumed(id)),
   }
+}
+
+/** What goes on with a conversation in a terminal: on the account that has it as it went on last. The server OpenCode keeps in the background knows the person's own alone, so another gets one of its own. */
+function resumed(conversation: string): string {
+  const command = `opencode --session ${conversation}`
+  const file = newestFile(conversation, process.env)
+  return file === undefined || file === accountFile({ name: '' }, process.env) ? command : `OPENCODE_DB='${file.replaceAll("'", `'\\''`)}' ${command} --standalone`
 }
 
 /** Whether a session can start here: OpenCode installed, and recent enough. A part of the person's setup it cannot leave out is a warning. */
