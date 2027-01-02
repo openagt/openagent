@@ -140,7 +140,7 @@ export function ProviderLogins({ list, service, account, isNew, names, logins, n
               }
             />
           ))}
-          {providers === undefined && <li className="py-2.5 text-xs text-muted-foreground">{failing ? `${service} did not say which providers it has. Trying again…` : 'Getting the providers…'}</li>}
+          {providers === undefined && <li className="py-2 text-xs text-muted-foreground">{failing ? `${service} did not say which providers it has. Trying again…` : 'Getting the providers…'}</li>}
           {common.map(offer)}
           {providers !== undefined && (
             <ProviderRow name="Another provider" about={`Search the ${providers.length} providers ${service} has`} action={search === undefined ? <Button size="icon-sm" variant="ghost" aria-label="Search the providers" onClick={() => setSearch('')}><Search className="size-4" aria-hidden /></Button> : undefined}>
@@ -176,7 +176,7 @@ const planWords = ({ plan }: ProviderLogin): string | undefined => {
 /** One provider: its name, what its login is, and the press at its right; `children` under it. */
 function ProviderRow({ name, about, action, children }: { name: string; about: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="space-y-2 border-t border-hairline py-2.5 first:border-t-0">
+    <li className="space-y-2 border-t border-hairline py-2 first:border-t-0">
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{name}</span>
